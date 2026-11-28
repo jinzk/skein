@@ -136,11 +136,9 @@ def run_cases():
     check("ans and underscore reference last result",
           "1 + 2\nans * 4\n_\n_ + 1\n",
           stdout_all=["= 3", "= 12", "= 12", "= 13"])
-    check("syntax error after bare do block recovers in REPL",
-          "1;\ndo { 7; }\ndo { 7; };\n_\n1 + 2\n",
-          stdout_all=["= 1", "= 3"],
-          not_stdout="= 7",
-          stderr="syntax error: unexpected do")
+    check("bare do block does not poison following statements",
+          "1;\ndo { 7; }\nprintln(\"after\");\n",
+          stdout_all=["= 1", "after"])
     check("hex integer literal out of range", "0x8000000000000000\n",
           stderr="hexadecimal integer literal out of range")
     check("invalid binary digit", "0b102\n",
@@ -318,6 +316,29 @@ def run_cases():
           "std.io.print(v);\n"
           "std.io.print(i);\n",
           stdout_all=["7", "2"])
+    check("do block statement needs no semicolon",
+          "func test(): int {\n"
+          "  let x = 0;\n"
+          "  do { x = x + 1; }\n"
+          "  x = x + 10;\n"
+          "  return x;\n"
+          "}\n"
+          "std.io.print(str(test()));\n",
+          stdout="11")
+    check("do block as last statement needs no semicolon",
+          "func test() {\n"
+          "  do { std.io.print(\"body\"); }\n"
+          "}\n"
+          "test();\n"
+          "std.io.print(\"after\");\n",
+          stdout_all=["body", "after"])
+    check("do block with on error needs no semicolon",
+          "func test() {\n"
+          "  do { std.error.fail!(\"bad\"); } on error(e) { std.error.recover!(7); }\n"
+          "  std.io.print(\"after\");\n"
+          "}\n"
+          "test();\n",
+          stdout_all=["after"])
     check("do while must share closing brace line",
           'do {\n  std.io.print("x");\n}\nwhile (false);\n',
           stderr="while must be on the same line as the preceding '}'")

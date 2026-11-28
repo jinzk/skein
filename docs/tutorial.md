@@ -143,9 +143,9 @@ if (name == null) {
 - `Ctrl-C` 取消当前输入，或中断正在执行的程序；
 - `Ctrl-D` 退出解释器；
 - 上一次非 `null` 结果保存为 `ans`，也可以使用 `_` 引用；
-- 顶层普通表达式、赋值和 `x++` 可以省略结尾分号；`let` / `const` / `import` / `include` / `defer` / `return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要；
+- 顶层普通表达式、赋值和 `x++` 可以省略结尾分号；带尾块的宏调用、`do { ... }`、`on error(e) { ... }` 作为语句时也可以省略；`let` / `const` / `import` / `include` / `defer` / `return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要；
 - `else` / `else if` 以及 `do ... while` 的 `while` 必须写在 `}` 同一行；
-- `do { ... }` 作为独立语句必须写 `;`：词法器会等待同一行是否跟随 `while`，因此会暂缓换行；漏写分号会让下一行被当成续行并报错，报错后 REPL 会恢复并继续接收后续输入；
+- `do { ... }` 作为独立语句可以省略结尾 `;`：词法器在 `}` 后判断下一个 token 是否为 `while` / `on` / `is` / `as` 等续接 token，否则自动补上分隔符；交互模式在 `}` 所在行末尾直接求值并输出块的值；
 - 如果只是想开一个局部作用域，写裸 `{ ... }`；`do { ... }` 是块表达式，不要用它代替作用域块；
 - REPL 命令：
   - `:help`

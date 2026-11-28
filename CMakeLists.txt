@@ -1341,6 +1341,16 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
       )
       add_test(
+        NAME repl_block_end_test
+        COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/repl_block_end.py
+                $<TARGET_FILE:${PROJECT_NAME}>
+      )
+      set_tests_properties(repl_block_end_test PROPERTIES
+        LABELS "core"
+        TIMEOUT 60
+      )
+      add_test(
         NAME vm_bench_test
         COMMAND $<TARGET_FILE:${PROJECT_NAME}>
                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_vm.skein

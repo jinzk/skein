@@ -1,4 +1,4 @@
-%option noyywrap nodefault yylineno noinput nounput nounistd
+%option noyywrap nodefault yylineno noinput nounistd
 %x STRING
 %x CHARLIT
 %s LABEL_RESCAN
@@ -39,6 +39,10 @@
 
 int indent_count = 0;
 
+/* True while the lexer scans one token only to classify what follows a
+ * block expression.  Diagnostics are deferred to the real scan. */
+static bool token_lookahead = false;
+
 static std::string string_buffer;
 
 /* Location of the opening quote of the string currently being scanned. */
@@ -64,7 +68,20 @@ struct brace_frame {
     bool is_dict;
     bool empty;
     bool is_declaration;
+    bool macro_call_block;
+    bool do_block;
+    bool on_error_block;
 };
+
+/* Set when ')' closes an argument list whose following `{` is an expression
+ * block: macro call arguments, or the `on error(e)` handler parameter list. */
+static bool just_closed_macro_call_args = false;
+static bool pending_on_error_args = false;
+static bool on_error_args_open = false;
+static bool just_closed_on_error_args = false;
+
+enum class block_expr_kind { None, MacroCall, DoBlock, OnError };
+static block_expr_kind pending_block_expr = block_expr_kind::None;
 
 /*
  * Tracks the lexical kind of every currently open brace.  The kind is only
@@ -139,6 +156,8 @@ static void note_for_header_token(int tok) {
 }
 
 static void report_same_line_error(const char *message) {
+    if (token_lookahead)
+        return;
     diag_set_location(g_token_line, g_token_column);
     yyerror("syntax error %s", message);
 }
@@ -439,7 +458,305 @@ static void note_function_signature_token(int tok) {
     }
 }
 
-#define YYRET(tok) do { int yyret_tok = (tok); note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKEIN_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKEIN_TOK_EOL); if (yyret_tok == SKEIN_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != '{' && yyret_tok != SKEIN_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
+
+/*
+ * Everything the scanner mutates while producing one token, except flex's
+ * input buffer and `yylineno` (which `yyless(0)` rewinds for us).  The
+ * lookahead below snapshots this state, scans the following token, then puts
+ * the token back and restores the snapshot.  A synthetic `;` can therefore be
+ * inserted before the real token without duplicating any parser-facing token
+ * or disturbing parser actions that inspect lexer state.
+ */
+struct lexer_state_snapshot {
+    int indent;
+    int stdin_eof;
+    int last_token;
+    int prev_token;
+    int last_token_end_column;
+    int last_token_line;
+    int prev_token_line;
+    bool declaration_header;
+    bool extern_header;
+    bool line_has_token;
+    enum for_header_state for_header_value;
+    bool for_paren_header;
+    bool expect_paren_for_head;
+    bool for_body_pending;
+    bool for_operand_started;
+    int for_body_indent;
+    bool lambda_brace_pending;
+    std::vector<header_context> headers;
+    int pending_header_kind;
+    int pending_header_indent;
+    bool pending_header_skip;
+    bool c_for_pending;
+    int c_for_indent;
+    bool pending_for_skip;
+    bool pending_for_paren;
+    bool pending_do_while_skip;
+    bool pending_do_while_paren;
+    bool pending_match_skip;
+    bool pending_match_paren;
+    int pending_match_indent;
+    int pending_decl_kind;
+    bool pending_decl_skip;
+    int generic_param_depth;
+    int macro_arg_depth;
+    std::vector<int> do_indents;
+    std::vector<int> func_signature_indents;
+    std::vector<brace_frame> braces;
+    std::string strings;
+    int string_line;
+    int string_column;
+    std::string chars;
+    int char_line;
+    int char_column;
+    bool contextual_package_name;
+    bool last_token_package_name;
+    bool prev_token_package_name;
+    bool contextual_in_separator;
+    bool just_closed_macro_args;
+    bool pending_on_error_args;
+    bool on_error_args_open;
+    bool just_closed_on_error_args;
+    block_expr_kind pending_block_expr;
+    int condition;
+    int token_line;
+    int token_column;
+};
+
+static lexer_state_snapshot capture_lexer_state() {
+    lexer_state_snapshot s;
+    s.indent = indent_count;
+    s.stdin_eof = g_stdin_eof;
+    s.last_token = last_token;
+    s.prev_token = prev_token;
+    s.last_token_end_column = last_token_end_column;
+    s.last_token_line = last_token_line;
+    s.prev_token_line = prev_token_line;
+    s.declaration_header = declaration_header;
+    s.extern_header = extern_header;
+    s.line_has_token = line_has_token;
+    s.for_header_value = for_header;
+    s.for_paren_header = for_paren_header;
+    s.expect_paren_for_head = expect_paren_for_head;
+    s.for_body_pending = for_body_pending;
+    s.for_operand_started = for_operand_started;
+    s.for_body_indent = for_body_indent;
+    s.lambda_brace_pending = lambda_brace_pending;
+    s.headers = header_stack;
+    s.pending_header_kind = pending_header_kind;
+    s.pending_header_indent = pending_header_indent;
+    s.pending_header_skip = pending_header_skip;
+    s.c_for_pending = c_for_pending;
+    s.c_for_indent = c_for_indent;
+    s.pending_for_skip = pending_for_skip;
+    s.pending_for_paren = pending_for_paren;
+    s.pending_do_while_skip = pending_do_while_skip;
+    s.pending_do_while_paren = pending_do_while_paren;
+    s.pending_match_skip = pending_match_skip;
+    s.pending_match_paren = pending_match_paren;
+    s.pending_match_indent = pending_match_indent;
+    s.pending_decl_kind = pending_decl_kind;
+    s.pending_decl_skip = pending_decl_skip;
+    s.generic_param_depth = generic_param_depth;
+    s.macro_arg_depth = macro_arg_depth;
+    s.do_indents = do_stack;
+    s.func_signature_indents = func_signature_indents;
+    s.braces = brace_stack;
+    s.strings = string_buffer;
+    s.string_line = string_start_line;
+    s.string_column = string_start_column;
+    s.chars = char_buffer;
+    s.char_line = char_start_line;
+    s.char_column = char_start_column;
+    s.contextual_package_name = contextual_package_name;
+    s.last_token_package_name = last_token_package_name;
+    s.prev_token_package_name = prev_token_package_name;
+    s.contextual_in_separator = contextual_in_separator;
+    s.just_closed_macro_args = just_closed_macro_call_args;
+    s.pending_on_error_args = pending_on_error_args;
+    s.on_error_args_open = on_error_args_open;
+    s.just_closed_on_error_args = just_closed_on_error_args;
+    s.pending_block_expr = pending_block_expr;
+    s.condition = YY_START;
+    s.token_line = g_token_line;
+    s.token_column = g_token_column;
+    return s;
+}
+
+static void restore_lexer_state(const lexer_state_snapshot &s) {
+    indent_count = s.indent;
+    g_stdin_eof = s.stdin_eof;
+    last_token = s.last_token;
+    prev_token = s.prev_token;
+    last_token_end_column = s.last_token_end_column;
+    last_token_line = s.last_token_line;
+    prev_token_line = s.prev_token_line;
+    declaration_header = s.declaration_header;
+    extern_header = s.extern_header;
+    line_has_token = s.line_has_token;
+    for_header = s.for_header_value;
+    for_paren_header = s.for_paren_header;
+    expect_paren_for_head = s.expect_paren_for_head;
+    for_body_pending = s.for_body_pending;
+    for_operand_started = s.for_operand_started;
+    for_body_indent = s.for_body_indent;
+    lambda_brace_pending = s.lambda_brace_pending;
+    header_stack = s.headers;
+    pending_header_kind = s.pending_header_kind;
+    pending_header_indent = s.pending_header_indent;
+    pending_header_skip = s.pending_header_skip;
+    c_for_pending = s.c_for_pending;
+    c_for_indent = s.c_for_indent;
+    pending_for_skip = s.pending_for_skip;
+    pending_for_paren = s.pending_for_paren;
+    pending_do_while_skip = s.pending_do_while_skip;
+    pending_do_while_paren = s.pending_do_while_paren;
+    pending_match_skip = s.pending_match_skip;
+    pending_match_paren = s.pending_match_paren;
+    pending_match_indent = s.pending_match_indent;
+    pending_decl_kind = s.pending_decl_kind;
+    pending_decl_skip = s.pending_decl_skip;
+    generic_param_depth = s.generic_param_depth;
+    macro_arg_depth = s.macro_arg_depth;
+    do_stack = s.do_indents;
+    func_signature_indents = s.func_signature_indents;
+    brace_stack = s.braces;
+    string_buffer = s.strings;
+    string_start_line = s.string_line;
+    string_start_column = s.string_column;
+    char_buffer = s.chars;
+    char_start_line = s.char_line;
+    char_start_column = s.char_column;
+    contextual_package_name = s.contextual_package_name;
+    last_token_package_name = s.last_token_package_name;
+    prev_token_package_name = s.prev_token_package_name;
+    contextual_in_separator = s.contextual_in_separator;
+    just_closed_macro_call_args = s.just_closed_macro_args;
+    pending_on_error_args = s.pending_on_error_args;
+    on_error_args_open = s.on_error_args_open;
+    just_closed_on_error_args = s.just_closed_on_error_args;
+    pending_block_expr = s.pending_block_expr;
+    g_token_line = s.token_line;
+    g_token_column = s.token_column;
+    BEGIN(s.condition);
+}
+
+/* True when the token after a block expression can continue that expression.
+ * A `}` that closes an enclosing dict/struct literal also continues it; one
+ * that closes a statement body does not. */
+static bool block_follow_continues_expression(int tok, block_expr_kind kind) {
+    if (tok == 0 || tok == ';')
+        return true;
+    if (tok == SKEIN_TOK_IS || tok == SKEIN_TOK_AS || tok == SKEIN_TOK_ON)
+        return true;
+    if (kind == block_expr_kind::DoBlock && tok == SKEIN_TOK_WHILE)
+        return true;
+
+    switch (tok) {
+        case '.':
+        case SKEIN_TOK_QUESTION_DOT:
+        case '?':
+        case ':':
+        case ',':
+        case SKEIN_TOK_COLONCOLON:
+        case '(':
+        case ')':
+        case '[':
+        case ']':
+        case SKEIN_TOK_MACRO_BANG:
+        case SKEIN_TOK_CMP:
+        case '=':
+        case SKEIN_TOK_PLUS_ASSIGN:
+        case SKEIN_TOK_MINUS_ASSIGN:
+        case SKEIN_TOK_MUL_ASSIGN:
+        case SKEIN_TOK_DIV_ASSIGN:
+        case SKEIN_TOK_MOD_ASSIGN:
+        case SKEIN_TOK_AND_ASSIGN:
+        case SKEIN_TOK_OR_ASSIGN:
+        case SKEIN_TOK_XOR_ASSIGN:
+        case SKEIN_TOK_SHL_ASSIGN:
+        case SKEIN_TOK_SHR_ASSIGN:
+        case SKEIN_TOK_LOGAND:
+        case SKEIN_TOK_LOGOR:
+        case SKEIN_TOK_SHL:
+        case SKEIN_TOK_SHR:
+        case SKEIN_TOK_PIPE:
+        case SKEIN_TOK_INC:
+        case SKEIN_TOK_DEC:
+        case '+':
+        case '-':
+        case '*':
+        case '/':
+        case '%':
+        case '&':
+        case '|':
+        case '^':
+            return true;
+        default:
+            break;
+    }
+
+    if (tok == '}' || tok == SKEIN_TOK_EMPTY_BLOCK_CLOSE ||
+        tok == SKEIN_TOK_EMPTY_DICT_CLOSE)
+        return brace_stack.empty() || brace_stack.back().is_dict;
+
+    return false;
+}
+
+/* Flex emits unput() only when its input is allowed; forward declare it for
+ * the lookahead wrapper below. */
+static void yyunput(int c, char *buf_ptr);
+
+int skein_yylex_raw(void);
+
+/* Parser-facing scanner: inject the separator required by `scope: line ';'`
+ * after a trailing-block macro call or a `do { ... }` expression when the
+ * following token cannot continue the expression. */
+int yylex(void) {
+    YYSTYPE close_val = yylval;
+    YYLTYPE close_loc = yylloc;
+    int tok = skein_yylex_raw();
+    if (pending_block_expr == block_expr_kind::None)
+        return tok;
+
+    block_expr_kind kind = pending_block_expr;
+    pending_block_expr = block_expr_kind::None;
+    lexer_state_snapshot before = capture_lexer_state();
+    token_lookahead = true;
+    int follow = skein_yylex_raw();
+    token_lookahead = false;
+
+    /* Classify against the state right after the block expression closed. */
+    restore_lexer_state(before);
+    bool need_semicolon =
+        !block_follow_continues_expression(follow, kind);
+    if (follow != 0) {
+        /* Push the lookahead token back character by character.  `yyless`
+         * needs scanner locals, so use flex's generated unput() here. */
+        for (int i = 0; i < yyleng; ++i)
+            if (yytext[i] == '\n')
+                --yylineno;
+        diag_scan_rewind(yytext, yyleng);
+        for (int i = yyleng - 1; i >= 0; --i) {
+            unsigned char c = (unsigned char)yytext[i];
+            if (c != 0)
+                unput(c);
+        }
+    }
+    if (need_semicolon)
+        unput(';');
+
+    yylval = close_val;
+    yylloc = close_loc;
+    return tok;
+}
+
+/* Flex generates the raw scanner; yylex() above wraps it. */
+#define yylex skein_yylex_raw
+
+#define YYRET(tok) do { int yyret_tok = (tok); if (yyret_tok != ')') { just_closed_macro_call_args = false; just_closed_on_error_args = false; } if (yyret_tok != SKEIN_TOK_ON && yyret_tok != SKEIN_TOK_ERROR && yyret_tok != '(') pending_on_error_args = false; note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKEIN_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKEIN_TOK_EOL); if (yyret_tok == SKEIN_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != '{' && yyret_tok != SKEIN_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
 
 
 /* After '.', keywords and builtin names are ordinary member names. */
@@ -1240,6 +1557,12 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     int prev_line = last_token_line;
     if (!brace_stack.empty())
         brace_stack.back().empty = false;
+    bool macro_call_block =
+        last_token == SKEIN_TOK_MACRO_BANG || just_closed_macro_call_args;
+    bool do_block = last_token == SKEIN_TOK_DO;
+    bool on_error_block = just_closed_on_error_args;
+    just_closed_macro_call_args = false;
+    just_closed_on_error_args = false;
     bool declaration_body =
         declaration_header || extern_header ||
         (last_token == SKEIN_TOK_NAME && prev_token_package_name);
@@ -1256,7 +1579,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         for_header = FOR_HEADER_NONE;
         declaration_header = false;
         extern_header = false;
-        brace_stack.push_back(brace_frame{false, true, false});
+        brace_stack.push_back(brace_frame{false, true, false, false, false, false});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1290,7 +1613,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     if (body_token) {
         if (for_body)
             for_body_pending = false;
-        brace_stack.push_back(brace_frame{false, true, false});
+        brace_stack.push_back(brace_frame{false, true, false, false, false, false});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1298,7 +1621,10 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         for_body_pending = false;
     brace_stack.push_back(
         brace_frame{!body_brace, true,
-                    declaration_body && !body_token && !function_body});
+                    declaration_body && !body_token && !function_body,
+                    macro_call_block && !body_token && !function_body,
+                    do_block && !body_token && !function_body,
+                    on_error_block && !body_token && !function_body});
     indent_count++;
     YYRET('{');
 }
@@ -1316,6 +1642,12 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         brace_stack.pop_back();
         if (frame.empty)
             tok = frame.is_dict ? SKEIN_TOK_EMPTY_DICT_CLOSE : SKEIN_TOK_EMPTY_BLOCK_CLOSE;
+        if (frame.macro_call_block)
+            pending_block_expr = block_expr_kind::MacroCall;
+        else if (frame.do_block)
+            pending_block_expr = block_expr_kind::DoBlock;
+        else if (frame.on_error_block)
+            pending_block_expr = block_expr_kind::OnError;
     }
     YYRET(tok);
 }
@@ -1340,6 +1672,11 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 }
 "(" {
     const bool type_arg_open = last_token == SKEIN_TOK_TYPE_ARG_MARK;
+    if (pending_on_error_args &&
+        (last_token == SKEIN_TOK_ON || last_token == SKEIN_TOK_ERROR)) {
+        pending_on_error_args = false;
+        on_error_args_open = true;
+    }
     if (last_token == SKEIN_TOK_MACRO_BANG)
         macro_arg_depth = 1;
     else if (macro_arg_depth > 0)
@@ -1382,7 +1719,13 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     YYRET(paren_token);
 }
 ")" {
-    if (macro_arg_depth > 0) macro_arg_depth--;
+    bool closed_macro_args = macro_arg_depth > 0 && --macro_arg_depth == 0;
+    if (closed_macro_args)
+        just_closed_macro_call_args = true;
+    if (on_error_args_open) {
+        on_error_args_open = false;
+        just_closed_on_error_args = true;
+    }
     if (indent_count > 0) indent_count--;
     YYRET(')');
 }
@@ -1569,15 +1912,19 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 "goto" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_GOTO); }
 "on"/[ \t]*"error" {
     MEMBER_NAME_AFTER_DOT();
-    if (expression_end_token(last_token))
+    if (expression_end_token(last_token)) {
+        pending_on_error_args = true;
         YYRET(SKEIN_TOK_ON);
+    }
     YYRET(contextual_name_token());
   }
 "on" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "error" {
     MEMBER_NAME_AFTER_DOT();
-    if (last_token == SKEIN_TOK_ON)
+    if (last_token == SKEIN_TOK_ON) {
+        pending_on_error_args = true;
         YYRET(SKEIN_TOK_ERROR);
+    }
     YYRET(contextual_name_token());
   }
 "recover"/"!" { MACRO_CALLEE_NAME(); }
@@ -1876,11 +2223,13 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     if (indent_count == 0) {
         reset_for_header_state();
         /*
-         * A top-level `do` may still be waiting for its `while`.  Swallow
-         * the newline so the parser can see the tail; otherwise a block
-         * expression statement needs an explicit `;`.
+         * In a script a top-level `do` may still be waiting for its `while`
+         * tail, so swallow the newline to preserve the same-line diagnostic.
+         * In interactive mode `do {}` is complete at EOL: emit the newline so
+         * the block expression is evaluated instead of waiting for a token
+         * that will never arrive (`while` must share the `}` line anyway).
          */
-        if (do_stack.empty() || do_stack.back() != 0)
+        if (g_show_prompt || do_stack.empty() || do_stack.back() != 0)
             YYRET(SKEIN_TOK_EOL);
     }
 }
@@ -1914,6 +2263,7 @@ static void reset_scanner_common() {
     input_line_view_size = 0;
     last_token = 0;
     prev_token = 0;
+    last_token_end_column = 0;
     last_token_line = 0;
     prev_token_line = 0;
     declaration_header = false;
@@ -1939,6 +2289,11 @@ static void reset_scanner_common() {
     macro_arg_depth = 0;
     do_stack.clear();
     brace_stack.clear();
+    pending_block_expr = block_expr_kind::None;
+    just_closed_macro_call_args = false;
+    pending_on_error_args = false;
+    on_error_args_open = false;
+    just_closed_on_error_args = false;
     reset_for_header_state();
     for_body_indent = 0;
     lambda_brace_pending = false;
@@ -1972,47 +2327,8 @@ struct scanner_checkpoint {
     const char *input_view;
     size_t input_view_size;
     size_t position;
-    std::string strings;
-    int string_line;
-    int string_column;
-    int condition;
-    int indent;
     int line;
-    int stdin_eof;
-    int last_token;
-    int prev_token;
-    int last_token_line;
-    int prev_token_line;
-    bool declaration_header;
-    bool extern_header;
-    bool line_has_token;
-    int for_header;
-    bool for_paren_header;
-    bool expect_paren_for_head;
-    bool for_body_pending;
-    bool for_operand_started;
-    int for_body_indent;
-    bool lambda_brace_pending;
-    std::vector<header_context> headers;
-    int pending_header_kind;
-    int pending_header_indent;
-    bool pending_header_skip;
-    bool c_for_pending;
-    int c_for_indent;
-    bool pending_for_skip;
-    bool pending_for_paren;
-    bool pending_do_while_skip;
-    bool pending_do_while_paren;
-    bool pending_match_skip;
-    bool pending_match_paren;
-    int pending_match_indent;
-    int pending_decl_kind;
-    bool pending_decl_skip;
-    int generic_param_depth;
-    int macro_arg_depth;
-    std::vector<int> do_indents;
-    std::vector<int> func_signature_indents;
-    std::vector<brace_frame> braces;
+    lexer_state_snapshot state;
 };
 
 scanner_checkpoint *scanner_checkpoint_save() {
@@ -2026,47 +2342,8 @@ scanner_checkpoint *scanner_checkpoint_save() {
     checkpoint->input_view = input_line_view;
     checkpoint->input_view_size = input_line_view_size;
     checkpoint->position = input_pos;
-    checkpoint->strings = string_buffer;
-    checkpoint->string_line = string_start_line;
-    checkpoint->string_column = string_start_column;
-    checkpoint->condition = YY_START;
-    checkpoint->indent = indent_count;
     checkpoint->line = yylineno;
-    checkpoint->stdin_eof = g_stdin_eof;
-    checkpoint->last_token = last_token;
-    checkpoint->prev_token = prev_token;
-    checkpoint->last_token_line = last_token_line;
-    checkpoint->prev_token_line = prev_token_line;
-    checkpoint->declaration_header = declaration_header;
-    checkpoint->extern_header = extern_header;
-    checkpoint->line_has_token = line_has_token;
-    checkpoint->for_header = for_header;
-    checkpoint->for_paren_header = for_paren_header;
-    checkpoint->expect_paren_for_head = expect_paren_for_head;
-    checkpoint->for_body_pending = for_body_pending;
-    checkpoint->for_operand_started = for_operand_started;
-    checkpoint->for_body_indent = for_body_indent;
-    checkpoint->lambda_brace_pending = lambda_brace_pending;
-    checkpoint->headers = header_stack;
-    checkpoint->pending_header_kind = pending_header_kind;
-    checkpoint->pending_header_indent = pending_header_indent;
-    checkpoint->pending_header_skip = pending_header_skip;
-    checkpoint->c_for_pending = c_for_pending;
-    checkpoint->c_for_indent = c_for_indent;
-    checkpoint->pending_for_skip = pending_for_skip;
-    checkpoint->pending_for_paren = pending_for_paren;
-    checkpoint->pending_do_while_skip = pending_do_while_skip;
-    checkpoint->pending_do_while_paren = pending_do_while_paren;
-    checkpoint->pending_match_skip = pending_match_skip;
-    checkpoint->pending_match_paren = pending_match_paren;
-    checkpoint->pending_match_indent = pending_match_indent;
-    checkpoint->pending_decl_kind = pending_decl_kind;
-    checkpoint->pending_decl_skip = pending_decl_skip;
-    checkpoint->generic_param_depth = generic_param_depth;
-    checkpoint->macro_arg_depth = macro_arg_depth;
-    checkpoint->do_indents = do_stack;
-    checkpoint->func_signature_indents = func_signature_indents;
-    checkpoint->braces = brace_stack;
+    checkpoint->state = capture_lexer_state();
     return checkpoint;
 }
 
@@ -2085,46 +2362,7 @@ void scanner_checkpoint_restore(scanner_checkpoint *checkpoint) {
     input_line_view_size = checkpoint->input_view_size;
     if (checkpoint->memory)
         input_memory_pos = checkpoint->memory_pos;
-    string_buffer = checkpoint->strings;
-    string_start_line = checkpoint->string_line;
-    string_start_column = checkpoint->string_column;
-    indent_count = checkpoint->indent;
     yylineno = checkpoint->line;
-    g_stdin_eof = checkpoint->stdin_eof;
-    last_token = checkpoint->last_token;
-    prev_token = checkpoint->prev_token;
-    last_token_line = checkpoint->last_token_line;
-    prev_token_line = checkpoint->prev_token_line;
-    declaration_header = checkpoint->declaration_header;
-    extern_header = checkpoint->extern_header;
-    line_has_token = checkpoint->line_has_token;
-    for_header = (enum for_header_state)checkpoint->for_header;
-    for_paren_header = checkpoint->for_paren_header;
-    expect_paren_for_head = checkpoint->expect_paren_for_head;
-    for_body_pending = checkpoint->for_body_pending;
-    for_operand_started = checkpoint->for_operand_started;
-    for_body_indent = checkpoint->for_body_indent;
-    lambda_brace_pending = checkpoint->lambda_brace_pending;
-    header_stack = checkpoint->headers;
-    pending_header_kind = checkpoint->pending_header_kind;
-    pending_header_indent = checkpoint->pending_header_indent;
-    pending_header_skip = checkpoint->pending_header_skip;
-    c_for_pending = checkpoint->c_for_pending;
-    c_for_indent = checkpoint->c_for_indent;
-    pending_for_skip = checkpoint->pending_for_skip;
-    pending_for_paren = checkpoint->pending_for_paren;
-    pending_do_while_skip = checkpoint->pending_do_while_skip;
-    pending_do_while_paren = checkpoint->pending_do_while_paren;
-    pending_match_skip = checkpoint->pending_match_skip;
-    pending_match_paren = checkpoint->pending_match_paren;
-    pending_match_indent = checkpoint->pending_match_indent;
-    pending_decl_kind = checkpoint->pending_decl_kind;
-    pending_decl_skip = checkpoint->pending_decl_skip;
-    generic_param_depth = checkpoint->generic_param_depth;
-    macro_arg_depth = checkpoint->macro_arg_depth;
-    do_stack = checkpoint->do_indents;
-    func_signature_indents = checkpoint->func_signature_indents;
-    brace_stack = checkpoint->braces;
-    BEGIN(checkpoint->condition);
+    restore_lexer_state(checkpoint->state);
     delete checkpoint;
 }

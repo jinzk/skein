@@ -891,6 +891,49 @@ def run_cases():
         stderr="unexpected macro block fragment",
     )
 
+    check(
+        "macro trailing block statement needs no semicolon",
+        'macro m(v: expr, body: block) { #body }\n'
+        'func test(): int {\n'
+        '  let x = 0;\n'
+        '  m!(1) { x = x + 1; }\n'
+        '  x = x + 10;\n'
+        '  return x;\n'
+        '}\n'
+        'println(str(test()));\n',
+        stdout="11",
+    )
+    check(
+        "macro trailing block as last statement needs no semicolon",
+        'macro m(v: expr, body: block) { #body }\n'
+        'func test() {\n'
+        '  m!(1) { println("body"); }\n'
+        '}\n'
+        'test();\n'
+        'println("after");\n',
+        stdout="body\nafter",
+    )
+    check(
+        "macro trailing block continues expression",
+        'macro m(v: expr, body: block) { #body #v; }\n'
+        'func test(): int {\n'
+        '  let x = m!(2) { let z = 0; } + 3;\n'
+        '  return x;\n'
+        '}\n'
+        'println(str(test()));\n',
+        stdout="5",
+    )
+    check(
+        "macro trailing block with on error needs no semicolon",
+        'macro m(v: expr, body: block) { #body }\n'
+        'func test() {\n'
+        '  m!(1) { println("body"); } on error(e) { std.error.recover!(0); }\n'
+        '  println("after");\n'
+        '}\n'
+        'test();\n',
+        stdout="body\nafter",
+    )
+
     # Cross-package user macros (P4.3).
     with tempfile.TemporaryDirectory() as tmp:
         def write(rel, text):

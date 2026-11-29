@@ -223,13 +223,10 @@ enum bifs {
     B_error_location,
     B_error_format_trace,
     B_log_new,
-    B_log_trace,
-    B_log_debug,
-    B_log_info,
-    B_log_warn,
-    B_log_error,
+    B_log_emit,
     B_log_flush,
     B_log_set_level,
+    B_log_enabled,
     B_list_builder,
     B_string_builder,
     B_io_read,
@@ -504,7 +501,6 @@ enum bifs {
     B_ref_wrap,
     B_assert_that,
     B_assert_schema,
-    B_log_enabled,
     B_tuple,
     B_pair
 };

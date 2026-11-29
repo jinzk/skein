@@ -17,7 +17,7 @@ def run_cases():
         "import std;\n"
         'func boom() { std.error.fail!("must not run"); }\n'
         'std.log.set_level("error");\n'
-        'std.log.info!("hidden", {"x": boom()});\n'
+        'std.log.log!(info, "hidden", {"x": boom()});\n'
         'std.io.println("guard-ok");\n'
     )
     assert proc.returncode == 0, proc.stderr
@@ -26,7 +26,7 @@ def run_cases():
     proc = run(
         "import std;\n"
         'std.log.set_level("trace");\n'
-        'std.log.info!("visible", {"x": 3});\n'
+        'std.log.log!(info, "visible", {"x": 3});\n'
     )
     assert proc.returncode == 0, proc.stderr
     assert " INFO  visible x=3" in proc.stderr, proc.stderr
@@ -34,8 +34,8 @@ def run_cases():
     proc = run(
         "import std;\n"
         'std.log.set_level("error");\n'
-        'std.log.error!("bad", {"x": 1});\n'
-        'let v = std.log.info!("guarded");\n'
+        'std.log.log!(error, "bad", {"x": 1});\n'
+        'let v = std.log.log!(info, "guarded");\n'
         'std.io.println(str(v));\n'
     )
     assert proc.returncode == 0, proc.stderr
@@ -46,7 +46,7 @@ def run_cases():
         "import std;\n"
         'let lg = std.log.new({"output": "stdout", "level": "trace", '
         '"name": "macro"});\n'
-        'std.log.log_to!(lg, "debug", "to logger", {"k": 1});\n'
+        'std.log.log_to!(lg, debug, "to logger", {"k": 1});\n'
     )
     assert proc.returncode == 0, proc.stderr
     assert "DEBUG macro: to logger k=1" in proc.stdout, proc.stdout
@@ -58,7 +58,7 @@ def run_cases():
         '  std.io.println("get");\n'
         '  return lg;\n'
         '}\n'
-        'std.log.log_to!(get_logger(), "debug", "once");\n'
+        'std.log.log_to!(get_logger(), debug, "once");\n'
     )
     assert proc.returncode == 0, proc.stderr
     assert sum(line == "get" for line in proc.stdout.splitlines()) == 1, \
@@ -74,7 +74,7 @@ def run_cases():
         "import std;\nfoo!(1);\n",
         stderr="is not a known built-in or user-defined macro",
     )
-    for alias in ("trace", "debug", "info", "warn", "error", "log_to"):
+    for alias in ("trace", "debug", "info", "warn", "error", "log", "log_to"):
         check(
             f"logging macro alias {alias}! is not a default binding",
             f'import std;\n{alias}!("x");\n',
@@ -87,20 +87,42 @@ def run_cases():
     )
     check(
         "macro wrong arity",
-        'import std;\nstd.log.info!();\n',
-        stderr="expects 1 or 2 expression arguments",
+        'import std;\nstd.log.log!();\n',
+        stderr="macro expects more expression arguments",
     )
     check(
         "macro mixed invocation rejects block",
-        'import std;\nstd.log.info!("x") { std.io.println(1); };\n',
+        'import std;\nstd.log.log!(info, "x") { std.io.println(1); };\n',
         stderr="does not accept a block",
+    )
+    check(
+        "log macro level must be an identifier",
+        'import std;\nstd.log.log!("info", "x");\n',
+        stderr="ident fragment expects a plain identifier",
+    )
+    check(
+        "log macro rejects unknown level at expansion",
+        'import std;\nstd.log.log!(verbose, "x");\n',
+        stderr="unknown log level: verbose",
+    )
+    check(
+        "log_to macro rejects unknown level at expansion",
+        'import std;\n'
+        'let lg = std.log.new({});\n'
+        'std.log.log_to!(lg, verbose, "x");\n',
+        stderr="unknown log level: verbose",
+    )
+    check(
+        "removed level macro path",
+        'import std;\nstd.log.info!("x");\n',
+        stderr="macro std.log.info is not a known",
     )
 
     check(
         "canonical log macro path",
         'import std;\n'
         'std.log.set_level("error");\n'
-        'std.log.error!("bad");\n'
+        'std.log.log!(error, "bad");\n'
         'std.io.println("log-ok");\n',
         stdout="log-ok",
         stderr=" ERROR bad",
@@ -110,7 +132,7 @@ def run_cases():
         'import std;\n'
         'let lg = std.log.new({"output": "stdout", "level": "trace", '
         '"name": "macro"});\n'
-        'std.log.log_to!(lg, "debug", "canonical", {"k": 2});\n',
+        'std.log.log_to!(lg, debug, "canonical", {"k": 2});\n',
         stdout="DEBUG macro: canonical k=2",
     )
     check(
@@ -452,7 +474,7 @@ def run_cases():
         'func bare(): int { return info!(1); }\n'
         'func canonical(): int {\n'
         '  std.log.set_level("trace");\n'
-        '  std.log.info!("canonical");\n'
+        '  std.log.log!(info, "canonical");\n'
         '  return 7;\n'
         '}\n'
         'std.io.println(str(bare()));\n'
@@ -467,7 +489,7 @@ def run_cases():
         'func bare(): int { return error!(1); }\n'
         'func canonical(): int {\n'
         '  std.log.set_level("trace");\n'
-        '  std.log.error!("canonical");\n'
+        '  std.log.log!(error, "canonical");\n'
         '  return 7;\n'
         '}\n'
         'std.io.println(str(bare()));\n'
@@ -622,9 +644,9 @@ def run_cases():
     )
     check(
         "builtin macro rejects type argument",
-        'std.log.info!(type(int));\n'
+        'std.log.log!(info, type(int));\n'
         'std.io.println("ok");\n',
-        stderr="does not accept type arguments",
+        stderr="type argument requires a type fragment",
     )
     check(
         "user macro type fragment rejects variadic",
@@ -1140,7 +1162,7 @@ def run_cases():
             'std.log.set_level("error");\n'
             'import {info!} from shadow;\n'
             'std.io.println(str(info!(1)));\n'
-            'std.log.info!("bad");\n')
+            'std.log.log!(info, "bad");\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["2"], proc.stdout
         assert proc.stderr == "", proc.stderr

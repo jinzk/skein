@@ -2,6 +2,7 @@
 
 #include "ast.h"
 #include "builtins_internal.h"
+#include "log_levels.h"
 #include "platform.h"
 #include "valuetype.h"
 
@@ -100,40 +101,31 @@ struct log_state : std::enable_shared_from_this<log_state> {
     }
 };
 
-const char *level_name(LogLevel level) {
-    switch (level) {
-        case LogLevel::Trace: return "TRACE";
-        case LogLevel::Debug: return "DEBUG";
-        case LogLevel::Info: return "INFO";
-        case LogLevel::Warn: return "WARN";
-        case LogLevel::Error: return "ERROR";
-    }
-    return "INFO";
+std::string_view level_name(LogLevel level) {
+    const int index = static_cast<int>(level);
+    if (index < 0 || index >= (int)skein::log_levels::level_count)
+        return skein::log_levels::levels[2].label;
+    return skein::log_levels::levels[index].label;
 }
 
-std::string lowercase(std::string text) {
-    for (char &c : text) {
+std::string lowercase(std::string_view text) {
+    std::string value(text);
+    for (char &c : value) {
         if (c >= 'A' && c <= 'Z')
             c = (char)(c - 'A' + 'a');
     }
-    return text;
+    return value;
 }
 
 bool parse_level(const std::string &text, LogLevel &level) {
     const std::string value = lowercase(text);
-    if (value == "trace")
-        level = LogLevel::Trace;
-    else if (value == "debug")
-        level = LogLevel::Debug;
-    else if (value == "info")
-        level = LogLevel::Info;
-    else if (value == "warn" || value == "warning")
-        level = LogLevel::Warn;
-    else if (value == "error")
-        level = LogLevel::Error;
-    else
-        return false;
-    return true;
+    for (std::size_t i = 0; i < skein::log_levels::level_count; ++i) {
+        if (value == skein::log_levels::levels[i].name) {
+            level = static_cast<LogLevel>(i);
+            return true;
+        }
+    }
+    return false;
 }
 
 void append_json_string(std::string &out, const std::string &text) {
@@ -403,9 +395,9 @@ std::string format_text(const log_state &state, LogLevel level,
                         const std::vector<log_field> &fields) {
     std::string line = timestamp(state.utc);
     line.push_back(' ');
-    const char *name = level_name(level);
-    line += name;
-    for (std::size_t i = std::strlen(name); i < 5; ++i)
+    const std::string_view name = level_name(level);
+    line.append(name);
+    for (std::size_t i = name.size(); i < 5; ++i)
         line.push_back(' ');
     line.push_back(' ');
     if (!state.name.empty()) {
@@ -497,25 +489,7 @@ struct value_t *emit_record(const std::shared_ptr<log_state> &state,
     return newnull();
 }
 
-struct value_t *log_message(const std::shared_ptr<log_state> &state,
-                            LogLevel level, const std::vector<value_t *> &args,
-                            const char *name) {
-    if (args.size() != 1 && args.size() != 2) {
-        yyerror("%s expects 1 or 2 arguments, got %d", name, (int)args.size());
-        return NULL;
-    }
-    if (!args[0] || args[0]->type != T_string) {
-        yyerror("%s message must be a string", name);
-        return NULL;
-    }
-    std::vector<log_field> fields;
-    if (args.size() == 2 && !make_fields(args[1], fields))
-        return NULL;
-    return emit_record(state, level,
-                       ((const string_value_t *)args[0])->value, fields);
-}
-
-struct value_t *log_with_level(const std::shared_ptr<log_state> &state,
+struct value_t *emit_with_level(const std::shared_ptr<log_state> &state,
                                const std::vector<value_t *> &args,
                                const char *name) {
     if (args.size() != 2 && args.size() != 3) {
@@ -727,37 +701,9 @@ const struct native_type kLoggerType = {
 
 struct value_t *logger_sink_field(const std::shared_ptr<log_state> &state,
                                   const char *name) {
-    if (std::strcmp(name, "trace") == 0) {
+    if (std::strcmp(name, "emit") == 0) {
         return newnativeval([state](const std::vector<value_t *> &args) {
-            return log_message(state, LogLevel::Trace, args,
-                               "logger.trace");
-        }, state);
-    }
-    if (std::strcmp(name, "debug") == 0) {
-        return newnativeval([state](const std::vector<value_t *> &args) {
-            return log_message(state, LogLevel::Debug, args,
-                               "logger.debug");
-        }, state);
-    }
-    if (std::strcmp(name, "info") == 0) {
-        return newnativeval([state](const std::vector<value_t *> &args) {
-            return log_message(state, LogLevel::Info, args, "logger.info");
-        }, state);
-    }
-    if (std::strcmp(name, "warn") == 0) {
-        return newnativeval([state](const std::vector<value_t *> &args) {
-            return log_message(state, LogLevel::Warn, args, "logger.warn");
-        }, state);
-    }
-    if (std::strcmp(name, "error") == 0) {
-        return newnativeval([state](const std::vector<value_t *> &args) {
-            return log_message(state, LogLevel::Error, args,
-                               "logger.error");
-        }, state);
-    }
-    if (std::strcmp(name, "log") == 0) {
-        return newnativeval([state](const std::vector<value_t *> &args) {
-            return log_with_level(state, args, "logger.log");
+            return emit_with_level(state, args, "logger.emit");
         }, state);
     }
     if (std::strcmp(name, "enabled") == 0) {
@@ -826,12 +772,6 @@ struct value_t *logger_get_field(void *data, const char *name) {
     return logger_sink_field(state->shared_from_this(), name);
 }
 
-struct value_t *log_level_builtin(LogLevel level,
-                                  const std::vector<value_t *> &args,
-                                  const char *name) {
-    return log_message(default_logger(), level, args, name);
-}
-
 struct value_t *log_enabled(const std::shared_ptr<log_state> &state,
                             const std::vector<value_t *> &args,
                             const char *name) {
@@ -865,16 +805,8 @@ struct value_t *call_log_builtin(
                 return NULL;
             return newuserdataval(&kLoggerType, state);
         }
-        case B_log_trace:
-            return log_level_builtin(LogLevel::Trace, args, "std.log.trace");
-        case B_log_debug:
-            return log_level_builtin(LogLevel::Debug, args, "std.log.debug");
-        case B_log_info:
-            return log_level_builtin(LogLevel::Info, args, "std.log.info");
-        case B_log_warn:
-            return log_level_builtin(LogLevel::Warn, args, "std.log.warn");
-        case B_log_error:
-            return log_level_builtin(LogLevel::Error, args, "std.log.error");
+        case B_log_emit:
+            return emit_with_level(default_logger(), args, "std.log.emit");
         case B_log_flush: {
             if (!args.empty()) {
                 yyerror("std.log.flush expects 0 arguments");

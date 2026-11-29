@@ -275,7 +275,7 @@ import {retry! as r} from util;   // 调用时写 r!(...)
 
 规范路径始终可以显式写，不受裸名遮蔽影响。例如同文件用户定义了同名 `fail`
 宏后，`fail!` 指向用户宏，`std.error.fail!` 仍指向内置宏。`error!` 也走普通
-`NAME MACRO_BANG` 路径，但不再默认指向日志宏；日志请写 `std.log.error!`。
+`NAME MACRO_BANG` 路径，但不再默认指向日志宏；日志请写 `std.log.log!`。
 `error` 本身可以是变量、字段或类型名。
 
 ## 4. 展开模型
@@ -512,7 +512,7 @@ builtin，调用点已有的泛型值仍可通过 `expr` 片段传入。
 8. **P4.3（已完成）**：`export macro` 与 `import {name!} from pkg;`（含 alias）、
    宏与值/类型命名空间的隔离、定义点宏表快照、跨包 hygiene、循环检测、
    parse-only 包读取和完整测试矩阵；引号形式的外部 module 宏导入暂不支持。
-9. **P5.1（已完成）**：`on` / `error` 评估 handler-scoped contextual；`std.log.error!` /
+9. **P5.1（已完成）**：`on` / `error` 评估 handler-scoped contextual；`std.log.log!` /
     用户宏走普通 `NAME MACRO_BANG` 路径，`type error` 走类型命名空间，`.error` 仍是普通字段；
    保留 `%prec ON`，补齐 handler body / defer / 默认参数诊断。
 10. **P5.2（已完成）**：`as` 改为 contextual；cast、import 别名与模式绑定仍是
@@ -562,7 +562,7 @@ formatter / lint / LSP 的片段覆盖、双位置诊断与 VM/JIT differential�
    或 handler-scoped contextual 方案；诊断仍由现有 handler 栈检查产生；
 14. 宏简写只支持 `name!` 与 `name! x`；列表、字典、表达式、嵌套宏和成员链
    一律写括号；`foo! { ... }` 始终是 block；
-15. `on` / `error` 已按 handler-scoped contextual 落地：`std.log.error!` 与用户宏走普通宏路径，类型与字段位置不受影响；
+15. `on` / `error` 已按 handler-scoped contextual 落地：`std.log.log!` 与用户宏走普通宏路径，类型与字段位置不受影响；
 16. 保留的默认宏绑定采用第 3.5 节的表；`std.error.fail!` /
     `std.error.recover!` / `std.error.pass!` 是规范路径，裸关键字形式与 `iter!`
     已移除；

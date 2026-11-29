@@ -54,7 +54,7 @@ def _utf8_path_cases():
         proc = run(
             'let lg = std.log.new({"output": "file", "path": %s, '
             '"name": "utf8", "level": "info", "flush": true});\n'
-            'lg.info("中文");\n' % skein_string(log_path))
+            'lg.emit("info", "中文");\n' % skein_string(log_path))
         assert proc.returncode == 0, proc.stderr
         with open(log_path, encoding="utf-8") as handle:
             assert "中文" in handle.read()

@@ -222,7 +222,7 @@ demo();
 - 片段支持 `expr`、`ident`、`expr...`、`block` 和 `type`；复合类型写作 `type(list[int])`；`ident` 片段可用 `#n ## suffix` 拼接标识符、用 `#(n)` 字符串化；
 - 尾部 block 中的 `#1`、`#2` 对应括号内实参，从 1 开始且没有 1–9 上限；它们不是变量绑定，不会遮蔽同名标识符；
 - 宏不是文本替换，也不是编译期任意执行；不能生成声明，也不支持 `pattern` / `operator` 片段；
-- `std.task.wait!`、`std.log.info!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` 裸写法；
+- `std.task.wait!`、`std.log.log!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` 裸写法；
 - 泛型负责类型抽象，宏负责语法抽象；详见 [docs/macros.md](docs/macros.md) 和 [docs/macros_user_defined.md](docs/macros_user_defined.md)。
 
 ### 数据处理与模式匹配
@@ -333,7 +333,7 @@ let n = parse_positive("0") on error(e) {
 - task 内的错误在观察点抛出：`std.task.wait!(t) on error(e) { ... }`、`std.task.wait!(launch f()) on error(e) { ... }`；
 - `launch f() on error(...)` 不能捕获任务体错误，会产生 warning；
 - `on` / `error` 是 handler-scoped contextual keyword，其他位置仍是普通标识符
-  （变量、字段、类型名均可）；日志宏使用 `std.log.error!` 等规范路径；
+  （变量、字段、类型名均可）；日志宏使用 `std.log.log!` / `std.log.log_to!`；
 - 详见 [SYNTAX.md](SYNTAX.md) 和 [docs/stdlib.md](docs/stdlib.md)。
 
 ## 能力一览

@@ -1802,14 +1802,16 @@ std.assert.schema([1, 2, 3], ["int"]);
 
 ```text
 import std;
+std.log.log!(level, message[, fields])                 // 宏，level 是 ident
+std.log.log_to!(logger, level, message[, fields])      // 宏
+
 std.log.new(options?)                 → logger
-std.log.trace/debug/info/warn/error(message[, fields])
+std.log.emit(level, message[, fields])
 std.log.enabled(level)                → bool
 std.log.flush()
 std.log.set_level(level)
 
-logger.trace/debug/info/warn/error(message[, fields])
-logger.log(level, message[, fields])
+logger.emit(level, message[, fields])
 logger.enabled(level)                 → bool
 logger.with(fields)                   → logger
 logger.set_level(level)
@@ -1834,7 +1836,7 @@ writer:   func(record)                                    // 自定义输出，�
 
 规则：
 
-- 模块级函数（`std.log.info` 等）写入默认 logger；`std.log.new` 创建独立 logger；
+- 推荐用 `std.log.log!` / `std.log.log_to!` 写日志；模块级 `std.log.emit` 写入默认 logger，`std.log.new` 创建独立 logger；
 - `logger` 是 `userdata`，`str(logger)` 返回 `logger(name)`；
 - 级别过滤在格式化之前完成，被过滤的调用不产生输出；
 - `std.log.enabled(level)` / `logger.enabled(level)` 返回该级别当前是否会输出，不修改 logger 状态；
@@ -4118,11 +4120,7 @@ std.assert.that
 std.assert.schema
 
 std.log.new
-std.log.trace
-std.log.debug
-std.log.info
-std.log.warn
-std.log.error
+std.log.emit
 std.log.enabled
 std.log.flush
 std.log.set_level

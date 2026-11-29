@@ -978,10 +978,12 @@ let n = do {
 设计说明见 [logging.md](logging.md)。
 
 ```text
+std.log.log!(level, message[, fields])               // 宏，默认 logger
+std.log.log_to!(logger, level, message[, fields])    // 宏
+
 std.log.new(options?)                  → logger
-std.log.info(message[, fields])        // 默认 logger
-logger.debug / info / warn / error(message[, fields])
-logger.log(level, message[, fields])
+std.log.emit(level, message[, fields])
+logger.emit(level, message[, fields])
 logger.with(fields)                    → logger
 ```
 
@@ -996,9 +998,9 @@ let lg = std.log.new({
   "fields": {"service": "demo"}
 });
 
-lg.info("started", {"port": 8080});
-lg.with({"request_id": "r1"}).warn("slow request", {"ms": 1200});
-lg.error("failed", {"code": 500});
+std.log.log_to!(lg, info, "started", {"port": 8080});
+std.log.log_to!(lg.with({"request_id": "r1"}), warn, "slow request", {"ms": 1200});
+std.log.log_to!(lg, error, "failed", {"code": 500});
 ```
 
 输出：
@@ -1012,7 +1014,7 @@ JSON 输出：
 
 ```text
 let lg = std.log.new({"format": "json", "time": "utc", "name": "app"});
-lg.info("done", {"ms": 12});
+std.log.log_to!(lg, info, "done", {"ms": 12});
 ```
 
 ```json

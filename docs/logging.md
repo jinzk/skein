@@ -27,19 +27,26 @@
 
 ```text
 import std;
+std.log.log!(level, message[, fields])                 // 宏
+std.log.log_to!(logger, level, message[, fields])      // 宏
+
 std.log.new(options?)                  → logger
-std.log.trace/debug/info/warn/error(message[, fields])
+std.log.emit(level, message[, fields])
 std.log.enabled(level)                 → bool
 std.log.flush()
 std.log.set_level(level)
 
-logger.trace/debug/info/warn/error(message[, fields])
-logger.log(level, message[, fields])
+logger.emit(level, message[, fields])
 logger.enabled(level)                  → bool
 logger.with(fields)                    → logger
 logger.set_level(level)
 logger.flush()
 ```
+
+日志只有两个宏入口：`std.log.log!` 写默认 logger，`std.log.log_to!` 写指定
+logger。`level` 是宏的 `ident` 片段，调用点写裸标识符（如 `info`、`warn`），
+展开期校验白名单后字符串化为运行时 `level` 参数。运行时核心 `emit` /
+`enabled` 的 `level` 仍是字符串。
 
 `logger` 是内置 `userdata` 类型：
 
@@ -49,7 +56,16 @@ std.type.kind_of(logger)   // "userdata"
 str(logger)       // "logger(app)" 或 "logger"
 ```
 
-模块级函数写入默认 logger（stderr、`info`、文本格式）。
+模块级核心函数写入默认 logger（stderr、`info`、文本格式）；日常脚本推荐直接用
+`std.log.log!`，只有需要手工组合 `enabled` / `emit` 时才调用核心函数。
+
+```text
+std.log.log!(info, "ready", {"ms": elapsed()});
+std.log.log_to!(worker_logger, warn, "retry", {"n": 3});
+```
+
+`log_to!` 只求值一次 `logger` 表达式，用它同时查询 `enabled` 和写入记录；即使
+级别关闭，这个表达式也会求值，而 `message` / `fields` 完全不求值。
 
 > 数学函数 `std.math.log`（需要 `import std;`）与 logger 概念容易混淆，
 > 示例中的 logger 变量使用 `lg`。
@@ -108,12 +124,14 @@ TRACE < DEBUG < INFO < WARN < ERROR
 低于当前级别的调用不会格式化字段，也不会写输出。
 
 `std.log.enabled(level)` 和 `logger.enabled(level)` 返回该级别当前是否会输出。
-宏可以先用它保护参数表达式，使被过滤的调用完全不求值参数和字段。
+两个日志宏展开后先用它保护参数表达式，使被过滤的调用完全不求值 `message` 和
+`fields`；宏里的 `level` 必须在
+`trace` / `debug` / `info` / `warn` / `error` 白名单内，否则展开期直接报错。
 
 ### 字段与上下文
 
 ```text
-lg.with({"request_id": "r1"}).info("done", {"ms": 12});
+lg.with({"request_id": "r1"}).emit("info", "done", {"ms": 12});
 ```
 
 - 输出同时包含基础字段、`with` 字段和调用字段；

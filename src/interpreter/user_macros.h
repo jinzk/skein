@@ -55,6 +55,9 @@ struct user_macro_template {
 };
 
 void user_macros_reset();
+/* Reinstalls the built-in `std.log.log!` / `std.log.log_to!` templates.
+ * Called by reset so every parse starts with the logging macros available. */
+void user_macros_install_builtin_log();
 void user_macros_push();
 void user_macros_pop();
 void user_macros_set_template_mode(bool enabled);

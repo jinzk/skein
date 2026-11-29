@@ -1,7 +1,9 @@
 #include "user_macros.h"
 
+#include "builtin_ids.h"
 #include "diagnostics.h"
 #include "error_report.h"
+#include "log_levels.h"
 #include "macros.h"
 #include "repl_ui.h"
 #include "static_type.h"
@@ -97,6 +99,10 @@ struct expansion_state {
     std::shared_ptr<std::unordered_set<std::string>> used =
         std::make_shared<std::unordered_set<std::string>>();
     int expansion_id = 0;
+    /* Call-site location used by diagnostics raised while cloning a built-in
+     * template whose nodes carry no source location of their own. */
+    int call_line = 0;
+    int call_column = 0;
     bool failed = false;
     bool validate_only = false;
     /* True only while cloning the template body.  Literal generic
@@ -201,6 +207,8 @@ struct type_constraint *dup_type(const struct type_constraint *type) {
 
 struct related_scope;
 thread_local const related_scope *g_related_scope = NULL;
+
+bool macro_callee_path(const struct ast *callee, std::string *path);
 
 /* Errors raised while expanding a template are reported at the call site.
  * Attach the macro definition point so lint and LSP can show both locations.
@@ -373,6 +381,19 @@ bool resolve_stringify_ident(const char *encoded, expansion_state &state,
         report_at(line, column,
                   "macro stringify requires an ident fragment",
                   param_name.c_str());
+        state.failed = true;
+        return false;
+    }
+    const bool builtin_log_level =
+        !state.validate_only && param_name == "level" && state.macro &&
+        (state.macro->name == "std.log.log" ||
+         state.macro->name == "std.log.log_to");
+    if (builtin_log_level &&
+        !skein::log_levels::contains(it->second.ident)) {
+        const int error_line = line > 0 ? line : state.call_line;
+        const int error_column = column > 0 ? column : state.call_column;
+        report_at(error_line, error_column, "unknown log level",
+                  it->second.ident.c_str());
         state.failed = true;
         return false;
     }
@@ -913,9 +934,16 @@ struct ast *clone_call_arg_list(const struct list_node *list,
         value = clone_node(list->value, state, clone_context::arg);
     }
     /* `explist` is right-recursive: its final link can be the last argument
-     * itself rather than another 'L' node.  Clone through the generic path so
-     * both nested lists and terminal arguments are handled. */
-    struct ast *next = clone_node(list->next, state, clone_context::arg);
+     * itself rather than another 'L' node.  An `expr...` fragment may be that
+     * final link, so splice it here instead of cloning it as a name. */
+    std::string next_param;
+    struct ast *next = NULL;
+    if (is_expand_node(list->next, &next_param)) {
+        next = splice_arg_expansion(next_param.c_str(), state,
+                                    list->next->line, list->next->column);
+    } else {
+        next = clone_node(list->next, state, clone_context::arg);
+    }
     if (!value)
         value = newnullast();
     struct ast *result = newast('L', value, next);
@@ -1747,11 +1775,9 @@ void collect_macro_calls(const struct ast *node,
     if (node->nodetype == NODE_USER_MACRO_CALL) {
         const struct user_macro_call_node *call =
             (const struct user_macro_call_node *)node;
-        if (call->callee && call->callee->nodetype == 'N') {
-            const char *name = ((const struct symref *)call->callee)->name;
-            if (name && !is_internal_name(name))
-                out.push_back(name);
-        }
+        std::string name;
+        if (macro_callee_path(call->callee, &name))
+            out.push_back(name);
         collect_macro_calls(call->callee, out);
         collect_macro_calls(call->args, out);
         collect_macro_calls(call->block, out);
@@ -1970,14 +1996,31 @@ bool check_macro_cycle(const macro_entry &entry, const std::string &self,
     return true;
 }
 
-bool is_bare_name(const struct ast *callee, std::string *name) {
-    if (!callee || callee->nodetype != 'N')
+/* User macros may be registered under dotted canonical names, for example
+ * `std.log.log`.  A dotted call is a 'j' node whose right side is a string
+ * literal, so walk it back into a single canonical path. */
+bool macro_callee_path(const struct ast *callee, std::string *path) {
+    if (!callee)
         return false;
-    const char *raw = ((const struct symref *)callee)->name;
-    if (!raw || is_internal_name(raw))
+    if (callee->nodetype == 'N') {
+        const struct symref *ref = (const struct symref *)callee;
+        if (!ref->name || is_internal_name(ref->name))
+            return false;
+        if (path)
+            *path = ref->name;
+        return true;
+    }
+    if (callee->nodetype != 'j')
         return false;
-    if (name)
-        *name = raw;
+    std::string base;
+    if (!macro_callee_path(callee->l, &base))
+        return false;
+    const struct val *field = (const struct val *)callee->r;
+    if (!field || field->nodetype != 'V' || !field->val ||
+        field->val->type != T_string)
+        return false;
+    if (path)
+        *path = base + "." + ((const string_value_t *)field->val)->value;
     return true;
 }
 
@@ -2026,6 +2069,8 @@ struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
     expansion_state state;
     state.macro = &macro;
     state.expansion_id = g_next_expansion_id++;
+    state.call_line = line;
+    state.call_column = column;
     /* Call-site fragments keep their own names, so clone them without the
      * template's hygiene renaming state. */
     expansion_state fragment_state = fragment_state_for(state);
@@ -2202,7 +2247,7 @@ struct ast *expand_macro_impl(struct ast *callee, struct ast *args,
     }
     ++g_expansion_depth;
     std::string name;
-    if (is_bare_name(callee, &name)) {
+    if (macro_callee_path(callee, &name)) {
         macro_entry *entry = find_macro(name.c_str());
         if (entry) {
             struct ast *result = expand_user_macro(entry, args, block,
@@ -2255,6 +2300,7 @@ std::vector<user_macro_info> user_macros_snapshot() {
 
 void user_macros_reset() {
     g_macros.clear();
+    user_macros_install_builtin_log();
 }
 
 void user_macros_push() {
@@ -2292,7 +2338,7 @@ bool user_macros_in_placeholder_context() {
 
 bool user_macro_callee_is_defined(struct ast *callee) {
     std::string name;
-    return is_bare_name(callee, &name) && find_macro(name.c_str()) != NULL;
+    return macro_callee_path(callee, &name) && find_macro(name.c_str()) != NULL;
 }
 
 void user_macros_set_export_key(const char *key) {
@@ -2494,6 +2540,100 @@ bool user_macro_define(const char *name,
         g_exported_macros[g_export_key][name] = std::move(exported);
     }
     return true;
+}
+
+namespace {
+
+char *dup_builtin_text(const char *text) {
+    const std::size_t size = std::strlen(text) + 1;
+    char *copy = (char *)std::malloc(size);
+    if (!copy) {
+        yyerror("out of space");
+        std::exit(0);
+    }
+    std::memcpy(copy, text, size);
+    return copy;
+}
+
+struct ast *param_ref(const char *prefix, const char *name) {
+    const std::string text = std::string(prefix) + name;
+    return newref(dup_builtin_text(text.c_str()));
+}
+
+struct ast *arg_list(struct ast *first, struct ast *second) {
+    return newast('L', first, second);
+}
+
+struct ast *builtin(int id, struct ast *args) {
+    return newcall(newbuiltin(id), args);
+}
+
+struct ast *member_call(struct ast *base, const char *field,
+                        struct ast *args) {
+    return newcall(newast('j', base, newstr(field)), args);
+}
+
+struct ast *guarded_call(struct ast *enabled, struct ast *body) {
+    return newflow('T', enabled, newscope(body), newnullast());
+}
+
+void install_log_macro(const char *name,
+                       const std::vector<user_macro_param> &params,
+                       struct ast *body) {
+    if (find_macro(name))
+        return;
+    const std::string saved_export = user_macros_export_key();
+    user_macros_set_export_key(nullptr);
+    user_macro_define(name, params, body, 0, 0);
+    user_macros_set_export_key(saved_export.c_str());
+}
+
+} // namespace
+
+void user_macros_install_builtin_log() {
+    std::vector<user_macro_param> log_params(3);
+    log_params[0].kind = user_macro_param_kind::ident;
+    log_params[0].name = "level";
+    log_params[1].kind = user_macro_param_kind::expr;
+    log_params[1].name = "message";
+    log_params[2].kind = user_macro_param_kind::expr_list;
+    log_params[2].name = "fields";
+
+    struct ast *log_args = arg_list(
+        param_ref(USER_MACRO_STRINGIFY_PREFIX, "level"),
+        arg_list(param_ref(USER_MACRO_PARAM_PREFIX, "message"),
+                 param_ref(USER_MACRO_EXPAND_PREFIX, "fields")));
+    struct ast *log_body = guarded_call(
+        builtin(B_log_enabled,
+                param_ref(USER_MACRO_STRINGIFY_PREFIX, "level")),
+        builtin(B_log_emit, log_args));
+    install_log_macro("std.log.log", log_params, log_body);
+
+    std::vector<user_macro_param> log_to_params(4);
+    log_to_params[0].kind = user_macro_param_kind::expr;
+    log_to_params[0].name = "logger";
+    log_to_params[1].kind = user_macro_param_kind::ident;
+    log_to_params[1].name = "level";
+    log_to_params[2].kind = user_macro_param_kind::expr;
+    log_to_params[2].name = "message";
+    log_to_params[3].kind = user_macro_param_kind::expr_list;
+    log_to_params[3].name = "fields";
+
+    struct ast *binding = newvar(dup_builtin_text("__log_target"),
+                                 param_ref(USER_MACRO_PARAM_PREFIX, "logger"));
+    struct ast *to_args = arg_list(
+        param_ref(USER_MACRO_STRINGIFY_PREFIX, "level"),
+        arg_list(param_ref(USER_MACRO_PARAM_PREFIX, "message"),
+                 param_ref(USER_MACRO_EXPAND_PREFIX, "fields")));
+    struct ast *to_call = member_call(newref(dup_builtin_text("__log_target")),
+                                      "emit", to_args);
+    struct ast *to_enabled =
+        member_call(newref(dup_builtin_text("__log_target")), "enabled",
+                    param_ref(USER_MACRO_STRINGIFY_PREFIX, "level"));
+    struct ast *branch = newflow('T', to_enabled, newscope(to_call),
+                                 newnullast());
+    struct ast *sequence = newast('L', binding, branch);
+    install_log_macro("std.log.log_to", log_to_params, newscope(sequence));
 }
 
 struct ast *expand_macro(struct ast *callee, struct ast *args,

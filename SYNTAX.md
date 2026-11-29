@@ -39,7 +39,7 @@ null true false
 `on` / `error` 不是全局保留字：它们只在 `do { ... } on error(e) { ... }` handler
 位置作为 contextual keyword（保留 `%prec ON` 的绑定规则）；其他位置仍是普通
 标识符，可声明为变量、字段名或类型名。日志宏使用规范路径
-`std.log.error!`；`error!` 只有用户自定义宏时才会解析。
+`std.log.log!(error, ...)`；`error!` 只有用户自定义宏时才会解析。
 
 `as` 也不是全局保留字：它只在表达式之后（cast）、import 别名与模式绑定
 （`case P as p`）位置作为 contextual keyword；其他位置可作为变量、字段或宏名。
@@ -92,7 +92,7 @@ contextual keyword，不是全局保留字：`launch f()` 启动 task，`await f
 抛出、恢复与传播错误使用内置宏 `std.error.fail!` / `std.error.recover!` /
 `std.error.pass!`；裸 `fail` / `recover` / `pass` 只是普通标识符。
 `on` / `error` 已按 handler-scoped contextual 处理：
-`std.log.error!` 是日志宏的规范路径，`: error` 走类型命名空间，`.error` 是普通字段。
+`std.log.log!(error, ...)` 是日志宏的规范路径，`: error` 走类型命名空间，`.error` 是普通字段。
 设计见 [`docs/macros_user_defined.md`](docs/macros_user_defined.md)。
 
 
@@ -903,18 +903,14 @@ import std;
 std.assert.that!(condition[, message])
 std.assert.schema!(value, spec)
 
-std.log.trace!(message[, fields])
-std.log.debug!(message[, fields])
-std.log.info!(message[, fields])
-std.log.warn!(message[, fields])
-std.log.error!(message[, fields])
-
+std.log.log!(level, message[, fields])
 std.log.log_to!(logger, level, message[, fields])
 
 capture! { statements }
 ```
 
-日志宏会先检查 `enabled(level)`，级别关闭时参数表达式不求值。
+日志宏的 `level` 是 `ident` 片段，写裸标识符并在展开期校验白名单；宏先检查
+`enabled(level)`，级别关闭时 `message` / `fields` 不求值。
 `capture! { ... }` 展开成 `std.result.capture(func() { ... })`。
 
 宏在 typecheck 前展开成普通 AST，不提供类型内省、编译期执行、递归展开或专用

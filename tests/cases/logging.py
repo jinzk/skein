@@ -14,8 +14,8 @@ def run_cases():
         "import std;\n"
         'let lg = std.log.new({"name": "app", "level": "info", '
         '"time": "utc"});\n'
-        'lg.debug("hidden");\n'
-        'lg.info("hello", {"count": 3, "ok": true});\n'
+        'lg.emit("debug", "hidden");\n'
+        'lg.emit("info", "hello", {"count": 3, "ok": true});\n'
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == "", proc.stdout
@@ -29,8 +29,8 @@ def run_cases():
     proc = run(
         "import std;\n"
         'let lg = std.log.new({"name": "app", "fields": {"service": "demo"}});\n'
-        'lg.with({"request_id": "r1"}).warn("scoped");\n'
-        'lg.info("plain");\n'
+        'lg.with({"request_id": "r1"}).emit("warn", "scoped");\n'
+        'lg.emit("info", "plain");\n'
     )
     lines = proc.stderr.strip().splitlines()
     assert len(lines) == 2, proc.stderr
@@ -41,7 +41,7 @@ def run_cases():
     proc = run(
         "import std;\n"
         'let lg = std.log.new({"format": "json", "name": "j", "time": "utc"});\n'
-        'lg.info("msg", {"s": "x\\"y", "n": null, "l": [1, 2], '
+        'lg.emit("info", "msg", {"s": "x\\"y", "n": null, "l": [1, 2], '
         '"b": true, "f": 1.5});\n'
     )
     payload = json.loads(proc.stderr.strip())
@@ -57,8 +57,8 @@ def run_cases():
         "import std;\n"
         'let lg = std.log.new({"writer": func(record) { std.io.print(record); }, '
         '"name": "w"});\n'
-        'lg.info("captured", {"x": 1});\n'
-        'lg.debug("hidden");\n'
+        'lg.emit("info", "captured", {"x": 1});\n'
+        'lg.emit("debug", "hidden");\n'
     )
     assert proc.returncode == 0, proc.stderr
     assert "INFO  w: captured x=1" in proc.stdout, proc.stdout
@@ -67,10 +67,10 @@ def run_cases():
     proc = run(
         "import std;\n"
         'let lg = std.log.new({});\n'
-        'lg.log("warn", "warned");\n'
-        'lg.log("trace", "filtered");\n'
+        'lg.emit("warn", "warned");\n'
+        'lg.emit("trace", "filtered");\n'
         'lg.set_level("trace");\n'
-        'lg.log("trace", "visible");\n'
+        'lg.emit("trace", "visible");\n'
     )
     assert "WARN" in proc.stderr and "warned" in proc.stderr, proc.stderr
     assert "visible" in proc.stderr, proc.stderr
@@ -78,9 +78,9 @@ def run_cases():
 
     proc = run(
         "import std;\n"
-        'std.log.info("default line");\n'
+        'std.log.emit("info", "default line");\n'
         'std.log.set_level("debug");\n'
-        'std.log.debug("debug line");\n'
+        'std.log.emit("debug", "debug line");\n'
         "std.log.flush();\n"
     )
     assert "INFO  default line" in proc.stderr, proc.stderr
@@ -102,8 +102,8 @@ def run_cases():
             f'let lg = std.log.new({{"output": "file", '
             f'"path": {skein_string(path)}, "format": "json", '
             '"name": "file"});\n'
-            'lg.info("one", {"x": 1});\n'
-            'lg.warn("two");\n'
+            'lg.emit("info", "one", {"x": 1});\n'
+            'lg.emit("warn", "two");\n'
             "lg.flush();\n"
         )
         assert proc.returncode == 0, proc.stderr
@@ -117,7 +117,7 @@ def run_cases():
             f'let lg = std.log.new({{"output": "file", '
             f'"path": {skein_string(path)}, "format": "json", '
             '"append": false});\n'
-            'lg.info("truncated");\n'
+            'lg.emit("info", "truncated");\n'
             "lg.flush();\n"
         )
         assert proc.returncode == 0, proc.stderr
@@ -149,8 +149,23 @@ def run_cases():
     )
     check(
         "std log message type",
-        "import std;\nstd.log.new({}).info(1);\n",
+        "import std;\nstd.log.new({}).emit(\"info\", 1);\n",
         stderr="message must be a string",
+    )
+    check(
+        "std log level methods removed",
+        "import std;\nstd.log.new({}).info(1);\n",
+        stderr="logger has no field info",
+    )
+    check(
+        "std log level macros removed",
+        "std.log.info!(\"x\");\n",
+        stderr="macro std.log.info is not a known",
+    )
+    check(
+        "std log module level functions removed",
+        "std.log.info(\"x\");\n",
+        stderr="key not found",
     )
 
     proc = run(

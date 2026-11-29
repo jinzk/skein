@@ -772,11 +772,7 @@ value_t *build_namespace_impl() {
         newstrval("log"),
         builtin_module({
             {"new", B_log_new},
-            {"trace", B_log_trace},
-            {"debug", B_log_debug},
-            {"info", B_log_info},
-            {"warn", B_log_warn},
-            {"error", B_log_error},
+            {"emit", B_log_emit},
             {"enabled", B_log_enabled},
             {"flush", B_log_flush},
             {"set_level", B_log_set_level},

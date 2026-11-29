@@ -200,7 +200,7 @@ package web {
       if ((detail).length() > max_body) {
         detail = std.string.substr(detail, 0, max_body);
       }
-      logger.error("request_failed", {
+      logger.emit("error", "request_failed", {
         "request_id": std.dict.get(req, "request_id", null),
         "trace_id": std.dict.get(req, "trace_id", null),
         "span_id": std.dict.get(req, "span_id", null),
@@ -249,7 +249,7 @@ package web {
                            std.type.kind_of(body) == "bytes")) {
         size = (body).length();
       }
-      logger.info("request", {
+      logger.emit("info", "request", {
         "request_id": std.dict.get(req, "request_id", null),
         "method": std.dict.get(req, "method", null),
         "path": std.dict.get(req, "path", null),

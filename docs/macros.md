@@ -38,7 +38,7 @@ name!(expr, ...) { statements }
 示例：
 
 ```text
-std.log.info!("ready", {"service": "api"});
+std.log.log!(info, "ready", {"service": "api"});
 capture! { return int("42"); }
 ```
 
@@ -59,7 +59,7 @@ name! x     // 单个 NAME 参数
 只保留下列便利宏的默认解析期绑定；右侧规范路径始终可以显式调用。用户自定义
 宏可以遮蔽裸名，规范路径不受影响，见
 [`docs/macros_user_defined.md`](macros_user_defined.md)。日志宏没有裸名别名，
-必须写 `std.log.*!`。`iter!` 已移除，迭代使用 `x.iter()`。
+必须写 `std.log.log!` / `std.log.log_to!`。`iter!` 已移除，迭代使用 `x.iter()`。
 
 | 裸名 | 规范路径 |
 | --- | --- |
@@ -95,24 +95,22 @@ schema 是纯数据描述，不是类型标注，也不是 `shape` 类型。
 ### 3.2 默认 logger
 
 ```text
-std.log.trace!("message"[, fields])
-std.log.debug!("message"[, fields])
-std.log.info!("message"[, fields])
-std.log.warn!("message"[, fields])
-std.log.error!("message"[, fields])
+std.log.log!(level, message[, fields])
 ```
 
-`std.log.info!("done", {"ms": elapsed()})` 展开为：
+`level` 是 `ident` 片段，调用点写裸标识符；展开期按
+`trace` / `debug` / `info` / `warn` / `error` 白名单校验，并用 `#(level)`
+字符串化为运行时参数。`std.log.log!(info, "done", {"ms": elapsed()})` 展开为：
 
 ```text
 import std;
 if (std.log.enabled("info")) {
-  std.log.info("done", {"ms": elapsed()});
+  std.log.emit("info", "done", {"ms": elapsed()});
 }
 ```
 
 级别关闭时，`message` 和 `fields` 表达式完全不求值，宏表达式的结果是 `null`。
-`std.log.error!` 与普通 `NAME MACRO_BANG` 走同一条解析路径；`error!` 不再默认
+`std.log.log!` 与普通 `NAME MACRO_BANG` 走同一条解析路径；`error!` 不再默认
 指向日志宏，只有用户自定义同名宏时才会解析。`error` 本身已不是保留字，
 `: error` 走类型命名空间，`.error` 是普通字段。
 
@@ -125,16 +123,20 @@ std.log.log_to!(logger, level, message[, fields])
 示例：
 
 ```text
-std.log.log_to!(lg, "debug", "cache miss", {"key": key});
+std.log.log_to!(lg, debug, "cache miss", {"key": key});
 ```
 
-展开为：
+展开为（概念形式，`__log_target` 是宏生成的卫生名字）：
 
 ```text
-if (lg.enabled("debug")) {
-  lg.log("debug", "cache miss", {"key": key});
+let __log_target = lg;
+if (__log_target.enabled("debug")) {
+  __log_target.emit("debug", "cache miss", {"key": key});
 }
 ```
+
+`logger` 表达式只求值一次；级别关闭时仍会求值它以查询 `enabled`，但
+`message` / `fields` 不求值。
 
 ### 3.4 捕获为 result
 

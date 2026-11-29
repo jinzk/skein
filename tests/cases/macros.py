@@ -103,14 +103,14 @@ def run_cases():
     check(
         "log macro rejects unknown level at expansion",
         'import std;\nstd.log.log!(verbose, "x");\n',
-        stderr="unknown log level: verbose",
+        stderr="unknown macro ident value: verbose",
     )
     check(
         "log_to macro rejects unknown level at expansion",
         'import std;\n'
         'let lg = std.log.new({});\n'
         'std.log.log_to!(lg, verbose, "x");\n',
-        stderr="unknown log level: verbose",
+        stderr="unknown macro ident value: verbose",
     )
     check(
         "removed level macro path",
@@ -262,6 +262,40 @@ def run_cases():
         'func test() { label!(1); }\n'
         'test();\n',
         stderr="macro stringify requires an ident fragment",
+    )
+    check(
+        "user macro constrained ident accepts listed values",
+        'macro emit_level(level: ident[fast, safe], msg: expr) {\n'
+        '  println(#(level) + ": " + #msg);\n'
+        '}\n'
+        'emit_level!(fast, "hi");\n',
+        stdout="fast: hi",
+    )
+    check(
+        "user macro constrained ident rejects unlisted values",
+        'macro emit_level(level: ident[fast, safe], msg: expr) {\n'
+        '  println(#(level) + ": " + #msg);\n'
+        '}\n'
+        'emit_level!(slow, "hi");\n',
+        stderr="unknown macro ident value: slow",
+    )
+    check(
+        "user macro constrained ident also guards paste",
+        'let safe_mode = 4;\n'
+        'macro mode(n: ident[fast, safe]) { return #n ## _mode; }\n'
+        'func test(): int { return mode!(safe); }\n'
+        'println(str(test()));\n',
+        stdout="4",
+    )
+    check(
+        "user macro value list requires ident fragment",
+        'macro bad(x: expr[fast, safe]) { return 1; }\n',
+        stderr="only ident parameters support a value list",
+    )
+    check(
+        "user macro ident value list rejects duplicates",
+        'macro bad(n: ident[fast, fast]) { println(#(n)); }\n',
+        stderr="duplicate macro ident value: fast",
     )
     check(
         "user macro ident paste in type position",

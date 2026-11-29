@@ -17,7 +17,8 @@ typecheck 前展开**。它不应变成编译期任意执行，也不应触碰�
 
 - 宏声明是静态 AST 模板，宏体用 `#参数名` 标记占位符；
 - 支持 `expr`、`ident`、一个尾部 `expr...`、一个尾部 `block`，以及只用于
-  类型位置的 `type` 片段（G2）；
+  类型位置的 `type` 片段（G2）；`ident` 可写成 `ident[a, b]` 声明调用点
+  标识符白名单；
 - 宏调用保持现有 `name!(...)` / `name! { ... }` / `name!(...) { ... }` 形式；
   后续阶段只追加两种简写：`name!`（零参数）与 `name! x`（单个 `NAME`
   参数），所有其他参数仍必须写在括号内；
@@ -61,7 +62,7 @@ macro name(param: expr, label: ident, body: block) {
 | 片段 | 声明写法 | 允许出现的位置 | 语义 |
 | --- | --- | --- | --- |
 | 表达式 | `x: expr` | 表达式位置 | 克隆调用点表达式，必要时加括号保持优先级 |
-| 标识符 | `n: ident` | 名字位置，如 `let #n = ...` | 保留调用点拼写，故意不参与 hygiene 重命名 |
+| 标识符 | `n: ident` / `n: ident[fast, safe]` | 名字位置，如 `let #n = ...` | 保留调用点拼写，故意不参与 hygiene 重命名；值列表把实参限制为列出的标识符 |
 | 标识符拼接 | `#n ## suffix` / `#n ## #m` | 名字位置 | 把 `ident` 片段与字面后缀或另一个 `ident` 片段拼成一个新标识符 |
 | 标识符字符串化 | `#(n)` | 表达式位置 | 把 `ident` 片段的调用点拼写转为普通字符串 |
 | 表达式序列 | `xs: expr...` | 最后一个表达式参数，可紧接尾部 `block` | 展开为逗号分隔的表达式列表 |
@@ -77,6 +78,8 @@ macro name(param: expr, label: ident, body: block) {
 - `type` 片段不支持 `...`，不能作为值或名字使用；
 - `##` 只用于宏模板中的标识符拼接：左侧必须是 `ident` 片段，右侧可以是字面标识符或另一个 `ident` 片段；结果必须是合法且非关键字的标识符；
 - `#(n)` 只接受 `ident` 片段，生成普通字符串字面量，只能用于表达式位置；`expr` / `type` / `block` 片段不能字符串化；
+- `ident[a, b]` 只能用于 `ident` 片段，列表至少一项且不能有重复值；调用点传入列表外的标识符时，在实参绑定阶段报展开期错误；
+- 受约束 `ident` 与裸 `ident` 一样可用于名字位置、`#n ## suffix` 和 `#(n)`；白名单只限制调用点拼写，不是类型或运行时值；
 - 拼接结果按调用点名字处理，不参与 hygiene 重命名；右侧字面标识符只取拼写，不解析为模板里的变量；
 - 不支持 `pattern`、`module`、`operator` 片段；
 - `#名字` 只用于宏定义模板体，只能引用当前宏的参数，未声明的占位符是定义期语法错误；
@@ -108,6 +111,17 @@ macro label(n: ident) {
 }
 
 label!(user_count)  // 打印 user_count
+```
+
+`ident[...]` 把 DSL 关键字限制在展开期检查，日志宏自己的 `level` 也使用同一机制：
+
+```text
+macro emit_level(level: ident[fast, safe], msg: expr) {
+  println(#(level) + ": " + #msg);
+}
+
+emit_level!(fast, "hi");   // fast: hi
+emit_level!(slow, "hi");   // 展开期错误：unknown macro ident value: slow
 ```
 
 `type` 片段只接受调用点的普通类型名、限定名（`pkg.Type` / `pkg.Proto`）和内建
@@ -390,6 +404,8 @@ builtin，调用点已有的泛型值仍可通过 `expr` 片段传入。
 - 未知占位符；
 - 片段类型不匹配，例如把 `expr` 放进 `ident` 位置，或把 `expr` / `ident` /
   `block` 放进类型位置；
+- `ident[a, b]` 收到列表外的标识符（`unknown macro ident value`）；
+- 值列表用于非 `ident` 片段（`only ident parameters support a value list`），或列表项重复；
 - `type` 片段收到表达式或约束标记；非 `type` 片段进入类型或泛型实参位置；
 - `expr...` 不是最后一个表达式参数，或作为普通值使用
   （`expr... fragment must be used in an argument list`）；
@@ -415,7 +431,7 @@ builtin，调用点已有的泛型值仍可通过 `expr` 片段传入。
 ## 8. 工具链
 
 - **formatter**：无损往返 `macro` 声明、`#param` 占位符、调用点 block 的 `#N`、
-  `expr...`、`T: type`、类型位置的 `#T`、宏调用和 selective import；CLI 与 LSP 的
+  `expr...`、`n: ident[a, b]`、`T: type`、类型位置的 `#T`、宏调用和 selective import；CLI 与 LSP 的
   格式化校验都只做语法检查，不解析宏调用；
 - **lint**：报告未使用片段、未知宏、模板中的非法占位符与非法片段位置；宏展开
   错误同时给出调用点（主位置）与模板定义点（related location）；
@@ -430,6 +446,7 @@ builtin，调用点已有的泛型值仍可通过 `expr` 片段传入。
 ### 9.1 parser / 展开
 
 - 五种片段（`expr` / `ident` / `expr...` / `block` / `type`）单独与组合使用；
+- 受约束 `ident[a, b]` 的合法值、非法值、拼接/字符串化与非法声明；
 - `expr...` 后接尾部 `block`；
 - 内置宏与用户宏同名冲突；
 - 声明前调用、未知宏、递归宏；

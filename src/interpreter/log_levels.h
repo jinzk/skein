@@ -22,14 +22,6 @@ inline constexpr level_info levels[] = {
 inline constexpr std::size_t level_count =
     sizeof(levels) / sizeof(levels[0]);
 
-inline bool contains(std::string_view name) {
-    for (const level_info &level : levels) {
-        if (level.name == name)
-            return true;
-    }
-    return false;
-}
-
 } // namespace skein::log_levels
 
 #endif

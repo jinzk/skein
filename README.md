@@ -219,7 +219,7 @@ func demo() {
 demo();
 ```
 
-- 片段支持 `expr`、`ident`、`expr...`、`block` 和 `type`；复合类型写作 `type(list[int])`；`ident` 片段可用 `#n ## suffix` 拼接标识符、用 `#(n)` 字符串化；
+- 片段支持 `expr`、`ident`、`expr...`、`block` 和 `type`；复合类型写作 `type(list[int])`；`ident` 片段可用 `#n ## suffix` 拼接标识符、用 `#(n)` 字符串化，也可写 `ident[fast, safe]` 声明调用点白名单；
 - 尾部 block 中的 `#1`、`#2` 对应括号内实参，从 1 开始且没有 1–9 上限；它们不是变量绑定，不会遮蔽同名标识符；
 - 宏不是文本替换，也不是编译期任意执行；不能生成声明，也不支持 `pattern` / `operator` 片段；
 - `std.task.wait!`、`std.log.log!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` 裸写法；

@@ -44,9 +44,10 @@ logger.flush()
 ```
 
 日志只有两个宏入口：`std.log.log!` 写默认 logger，`std.log.log_to!` 写指定
-logger。`level` 是宏的 `ident` 片段，调用点写裸标识符（如 `info`、`warn`），
-展开期校验白名单后字符串化为运行时 `level` 参数。运行时核心 `emit` /
-`enabled` 的 `level` 仍是字符串。
+logger。`level` 是宏的受限 `ident` 片段，调用点写裸标识符（如 `info`、`warn`），
+白名单由通用 `ident[trace, debug, info, warn, error]` 声明，在实参绑定时校验后
+字符串化为运行时 `level` 参数。用户宏可用同样的 `ident[a, b]` 写法。运行时核心
+`emit` / `enabled` 的 `level` 仍是字符串。
 
 `logger` 是内置 `userdata` 类型：
 
@@ -126,7 +127,8 @@ TRACE < DEBUG < INFO < WARN < ERROR
 `std.log.enabled(level)` 和 `logger.enabled(level)` 返回该级别当前是否会输出。
 两个日志宏展开后先用它保护参数表达式，使被过滤的调用完全不求值 `message` 和
 `fields`；宏里的 `level` 必须在
-`trace` / `debug` / `info` / `warn` / `error` 白名单内，否则展开期直接报错。
+`trace` / `debug` / `info` / `warn` / `error` 白名单内，否则实参绑定时报错
+`unknown macro ident value`。
 
 ### 字段与上下文
 

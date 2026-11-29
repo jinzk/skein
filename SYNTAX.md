@@ -894,7 +894,8 @@ name!(expr, ...) { statements }
 它只在用户宏的尾部 block 内合法，不是普通名字绑定，因此不会遮蔽同名变量。
 `expr...` 的每个展开值各占一个位置；嵌套宏的 block 中 `#N` 绑定最近的宏调用。
 `ident` 片段可用 `#n ## suffix` 或 `#n ## #m` 拼接标识符，结果按调用点名字处理；
-`#(n)` 把 `ident` 片段转为普通字符串。
+`#(n)` 把 `ident` 片段转为普通字符串。`ident[a, b]` 给标识符片段声明调用点白名单，
+在实参绑定时检查；受约束片段仍可拼接和字符串化。
 
 首批宏：
 
@@ -909,7 +910,8 @@ std.log.log_to!(logger, level, message[, fields])
 capture! { statements }
 ```
 
-日志宏的 `level` 是 `ident` 片段，写裸标识符并在展开期校验白名单；宏先检查
+日志宏的 `level` 是 `ident[trace, debug, info, warn, error]` 片段，写裸标识符并在
+实参绑定时校验白名单；用户宏可用同样的 `ident[a, b]` 写法。宏先检查
 `enabled(level)`，级别关闭时 `message` / `fields` 不求值。
 `capture! { ... }` 展开成 `std.result.capture(func() { ... })`。
 

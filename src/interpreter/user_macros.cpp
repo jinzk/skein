@@ -384,19 +384,6 @@ bool resolve_stringify_ident(const char *encoded, expansion_state &state,
         state.failed = true;
         return false;
     }
-    const bool builtin_log_level =
-        !state.validate_only && param_name == "level" && state.macro &&
-        (state.macro->name == "std.log.log" ||
-         state.macro->name == "std.log.log_to");
-    if (builtin_log_level &&
-        !skein::log_levels::contains(it->second.ident)) {
-        const int error_line = line > 0 ? line : state.call_line;
-        const int error_column = column > 0 ? column : state.call_column;
-        report_at(error_line, error_column, "unknown log level",
-                  it->second.ident.c_str());
-        state.failed = true;
-        return false;
-    }
     mark_used(state, param_name);
     *out = it->second.ident;
     return true;
@@ -2062,6 +2049,15 @@ struct ast *expand_macro_impl(struct ast *callee, struct ast *args,
                               struct ast *block, int line, int column,
                               bool generator);
 
+bool ident_value_allowed(const user_macro_param &param,
+                         const std::string &ident) {
+    if (param.allowed_idents.empty())
+        return true;
+    return std::find(param.allowed_idents.begin(),
+                     param.allowed_idents.end(), ident) !=
+           param.allowed_idents.end();
+}
+
 struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
                               struct ast *block, int line, int column) {
     const user_macro_template &macro = entry->body;
@@ -2170,6 +2166,12 @@ struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
                 value.ident = ((const struct symref *)arg)->name;
                 treefree(arg);
                 arg_values[i] = NULL;
+                if (!ident_value_allowed(param, value.ident)) {
+                    report_at(line, column, "unknown macro ident value",
+                              value.ident.c_str());
+                    ok = false;
+                    break;
+                }
             } else if (param.kind == user_macro_param_kind::type) {
                 value.type = type_from_arg(arg, line, column);
                 if (!value.type) {
@@ -2276,6 +2278,20 @@ const char *macro_kind_spelling(user_macro_param_kind kind) {
     return "expr";
 }
 
+std::string macro_param_signature(const user_macro_param &param) {
+    std::string text = param.name + ": " + macro_kind_spelling(param.kind);
+    if (param.allowed_idents.empty())
+        return text;
+    text += "[";
+    for (std::size_t i = 0; i < param.allowed_idents.size(); ++i) {
+        if (i != 0)
+            text += ", ";
+        text += param.allowed_idents[i];
+    }
+    text += "]";
+    return text;
+}
+
 std::vector<user_macro_info> user_macros_snapshot() {
     std::vector<user_macro_info> result;
     result.reserve(g_macros.size());
@@ -2290,7 +2306,7 @@ std::vector<user_macro_info> user_macros_snapshot() {
         for (const user_macro_param &param : entry.body.params) {
             if (!params.empty())
                 params += ", ";
-            params += param.name + ": " + macro_kind_spelling(param.kind);
+            params += macro_param_signature(param);
         }
         info.signature = "macro " + info.name + "(" + params + ")";
         result.push_back(std::move(info));
@@ -2433,6 +2449,23 @@ bool user_macro_define(const char *name,
                       param.name.c_str());
             treefree(body);
             return false;
+        }
+        if (!param.allowed_idents.empty() &&
+            param.kind != user_macro_param_kind::ident) {
+            report_at(param.line, param.column,
+                      "only ident parameters support a value list",
+                      param.name.c_str());
+            treefree(body);
+            return false;
+        }
+        std::unordered_set<std::string> allowed;
+        for (const std::string &value : param.allowed_idents) {
+            if (!allowed.insert(value).second) {
+                report_at(param.line, param.column,
+                          "duplicate macro ident value", value.c_str());
+                treefree(body);
+                return false;
+            }
         }
         if (param.kind == user_macro_param_kind::block &&
             i + 1 != params.size()) {
@@ -2577,6 +2610,15 @@ struct ast *guarded_call(struct ast *enabled, struct ast *body) {
     return newflow('T', enabled, newscope(body), newnullast());
 }
 
+std::vector<std::string> log_level_names() {
+    std::vector<std::string> names;
+    names.reserve(skein::log_levels::level_count);
+    for (const skein::log_levels::level_info &level :
+         skein::log_levels::levels)
+        names.emplace_back(level.name);
+    return names;
+}
+
 void install_log_macro(const char *name,
                        const std::vector<user_macro_param> &params,
                        struct ast *body) {
@@ -2594,6 +2636,7 @@ void user_macros_install_builtin_log() {
     std::vector<user_macro_param> log_params(3);
     log_params[0].kind = user_macro_param_kind::ident;
     log_params[0].name = "level";
+    log_params[0].allowed_idents = log_level_names();
     log_params[1].kind = user_macro_param_kind::expr;
     log_params[1].name = "message";
     log_params[2].kind = user_macro_param_kind::expr_list;
@@ -2614,6 +2657,7 @@ void user_macros_install_builtin_log() {
     log_to_params[0].name = "logger";
     log_to_params[1].kind = user_macro_param_kind::ident;
     log_to_params[1].name = "level";
+    log_to_params[1].allowed_idents = log_level_names();
     log_to_params[2].kind = user_macro_param_kind::expr;
     log_to_params[2].name = "message";
     log_to_params[3].kind = user_macro_param_kind::expr_list;

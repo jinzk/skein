@@ -355,6 +355,7 @@ def run_cases():
         "macro scoped(n:ident,b:block){let #n=1;#b}\n"
         "macro paste(a:ident,b:ident){let #a##_count=1;return #a ## #b;}\n"
         "macro label(n:ident){println(#(n));}\n"
+        "macro constrained(n:ident[fast,safe]){println(#(n));}\n"
         "std.io.println(str(twice!(3)));\n"
     )
     user_macro_expected = (
@@ -363,6 +364,7 @@ def run_cases():
         "macro scoped(n: ident, b: block) { let #n = 1; #b}\n"
         "macro paste(a: ident, b: ident) { let #a ## _count = 1; return #a ## #b; }\n"
         "macro label(n: ident) { println(#(n)); }\n"
+        "macro constrained(n: ident[fast, safe]) { println(#(n)); }\n"
         "std.io.println(str(twice!(3)));\n"
     )
     user_macro_path = write_temp(user_macro_source)

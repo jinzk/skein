@@ -98,9 +98,11 @@ schema 是纯数据描述，不是类型标注，也不是 `shape` 类型。
 std.log.log!(level, message[, fields])
 ```
 
-`level` 是 `ident` 片段，调用点写裸标识符；展开期按
-`trace` / `debug` / `info` / `warn` / `error` 白名单校验，并用 `#(level)`
-字符串化为运行时参数。`std.log.log!(info, "done", {"ms": elapsed()})` 展开为：
+`level` 是受约束的 `ident` 片段，调用点写裸标识符；白名单通过通用写法
+`ident[trace, debug, info, warn, error]` 声明，在实参绑定时校验，并用 `#(level)`
+字符串化为运行时参数。用户宏也可写 `ident[fast, safe]`，详见
+[`docs/macros_user_defined.md`](macros_user_defined.md)。
+`std.log.log!(info, "done", {"ms": elapsed()})` 展开为：
 
 ```text
 import std;

@@ -205,6 +205,36 @@ static char *g_macro_name = NULL;
 static int g_macro_decl_line = 0;
 static int g_macro_decl_column = 0;
 
+/* `name: ident[a, b]` is parsed as a small linked list so `%union` stays a
+ * plain C union.  Values are moved into user_macro_param by add_macro_param. */
+struct macro_ident_value_list {
+    char *name;
+    struct macro_ident_value_list *next;
+};
+
+static struct macro_ident_value_list *
+new_macro_ident_value(char *name, struct macro_ident_value_list *next) {
+    struct macro_ident_value_list *node =
+        (struct macro_ident_value_list *)std::malloc(
+            sizeof(struct macro_ident_value_list));
+    if (!node) {
+        yyerror("out of space");
+        std::exit(0);
+    }
+    node->name = name;
+    node->next = next;
+    return node;
+}
+
+static void macro_ident_values_free(struct macro_ident_value_list *list) {
+    while (list) {
+        struct macro_ident_value_list *next = list->next;
+        std::free(list->name);
+        std::free(list);
+        list = next;
+    }
+}
+
 bool macro_param_is_block(const char *name) {
     if (!name)
         return false;
@@ -222,11 +252,17 @@ static void begin_macro_decl(char *name, int line, int column) {
     g_macro_decl_column = column;
 }
 
-static void add_macro_param(char *name, char *fragment, bool variadic,
-                            int line, int column) {
-    if (!name || !fragment)
+static void add_macro_param(char *name, char *fragment,
+                            struct macro_ident_value_list *values,
+                            bool variadic, int line, int column) {
+    if (!name || !fragment) {
+        macro_ident_values_free(values);
+        std::free(name);
+        std::free(fragment);
         return;
+    }
     bool valid = true;
+    bool known_fragment = true;
     user_macro_param param;
     param.name = name;
     param.line = line;
@@ -238,6 +274,9 @@ static void add_macro_param(char *name, char *fragment, bool variadic,
         if (variadic)
             valid = false;
         param.kind = user_macro_param_kind::ident;
+        for (const struct macro_ident_value_list *item = values; item;
+             item = item->next)
+            param.allowed_idents.push_back(item->name ? item->name : "");
     } else if (name_is(fragment, "block")) {
         if (variadic)
             valid = false;
@@ -247,17 +286,23 @@ static void add_macro_param(char *name, char *fragment, bool variadic,
             valid = false;
         param.kind = user_macro_param_kind::type;
     } else {
+        known_fragment = false;
         valid = false;
         param.kind = user_macro_param_kind::expr;
+    }
+    if (values && !name_is(fragment, "ident")) {
+        yyerror("only ident parameters support a value list");
+        valid = false;
     }
     if (!valid) {
         if (variadic)
             yyerror("only expr parameters support '...'");
-        else
+        if (!known_fragment)
             yyerror("unknown macro fragment '%s'", fragment);
     } else {
         g_macro_params.push_back(param);
     }
+    macro_ident_values_free(values);
     std::free(name);
     std::free(fragment);
 }
@@ -1560,6 +1605,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
     int fn;
     char *str;
     struct import_selection *sel;
+    struct macro_ident_value_list *ident_values;
 }
 
 %define api.token.prefix {SKEIN_TOK_}
@@ -1660,6 +1706,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %type <tl> type_list
 %type <str> importref importpath fieldname
 %type <sel> import_names import_name
+%type <ident_values> macro_ident_values
 %type <a> ffi_items ffi_item ffi_fields ffi_params ffi_param_list ffi_param ffi_type ffi_const_value ffi_annotations ffi_annotation_list ffi_annotation
 
 %destructor { treefree($$); } <a>
@@ -1668,6 +1715,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %destructor { free_type_constraint($$); } <type>
 %destructor { free_type_list($$); } <tl>
 %destructor { free_import_selections($$); } <sel>
+%destructor { macro_ident_values_free($$); } <ident_values>
 
 /* Postfix `.` binds tighter than a bare identifier, so field/enum access and
  * qualified structure literals are shifted instead of reducing `NAME` to
@@ -1681,10 +1729,21 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %%
 
 macro_param: NAME ':' NAME {
-        add_macro_param($1, $3, false, @1.first_line, @1.first_column);
+        add_macro_param($1, $3, NULL, false, @1.first_line, @1.first_column);
+      }
+    | NAME ':' NAME '[' macro_ident_values ']' {
+        add_macro_param($1, $3, $5, false, @1.first_line, @1.first_column);
       }
     | NAME ':' NAME ELLIPSIS {
-        add_macro_param($1, $3, true, @1.first_line, @1.first_column);
+        add_macro_param($1, $3, NULL, true, @1.first_line, @1.first_column);
+      }
+    ;
+
+macro_ident_values: NAME {
+        $$ = new_macro_ident_value($1, NULL);
+      }
+    | NAME ',' macro_ident_values {
+        $$ = new_macro_ident_value($1, $3);
       }
     ;
 

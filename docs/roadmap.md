@@ -10,6 +10,7 @@
 - [`lsp.md`](lsp.md)
 - [`key-semantics.md`](key-semantics.md)
 - [`generics.md`](generics.md)
+- [`network-api-refactor.md`](network-api-refactor.md)
 
 已实现的专项计划（REPL、工具链、JIT、tuple 语义）中有长期价值的内容已合并到本文，其余实现细节不再单独维护，需要时可查 git 历史。
 
@@ -977,7 +978,8 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
 
 ### 4.1 待决策
 
-当前无待决策项。
+- `std.net` 句柄类型与 API 命名的破坏性重构：是否执行见
+  [`network-api-refactor.md`](network-api-refactor.md)；当前仅保存方案，不排期。
 
 ### 4.2 已决定
 

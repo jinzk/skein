@@ -3795,6 +3795,7 @@ void http2_serve_connection(
     state.stream_request_body = config.stream_request_body;
     state.on_request_body = config.on_request_body;
     state.max_body_bytes = config.max_body_bytes;
+    state.handler_timeout_ms = config.handler_timeout_ms;
     state.shared = shared;
     if (config.max_concurrent_streams > 0) {
         nghttp2_settings_entry entry;

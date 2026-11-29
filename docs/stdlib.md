@@ -358,7 +358,7 @@ let s = std.http.listen_tls("127.0.0.1", 8443, "cert.pem", "key.pem", 0, {
 });
 ```
 
-`std.http.serve` / `std.http.serve_threads` / `std.http.serve_processes` 会沿用服务端
+`std.http.server` 的 `tls` 配置会沿用服务端
 `client_ca_file` / `client_auth`。
 
 SNI 多证书通过 `certs` 选项传入，形状与 `std.tls.server` 相同：
@@ -375,8 +375,8 @@ let s = std.http.listen_tls("127.0.0.1", 8443, "default.pem", "default-key.pem",
 });
 ```
 
-`certs` 与证书轮换、mTLS、ALPN 以及 `serve_threads` / `serve_processes` /
-reuse_port 组合生效。
+`certs` 与证书轮换、mTLS、ALPN 以及统一服务端的 `reuse_port` 策略
+组合生效。
 
 HTTP/1.1 服务端：
 
@@ -473,7 +473,7 @@ std.io.print(msg["type"] + ": " + msg["data"]);
 std.websocket.close(ws);
 ```
 
-服务端（`std.http.serve` / `serve_threads` reuse_port）：
+服务端（统一 server 的 fiber 模型或 `reuse_port` 策略）：
 
 ```text
 import std;
@@ -485,7 +485,7 @@ std.websocket.send(ws, "echo:" + msg["data"]);
 std.websocket.close(ws);
 ```
 
-在 `serve` / `serve_threads` reuse_port 的 handler 中，升级后应返回
+在统一 server 的 handler 中，升级后应返回
 `{"status": 101}`；服务器不会再写普通 HTTP 响应，并在 handler 返回时关闭连接。
 
 消息 dict：
@@ -508,152 +508,232 @@ close  → {"type": "close", "code": int, "reason": string}
 - `close` 发送 close 帧并关闭底层 stream；
 - 目前只支持 HTTP/1.1 WebSocket 握手，不支持 HTTP/2 extended CONNECT。
 
-keep-alive 服务端：
+统一 server 模型（唯一服务端入口）：
 
 ```text
-import std;
-let s = std.http.listen("127.0.0.1", 8080);
-
-let served = std.http.serve(s, func(req) {
-  return {
-    "status": 200,
-    "headers": {"Content-Type": "text/plain"},
-    "body": "hello " + req["path"]
-  };
-}, 100);
-
-std.http.close(s);
+std.http.server(config) → HttpServer
 ```
 
-`std.http.serve(server, handler[, max_requests[, max_per_connection[, idle_timeout_ms]]])`：
-
-- handler 接收 request dict；
-- 必须返回 response dict；
-- handler 可以是普通函数；handler 等待期间其他连接可以继续处理；
-- 同一个连接可以处理多个请求；
-- 每个客户端连接在独立 fiber 中处理，多个连接可以并发服务；
-- 请求允许 keep-alive 时继续复用；
-- `max_requests = 0` 表示总请求数不限制；
-- `max_per_connection` 默认 100，`0` 表示不限制；
-- `idle_timeout_ms` 默认 0，表示不设置连接空闲超时；
-- `server["handler_timeout_ms"]` 默认 0；返回 task 的 handler 超时后取消 task
-  并返回 JSON 504；同步 CPU-bound handler 无法安全抢占；
-- 达到限制或空闲超时后发送 `Connection: close` 并关闭连接；
-- 返回已处理请求数。
-
-主进程 + 进程 worker 处理：
+服务端先选模型，再选策略，最后选协议：
 
 ```text
-import std;
-std.http.serve_processes(server, workers, script[, options])
-  -> ProcessServer
-
-ProcessServer.stop()
-ProcessServer.join([timeout_ms]) -> served
-ProcessServer.shutdown([timeout_ms]) -> served
-ProcessServer.stats() -> dict
-ProcessServer.strategy -> string
-ProcessServer.capabilities -> dict
-ProcessServer.served -> int
+model     "fiber" / "threads" / "processes"   // 默认 "fiber"
+strategy  "auto" / "dispatch" / "reuse_port"  // 默认 "auto"
+protocol  "auto" / "http1" / "http2"          // 默认 "auto"
 ```
 
-`options`：
+- `model` 决定 handler 在哪里执行：`fiber` 在当前事件循环中用 `handler` 函数，
+  `threads` / `processes` 使用 `entry` 指定的 worker 脚本；
+- `strategy: "auto"` 在支持 `reuse_port` 的平台解析为 `reuse_port`，其他平台
+  解析为 `dispatch`；显式请求平台不支持的 `reuse_port` 会报错；
+- `protocol: "auto"` 在 TLS 上通过 ALPN 协商 `h2` / `http/1.1`，明文探测
+  h2c preface 并在失败时回退到 HTTP/1.1；`"http1"` 强制 HTTP/1.1；
+  `"http2"` 强制 HTTP/2，要求 `model: "fiber"` 或 `strategy: "reuse_port"`。
+
+完整配置形状：
 
 ```text
-strategy            "auto" / "dispatch" / "reuse_port"，默认 "auto"
-entry               worker 入口，默认 "handle"
-require             []，能力列表
-on_unsupported      "error"（默认）/ "501" / "warn"
-max_requests        默认 0
-max_per_connection  默认 100
-idle_timeout_ms     默认 0
-worker_timeout_ms   默认 30000
-max_connections     默认 0
-max_header_bytes    默认 64 KiB
-max_headers         默认 100
-max_body_bytes      默认 16 MiB
+{
+  "model": "fiber" | "threads" | "processes",
+  "strategy": "auto" | "dispatch" | "reuse_port",
+  "protocol": "auto" | "http1" | "http2",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "socket": listener,
+  "handler": func(req) {...},
+  "entry": {"script": "worker.skein", "func": "handle"},
+  "workers": 4,
+  "tls": {
+    "cert": "cert.pem",
+    "key": "key.pem",
+    "client_ca_file": "...",    // 可选
+    "client_auth": "required",  // 可选
+    "alpn": ["h2", "http/1.1"], // 可选
+    "certs": [...]              // 可选，SNI
+  },
+  "limits": {
+    "max_requests", "max_per_connection", "idle_timeout_ms",
+    "max_connections", "max_header_bytes", "max_headers", "max_body_bytes",
+    "handler_timeout_ms", "worker_timeout_ms", "h2_max_concurrent_streams",
+    "stream_request_body", "on_request_body"
+  },
+  "require": ["http2", "stream_request_body"],
+  "on_unsupported": "error" | "warn" | "501",
+  "options": {...}
+}
 ```
 
-- `strategy: "auto"` 是推荐值：支持 `reuse_port` 的平台解析为 `reuse_port`，其他平台解析为 `dispatch`；也可显式指定 `dispatch` 或 `reuse_port`；
-- `dispatch`：accept、TLS、keep-alive 由主进程处理，每个请求通过内部
-  bootstrap + hybrid IPC 发给进程 worker；
-- `reuse_port`：父进程创建 POSIX 共享内存并启动多个子进程；每个子进程内部
-  运行 `serve_threads(1, ..., strategy:"reuse_port", shared_state_path:...)`，
-  独立 bind + listen + accept；
-- `reuse_port` 的 `max_requests` / `served` 通过共享 mmap atomic 跨进程精确计数；
-- `reuse_port` 的 `max_connections` 同样通过共享 mmap atomic 跨进程限制；
-- 当前仅 Linux/BSD 支持进程 `reuse_port`；其他平台显式请求会报错；
-- 用户脚本导出 `handle(req)`，不再手写 IPC 协议：
-  ```skein
-  func handle(req) {
-      return {"status": 200, "headers": {}, "body": "ok"};
-  }
-  ```
-- request dict 与 `serve_threads` 一致，包含
-  `method/path/headers/body/http_major/http_minor/keep_alive/remote_addr/remote_port`；
-  reuse_port 额外包含 `worker_id`；
-- worker 返回值必须是 `{status, headers, body}`；`status` 必须在 `100..999`，
-  否则按 502 处理；
-- worker 错误返回 502，worker 超时返回 504，worker 不可用返回 503，
-  unsupported 返回 501；
-- `body_stream` 在进程 dispatch 下返回 501；
-- `worker_timeout_ms` 控制单次 worker 调用超时，默认 30000，`0` 表示不超时；
-- worker 调用使用异步等待，多个连接可以并发占用不同 worker；
-- `stream_request_body` 仅 `reuse_port` 支持；dispatch 下 capability 为
-  false，请求返回 501；
-- `reuse_port` + TLS 支持 HTTP/2 ALPN；明文 `reuse_port` 支持 h2c prior knowledge；`reuse_port` 支持 WebSocket upgrade 与 SSE，dispatch 下返回 501；
-- `server["strategy"]` / `server["platform"]` / `server["capabilities"]`
-  会在启动后写入；
-- `require` / `on_unsupported` 语义与 `serve_threads` 一致；
-- `serve_processes` 立即返回 `ProcessServer`，`join([timeout_ms])` 等待所有 worker 结束并返回已处理请求数；超时抛 `ProcessServer.join timed out`，可 `stop()` 后重试；
-- `shutdown([timeout_ms])` 先优雅停止，超时后强制关闭：dispatch 终止 worker 进程并关闭活动连接，reuse_port 直接终止子进程；完成后返回已处理请求数；
+`listen` 也可以用现成的低层 listener dict 代替：`"socket": existing_server`
+（也接受 `"listener"`）。`fiber` 模型用 `"handler": func(req) {...}`；
+`threads` / `processes` 模型用 `entry.script` 导出的 `handle(req)`（函数名可用
+`entry.func` 覆盖），`workers` 指定池大小。示例：
 
 ```skein
 import std;
 
-let s = std.http.listen("127.0.0.1", 8080);
-let ps = std.http.serve_processes(
-  s, 4, "worker.skein", {"max_requests": 1000});
-std.io.print(ps.strategy);
-let served = ps.join();
+let srv = std.http.server({
+  "model": "threads",
+  "strategy": "dispatch",
+  "protocol": "auto",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "entry": {"script": "worker.skein", "func": "handle"},
+  "workers": 4,
+  "limits": {"max_requests": 0}
+});
+
+srv.serve();
 ```
 
-进程内线程池处理：
+`fiber` 模型可以直接内联 handler：
 
-```text
+```skein
 import std;
-std.http.serve_threads(server, workers, script[, options])
-  -> ThreadServer
-
-ThreadServer.stop()
-ThreadServer.join([timeout_ms]) -> served
-ThreadServer.shutdown([timeout_ms]) -> served
-ThreadServer.stats() -> dict
-ThreadServer.strategy -> string
-ThreadServer.capabilities -> dict
-ThreadServer.served -> int
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http2",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    return {"status": 200, "body": "hello " + req["path"]};
+  }
+});
+srv.start();
 ```
 
-`options`：
+`limits` 的默认值与含义：`max_requests` 默认 0（不限制），
+`max_per_connection` 默认 100（0 表示不限制），`idle_timeout_ms` 默认 0
+（不设空闲超时），`max_connections` 默认 0（不限制），
+`max_header_bytes` 默认 64 KiB，`max_headers` 默认 100，
+`max_body_bytes` 默认 16 MiB，`handler_timeout_ms` 默认 0（task handler
+超时返回 JSON 504，同步 CPU-bound handler 无法安全抢占），
+`worker_timeout_ms` 默认 30000（0 表示不超时），
+`h2_max_concurrent_streams` 默认 16；
+`stream_request_body: true` 让 handler 通过 `std.http.read_body(req)` 逐块拉取
+请求 body，`on_request_body: func(chunk) {...}` 逐块回调，两者不能同时设置。
+达到请求/连接上限或空闲超时后发送 `Connection: close` 并关闭连接。
 
-```text
-entry              worker 入口，默认 "handle"
-strategy           "auto" / "dispatch" / "reuse_port"，默认 "auto"
-queue              pool 队列，默认 1024 或 "unbounded"
-restart_limit      worker 重启次数，默认 0
-worker_vm          默认 false；启用后 VM/JIT（已验证并发 stress/TSAN）
-worker_timeout_ms  单请求 worker 超时，默认 30000，0 表示不超时
-max_requests       默认 0
-max_per_connection 默认 100
-idle_timeout_ms    默认 0
-max_connections    默认 0
-max_header_bytes   默认 64 KiB
-max_headers        默认 100
-max_body_bytes     默认 16 MiB
-h2_max_concurrent_streams 默认 16（reuse_port HTTP/2）
-require            能力列表，默认空
-on_unsupported     缺失能力时："error"（默认）/ "501" / "warn"
+`require` 列出必需能力，缺失时按 `on_unsupported` 处理：`"error"`（默认）
+启动失败并抛 `error(kind="http.unsupported")`，`"warn"` 输出警告后继续，
+`"501"` 启动成功但相关请求返回 501。`options` 可透传 `queue` /
+`restart_limit` / `worker_vm` / `shared_state_path` 等池参数。
+
+方法：`start()` 启动但不等待；`serve()` 等于 `start()` + `join()`；
+`join([timeout_ms])` 等待结束并返回已处理请求数；`stop()` 请求停止；
+`shutdown([timeout_ms])` 优雅关闭；`stats()` / `capabilities()` 返回字典。
+字段：`model` / `strategy` / `protocol` / `served` / `started` /
+`listener` / `config`。
+
+协议是模型下面的一层：
+
+| `protocol` | 行为 |
+|---|---|
+| `auto` | TLS 用 ALPN 协商 `h2` / `http/1.1`；明文探测 h2c preface，失败回退 HTTP/1.1 |
+| `http1` | 强制 HTTP/1.1 |
+| `http2` | 强制 HTTP/2；要求 `model: "fiber"` 或 `strategy: "reuse_port"` |
+
+能力由 `model` + `strategy` + `protocol` 共同决定：
+
+| model + strategy | HTTP/1.1 | HTTP/2 | 流式 | WebSocket | SSE |
+|---|---:|---:|---:|---:|---:|
+| `fiber` | 是 | 是 | 是 | 是 | 是 |
+| `threads` + `dispatch` | 是 | 否 | 否 | 否 | 否 |
+| `threads` + `reuse_port` | 是 | 是 | 是 | 是 | 是 |
+| `processes` + `dispatch` | 是 | 否 | 否 | 否 | 否 |
+| `processes` + `reuse_port` | 是 | 是 | 是 | 是 | 是 |
+
+平台建议：Linux/BSD 用 `processes` + `reuse_port` + `auto`；Windows 用
+`threads` + `dispatch` + `http1`；macOS 用 `threads` + `dispatch` + `auto`。
+可运行示例见 [`examples/http/README.md`](../examples/http/README.md)。
+
+`std.http.server(config)` 是惰性的：构造时只创建并配置 listener，不会立即接受
+请求。除 `serve()` / `join()` 会隐式启动外，必须显式调用 `start()` 才会开始
+服务。构造后立即可用 `listener` / `strategy` / `protocol` /
+`capabilities()` 以及启动前的 `stats()`；池内 worker 的统计指标只在
+`start()` 之后才会出现在 `stats()` 中。
+
+请求处理语义：
+
+- handler 接收 request dict，必须返回 response dict；
+- handler 可以是普通函数或返回 task 的函数；handler 等待期间其他连接可以
+  继续处理（task handler 支持跨连接/跨 stream 并发）；
+- 同一个连接可以处理多个请求（keep-alive）；`std.http.accept` /
+  `respond` 这类低层接口仍是一次连接一个请求；
+- 每个客户端连接（以及 HTTP/2 stream）在独立 fiber 中处理；
+- `limits.max_requests` / `limits.max_per_connection` /
+  `limits.idle_timeout_ms` 控制何时发送 `Connection: close` 并关闭连接；
+- `join()` / `shutdown()` 返回已处理请求数。
+
+`model: "processes"` 的行为：
+
+- `strategy: "dispatch"`：accept、TLS、keep-alive 由主进程处理，每个请求通过
+  内部 bootstrap + hybrid IPC 发给进程 worker；
+- `strategy: "reuse_port"`：父进程创建 POSIX 共享内存并启动多个子进程，每个
+  子进程独立 bind + listen + accept，并在本地执行 `handle(req)`；
+  `max_requests` / `served` / `max_connections` 通过共享 mmap atomic 跨进程
+  精确计数；
+- 当前仅 Linux/BSD 支持进程 `reuse_port`；其他平台显式请求会报错；
+- `entry.script` 导出的 `handle(req)`（函数名由 `entry.func` 指定）返回
+  `{status, headers, body}`，`status` 必须在 `100..999`，否则按 502 处理；
+  worker 错误返回 502、超时返回 504、不可用返回 503、unsupported 返回 501；
+- request dict 包含
+  `method/path/headers/body/http_major/http_minor/keep_alive/remote_addr/remote_port`，
+  `reuse_port` 额外包含 `worker_id`；
+- worker 调用使用异步等待，多个连接可以并发占用不同 worker；
+- `body_stream` 在进程 dispatch 下返回 501；`stream_request_body` 仅
+  `reuse_port` 支持，dispatch 下 capability 为 false，请求返回 501；
+- `reuse_port` + TLS 支持 HTTP/2 ALPN，明文 `reuse_port` 支持 h2c prior
+  knowledge；`reuse_port` 支持 WebSocket upgrade 与 SSE，dispatch 下返回 501；
+- `join([timeout_ms])` 等待所有 worker 结束并返回已处理请求数；超时抛
+  `HttpServer.join timed out`，可 `stop()` 后重试；
+- `shutdown([timeout_ms])` 先优雅停止，超时后强制关闭：dispatch 终止 worker
+  进程并关闭活动连接，reuse_port 直接终止子进程；完成后返回已处理请求数。
+
+```skein
+import std;
+
+let srv = std.http.server({
+  "model": "processes",
+  "workers": 4,
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "entry": {"script": "worker.skein", "func": "handle"},
+  "limits": {"max_requests": 1000}
+});
+srv.start();
+std.io.print(srv.strategy);
+std.io.print(srv.capabilities()["http1"]);
+let served = srv.join();
 ```
+
+`model: "threads"` 的行为：
+
+- `strategy: "dispatch"`：accept、TLS、HTTP/1.1 解析和 keep-alive 在主线程
+  event loop 中完成，每个请求通过线程池派发到 worker；
+- `strategy: "reuse_port"`：每个 worker 线程独立 bind + listen + accept +
+  TLS + HTTP 解析，并在本地执行 `handle(req)`；
+- `reuse_port` 仅 Linux/FreeBSD/DragonFly/Solaris/AIX 支持；其他平台显式
+  请求会报错；`max_requests` 使用共享原子计数，超过上限的请求返回 503，
+  `max_connections` 按所有 worker 的活跃连接全局限制；
+- `reuse_port` + TLS 时通过 ALPN 同时支持 `h2` 和 `http/1.1`，明文
+  reuse_port 通过 h2c prior knowledge 检测协议，同时保留 HTTP/1.1；
+- `reuse_port` 支持 `stream_request_body`，worker 直接调用
+  `std.http.read_body(req)`，不跨线程传输 body；`dispatch` 不支持，
+  启动时报错；
+- request dict 包含
+  `method/path/headers/body/http_major/http_minor/keep_alive/remote_addr/remote_port`，
+  不包含 `socket`；reuse_port 的 request dict 额外包含 `worker_id`；
+- worker 返回值必须是 `{status, headers, body}`；dispatch 下 worker 崩溃
+  返回 502，worker 超时返回 504，worker 全部退出返回 503；
+- `join([timeout_ms])` 等待服务结束并返回已处理请求数；超时抛
+  `HttpServer.join timed out`，可 `stop()` 后重试；
+- `shutdown([timeout_ms])` 先优雅停止，超时后关闭活动连接并设置强制停止
+  标记；线程内正在执行的 handler 不能被抢占，若仍无法退出则抛
+  `HttpServer.shutdown timed out`；
+- `stats()` 报告池状态，`capabilities()` 报告 `http1` / `http2` /
+  `stream_request_body` / `reuse_port` / `strategies` / `platform`；
+  worker 级统计需先调用 `start()`；
+- `require` 在启动时检查能力，缺失时按 `on_unsupported` 处理；
+- `reuse_port` 支持 WebSocket upgrade（handler 内通过
+  `std.websocket.accept(req)` 完成升级并收发，随后返回 `{"status": 101}`）
+  与 SSE；dispatch 下返回 501；
+- `max_requests` 达到后停止 accept，连接任务排空后退出。
 
 worker 脚本导出 `handle(req)`，返回 response dict：
 
@@ -667,41 +747,24 @@ func handle(req) {
 }
 ```
 
-规则：
-
-- `strategy: "auto"` 是推荐值：支持 `reuse_port` 的平台解析为 `reuse_port`，其他平台解析为 `dispatch`；也可显式指定 `dispatch` 或 `reuse_port`；
-- `dispatch`：accept、TLS、HTTP/1.1 解析和 keep-alive 在主线程 event loop 中完成，每个请求通过线程池派发到 worker；
-- `reuse_port`：每个 worker 线程独立 bind + listen + accept + TLS + HTTP 解析，并在本地执行 `handle(req)`；
-- `reuse_port` 仅 Linux/FreeBSD/DragonFly/Solaris/AIX 支持；其他平台显式请求会报错；
-- `reuse_port` 使用 `max_requests` 的共享原子计数，超过上限的请求返回 503；
-- `reuse_port` 的 `max_connections` 使用共享原子计数，按所有 worker 的活跃连接全局限制；
-- `reuse_port` + TLS 时通过 ALPN 同时支持 `h2` 和 `http/1.1`；明文 reuse_port 通过 prior knowledge 检测 h2c，同时保留 HTTP/1.1；
-- `reuse_port` 支持 `stream_request_body`，worker 直接调用 `std.http.read_body(req)`，不跨线程传输 body；
-- `dispatch` 不支持 `stream_request_body`，启动时报错；
-- request dict 包含 `method/path/headers/body/http_major/http_minor/keep_alive/remote_addr/remote_port`，不包含 `socket`；
-- reuse_port 的 request dict 额外包含 `worker_id`；
-- worker 返回值必须是 `{status, headers, body}`；
-- dispatch 下 worker 崩溃返回 502，worker 超时返回 504，worker 全部退出返回 503；
-- `serve_threads` 立即返回 `ThreadServer`，`join([timeout_ms])` 等待服务结束并返回已处理请求数；超时抛 `ThreadServer.join timed out`，可 `stop()` 后重试；
-- `shutdown([timeout_ms])` 先优雅停止，超时后关闭活动连接并设置强制停止标记；线程内正在执行的 handler 不能被抢占，若仍无法退出则抛 `ThreadServer.shutdown timed out`；
-- capabilities 报告 `http1` / `http2` / `stream_request_body` / `reuse_port` / `strategies` / `platform`；
-- `require` 在启动时检查能力：缺失时按 `on_unsupported` 处理；
-  - `"error"`：启动失败，抛 `error(kind="http.unsupported")`；
-  - `"warn"`：输出警告并继续；
-  - `"501"`：启动成功，但请求返回 501；
-- `reuse_port` 支持 WebSocket upgrade，handler 内通过 `std.websocket.accept(req)` 完成升级并收发；升级后返回 `{"status": 101}`，dispatch 下返回 501；
-- `reuse_port` 支持 SSE；dispatch 下返回 501；
-- `max_requests` 达到后停止 accept，连接任务排空后退出。
+`options` 中与池相关的项包括 `queue`（默认 1024 或 `"unbounded"`）、
+`restart_limit`（默认 0）、`worker_vm`（默认 false；启用后 VM/JIT，已验证
+并发 stress/TSAN）和 `shared_state_path`。
 
 ```skein
 import std;
 
-let s = std.http.listen("127.0.0.1", 8080);
-let ts = std.http.serve_threads(
-  s, 4, "worker.skein", {"max_requests": 1000});
-std.io.print(ts.strategy);
-std.io.print(ts.capabilities["http1"]);
-let served = ts.join();
+let srv = std.http.server({
+  "model": "threads",
+  "workers": 4,
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "entry": {"script": "worker.skein", "func": "handle"},
+  "limits": {"max_requests": 1000}
+});
+srv.start();
+std.io.print(srv.strategy);
+std.io.print(srv.capabilities()["http1"]);
+let served = srv.join();
 ```
 
 能力矩阵：
@@ -728,27 +791,27 @@ let served = ts.join();
   值，在这类平台解析为 `dispatch`，不报错；
 - `stream_request_body` 仅在 `reuse_port` 下可用；dispatch 下
   capability 为 false，请求返回 501，`require` 含该能力时启动失败；
-- Windows / macOS 可以使用 `serve_processes` + `dispatch` 做进程隔离，也可以
-  使用 `serve_threads` + `dispatch` 或单线程 `serve`；`dispatch` 不支持
-  `stream_request_body` / WebSocket / SSE。平台名可通过
-  `std.sys.os_info()["reuse_port"]` 判断。
+- Windows / macOS 可以使用 `model: "processes"` + `strategy: "dispatch"` 做
+  进程隔离，也可以使用 `model: "threads"` + `strategy: "dispatch"` 或
+  `model: "fiber"`；`dispatch` 不支持 `stream_request_body` / WebSocket /
+  SSE。平台名可通过 `std.sys.os_info()["reuse_port"]` 判断。
 
-五种运行模式全部保留，由调用方选择：
+统一模型下仍然是五种运行组合，但都由 `std.http.server` 表达：
 
-| 模式 | 写法 | 平台 |
+| 模型 + 策略 | 写法 | 平台 |
 |---|---|---|
-| 单线程 | `std.http.serve` | 所有平台，轻量服务 |
-| 线程池 + dispatch | `std.http.serve_threads` + `strategy: "dispatch"` | 所有平台 |
-| 线程池 + reuse_port | `std.http.serve_threads` + `strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
-| 进程池 + dispatch | `std.http.serve_processes` + `strategy: "dispatch"` | 所有平台（能力受限） |
-| 进程池 + reuse_port | `std.http.serve_processes` + `strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
+| fiber | `model: "fiber"` | 所有平台，轻量服务 |
+| 线程池 + dispatch | `model: "threads", strategy: "dispatch"` | 所有平台 |
+| 线程池 + reuse_port | `model: "threads", strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
+| 进程池 + dispatch | `model: "processes", strategy: "dispatch"` | 所有平台（能力受限） |
+| 进程池 + reuse_port | `model: "processes", strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
 
 推荐（只是推荐，不强制）：
 
 - 支持 `reuse_port` 的平台优先进程池 + `reuse_port`：worker 独立
   bind/accept，`max_requests` / `max_connections` 通过共享 atomic 全局计数，
   进程隔离更好；
-- 不支持的平台用线程池 + `dispatch` 或单线程 `serve`：没有 `reuse_port`，
+- 不支持的平台用线程池 + `dispatch` 或 `model: "fiber"`：没有 `reuse_port`，
   线程池比进程 `dispatch` 少一层 IPC；
 - `strategy: "auto"` 按上述规则解析，是推荐值的便捷写法；平台名可用
   `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
@@ -758,10 +821,15 @@ let served = ts.join();
 
 ```skein
 import std;
-let ts = std.http.serve_threads(
-  s, 4, "worker.skein",
-  {"strategy": "reuse_port",
-   "require": ["http2", "stream_request_body"]});
+let srv = std.http.server({
+  "model": "threads",
+  "workers": 4,
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "entry": {"script": "worker.skein", "func": "handle"},
+  "strategy": "reuse_port",
+  "require": ["http2", "stream_request_body"]
+});
+srv.start();
 ```
 
 优雅关闭（SIGTERM drain）：
@@ -772,7 +840,7 @@ let ts = std.http.serve_threads(
 - 已在执行的请求继续运行并正常返回，keep-alive 连接在空闲后关闭；
 - HTTP/2 连接发送 GOAWAY，等待已接受的 stream 完成；
 - 超过 drain 截止时间后强制关闭仍有活动的连接并取消对应 task；
-- `serve_processes` 会把 `SIGTERM` 转发给 worker 进程，并按同一截止时间
+- `model: "processes"` 会把 `SIGTERM` 转发给 worker 进程，并按同一截止时间
   优雅退出；到期后强制终止剩余子进程；
 - drain 完成属于正常关机，进程退出码为 `0`；`Ctrl-C`（`SIGINT`）仍然是
   中断语义，不会等待请求完成。
@@ -784,9 +852,8 @@ let ts = std.http.serve_threads(
 SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
 ```
 
-`std.http.serve` / `std.http.serve_threads` / `std.http.serve_processes`
-都会遵守该行为；显式调用 `join` / `shutdown` 时，drain 截止时间会作为
-默认超时使用。`--watch` 仅是开发期的进程级重启工具，生产部署请使用
+`std.http.server` 的各种模型都会遵守该行为；显式调用 `join` / `shutdown`
+时，drain 截止时间会作为默认超时使用。`--watch` 仅是开发期的进程级重启工具，生产部署请使用
 平台滚动更新 + 运行时 SIGTERM drain；watcher 自身收到 `SIGTERM` 时会先
 停止子进程再退出。
 
@@ -805,7 +872,7 @@ SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
   触发 drain；
 - Windows 上 `uv_process_kill` 等价于 `TerminateProcess`，因此
   `std.process.kill(p)` 总是立即终止，信号编号不影响结果；
-  `serve_processes` 的 `dispatch` 策略不依赖信号，而是关闭 worker 的
+  `model: "processes"` 的 `dispatch` 策略不依赖信号，而是关闭 worker 的
   stdin，让 worker 完成当前请求后自然退出；
 - `reuse_port` 仅 Linux/BSD 支持；Windows / macOS 上 `strategy: "auto"`
   解析为 `dispatch`（显式请求 `reuse_port` 报错），因此不提供
@@ -817,8 +884,9 @@ Kubernetes 部署要点：
 - `terminationGracePeriodSeconds` 要大于 drain 截止时间，例如
   `SKEIN_DRAIN_TIMEOUT_MS=15000` 配 `terminationGracePeriodSeconds: 30`；
 - 用 `preStop` 留出负载均衡摘除时间，例如 `preStop: sleep 5`；
-- readiness 探针直接用现有 HTTP API 实现即可，例如 `std.http.listen` +
-  `std.http.serve` 暴露 `/healthz`，在 drain 开始后返回失败以尽快摘除流量；
+- readiness 探针直接用统一 server 实现即可，例如用
+  `std.http.server({"model": "fiber", "handler": healthz})` 创建服务并调用
+  `srv.start()` 暴露 `/healthz`，在 drain 开始后返回失败以尽快摘除流量；
 - 容器内 Skein 可能作为 PID 1 运行；运行时会安装 `SIGTERM` handler，
   因此不会因为 PID 1 的特殊信号语义而忽略关机请求。
 
@@ -860,7 +928,7 @@ let received = std.http.get(url, {
 
 服务端也可以返回流式响应：
 
-```text
+```skein
 import std;
 func parts() {
   yield "hello";
@@ -868,53 +936,67 @@ func parts() {
   yield "world";
 }
 
-let served = std.http.serve(s, func(req) {
-  return {
-    "status": 200,
-    "headers": {"Content-Type": "text/plain"},
-    "body_stream": parts()
-  };
+let srv = std.http.server({
+  "model": "fiber",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    return {
+      "status": 200,
+      "headers": {"Content-Type": "text/plain"},
+      "body_stream": parts()
+    };
+  }
 });
+srv.start();
 ```
 
-- `std.http.serve` 的响应 dict 支持 `body_stream`；
+- 统一 server 的响应 dict 支持 `body_stream`；
 - `std.http.respond` 的 body 参数也可以是生成器；
 - HTTP/1.1 流式响应自动使用 `Transfer-Encoding: chunked`；
 - HTTP/2 流式响应通过 data provider 发送。
 
 服务端请求 body 流式回调：
 
-```text
+```skein
 import std;
-let s = std.http.listen("127.0.0.1", 8080);
-
-s["on_request_body"] = func(chunk) {
-  std.io.print(std.bytes.to_string(chunk));
-};
+let srv = std.http.server({
+  "model": "fiber",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) { return {"status": 200, "body": "ok"}; },
+  "limits": {
+    "on_request_body": func(chunk) {
+      std.io.print(std.bytes.to_string(chunk));
+    }
+  }
+});
+srv.start();
 ```
 
-- `on_request_body` 在请求 body 到达时逐块调用；
+- `limits.on_request_body` 在请求 body 到达时逐块调用；
 - 设置后 handler 的 `req["body"]` 为空，需要完整 body 时应在回调中自行累积；
 - HTTP/2 多个 stream 的请求 body 可能交错回调；
 - 未设置时仍整体读取请求 body；
-- `max_body_bytes` 同时限制流式请求 body。
+- `limits.max_body_bytes` 同时限制流式请求 body。
 
 handler 拉取请求 body：
 
-```text
+```skein
 import std;
-let s = std.http.listen("127.0.0.1", 8080);
-s["stream_request_body"] = true;
-
-let served = std.http.serve(s, func(req) {
-  let body = "";
-  let chunk = std.http.read_body(req);
-  while (chunk != null) {
-    body = body + std.bytes.to_string(chunk);
-    chunk = std.http.read_body(req);
-  }
-  return {"status": 200, "body": "read " + body};
+let srv = std.http.server({
+  "model": "fiber",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    let body = "";
+    let chunk = std.http.read_body(req);
+    while (chunk != null) {
+      body = body + std.bytes.to_string(chunk);
+      chunk = std.http.read_body(req);
+    }
+    return {"status": 200, "body": "read " + body};
+  },
+  "limits": {"stream_request_body": true}
 });
+srv.start();
 ```
 
 - `stream_request_body` 为 `true` 时，handler 在请求 headers 到达后立即执行；
@@ -924,7 +1006,8 @@ let served = std.http.serve(s, func(req) {
 - HTTP/1.1 下如果 handler 未读完 body 就返回响应，连接会在响应后关闭；
 - HTTP/2 下未读取的 body 会被丢弃，其他 stream 不受影响；
 - `max_body_bytes` 同时限制拉取式请求 body；
-- `std.http2.serve` 使用相同的 `stream_request_body` 和 `std.http.read_body`。
+- `protocol: "auto"` / `"http2"` 的统一 server 使用相同的
+  `stream_request_body` 和 `std.http.read_body`。
 
 请求 dict：
 
@@ -967,8 +1050,8 @@ return {
 ```
 
 所有服务端响应都会自动补充 `X-Request-Id`，handler 显式设置时以 handler
-为准。handler 返回 null 或抛出错误时，`std.http.serve` / `std.http2.serve`
-会返回统一的 JSON 500 错误。
+为准。handler 返回 null 或抛出错误时，`std.http.server` 会返回统一的
+JSON 500 错误。
 
 JSON 响应 helper：
 
@@ -1020,10 +1103,11 @@ return {
 
 - 支持 `http://` 和 `https://`；
 - `https://` 支持同步和 task-returning 客户端/服务端；
-- 只支持 HTTP/1.1；HTTP/2 使用 `std.http2`；
+- 低层 `std.http` 客户端接口只支持 HTTP/1.1；统一 server 可通过
+  `protocol` 选择 HTTP/1.1 或 HTTP/2，HTTP/2 客户端使用 `std.http2`；
 - 同步和 task-returning 客户端共用 HTTP/1.1 keep-alive 连接池（空闲 30 秒后关闭）；
 - 复用连接失败时，幂等方法（GET/HEAD/OPTIONS/TRACE）会自动用新连接重试一次；
-- `std.http.serve` 支持服务端 keep-alive；
+- `std.http.server` 支持服务端 keep-alive；
 - `std.http.accept` / `respond` 仍是一次连接一个请求；
 - 默认整体读取请求和响应 body；可用 `body_stream` / `on_body` 流式处理；
 - 客户端 `options` 还支持 `upgrade`，用于发起 HTTP/1.1 协议升级；
@@ -1152,11 +1236,13 @@ std.http2.get_task(url[, options])             → task
 std.http2.post_task(url[, body[, options]])    → task
 std.http2.request_many(requests[, options])     → list
 std.http2.request_many_task(requests[, options]) → task
-std.http2.listen(host, port[, timeout_ms])      → server
-std.http2.listen_tls(host, port, cert, key[, timeout_ms[, options]]) → server
-std.http2.serve(server, handler[, max_requests[, max_per_connection[, idle_timeout_ms]]]) → int
-std.http2.close(server)
+std.http2.close(handle)
 ```
+
+`std.http2` 只提供客户端入口；服务端统一由 `std.http.server` 的
+`protocol: "auto"` / `"http2"` 提供。`std.http2.close` 与 `std.http.close`
+一样用于释放低层 listener / request 资源；统一 server 使用 `stop()` /
+`shutdown()`。
 
 客户端：
 
@@ -1198,21 +1284,24 @@ let responses2 = std.http2.request_many_task([
 - 每个请求项可以独立流式发送请求 body 和流式接收响应 body；
 - `options` 中的 `cookie_jar` / `decompress` 会分别应用到每个请求项的 URL / path。
 
-服务端：
+服务端（统一入口）：
 
-```text
+```skein
 import std;
-let s = std.http2.listen("127.0.0.1", 8080);
-
-let served = std.http2.serve(s, func(req) {
-  return {
-    "status": 200,
-    "headers": {"Content-Type": "text/plain"},
-    "body": "h2 " + req["method"] + " " + req["path"]
-  };
-}, 100);
-
-std.http2.close(s);
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http2",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    return {
+      "status": 200,
+      "headers": {"Content-Type": "text/plain"},
+      "body": "h2 " + req["method"] + " " + req["path"]
+    };
+  },
+  "limits": {"max_requests": 100}
+});
+srv.start();
 ```
 
 规则：
@@ -1220,7 +1309,7 @@ std.http2.close(s);
 - `http://` 使用 h2c prior knowledge；
 - `https://` 通过 TLS ALPN 协商 `h2`，未协商成功会报错；
 - 支持同步和 task-returning 客户端；
-- 支持 h2c / TLS 服务端；
+- 统一 server 的 `protocol: "auto"` / `"http2"` 支持 h2c / TLS 服务端；
 - flow control 由 nghttp2 管理：大 body 在 `initial_window_size` 较小时通过 WINDOW_UPDATE 推进；
 - 服务端 draining 时会等待响应 body 发送完成后再发送 GOAWAY；
 - 客户端允许在响应完成前收到 GOAWAY，只要对应 stream 已被处理；
@@ -1242,7 +1331,7 @@ std.http2.close(s);
 - `max_requests = 0` 表示总请求数不限制；
 - `max_per_connection` 默认 100，`0` 表示不限制；
 - `idle_timeout_ms` 默认 0，表示不设置连接空闲超时；
-- `server["handler_timeout_ms"]` 默认 0；超时的 task handler 会返回 504 JSON；
+- `limits.handler_timeout_ms` 默认 0；超时的 task handler 会返回 504 JSON；
 - 同步和 task-returning 客户端共用 HTTP/2 连接池；
 - 同步请求按顺序复用连接；
 - task-returning 的 `get_task` / `post_task` / `request_task` 可以共享同一连接并并发执行；
@@ -1262,16 +1351,18 @@ let a = std.http2.get(url, {
 });
 ```
 
-服务端：
+服务端（统一入口）：
 
-```text
+```skein
 import std;
-let s = std.http2.listen("127.0.0.1", 8080);
-
-s["settings"] = {
-  "max_concurrent_streams": 100,
-  "initial_window_size": 262144
-};
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http2",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) { return {"status": 200, "body": "ok"}; },
+  "limits": {"h2_max_concurrent_streams": 100}
+});
+srv.start();
 ```
 
 支持的设置项：
@@ -1285,7 +1376,9 @@ enable_push              // 仅客户端，bool
 ```
 
 - 未设置时使用 nghttp2 默认值；
-- `settings` 参与连接池 key，不同 settings 不会错误复用同一连接；
+- 统一 server 通过 `limits.h2_max_concurrent_streams`（默认 16）设置服务端的
+  `max_concurrent_streams`；
+- 客户端 `settings` 参与连接池 key，不同 settings 不会错误复用同一连接；
 - 批量请求在提交前会等待服务端 SETTINGS，避免超过服务端并发 stream 限制；
 - `initial_window_size` 可以用于调大单 stream 流控窗口。
 
@@ -1433,8 +1526,8 @@ std.tls.alpn(tls)   // "h2" / "http/1.1" / ""
   时间戳，变化时重建上下文，因此新连接使用新证书，旧连接继续使用握手时的旧证书；
 - 证书/私钥重建失败时保留旧上下文并输出 `tls: certificate reload failed ...`
   诊断，不中断监听，也不重试直到文件时间戳再次变化；
-- `serve_threads` / `serve_processes` / `reuse_port` 使用同一套证书上下文缓存，
-  轮换对所有 worker 生效；
+- 统一 server 的 `threads` / `processes` 模型与 `reuse_port` 策略使用同一套
+  证书上下文缓存，轮换对所有 worker 生效；
 
 并发：`launch` / `task`（推荐）：
 
@@ -4053,20 +4146,17 @@ std.http.post
 std.http.request_task
 std.http.get_task
 std.http.post_task
+std.http.server
 std.http.listen
 std.http.listen_tls
 std.http.accept
 std.http.accept_task
 std.http.respond
 std.http.respond_task
-std.http.serve
-std.http.serve_processes
-std.http.serve_threads
 std.http.upgrade
 std.http.cookies
 std.http.read_body
 std.http.close
-std.http.thread_capabilities
 std.http.json_response
 std.http.json_error
 std.http.set_cookie
@@ -4079,9 +4169,6 @@ std.http2.get_task
 std.http2.post_task
 std.http2.request_many
 std.http2.request_many_task
-std.http2.listen
-std.http2.listen_tls
-std.http2.serve
 std.http2.close
 
 std.tls.client

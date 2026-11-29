@@ -1410,18 +1410,22 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                f"let ps = std.http.serve_processes(s, 1, "
-                f"\"{serve_worker_path}\", "
-                f"{{\"strategy\": \"dispatch\", \"max_requests\": 1}});\n"
-                "std.io.println(\"server=\" + s[\"strategy\"] + \":\" + "
-                "s[\"platform\"] + \":\" + "
-                "str(s[\"capabilities\"][\"http1\"]));\n"
-                "std.io.println(\"ps=\" + ps.strategy + \":\" + "
-                "str(ps.capabilities[\"dispatch\"]) + \":\" + "
-                "str(ps.stats()[\"workers\"]));\n"
-                "std.io.println(ps.join(5000));\n"
+                "srv.start();\n"
+                "std.io.println(\"server=\" + srv.strategy + \":\" + "
+                "srv.capabilities()[\"platform\"] + \":\" + "
+                "str(srv.capabilities()[\"http1\"]));\n"
+                "std.io.println(\"ps=\" + srv.strategy + \":\" + "
+                "str(srv.capabilities()[\"dispatch\"]) + \":\" + "
+                "str(srv.stats()[\"workers\"]));\n"
+                "std.io.println(srv.join(5000));\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), serve_script],
@@ -1465,17 +1469,22 @@ def check_extended_stdlib():
             "std.http serve_processes require fails fast",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            f'let n = std.http.serve_processes(s, 1, "{serve_worker_path}", '
-            '{"strategy": "dispatch", "require": ["http2"]});\n',
+            f'let srv = std.http.server({{"socket": s, "model": "processes", '
+            f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
+            '"require": ["http2"]});\n'
+            "srv.start();\n",
             stderr="missing capabilities: http2",
         )
         check(
             "std.http require raises structured unsupported error",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            f'let n = std.http.serve_processes(s, 1, "{serve_worker_path}", '
-            '{"strategy": "dispatch", "require": ["http2"]}) '
-            "on error(e) {\n"
+            f'let srv = std.http.server({{"socket": s, "model": "processes", '
+            f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
+            '"require": ["http2"]});\n'
+            "let n = srv.start() on error(e) {\n"
             '    std.io.print("kind=" + std.error.kind(e));\n'
             "    std.error.recover!(null);\n"
             "};\n",
@@ -1485,10 +1494,12 @@ def check_extended_stdlib():
             "std.http ProcessServer shutdown",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            f'let ps = std.http.serve_processes(s, 1, '
-            f'"{serve_worker_path}", '
-            '{"strategy": "dispatch", "max_requests": 0});\n'
-            'std.io.print(ps.shutdown(2000));\n',
+            f'let srv = std.http.server({{"socket": s, "model": "processes", '
+            f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
+            '"limits": {"max_requests": 0}});\n'
+            "srv.start();\n"
+            'std.io.print(srv.shutdown(2000));\n',
             stdout="0",
         )
 
@@ -1520,14 +1531,18 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ps = std.http.serve_processes(s, 1, "
-                f"\"{slow_worker_path}\", "
-                "{\"strategy\": \"dispatch\", \"max_requests\": 0});\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{slow_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 0}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
+                "srv.start();\n"
                 "std.task.wait(std.task.sleep(700));\n"
                 "let started = std.time.monotonic_ms();\n"
-                "let served = ps.shutdown(100);\n"
+                "let served = srv.shutdown(100);\n"
                 "std.io.println(\"shutdown=\" + str(served) + \":\" + "
                 "str(std.time.monotonic_ms() - started));\n"
             )
@@ -1582,19 +1597,23 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    "std.io.println(s[\"port\"]);\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"\"workers\": 4, "
+                    f"\"entry\": {{\"script\": \"{workers_reuse_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"limits\": {{\"max_requests\": 8, "
+                    f"\"max_connections\": 1}}}});\n"
+                    "std.io.println(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
-                    f"let ps = std.http.serve_processes(s, 4, "
-                    f"\"{workers_reuse_path}\", {{\"strategy\": "
-                    f"\"reuse_port\", \"max_requests\": 8, "
-                    f"\"max_connections\": 1}});\n"
-                    "std.io.println(\"info=\" + ps.strategy + \":\" + "
-                    "str(ps.capabilities[\"reuse_port\"]) + \":\" + "
-                    "str(ps.stats()[\"workers\"]));\n"
+                    "srv.start();\n"
+                    "std.io.println(\"info=\" + srv.strategy + \":\" + "
+                    "str(srv.capabilities()[\"reuse_port\"]) + \":\" + "
+                    "str(srv.stats()[\"workers\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "let served = ps.join(30000);\n"
+                    "let served = srv.join(30000);\n"
                     "std.io.println(\"served=\" + str(served));\n"
-                    "std.io.println(\"served_after=\" + str(ps.served));\n"
+                    "std.io.println(\"served_after=\" + str(srv.served));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), workers_reuse_script],
@@ -1664,14 +1683,18 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let ps = std.http.serve_processes(s, 2, "
-                    f"\"{slow_worker_path}\", "
-                    "{\"strategy\": \"reuse_port\", \"max_requests\": 0});\n"
-                    "std.io.println(s[\"port\"]);\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"\"workers\": 2, "
+                    f"\"entry\": {{\"script\": \"{slow_worker_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"limits\": {{\"max_requests\": 0}}}});\n"
+                    "std.io.println(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
+                    "srv.start();\n"
                     "std.time.sleep(1500);\n"
                     "let started = std.time.monotonic_ms();\n"
-                    "let served = ps.shutdown(100);\n"
+                    "let served = srv.shutdown(100);\n"
                     "std.io.println(\"shutdown=\" + str(served) + \":\" + "
                     "str(std.time.monotonic_ms() - started));\n"
                 )
@@ -1705,20 +1728,24 @@ def check_extended_stdlib():
                 "std.http serve_threads reuse join timeout",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let ts = std.http.serve_threads(s, 1, '
-                f'"{workers_reuse_path}", {{"strategy": "reuse_port", '
-                f'"max_requests": 0}});\n'
-                "ts.join(10);\n",
+                f'let srv = std.http.server({{"socket": s, "model": "threads", '
+                f'"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                f'"entry": {{"script": "{workers_reuse_path}", "func": "handle"}}, '
+                '"limits": {"max_requests": 0}});\n'
+                "srv.start();\n"
+                "srv.join(10);\n",
                 stderr="ThreadServer.join timed out",
             )
             check(
                 "std.http serve_threads reuse shutdown",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let ts = std.http.serve_threads(s, 1, '
-                f'"{workers_reuse_path}", {{"strategy": "reuse_port", '
-                f'"max_requests": 0}});\n'
-                'std.io.print(ts.shutdown(2000));\n',
+                f'let srv = std.http.server({{"socket": s, "model": "threads", '
+                f'"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                f'"entry": {{"script": "{workers_reuse_path}", "func": "handle"}}, '
+                '"limits": {"max_requests": 0}});\n'
+                "srv.start();\n"
+                'std.io.print(srv.shutdown(2000));\n',
                 stdout="0",
             )
 
@@ -1728,18 +1755,21 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    "std.io.println(s[\"port\"]);\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"\"workers\": 2, "
+                    f"\"entry\": {{\"script\": \"{workers_reuse_path}\", "
+                    f"\"func\": \"handle\"}}}});\n"
+                    "std.io.println(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
-                    f"let ps = std.http.serve_processes(s, 2, "
-                    f"\"{workers_reuse_path}\", {{\"strategy\": "
-                    f"\"reuse_port\"}});\n"
+                    "srv.start();\n"
                     "std.io.println(\"ready\");\n"
                     "std.io.flush(std.io.stdout);\n"
                     "std.time.sleep(1500);\n"
-                    "ps.stop();\n"
-                    "std.io.println(\"stopping=\" + str(ps.stats()[\"stopping\"]));\n"
+                    "srv.stop();\n"
+                    "std.io.println(\"stopping=\" + str(srv.stats()[\"stopping\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(ps.join()));\n"
+                    "std.io.println(\"served=\" + str(srv.join()));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), workers_stop_script],
@@ -1809,14 +1839,18 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let ps = std.http.serve_processes(s, 2, "
-                    f"\"{workers_stream_path}\", {{\"strategy\": "
-                    f"\"reuse_port\", \"stream_request_body\": true, "
-                    f"\"max_requests\": 1}});\n"
-                    "std.io.println(\"info=\" + str(s[\"port\"]) + \":\" + "
-                    "str(ps.capabilities[\"stream_request_body\"]));\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"\"workers\": 2, "
+                    f"\"entry\": {{\"script\": \"{workers_stream_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"stream_request_body\": true, "
+                    f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                    "srv.start();\n"
+                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "str(srv.capabilities()[\"stream_request_body\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(ps.join()));\n"
+                    "std.io.println(\"served=\" + str(srv.join()));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), workers_stream_script],
@@ -1868,9 +1902,9 @@ def check_extended_stdlib():
                 "std.http serve_processes reuse_port unsupported",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let n = std.http.serve_processes(s, 1, '
-                f'"{serve_worker_path}", '
-                '{"strategy": "reuse_port"});\n',
+                f'let srv = std.http.server({{"socket": s, "model": "processes", '
+                f'"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}}});\n',
                 stderr="reuse_port is not supported",
             )
 
@@ -1880,14 +1914,17 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"require\": [\"http2\"], \"on_unsupported\": \"501\", "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                f"let ps = std.http.serve_processes(s, 1, "
-                f"\"{serve_worker_path}\", {{\"strategy\": \"dispatch\", "
-                f"\"require\": [\"http2\"], "
-                f"\"on_unsupported\": \"501\", "
-                f"\"max_requests\": 1}});\n"
-                "std.io.println(ps.join());\n"
+                "srv.start();\n"
+                "std.io.println(srv.join());\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), workers_501_script],
@@ -1924,12 +1961,16 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 2}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                f"let ps = std.http.serve_processes(s, 1, "
-                f"\"{serve_worker_path}\", {{\"strategy\": \"dispatch\", "
-                f"\"max_requests\": 2}});\n"
-                "std.io.println(ps.join());\n"
+                "srv.start();\n"
+                "std.io.println(srv.join());\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), workers_features_script],
@@ -1986,13 +2027,18 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                "s[\"worker_timeout_ms\"] = 10000;\n"
-                "std.io.println(s[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                f"let ps = std.http.serve_processes(s, 2, "
-                f"\"{slow_path}\", {{\"strategy\": \"dispatch\", "
-                f"\"max_requests\": 2}});\n"
-                "std.io.println(ps.join());\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 2, "
+                f"\"entry\": {{\"script\": \"{slow_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 2, "
+                f"\"worker_timeout_ms\": 10000}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.io.flush(std.io.stdout);\n"
+                "srv.start();\n"
+                "std.io.println(srv.join());\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), concurrent_script],
@@ -2072,18 +2118,22 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ts = std.http.serve_threads(s, 2, "
-                f"\"{threads_worker_path}\", "
-                f"{{\"max_requests\": 1, \"strategy\": \"dispatch\"}});\n"
-                "std.io.println(s[\"port\"]);\n"
-                "std.io.println(\"server=\" + s[\"strategy\"] + \":\" + "
-                "s[\"platform\"] + \":\" + "
-                "str(s[\"capabilities\"][\"http1\"]));\n"
-                "std.io.println(\"caps=\" + str(ts.capabilities[\"http1\"]) + "
-                "\":\" + str(ts.capabilities[\"http2\"]));\n"
-                "std.io.println(\"strategy=\" + ts.strategy);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 2, "
+                f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "srv.start();\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.io.println(\"server=\" + srv.strategy + \":\" + "
+                "srv.capabilities()[\"platform\"] + \":\" + "
+                "str(srv.capabilities()[\"http1\"]));\n"
+                "std.io.println(\"caps=\" + str(srv.capabilities()[\"http1\"]) + "
+                "\":\" + str(srv.capabilities()[\"http2\"]));\n"
+                "std.io.println(\"strategy=\" + srv.strategy);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "std.io.println(\"served=\" + str(ts.join(5000)));\n"
+                "std.io.println(\"served=\" + str(srv.join(5000)));\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), threads_script],
@@ -2144,12 +2194,16 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ts = std.http.serve_threads(s, 2, "
-                f"\"{slow_threads_path}\", "
-                f"{{\"max_requests\": 2, \"strategy\": \"dispatch\"}});\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 2, "
+                f"\"entry\": {{\"script\": \"{slow_threads_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 2}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "ts.join();\n"
+                "srv.start();\n"
+                "srv.join();\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), concurrent_threads_script],
@@ -2210,13 +2264,17 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ts = std.http.serve_threads(s, 1, "
-                f"\"{slow_threads_path}\", {{\"max_requests\": 1, "
-                f"\"worker_timeout_ms\": 50, "
-                f"\"strategy\": \"dispatch\"}});\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{slow_threads_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 1, "
+                f"\"worker_timeout_ms\": 50}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "ts.join();\n"
+                "srv.start();\n"
+                "srv.join();\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), timeout_threads_script],
@@ -2250,9 +2308,11 @@ def check_extended_stdlib():
             "std.http serve_threads stream body rejected",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            's["stream_request_body"] = true;\n'
-            'let ts = std.http.serve_threads(s, 1, "missing.skein", '
-            '{"strategy": "dispatch"});\n',
+            'let srv = std.http.server({"socket": s, "model": "threads", '
+            '"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            '"entry": {"script": "missing.skein", "func": "handle"}, '
+            '"stream_request_body": true});\n'
+            'srv.start();\n',
             stderr="stream_request_body requires reuse_port",
         )
 
@@ -2271,18 +2331,26 @@ def check_extended_stdlib():
         check(
             "std.http thread_capabilities dispatch",
             "import std;\n"
-            'let c = std.http.thread_capabilities('
-            '{"strategy": "dispatch"});\n'
+            'let srv = std.http.server({"model": "threads", '
+            '"strategy": "dispatch", "protocol": "auto", '
+            '"listen": {"host": "127.0.0.1", "port": 0}, '
+            '"entry": {"script": "missing.skein", "func": "handle"}, '
+            '"workers": 1});\n'
+            'let c = srv.capabilities();\n'
             'std.io.print(c["strategy"] + ":" + str(c["http2"]) + ":" + '
             'str(c["stream_request_body"]));\n',
             stdout="dispatch:false:false",
         )
         if reuse_platform:
             check(
-                "std.http thread_capabilities reuse_port",
+                "std.http server capabilities reuse_port",
                 "import std;\n"
-                'let c = std.http.thread_capabilities('
-                '{"strategy": "reuse_port"});\n'
+                'let srv = std.http.server({"model": "threads", '
+                '"strategy": "reuse_port", "protocol": "auto", '
+                '"listen": {"host": "127.0.0.1", "port": 0}, '
+                '"entry": {"script": "missing.skein", "func": "handle"}, '
+                '"workers": 1, "stream_request_body": true});\n'
+                'let c = srv.capabilities();\n'
                 'std.io.print(c["strategy"] + ":" + str(c["http2"]) + ":" + '
                 'str(c["stream_request_body"]));\n',
                 stdout="reuse_port:true:true",
@@ -2291,16 +2359,22 @@ def check_extended_stdlib():
             check(
                 "std.http thread_capabilities reuse_port unsupported",
                 "import std;\n"
-                'std.http.thread_capabilities('
-                '{"strategy": "reuse_port"});\n',
+                'let srv = std.http.server({"model": "threads", '
+                '"strategy": "reuse_port", "protocol": "auto", '
+                '"listen": {"host": "127.0.0.1", "port": 0}, '
+                '"entry": {"script": "missing.skein", "func": "handle"}, '
+                '"workers": 1});\n',
                 stderr="reuse_port is not supported",
             )
         check(
-            "std.http serve_threads require fails fast",
+            "std.http server require fails fast",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            'let ts = std.http.serve_threads(s, 1, "missing.skein", '
-            '{"strategy": "dispatch", "require": ["http2"]});\n',
+            'let srv = std.http.server({"socket": s, "model": "threads", '
+            '"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            '"entry": {"script": "missing.skein", "func": "handle"}, '
+            '"require": ["http2"]});\n'
+            'srv.start();\n',
             stderr="missing capabilities: http2",
         )
 
@@ -2310,14 +2384,17 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ts = std.http.serve_threads(s, 1, "
-                f"\"{threads_worker_path}\", {{\"strategy\": "
-                f"\"dispatch\", \"require\": [\"http2\"], "
-                f"\"on_unsupported\": \"501\", "
-                f"\"max_requests\": 1}});\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"require\": [\"http2\"], \"on_unsupported\": \"501\", "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "ts.join();\n"
+                "srv.start();\n"
+                "srv.join();\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), require_501_script],
@@ -2353,14 +2430,17 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ts = std.http.serve_threads(s, 1, "
-                f"\"{threads_worker_path}\", {{\"strategy\": "
-                f"\"dispatch\", \"require\": [\"http2\"], "
-                f"\"on_unsupported\": \"warn\", "
-                f"\"max_requests\": 1}});\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"require\": [\"http2\"], \"on_unsupported\": \"warn\", "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "ts.join();\n"
+                "srv.start();\n"
+                "srv.join();\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), require_warn_script],
@@ -2395,12 +2475,16 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ts = std.http.serve_threads(s, 1, "
-                f"\"{threads_worker_path}\", {{\"strategy\": "
-                f"\"dispatch\", \"max_requests\": 2}});\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 2}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "ts.join();\n"
+                "srv.start();\n"
+                "srv.join();\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), feature_script],
@@ -2456,12 +2540,16 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let ts = std.http.serve_threads(s, 1, "
-                f"\"{stream_response_worker_path}\", {{\"strategy\": "
-                f"\"dispatch\", \"max_requests\": 1}});\n"
-                "std.io.println(s[\"port\"]);\n"
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"\"workers\": 1, "
+                f"\"entry\": {{\"script\": \"{stream_response_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "ts.join();\n"
+                "srv.start();\n"
+                "srv.join();\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), stream_response_script],
@@ -2523,13 +2611,17 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let ts = std.http.serve_threads(s, 1, "
-                    f"\"{crash_threads_path}\", {{\"max_requests\": 2, "
-                    f"\"restart_limit\": 1, "
-                    f"\"strategy\": \"dispatch\"}});\n"
-                    "std.io.println(s[\"port\"]);\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                    f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                    f"\"workers\": 1, "
+                    f"\"entry\": {{\"script\": \"{crash_threads_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"limits\": {{\"max_requests\": 2}}, "
+                    f"\"options\": {{\"restart_limit\": 1}}}});\n"
+                    "std.io.println(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "ts.join();\n"
+                    "srv.start();\n"
+                    "srv.join();\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), crash_threads_script],
@@ -2586,14 +2678,18 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let ts = std.http.serve_threads(s, 4, "
-                    f"\"{reuse_worker_path}\", {{\"strategy\": "
-                    f"\"reuse_port\", \"max_requests\": 8}});\n"
-                    "std.io.println(\"info=\" + str(s[\"port\"]) + \":\" + "
-                    "ts.strategy + \":\" + "
-                    "str(ts.capabilities[\"reuse_port\"]));\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"\"workers\": 4, "
+                    f"\"entry\": {{\"script\": \"{reuse_worker_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"limits\": {{\"max_requests\": 8}}}});\n"
+                    "srv.start();\n"
+                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "srv.strategy + \":\" + "
+                    "str(srv.capabilities()[\"reuse_port\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(ts.join(30000)));\n"
+                    "std.io.println(\"served=\" + str(srv.join(30000)));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), reuse_script],
@@ -2670,13 +2766,17 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let ts = std.http.serve_threads(s, 1, "
-                    f"\"{sse_worker_path}\", {{\"strategy\": "
-                    f"\"reuse_port\", \"max_requests\": 1}});\n"
-                    "std.io.println(\"info=\" + str(s[\"port\"]) + \":\" + "
-                    "str(ts.capabilities[\"stream_response\"]));\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"\"workers\": 1, "
+                    f"\"entry\": {{\"script\": \"{sse_worker_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                    "srv.start();\n"
+                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "str(srv.capabilities()[\"stream_response\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "ts.join();\n"
+                    "srv.join();\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), sse_script],
@@ -2733,14 +2833,18 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let ts = std.http.serve_threads(s, 2, "
-                    f"\"{stream_worker_path}\", {{\"strategy\": "
-                    f"\"reuse_port\", \"stream_request_body\": true, "
-                    f"\"max_requests\": 1}});\n"
-                    "std.io.println(\"info=\" + str(s[\"port\"]) + \":\" + "
-                    "str(ts.capabilities[\"stream_request_body\"]));\n"
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"\"workers\": 2, "
+                    f"\"entry\": {{\"script\": \"{stream_worker_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"stream_request_body\": true, "
+                    f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                    "srv.start();\n"
+                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "str(srv.capabilities()[\"stream_request_body\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(ts.join()));\n"
+                    "std.io.println(\"served=\" + str(srv.join()));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), stream_script],
@@ -2817,18 +2921,23 @@ def check_extended_stdlib():
             def run_connection_limit(label, mode, worker_path):
                 script = os.path.join(
                     worker_tmp, f"maxconn_{mode}.skein")
-                call = ("serve_threads" if mode == "threads"
-                        else "serve_processes")
+                model = ("threads" if mode == "threads"
+                         else "processes")
                 with open(script, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
                         'let s = std.http.listen("127.0.0.1", 0);\n'
-                        'std.io.println(s["port"]);\n'
                         "std.io.flush(std.io.stdout);\n"
-                        f"let srv = std.http.{call}(s, 2, "
-                        f"\"{worker_path}\", {{\"strategy\": "
-                        f"\"reuse_port\", \"max_connections\": 1, "
-                        f"\"max_requests\": 2}});\n"
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"{model}\", "
+                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"\"workers\": 2, "
+                        f"\"entry\": {{\"script\": \"{worker_path}\", "
+                        f"\"func\": \"handle\"}}, "
+                        f"\"limits\": {{\"max_connections\": 1, "
+                        f"\"max_requests\": 2}}}});\n"
+                        "std.io.println(srv.listener[\"port\"]);\n"
+                        "std.io.flush(std.io.stdout);\n"
+                        "srv.start();\n"
                         'std.io.println("ready");\n'
                         "std.io.flush(std.io.stdout);\n"
                         'std.io.println("served=" + str(srv.join()));\n'
@@ -2996,43 +3105,55 @@ def check_extended_stdlib():
             run_ws_case(
                 "serve",
                 "import std;\n"
-                'let s = std.http.listen("127.0.0.1", 0);\n'
-                'std.io.println(s["port"]);\n'
-                "std.io.flush(std.io.stdout);\n"
-                "let n = std.http.serve(s, func(req) {\n"
+                "func handler(req) {\n"
                 "  let ws = std.websocket.accept(req);\n"
                 "  let m = std.websocket.receive(ws);\n"
                 '  std.websocket.send(ws, "echo:" + m["data"]);\n'
                 "  std.websocket.close(ws);\n"
                 '  return {"status": 101};\n'
-                "}, 1);\n"
-                'std.io.println("served=" + str(n));\n',
+                "}\n"
+                'let srv = std.http.server({"model": "fiber", '
+                '"strategy": "auto", "protocol": "auto", '
+                '"listen": {"host": "127.0.0.1", "port": 0}, '
+                '"handler": handler, "limits": {"max_requests": 1}});\n'
+                'std.io.println(srv.listener["port"]);\n'
+                "std.io.flush(std.io.stdout);\n"
+                "srv.start();\n"
+                'std.io.println("served=" + str(srv.serve()));\n',
                 False)
             run_ws_case(
                 "threads",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                'std.io.println(s["port"]);\n'
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                f"\"workers\": 2, "
+                f"\"entry\": {{\"script\": \"{ws_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                f"let ts = std.http.serve_threads(s, 2, "
-                f"\"{ws_worker_path}\", {{\"strategy\": \"reuse_port\", "
-                f"\"max_requests\": 1}});\n"
+                "srv.start();\n"
                 'std.io.println("ready");\n'
                 "std.io.flush(std.io.stdout);\n"
-                'std.io.println("served=" + str(ts.join()));\n',
+                'std.io.println("served=" + str(srv.join()));\n',
                 True)
             run_ws_case(
                 "workers",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                'std.io.println(s["port"]);\n'
+                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                f"\"workers\": 2, "
+                f"\"entry\": {{\"script\": \"{ws_worker_path}\", "
+                f"\"func\": \"handle\"}}, "
+                f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                "std.io.println(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
-                f"let ps = std.http.serve_processes(s, 2, "
-                f"\"{ws_worker_path}\", {{\"strategy\": \"reuse_port\", "
-                f"\"max_requests\": 1}});\n"
+                "srv.start();\n"
                 'std.io.println("ready");\n'
                 "std.io.flush(std.io.stdout);\n"
-                'std.io.println("served=" + str(ps.join()));\n',
+                'std.io.println("served=" + str(srv.join()));\n',
                 True)
 
             h2c_worker = os.path.join(
@@ -3047,7 +3168,7 @@ def check_extended_stdlib():
                 )
             h2c_worker_path = h2c_worker.replace("\\", "\\\\")
 
-            def run_h2c_case(label, call):
+            def run_h2c_case(label, model):
                 script = os.path.join(
                     worker_tmp, "h2c_" + label + ".skein")
                 with open(script, "w", encoding="utf-8") as handle:
@@ -3055,13 +3176,17 @@ def check_extended_stdlib():
                         "import std;\n"
                         'let s = std.http.listen("127.0.0.1", 0);\n'
                         "std.io.flush(std.io.stdout);\n"
-                        f"let srv = std.http.{call}(s, 2, "
-                        f"\"{h2c_worker_path}\", {{\"strategy\": "
-                        f"\"reuse_port\", \"max_requests\": 2}});\n"
-                        'std.io.println("info=" + str(s["port"]) + ":" + '
-                        'str(srv.capabilities["http2"]));\n'
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"{model}\", "
+                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"\"workers\": 2, "
+                        f"\"entry\": {{\"script\": \"{h2c_worker_path}\", "
+                        f"\"func\": \"handle\"}}, "
+                        f"\"limits\": {{\"max_requests\": 2}}}});\n"
+                        "srv.start();\n"
+                        "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                        "str(srv.capabilities()[\"http2\"]));\n"
                         "std.io.flush(std.io.stdout);\n"
-                        'std.io.println("served=" + str(srv.join()));\n'
+                        "std.io.println(\"served=\" + str(srv.join()));\n"
                     )
                 server = subprocess.Popen(
                     [os.path.abspath(BIN), script],
@@ -3107,8 +3232,8 @@ def check_extended_stdlib():
                         server.kill()
                         server.wait()
 
-            run_h2c_case("threads", "serve_threads")
-            run_h2c_case("workers", "serve_processes")
+            run_h2c_case("threads", "threads")
+            run_h2c_case("workers", "processes")
 
             tls_probe = run(
                 'import std;\nstd.dict.has(std, "tls")\n')
@@ -3131,13 +3256,17 @@ def check_extended_stdlib():
                         f"let s = std.http.listen_tls(\"127.0.0.1\", 0, "
                         f"\"{tls_cert.replace(chr(92), chr(92) * 2)}\", "
                         f"\"{tls_key.replace(chr(92), chr(92) * 2)}\");\n"
-                        f"let ts = std.http.serve_threads(s, 2, "
-                        f"\"{threads_worker_path}\", {{\"strategy\": "
-                        f"\"reuse_port\", \"max_requests\": 2}});\n"
-                        "std.io.println(\"info=\" + str(s[\"port\"]) + \":\" + "
-                        "str(ts.capabilities[\"http2\"]));\n"
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
+                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"\"workers\": 2, "
+                        f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
+                        f"\"func\": \"handle\"}}, "
+                        f"\"limits\": {{\"max_requests\": 2}}}});\n"
+                        "srv.start();\n"
+                        "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                        "str(srv.capabilities()[\"http2\"]));\n"
                         "std.io.flush(std.io.stdout);\n"
-                        "std.io.println(\"served=\" + str(ts.join()));\n"
+                        "std.io.println(\"served=\" + str(srv.join()));\n"
                     )
                 server = subprocess.Popen(
                     [os.path.abspath(BIN), h2_script],
@@ -3193,13 +3322,17 @@ def check_extended_stdlib():
                         f"let s = std.http.listen_tls(\"127.0.0.1\", 0, "
                         f"\"{tls_cert.replace(chr(92), chr(92) * 2)}\", "
                         f"\"{tls_key.replace(chr(92), chr(92) * 2)}\");\n"
-                        f"let ps = std.http.serve_processes(s, 2, "
-                        f"\"{workers_reuse_path}\", {{\"strategy\": "
-                        f"\"reuse_port\", \"max_requests\": 2}});\n"
-                        "std.io.println(\"info=\" + str(s[\"port\"]) + \":\" + "
-                        "str(ps.capabilities[\"http2\"]));\n"
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
+                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"\"workers\": 2, "
+                        f"\"entry\": {{\"script\": \"{workers_reuse_path}\", "
+                        f"\"func\": \"handle\"}}, "
+                        f"\"limits\": {{\"max_requests\": 2}}}});\n"
+                        "srv.start();\n"
+                        "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                        "str(srv.capabilities()[\"http2\"]));\n"
                         "std.io.flush(std.io.stdout);\n"
-                        "std.io.println(\"served=\" + str(ps.join()));\n"
+                        "std.io.println(\"served=\" + str(srv.join()));\n"
                     )
                 server = subprocess.Popen(
                     [os.path.abspath(BIN), process_h2_script],
@@ -3249,8 +3382,9 @@ def check_extended_stdlib():
                 "std.http serve_threads reuse_port unsupported",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                'let ts = std.http.serve_threads(s, 1, "missing.skein", '
-                '{"strategy": "reuse_port"});\n',
+                'let srv = std.http.server({"socket": s, "model": "threads", '
+                '"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                '"entry": {"script": "missing.skein", "func": "handle"}});\n',
                 stderr="reuse_port is not supported",
             )
 
@@ -3738,9 +3872,14 @@ def check_extended_stdlib():
                     "package httpservepkg {\n"
                     "  import std;\n"
                     '  let s = std.http.listen("127.0.0.1", 0);\n'
-                    '  export let port = s["port"];\n'
-                    f"  export let ts = std.http.serve_threads(s, 1, "
-                    f"\"{http_worker_path}\", {{\"max_requests\": 1}});\n"
+                    f"  export let srv = std.http.server({{\"socket\": s, "
+                    f"\"model\": \"threads\", \"strategy\": \"dispatch\", "
+                    f"\"protocol\": \"auto\", \"workers\": 1, "
+                    f"\"entry\": {{\"script\": \"{http_worker_path}\", "
+                    f"\"func\": \"handle\"}}, "
+                    f"\"limits\": {{\"max_requests\": 1}}}});\n"
+                    "  srv.start();\n"
+                    '  export let port = srv.listener["port"];\n'
                     "}\n"
                 )
             http_main = os.path.join(deadlock_tmp, "http_main.skein")
@@ -3752,7 +3891,7 @@ def check_extended_stdlib():
                     'let r = std.http.get("http://127.0.0.1:" + '
                     'str(httpservepkg.port) + "/x");\n'
                     'std.io.println(r["status"]);\n'
-                    "std.io.println(httpservepkg.ts.join());\n"
+                    "std.io.println(httpservepkg.srv.join());\n"
                 )
             proc = subprocess.run(
                 [os.path.abspath(BIN), http_main],
@@ -4033,38 +4172,46 @@ def check_extended_stdlib():
                 "std.http serve_threads join timeout",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let ts = std.http.serve_threads(s, 1, '
-                f'"{thread_worker_path}", '
-                '{"strategy": "dispatch", "max_requests": 0});\n'
-                "ts.join(10);\n",
+                f'let srv = std.http.server({{"socket": s, "model": "threads", '
+                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
+                '"limits": {"max_requests": 0}});\n'
+                "srv.start();\n"
+                "srv.join(10);\n",
                 stderr="ThreadServer.join timed out",
             )
             check(
                 "std.http serve_threads stream body requires reuse_port",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let ts = std.http.serve_threads(s, 1, '
-                f'"{thread_worker_path}", '
-                '{"strategy": "dispatch", "stream_request_body": true});\n',
+                f'let srv = std.http.server({{"socket": s, "model": "threads", '
+                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
+                '"stream_request_body": true});\n'
+                "srv.start();\n",
                 stderr="stream_request_body requires reuse_port",
             )
             check(
                 "std.http serve_processes stream body requires reuse_port",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let ps = std.http.serve_processes(s, 1, '
-                f'"{thread_worker_path}", '
-                '{"strategy": "dispatch", "stream_request_body": true});\n',
+                f'let srv = std.http.server({{"socket": s, "model": "processes", '
+                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
+                '"stream_request_body": true});\n'
+                "srv.start();\n",
                 stderr="stream_request_body requires reuse_port",
             )
             check(
                 "std.http serve_threads shutdown",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let ts = std.http.serve_threads(s, 1, '
-                f'"{thread_worker_path}", '
-                '{"strategy": "dispatch", "max_requests": 0});\n'
-                'std.io.print(ts.shutdown(2000));\n',
+                f'let srv = std.http.server({{"socket": s, "model": "threads", '
+                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
+                '"limits": {"max_requests": 0}});\n'
+                "srv.start();\n"
+                'std.io.print(srv.shutdown(2000));\n',
                 stdout="0",
             )
 

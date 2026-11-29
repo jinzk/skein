@@ -1,4 +1,4 @@
-# serve_threads vs serve_processes 对比报告
+# `model: "threads"` vs `model: "processes"` 对比报告
 
 日期：2026-11-10  
 基线提交：`7d6de5a Add thread and HTTP benchmark regression gates`  
@@ -20,21 +20,21 @@ worker 返回固定 `200 ok`，客户端使用 keep-alive HTTP/1.1。
 
 | 模式 | 请求数 | 吞吐 | mean | p50 | p95 | p99 |
 |---|---:|---:|---:|---:|---:|---:|
-| `serve_threads` | 400 | 10499 req/s | 0.71 ms | 0.57 ms | 1.35 ms | 4.86 ms |
-| `serve_processes` | 400 | 8921 req/s | 0.85 ms | 0.65 ms | 1.61 ms | 6.00 ms |
+| `model: "threads"` | 400 | 10499 req/s | 0.71 ms | 0.57 ms | 1.35 ms | 4.86 ms |
+| `model: "processes"` | 400 | 8921 req/s | 0.85 ms | 0.65 ms | 1.61 ms | 6.00 ms |
 
 ### Linux（dispatch）
 
 | 模式 | 请求数 | 吞吐 | mean | p50 | p95 | p99 |
 |---|---:|---:|---:|---:|---:|---:|
-| `serve_threads` | 800 | 5530 req/s | 1.39 ms | 1.21 ms | 2.75 ms | 4.31 ms |
-| `serve_processes` | 800 | 5475 req/s | 1.40 ms | 1.24 ms | 2.58 ms | 3.79 ms |
+| `model: "threads"` | 800 | 5530 req/s | 1.39 ms | 1.21 ms | 2.75 ms | 4.31 ms |
+| `model: "processes"` | 800 | 5475 req/s | 1.40 ms | 1.24 ms | 2.58 ms | 3.79 ms |
 
 ### Linux（processes + reuse_port）
 
 | 模式 | 请求数 | 吞吐 | mean | p50 | p95 | p99 |
 |---|---:|---:|---:|---:|---:|---:|
-| `serve_processes` reuse_port | 2000 | 5692 req/s | 1.37 ms | 1.19 ms | 2.79 ms | 4.07 ms |
+| `model: "processes"`, `strategy: "reuse_port"` | 2000 | 5692 req/s | 1.37 ms | 1.19 ms | 2.79 ms | 4.07 ms |
 
 ## 内存
 
@@ -53,7 +53,7 @@ RSS 为 server 进程树（父进程 + 所有 worker）在 ready 后与请求高
 
 ## 隔离与故障语义
 
-| 维度 | serve_threads | serve_processes |
+| 维度 | `model: "threads"` | `model: "processes"` |
 |---|---|---|
 | 地址空间 | 共享，worker 状态必须线程隔离 | 独立进程，天然隔离 |
 | 单 worker 崩溃 | 只能作为线程错误上报/重启线程 | 子进程退出，launcher 可重启，HTTP 502 |
@@ -63,7 +63,7 @@ RSS 为 server 进程树（父进程 + 所有 worker）在 ready 后与请求高
 
 现有测试覆盖：
 
-- `tests/harness.py` 的 `serve_threads` / `serve_processes` 崩溃用例验证 502 与重启；
+- `tests/harness.py` 的线程/进程模式崩溃用例验证 502 与重启；
 - `memory_soak_test` 验证两种模式的 RSS 趋势；
 - `http_dispatch_bench_test` / `thread_bench_test` 固定基线与回归阈值；
   `thread_bench` 以多次重复中的最好成绩过门槛，避免调度噪声造成误报。
@@ -73,8 +73,8 @@ RSS 为 server 进程树（父进程 + 所有 worker）在 ready 后与请求高
 - **吞吐/延迟**：两种模式在同一量级；Windows 上线程模式略快（约 15%），
   Linux dispatch 基本持平，`reuse_port` 与 dispatch 吞吐接近。
 - **内存**：线程模式显著更省内存；进程模式基础占用约为 4 倍，适合需要故障隔离的场景。
-- **选型建议**：默认优先 `serve_threads`；需要崩溃隔离、独立重启或第三方脚本
-  隔离时使用 `serve_processes`。Linux 高并发监听优先 `reuse_port`。
+- **选型建议**：默认优先 `model: "threads"`；需要崩溃隔离、独立重启或第三方脚本
+  隔离时使用 `model: "processes"`。Linux 高并发监听优先 `strategy: "reuse_port"`。
 
 ## 复现
 

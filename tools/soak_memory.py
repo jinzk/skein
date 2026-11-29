@@ -130,14 +130,20 @@ def thread_driver_source(worker, rounds, workers, jobs):
 def http_driver_source(worker, workers, total_requests):
     return (
         "import std;\n"
-        'let server = std.http.listen("127.0.0.1", 0);\n'
-        f"let threads = std.http.serve_threads(server, {workers}, "
-        f"{skein_string(worker)}, "
-        '{"max_requests": ' + str(total_requests) +
-        ', "strategy": "dispatch"});\n'
-        'std.io.println(server["port"]);\n'
+        "let srv = std.http.server({\n"
+        '  "model": "threads",\n'
+        '  "strategy": "dispatch",\n'
+        '  "protocol": "auto",\n'
+        '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+        f'  "entry": {{"script": {skein_string(worker)}, '
+        f'"func": "handle"}},\n'
+        f'  "workers": {workers},\n'
+        f'  "limits": {{"max_requests": {total_requests}}}\n'
+        "});\n"
+        'std.io.println(str(srv.listener["port"]));\n'
         "std.io.flush(std.io.stdout);\n"
-        "let served = threads.join();\n"
+        "srv.start();\n"
+        "let served = srv.join();\n"
         f'std.io.print("{SERVED_PREFIX}"); std.io.println(served);\n'
     )
 
@@ -246,7 +252,7 @@ def run_http_soak(args, tmp):
             port_line = proc.stdout.readline().strip()
             if not port_line.isdigit():
                 raise RuntimeError(
-                    f"serve_threads did not report a port: {port_line!r}")
+                    f"std.http.server did not report a port: {port_line!r}")
             port = int(port_line)
             samples.append(read_rss(proc.pid))
             connection = http.client.HTTPConnection(

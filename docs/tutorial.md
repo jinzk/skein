@@ -2869,14 +2869,26 @@ std.thread.capabilities() -> dict
 }
 ```
 
-`ThreadServer.capabilities` 返回实际策略的能力，并包含同样的
-`schema` / `platform` / `strategy` / `strategies` 字段。
-
-HTTP 侧也可以按策略查询（仅查询，不启动服务）：
+统一 server 的 `capabilities()` 返回所选模型/策略/协议的实际能力，并包含同样的
+`schema` / `platform` / `strategy` / `strategies` 字段。由于
+`std.http.server(config)` 是惰性的，构造后不会接受请求，可以先查询能力再决定是否
+`start()`：
 
 ```skein
-let caps = std.http.thread_capabilities({"strategy": "auto"});
-let dispatch = std.http.thread_capabilities({"strategy": "dispatch"});
+let autoSrv = std.http.server({
+  "model": "threads",
+  "strategy": "auto",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "entry": {"script": "worker.skein", "func": "handle"}
+});
+let caps = autoSrv.capabilities();
+let dispatchSrv = std.http.server({
+  "model": "threads",
+  "strategy": "dispatch",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "entry": {"script": "worker.skein", "func": "handle"}
+});
+let dispatch = dispatchSrv.capabilities();
 ```
 
 - `"auto"`：查询当前平台能力；不支持 `reuse_port` 的平台返回
@@ -2885,27 +2897,36 @@ let dispatch = std.http.thread_capabilities({"strategy": "dispatch"});
 - 返回字段与 `std.thread.capabilities()` 一致。启动服务时 `"auto"` 是推荐
   值：支持 `reuse_port` 的平台解析为 `reuse_port`，否则解析为 `dispatch`。
 
-五种运行模式全部保留，由调用方选择：
+服务端统一为 `std.http.server(config)`：先选 `model`，再选 `strategy`，最后选
+`protocol`。协议是模型下面的一层，不再通过选择 `std.http` 或 `std.http2`
+表达。五种运行组合如下：
 
-- 单线程：`std.http.serve`（fiber 事件循环，无池化开销）；
-- 线程池 + `dispatch` / `reuse_port`：`std.http.serve_threads`；
-- 进程池 + `dispatch` / `reuse_port`：`std.http.serve_processes`；
+- `model: "fiber"`：单进程事件循环，无池化开销，用 `handler` 函数；
+- `model: "threads"` + `strategy: "dispatch"` / `"reuse_port"`：线程池；
+- `model: "processes"` + `strategy: "dispatch"` / `"reuse_port"`：进程池。
 
-推荐（只是推荐，不强制）：支持 `reuse_port` 的平台用进程池 +
+`protocol` 取 `auto`（TLS ALPN / 明文 h2c 探测）、`http1` 或 `http2`；
+`http2` 要求 `model: "fiber"` 或 `strategy: "reuse_port"`。推荐：支持 `reuse_port` 的平台用进程池 +
 `reuse_port`，利用独立 accept 和全局共享计数并获得进程隔离；不支持的平台用
-线程池 + `dispatch` 或单线程，线程池比进程 `dispatch` 少一层 IPC。
-`strategy: "auto"` 按此规则解析；显式请求不支持的 `reuse_port` 会报错。
-是否支持 reuse_port 可用 `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
+线程池 + `dispatch`。`strategy: "auto"` 按此规则解析。是否支持 reuse_port
+可用 `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
 [`examples/http/README.md`](../examples/http/README.md)。
 
-`serve_threads` 的 `require` / `on_unsupported`：
-
 ```skein
-let ts = std.http.serve_threads(
-  s, 4, "worker.skein",
-  {"require": ["http2"],
-   "on_unsupported": "501"});
+let srv = std.http.server({
+  "model": "threads",
+  "strategy": "reuse_port",
+  "protocol": "auto",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "entry": {"script": "worker.skein", "func": "handle"},
+  "workers": 4,
+  "require": ["http2"],
+  "on_unsupported": "501"
+});
+srv.serve();
 ```
+
+`require` / `on_unsupported` 的语义：
 
 - `"error"`：缺失能力时启动失败；
 - `"warn"`：输出警告并继续；
@@ -2963,19 +2984,29 @@ libuv `uv_os_uname()`，查询失败时为空串；`reuse_port` 是 bool，表�
 为 `true`）。例如 Windows 上可能得到
 `{name: windows, version: Windows 11 Pro, release: 10.0.26300, arch: x86_64, reuse_port: false}`。
 
-拿到 `reuse_port` 即可自行决定 HTTP server 的运行模式，例如：
+拿到 `reuse_port` 即可自行决定 HTTP server 的模型，例如：
 
 ```skein
 import std;
 let info = std.sys.os_info();
+let model = "threads";
+let strategy = "dispatch";
 if (info["reuse_port"]) {
-  // std.http.serve_processes(..., {"strategy": "reuse_port"})
-} else {
-  // std.http.serve_threads(..., {"strategy": "dispatch"}) 或 std.http.serve
+  model = "processes";
+  strategy = "reuse_port";
 }
+let srv = std.http.server({
+  "model": model,
+  "strategy": strategy,
+  "protocol": "auto",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "entry": {"script": "worker.skein", "func": "handle"},
+  "handler": func(req) { return {"status": 200, "body": "ok"}; }
+});
+srv.start();
 ```
 
-五种模式始终由调用方选择，`strategy: "auto"` 只是便捷推荐值，不会阻止你显式指定。
+五种组合始终由调用方选择，`strategy: "auto"` 只是便捷推荐值，不会阻止你显式指定。
 
 旧名 `std.process.run` 已移除；请使用 `run_command`。
 
@@ -3699,14 +3730,15 @@ SKEIN_DRAIN_TIMEOUT_MS=15000 ./build/skein server.skein
 - 收到 `SIGTERM` 后停止 accept、关闭监听 socket，等待在途请求完成；
 - 超过 `SKEIN_DRAIN_TIMEOUT_MS`（默认 20000，`0` 表示不设截止时间）后强制
   关闭剩余连接；
-- `serve_processes` 会把 `SIGTERM` 转发给 worker 并等待其退出；
+- `model: "processes"` 会把 `SIGTERM` 转发给 worker 并等待其退出；
 - drain 完成时退出码为 `0`；`Ctrl-C`（`SIGINT`）仍然是中断语义；
 - Windows 没有可捕获的 `SIGTERM`，drain 由控制台关闭/关机/注销事件触发
   （关闭窗口最多等待 5 秒）；`taskkill` 不会触发 drain；
-- Windows 不支持 `reuse_port`，`serve_processes` 自动使用 `dispatch`，
-  关闭时通过关闭 worker 的 stdin 让其在完成当前请求后退出；
+- Windows 不支持 `reuse_port`，`model: "processes"` 配合
+  `strategy: "auto"` 自动使用 `dispatch`，关闭时通过关闭 worker 的 stdin
+  让其在完成当前请求后退出；
 - Kubernetes 中让 `terminationGracePeriodSeconds` 大于 drain 截止时间，
   并用 `preStop` 留出摘流时间；readiness 探针可以直接用 `std.http` 实现。
 
-完整行为、`ProcessServer` / `ThreadServer` 的超时规则和 Kubernetes 示例见
+完整行为、统一 server 的超时规则和 Kubernetes 示例见
 `docs/stdlib.md` 的“优雅关闭（SIGTERM drain）”。

@@ -354,20 +354,27 @@ let n = parse_positive("0") on error(e) {
 `std.net` 基于 libuv，HTTP/1.1 解析器使用 vendored llhttp；HTTP/2、WebSocket 和 TLS 都是内置模块：
 
 ```skein
+import std;
 
-let server = std.http.listen("127.0.0.1", 8080);
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "auto",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    return {
+      "status": 200,
+      "headers": {"Content-Type": "text/plain"},
+      "body": "hello " + req["path"]
+    };
+  },
+  "limits": {"max_requests": 100}
+});
 
-std.http.serve(server, func(req) {
-  return {
-    "status": 200,
-    "headers": {"Content-Type": "text/plain"},
-    "body": "hello " + req["path"]
-  };
-}, 100);
-
-std.http.close(server);
+srv.serve();
 ```
 
+服务端先选 `model`（fiber / threads / processes），再选 `strategy`
+（dispatch / reuse_port），最后选 `protocol`（auto / http1 / http2）。
 可运行的服务端示例与线程池 / 进程池选择建议见
 [examples/http/README.md](examples/http/README.md)。
 

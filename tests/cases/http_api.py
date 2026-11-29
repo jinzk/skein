@@ -97,27 +97,33 @@ def run_cases():
     source = """
 import std;
 
-let s = std.http.listen(\"127.0.0.1\", 0);
-std.io.println(str(s[\"port\"]));
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http1",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "handler": func(req) {
+    return std.http.json_response(200, {
+      \"path\": req[\"path\"],
+      \"target\": req[\"target\"],
+      \"query\": req[\"query\"],
+      \"cookies\": req[\"cookies\"],
+      \"request_id\": req[\"request_id\"],
+      \"client_ip\": req[\"client_ip\"],
+      \"x_values\": req[\"header_values\"][\"x-multi\"],
+      \"trace_id\": req[\"trace_id\"],
+      \"span_id\": req[\"span_id\"],
+      \"parent_span_id\": req[\"parent_span_id\"],
+      \"trace_flags\": req[\"trace_flags\"],
+      \"traceparent\": req[\"traceparent\"]
+    }, {
+      \"Set-Cookie\": [\"a=1; Path=/\", \"b=2; Path=/\"]
+    });
+  },
+  "limits": {"max_requests": 1}
+});
+std.io.println(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
-let n = std.http.serve(s, func(req) {
-  return std.http.json_response(200, {
-    \"path\": req[\"path\"],
-    \"target\": req[\"target\"],
-    \"query\": req[\"query\"],
-    \"cookies\": req[\"cookies\"],
-    \"request_id\": req[\"request_id\"],
-    \"client_ip\": req[\"client_ip\"],
-    \"x_values\": req[\"header_values\"][\"x-multi\"],
-    \"trace_id\": req[\"trace_id\"],
-    \"span_id\": req[\"span_id\"],
-    \"parent_span_id\": req[\"parent_span_id\"],
-    \"trace_flags\": req[\"trace_flags\"],
-    \"traceparent\": req[\"traceparent\"]
-  }, {
-    \"Set-Cookie\": [\"a=1; Path=/\", \"b=2; Path=/\"]
-  });
-}, 1);
+let n = srv.serve();
 std.io.println(\"served \" + str(n));
 """
     proc, port = start_server(source, "http api context")
@@ -180,10 +186,16 @@ app.get(\"/ok\", func(req) {
 });
 app.get(\"/boom\", func(req) { std.error.fail!(\"boom\"); });
 
-let s = std.http.listen(\"127.0.0.1\", 0);
-std.io.println(str(s[\"port\"]));
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http1",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "handler": func(req) { return app.dispatch(req); },
+  "limits": {"max_requests": 3}
+});
+std.io.println(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
-let n = std.http.serve(s, func(req) { return app.dispatch(req); }, 3);
+let n = srv.serve();
 std.io.println(\"served \" + str(n));
 """
     proc, port = start_server(source, "http api route")
@@ -212,13 +224,18 @@ std.io.println(\"served \" + str(n));
     source = """
 import std;
 
-let s = std.http.listen(\"127.0.0.1\", 0);
-std.io.println(str(s[\"port\"]));
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http1",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "handler": func(req) {
+    return std.task.sleep(500);
+  },
+  "limits": {"max_requests": 1, "handler_timeout_ms": 50}
+});
+std.io.println(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
-s[\"handler_timeout_ms\"] = 50;
-let n = std.http.serve(s, func(req) {
-  return std.task.sleep(500);
-}, 1);
+let n = srv.serve();
 std.io.println(\"served \" + str(n));
 """
     proc, port = start_server(source, "http api timeout")
@@ -234,26 +251,31 @@ std.io.println(\"served \" + str(n));
     source = """
 import std;
 
-let s = std.http2.listen(\"127.0.0.1\", 0);
-std.io.println(str(s[\"port\"]));
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http2",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "handler": func(req) {
+    if (req[\"path\"] == \"/boom\") {
+      std.error.fail!(\"boom\");
+    }
+    if (req[\"path\"] == \"/slow\") {
+      return std.task.sleep(500);
+    }
+    return std.http.json_response(200, {
+      \"path\": req[\"path\"],
+      \"query\": req[\"query\"],
+      \"cookies\": req[\"cookies\"],
+      \"request_id\": req[\"request_id\"]
+    }, {
+      \"Set-Cookie\": [\"x=1; Path=/\", \"y=2; Path=/\"]
+    });
+  },
+  "limits": {"max_requests": 3, "handler_timeout_ms": 50}
+});
+std.io.println(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
-s[\"handler_timeout_ms\"] = 50;
-let n = std.http2.serve(s, func(req) {
-  if (req[\"path\"] == \"/boom\") {
-    std.error.fail!(\"boom\");
-  }
-  if (req[\"path\"] == \"/slow\") {
-    return std.task.sleep(500);
-  }
-  return std.http.json_response(200, {
-    \"path\": req[\"path\"],
-    \"query\": req[\"query\"],
-    \"cookies\": req[\"cookies\"],
-    \"request_id\": req[\"request_id\"]
-  }, {
-    \"Set-Cookie\": [\"x=1; Path=/\", \"y=2; Path=/\"]
-  });
-}, 3);
+let n = srv.serve();
 std.io.println(\"served \" + str(n));
 """
     proc, port = start_server(source, "http2 api context")
@@ -308,12 +330,19 @@ std.io.println(\"served \" + str(n));
         worker_text = worker.replace("\\", "\\\\")
         source = (
             "import std;\n"
-            'let s = std.http.listen("127.0.0.1", 0);\n'
-            'std.io.println(s["port"]);\n'
+            "let srv = std.http.server({\n"
+            '  "model": "threads",\n'
+            '  "strategy": "auto",\n'
+            '  "protocol": "auto",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
+            '  "workers": 2,\n'
+            '  "limits": {"max_requests": 1}\n'
+            "});\n"
+            'std.io.println(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
-            f'let ts = std.http.serve_threads(s, 2, "{worker_text}", '
-            '{"max_requests": 1});\n'
-            "ts.join(20000);\n"
+            "srv.start();\n"
+            "srv.join(20000);\n"
         )
         proc, port = start_server(source, "http api threads")
         try:
@@ -334,12 +363,19 @@ std.io.println(\"served \" + str(n));
 
         source = (
             "import std;\n"
-            'let s = std.http.listen("127.0.0.1", 0);\n'
-            'std.io.println(s["port"]);\n'
+            "let srv = std.http.server({\n"
+            '  "model": "processes",\n'
+            '  "strategy": "auto",\n'
+            '  "protocol": "auto",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
+            '  "workers": 1,\n'
+            '  "limits": {"max_requests": 1}\n'
+            "});\n"
+            'std.io.println(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
-            f'let ps = std.http.serve_processes(s, 1, "{worker_text}", '
-            '{"max_requests": 1});\n'
-            "ps.join(20000);\n"
+            "srv.start();\n"
+            "srv.join(20000);\n"
         )
         proc, port = start_server(source, "http api processes")
         try:
@@ -357,6 +393,75 @@ std.io.println(\"served \" + str(n));
             assert payload["client_ip"] == "127.0.0.1", payload
         finally:
             stop_server(proc)
+
+        # Unified model-first server API: protocol is a server option.
+        source = (
+            "import std;\n"
+            "let srv = std.http.server({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "http1",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            '  "handler": func(req) {\n'
+            '    return {"status": 200,\n'
+            '            "headers": {"Content-Type": "text/plain"},\n'
+            '            "body": "unified " + req["path"]};\n'
+            '  },\n'
+            '  "limits": {"max_requests": 1}\n'
+            "});\n"
+            'std.io.println(str(srv.listener["port"]));\n'
+            "std.io.flush(std.io.stdout);\n"
+            "srv.serve();\n"
+        )
+        proc, port = start_server(source, "unified fiber server")
+        try:
+            status, headers, body = request(port, "/fiber")
+            assert status == 200, status
+            assert body == "unified /fiber", body
+            assert ("Content-Type", "text/plain") in headers, headers
+        finally:
+            stop_server(proc)
+
+        source = (
+            "import std;\n"
+            "let srv = std.http.server({\n"
+            '  "model": "threads",\n'
+            '  "strategy": "dispatch",\n'
+            '  "protocol": "http1",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
+            '  "workers": 2,\n'
+            '  "limits": {"max_requests": 1}\n'
+            "});\n"
+            'std.io.println(str(srv.listener["port"]));\n'
+            "std.io.flush(std.io.stdout);\n"
+            "srv.serve();\n"
+        )
+        proc, port = start_server(source, "unified threads server")
+        try:
+            status, headers, body = request(port, "/threads")
+            assert status == 200, status
+            assert json.loads(body)["path"] == "/threads", body
+        finally:
+            stop_server(proc)
+
+    check(
+        "std.http.server exposes model, strategy and protocol",
+        "import std;\n"
+        "let srv = std.http.server({\n"
+        '  "model": "fiber",\n'
+        '  "protocol": "http1",\n'
+        '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+        '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
+        "});\n"
+        'std.io.println(srv.model + " " + srv.strategy + " " + srv.protocol);\n',
+        stdout="fiber reuse_port http1" if (
+            sys.platform.startswith("linux") or
+            sys.platform.startswith("freebsd") or
+            sys.platform.startswith("dragonfly") or
+            sys.platform == "sunos" or
+            sys.platform.startswith("aix")
+        ) else "fiber dispatch http1",
+    )
 
     # Runnable examples in examples/http/ must work as documented. The auto
     # selector exercises the platform-preferred pool; the explicit scripts
@@ -394,10 +499,20 @@ std.io.println(\"served \" + str(n));
         sys.platform == "sunos" or
         sys.platform.startswith("aix")
     )
+    cap_worker = os.path.join(EXAMPLE_HTTP_DIR, "worker.skein")
+    cap_worker_text = cap_worker.replace("\\", "\\\\")
     check(
-        "std.http.thread_capabilities auto resolves by platform",
+        "std.http.server auto strategy resolves by platform",
         "import std;\n"
-        'std.io.println(std.http.thread_capabilities()["strategy"]);\n',
+        "let srv = std.http.server({\n"
+        '  "model": "threads",\n'
+        '  "strategy": "auto",\n'
+        '  "protocol": "auto",\n'
+        '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+        f'  "entry": {{"script": "{cap_worker_text}", "func": "handle"}},\n'
+        '  "workers": 1\n'
+        "});\n"
+        'std.io.println(srv.capabilities()["strategy"]);\n',
         stdout="reuse_port" if reuse_supported else "dispatch",
     )
     check(

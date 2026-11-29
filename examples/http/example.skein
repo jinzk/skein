@@ -1,29 +1,32 @@
-// Read std.sys.os_info() and choose the HTTP run mode yourself. reuse_port
-// is available on the platforms listed below; elsewhere use a thread pool
-// with dispatch, or std.http.serve for a single-threaded server.
+// Runnable std.http server example with a platform-aware model choice:
+// Linux/BSD -> process pool with reuse_port.
+// Windows/macOS -> thread pool with dispatch.
+// Protocol is a layer below the model: "auto" negotiates h2/h1 per connection.
 import std;
 
 let info = std.sys.os_info();
 let use_processes = info["reuse_port"];
+let model = "threads";
+let strategy = "dispatch";
+if (use_processes) {
+  model = "processes";
+  strategy = "reuse_port";
+}
 
 let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
-let server = std.http.listen("127.0.0.1", 0);
+let srv = std.http.server({
+  "model": model,
+  "strategy": strategy,
+  "protocol": "auto",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "entry": {"script": worker, "func": "handle"},
+  "workers": 4,
+  "limits": {"max_requests": 1}
+});
 
-// Print the bound port before starting the pool so callers can connect to
-// port 0 without a race.
-std.io.println(str(server["port"]));
+// Print the bound port before serving so callers can connect to port 0
+// without a race.
+std.io.println(str(srv.listener["port"]));
 std.io.flush(std.io.stdout);
 
-if (use_processes) {
-  let pool = std.http.serve_processes(server, 4, worker, {
-    "strategy": "reuse_port",
-    "max_requests": 1
-  });
-  std.io.println("served " + str(pool.join()));
-} else {
-  let pool = std.http.serve_threads(server, 4, worker, {
-    "strategy": "dispatch",
-    "max_requests": 1
-  });
-  std.io.println("served " + str(pool.join()));
-}
+std.io.println("served " + str(srv.serve()));

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Drive repeated HTTP requests through serve_threads and check teardown."""
+"""Drive repeated HTTP requests through the unified threads server model.
+
+Checks teardown once the server has stopped.
+"""
 import os
 import subprocess
 import sys
@@ -25,14 +28,20 @@ def main():
         source = (
             "import std;\n"
             "let base = std.thread.debug_counts();\n"
-            'let s = std.http.listen("127.0.0.1", 0);\n'
-            f'let ts = std.http.serve_threads(s, 2, "{worker_text}", '
-            '{"strategy": "dispatch", "max_requests": 200, '
-            '"max_per_connection": 10});\n'
-            'std.io.println(s["port"]);\n'
+            "let srv = std.http.server({\n"
+            '  "model": "threads",\n'
+            '  "strategy": "dispatch",\n'
+            '  "protocol": "auto",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
+            '  "workers": 2,\n'
+            '  "limits": {"max_requests": 200, "max_per_connection": 10}\n'
+            "});\n"
+            'std.io.println(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
-            "let served = ts.join(15000);\n"
-            "ts = null;\n"
+            "srv.start();\n"
+            "let served = srv.join(15000);\n"
+            "srv = null;\n"
             "std.thread.collect();\n"
             "let after = std.thread.debug_counts();\n"
             'std.io.print("served=" + str(served) + "|");\n'

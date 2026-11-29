@@ -4017,36 +4017,79 @@ close  → {"type": "close", "code": int, "reason": string}
 - `close` 发送 close 帧并关闭底层 stream；
 - 目前只支持 HTTP/1.1 WebSocket 握手，不支持 HTTP/2 extended CONNECT。
 
-keep-alive 服务端：
+统一 server 入口（唯一服务端 API）：
 
 ```text
-import std;
-let s = std.http.listen("127.0.0.1", 8080);
-
-let served = std.http.serve(s, func(req) {
-  return {
-    "status": 200,
-    "headers": {"Content-Type": "text/plain"},
-    "body": "hello " + req["path"]
-  };
-}, 100);
-
-std.http.close(s);
+std.http.server(config) → HttpServer
 ```
 
-`std.http.serve(server, handler[, max_requests[, max_per_connection[, idle_timeout_ms]]])`：
+`std.http.server(config)` 是惰性的：构造时只创建并配置 listener，不会立即接受
+请求。除 `serve()` / `join()` 会隐式启动外，必须显式调用 `start()` 才会开始
+服务。构造后立即可用 `listener` / `strategy` / `protocol` / `capabilities()`
+和启动前的 `stats()`；池内 worker 的统计指标要等 `start()` 后才会出现在
+`stats()` 中。
 
-- handler 接收 request dict；
-- 返回 response dict；
-- handler 可以是普通函数；等待期间其他连接可以继续处理；
-- 每个客户端连接在独立 fiber 中处理，多个连接可以并发服务；
-- 同一个连接可以处理多个请求；
-- `max_requests = 0` 表示总请求数不限制；
-- `max_per_connection` 默认 100，`0` 表示不限制；
-- `idle_timeout_ms` 默认 0，表示不设置空闲超时；
-- `server["handler_timeout_ms"]` 默认 0；task handler 超时返回 504 JSON；
-- 达到限制或空闲超时后关闭连接；
-- 返回已处理请求数。
+```skein
+import std;
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "auto",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    return {
+      "status": 200,
+      "headers": {"Content-Type": "text/plain"},
+      "body": "hello " + req["path"]
+    };
+  },
+  "limits": {"max_requests": 100}
+});
+srv.start();
+```
+
+配置形状：
+
+```text
+{
+  "model": "fiber" | "threads" | "processes",   // 默认 "fiber"
+  "strategy": "auto" | "dispatch" | "reuse_port", // 默认 "auto"
+  "protocol": "auto" | "http1" | "http2",       // 默认 "auto"
+  "listen": {"host", "port"},
+  "socket": listener,                            // 或 "listener"
+  "handler": func(req) {...},                    // fiber 模型
+  "entry": {"script", "func"},                   // threads / processes 模型
+  "workers": N,
+  "tls": {"cert", "key", "client_ca_file", "client_auth", "alpn", "certs"},
+  "limits": {
+    "max_requests", "max_per_connection", "idle_timeout_ms",
+    "max_connections", "max_header_bytes", "max_headers", "max_body_bytes",
+    "handler_timeout_ms", "worker_timeout_ms", "h2_max_concurrent_streams",
+    "stream_request_body", "on_request_body"
+  },
+  "require": [...],
+  "on_unsupported": "error" | "warn" | "501",
+  "options": {...}
+}
+```
+
+先选 `model`，再选 `strategy`，最后选 `protocol`：`"auto"` 策略在支持
+`reuse_port` 的平台解析为 `reuse_port`，其他平台解析为 `dispatch`；
+`protocol: "auto"` 用 TLS ALPN / 明文 h2c 探测选择协议，`"http1"` 强制
+HTTP/1.1，`"http2"` 要求 `model: "fiber"` 或 `strategy: "reuse_port"`。
+`threads` / `processes` 模型用 `entry.script` 导出的 `handle(req)`（可用
+`entry.func` 改名），`fiber` 模型用内联 `handler`。
+
+方法：`start()` / `serve()`（等于 `start()` + `join()`）/ `join([timeout_ms])` /
+`stop()` / `shutdown([timeout_ms])` / `stats()` / `capabilities()`；字段：
+`model` / `strategy` / `protocol` / `served` / `started` / `listener` /
+`config`。
+
+handler 接收 request dict，返回 response dict；等待期间其他连接或 stream
+可以继续处理，同一个连接支持 keep-alive。`limits.max_requests` 默认 0
+（不限制），`max_per_connection` 默认 100（0 表示不限制），
+`idle_timeout_ms` 默认 0，`handler_timeout_ms` 默认 0（task handler 超时
+返回 504 JSON）；达到限制后关闭连接，`join()` / `shutdown()` 返回已处理
+请求数。
 
 函数：
 
@@ -4058,17 +4101,20 @@ std.http.post(url[, body][, options])
 std.http.request_task(method, url[, options])
 std.http.get_task(url[, options])
 std.http.post_task(url[, body][, options])
+std.http.server(config) → HttpServer
 std.http.listen(host, port[, timeout_ms])
 std.http.listen_tls(host, port, cert_file, key_file[, timeout_ms[, options]])
 std.http.accept(server[, timeout_ms])
 std.http.accept_task(server[, timeout_ms])
 std.http.respond(request, status[, headers[, body]])
 std.http.respond_task(request, status[, headers[, body]])
-std.http.serve(server, handler[, max_requests[, max_per_connection[, idle_timeout_ms]]])
 std.http.upgrade(request[, headers])
 std.http.cookies(response)
 std.http.read_body(request)
 std.http.close(server_or_request)
+std.http.json_response(status, value[, headers])
+std.http.json_error(status, code, message[, details])
+std.http.set_cookie(name, value[, options])
 ```
 
 流式 body：
@@ -4098,54 +4144,65 @@ let received = std.http.get(url, {
 
 服务端流式响应：
 
-```text
+```skein
 import std;
 func parts() {
   yield "hello";
   yield "world";
 }
 
-let served = std.http.serve(s, func(req) {
-  return {"status": 200, "body_stream": parts()};
+let srv = std.http.server({
+  "model": "fiber",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) { return {"status": 200, "body_stream": parts()}; }
 });
+srv.start();
 ```
 
-- `std.http.serve` 响应 dict 支持 `body_stream`；
+- 统一 server 的响应 dict 支持 `body_stream`；
 - `std.http.respond` 的 body 参数也可以是生成器；
 - HTTP/1.1 使用 `Transfer-Encoding: chunked`；
 - HTTP/2 使用 data provider。
 
 服务端请求 body 流式回调：
 
-```text
+```skein
 import std;
-let s = std.http.listen("127.0.0.1", 8080);
-s["on_request_body"] = func(chunk) {
-  std.io.print(std.bytes.to_string(chunk));
-};
+let srv = std.http.server({
+  "model": "fiber",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) { return {"status": 200, "body": "ok"}; },
+  "limits": {"on_request_body": func(chunk) {
+    std.io.print(std.bytes.to_string(chunk));
+  }}
+});
+srv.start();
 ```
 
-- 设置后 handler 的 `req["body"]` 为空，需要完整 body 时应在回调中自行累积；
-- HTTP/2 多 stream 的 body 回调可能交错；
-- 未设置时仍整体读取请求 body；
-- `max_body_bytes` 同时限制流式请求 body。
+- `limits.on_request_body` 逐块调用，设置后 handler 的 `req["body"]` 为空；
+  需要完整 body 时应在回调中自行累积；
+- HTTP/2 多 stream 的 body 回调可能交错；未设置时仍整体读取请求 body；
+- `limits.max_body_bytes` 同时限制流式请求 body。
 
 handler 拉取请求 body：
 
-```text
+```skein
 import std;
-let s = std.http.listen("127.0.0.1", 8080);
-s["stream_request_body"] = true;
-
-let served = std.http.serve(s, func(req) {
-  let body = "";
-  let chunk = std.http.read_body(req);
-  while (chunk != null) {
-    body = body + std.bytes.to_string(chunk);
-    chunk = std.http.read_body(req);
-  }
-  return {"status": 200, "body": body};
+let srv = std.http.server({
+  "model": "fiber",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    let body = "";
+    let chunk = std.http.read_body(req);
+    while (chunk != null) {
+      body = body + std.bytes.to_string(chunk);
+      chunk = std.http.read_body(req);
+    }
+    return {"status": 200, "body": body};
+  },
+  "limits": {"stream_request_body": true}
 });
+srv.start();
 ```
 
 - `stream_request_body` 为 `true` 时，handler 在请求 headers 到达后立即执行；
@@ -4154,7 +4211,7 @@ let served = std.http.serve(s, func(req) {
 - 不能与 `on_request_body` 同时设置；
 - HTTP/1.1 下未读完 body 就返回响应会关闭连接；
 - HTTP/2 下未读取的 body 会被丢弃；
-- `std.http2.serve` 使用相同配置。
+- `protocol: "auto"` / `"http2"` 的统一 server 使用相同配置。
 
 请求 dict：
 
@@ -4195,10 +4252,11 @@ std.http.json_error(status, code, message[, details]) -> response
 
 - 支持 `http://` 和 `https://`；
 - `https://` 支持同步和 task-returning 客户端/服务端；
-- 只支持 HTTP/1.1；HTTP/2 使用 `std.http2`；
+- 低层 `std.http` 客户端接口只支持 HTTP/1.1；统一 server 可通过 `protocol`
+  选择 HTTP/1.1 或 HTTP/2，HTTP/2 客户端使用 `std.http2`；
 - 同步和 task-returning 客户端共用 HTTP/1.1 keep-alive 连接池；
 - 复用连接失败时，幂等方法（GET/HEAD/OPTIONS/TRACE）会用新连接重试一次；
-- `std.http.serve` 支持服务端 keep-alive；
+- `std.http.server` 支持服务端 keep-alive；
 - `std.http.accept` / `respond` 仍是一次连接一个请求；
 - 默认整体读取 body；可用 `body_stream` / `on_body` 流式处理；
 - 客户端 `options` 支持 `upgrade`，用于 HTTP/1.1 协议升级；
@@ -4327,11 +4385,13 @@ std.http2.get_task(url[, options])             → task
 std.http2.post_task(url[, body[, options]])    → task
 std.http2.request_many(requests[, options])     → list
 std.http2.request_many_task(requests[, options]) → task
-std.http2.listen(host, port[, timeout_ms])      → server
-std.http2.listen_tls(host, port, cert_file, key_file[, timeout_ms[, options]]) → server
-std.http2.serve(server, handler[, max_requests[, max_per_connection[, idle_timeout_ms]]]) → int
-std.http2.close(server)
+std.http2.close(handle)
 ```
+
+`std.http2` 只提供客户端入口；HTTP/2 服务端由 `std.http.server` 的
+`protocol: "auto"` / `"http2"` 提供。`std.http2.close` 与 `std.http.close`
+一样释放低层 listener / request 资源，统一 server 使用 `stop()` /
+`shutdown()`。
 
 客户端：
 
@@ -4371,21 +4431,24 @@ let responses2 = std.http2.request_many_task([
 - 每个请求项可以独立流式发送请求 body 和流式接收响应 body；
 - `options` 中的 `cookie_jar` / `decompress` 会分别应用到每个请求项的 URL / path。
 
-服务端：
+服务端（统一入口）：
 
-```text
+```skein
 import std;
-let s = std.http2.listen("127.0.0.1", 8080);
-
-let served = std.http2.serve(s, func(req) {
-  return {
-    "status": 200,
-    "headers": {"Content-Type": "text/plain"},
-    "body": "h2 " + req["method"] + " " + req["path"]
-  };
-}, 100);
-
-std.http2.close(s);
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http2",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    return {
+      "status": 200,
+      "headers": {"Content-Type": "text/plain"},
+      "body": "h2 " + req["method"] + " " + req["path"]
+    };
+  },
+  "limits": {"max_requests": 100}
+});
+srv.start();
 ```
 
 规则：
@@ -4393,7 +4456,7 @@ std.http2.close(s);
 - `http://` 使用 h2c prior knowledge；
 - `https://` 通过 TLS ALPN 协商 `h2`，未协商成功会报错；
 - 支持同步和 task-returning 客户端；
-- 支持 h2c / TLS 服务端；
+- 统一 server 的 `protocol: "auto"` / `"http2"` 支持 h2c / TLS 服务端；
 - 默认整体读取 body；可用 `body_stream` / `on_body` 流式处理；
 - `max_body_bytes` 默认 16 MiB；
 - request dict 额外包含 `connection_id`；
@@ -4408,7 +4471,7 @@ std.http2.close(s);
 - `max_requests = 0` 表示总请求数不限制；
 - `max_per_connection` 默认 100，`0` 表示不限制；
 - `idle_timeout_ms` 默认 0，表示不设置连接空闲超时；
-- `server["handler_timeout_ms"]` 默认 0；超时的 task handler 返回 504 JSON；
+- `limits.handler_timeout_ms` 默认 0；超时的 task handler 返回 504 JSON；
 - 同步和 task-returning 客户端共用 HTTP/2 连接池；
 - 同步请求按顺序复用连接；
 - task-returning 的 `get_task` / `post_task` / `request_task` 可以共享同一连接并并发执行；
@@ -4428,16 +4491,18 @@ let a = std.http2.get(url, {
 });
 ```
 
-服务端：
+服务端（统一入口）：
 
-```text
+```skein
 import std;
-let s = std.http2.listen("127.0.0.1", 8080);
-
-s["settings"] = {
-  "max_concurrent_streams": 100,
-  "initial_window_size": 262144
-};
+let srv = std.http.server({
+  "model": "fiber",
+  "protocol": "http2",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) { return {"status": 200, "body": "ok"}; },
+  "limits": {"h2_max_concurrent_streams": 100}
+});
+srv.start();
 ```
 
 支持的设置项：
@@ -4451,7 +4516,9 @@ enable_push              // 仅客户端，bool
 ```
 
 - 未设置时使用 nghttp2 默认值；
-- `settings` 参与连接池 key，不同 settings 不会错误复用同一连接；
+- 统一 server 通过 `limits.h2_max_concurrent_streams`（默认 16）设置服务端的
+  `max_concurrent_streams`；
+- 客户端 `settings` 参与连接池 key，不同 settings 不会错误复用同一连接；
 - 批量请求在提交前会等待服务端 SETTINGS，避免超过服务端并发 stream 限制；
 - `initial_window_size` 可以用于调大单 stream 流控窗口。
 
@@ -5428,12 +5495,16 @@ app.inspect()                       -> [{method, pattern, handler}, ...]
 - pattern 深度上限为 32 段；
 - 注册应在开始服务前完成，运行期修改 Router 不是线程安全的。
 
-`std.http.serve` 也接受返回 task 的 handler，因此可以直接注册：
+统一 server 接受返回 task 的 handler，因此可以直接注册：
 
-```text
+```skein
 import std;
-let s = std.http.listen("127.0.0.1", 8080);
-std.http.serve(s, app.dispatch);
+let srv = std.http.server({
+  "model": "fiber",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": app.dispatch
+});
+srv.start();
 ```
 
 装饰器可用于包装 handler，路由本身不要求装饰器：

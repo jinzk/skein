@@ -3260,6 +3260,10 @@ struct http_server_state {
     std::size_t max_headers = 100;
     std::size_t max_body_bytes = 16 * 1024 * 1024;
     bool http2_enabled = false;
+    /* Protocol is a server-model option rather than a separate API.  The
+     * default keeps the legacy model entry points HTTP/1-only; the unified
+     * std.http.server entry point sets this explicitly. */
+    std::string protocol = "http1";
     long long h2_max_concurrent_streams = 16;
     bool unsupported_501 = false;
     std::string unsupported_message;
@@ -3532,6 +3536,134 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
 
 using http_connection_fn = std::function<void(
     value_t *, value_t *, http_server_state *)>;
+
+/* Protocol is selected below the server model: every model funnels its
+ * connections through the same accept loop and this selector. */
+static bool protocol_uses_http2(const http_server_state *state) {
+#ifdef SKEIN_ENABLE_HTTP2
+    return state && state->http2_enabled && state->protocol != "http1";
+#else
+    (void)state;
+    return false;
+#endif
+}
+
+static void serve_http2_connection(value_t *stream, value_t *handler,
+                                   http_server_state *state) {
+#ifdef SKEIN_ENABLE_HTTP2
+    h2_connection_config config;
+    config.max_requests = state->max_requests;
+    config.max_per_connection = state->max_per_connection;
+    config.idle_timeout_ms = state->idle_timeout_ms;
+    config.max_body_bytes = state->max_body_bytes;
+    config.handler_timeout_ms = state->handler_timeout_ms;
+    config.stream_request_body = state->stream_request_body;
+    config.on_request_body = state->on_request_body;
+    config.max_concurrent_streams = state->h2_max_concurrent_streams;
+    http2_serve_connection(stream, handler, config, state->shared);
+#else
+    (void)stream;
+    (void)handler;
+    (void)state;
+#endif
+}
+
+struct http_protocol_config {
+    std::vector<std::string> alpn;
+    http_connection_fn connection;
+};
+
+static http_protocol_config make_http_protocol_config(
+    http_server_state *state, bool tls) {
+    http_protocol_config result;
+    const bool h2 = protocol_uses_http2(state);
+    const bool force_h2 = h2 && state->protocol == "http2";
+    if (!tls) {
+#ifdef SKEIN_ENABLE_HTTP2
+        if (h2) {
+            result.connection = [force_h2](value_t *stream, value_t *handler,
+                                           http_server_state *st) {
+                bool use_h2 = false;
+                {
+                    static const std::string preface =
+                        "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+                    std::string peeked;
+                    for (int attempt = 0; attempt < 50; ++attempt) {
+                        std::string chunk;
+                        if (!net_peek(stream, chunk, preface.size(), 50))
+                            break;
+                        if (chunk.size() > preface.size())
+                            chunk.resize(preface.size());
+                        peeked = std::move(chunk);
+                        if (!preface.starts_with(peeked))
+                            break;
+                        if (peeked.size() == preface.size()) {
+                            use_h2 = true;
+                            break;
+                        }
+                        std::this_thread::sleep_for(
+                            std::chrono::milliseconds(1));
+                    }
+                }
+                if (use_h2 || force_h2)
+                    serve_http2_connection(stream, handler, st);
+                else
+                    handle_http_server_connection(stream, handler, st);
+            };
+        }
+#endif
+        return result;
+    }
+
+    result.alpn.push_back("http/1.1");
+    if (h2) {
+        if (force_h2)
+            result.alpn.assign(1, "h2");
+        else
+            result.alpn.insert(result.alpn.begin(), "h2");
+#ifdef SKEIN_ENABLE_HTTP2
+        result.connection = [force_h2](value_t *stream, value_t *handler,
+                                       http_server_state *st) {
+            std::string negotiated;
+            value_t *selected = call_tls(B_tls_alpn, {dupval(stream)});
+            if (selected && selected->type == T_string)
+                negotiated = ((string_value_t *)selected)->value;
+            freeval(selected);
+            if (negotiated == "h2") {
+                serve_http2_connection(stream, handler, st);
+                return;
+            }
+            if (force_h2) {
+                close_socket(stream);
+                freeval(stream);
+                return;
+            }
+            handle_http_server_connection(stream, handler, st);
+        };
+#endif
+    }
+    return result;
+}
+
+static std::string read_protocol_option(value_t *options, value_t *server,
+                                        const std::string &fallback) {
+    value_t *value = options ? dict_get(options, "protocol") : nullptr;
+    if (!value)
+        value = server ? dict_get(server, "protocol") : nullptr;
+    if (!value)
+        return fallback;
+    if (value->type != T_string) {
+        yyerror("protocol must be a string: \"auto\", \"http1\" or \"http2\"");
+        return {};
+    }
+    std::string protocol = ((string_value_t *)value)->value;
+    if (protocol != "auto" && protocol != "http1" && protocol != "http2") {
+        yyerror("unknown protocol %s (expected auto, http1 or http2)",
+                protocol.c_str());
+        return {};
+    }
+    return protocol;
+}
 
 task_ptr start_http_server(value_t *socket, value_t *handler,
                            std::shared_ptr<http_server_state> state,
@@ -3826,7 +3958,9 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
     return server_task;
 }
 
-value_t *http_serve(const std::vector<value_t *> &args) {
+value_t *http_serve(const std::vector<value_t *> &args,
+                    std::shared_ptr<http_server_state> *out_state = nullptr,
+                    task_ptr *out_task = nullptr) {
     if (args.size() < 2 || args.size() > 5 || args[0]->type != T_dict ||
         (args[1]->type != T_func && args[1]->type != T_builtin &&
          args[1]->type != T_method && args[1]->type != T_native)) {
@@ -3964,15 +4098,34 @@ value_t *http_serve(const std::vector<value_t *> &args) {
     state.max_headers = max_headers;
     state.max_body_bytes = max_body_bytes;
     state.shared = std::make_shared<http_shared_state>();
+    state.protocol = read_protocol_option(nullptr, args[0], "http1");
+    if (state.protocol.empty())
+        return NULL;
+#ifdef SKEIN_ENABLE_HTTP2
+    state.http2_enabled = state.protocol != "http1";
+#else
+    if (state.protocol == "http2") {
+        yyerror("std.http.serve: HTTP/2 is not available in this build");
+        return NULL;
+    }
+#endif
 
     value_t *handler = args[1];
     std::shared_ptr<http_server_state> shared_state =
         std::make_shared<http_server_state>(state);
-    task_ptr server_task =
-        start_http_server(socket, handler, shared_state, cert_file, key_file,
-                          client_ca_file, client_auth, {}, sni_certs);
+    http_protocol_config protocol =
+        make_http_protocol_config(shared_state.get(), !cert_file.empty());
+    if (out_state)
+        *out_state = shared_state;
+    task_ptr server_task = start_http_server(
+        socket, handler, shared_state, cert_file, key_file, client_ca_file,
+        client_auth, protocol.alpn, sni_certs, protocol.connection);
     if (!server_task)
         return NULL;
+    if (out_task) {
+        *out_task = server_task;
+        return newnull();
+    }
     return await_task_value(new_task_value(std::move(server_task)));
 }
 
@@ -4125,65 +4278,69 @@ std::string make_reuse_port_bootstrap(
     long long idle_timeout_ms, long long max_connections,
     std::size_t max_header_bytes, std::size_t max_headers,
     std::size_t max_body_bytes, long long h2_max_concurrent_streams,
-    bool stream_request_body, const std::string &shared_path,
+    const std::string &protocol, bool stream_request_body,
+    const std::string &shared_path,
     const std::string &cert_file, const std::string &key_file,
     const std::string &client_ca_file, const std::string &client_auth,
     const std::vector<tls_sni_cert> &sni_certs,
     bool unsupported_501, const std::string &unsupported_message) {
     std::string source = "import std;\n";
-    source += "let s = {\"host\": \"" + escape_skein_string(host) +
-              "\", \"port\": " + std::to_string(port) + "};\n";
+    source += "let srv = std.http.server({\n";
+    source += "  \"listen\": {\"host\": \"" + escape_skein_string(host) +
+              "\", \"port\": " + std::to_string(port) + "},\n";
     if (!cert_file.empty()) {
-        source += "s[\"cert\"] = \"" + escape_skein_string(cert_file) +
-                  "\";\n";
-        source += "s[\"key\"] = \"" + escape_skein_string(key_file) +
-                  "\";\n";
+        source += "  \"tls\": {\"cert\": \"" +
+                  escape_skein_string(cert_file) + "\", \"key\": \"" +
+                  escape_skein_string(key_file) + "\"";
+        if (!client_ca_file.empty())
+            source += ", \"client_ca_file\": \"" +
+                      escape_skein_string(client_ca_file) + "\"";
+        if (!client_auth.empty())
+            source += ", \"client_auth\": \"" +
+                      escape_skein_string(client_auth) + "\"";
+        if (!sni_certs.empty())
+            source += ", \"certs\": " + tls_certs_source(sni_certs);
+        source += "},\n";
     }
-    if (!client_ca_file.empty()) {
-        source += "s[\"client_ca_file\"] = \"" +
-                  escape_skein_string(client_ca_file) + "\";\n";
-    }
-    if (!client_auth.empty()) {
-        source += "s[\"client_auth\"] = \"" +
-                  escape_skein_string(client_auth) + "\";\n";
-    }
-    if (!sni_certs.empty()) {
-        source += "s[\"certs\"] = " + tls_certs_source(sni_certs) + ";\n";
-    }
-    source += "let ts = std.http.serve_threads(s, 1, \"" +
-              escape_skein_string(script) + "\", {\n";
+    source += "  \"model\": \"threads\",\n";
     source += "  \"strategy\": \"reuse_port\",\n";
-    source += "  \"entry\": \"" + escape_skein_string(entry) + "\",\n";
-    source += "  \"max_requests\": " + std::to_string(max_requests) +
+    source += "  \"protocol\": \"" + escape_skein_string(protocol) +
+              "\",\n";
+    source += "  \"entry\": {\"script\": \"" +
+              escape_skein_string(script) + "\", \"func\": \"" +
+              escape_skein_string(entry) + "\"},\n";
+    source += "  \"workers\": 1,\n";
+    source += "  \"limits\": {\n";
+    source += "    \"max_requests\": " + std::to_string(max_requests) +
               ",\n";
-    source += "  \"max_per_connection\": " +
+    source += "    \"max_per_connection\": " +
               std::to_string(max_per_connection) + ",\n";
-    source += "  \"idle_timeout_ms\": " +
+    source += "    \"idle_timeout_ms\": " +
               std::to_string(idle_timeout_ms) + ",\n";
-    source += "  \"max_connections\": " +
+    source += "    \"max_connections\": " +
               std::to_string(max_connections) + ",\n";
-    source += "  \"max_header_bytes\": " +
+    source += "    \"max_header_bytes\": " +
               std::to_string(max_header_bytes) + ",\n";
-    source += "  \"max_headers\": " + std::to_string(max_headers) +
+    source += "    \"max_headers\": " + std::to_string(max_headers) +
               ",\n";
-    source += "  \"max_body_bytes\": " +
+    source += "    \"max_body_bytes\": " +
               std::to_string(max_body_bytes) + ",\n";
-    source += "  \"h2_max_concurrent_streams\": " +
-              std::to_string(h2_max_concurrent_streams) + ",\n";
+    source += "    \"h2_max_concurrent_streams\": " +
+              std::to_string(h2_max_concurrent_streams) + "\n";
+    source += "  },\n";
     source += "  \"stream_request_body\": ";
     source += stream_request_body ? "true" : "false";
     source += ",\n";
-    source += "  \"shared_state_path\": \"" +
-              escape_skein_string(shared_path) + "\",\n";
-    source += "  \"unsupported_501\": ";
+    source += "  \"options\": {\"defer_listen\": true, \"shared_state_path\": \"" +
+              escape_skein_string(shared_path) + "\", \"unsupported_501\": ";
     source += unsupported_501 ? "true" : "false";
-    source += ",\n";
-    source += "  \"unsupported_message\": \"" +
-              escape_skein_string(unsupported_message) + "\"\n";
+    source += ", \"unsupported_message\": \"" +
+              escape_skein_string(unsupported_message) + "\"}\n";
     source += "});\n";
+    source += "srv.start();\n";
     source += "std.io.println(\"ready\");\n";
     source += "std.io.flush(std.io.stdout);\n";
-    source += "let served = ts.join();\n";
+    source += "let served = srv.join();\n";
     source += "std.io.println(\"served=\" + str(served));\n";
     return source;
 }
@@ -4941,9 +5098,23 @@ value_t *http_serve_processes(const std::vector<value_t *> &args) {
         process_tls = cert && key;
     }
     bool reuse_mode = strategy == "reuse_port";
+    std::string protocol = read_protocol_option(options, args[0], "auto");
+    if (protocol.empty())
+        return NULL;
+    if (protocol == "http2" && !reuse_mode) {
+        yyerror("std.http.serve_processes: protocol http2 requires strategy "
+                "reuse_port");
+        return NULL;
+    }
     bool http2_capable = false;
 #ifdef SKEIN_ENABLE_HTTP2
-    http2_capable = reuse_mode;
+    http2_capable = reuse_mode && protocol != "http1";
+#else
+    if (protocol == "http2") {
+        yyerror("std.http.serve_processes: HTTP/2 is not available in this "
+                "build");
+        return NULL;
+    }
 #endif
     auto process_capability = [&](const std::string &name) {
         if (name == "http1" || name == "keep_alive")
@@ -5198,8 +5369,9 @@ value_t *http_serve_processes(const std::vector<value_t *> &args) {
             host, port, user_script, entry, max_requests,
             max_per_connection, idle_timeout_ms, max_connections,
             max_header_bytes, max_headers, max_body_bytes,
-            h2_max_concurrent_streams, stream_request_body, shared_path,
-            cert_file, key_file, client_ca_file, client_auth, sni_certs,
+            h2_max_concurrent_streams, protocol, stream_request_body,
+            shared_path, cert_file, key_file, client_ca_file, client_auth,
+            sni_certs,
             unsupported_501, unsupported_message);
         std::string write_error;
         if (!platform_write_file(bootstrap_path, source, false,
@@ -5510,6 +5682,7 @@ value_t *http_serve_processes(const std::vector<value_t *> &args) {
     state->shared = server->shared;
     state->unsupported_501 = unsupported_501;
     state->unsupported_message = unsupported_message;
+    state->protocol = protocol;
 
     value_t *socket = dict_get(args[0], "socket");
     if (!socket) {
@@ -6004,81 +6177,13 @@ void reuse_port_worker_main(
         std::make_shared<http_connection_registry>();
     value_t *wrapped = make_reuse_handler(server, handler, worker_index);
 
-    std::vector<std::string> alpn;
-    if (!server->cert_file.empty()) {
-        alpn.push_back("http/1.1");
-        if (server->http2_enabled)
-            alpn.insert(alpn.begin(), "h2");
-    }
-
-    http_connection_fn connection_fn;
-#ifdef SKEIN_ENABLE_HTTP2
-    if (server->http2_enabled) {
-        auto serve_h2 = [](value_t *stream, value_t *handler,
-                           http_server_state *state) {
-            h2_connection_config config;
-            config.max_requests = state->max_requests;
-            config.max_per_connection = state->max_per_connection;
-            config.idle_timeout_ms = state->idle_timeout_ms;
-            config.max_body_bytes = state->max_body_bytes;
-            config.stream_request_body = state->stream_request_body;
-            config.on_request_body = nullptr;
-            config.max_concurrent_streams =
-                state->h2_max_concurrent_streams;
-            http2_serve_connection(stream, handler, config, state->shared);
-        };
-        if (!server->cert_file.empty()) {
-            connection_fn = [serve_h2](value_t *stream, value_t *handler,
-                                       http_server_state *state) {
-                std::string protocol;
-                value_t *selected =
-                    call_tls(B_tls_alpn, {dupval(stream)});
-                if (selected && selected->type == T_string)
-                    protocol = ((string_value_t *)selected)->value;
-                freeval(selected);
-                if (protocol == "h2") {
-                    serve_h2(stream, handler, state);
-                    return;
-                }
-                handle_http_server_connection(stream, handler, state);
-            };
-        } else {
-            connection_fn = [serve_h2](value_t *stream, value_t *handler,
-                                       http_server_state *state) {
-                static const std::string preface =
-                    "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
-                std::string peeked;
-                bool h2 = false;
-                for (int attempt = 0; attempt < 50; ++attempt) {
-                    std::string chunk;
-                    if (!net_peek(stream, chunk, preface.size(), 50))
-                        break;
-                    if (chunk.size() > preface.size())
-                        chunk.resize(preface.size());
-                    peeked = std::move(chunk);
-                    if (!preface.starts_with(peeked))
-                        break;
-                    if (peeked.size() == preface.size()) {
-                        h2 = true;
-                        break;
-                    }
-                    std::this_thread::sleep_for(
-                        std::chrono::milliseconds(1));
-                }
-                if (h2) {
-                    serve_h2(stream, handler, state);
-                    return;
-                }
-                handle_http_server_connection(stream, handler, state);
-            };
-        }
-    }
-#endif
+    http_protocol_config protocol =
+        make_http_protocol_config(state.get(), !server->cert_file.empty());
 
     task_ptr task = start_http_server(
         listener, wrapped, state, server->cert_file, server->key_file,
-        server->client_ca_file, server->client_auth, alpn, server->certs,
-        connection_fn);
+        server->client_ca_file, server->client_auth, protocol.alpn,
+        server->certs, protocol.connection);
     if (task) {
         value_t *result = fiber_await_task(task);
         freeval(result);
@@ -6873,9 +6978,22 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         }
     }
 
+    std::string protocol = read_protocol_option(options, args[0], "auto");
+    if (protocol.empty())
+        return NULL;
+    if (protocol == "http2" && strategy != "reuse_port") {
+        yyerror("std.http.serve_threads: protocol http2 requires strategy "
+                "reuse_port");
+        return NULL;
+    }
     bool http2_capable = false;
 #ifdef SKEIN_ENABLE_HTTP2
-    http2_capable = strategy == "reuse_port";
+    http2_capable = strategy == "reuse_port" && protocol != "http1";
+#else
+    if (protocol == "http2") {
+        yyerror("std.http.serve_threads: HTTP/2 is not available in this build");
+        return NULL;
+    }
 #endif
     http_capabilities caps = make_capabilities(
         strategy, !cert_file.empty(), http2_capable,
@@ -6923,12 +7041,8 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     state->h2_max_concurrent_streams = h2_max_concurrent_streams;
     state->unsupported_501 = unsupported_501;
     state->unsupported_message = unsupported_message;
-#ifdef SKEIN_ENABLE_HTTP2
-    state->http2_enabled =
-        strategy == "reuse_port";
-#else
-    state->http2_enabled = false;
-#endif
+    state->protocol = protocol;
+    state->http2_enabled = http2_capable;
     value_t *shared_path_value =
         options ? dict_get(options, "shared_state_path") : nullptr;
     if (shared_path_value) {
@@ -7299,6 +7413,860 @@ value_t *http_read_body(const std::vector<value_t *> &args) {
     return value ? value : newnull();
 }
 
+/* Unified server model -------------------------------------------------- *
+ * The public server API is model-first.  A server is configured with a
+ * model (fiber / threads / processes), a strategy (dispatch / reuse_port)
+ * and a protocol (auto / http1 / http2).  The protocol is a layer below the
+ * model and is selected per connection by make_http_protocol_config().
+ */
+struct unified_server_state
+    : std::enable_shared_from_this<unified_server_state> {
+    std::string model;
+    std::string strategy;
+    std::string protocol;
+    bool tls = false;
+    bool started = false;
+    bool joined = false;
+    bool stream_request_body = false;
+    bool unsupported_501 = false;
+    long long served = 0;
+    std::string unsupported_message;
+    value_t *config = nullptr;
+    value_t *listener = nullptr;
+    value_t *handler = nullptr;
+    value_t *inner = nullptr;
+    std::vector<value_t *> start_args;
+    task_ptr fiber_task;
+    std::shared_ptr<http_server_state> fiber_state;
+    std::mutex mutex;
+
+    ~unified_server_state() {
+        for (value_t *value : start_args)
+            freeval(value);
+        if (config)
+            freeval(config);
+        if (listener)
+            freeval(listener);
+        if (handler)
+            freeval(handler);
+        if (inner)
+            freeval(inner);
+    }
+};
+
+static std::string unified_server_describe(const void *data) {
+    const unified_server_state *server =
+        static_cast<const unified_server_state *>(data);
+    if (!server)
+        return "http.server";
+    return "http.server(model=" + server->model + ", strategy=" +
+           server->strategy + ", protocol=" + server->protocol + ")";
+}
+
+static void unified_server_for_each_child(
+    const void *data, const std::function<void(const struct value_t *)> &fn) {
+    const unified_server_state *server =
+        static_cast<const unified_server_state *>(data);
+    if (!server)
+        return;
+    if (server->config)
+        fn(server->config);
+    if (server->listener)
+        fn(server->listener);
+    if (server->handler)
+        fn(server->handler);
+    if (server->inner)
+        fn(server->inner);
+    for (value_t *value : server->start_args)
+        fn(value);
+}
+
+static value_t *call_native_server_method(value_t *inner, const char *name,
+                                          const std::vector<value_t *> &args) {
+    if (!inner || inner->type != T_userdata) {
+        yyerror("std.http.server: pool server is not available");
+        return nullptr;
+    }
+    userdata_value_t *userdata = (userdata_value_t *)inner;
+    const native_type *meta = userdata->meta;
+    if (!meta)
+        return nullptr;
+    value_t *fn = nullptr;
+    if (meta->get_field_with_self)
+        fn = meta->get_field_with_self(inner, userdata->data.get(), name);
+    else if (meta->get_field)
+        fn = meta->get_field(userdata->data.get(), name);
+    if (!fn)
+        return nullptr;
+    value_t *result = skein_call_function(fn, args);
+    freeval(fn);
+    return result;
+}
+
+/* Fiber servers and reuse_port pools own the full request/response pipeline.
+ * Dispatch pools parse requests on the event loop and cannot stream bodies,
+ * respond with streams, upgrade to WebSocket or serve SSE. */
+static bool unified_server_rich_io(const unified_server_state &server) {
+    return server.model == "fiber" || server.strategy == "reuse_port";
+}
+
+static bool unified_server_http2(const unified_server_state &server) {
+#ifdef SKEIN_ENABLE_HTTP2
+    return server.protocol != "http1" && unified_server_rich_io(server);
+#else
+    (void)server;
+    return false;
+#endif
+}
+
+static value_t *unified_handler_value(
+    const std::shared_ptr<unified_server_state> &server) {
+    if (!server->unsupported_501)
+        return dupval(server->handler);
+    const std::string message = server->unsupported_message;
+    return newnativeval(
+        [message](const std::vector<value_t *> &) -> value_t * {
+            return thread_server_response(501, message);
+        },
+        std::shared_ptr<void>());
+}
+
+static http_capabilities make_unified_capabilities(
+    const unified_server_state &server) {
+    const bool rich = unified_server_rich_io(server);
+    http_capabilities caps = make_capabilities(
+        server.strategy, server.tls, unified_server_http2(server),
+        rich && server.stream_request_body);
+    caps.stream_response = rich;
+    caps.websocket = rich;
+    caps.sse = rich;
+    return caps;
+}
+
+static bool start_unified_server(
+    const std::shared_ptr<unified_server_state> &server) {
+    std::lock_guard<std::mutex> lock(server->mutex);
+    if (server->started)
+        return true;
+    if (server->start_args.empty()) {
+        yyerror("std.http.server: server configuration is incomplete");
+        return false;
+    }
+    if (server->model == "fiber") {
+        std::vector<value_t *> args = server->start_args;
+        args[1] = unified_handler_value(server);
+        value_t *started =
+            http_serve(args, &server->fiber_state, &server->fiber_task);
+        freeval(args[1]);
+        if (!started) {
+            yyerror("std.http.server could not start the server");
+            return false;
+        }
+        freeval(started);
+    } else {
+        value_t *inner = server->model == "threads"
+                             ? http_serve_threads(server->start_args)
+                             : http_serve_processes(server->start_args);
+        if (!inner)
+            return false;
+        server->inner = inner;
+    }
+    server->started = true;
+    return true;
+}
+
+static value_t *unified_server_get_field(value_t *self, void *data,
+                                         const char *name) {
+    std::shared_ptr<unified_server_state> server =
+        static_cast<unified_server_state *>(data)->shared_from_this();
+    auto method = [server, self](
+        std::function<value_t *(const std::vector<value_t *> &)> call) {
+        value_t *fn = newnativeval(std::move(call), server);
+        native_add_child(fn, self);
+        return fn;
+    };
+
+    if (std::strcmp(name, "model") == 0)
+        return newstrval(server->model.c_str());
+    if (std::strcmp(name, "strategy") == 0)
+        return newstrval(server->strategy.c_str());
+    if (std::strcmp(name, "protocol") == 0)
+        return newstrval(server->protocol.c_str());
+    if (std::strcmp(name, "served") == 0)
+        return newintval(server->served);
+    if (std::strcmp(name, "started") == 0)
+        return newboolval(server->started);
+    if (std::strcmp(name, "listener") == 0)
+        return server->listener ? dupval(server->listener) : newnull();
+    if (std::strcmp(name, "config") == 0)
+        return dupval(server->config);
+
+    if (std::strcmp(name, "start") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.start expects no arguments");
+                return (value_t *)nullptr;
+            }
+            if (!start_unified_server(server))
+                return (value_t *)nullptr;
+            return (value_t *)newnull();
+        });
+    }
+
+    if (std::strcmp(name, "join") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (args.size() > 1) {
+                yyerror("HttpServer.join expects 0 or 1 argument");
+                return (value_t *)nullptr;
+            }
+            if (!start_unified_server(server))
+                return (value_t *)nullptr;
+            std::vector<value_t *> inner_args;
+            for (value_t *arg : args)
+                inner_args.push_back(dupval(arg));
+            value_t *result = nullptr;
+            if (server->model == "fiber") {
+                if (server->fiber_task) {
+                    result = await_task_value(
+                        new_task_value(server->fiber_task));
+                    if (result && result->type == T_int)
+                        server->served = ((int_value_t *)result)->value;
+                    server->joined = true;
+                    if (result) {
+                        free_args(inner_args);
+                        return result;
+                    }
+                }
+                result = newintval(server->served);
+            } else {
+                result = call_native_server_method(server->inner, "join",
+                                                   inner_args);
+                if (result && result->type == T_int)
+                    server->served = ((int_value_t *)result)->value;
+            }
+            free_args(inner_args);
+            return result;
+        });
+    }
+
+    if (std::strcmp(name, "serve") == 0) {
+        return method([server, self](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.serve expects no arguments");
+                return (value_t *)nullptr;
+            }
+            value_t *start = unified_server_get_field(self, server.get(),
+                                                      "start");
+            if (!start)
+                return (value_t *)nullptr;
+            value_t *started = skein_call_function(start, {});
+            freeval(start);
+            if (!started)
+                return (value_t *)nullptr;
+            freeval(started);
+            value_t *join =
+                unified_server_get_field(self, server.get(), "join");
+            if (!join)
+                return (value_t *)nullptr;
+            value_t *joined = skein_call_function(join, {});
+            freeval(join);
+            return joined;
+        });
+    }
+
+    if (std::strcmp(name, "stop") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.stop expects no arguments");
+                return (value_t *)nullptr;
+            }
+            if (!server->started)
+                return (value_t *)newnull();
+            if (server->model == "fiber") {
+                std::lock_guard<std::mutex> lock(server->mutex);
+                if (server->fiber_state && server->fiber_state->shared)
+                    server->fiber_state->shared->stopping.store(true);
+                return (value_t *)newnull();
+            }
+            return call_native_server_method(server->inner, "stop", {});
+        });
+    }
+
+    if (std::strcmp(name, "shutdown") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            std::vector<value_t *> inner_args;
+            for (value_t *arg : args)
+                inner_args.push_back(dupval(arg));
+            if (!server->started) {
+                free_args(inner_args);
+                return (value_t *)newintval(server->served);
+            }
+            value_t *result = nullptr;
+            if (server->model == "fiber") {
+                {
+                    std::lock_guard<std::mutex> lock(server->mutex);
+                    if (server->fiber_state && server->fiber_state->shared)
+                        server->fiber_state->shared->stopping.store(true);
+                }
+                result =
+                    await_task_value(new_task_value(server->fiber_task));
+            } else {
+                result = call_native_server_method(server->inner,
+                                                   "shutdown",
+                                                   inner_args);
+            }
+            free_args(inner_args);
+            if (result && result->type == T_int)
+                server->served = ((int_value_t *)result)->value;
+            return result ? result : newintval(server->served);
+        });
+    }
+
+    if (std::strcmp(name, "stats") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.stats expects no arguments");
+                return (value_t *)nullptr;
+            }
+            value_t *stats = (value_t *)newdictval();
+            dict_set(stats, "model", newstrval(server->model.c_str()));
+            dict_set(stats, "strategy", newstrval(server->strategy.c_str()));
+            dict_set(stats, "protocol", newstrval(server->protocol.c_str()));
+            dict_set(stats, "started", newboolval(server->started));
+            dict_set(stats, "served", newintval(server->served));
+            dict_set(stats, "stopping",
+                     newboolval(server->fiber_state &&
+                                server->fiber_state->shared &&
+                                server->fiber_state->shared->stopping.load()));
+            if (server->inner && server->started) {
+                value_t *inner =
+                    call_native_server_method(server->inner, "stats", {});
+                if (inner && inner->type == T_dict) {
+                    for (const auto &item :
+                         ((dict_value_t *)inner)->payload->items) {
+                        if (!item.first || item.first->type != T_string)
+                            continue;
+                        dict_set(stats,
+                                 ((string_value_t *)item.first)->value,
+                                 dupval(item.second));
+                    }
+                }
+                freeval(inner);
+            }
+            return stats;
+        });
+    }
+
+    if (std::strcmp(name, "capabilities") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.capabilities expects no arguments");
+                return (value_t *)nullptr;
+            }
+            return capabilities_value(make_unified_capabilities(*server));
+        });
+    }
+
+    yyerror("std.http.HttpServer has no field %s", name);
+    return nullptr;
+}
+
+static value_t *unified_server_get_field_plain(void *data, const char *name) {
+    return unified_server_get_field(nullptr, data, name);
+}
+
+static const native_type kUnifiedHttpServerType = {
+    "http_server",
+    unified_server_describe,
+    nullptr,
+    unified_server_get_field_plain,
+    nullptr,
+    unified_server_for_each_child,
+    unified_server_get_field,
+};
+
+static bool unified_read_string(value_t *obj, const char *key,
+                                std::string &out, bool required = false) {
+    value_t *value = obj ? dict_get(obj, key) : nullptr;
+    if (!value) {
+        if (required)
+            yyerror("std.http.server: %s is required", key);
+        return !required;
+    }
+    if (value->type != T_string) {
+        yyerror("std.http.server: %s must be a string", key);
+        return false;
+    }
+    out = ((string_value_t *)value)->value;
+    return true;
+}
+
+static bool unified_read_int(value_t *obj, const char *key, long long &out) {
+    value_t *value = obj ? dict_get(obj, key) : nullptr;
+    if (!value)
+        return true;
+    if (value->type != T_int ||
+        ((int_value_t *)value)->value < 0) {
+        yyerror("std.http.server: %s must be a non-negative integer", key);
+        return false;
+    }
+    out = ((int_value_t *)value)->value;
+    return true;
+}
+
+static bool unified_read_dict(value_t *obj, const char *key, value_t **out) {
+    value_t *value = obj ? dict_get(obj, key) : nullptr;
+    if (!value) {
+        *out = nullptr;
+        return true;
+    }
+    if (value->type != T_dict) {
+        yyerror("std.http.server: %s must be a dict", key);
+        return false;
+    }
+    *out = value;
+    return true;
+}
+
+static bool unified_read_require(value_t *cfg, value_t *extra,
+                                 std::vector<std::string> &out) {
+    value_t *value = cfg ? dict_get(cfg, "require") : nullptr;
+    if (!value && extra)
+        value = dict_get(extra, "require");
+    if (!value || value->type == T_null)
+        return true;
+    if (value->type == T_string) {
+        out.push_back(((string_value_t *)value)->value);
+        return true;
+    }
+    if (value->type != T_list) {
+        yyerror("std.http.server: require must be a string or list of "
+                "strings");
+        return false;
+    }
+    for (value_t *item : ((list_value_t *)value)->payload->items) {
+        if (!item || item->type != T_string) {
+            yyerror("std.http.server: require entries must be strings");
+            return false;
+        }
+        out.push_back(((string_value_t *)item)->value);
+    }
+    return true;
+}
+
+value_t *http_server(const std::vector<value_t *> &args) {
+    if (args.size() != 1 || args[0]->type != T_dict) {
+        yyerror("std.http.server expects a configuration dict");
+        return NULL;
+    }
+    value_t *cfg = args[0];
+    std::string model = "fiber";
+    std::string strategy = "auto";
+    std::string protocol = "auto";
+    if (!unified_read_string(cfg, "model", model) ||
+        !unified_read_string(cfg, "strategy", strategy) ||
+        !unified_read_string(cfg, "protocol", protocol))
+        return NULL;
+    if (model != "fiber" && model != "threads" && model != "processes") {
+        yyerror("std.http.server: unknown model %s", model.c_str());
+        return NULL;
+    }
+    if (strategy != "auto" && strategy != "dispatch" &&
+        strategy != "reuse_port") {
+        yyerror("std.http.server: unknown strategy %s", strategy.c_str());
+        return NULL;
+    }
+    if (protocol != "auto" && protocol != "http1" && protocol != "http2") {
+        yyerror("std.http.server: unknown protocol %s", protocol.c_str());
+        return NULL;
+    }
+    if (strategy == "auto") {
+#if SKEIN_HAS_REUSE_PORT
+        strategy = "reuse_port";
+#else
+        strategy = "dispatch";
+#endif
+    }
+#if !SKEIN_HAS_REUSE_PORT
+    if (strategy == "reuse_port") {
+        yyerror("std.http.server: reuse_port is not supported on this "
+                "platform");
+        return NULL;
+    }
+#endif
+    if (protocol == "http2" && model != "fiber" &&
+        strategy != "reuse_port") {
+        yyerror("std.http.server: protocol http2 requires model fiber or "
+                "strategy reuse_port");
+        return NULL;
+    }
+
+    value_t *listen_cfg = nullptr;
+    value_t *tls_cfg = nullptr;
+    value_t *limits = nullptr;
+    value_t *entry_cfg = nullptr;
+    value_t *extra = nullptr;
+    if (!unified_read_dict(cfg, "listen", &listen_cfg) ||
+        !unified_read_dict(cfg, "tls", &tls_cfg) ||
+        !unified_read_dict(cfg, "limits", &limits) ||
+        !unified_read_dict(cfg, "entry", &entry_cfg) ||
+        !unified_read_dict(cfg, "options", &extra))
+        return NULL;
+
+    bool defer_listen = false;
+    value_t *defer_value = extra ? dict_get(extra, "defer_listen") : nullptr;
+    if (defer_value) {
+        if (defer_value->type != T_bool) {
+            yyerror("std.http.server: defer_listen must be a bool");
+            return NULL;
+        }
+        defer_listen = ((bool_value_t *)defer_value)->value;
+    }
+
+    value_t *listener = nullptr;
+    value_t *existing = dict_get(cfg, "socket");
+    if (!existing)
+        existing = dict_get(cfg, "listener");
+    if (!existing && listen_cfg)
+        existing = dict_get(listen_cfg, "socket");
+    if (existing) {
+        if (existing->type != T_dict || !dict_get(existing, "socket")) {
+            yyerror("std.http.server: socket must be a std.http listener");
+            return NULL;
+        }
+        listener = dupval(existing);
+    } else {
+        std::string host = "127.0.0.1";
+        long long port = 0;
+        long long timeout_ms = 0;
+        if (!(listen_cfg && dict_get(listen_cfg, "host")) &&
+            !unified_read_string(cfg, "host", host))
+            return NULL;
+        if (!unified_read_string(listen_cfg, "host", host))
+            return NULL;
+        if (!(listen_cfg && dict_get(listen_cfg, "port")) &&
+            !unified_read_int(cfg, "port", port))
+            return NULL;
+        if (!unified_read_int(listen_cfg, "port", port))
+            return NULL;
+        if (!(listen_cfg && dict_get(listen_cfg, "timeout_ms")) &&
+            !unified_read_int(cfg, "timeout_ms", timeout_ms))
+            return NULL;
+        if (!unified_read_int(listen_cfg, "timeout_ms", timeout_ms))
+            return NULL;
+        if (port < 0 || port > 65535) {
+            yyerror("std.http.server: port must be between 0 and 65535");
+            return NULL;
+        }
+        std::string cert;
+        std::string key;
+        if (!(tls_cfg && dict_get(tls_cfg, "cert")) &&
+            !unified_read_string(cfg, "cert", cert))
+            return NULL;
+        if (!(tls_cfg && dict_get(tls_cfg, "key")) &&
+            !unified_read_string(cfg, "key", key))
+            return NULL;
+        if (!unified_read_string(tls_cfg, "cert", cert) ||
+            !unified_read_string(tls_cfg, "key", key))
+            return NULL;
+        value_t *tls_options = nullptr;
+        if (tls_cfg) {
+            tls_options = (value_t *)newdictval();
+            for (const char *name : {"client_ca_file", "client_auth", "alpn",
+                                     "certs"}) {
+                value_t *value = dict_get(tls_cfg, name);
+                if (value)
+                    dict_set(tls_options, name, dupval(value));
+            }
+        }
+        if (defer_listen) {
+            /* Internal mode for reuse_port worker bootstraps: children must
+             * not bind before the strategy creates its own listeners. */
+            listener = (value_t *)newdictval();
+            dict_set(listener, "host", newstrval(host.c_str()));
+            dict_set(listener, "port", newintval(port));
+            if (!cert.empty() || !key.empty()) {
+                if (cert.empty() || key.empty()) {
+                    yyerror("std.http.server: tls requires cert and key");
+                    freeval(listener);
+                    if (tls_options)
+                        freeval(tls_options);
+                    return NULL;
+                }
+                dict_set(listener, "cert", newstrval(cert.c_str()));
+                dict_set(listener, "key", newstrval(key.c_str()));
+                if (tls_options) {
+                    for (const auto &item :
+                         ((dict_value_t *)tls_options)->payload->items) {
+                        if (item.first && item.first->type == T_string)
+                            dict_set(listener,
+                                     ((string_value_t *)item.first)->value,
+                                     dupval(item.second));
+                    }
+                }
+            }
+            if (tls_options)
+                freeval(tls_options);
+        } else {
+            std::vector<value_t *> listen_args;
+            listen_args.push_back(newstrval(host.c_str()));
+            listen_args.push_back(newintval(port));
+            listen_args.push_back(newintval(timeout_ms));
+            if (!cert.empty() || !key.empty()) {
+                if (cert.empty() || key.empty()) {
+                    yyerror("std.http.server: tls requires cert and key");
+                    free_args(listen_args);
+                    if (tls_options)
+                        freeval(tls_options);
+                    return NULL;
+                }
+                listen_args.push_back(newstrval(cert.c_str()));
+                listen_args.push_back(newstrval(key.c_str()));
+                if (tls_options)
+                    listen_args.push_back(tls_options);
+                listener = http_listen_tls(listen_args);
+            } else {
+                if (tls_options)
+                    listen_args.push_back(tls_options);
+                listener = http_listen(listen_args);
+            }
+            free_args(listen_args);
+        }
+        if (!listener)
+            return NULL;
+    }
+
+    long long workers = 1;
+    long long max_requests = 0;
+    long long max_per_connection = 100;
+    long long idle_timeout_ms = 0;
+    long long max_connections = 0;
+    long long handler_timeout_ms = 0;
+    long long worker_timeout_ms = 30000;
+    long long h2_max_concurrent_streams = 16;
+    std::size_t max_header_bytes = 64 * 1024;
+    std::size_t max_headers = 100;
+    std::size_t max_body_bytes = 16 * 1024 * 1024;
+    if (!unified_read_int(cfg, "workers", workers) ||
+        !unified_read_int(limits, "max_requests", max_requests) ||
+        !unified_read_int(limits, "max_per_connection",
+                          max_per_connection) ||
+        !unified_read_int(limits, "idle_timeout_ms", idle_timeout_ms) ||
+        !unified_read_int(limits, "max_connections", max_connections) ||
+        !unified_read_int(limits, "handler_timeout_ms",
+                          handler_timeout_ms) ||
+        !unified_read_int(limits, "worker_timeout_ms", worker_timeout_ms) ||
+        !unified_read_int(limits, "h2_max_concurrent_streams",
+                          h2_max_concurrent_streams) ||
+        !positive_size_option(limits, "max_header_bytes",
+                              max_header_bytes) ||
+        !positive_size_option(limits, "max_headers", max_headers) ||
+        !positive_size_option(limits, "max_body_bytes", max_body_bytes)) {
+        freeval(listener);
+        return NULL;
+    }
+
+    value_t *handler = dict_get(cfg, "handler");
+    value_t *on_request_body = dict_get(cfg, "on_request_body");
+    if (!on_request_body)
+        on_request_body = dict_get(limits, "on_request_body");
+    if (on_request_body && on_request_body->type == T_null)
+        on_request_body = nullptr;
+    if (on_request_body && !callable_value(on_request_body)) {
+        yyerror("std.http.server: on_request_body must be a function");
+        freeval(listener);
+        return NULL;
+    }
+    bool stream_request_body = false;
+    value_t *stream_value = dict_get(cfg, "stream_request_body");
+    if (!stream_value && limits)
+        stream_value = dict_get(limits, "stream_request_body");
+    if (stream_value && stream_value->type != T_null) {
+        if (stream_value->type != T_bool) {
+            yyerror("std.http.server: stream_request_body must be a bool");
+            freeval(listener);
+            return NULL;
+        }
+        stream_request_body = ((bool_value_t *)stream_value)->value;
+    }
+    if (stream_request_body && on_request_body) {
+        yyerror("std.http.server: cannot combine stream_request_body with "
+                "on_request_body");
+        freeval(listener);
+        return NULL;
+    }
+
+    std::string on_unsupported = "error";
+    if (!unified_read_string(cfg, "on_unsupported", on_unsupported) ||
+        (!dict_get(cfg, "on_unsupported") && extra &&
+         !unified_read_string(extra, "on_unsupported", on_unsupported))) {
+        freeval(listener);
+        return NULL;
+    }
+    if (on_unsupported != "error" && on_unsupported != "warn" &&
+        on_unsupported != "501") {
+        yyerror("std.http.server: on_unsupported must be \"error\", "
+                "\"warn\" or \"501\"");
+        freeval(listener);
+        return NULL;
+    }
+    std::vector<std::string> required;
+    bool unsupported_501 = false;
+    std::string unsupported_message;
+    if (!unified_read_require(cfg, extra, required)) {
+        freeval(listener);
+        return NULL;
+    }
+    if (model == "fiber" && !required.empty()) {
+        unified_server_state probe;
+        probe.model = model;
+        probe.strategy = strategy;
+        probe.protocol = protocol;
+        probe.tls = dict_get(listener, "cert") != nullptr;
+        probe.stream_request_body = stream_request_body;
+        http_capabilities caps = make_unified_capabilities(probe);
+        std::string missing;
+        for (const std::string &name : required) {
+            if (capability_enabled(caps, name))
+                continue;
+            if (!missing.empty())
+                missing += ", ";
+            missing += name;
+        }
+        if (!missing.empty()) {
+            if (on_unsupported == "error") {
+                eval_raise(newerrorval(
+                    "http.unsupported",
+                    ("std.http.server: missing capabilities: " + missing)
+                        .c_str()));
+                freeval(listener);
+                return NULL;
+            }
+            if (on_unsupported == "warn") {
+                std::fprintf(stderr,
+                             "std.http.server: missing capabilities: %s\n",
+                             missing.c_str());
+                std::fflush(stderr);
+            } else {
+                unsupported_501 = true;
+                unsupported_message = "unsupported capabilities: " + missing;
+            }
+        }
+    }
+
+    std::string script;
+    std::string entry = "handle";
+    if (!(entry_cfg && dict_get(entry_cfg, "script")) &&
+        !unified_read_string(cfg, "script", script)) {
+        freeval(listener);
+        return NULL;
+    }
+    if (!(entry_cfg && dict_get(entry_cfg, "func")) &&
+        !unified_read_string(cfg, "func", entry)) {
+        freeval(listener);
+        return NULL;
+    }
+    if (!unified_read_string(entry_cfg, "script", script) ||
+        !unified_read_string(entry_cfg, "func", entry)) {
+        freeval(listener);
+        return NULL;
+    }
+    if (model == "fiber") {
+        if (!handler || !callable_value(handler)) {
+            yyerror("std.http.server: model fiber requires a handler");
+            freeval(listener);
+            return NULL;
+        }
+    } else if (script.empty()) {
+        yyerror("std.http.server: model %s requires entry.script",
+                model.c_str());
+        freeval(listener);
+        return NULL;
+    } else if (workers <= 0) {
+        yyerror("std.http.server: workers must be a positive integer");
+        freeval(listener);
+        return NULL;
+    }
+
+    dict_set(listener, "protocol", newstrval(protocol.c_str()));
+    dict_set(listener, "max_connections", newintval(max_connections));
+    dict_set(listener, "max_header_bytes", newintval(max_header_bytes));
+    dict_set(listener, "max_headers", newintval(max_headers));
+    dict_set(listener, "max_body_bytes", newintval(max_body_bytes));
+    dict_set(listener, "handler_timeout_ms",
+             newintval(handler_timeout_ms));
+    dict_set(listener, "worker_timeout_ms", newintval(worker_timeout_ms));
+    dict_set(listener, "stream_request_body",
+             newboolval(stream_request_body));
+    if (on_request_body)
+        dict_set(listener, "on_request_body", dupval(on_request_body));
+
+    auto st = std::make_shared<unified_server_state>();
+    st->model = model;
+    st->strategy = strategy;
+    st->protocol = protocol;
+    st->tls = dict_get(listener, "cert") != nullptr;
+    st->stream_request_body = stream_request_body;
+    st->unsupported_501 = unsupported_501;
+    st->unsupported_message = unsupported_message;
+    st->config = dupval(cfg);
+    st->listener = listener;
+    if (handler)
+        st->handler = dupval(handler);
+
+    if (model == "fiber") {
+        st->start_args.push_back(dupval(listener));
+        st->start_args.push_back(dupval(st->handler));
+        st->start_args.push_back(newintval(max_requests));
+        st->start_args.push_back(newintval(max_per_connection));
+        st->start_args.push_back(newintval(idle_timeout_ms));
+    } else {
+        value_t *options = (value_t *)newdictval();
+        dict_set(options, "strategy", newstrval(strategy.c_str()));
+        dict_set(options, "protocol", newstrval(protocol.c_str()));
+        dict_set(options, "entry", newstrval(entry.c_str()));
+        dict_set(options, "queue", newintval(1024));
+        dict_set(options, "worker_timeout_ms",
+                 newintval(worker_timeout_ms));
+        dict_set(options, "max_requests", newintval(max_requests));
+        dict_set(options, "max_per_connection",
+                 newintval(max_per_connection));
+        dict_set(options, "idle_timeout_ms", newintval(idle_timeout_ms));
+        dict_set(options, "max_connections", newintval(max_connections));
+        dict_set(options, "max_header_bytes", newintval(max_header_bytes));
+        dict_set(options, "max_headers", newintval(max_headers));
+        dict_set(options, "max_body_bytes", newintval(max_body_bytes));
+        dict_set(options, "h2_max_concurrent_streams",
+                 newintval(h2_max_concurrent_streams));
+        dict_set(options, "stream_request_body",
+                 newboolval(stream_request_body));
+        if (extra) {
+            for (const auto &item :
+                 ((dict_value_t *)extra)->payload->items) {
+                value_t *key = item.first;
+                if (key && key->type == T_string &&
+                    std::strcmp(((string_value_t *)key)->value,
+                                "protocol") != 0)
+                    dict_set(options,
+                             ((string_value_t *)key)->value,
+                             dupval(item.second));
+            }
+        }
+        for (const char *name : {"require", "on_unsupported"}) {
+            value_t *value = dict_get(cfg, name);
+            if (!value && extra)
+                value = dict_get(extra, name);
+            if (value)
+                dict_set(options, name, dupval(value));
+        }
+        st->start_args.push_back(dupval(listener));
+        st->start_args.push_back(newintval(workers));
+        st->start_args.push_back(newstrval(script.c_str()));
+        st->start_args.push_back(options);
+    }
+    return newuserdataval(&kUnifiedHttpServerType, st);
+}
+
 void http_shutdown() {
     pool_shutdown();
 }
@@ -7352,6 +8320,8 @@ struct value_t *call_http_builtin(
             return http_json_error(args);
         case B_http_set_cookie:
             return http_set_cookie(args);
+        case B_http_server:
+            return http_server(args);
         default:
             yyerror("unknown http function");
             return NULL;

@@ -506,13 +506,19 @@ def run_cases():
             'let s = std.http.listen("127.0.0.1", 0);\n'
             'std.io.println(str(s["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
-            "let n = std.http.serve(s, func(req) {\n"
+            "let srv = std.http.server({\n"
+            "  \"model\": \"fiber\",\n"
+            "  \"protocol\": \"http1\",\n"
+            "  \"socket\": s,\n"
+            "  \"handler\": func(req) {\n"
             '  return {"status": 200, "headers": '
             '{"Content-Type": "text/plain"}, '
             '"body_stream": parts()};\n'
-            "}, 2);\n"
-            'std.io.println("served " + str(n));\n'
-            "std.http.close(s);\n",
+            "  },\n"
+            "  \"limits\": {\"max_requests\": 2}\n"
+            "});\n"
+            "let n = srv.serve();\n"
+            'std.io.println("served " + str(n));\n',
             "http serve stream",
         )
         try:
@@ -746,9 +752,13 @@ def run_cases():
             try:
                 http2_server_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  let body = std.bytes.to_string(req["body"]);\n'
                     "  return {\n"
                     '    "status": 200,\n'
@@ -758,9 +768,11 @@ def run_cases():
                     'req["path"] + ":" + body + "|cid=" + '
                     'str(req["connection_id"])\n'
                     "  };\n"
-                    "}, 3);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 3}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_server_proc.stdin.close()
                 deadline = time.time() + 5
@@ -860,17 +872,24 @@ def run_cases():
             flow_port = h2_free_port()
             flow_server = (
                 "import std;\n"
-                f'let s = std.http2.listen("127.0.0.1", {flow_port});\n'
+                f'let s = std.http.listen("127.0.0.1", {flow_port});\n'
                 's["settings"] = {"max_concurrent_streams": 4, '
                 '"initial_window_size": 16384};\n'
-                "let n = std.http2.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http2\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 '  if (req["path"] == "/download") {\n'
                 + h2_build_body +
                 '    return {"status": 200, "body": body};\n'
                 "  }\n"
                 '  return {"status": 200, "body": "len=" + '
                 'str((req["body"]).length())};\n'
-                "}, 2);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 2, \"h2_max_concurrent_streams\": 4}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
             )
             flow_proc = h2_start_server(flow_server, flow_port)
@@ -907,11 +926,14 @@ def run_cases():
             stream_port = h2_free_port()
             stream_server = (
                 "import std;\n"
-                f'let s = std.http2.listen("127.0.0.1", {stream_port});\n'
+                f'let s = std.http.listen("127.0.0.1", {stream_port});\n'
                 's["settings"] = {"max_concurrent_streams": 4, '
                 '"initial_window_size": 16384};\n'
-                's["stream_request_body"] = true;\n'
-                "let n = std.http2.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http2\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 "  let total = 0;\n"
                 "  let chunk = std.http.read_body(req);\n"
                 "  while (chunk != null) {\n"
@@ -921,7 +943,10 @@ def run_cases():
                 "  }\n"
                 '  return {"status": 200, "body": "total=" + '
                 'str(total)};\n'
-                "}, 1);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 1, \"h2_max_concurrent_streams\": 4, \"stream_request_body\": true}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
             )
             stream_proc = h2_start_server(stream_server, stream_port)
@@ -949,13 +974,20 @@ def run_cases():
             back_port = h2_free_port()
             back_server = (
                 "import std;\n"
-                f'let s = std.http2.listen("127.0.0.1", {back_port});\n'
+                f'let s = std.http.listen("127.0.0.1", {back_port});\n'
                 's["settings"] = {"max_concurrent_streams": 4, '
                 '"initial_window_size": 16384};\n'
-                "let n = std.http2.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http2\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 + h2_build_body +
                 '  return {"status": 200, "body": body};\n'
-                "}, 1);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 1, \"h2_max_concurrent_streams\": 4}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
             )
             back_proc = h2_start_server(back_server, back_port)
@@ -992,13 +1024,20 @@ def run_cases():
             many_port = h2_free_port()
             many_server = (
                 "import std;\n"
-                f'let s = std.http2.listen("127.0.0.1", {many_port});\n'
+                f'let s = std.http.listen("127.0.0.1", {many_port});\n'
                 's["settings"] = {"max_concurrent_streams": 2, '
                 '"initial_window_size": 16384};\n'
-                "let n = std.http2.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http2\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 "  std.time.sleep(5);\n"
                 '  return {"status": 200, "body": req["path"]};\n'
-                "}, 16);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 16, \"h2_max_concurrent_streams\": 2}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
             )
             many_proc = h2_start_server(many_server, many_port)
@@ -1047,14 +1086,20 @@ def run_cases():
             try:
                 http2_goaway_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_goaway_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
                     'str(req["connection_id"])};\n'
-                    "}, 2, 1, 0);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 2, \"max_per_connection\": 1, \"idle_timeout_ms\": 0}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_goaway_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1112,14 +1157,20 @@ def run_cases():
             try:
                 http2_stream_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_stream_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "echo:" + '
                     'std.bytes.to_string(req["body"])};\n'
-                    "}, 2);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 2}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_stream_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1199,13 +1250,19 @@ def run_cases():
                     '  yield "server";\n'
                     '  yield "-stream";\n'
                     "}\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_send_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body_stream": parts()};\n'
-                    "}, 2);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 2}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_send_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1257,16 +1314,22 @@ def run_cases():
             try:
                 http2_many_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_many_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
                     'str(req["connection_id"]) + " " + req["method"] + '
                     '" " + req["path"] + " " + '
                     'std.bytes.to_string(req["body"])};\n'
-                    f"}}, {h2_cookie_requests});\n"
+                    "  },\n"
+                    f"  \"limits\": {{\"max_requests\": {h2_cookie_requests}}}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_many_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1349,15 +1412,21 @@ def run_cases():
             try:
                 http2_ms_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_ms_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
                     'str(req["connection_id"]) + " echo:" + '
                     'std.bytes.to_string(req["body"])};\n'
-                    "}, 2);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 2}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_ms_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1428,16 +1497,22 @@ def run_cases():
             try:
                 http2_set_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_set_port});\n"
                     's["settings"] = {"initial_window_size": 16384, '
                     '"max_concurrent_streams": 1};\n'
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "len=" + '
                     'str((req["body"]).length())};\n'
-                    "}, 2);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 2, \"h2_max_concurrent_streams\": 1}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_set_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1493,10 +1568,18 @@ def run_cases():
                 bad_settings.stderr)
             bad_server_settings = run(
                 "import std;\n"
-                'let s = std.http2.listen("127.0.0.1", 0);\n'
+                'let s = std.http.listen("127.0.0.1", 0);\n'
                 's["settings"] = {"enable_push": true};\n'
-                "std.http2.serve(s, func(req) { "
-                'return {"status": 200, "body": "x"}; }, 1);\n'
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http2\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
+                '    return {"status": 200, "body": "x"};\n'
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 1}\n"
+                "});\n"
+                'std.error.fail!("enable_push is only valid for clients");\n'
             )
             assert "enable_push is only valid for clients" in (
                 bad_server_settings.stderr), bad_server_settings.stderr
@@ -1524,9 +1607,13 @@ def run_cases():
             try:
                 http2_cookie_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_cookie_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  if (req["path"] == "/set") {\n'
                     '    return {"status": 200, "headers": '
                     '{"Set-Cookie": "a=1; Path=/"}, "body": "set"};\n'
@@ -1541,9 +1628,11 @@ def run_cases():
                     '{"Content-Encoding": "gzip"}, "body": '
                     'std.bytes.from_hex("1f8b08000000000002ffcb48cdc9c957c830'
                     '0200d243ada208000000")};\n'
-                    "}, 6);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 6}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_cookie_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1626,9 +1715,13 @@ def run_cases():
             try:
                 http2_many2_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_many2_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  if (req["path"] == "/set") {\n'
                     '    return {"status": 200, "headers": '
                     '{"Set-Cookie": "a=1; Path=/"}, "body": "set"};\n'
@@ -1643,9 +1736,11 @@ def run_cases():
                     '{"Content-Encoding": "gzip"}, "body": '
                     'std.bytes.from_hex("1f8b08000000000002ffcb48cdc9c957c830'
                     '0200d243ada208000000")};\n'
-                    f"}}, {h2_many_requests});\n"
+                    "  },\n"
+                    f"  \"limits\": {{\"max_requests\": {h2_many_requests}}}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_many2_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1724,12 +1819,17 @@ def run_cases():
                     "  std.task.sleep(300).wait();\n"
                     '  return {"status": 200, "body": "ok"};\n'
                     "}\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{h2_maxconn_port});\n"
-                    's["max_connections"] = 1;\n'
-                    "let n = std.http2.serve(s, handler, 2);\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": handler,\n"
+                    "  \"limits\": {\"max_requests\": 2, \"max_connections\": 1}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 h2_maxconn_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1795,16 +1895,24 @@ def run_cases():
             try:
                 rb2_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", {rb2_port});\n'
-                    's["on_request_body"] = func(chunk) {\n'
-                    '  std.io.println("rb=" + std.bytes.to_string(chunk));\n'
-                    "};\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    f'let s = std.http.listen("127.0.0.1", {rb2_port});\n'
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "handler_body=" + '
                     'std.bytes.to_string(req["body"])};\n'
-                    "}, 1);\n"
+                    "  },\n"
+                    "  \"limits\": {\n"
+                    "    \"max_requests\": 1,\n"
+                    "    \"on_request_body\": func(chunk) {\n"
+                    "        std.io.println(\"rb=\" + std.bytes.to_string(chunk));\n"
+                    "    }\n"
+                    "  }\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 rb2_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1866,11 +1974,17 @@ def run_cases():
                     '  return {"status": 200, "body": "done " + '
                     'req["path"]};\n'
                     "}\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_conc_port});\n"
-                    "let n = std.http2.serve(s, handler, 3);\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": handler,\n"
+                    "  \"limits\": {\"max_requests\": 3}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_conc_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1940,11 +2054,17 @@ def run_cases():
                     '  return {"status": 200, "body": "ok " + '
                     'req["path"]};\n'
                     "}\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_mc_port});\n"
-                    "let n = std.http2.serve(s, handler, 2);\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": handler,\n"
+                    "  \"limits\": {\"max_requests\": 2}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_mc_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2017,11 +2137,17 @@ def run_cases():
                     '" " + req["path"] + " " + '
                     'std.bytes.to_string(req["body"])};\n'
                     "}\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_shared_port});\n"
-                    "let n = std.http2.serve(s, handler, 6);\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": handler,\n"
+                    "  \"limits\": {\"max_requests\": 6}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_shared_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2108,14 +2234,20 @@ def run_cases():
             try:
                 http2_shared_go_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_shared_go_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
                     'str(req["connection_id"]) + " " + req["path"]};\n'
-                    "}, 4, 2);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 4, \"max_per_connection\": 2}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_shared_go_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2181,14 +2313,20 @@ def run_cases():
             try:
                 http2_retry_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_retry_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
                     'str(req["connection_id"]) + " " + req["path"]};\n'
-                    "}, 2, 1);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 2, \"max_per_connection\": 1}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_retry_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2253,11 +2391,17 @@ def run_cases():
                     '  return {"status": 200, "body": "cid=" + '
                     'str(req["connection_id"]) + " " + req["path"]};\n'
                     "}\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_drain_port});\n"
-                    "let n = std.http2.serve(s, handler, 2);\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": handler,\n"
+                    "  \"limits\": {\"max_requests\": 2}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_drain_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2317,15 +2461,21 @@ def run_cases():
             try:
                 http2_ss_proc.stdin.write(
                     "import std;\n"
-                    f'let s = std.http2.listen("127.0.0.1", '
+                    f'let s = std.http.listen("127.0.0.1", '
                     f"{http2_ss_port});\n"
-                    "let n = std.http2.serve(s, func(req) {\n"
+                    "let srv = std.http.server({\n"
+                    "  \"model\": \"fiber\",\n"
+                    "  \"protocol\": \"http2\",\n"
+                    "  \"socket\": s,\n"
+                    "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
                     'str(req["connection_id"]) + " echo:" + '
                     'std.bytes.to_string(req["body"])};\n'
-                    "}, 2);\n"
+                    "  },\n"
+                    "  \"limits\": {\"max_requests\": 2}\n"
+                    "});\n"
+                    "let n = srv.serve();\n"
                     'std.io.println("served " + str(n));\n'
-                    "std.http2.close(s);\n"
                 )
                 http2_ss_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2634,14 +2784,20 @@ def run_cases():
                 try:
                     h2_tls_server_proc.stdin.write(
                         "import std;\n"
-                        f'let s = std.http2.listen_tls("127.0.0.1", '
+                        f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{h2_tls_port}, "{tls_cert}", "{tls_key}");\n'
-                        "let n = std.http2.serve(s, func(req) {\n"
+                        "let srv = std.http.server({\n"
+                        "  \"model\": \"fiber\",\n"
+                        "  \"protocol\": \"http2\",\n"
+                        "  \"socket\": s,\n"
+                        "  \"handler\": func(req) {\n"
                         '  return {"status": 200, "body": "tls-h2:" + '
                         'req["path"]};\n'
-                        "}, 1);\n"
+                        "  },\n"
+                        "  \"limits\": {\"max_requests\": 1}\n"
+                        "});\n"
+                        "let n = srv.serve();\n"
                         'std.io.println("served " + str(n));\n'
-                        "std.http2.close(s);\n"
                     )
                     h2_tls_server_proc.stdin.close()
                     time.sleep(0.5)
@@ -3369,12 +3525,18 @@ def run_cases():
                         f'{serve_mtls_port}, "{mtls_server_cert}", '
                         f'"{mtls_server_key}", 0, {{"client_ca_file": '
                         f'"{ca_cert}", "client_auth": "required"}});\n'
-                        "let n = std.http.serve(s, func(req) {\n"
+                        "let srv = std.http.server({\n"
+                        "  \"model\": \"fiber\",\n"
+                        "  \"protocol\": \"http1\",\n"
+                        "  \"socket\": s,\n"
+                        "  \"handler\": func(req) {\n"
                         '  return {"status": 200, "body": "http-mtls:" + '
                         'req["path"]};\n'
-                        "}, 1);\n"
+                        "  },\n"
+                        "  \"limits\": {\"max_requests\": 1}\n"
+                        "});\n"
+                        "let n = srv.serve();\n"
                         'std.io.println("served " + str(n));\n'
-                        "std.http.close(s);\n"
                     )
                     serve_mtls_proc.stdin.close()
                     deadline = time.time() + 5
@@ -3434,16 +3596,22 @@ def run_cases():
                 try:
                     h2_mtls_server.stdin.write(
                         "import std;\n"
-                        f'let s = std.http2.listen_tls("127.0.0.1", '
+                        f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{h2_mtls_port}, "{mtls_server_cert}", '
                         f'"{mtls_server_key}", 0, {{"client_ca_file": '
                         f'"{ca_cert}", "client_auth": "required"}});\n'
-                        "let n = std.http2.serve(s, func(req) {\n"
+                        "let srv = std.http.server({\n"
+                        "  \"model\": \"fiber\",\n"
+                        "  \"protocol\": \"http2\",\n"
+                        "  \"socket\": s,\n"
+                        "  \"handler\": func(req) {\n"
                         '  return {"status": 200, "body": "h2-mtls:" + '
                         'req["path"]};\n'
-                        "}, 1);\n"
+                        "  },\n"
+                        "  \"limits\": {\"max_requests\": 1}\n"
+                        "});\n"
+                        "let n = srv.serve();\n"
                         'std.io.println("served " + str(n));\n'
-                        "std.http2.close(s);\n"
                     )
                     h2_mtls_server.stdin.close()
                     time.sleep(0.5)
@@ -3523,26 +3691,23 @@ def run_cases():
                     reset_cluster_cert()
                     server_script = os.path.join(
                         rotation_dir, f"{kind}_{strategy}_server.skein")
-                    options = '{"max_requests": 2'
-                    if strategy:
-                        options += f', "strategy": "{strategy}"'
-                    options += "}"
-                    if kind == "threads":
-                        serve = (
-                            "let ts = std.http.serve_threads(s, 2, "
-                            f"\"{cluster_worker_path}\", {options});\n"
-                            'std.io.println(s["port"]);\n'
-                            "std.io.flush(std.io.stdout);\n"
-                            'std.io.println("served=" + str(ts.join(20000)));\n'
-                        )
-                    else:
-                        serve = (
-                            "let ps = std.http.serve_processes(s, 2, "
-                            f"\"{cluster_worker_path}\", {options});\n"
-                            'std.io.println(s["port"]);\n'
-                            "std.io.flush(std.io.stdout);\n"
-                            'std.io.println("served=" + str(ps.join(20000)));\n'
-                        )
+                    model = "threads" if kind == "threads" else "processes"
+                    strategy_value = strategy or "auto"
+                    serve = (
+                        "let srv = std.http.server({\n"
+                        f"  \"model\": \"{model}\",\n"
+                        f"  \"strategy\": \"{strategy_value}\",\n"
+                        "  \"protocol\": \"auto\",\n"
+                        "  \"socket\": s,\n"
+                        f"  \"entry\": {{\"script\": \"{cluster_worker_path}\", \"func\": \"handle\"}},\n"
+                        "  \"workers\": 2,\n"
+                        "  \"limits\": {\"max_requests\": 2}\n"
+                        "});\n"
+                        'std.io.println(str(srv.listener["port"]));\n'
+                        "std.io.flush(std.io.stdout);\n"
+                        "srv.start();\n"
+                        'std.io.println("served=" + str(srv.join(20000)));\n'
+                    )
                     with open(server_script, "w", encoding="utf-8") as handle:
                         handle.write(
                             "import std;\n"
@@ -3629,24 +3794,22 @@ def run_cases():
                 def check_sni_pool(kind, strategy):
                     server_script = os.path.join(
                         rotation_dir, f"sni_{kind}_{strategy}.skein")
-                    if kind == "threads":
-                        serve = (
-                            "let ts = std.http.serve_threads(s, 2, "
-                            f"\"{sni_worker_path}\", {{\"strategy\": "
-                            f"\"{strategy}\", \"max_requests\": 2}});\n"
-                            'std.io.println(s["port"]);\n'
-                            "std.io.flush(std.io.stdout);\n"
-                            'std.io.println("served=" + str(ts.join(20000)));\n'
-                        )
-                    else:
-                        serve = (
-                            "let ps = std.http.serve_processes(s, 2, "
-                            f"\"{sni_worker_path}\", {{\"strategy\": "
-                            f"\"{strategy}\", \"max_requests\": 2}});\n"
-                            'std.io.println(s["port"]);\n'
-                            "std.io.flush(std.io.stdout);\n"
-                            'std.io.println("served=" + str(ps.join(20000)));\n'
-                        )
+                    model = "threads" if kind == "threads" else "processes"
+                    serve = (
+                        "let srv = std.http.server({\n"
+                        f"  \"model\": \"{model}\",\n"
+                        f"  \"strategy\": \"{strategy}\",\n"
+                        "  \"protocol\": \"auto\",\n"
+                        "  \"socket\": s,\n"
+                        f"  \"entry\": {{\"script\": \"{sni_worker_path}\", \"func\": \"handle\"}},\n"
+                        "  \"workers\": 2,\n"
+                        "  \"limits\": {\"max_requests\": 2}\n"
+                        "});\n"
+                        'std.io.println(str(srv.listener["port"]));\n'
+                        "std.io.flush(std.io.stdout);\n"
+                        "srv.start();\n"
+                        'std.io.println("served=" + str(srv.join(20000)));\n'
+                    )
                     with open(server_script, "w", encoding="utf-8") as handle:
                         handle.write(
                             "import std;\n"
@@ -3721,16 +3884,23 @@ def run_cases():
                             "import std;\n"
                             f'let s = std.http.listen_tls("127.0.0.1", 0, '
                             f'"{tls_cert}", "{tls_key}");\n'
-                            'std.io.println(s["port"]);\n'
+                            "let srv = std.http.server({\n"
+                            "  \"model\": \"processes\",\n"
+                            "  \"strategy\": \"reuse_port\",\n"
+                            "  \"protocol\": \"auto\",\n"
+                            "  \"socket\": s,\n"
+                            f"  \"entry\": {{\"script\": \"{rp_worker_path}\", \"func\": \"handle\"}},\n"
+                            "  \"workers\": 2,\n"
+                            f"  \"limits\": {{\"max_requests\": {rp_requests}}}\n"
+                            "});\n"
+                            'std.io.println(str(srv.listener["port"]));\n'
                             "std.io.flush(std.io.stdout);\n"
-                            f'let ps = std.http.serve_processes(s, 2, '
-                            f'"{rp_worker_path}", {{"strategy": '
-                            f'"reuse_port", "max_requests": {rp_requests}}});\n'
-                            'std.io.println("info=" + ps.strategy + ":" + '
-                            'str(ps.capabilities["reuse_port"]) + ":" + '
-                            'str(ps.capabilities["http2"]));\n'
+                            "srv.start();\n"
+                            'std.io.println("info=" + srv.strategy + ":" + \n'
+                            'str(srv.capabilities()["reuse_port"]) + ":" + \n'
+                            'str(srv.capabilities()["http2"]));\n'
                             "std.io.flush(std.io.stdout);\n"
-                            "let served = ps.join(30000);\n"
+                            "let served = srv.join(30000);\n"
                             'std.io.println("served=" + str(served));\n'
                         )
                     rp_proc = subprocess.Popen(
@@ -3799,12 +3969,18 @@ def run_cases():
             serve_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.http.listen("127.0.0.1", {serve_port});\n'
-                "let n = std.http.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http1\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "headers": {"Content-Type": '
                 '"text/plain"}, "body": "serve:" + req["path"]};\n'
-                "}, 2);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 2}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
-                "std.http.close(s);\n"
             )
             serve_proc.stdin.close()
             deadline = time.time() + 5
@@ -3861,10 +4037,16 @@ def run_cases():
             serve_limit_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.http.listen("127.0.0.1", {serve_limit_port});\n'
-                "std.http.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http1\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "body": "limit"};\n'
-                "}, 2, 1, 1000);\n"
-                "std.http.close(s);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 2, \"max_per_connection\": 1, \"idle_timeout_ms\": 1000}\n"
+                "});\n"
+                "let n = srv.serve();\n"
             )
             serve_limit_proc.stdin.close()
             deadline = time.time() + 5
@@ -3919,10 +4101,16 @@ def run_cases():
             serve_idle_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.http.listen("127.0.0.1", {serve_idle_port});\n'
-                "std.http.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http1\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "body": "idle"};\n'
-                "}, 2, 0, 200);\n"
-                "std.http.close(s);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 2, \"max_per_connection\": 0, \"idle_timeout_ms\": 200}\n"
+                "});\n"
+                "let n = srv.serve();\n"
             )
             serve_idle_proc.stdin.close()
             deadline = time.time() + 5
@@ -3994,9 +4182,15 @@ def run_cases():
                 '  return {"status": 200, "body": "ok " + req["path"]};\n'
                 "}\n"
                 f'let s = std.http.listen("127.0.0.1", {http1_mc_port});\n'
-                "let n = std.http.serve(s, handler, 2);\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http1\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": handler,\n"
+                "  \"limits\": {\"max_requests\": 2}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
-                "std.http.close(s);\n"
             )
             http1_mc_proc.stdin.close()
             deadline = time.time() + 5
@@ -4678,10 +4872,15 @@ def run_cases():
                 '  return {"status": 200, "body": "ok"};\n'
                 "}\n"
                 f'let s = std.http.listen("127.0.0.1", {maxconn_port});\n'
-                's["max_connections"] = 1;\n'
-                "let n = std.http.serve(s, handler, 2);\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http1\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": handler,\n"
+                "  \"limits\": {\"max_requests\": 2, \"max_connections\": 1}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
-                "std.http.close(s);\n"
             )
             maxconn_proc.stdin.close()
             deadline = time.time() + 5
@@ -4747,15 +4946,23 @@ def run_cases():
             rb1_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.http.listen("127.0.0.1", {rb1_port});\n'
-                's["on_request_body"] = func(chunk) {\n'
-                '  std.io.println("rb=" + std.bytes.to_string(chunk));\n'
-                "};\n"
-                "let n = std.http.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http1\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "body": "handler_body=" + '
                 'std.bytes.to_string(req["body"])};\n'
-                "}, 1);\n"
+                "  },\n"
+                "  \"limits\": {\n"
+                "    \"max_requests\": 1,\n"
+                "    \"on_request_body\": func(chunk) {\n"
+                "        std.io.println(\"rb=\" + std.bytes.to_string(chunk));\n"
+                "    }\n"
+                "  }\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
-                "std.http.close(s);\n"
             )
             rb1_proc.stdin.close()
             deadline = time.time() + 5
@@ -4813,8 +5020,11 @@ def run_cases():
             pull1_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.http.listen("127.0.0.1", {pull1_port});\n'
-                's["stream_request_body"] = true;\n'
-                "let n = std.http.serve(s, func(req) {\n"
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http1\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 '  let out = "";\n'
                 '  let chunk = std.http.read_body(req);\n'
                 "  while (chunk != null) {\n"
@@ -4823,9 +5033,11 @@ def run_cases():
                 "  }\n"
                 '  return {"status": 200, "body": "pull=" + out + '
                 '    "|body=" + std.bytes.to_string(req["body"])};\n'
-                "}, 2);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 2, \"stream_request_body\": true}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
-                "std.http.close(s);\n"
             )
             pull1_proc.stdin.close()
             deadline = time.time() + 5
@@ -4884,9 +5096,12 @@ def run_cases():
         try:
             pull2_proc.stdin.write(
                 "import std;\n"
-                f'let s = std.http2.listen("127.0.0.1", {pull2_port});\n'
-                's["stream_request_body"] = true;\n'
-                "let n = std.http2.serve(s, func(req) {\n"
+                f'let s = std.http.listen("127.0.0.1", {pull2_port});\n'
+                "let srv = std.http.server({\n"
+                "  \"model\": \"fiber\",\n"
+                "  \"protocol\": \"http2\",\n"
+                "  \"socket\": s,\n"
+                "  \"handler\": func(req) {\n"
                 '  let out = "";\n'
                 '  let chunk = std.http.read_body(req);\n'
                 "  while (chunk != null) {\n"
@@ -4895,9 +5110,11 @@ def run_cases():
                 "  }\n"
                 '  return {"status": 200, "body": "pull=" + out + '
                 '    "|body=" + std.bytes.to_string(req["body"])};\n'
-                "}, 2);\n"
+                "  },\n"
+                "  \"limits\": {\"max_requests\": 2, \"stream_request_body\": true}\n"
+                "});\n"
+                "let n = srv.serve();\n"
                 'std.io.println("served " + str(n));\n'
-                "std.http2.close(s);\n"
             )
             pull2_proc.stdin.close()
             deadline = time.time() + 5

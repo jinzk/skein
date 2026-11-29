@@ -14,10 +14,6 @@ BIN = os.path.abspath(sys.argv[1])
 
 SERVER = """import std;
 
-let s = std.http.listen(\"127.0.0.1\", 0);
-std.io.println(s[\"port\"]);
-std.io.flush(std.io.stdout);
-
 func handle(req) {
     if (req[\"path\"] == \"/slow\") {
         std.task.sleep(1200).wait();
@@ -30,17 +26,32 @@ func handle(req) {
     return {\"status\": 200, \"headers\": {}, \"body\": \"ok\"};
 }
 
-std.http.serve(s, handle);
+let srv = std.http.server({
+    \"model\": \"fiber\",
+    \"protocol\": \"http1\",
+    \"listen\": {\"host\": \"127.0.0.1\", \"port\": 0},
+    \"handler\": handle
+});
+std.io.println(str(srv.listener[\"port\"]));
+std.io.flush(std.io.stdout);
+
+srv.serve();
 """
 
 PROCESS_SERVER = """import std;
 
-let s = std.http.listen(\"127.0.0.1\", 0);
-let ps = std.http.serve_processes(
-    s, 2, \"@WORKER@\", {\"strategy\": \"reuse_port\"});
-std.io.println(s[\"port\"]);
+let srv = std.http.server({
+    \"model\": \"processes\",
+    \"strategy\": \"reuse_port\",
+    \"protocol\": \"auto\",
+    \"listen\": {\"host\": \"127.0.0.1\", \"port\": 0},
+    \"entry\": {\"script\": \"@WORKER@\", \"func\": \"handle\"},
+    \"workers\": 2
+});
+srv.start();
+std.io.println(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
-let served = ps.join();
+let served = srv.join();
 std.io.print(\"served=\" + str(served) + \"\\n\");
 """
 
@@ -57,13 +68,19 @@ func handle(req) {
 
 DISPATCH_SERVER = """import std;
 
-let s = std.http.listen(\"127.0.0.1\", 0);
-let ps = std.http.serve_processes(
-    s, 2, \"@WORKER@\", {\"strategy\": \"dispatch\"});
-std.io.println(s[\"port\"]);
+let srv = std.http.server({
+    \"model\": \"processes\",
+    \"strategy\": \"dispatch\",
+    \"protocol\": \"auto\",
+    \"listen\": {\"host\": \"127.0.0.1\", \"port\": 0},
+    \"entry\": {\"script\": \"@WORKER@\", \"func\": \"handle\"},
+    \"workers\": 2
+});
+srv.start();
+std.io.println(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 std.task.sleep(1500).wait();
-let served = ps.shutdown();
+let served = srv.shutdown();
 std.io.print(\"served=\" + str(served) + \"\\n\");
 """
 

@@ -13,6 +13,7 @@ struct h2_connection_config {
     long long max_per_connection = 100;
     long long idle_timeout_ms = 0;
     std::size_t max_body_bytes = 16 * 1024 * 1024;
+    long long handler_timeout_ms = 0;
     bool stream_request_body = false;
     struct value_t *on_request_body = nullptr;
     long long max_concurrent_streams = 16;

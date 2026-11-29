@@ -1,5 +1,5 @@
-// Shared worker entry for both HTTP pool examples.
-// serve_threads / serve_processes call handle(req) in the pool.
+// Shared worker entry for every HTTP server model.
+// std.http.server calls handle(req) in the pool for model threads/processes.
 func handle(req) {
   return {
     "status": 200,

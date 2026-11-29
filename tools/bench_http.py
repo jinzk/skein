@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Compare std.http.serve_threads with std.http.serve_processes.
+"""Compare the unified HTTP server's threads and processes models.
 
-Starts a generated server, sends a fixed number of keep-alive HTTP/1.1
+Starts a generated std.http.server, sends a fixed number of keep-alive HTTP/1.1
 requests from a configurable number of client threads, and reports throughput
-plus latency percentiles. The server uses max_requests=requests so it stops on
-its own and join() returns an exact served count.
+plus latency percentiles. The server sets max_requests=requests in limits so
+it stops on its own and join() returns an exact served count.
 
 With --check-rate and/or --baseline it also acts as a regression gate.
 
@@ -47,23 +47,23 @@ def write_worker(path):
 def build_server(mode, workers, requests, strategy, worker_path):
     lines = [
         "import std;\n",
-        'let s = std.http.listen("127.0.0.1", 0);\n',
-    ]
-    options = [
-        f'"max_requests": {requests}',
-        '"max_per_connection": 0',
+        "let srv = std.http.server({\n",
+        f'  "model": "{mode}",\n',
     ]
     if strategy:
-        options.append(f'"strategy": "{strategy}"')
-    option_text = "{" + ", ".join(options) + "}"
-    call = "serve_threads" if mode == "threads" else "serve_processes"
-    lines.append(
-        f'let srv = std.http.{call}(s, {workers}, '
-        f'"{escape_skein_path(worker_path)}", {option_text});\n'
-    )
+        lines.append(f'  "strategy": "{strategy}",\n')
     lines.extend([
-        'std.io.println(s["port"]);\n',
+        '  "protocol": "auto",\n',
+        '  "listen": {"host": "127.0.0.1", "port": 0},\n',
+        f'  "entry": {{"script": "{escape_skein_path(worker_path)}", '
+        f'"func": "handle"}},\n',
+        f'  "workers": {workers},\n',
+        f'  "limits": {{"max_requests": {requests}, '
+        f'"max_per_connection": 0}}\n',
+        "});\n",
+        'std.io.println(str(srv.listener["port"]));\n',
         "std.io.flush(std.io.stdout);\n",
+        "srv.start();\n",
         'std.io.println("ready");\n',
         "std.io.flush(std.io.stdout);\n",
         'std.io.println("served=" + str(srv.join()));\n',

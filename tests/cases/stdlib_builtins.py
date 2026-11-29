@@ -2486,16 +2486,16 @@ def run_cases():
 
     check("fail caught with recover",
           'func f() { std.error.fail!("boom"); }\n'
-          "f() on error(e) { std.io.print(e); std.error.recover!(0); }\n",
+          "f() on error(e) { std.io.print(e); std.error.recover!(0); };\n",
           stdout_all=["boom", "= 0"])
     check("on error handler not called on success",
           "func f() { return 1; }\n"
-          'f() on error(e) { std.io.print("bad"); std.error.recover!(0); }\n',
+          'f() on error(e) { std.io.print("bad"); std.error.recover!(0); };\n',
           stdout="= 1")
     check("pass propagates to outer handler",
           'func inner() { std.error.fail!("x"); }\n'
           "func outer() { return inner() on error(e) { std.error.pass!(e); }; }\n"
-          'outer() on error(e) { std.io.print("caught " + str(e)); std.error.recover!(7); }\n',
+          'outer() on error(e) { std.io.print("caught " + str(e)); std.error.recover!(7); };\n',
           stdout_all=["caught x", "= 7"])
     check("fail stops loop body",
           "func f() {\n"
@@ -2505,7 +2505,7 @@ def run_cases():
           "  }\n"
           "  return 0;\n"
           "}\n"
-          'f() on error(e) { std.io.print("E " + str(e)); std.error.recover!(9); }\n',
+          'f() on error(e) { std.io.print("E " + str(e)); std.error.recover!(9); };\n',
           stdout_all=["1", "E loop", "= 9"])
     check("recover value is expression result",
           'func f() { std.error.fail!("x"); }\n'
@@ -2513,7 +2513,7 @@ def run_cases():
           stdout="= 5")
     check("handler accesses outer scope",
           'let n = 3;\nfunc f() { std.error.fail!("x"); }\n'
-          "f() on error(e) { std.error.recover!(n + 1); }\n",
+          "f() on error(e) { std.error.recover!(n + 1); };\n",
           stdout="= 4")
     check("recover outside handler",
           "std.error.recover!(1);\n", stderr="recover outside error handler")
@@ -2586,7 +2586,7 @@ def run_cases():
           '  func check(self) { if (self.x < 0) { std.error.fail!("negative"); } '
           "return self.x; }\n"
           "}\n"
-          'P { x: -1 }.check() on error(e) { std.io.print(e); std.error.recover!(0); }\n',
+          'P { x: -1 }.check() on error(e) { std.io.print(e); std.error.recover!(0); };\n',
           stdout_all=["negative", "= 0"])
     check("recover does not cross function boundary",
           'func bad() { std.error.recover!(1); }\n'

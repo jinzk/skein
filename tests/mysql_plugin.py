@@ -107,7 +107,7 @@ def test_abi():
         "on error(e) {\n"
         "  std.io.println(std.error.kind(e));\n"
         "  std.error.recover!(null);\n"
-        "}\n",
+        "};\n",
         stdout="runtime",
     )
     check(
@@ -118,7 +118,7 @@ def test_abi():
         "native.connect(1, 2, 3, 4) on error(e) {\n"
         "  std.io.println(std.error.kind(e));\n"
         "  std.error.recover!(null);\n"
-        "}\n",
+        "};\n",
         stdout="runtime",
     )
     check(
@@ -129,7 +129,7 @@ def test_abi():
         "native.query_task(1) on error(e) {\n"
         "  std.io.println(std.error.kind(e));\n"
         "  std.error.recover!(null);\n"
-        "}\n",
+        "};\n",
         stdout="runtime",
     )
     check(
@@ -220,7 +220,7 @@ def test_integration(config):
         "c.execute(\"SELECT * FROM skein_missing_table\") on error(e) {\n"
         "  std.io.println(std.error.kind(e));\n"
         "  std.error.recover!(null);\n"
-        "}\n"
+        "};\n"
         "std.io.println(c.last_error() != \"\");\n"
         "c.execute(\"DROP TABLE skein_plugin_test\");\n"
         "r.close();\n"

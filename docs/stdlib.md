@@ -1674,22 +1674,22 @@ let n = parse(input) on error(e) {
 - `launch f() on error(...)` 会产生 `launch` warning，因为 handler 不能捕获
   任务体内的 `fail`；请改写为 `wait` 形式。
 
-`@{ ... }` 是块表达式，值为最后一个语句的值：
+`do { ... }` 是块表达式，值为最后一个语句的值：
 
 ```text
-let v = @{
+let v = do {
   let a = parse(input);
   a * 2;
 };                                  // v
 ```
 
-块内语句必须写分号；声明、循环和空块的值是 `null`。`return` / `break` / `continue` 会直接穿出块。
+块内语句必须写分号；声明、循环和空块的值是 `null`。`return` / `break` / `continue` 会直接穿出块。作为脚本语句时，块表达式和 `on error` handler 都要写结尾 `;`。
 
 配合 `on error`：
 
 ```text
 import std;
-let n = @{
+let n = do {
   let a = parse(input);
   a * 2;
 } on error(e) {

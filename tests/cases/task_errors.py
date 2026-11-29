@@ -521,7 +521,7 @@ def run_cases():
     check(
         "block expression on error value",
         "import std;\n"
-        "let v = @{\n"
+        "let v = do {\n"
         "  let a = 3;\n"
         "  a + 4;\n"
         "} on error(e) { std.error.recover!(0); };\n"
@@ -531,7 +531,7 @@ def run_cases():
     check(
         "block expression on error catches fail",
         "import std;\n"
-        "let v = @{\n"
+        "let v = do {\n"
         "  std.error.fail!(\"boom\");\n"
         "  1;\n"
         "} on error(e) {\n"
@@ -544,7 +544,7 @@ def run_cases():
     check(
         "block expression on error catches runtime",
         "import std;\n"
-        "let v = @{\n"
+        "let v = do {\n"
         "  1 / 0;\n"
         "} on error(e) {\n"
         "  std.io.print(std.error.kind(e));\n"
@@ -556,7 +556,7 @@ def run_cases():
     check(
         "block expression on error result unwrap",
         "import std;\n"
-        "let v = @{\n"
+        "let v = do {\n"
         "  std.result.ok(11);\n"
         "} on error(e) { std.error.recover!(0); };\n"
         "v\n",
@@ -565,7 +565,7 @@ def run_cases():
     check(
         "block expression on error result error",
         "import std;\n"
-        "let v = @{\n"
+        "let v = do {\n"
         "  std.result.err(\"bad\");\n"
         "} on error(e) {\n"
         "  std.io.print(str(e));\n"
@@ -577,10 +577,10 @@ def run_cases():
     check(
         "block expression on error declaration value",
         "import std;\n"
-        "let a = @{\n"
+        "let a = do {\n"
         "  let x = 5;\n"
         "} on error(e) { std.error.recover!(1); };\n"
-        "let b = @{\n"
+        "let b = do {\n"
         "} on error(e) { std.error.recover!(2); };\n"
         "std.io.print(a);\n"
         "std.io.print(b);\n",
@@ -590,7 +590,7 @@ def run_cases():
         "block expression on error pass",
         "import std;\n"
         "func inner() {\n"
-        "  return @{\n"
+        "  return do {\n"
         "    std.error.fail!(\"deep\");\n"
         "  } on error(e) { std.error.pass!(e); };\n"
         "}\n"
@@ -605,7 +605,7 @@ def run_cases():
         "block expression on error return",
         "import std;\n"
         "func f() {\n"
-        "  let v = @{\n"
+        "  let v = do {\n"
         "    return 5;\n"
         "  } on error(e) { std.error.recover!(0); };\n"
         "  return v + 1;\n"
@@ -619,7 +619,7 @@ def run_cases():
         "let total = 0;\n"
         "let i = 0;\n"
         "while (i < 5) {\n"
-        "  let v = @{\n"
+        "  let v = do {\n"
         "    i = i + 1;\n"
         "    if (i == 2) { continue; }\n"
         "    if (i == 4) { break; }\n"
@@ -635,7 +635,7 @@ def run_cases():
         "block expression on error then while",
         "import std;\n"
         "func f(n) {\n"
-        "  let v = @{ n + 1; } on error(e) { std.error.recover!(0); };\n"
+        "  let v = do { n + 1; } on error(e) { std.error.recover!(0); };\n"
         "  let i = 0;\n"
         "  while (i < 3) { i = i + 1; }\n"
         "  return v + i;\n"
@@ -648,7 +648,7 @@ def run_cases():
         "import std;\n"
         "func make(base) {\n"
         "  return func(x) {\n"
-        "    return @{ base + x; } on error(e) { std.error.recover!(-1); };\n"
+        "    return do { base + x; } on error(e) { std.error.recover!(-1); };\n"
         "  };\n"
         "}\n"
         "make(10)(5)\n",
@@ -658,7 +658,7 @@ def run_cases():
         "block expression on error defer",
         "import std;\n"
         "func f(flag) {\n"
-        "  return @{\n"
+        "  return do {\n"
         "    defer std.io.print(\"deferred\");\n"
         "    if (flag) { std.error.fail!(\"flagged\"); }\n"
         "    1;\n"
@@ -671,7 +671,7 @@ def run_cases():
     check(
         "block expression statement",
         "import std;\n"
-        "@{\n"
+        "do {\n"
         "  std.io.print(\"x\");\n"
         "};\n",
         stdout="x",
@@ -679,7 +679,7 @@ def run_cases():
     check(
         "block expression keeps statement semicolons",
         "import std;\n"
-        "let v = @{\n"
+        "let v = do {\n"
         "  1\n"
         "} on error(e) { std.error.recover!(0); };\n"
         "v\n",

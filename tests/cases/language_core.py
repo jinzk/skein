@@ -137,11 +137,14 @@ def run_cases():
           "1 + 2\nans * 4\n_\n_ + 1\n",
           stdout_all=["= 3", "= 12", "= 12", "= 13"])
     check("bare block expression does not poison following statements",
-          "1;\n@{ 7; }\nprintln(\"after\");\n",
+          "1;\ndo { 7; }\nprintln(\"after\");\n",
           stdout_all=["= 1", "after"])
     check("expr is an ordinary identifier",
           "let expr = 7;\nstd.io.print(str(expr));\n",
           stdout="7")
+    check("expr block syntax is invalid",
+          "let expr = 7;\nexpr { 1; }\n",
+          stderr="syntax error")
     check("hex integer literal out of range", "0x8000000000000000\n",
           stderr="hexadecimal integer literal out of range")
     check("invalid binary digit", "0b102\n",
@@ -244,20 +247,20 @@ def run_cases():
           "}\n",
           stdout="q")
     check("block expression value",
-          "let v = @{ 1; 2; };\nv\n",
+          "let v = do { 1; 2; };\nv\n",
           stdout="= 2")
     check("block expression declaration and empty",
-          "let a = @{ let x = 5; };\n"
-          "let b = @{ };\n"
+          "let a = do { let x = 5; };\n"
+          "let b = do { };\n"
           "std.io.print(\"a=\" + str(a));\n"
           "std.io.print(\"b=\" + str(b));\n",
           stdout_all=["a=null", "b=null"])
     check("block expression in expression context",
-          "let v = 1 + @{ 3; };\nv\n",
+          "let v = 1 + do { 3; };\nv\n",
           stdout="= 4")
     check("block expression return",
           "func f() {\n"
-          "  let v = @{ return 5; };\n"
+          "  let v = do { return 5; };\n"
           "  return v + 1;\n"
           "}\n"
           "f()\n",
@@ -283,7 +286,7 @@ def run_cases():
           not_stderr="return inside a block expression")
     check("lambda expr body return warns",
           "func f() {\n"
-          "  let g = (x) -> @{\n"
+          "  let g = (x) -> do {\n"
           "    return x + 1;\n"
           "  };\n"
           "  return g(2);\n"
@@ -293,7 +296,7 @@ def run_cases():
           stderr="return inside a block expression exits the enclosing function")
     check("lambda return inside block expression does not warn",
           "func f() {\n"
-          "  let v = @{\n"
+          "  let v = do {\n"
           "    let g = (x) -> { return x + 1; };\n"
           "    g(1);\n"
           "  };\n"
@@ -305,7 +308,7 @@ def run_cases():
     check("block expression inside lambda body warns",
           "func f() {\n"
           "  let g = () -> {\n"
-          "    let v = @{ return 5; };\n"
+          "    let v = do { return 5; };\n"
           "    v;\n"
           "  };\n"
           "  return g();\n"
@@ -315,7 +318,7 @@ def run_cases():
           stderr="return inside a block expression exits the enclosing function")
     check("nested func return inside block expression does not warn",
           "func f() {\n"
-          "  let v = @{\n"
+          "  let v = do {\n"
           "    let g = func() { return 5; };\n"
           "    g();\n"
           "  };\n"
@@ -328,7 +331,7 @@ def run_cases():
           "let i = 0;\n"
           "let total = 0;\n"
           "while (i < 5) {\n"
-          "  let v = @{\n"
+          "  let v = do {\n"
           "    i = i + 1;\n"
           "    if (i == 2) { continue; }\n"
           "    if (i == 4) { break; }\n"
@@ -340,32 +343,32 @@ def run_cases():
           "std.io.print(i);\n",
           stdout_all=["40", "4"])
     check("block expression then while",
-          "let v = @{ 7; };\n"
+          "let v = do { 7; };\n"
           "let i = 0;\n"
           "while (i < 2) { i = i + 1; }\n"
           "std.io.print(v);\n"
           "std.io.print(i);\n",
           stdout_all=["7", "2"])
     check("block expression followed by while statement",
-          "@{ std.io.print(\"body\"); };\n"
+          "do { std.io.print(\"body\"); };\n"
           "while (false) { std.io.print(\"loop\"); }\n",
           stdout="body")
-    check("bare do block syntax was removed",
-          "do { 7; }\n",
-          stderr="expecting while")
+    check("bare do block is a value expression",
+          "do { 7; };\n",
+          stdout="= 7")
     fd, path = tempfile.mkstemp(suffix=".skein")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write('@{ std.io.print("body"); }\nwhile (false);\n')
+            f.write('do { std.io.print("body"); }\nprintln("after");\n')
         proc = run_file(path)
         assert proc.returncode != 0, proc.stdout + proc.stderr
-        assert "missing ';' after expression" in proc.stderr, proc.stderr
+        assert "syntax error" in proc.stderr, proc.stderr
     finally:
         os.unlink(path)
     check("block expression statement requires semicolon",
           "func test(): int {\n"
           "  let x = 0;\n"
-          "  @{ x = x + 1; };\n"
+          "  do { x = x + 1; };\n"
           "  x = x + 10;\n"
           "  return x;\n"
           "}\n"
@@ -373,18 +376,31 @@ def run_cases():
           stdout="11")
     check("block expression as last statement requires semicolon",
           "func test() {\n"
-          "  @{ std.io.print(\"body\"); };\n"
+          "  do { std.io.print(\"body\"); };\n"
           "}\n"
           "test();\n"
           "std.io.print(\"after\");\n",
           stdout_all=["body", "after"])
-    check("block expression with on error needs no semicolon",
+    check("block expression with on error requires semicolon",
           "func test() {\n"
-          "  @{ std.error.fail!(\"bad\"); } on error(e) { std.error.recover!(7); }\n"
+          "  do { std.error.fail!(\"bad\"); } on error(e) { std.error.recover!(7); };\n"
           "  std.io.print(\"after\");\n"
           "}\n"
           "test();\n",
           stdout_all=["after"])
+    fd, path = tempfile.mkstemp(suffix=".skein")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(
+                'func f() { do { std.error.fail!("bad"); } '
+                'on error(e) { std.error.recover!(7); } }\n'
+                'f()\nprintln("after");\n'
+            )
+        proc = run_file(path)
+        assert proc.returncode != 0, proc.stdout + proc.stderr
+        assert "syntax error" in proc.stderr, proc.stderr
+    finally:
+        os.unlink(path)
     check("do while allows while on the next line in scripts",
           'do {\n  std.io.print("x");\n}\nwhile (false);\n',
           stdout="x")

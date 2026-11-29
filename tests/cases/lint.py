@@ -87,7 +87,7 @@ def run_cases():
 
     block_return_source = (
         "func f() {\n"
-        "  let v = @{ return 5; };\n"
+        "  let v = do { return 5; };\n"
         "  return v;\n"
         "}\n"
         "f();\n"

@@ -488,7 +488,7 @@ def run_cases():
                 uri,
                 7,
                 "func f() {\n"
-                "  let v = @{ return 5; };\n"
+                "  let v = do { return 5; };\n"
                 "  return v;\n"
                 "}\n"
                 "f();\n",

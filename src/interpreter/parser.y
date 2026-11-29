@@ -35,6 +35,7 @@ extern int yylex();
 extern int yyparse();
 
 /* Defined by the lexer; see tokens.l. */
+extern void skein_lexer_finish_do_expression();
 extern void skein_lexer_abort_pending_do();
 
 /*
@@ -88,14 +89,16 @@ static std::vector<int> func_yield_counts;
 
 enum block_context_kind {
     BLOCK_FUNCTION,
-    BLOCK_VALUE_BLOCK,
-    BLOCK_DO_WHILE_BLOCK,
+    BLOCK_DO_BLOCK,
 };
 
 struct block_context {
     block_context_kind kind;
-    /* Returns seen directly in this block are deferred so `@{ ... }`
-     * expressions can warn while `do { ... } while (...)` loops stay quiet. */
+    /*
+     * Returns seen directly in this block.  Do blocks defer reporting because
+     * `do { ... }` is an expression while `do { ... } while (...)` is a loop;
+     * only the expression form is warned about.
+     */
     std::vector<std::pair<int, int>> returns;
 };
 
@@ -110,7 +113,7 @@ static void pop_block_context(block_context_kind kind) {
         block_contexts.pop_back();
 }
 
-static void report_value_block_return(int line, int column) {
+static void report_do_return(int line, int column) {
     diag_report_warning(
         line, column, "warning",
         "return inside a block expression exits the enclosing function; "
@@ -143,7 +146,7 @@ static void note_return_context() {
     if (block_contexts.empty())
         return;
     block_context &ctx = block_contexts.back();
-    if (ctx.kind == BLOCK_VALUE_BLOCK || ctx.kind == BLOCK_DO_WHILE_BLOCK)
+    if (ctx.kind == BLOCK_DO_BLOCK)
         ctx.returns.emplace_back(g_token_line, g_token_column);
     /*
      * BLOCK_FUNCTION is a function boundary: `return` exits that function,
@@ -152,40 +155,39 @@ static void note_return_context() {
      */
 }
 
-/* Hand deferred returns from a nested value block to its surrounding block. */
-static void forward_block_returns(std::vector<std::pair<int, int>> &returns) {
+/* Hand deferred returns from a do-while body to its surrounding context. */
+static void forward_do_returns(std::vector<std::pair<int, int>> &returns) {
     for (const auto &item : returns) {
         if (block_contexts.empty())
             continue;
         block_context &parent = block_contexts.back();
-        if (parent.kind == BLOCK_VALUE_BLOCK ||
-            parent.kind == BLOCK_DO_WHILE_BLOCK)
+        if (parent.kind == BLOCK_DO_BLOCK)
             parent.returns.push_back(item);
         /* BLOCK_FUNCTION: the return belongs to that function. */
     }
 }
 
-/* `@{ ... }` is a value expression: deferred returns exit the function. */
-static void finish_value_block() {
+/* `do { ... }` used as an expression: deferred returns exit the function. */
+static void finish_do_expression_block() {
     if (block_contexts.empty() ||
-        block_contexts.back().kind != BLOCK_VALUE_BLOCK)
+        block_contexts.back().kind != BLOCK_DO_BLOCK)
         return;
     std::vector<std::pair<int, int>> returns =
         std::move(block_contexts.back().returns);
     block_contexts.pop_back();
     for (const auto &item : returns)
-        report_value_block_return(item.first, item.second);
+        report_do_return(item.first, item.second);
 }
 
-/* `do { ... } while (...)` is a loop; its returns stay ordinary returns. */
+/* `do { ... } while (...)` is a loop; keep the previous behavior. */
 static void finish_do_while_block() {
     if (block_contexts.empty() ||
-        block_contexts.back().kind != BLOCK_DO_WHILE_BLOCK)
+        block_contexts.back().kind != BLOCK_DO_BLOCK)
         return;
     std::vector<std::pair<int, int>> returns =
         std::move(block_contexts.back().returns);
     block_contexts.pop_back();
-    forward_block_returns(returns);
+    forward_do_returns(returns);
 }
 
 /* Contextual keywords are ordinary NAME tokens checked by grammar position. */
@@ -1569,7 +1571,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %token <str> XSTRING "string"
 %token <i> CHAR "character"
 %token EOL "end of line"
-%token IF "if" ELSE "else" WHILE "while" DO "do" BLOCK_EXPR_LBRACE "@{" FOR "for" FUNC "func" LET "let" CONST "const"
+%token IF "if" ELSE "else" WHILE "while" DO "do" FOR "for" FUNC "func" LET "let" CONST "const"
 %token YIELD "yield" DEFER "defer"
 %token LAUNCH "launch"
 %token AWAIT "await"
@@ -1635,7 +1637,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %precedence ELSE
 %precedence MACRO_BANG
 
-%type <a> exp value stmt list scope non_empty_scope block_expr lambda_block explist arg macro_explist macro_arg top_expression top_statement line valuelist pairlist
+%type <a> exp value stmt list scope non_empty_scope do_block lambda_block explist arg macro_explist macro_arg top_expression top_statement line valuelist pairlist
 %type <a> slice_bound
 %type <str> on_error_name
 %type <a> forinit forcond forend for_pattern_names for_pattern_names_3
@@ -2599,19 +2601,18 @@ non_empty_scope: stmt                     { $$ = $1; }
      | '{' list '}'                       { $$ = newscope($2); }
      ;
 
-/* Push the value-block return context at `@{` so the closing brace can be
- * classified by the lexer like any other block. */
-block_expr_start: BLOCK_EXPR_LBRACE { push_block_context(BLOCK_VALUE_BLOCK); }
+/*
+ * Push the do-block return context at `do` rather than at its opening brace:
+ * `do { ... }` and `do { ... } while (...)` share that brace, so a mid-rule
+ * action there would make the parser decide the block kind too early.
+ */
+do_start: DO { push_block_context(BLOCK_DO_BLOCK); }
     ;
 
-/* `do ... while` has its own return context; a `return` there is ordinary. */
-do_start: DO { push_block_context(BLOCK_DO_WHILE_BLOCK); }
-    ;
-
-/* The protected block of `@{ ... } on error ...`. */
-block_expr: EMPTY_BLOCK_CLOSE              { $$ = newscope(NULL); }
-          | list '}'                       { $$ = newscope($1); }
-          ;
+/* The protected block of `do { ... } on error ...`. */
+do_block: '{' EMPTY_BLOCK_CLOSE           { $$ = newscope(NULL); }
+        | '{' list '}'                    { $$ = newscope($2); }
+        ;
 
 /* A `-> { ... }` lambda body.  The lexer emits BODY_LBRACE only for the
  * brace directly following `->`, so this cannot be confused with a dict
@@ -2715,9 +2716,14 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
       }
     | YIELD exp %prec '?'                  { note_yield(); $$ = newyield($2); }
     | YIELD %prec '?'                      { note_yield(); $$ = newyield(newnullast()); }
-    /* `@{ ... }` is a value expression. */
-    | block_expr_start block_expr {
-        finish_value_block();
+    /*
+     * A `do` block expression.  `do { ... } while (...)` stays a statement:
+     * the lexer keeps a following `while` on the same logical line, so this
+     * expression is only reduced when no do-while tail follows.
+     */
+    | do_start do_block {
+        finish_do_expression_block();
+        skein_lexer_finish_do_expression();
         $$ = $2;
       }
     | '-' exp %prec UMINUS                { $$ = newast('M', $2, NULL); }

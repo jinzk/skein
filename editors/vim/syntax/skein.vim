@@ -52,7 +52,6 @@ syntax match skeinEnumVariant '\.\zs\u\w*'
 " are contextual keywords, highlighted here for readability only; they remain
 " usable as identifiers outside their keyword slots.
 syntax keyword skeinKeyword let const func yield defer launch wait
-syntax match skeinKeyword '@\{'
 syntax keyword skeinKeyword in is as
 syntax keyword skeinConditional if else switch case default match
 syntax keyword skeinRepeat while do for

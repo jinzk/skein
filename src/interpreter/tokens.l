@@ -69,6 +69,7 @@ struct brace_frame {
     bool empty;
     bool is_declaration;
     bool macro_call_block;
+    bool do_block;
     bool on_error_block;
     bool statement_body;
 };
@@ -80,7 +81,7 @@ static bool pending_on_error_args = false;
 static bool on_error_args_open = false;
 static bool just_closed_on_error_args = false;
 
-enum class block_expr_kind { None, MacroCall, OnError };
+enum class block_expr_kind { None, MacroCall, DoBlock, OnError };
 static block_expr_kind pending_block_expr = block_expr_kind::None;
 
 /*
@@ -343,8 +344,18 @@ static int generic_param_depth = 0;
 static int macro_arg_depth = 0;
 static std::vector<int> do_stack;
 
-/* A syntax error abandons the statement, so a pending `do ... while` must not
- * keep swallowing newlines while the parser recovers. */
+/*
+ * A `do { ... }` block expression has been accepted by the parser.  Release
+ * the do-while bookkeeping so a later `while` at the same indent is not
+ * mistaken for its tail.
+ */
+void skein_lexer_finish_do_expression() {
+    if (!do_stack.empty() && do_stack.back() == indent_count)
+        do_stack.pop_back();
+}
+
+/* A syntax error abandons the statement, so a pending `do` must not keep
+ * swallowing newlines while the parser recovers. */
 void skein_lexer_abort_pending_do() {
     do_stack.clear();
 }
@@ -654,12 +665,15 @@ static void restore_lexer_state(const lexer_state_snapshot &s) {
     BEGIN(s.condition);
 }
 
-/* True when the token after a block expression can continue that expression,
- * so the parser-facing scanner can decide whether to inject a separator. */
-static bool block_follow_continues_expression(int tok) {
+/* True when the token after a block expression can continue that expression.
+ * A `}` that closes an enclosing dict/struct literal also continues it; one
+ * that closes a statement body does not. */
+static bool block_follow_continues_expression(int tok, block_expr_kind kind) {
     if (tok == 0 || tok == ';')
         return true;
     if (tok == SKEIN_TOK_IS || tok == SKEIN_TOK_AS || tok == SKEIN_TOK_ON)
+        return true;
+    if (kind == block_expr_kind::DoBlock && tok == SKEIN_TOK_WHILE)
         return true;
 
     switch (tok) {
@@ -720,8 +734,9 @@ static void yyunput(int c, char *buf_ptr);
 int skein_yylex_raw(void);
 
 /* Parser-facing scanner: inject the separator required by `scope: line ';'`
- * after a trailing-block macro call or an `on error` handler when the
- * following token cannot continue the expression. */
+ * after a trailing block.  Macro calls always allow the separator to be
+ * omitted; `do { ... }` and `on error(e) { ... }` only do so at the interactive
+ * top level, where an ordinary expression may omit its final `;`. */
 int yylex(void) {
     YYSTYPE close_val = yylval;
     YYLTYPE close_loc = yylloc;
@@ -729,6 +744,7 @@ int yylex(void) {
     if (pending_block_expr == block_expr_kind::None)
         return tok;
 
+    block_expr_kind kind = pending_block_expr;
     pending_block_expr = block_expr_kind::None;
     lexer_state_snapshot before = capture_lexer_state();
     token_lookahead = true;
@@ -737,7 +753,9 @@ int yylex(void) {
 
     /* Classify against the state right after the block expression closed. */
     restore_lexer_state(before);
-    bool need_semicolon = !block_follow_continues_expression(follow);
+    bool need_semicolon =
+        !block_follow_continues_expression(follow, kind) &&
+        (kind == block_expr_kind::MacroCall || g_interactive);
     if (follow != 0) {
         /* Push the lookahead token back character by character.  `yyless`
          * needs scanner locals, so use flex's generated unput() here. */
@@ -1386,7 +1404,8 @@ static bool brace_starts_block() {
     if (declaration_header || extern_header)
         return true;
     if (last_token == ')' || last_token == SKEIN_TOK_ELSE || last_token == SKEIN_TOK_DO ||
-        last_token == SKEIN_TOK_ARROW || last_token == SKEIN_TOK_MACRO_BANG)
+        last_token == SKEIN_TOK_ARROW ||
+        last_token == SKEIN_TOK_MACRO_BANG)
         return true;
     switch (last_token) {
         case 0:
@@ -1632,24 +1651,6 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 "=>" { YYRET(SKEIN_TOK_ARROW); }
 "->" { YYRET(SKEIN_TOK_RARROW); }
 
-  /* A compact block expression.  `@{` is a single token so it never overlaps
-   * with decorators (`@name`) or dict literals (`{}`). */
-"@{" {
-    if (!brace_stack.empty())
-        brace_stack.back().empty = false;
-    just_closed_macro_call_args = false;
-    just_closed_on_error_args = false;
-    for_header = FOR_HEADER_NONE;
-    declaration_header = false;
-    extern_header = false;
-    if (for_body_pending && indent_count < for_body_indent)
-        for_body_pending = false;
-    brace_stack.push_back(
-        brace_frame{false, true, false, false, false, false});
-    indent_count++;
-    YYRET(SKEIN_TOK_BLOCK_EXPR_LBRACE);
-}
-
 "::" { YYRET(SKEIN_TOK_COLONCOLON); }
 
 "&&" { YYRET(SKEIN_TOK_LOGAND); }
@@ -1663,7 +1664,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         brace_stack.back().empty = false;
     bool macro_call_block =
         last_token == SKEIN_TOK_MACRO_BANG || just_closed_macro_call_args;
-    bool do_body_block = last_token == SKEIN_TOK_DO;
+    bool do_block = last_token == SKEIN_TOK_DO;
     bool on_error_block = just_closed_on_error_args;
     just_closed_macro_call_args = false;
     just_closed_on_error_args = false;
@@ -1684,7 +1685,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         declaration_header = false;
         extern_header = false;
         brace_stack.push_back(
-            brace_frame{false, true, false, false, false, false});
+            brace_frame{false, true, false, false, false, false, false});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1713,7 +1714,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         (pending_body == pending_body_state::Header ||
          pending_body == pending_body_state::Else) &&
         !function_body && !declaration_body && !macro_call_block &&
-        !do_body_block && !on_error_block;
+        !do_block && !on_error_block;
     /* A complete header, declaration, `else` or `do` may take its body brace
      * on the next line in scripts; `fmt` rewrites to compact form.  Control
      * headers without parentheses stay compact. */
@@ -1730,7 +1731,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         if (for_body)
             for_body_pending = false;
         brace_stack.push_back(
-            brace_frame{false, true, false, false, false, true});
+            brace_frame{false, true, false, false, false, false, true});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1740,6 +1741,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         brace_frame{!body_brace, true,
                     declaration_body && !body_token && !function_body,
                     macro_call_block && !body_token && !function_body,
+                    do_block && !body_token && !function_body,
                     on_error_block && !body_token && !function_body,
                     statement_body});
     indent_count++;
@@ -1763,6 +1765,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
             tok = frame.is_dict ? SKEIN_TOK_EMPTY_DICT_CLOSE : SKEIN_TOK_EMPTY_BLOCK_CLOSE;
         if (frame.macro_call_block)
             pending_block_expr = block_expr_kind::MacroCall;
+        else if (frame.do_block)
+            pending_block_expr = block_expr_kind::DoBlock;
         else if (frame.on_error_block)
             pending_block_expr = block_expr_kind::OnError;
     }
@@ -2364,8 +2368,9 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
             /*
              * In a script a top-level `do` may still be waiting for its `while`
              * tail, so swallow the newline to preserve the same-line diagnostic.
-             * In interactive mode emit the newline so an unfinished `do ... while`
-             * reports an error instead of waiting forever.
+             * In interactive mode `do {}` is complete at EOL: emit the newline
+             * so the block expression is evaluated instead of waiting for a
+             * token that will never arrive.
              */
             /* Keep a newline after a complete header available to the body `{`
              * so C-style brace placement stays unambiguous. */

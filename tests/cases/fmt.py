@@ -138,7 +138,7 @@ def run_cases():
         os.unlink(else_if_path)
 
     block_while_source = (
-        "@{\n"
+        "do {\n"
         '  std.io.print("x");\n'
         "};\n"
         "while (false) {\n"
@@ -239,7 +239,7 @@ def run_cases():
         "let y=x+1;\n"
         "y*2;\n"
         "};\n"
-        "let g=()->@{\n"
+        "let g=()->do {\n"
         "let a=1;\n"
         "a+1;\n"
         "};\n"
@@ -251,7 +251,7 @@ def run_cases():
         "  let y = x + 1;\n"
         "  y * 2;\n"
         "};\n"
-        "let g = () -> @{\n"
+        "let g = () -> do {\n"
         "  let a = 1;\n"
         "  a + 1;\n"
         "};\n"

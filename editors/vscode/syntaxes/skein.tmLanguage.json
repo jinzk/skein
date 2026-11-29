@@ -176,10 +176,6 @@
     "keywords": {
       "patterns": [
         {
-          "name": "keyword.operator.block.skein",
-          "match": "@\\{"
-        },
-        {
           "name": "keyword.control.skein",
           "match": "\\b(?:if|else|while|do|for|switch|case|default|match|return|break|continue|goto|fail|on|error|recover|pass|yield|defer|launch|wait)\\b"
         },

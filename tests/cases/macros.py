@@ -924,10 +924,10 @@ def run_cases():
         stdout="5",
     )
     check(
-        "macro trailing block with on error needs no semicolon",
+        "macro trailing block with on error requires semicolon",
         'macro m(v: expr, body: block) { #body }\n'
         'func test() {\n'
-        '  m!(1) { println("body"); } on error(e) { std.error.recover!(0); }\n'
+        '  m!(1) { println("body"); } on error(e) { std.error.recover!(0); };\n'
         '  println("after");\n'
         '}\n'
         'test();\n',

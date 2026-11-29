@@ -63,8 +63,8 @@ const char *const OPERATORS[] = {
     "<<=", ">>=", "...", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=",
     "|=",  "^=",  "|>",  "->", "=>", "::", "&&", "||", "<<", ">>", "<>",
     "!=",  "==",  ">=",  "<=", "..", "+",  "-",  "*",  "/",  "%",  "=",
-    ",",   ":",   ";",   "&",  "|",  "^",  "~",  "!",  "@{", "@",  "?",
-    "$",   "#",   "{",   "}",  "[",   "]",  "(",  ")",  "<",  ">",  ".",
+    ",",   ":",   ";",   "&",  "|",  "^",  "~",  "!",  "@",  "?",  "$", "#",
+    "{",   "}",   "[",   "]",  "(",  ")",  "<",  ">",  ".",
 };
 
 bool consume_quoted(const std::string &source, std::size_t &pos, char quote,
@@ -265,7 +265,7 @@ bool is_trivia(TokenKind kind) {
 }
 
 bool is_open(const std::string &text) {
-    return text == "(" || text == "[" || text == "{" || text == "@{";
+    return text == "(" || text == "[" || text == "{";
 }
 
 bool is_close(const std::string &text) {
@@ -335,11 +335,11 @@ bool should_space(const Token &prev, const Token &cur, bool expect_operand,
         return ternary_pending;
     if (p == ":")
         return true;
-    if (c == "{" || c == "@{")
+    if (c == "{")
         return true;
     if (c == "}")
         return p == ";";
-    if (p == "{" || p == "@{")
+    if (p == "{")
         return c != "}";
     if (p == "," || p == ";")
         return true;
@@ -477,7 +477,7 @@ const Token *last_code(const Line &line) {
 
 bool line_opens_body(const Line &line) {
     const Token *first = first_code(line);
-    return first && (first->raw == "{" || first->raw == "@{");
+    return first && first->raw == "{";
 }
 
 bool line_is_close_brace(const Line &line) {
@@ -507,31 +507,8 @@ bool line_ends_header(const Line &line) {
     return last->kind == TokenKind::Word;
 }
 
-/* True when the brace being closed belongs to a `do { ... } while (...)` loop. */
-bool matching_open_is_do(const std::vector<Line> &out) {
-    int depth = 0;
-    for (auto line = out.rbegin(); line != out.rend(); ++line) {
-        for (auto token = line->tokens.rbegin(); token != line->tokens.rend();
-             ++token) {
-            if (is_trivia(token->kind))
-                continue;
-            if (token->raw == "}") {
-                ++depth;
-            } else if (token->raw == "{" || token->raw == "@{") {
-                if (depth > 0) {
-                    --depth;
-                    continue;
-                }
-                const Token *first = first_code(*line);
-                return first && first->raw == "do";
-            }
-        }
-    }
-    return false;
-}
-
-/* Keep braces compact: `{` belongs to the header line and `}` joins a following
- * `else` or do-while `while`. */
+/* Keep braces compact: `{` belongs to the header line and `}` joins a
+ * following `else` or `while`, so C-style brace-only lines become K&R style. */
 std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
     std::vector<Line> out;
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -550,9 +527,7 @@ std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
                 ++next;
             if (next < lines.size()) {
                 const Token *first = first_code(lines[next]);
-                bool do_while_tail =
-                    first && first->raw == "while" && matching_open_is_do(out);
-                if (first && (first->raw == "else" || do_while_tail)) {
+                if (first && (first->raw == "else" || first->raw == "while")) {
                     line.tokens.insert(line.tokens.end(),
                                        lines[next].tokens.begin(),
                                        lines[next].tokens.end());

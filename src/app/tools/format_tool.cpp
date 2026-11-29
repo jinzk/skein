@@ -1,6 +1,9 @@
 #include "format_tool.h"
 
+#include <cerrno>
 #include <cstdio>
+#include <cstdlib>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -23,12 +26,13 @@ struct format_options {
     std::string encoding;
     bool check = false;
     bool write = false;
+    std::size_t max_width = 100;
 };
 
 void print_usage(const std::string &program) {
     std::fprintf(stderr,
                  "usage: %s fmt [--check] [-w|--write] [--encoding name] "
-                 "[-I dir] <file...|->\n",
+                 "[--max-width n] [-I dir] <file...|->\n",
                  program.c_str());
 }
 
@@ -62,6 +66,31 @@ bool parse_options(const std::vector<std::string> &args,
                 print_usage(program);
                 return false;
             }
+        } else if (arg == "--max-width" ||
+                   arg.starts_with("--max-width=")) {
+            std::string value;
+            if (arg == "--max-width") {
+                if (i + 1 >= args.size()) {
+                    print_usage(program);
+                    return false;
+                }
+                value = args[++i];
+            } else {
+                value = arg.substr(12);
+            }
+            if (value.empty() || value[0] == '-') {
+                print_usage(program);
+                return false;
+            }
+            char *end = nullptr;
+            errno = 0;
+            unsigned long long parsed = std::strtoull(value.c_str(), &end, 10);
+            if (errno == ERANGE || *end != '\0' ||
+                parsed > std::numeric_limits<std::size_t>::max()) {
+                print_usage(program);
+                return false;
+            }
+            options.max_width = (std::size_t)parsed;
         } else if (arg == "-" || (!arg.empty() && arg[0] != '-')) {
             options.files.push_back(arg);
         } else {
@@ -159,8 +188,11 @@ int run_format_tool(const std::vector<std::string> &args,
             return 2;
         }
 
+        skein::formatter::FormatOptions format_settings;
+        format_settings.max_width = options.max_width;
         std::string formatted;
-        if (!skein::formatter::format_source(source, formatted, error)) {
+        if (!skein::formatter::format_source(source, formatted, error,
+                                             format_settings)) {
             std::fprintf(stderr, "skein fmt: %s: %s\n", path.c_str(),
                          error.c_str());
             return 1;

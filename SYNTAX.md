@@ -100,9 +100,10 @@ contextual keyword，不是全局保留字：`launch f()` 启动 task，`await f
 
 ```text
 // 单行注释
+/* 块注释，可以跨行 */
 ```
 
-注释到行尾结束。
+`//` 注释到行尾结束；`/* ... */` 注释可以跨行、不嵌套，内部换行不作为语句分隔。`skein fmt` 会把 `//` 固定在行尾，让 `/*` 另起一行，并让 `*/` 后若有内容也另起一行。
 
 ### 1.4 空白和换行
 
@@ -1597,6 +1598,8 @@ if ((Point { x: 1 }) is Point) { ... }
 
 Skein 提倡紧凑 K&R 风格：`{` 贴头部行，`}` 与后续 `else` / `while` 同行，末尾 `}` 单独一行；`skein fmt` 统一输出该风格。唯一强制要求是省略括号的控制头必须严格紧凑：`if cond` / `else if cond` / `while cond` / `for x in xs` 的 `{` 不允许换行。进入 `{}` 后可以自由换行，表达式和字面量内部的换行仍然会被忽略。
 
+`skein fmt --max-width N`（默认 `100`，`0` 表示关闭）控制自动折行。行宽超出时，只在 `()` 参数/实参、`[]` 列表/类型参数、`{}` 字典字面量以及 `do {}` 块的分隔符后折行：参数按逗号一项一行，`do {}` 内按分号一条语句一行，闭合符号和尾随 `;` 留在最后一项所在行。带 `//` 行尾注释的行不参与自动折行，注释位置保持不变。折行只插入换行和缩进，不增删 token。
+
 ### 5.4 while / do while
 
 ```text
@@ -2043,6 +2046,7 @@ let n = parse_positive("0") on error(e) {
 - `call() on error(e) { ... }` 捕获 `fail`、运行时错误和 `result.err`；
   `on` / `error` 只在紧贴表达式的 `on error(...)` 中作为 contextual keyword，
   变量名 `on` / `error`、字段 `.on` / `.error` 与类型名 `error` 不受影响；
+  两者之间只有空格、制表符或换行且没有注释时，`skein fmt` 会合并到同一行；
 - `result.ok(v) on error(...)` 直接得到 `v`，不执行 handler；
 - `e` 是 `error` 值，只在 handler 作用域内有效；
 - `str(e)` 或 `std.error.message(e)` 取得消息；

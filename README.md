@@ -71,7 +71,7 @@ build\skein.exe
 
 ```bash
 ./build/skein lint --typecheck=strict script.skein   # 静态检查，JSON 输出加 --format=json
-./build/skein fmt --check script.skein               # 检查格式；-w 原地格式化
+./build/skein fmt --check script.skein               # 检查格式；-w 原地；--max-width N 控制折行
 ./build/skein lsp --stdio                            # 编辑器通过 stdio 调用的语言服务器
 ```
 

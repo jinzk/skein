@@ -155,6 +155,68 @@ def run_cases():
     finally:
         os.unlink(block_while_path)
 
+    on_error_source = (
+        "f() on\n"
+        "error(e) {\n"
+        "  std.error.recover!(0);\n"
+        "};\n"
+        "\n"
+        "let v = f() on \t\n"
+        "\n"
+        "error(e) { std.error.recover!(1); };\n"
+        "\n"
+        "error on\n"
+        "error(e) {\n"
+        "  std.error.recover!(2);\n"
+        "};\n"
+        "\n"
+        "on on\n"
+        "error(e) {\n"
+        "  std.error.recover!(3);\n"
+        "};\n"
+    )
+    on_error_expected = (
+        "f() on error(e) {\n"
+        "  std.error.recover!(0);\n"
+        "};\n"
+        "\n"
+        "let v = f() on error(e) { std.error.recover!(1); };\n"
+        "\n"
+        "error on error(e) {\n"
+        "  std.error.recover!(2);\n"
+        "};\n"
+        "\n"
+        "on on error(e) {\n"
+        "  std.error.recover!(3);\n"
+        "};\n"
+    )
+    on_error_path = write_temp(on_error_source)
+    try:
+        formatted = run_fmt(on_error_path)
+        assert formatted.returncode == 0, decode(formatted.stderr)
+        assert decode(formatted.stdout) == on_error_expected, (
+            decode(formatted.stdout)
+        )
+        second = run_fmt("-", stdin=formatted.stdout)
+        assert second.returncode == 0, decode(second.stderr)
+        assert second.stdout == formatted.stdout, (
+            "fmt must be idempotent for on error\n"
+            f"first:\n{decode(formatted.stdout)}\n"
+            f"second:\n{decode(second.stdout)}"
+        )
+    finally:
+        os.unlink(on_error_path)
+
+    crlf_path = write_temp(on_error_source, newline="\r\n")
+    try:
+        formatted = run_fmt(crlf_path)
+        assert formatted.returncode == 0, decode(formatted.stderr)
+        assert decode(formatted.stdout) == on_error_expected, (
+            decode(formatted.stdout)
+        )
+    finally:
+        os.unlink(crlf_path)
+
     decl_source = (
         "func f()\n"
         "{\n"
@@ -205,6 +267,84 @@ def run_cases():
         assert decode(result.stdout) == comment_expected, decode(result.stdout)
     finally:
         os.unlink(comment_path)
+
+    comment_layout_source = (
+        "if (true) // note\n"
+        "{\n"
+        "  std.io.println(\"x\");\n"
+        "}\n"
+        "if (true) {\n"
+        "  std.io.println(\"a\");\n"
+        "} // tail\n"
+        "else {\n"
+        "  std.io.println(\"b\");\n"
+        "}\n"
+    )
+    comment_layout_expected = (
+        "if (true)  // note\n"
+        "{\n"
+        "  std.io.println(\"x\");\n"
+        "}\n"
+        "if (true) {\n"
+        "  std.io.println(\"a\");\n"
+        "}  // tail\n"
+        "else {\n"
+        "  std.io.println(\"b\");\n"
+        "}\n"
+    )
+    comment_layout_path = write_temp(comment_layout_source)
+    try:
+        result = run_fmt(comment_layout_path)
+        assert result.returncode == 0, decode(result.stderr)
+        assert decode(result.stdout) == comment_layout_expected, (
+            decode(result.stdout)
+        )
+        second = run_fmt("-", stdin=result.stdout)
+        assert second.returncode == 0, decode(second.stderr)
+        assert second.stdout == result.stdout, decode(second.stdout)
+    finally:
+        os.unlink(comment_layout_path)
+
+    block_comment_source = (
+        "let a=1;/* intro\n"
+        "second */let b=2;\n"
+        "func f(){\n"
+        "/* note */\n"
+        "return 1;\n"
+        "}\n"
+    )
+    block_comment_expected = (
+        "let a = 1;\n"
+        "/* intro\n"
+        "second */\n"
+        "let b = 2;\n"
+        "func f() {\n"
+        "  /* note */\n"
+        "  return 1;\n"
+        "}\n"
+    )
+    block_comment_path = write_temp(block_comment_source)
+    try:
+        result = run_fmt(block_comment_path)
+        assert result.returncode == 0, decode(result.stderr)
+        assert decode(result.stdout) == block_comment_expected, (
+            decode(result.stdout)
+        )
+        second = run_fmt("-", stdin=result.stdout)
+        assert second.returncode == 0, decode(second.stderr)
+        assert second.stdout == result.stdout, decode(second.stdout)
+    finally:
+        os.unlink(block_comment_path)
+
+    invalid_block_path = write_temp("let x = 1; /* unterminated\n")
+    try:
+        invalid_block = run_fmt(invalid_block_path)
+        assert invalid_block.returncode == 1, decode(invalid_block.stderr)
+        assert b"unterminated block comment" in invalid_block.stderr, (
+            decode(invalid_block.stderr)
+        )
+    finally:
+        os.unlink(invalid_block_path)
 
     invalid_path = write_temp("let = ;\n")
     try:
@@ -506,3 +646,82 @@ def run_cases():
             )
         finally:
             os.unlink(path)
+
+    wrap_source = (
+        "func long(a:int,b:int,c:int):int{return a;}\n"
+        "call(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);\n"
+        "m!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);\n"
+        "let xs=[1111111111111111111111111111,"
+        "2222222222222222222222222222];\n"
+        "take([1,2,3],{\"a\":1,\"b\":2},(1,2,3));\n"
+        "use(do { let first=111111111111111111111111111111;"
+        " let second=222222222222222222222222222222; });\n"
+        "call(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb); // keep\n"
+    )
+    wrap_expected = (
+        "func long(\n"
+        "  a: int,\n"
+        "  b: int,\n"
+        "  c: int): int { return a; }\n"
+        "call(\n"
+        "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n"
+        "  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);\n"
+        "m!(\n"
+        "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n"
+        "  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);\n"
+        "let xs = [\n"
+        "  1111111111111111111111111111,\n"
+        "  2222222222222222222222222222];\n"
+        "take(\n"
+        "  [1, 2, 3],\n"
+        "  { \"a\": 1, \"b\": 2},\n"
+        "  (1, 2, 3));\n"
+        "use(do {\n"
+        "    let first = 111111111111111111111111111111;\n"
+        "    let second = 222222222222222222222222222222;\n"
+        "});\n"
+        "call(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"
+        " bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);  // keep\n"
+    )
+    unwrapped_expected = (
+        "func long(a: int, b: int, c: int): int { return a; }\n"
+        "call(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"
+        " bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);\n"
+        "m!(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"
+        " bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);\n"
+        "let xs = [1111111111111111111111111111,"
+        " 2222222222222222222222222222];\n"
+        "take([1, 2, 3], { \"a\": 1, \"b\": 2}, (1, 2, 3));\n"
+        "use(do { let first = 111111111111111111111111111111;"
+        " let second = 222222222222222222222222222222; });\n"
+        "call(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,"
+        " bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb);  // keep\n"
+    )
+    wrap_path = write_temp(wrap_source)
+    try:
+        result = run_fmt("--max-width=40", wrap_path)
+        assert result.returncode == 0, decode(result.stderr)
+        assert decode(result.stdout) == wrap_expected, decode(result.stdout)
+
+        second = run_fmt("--max-width", "40", "-", stdin=result.stdout)
+        assert second.returncode == 0, decode(second.stderr)
+        assert second.stdout == result.stdout, (
+            "fmt --max-width must be idempotent\n"
+            f"first:\n{decode(result.stdout)}\n"
+            f"second:\n{decode(second.stdout)}"
+        )
+
+        disabled = run_fmt("--max-width=0", wrap_path)
+        assert disabled.returncode == 0, decode(disabled.stderr)
+        assert decode(disabled.stdout) == unwrapped_expected, decode(
+            disabled.stdout
+        )
+
+        invalid = run_fmt("--max-width=abc", wrap_path)
+        assert invalid.returncode == 2, decode(invalid.stderr)
+        assert invalid.stdout == b"", decode(invalid.stdout)
+    finally:
+        os.unlink(wrap_path)

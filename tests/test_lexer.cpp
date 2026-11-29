@@ -252,6 +252,21 @@ void check_removed_bare_keyword_forms() {
             "canonical macro-callee bang count mismatch");
 }
 
+void check_block_comments() {
+    std::vector<token> tokens = lex_source(
+        "let x = 1;\n"
+        "/* first\n"
+        " * second */ let y = 2;\n");
+    require(count_kind(tokens, SKEIN_TOK_EOL) == 2,
+            "block comment must not emit inner newlines as EOL tokens");
+    require(has_text(tokens, SKEIN_TOK_NAME, "x"),
+            "token before block comment missing");
+    require(has_text(tokens, SKEIN_TOK_NAME, "y"),
+            "token after block comment missing");
+    require(!has_text(tokens, SKEIN_TOK_NAME, "second"),
+            "block comment content leaked into the token stream");
+}
+
 void check_contextual_handler_keywords() {
     std::vector<token> tokens = lex_source(
         "f() on error(e) { recover 1; }\n"
@@ -402,6 +417,7 @@ int main() {
     check_switch_arm_label();
     check_contextual_task_keywords();
     check_removed_bare_keyword_forms();
+    check_block_comments();
     check_contextual_handler_keywords();
     check_contextual_as_keyword();
     check_contextual_ref_keyword();

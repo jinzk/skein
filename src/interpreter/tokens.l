@@ -1,6 +1,7 @@
 %option noyywrap nodefault yylineno noinput nounistd
 %x STRING
 %x CHARLIT
+%x BLOCK_COMMENT
 %s LABEL_RESCAN
 
 %{
@@ -2428,6 +2429,22 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 }
 
 "." { YYRET('.'); }
+
+"/*" { BEGIN(BLOCK_COMMENT); }
+
+<BLOCK_COMMENT>{
+    "*/" { BEGIN(INITIAL); }
+    [^*\r\n]+ {}
+    \r?\n {}
+    \r {}
+    "*" {}
+    <<EOF>> {
+        diag_report_lexical(g_token_line, g_token_column,
+                            "unterminated block comment");
+        BEGIN(INITIAL);
+        yyterminate();
+    }
+}
 
 "//".*
 [ \t\r] {}

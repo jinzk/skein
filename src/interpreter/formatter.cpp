@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "unicode_ident.h"
+
 namespace skein {
 namespace formatter {
 
@@ -14,6 +16,7 @@ namespace {
 enum class TokenKind {
     Shebang,
     Comment,
+    BlockComment,
     Newline,
     Whitespace,
     Word,
@@ -32,6 +35,7 @@ struct Token {
 
 struct Line {
     bool shebang = false;
+    bool block_comment = false;
     std::vector<Token> tokens;
 };
 
@@ -210,6 +214,37 @@ bool tokenize(const std::string &source, std::vector<Token> &tokens,
             space_before = true;
             continue;
         }
+        if (c == '/' && pos + 1 < source.size() && source[pos + 1] == '*') {
+            std::size_t comment_start = start;
+            pos += 2;
+            bool closed = false;
+            while (pos + 1 < source.size()) {
+                if (source[pos] == '*' && source[pos + 1] == '/') {
+                    pos += 2;
+                    closed = true;
+                    break;
+                }
+                ++pos;
+            }
+            if (!closed) {
+                error = "unterminated block comment";
+                return false;
+            }
+            std::string raw;
+            for (std::size_t i = comment_start; i < pos; ++i) {
+                if (source[i] == '\r') {
+                    if (i + 1 < pos && source[i + 1] == '\n')
+                        ++i;
+                    raw.push_back('\n');
+                } else {
+                    raw.push_back(source[i]);
+                }
+            }
+            tokens.push_back(
+                Token{TokenKind::BlockComment, raw, space_before});
+            space_before = true;
+            continue;
+        }
         if (c == '"' || c == '\'') {
             if (!consume_quoted(source, pos, (char)c, error))
                 return false;
@@ -262,7 +297,8 @@ bool tokenize(const std::string &source, std::vector<Token> &tokens,
 
 bool is_trivia(TokenKind kind) {
     return kind == TokenKind::Whitespace || kind == TokenKind::Newline ||
-           kind == TokenKind::Comment || kind == TokenKind::Shebang;
+           kind == TokenKind::Comment || kind == TokenKind::BlockComment ||
+           kind == TokenKind::Shebang;
 }
 
 bool is_open(const std::string &text) {
@@ -303,7 +339,8 @@ bool is_prefix_candidate(const std::string &text) {
 
 bool is_join_word(const std::string &text) {
     return text == "else" || text == "while" || text == "in" ||
-           text == "is" || text == "as" || text == "from";
+           text == "is" || text == "as" || text == "from" ||
+           text == "on";
 }
 
 bool is_control_keyword(const std::string &text) {
@@ -428,8 +465,16 @@ std::string render_tokens(const std::vector<Token> &code) {
 std::vector<Line> split_lines(const std::vector<Token> &tokens) {
     std::vector<Line> lines;
     Line current;
+    bool block_comment_just_ended = false;
     for (std::size_t i = 0; i < tokens.size(); ++i) {
         const Token &token = tokens[i];
+        if (block_comment_just_ended) {
+            block_comment_just_ended = false;
+            /* The newline that terminates the comment line is the line break,
+             * not an extra empty line after the block comment. */
+            if (token.kind == TokenKind::Newline)
+                continue;
+        }
         switch (token.kind) {
             case TokenKind::Whitespace:
                 break;
@@ -444,6 +489,17 @@ std::vector<Line> split_lines(const std::vector<Token> &tokens) {
                 lines.push_back(shebang_line);
                 break;
             }
+            case TokenKind::BlockComment: {
+                if (!current.tokens.empty())
+                    lines.push_back(current);
+                current = Line{};
+                Line comment_line;
+                comment_line.block_comment = true;
+                comment_line.tokens.push_back(token);
+                lines.push_back(comment_line);
+                block_comment_just_ended = true;
+                break;
+            }
             default:
                 current.tokens.push_back(token);
                 break;
@@ -456,9 +512,7 @@ std::vector<Line> split_lines(const std::vector<Token> &tokens) {
 
 const Token *first_code(const Line &line) {
     for (const Token &token : line.tokens) {
-        if (token.kind == TokenKind::Comment ||
-            token.kind == TokenKind::Whitespace ||
-            token.kind == TokenKind::Newline)
+        if (is_trivia(token.kind))
             continue;
         return &token;
     }
@@ -468,9 +522,7 @@ const Token *first_code(const Line &line) {
 const Token *last_code(const Line &line) {
     for (std::size_t i = line.tokens.size(); i > 0; --i) {
         const Token &token = line.tokens[i - 1];
-        if (token.kind == TokenKind::Comment ||
-            token.kind == TokenKind::Whitespace ||
-            token.kind == TokenKind::Newline)
+        if (is_trivia(token.kind))
             continue;
         return &token;
     }
@@ -487,9 +539,7 @@ bool line_is_close_brace(const Line &line) {
     if (!first || first->raw != "}")
         return false;
     for (const Token &token : line.tokens) {
-        if (token.kind == TokenKind::Comment ||
-            token.kind == TokenKind::Whitespace ||
-            token.kind == TokenKind::Newline)
+        if (is_trivia(token.kind))
             continue;
         if (token.raw != "}")
             return false;
@@ -509,6 +559,96 @@ bool line_ends_header(const Line &line) {
     return last->kind == TokenKind::Word;
 }
 
+std::vector<const Token *> code_tokens(const Line &line) {
+    std::vector<const Token *> code;
+    for (const Token &token : line.tokens) {
+        if (is_trivia(token.kind))
+            continue;
+        code.push_back(&token);
+    }
+    return code;
+}
+
+bool line_has_comment(const Line &line) {
+    for (const Token &token : line.tokens) {
+        if (token.kind == TokenKind::Comment ||
+            token.kind == TokenKind::BlockComment)
+            return true;
+    }
+    return false;
+}
+
+bool is_expression_end_word(const std::string &text) {
+    static const char *const excluded[] = {
+        "let",    "const",  "return", "yield",  "break",  "continue",
+        "if",     "else",   "while",  "for",    "do",     "func",
+        "macro",  "struct", "enum",   "proto",  "import", "export",
+        "from",   "in",     "is",     "as",     "match",  "case",
+        "switch", "throw",  "defer",  "launch", "await",
+    };
+    for (const char *word : excluded) {
+        if (text == word)
+            return false;
+    }
+    return true;
+}
+
+bool token_ends_expression(const Token &token) {
+    if (is_close(token.raw))
+        return true;
+    switch (token.kind) {
+        case TokenKind::Word:
+            return is_expression_end_word(token.raw);
+        case TokenKind::Number:
+        case TokenKind::String:
+        case TokenKind::Char:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool line_ends_with_on(const Line &line) {
+    std::vector<const Token *> code = code_tokens(line);
+    if (code.size() < 2)
+        return false;
+    const Token &last = *code.back();
+    return last.kind == TokenKind::Word && last.raw == "on" &&
+           token_ends_expression(*code[code.size() - 2]);
+}
+
+bool line_starts_with_error(const Line &line) {
+    std::vector<const Token *> code = code_tokens(line);
+    return code.size() >= 2 && code[0]->kind == TokenKind::Word &&
+           code[0]->raw == "error" && code[1]->kind == TokenKind::Symbol &&
+           code[1]->raw == "(";
+}
+
+/* The language lexer only recognizes `on error` when both words are on the
+ * same physical line.  Merge a line break made only of whitespace so the
+ * formatter can repair that spelling.  Comments stop the merge: their line
+ * position is meaningful to the user and is preserved verbatim. */
+std::vector<Line> compact_on_error_lines(const std::vector<Line> &lines) {
+    std::vector<Line> out;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        Line line = lines[i];
+        if (line_ends_with_on(line) && !line_has_comment(line)) {
+            std::size_t next = i + 1;
+            while (next < lines.size() && lines[next].tokens.empty())
+                ++next;
+            if (next < lines.size() && !line_has_comment(lines[next]) &&
+                line_starts_with_error(lines[next])) {
+                line.tokens.insert(line.tokens.end(),
+                                   lines[next].tokens.begin(),
+                                   lines[next].tokens.end());
+                i = next;
+            }
+        }
+        out.push_back(line);
+    }
+    return out;
+}
+
 /* Keep braces compact: `{` belongs to the header line and `}` joins a
  * following `else` or `while`, so C-style brace-only lines become K&R style. */
 std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
@@ -517,17 +657,19 @@ std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
         Line line = lines[i];
         if (!line.shebang && line_opens_body(line) && !out.empty()) {
             Line &prev = out.back();
-            if (!prev.shebang && line_ends_header(prev)) {
+            if (!prev.shebang && !line_has_comment(prev) &&
+                line_ends_header(prev)) {
                 prev.tokens.insert(prev.tokens.end(), line.tokens.begin(),
                                    line.tokens.end());
                 continue;
             }
         }
-        if (!line.shebang && line_is_close_brace(line)) {
+        if (!line.shebang && line_is_close_brace(line) &&
+            !line_has_comment(line)) {
             std::size_t next = i + 1;
             while (next < lines.size() && lines[next].tokens.empty())
                 ++next;
-            if (next < lines.size()) {
+            if (next < lines.size() && !line_has_comment(lines[next])) {
                 const Token *first = first_code(lines[next]);
                 if (first && (first->raw == "else" || first->raw == "while")) {
                     line.tokens.insert(line.tokens.end(),
@@ -542,6 +684,248 @@ std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
     return out;
 }
 
+std::size_t display_width(const std::string &text) {
+    return unicode_ident::display_width(text.data(), text.size());
+}
+
+enum class WrapSeparator {
+    None,
+    Comma,
+    Semicolon,
+};
+
+/* A `{` is wrappable when it is a dict/collection literal expression or a
+ * `do { ... }` block.  Headers and ordinary statement bodies keep their
+ * existing one-line shape. */
+WrapSeparator brace_wrap_separator(const std::vector<Token> &code,
+                                   std::size_t open) {
+    if (open == 0)
+        return WrapSeparator::None;
+    const Token &prev = code[open - 1];
+    if (prev.raw == "do")
+        return WrapSeparator::Semicolon;
+    if (prev.raw == "->" || is_control_keyword(prev.raw) ||
+        is_close(prev.raw) || prev.raw == ";" || prev.raw == "{" ||
+        prev.raw == "}")
+        return WrapSeparator::None;
+    if (prev.kind == TokenKind::Word && prev.raw != "return" &&
+        prev.raw != "yield")
+        return WrapSeparator::None;
+    return WrapSeparator::Comma;
+}
+
+WrapSeparator open_wrap_separator(const std::vector<Token> &code,
+                                  std::size_t open) {
+    const std::string &raw = code[open].raw;
+    if (raw == "(" || raw == "[")
+        return WrapSeparator::Comma;
+    if (raw == "{")
+        return brace_wrap_separator(code, open);
+    return WrapSeparator::None;
+}
+
+std::size_t find_matching_close(const std::vector<Token> &code,
+                                std::size_t open) {
+    int depth = 0;
+    for (std::size_t i = open; i < code.size(); ++i) {
+        if (is_open(code[i].raw)) {
+            ++depth;
+        } else if (is_close(code[i].raw)) {
+            --depth;
+            if (depth == 0)
+                return i;
+        }
+    }
+    return code.size();
+}
+
+std::vector<std::size_t> collect_break_points(const std::vector<Token> &code,
+                                              std::size_t open,
+                                              std::size_t close,
+                                              WrapSeparator separator) {
+    std::vector<std::size_t> breaks;
+    if (open >= close || close == code.size())
+        return breaks;
+    breaks.push_back(open);
+    int depth = 0;
+    for (std::size_t i = open + 1; i < close; ++i) {
+        if (is_open(code[i].raw)) {
+            ++depth;
+            continue;
+        }
+        if (is_close(code[i].raw)) {
+            --depth;
+            continue;
+        }
+        if (depth != 0 || code[i].kind != TokenKind::Symbol)
+            continue;
+        bool is_break =
+            separator == WrapSeparator::Comma ? code[i].raw == ","
+                                              : code[i].raw == ";";
+        /* A trailing comma must not create an empty segment before `)`, but a
+         * trailing `;` should leave `}` on its own line in a `do` block. */
+        bool trailing_separator = i + 1 == close;
+        if (is_break &&
+            (!trailing_separator ||
+             separator == WrapSeparator::Semicolon))
+            breaks.push_back(i);
+    }
+    if (close < code.size())
+        breaks.push_back(close);
+    return breaks;
+}
+
+struct WrapCandidate {
+    std::size_t open = 0;
+    std::size_t close = 0;
+    WrapSeparator separator = WrapSeparator::None;
+    std::vector<std::size_t> breaks;
+};
+
+WrapCandidate find_wrap_candidate(const std::vector<Token> &code) {
+    for (std::size_t i = 0; i < code.size(); ++i) {
+        WrapSeparator separator = open_wrap_separator(code, i);
+        if (separator == WrapSeparator::None)
+            continue;
+        std::size_t close = find_matching_close(code, i);
+        if (close == code.size())
+            continue;
+        std::vector<std::size_t> breaks =
+            collect_break_points(code, i, close, separator);
+        /* `open` + at least one real separator + `close`.  Empty groups and
+         * single-item groups must not be split just to meet the width. */
+        if (breaks.size() >= 3)
+            return WrapCandidate{i, close, separator, breaks};
+    }
+    return WrapCandidate{};
+}
+
+bool split_line_for_wrap(const Line &line, std::vector<Line> &segments) {
+    std::vector<Token> code;
+    std::vector<Token> comments;
+    for (const Token &token : line.tokens) {
+        if (token.kind == TokenKind::Comment)
+            comments.push_back(token);
+        else
+            code.push_back(token);
+    }
+
+    WrapCandidate candidate = find_wrap_candidate(code);
+    if (candidate.breaks.empty())
+        return false;
+
+    segments.clear();
+    std::size_t start = 0;
+    for (std::size_t end : candidate.breaks) {
+        Line segment;
+        /* Everything after the matching closer belongs to the same physical
+         * line (e.g. the `;` in `call(a, b);`).  Never strand it on a line of
+         * its own: that would break statement parsing. */
+        std::size_t last = end == candidate.close ? code.size() - 1 : end;
+        for (std::size_t i = start; i <= last && i < code.size(); ++i)
+            segment.tokens.push_back(code[i]);
+        if (!segment.tokens.empty())
+            segments.push_back(segment);
+        if (end == candidate.close) {
+            start = code.size();
+            break;
+        }
+        start = end + 1;
+    }
+    if (start < code.size()) {
+        Line segment;
+        for (std::size_t i = start; i < code.size(); ++i)
+            segment.tokens.push_back(code[i]);
+        if (!segment.tokens.empty())
+            segments.push_back(segment);
+    }
+    if (segments.size() < 2)
+        return false;
+    for (const Token &token : comments)
+        segments.back().tokens.push_back(token);
+    return true;
+}
+
+/* Wrap only at separators inside delimiters, where line breaks are trivia.
+ * Each segment is processed again so nested literals can wrap independently. */
+std::vector<Line> wrap_long_lines(const std::vector<Line> &lines,
+                                  std::size_t max_width) {
+    if (max_width == 0)
+        return lines;
+
+    std::vector<Line> pending(lines.rbegin(), lines.rend());
+    std::vector<Line> out;
+    int depth = 0;
+    while (!pending.empty()) {
+        Line line = pending.back();
+        pending.pop_back();
+        if (line.shebang || line.block_comment || line.tokens.empty()) {
+            out.push_back(line);
+            continue;
+        }
+
+        std::vector<Token> code;
+        std::string comment;
+        bool has_comment = false;
+        for (const Token &token : line.tokens) {
+            if (token.kind == TokenKind::Comment) {
+                comment = token.raw;
+                has_comment = true;
+            } else {
+                code.push_back(token);
+            }
+        }
+
+        int leading_closers = 0;
+        for (const Token &token : code) {
+            if (!is_close(token.raw))
+                break;
+            ++leading_closers;
+        }
+        int line_indent = std::max(0, depth - leading_closers);
+        std::size_t width = (std::size_t)line_indent * 2 +
+                            display_width(render_tokens(code));
+        if (!comment.empty())
+            width += 2 + display_width(comment);
+
+        /* A `//` comment is pinned to the end of its physical line.  Moving
+         * it to a wrapped segment would change its line relationship. */
+        if (width > max_width && !has_comment) {
+            std::vector<Line> segments;
+            if (split_line_for_wrap(line, segments)) {
+                for (std::vector<Line>::reverse_iterator it = segments.rbegin();
+                     it != segments.rend(); ++it)
+                    pending.push_back(*it);
+                continue;
+            }
+        }
+
+        out.push_back(line);
+        int net = 0;
+        for (const Token &token : code) {
+            if (is_open(token.raw))
+                ++net;
+            else if (is_close(token.raw))
+                --net;
+        }
+        depth = std::max(0, depth + net);
+    }
+    return out;
+}
+
+std::string with_newlines(const std::string &text, const char *newline) {
+    if (std::strcmp(newline, "\n") == 0)
+        return text;
+    std::string out;
+    for (char c : text) {
+        if (c == '\n')
+            out += newline;
+        else
+            out.push_back(c);
+    }
+    return out;
+}
+
 bool semantic_equal(const std::vector<Token> &a, const std::vector<Token> &b,
                     std::string &error) {
     std::vector<Token> filtered_a;
@@ -552,7 +936,8 @@ bool semantic_equal(const std::vector<Token> &a, const std::vector<Token> &b,
     std::vector<std::string> shebangs_b;
 
     for (const Token &token : a) {
-        if (token.kind == TokenKind::Comment)
+        if (token.kind == TokenKind::Comment ||
+            token.kind == TokenKind::BlockComment)
             comments_a.push_back(token.raw);
         else if (token.kind == TokenKind::Shebang)
             shebangs_a.push_back(token.raw);
@@ -560,7 +945,8 @@ bool semantic_equal(const std::vector<Token> &a, const std::vector<Token> &b,
             filtered_a.push_back(token);
     }
     for (const Token &token : b) {
-        if (token.kind == TokenKind::Comment)
+        if (token.kind == TokenKind::Comment ||
+            token.kind == TokenKind::BlockComment)
             comments_b.push_back(token.raw);
         else if (token.kind == TokenKind::Shebang)
             shebangs_b.push_back(token.raw);
@@ -590,7 +976,7 @@ bool semantic_equal(const std::vector<Token> &a, const std::vector<Token> &b,
 } // namespace
 
 bool format_source(const std::string &source, std::string &formatted,
-                   std::string &error) {
+                   std::string &error, const FormatOptions &options) {
     std::vector<Token> tokens;
     if (!tokenize(source, tokens, error))
         return false;
@@ -609,7 +995,8 @@ bool format_source(const std::string &source, std::string &formatted,
                               ? "\r\n"
                               : "\n";
 
-    std::vector<Line> lines = compact_brace_lines(split_lines(tokens));
+    std::vector<Line> lines =
+        compact_brace_lines(compact_on_error_lines(split_lines(tokens)));
     std::vector<Line> normalized;
     for (Line &line : lines) {
         bool empty = line.tokens.empty();
@@ -617,12 +1004,19 @@ bool format_source(const std::string &source, std::string &formatted,
             continue;
         normalized.push_back(line);
     }
+    normalized = wrap_long_lines(normalized, options.max_width);
 
     std::string output;
     int depth = 0;
     for (const Line &line : normalized) {
         if (line.shebang) {
             output += line.tokens.front().raw;
+            output += newline;
+            continue;
+        }
+        if (line.block_comment) {
+            output.append((std::size_t)depth * 2, ' ');
+            output += with_newlines(line.tokens.front().raw, newline);
             output += newline;
             continue;
         }

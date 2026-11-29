@@ -507,8 +507,33 @@ bool line_ends_header(const Line &line) {
     return last->kind == TokenKind::Word;
 }
 
-/* Keep braces compact: `{` belongs to the header line and `}` joins a
- * following `else` or `while`, so C-style brace-only lines become K&R style. */
+/* True when the brace being closed belongs to a `do { ... } while (...)`
+ * loop.  Only that form may take a following `while` on the same line; an
+ * `expr { ... }` block must keep the loop separate. */
+bool matching_open_is_do(const std::vector<Line> &out) {
+    int depth = 0;
+    for (auto line = out.rbegin(); line != out.rend(); ++line) {
+        for (auto token = line->tokens.rbegin(); token != line->tokens.rend();
+             ++token) {
+            if (is_trivia(token->kind))
+                continue;
+            if (token->raw == "}") {
+                ++depth;
+            } else if (token->raw == "{") {
+                if (depth > 0) {
+                    --depth;
+                    continue;
+                }
+                const Token *first = first_code(*line);
+                return first && first->raw == "do";
+            }
+        }
+    }
+    return false;
+}
+
+/* Keep braces compact: `{` belongs to the header line, `}` joins a following
+ * `else`, and only a `do` block joins a following `while`. */
 std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
     std::vector<Line> out;
     for (std::size_t i = 0; i < lines.size(); ++i) {
@@ -527,7 +552,9 @@ std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
                 ++next;
             if (next < lines.size()) {
                 const Token *first = first_code(lines[next]);
-                if (first && (first->raw == "else" || first->raw == "while")) {
+                bool do_while_tail =
+                    first && first->raw == "while" && matching_open_is_do(out);
+                if (first && (first->raw == "else" || do_while_tail)) {
                     line.tokens.insert(line.tokens.end(),
                                        lines[next].tokens.begin(),
                                        lines[next].tokens.end());

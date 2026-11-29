@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """REPL block-expression statements finish at the end of the input line.
 
-A trailing macro block, a `do {}` expression and an `on error` handler must
+A trailing macro block, an `expr {}` expression and an `on error` handler must
 not wait for a following token before the REPL reports their result.
 """
 import subprocess
@@ -67,11 +67,11 @@ try:
     ok &= step("macro trailing block",
                'm!(1) { println("REPL_MACRO_BODY"); }',
                "REPL_MACRO_BODY")
-    ok &= step("do block expression", "do { 7; }", "= 7")
+    ok &= step("expr block expression", "expr { 7; }", "= 7")
     ok &= step("on error handler",
                "1 on error(e) { std.error.recover!(7); }", "= 1")
-    ok &= step("do block with on error",
-               "do { 1 / 0; } on error(e) { std.error.recover!(9); }",
+    ok &= step("expr block with on error",
+               "expr { 1 / 0; } on error(e) { std.error.recover!(9); }",
                "= 9")
 
     proc.stdin.write(b":q\n")

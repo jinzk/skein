@@ -85,27 +85,27 @@ def run_cases():
     assert len(warning_payload["diagnostics"]) == 1, warning_payload
     assert warning_payload["diagnostics"][0]["severity"] == "warning"
 
-    do_return_source = (
+    expr_return_source = (
         "func f() {\n"
-        "  let v = do { return 5; };\n"
+        "  let v = expr { return 5; };\n"
         "  return v;\n"
         "}\n"
         "f();\n"
     )
-    do_return = run_lint(do_return_source)
-    assert do_return.returncode == 0, do_return.stderr
-    assert "return inside a do block" in do_return.stderr, do_return.stderr
-    assert do_return.stdout == "", "lint must not execute warned scripts"
+    expr_return = run_lint(expr_return_source)
+    assert expr_return.returncode == 0, expr_return.stderr
+    assert "return inside an expr block" in expr_return.stderr, expr_return.stderr
+    assert expr_return.stdout == "", "lint must not execute warned scripts"
 
-    do_return_json = run_lint(do_return_source, "--format=json")
-    assert do_return_json.returncode == 0, do_return_json.stderr
-    do_return_payload = json.loads(do_return_json.stdout)
-    assert len(do_return_payload["diagnostics"]) == 1, do_return_payload
-    do_return_item = do_return_payload["diagnostics"][0]
-    assert do_return_item["severity"] == "warning", do_return_item
-    assert do_return_item["category"] == "warning", do_return_item
-    assert "return inside a do block" in do_return_item["message"], (
-        do_return_item
+    expr_return_json = run_lint(expr_return_source, "--format=json")
+    assert expr_return_json.returncode == 0, expr_return_json.stderr
+    expr_return_payload = json.loads(expr_return_json.stdout)
+    assert len(expr_return_payload["diagnostics"]) == 1, expr_return_payload
+    expr_return_item = expr_return_payload["diagnostics"][0]
+    assert expr_return_item["severity"] == "warning", expr_return_item
+    assert expr_return_item["category"] == "warning", expr_return_item
+    assert "return inside an expr block" in expr_return_item["message"], (
+        expr_return_item
     )
 
     lambda_return_source = (
@@ -117,7 +117,7 @@ def run_cases():
     )
     lambda_return = run_lint(lambda_return_source)
     assert lambda_return.returncode == 0, lambda_return.stderr
-    assert "return inside a do block" not in lambda_return.stderr, (
+    assert "return inside an expr block" not in lambda_return.stderr, (
         lambda_return.stderr
     )
 

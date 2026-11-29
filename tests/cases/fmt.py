@@ -137,6 +137,24 @@ def run_cases():
     finally:
         os.unlink(else_if_path)
 
+    expr_while_source = (
+        "expr {\n"
+        '  std.io.print("x");\n'
+        "}\n"
+        "while (false) {\n"
+        '  std.io.print("y");\n'
+        "}\n"
+    )
+    expr_while_path = write_temp(expr_while_source)
+    try:
+        formatted = run_fmt(expr_while_path)
+        assert formatted.returncode == 0, decode(formatted.stderr)
+        assert decode(formatted.stdout) == expr_while_source, (
+            decode(formatted.stdout)
+        )
+    finally:
+        os.unlink(expr_while_path)
+
     decl_source = (
         "func f()\n"
         "{\n"
@@ -221,7 +239,7 @@ def run_cases():
         "let y=x+1;\n"
         "y*2;\n"
         "};\n"
-        "let g=()->do{\n"
+        "let g=()->expr{\n"
         "let a=1;\n"
         "a+1;\n"
         "};\n"
@@ -233,7 +251,7 @@ def run_cases():
         "  let y = x + 1;\n"
         "  y * 2;\n"
         "};\n"
-        "let g = () -> do {\n"
+        "let g = () -> expr {\n"
         "  let a = 1;\n"
         "  a + 1;\n"
         "};\n"

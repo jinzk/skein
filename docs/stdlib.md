@@ -1674,10 +1674,10 @@ let n = parse(input) on error(e) {
 - `launch f() on error(...)` 会产生 `launch` warning，因为 handler 不能捕获
   任务体内的 `fail`；请改写为 `wait` 形式。
 
-`do { ... }` 是块表达式，值为最后一个语句的值：
+`expr { ... }` 是块表达式，值为最后一个语句的值：
 
 ```text
-let v = do {
+let v = expr {
   let a = parse(input);
   a * 2;
 };                                  // v
@@ -1689,7 +1689,7 @@ let v = do {
 
 ```text
 import std;
-let n = do {
+let n = expr {
   let a = parse(input);
   a * 2;
 } on error(e) {
@@ -1698,7 +1698,7 @@ let n = do {
 };
 ```
 
-`do { ... } while (...)` 仍是 do-while 语句，`while` 必须和 `}` 同一行。
+`do { ... } while (...)` 才是 do-while 语句，`while` 推荐和 `}` 同一行；`expr { ... }` 后面的 `while` 是普通循环。
 
 `std.result.unwrap` 在 `err` 时通过 `fail` 抛出，因此可以被 `on error` 捕获：
 

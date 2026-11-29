@@ -3389,7 +3389,15 @@ type_name: NAME                           {
     | NULLVAL                             { $$ = new_type_constraint(TYPE_NULL); }
     ;
 
-top_expression: exp { $$ = $1; }
+top_expression: exp {
+        /* Scripts require an explicit `;` for ordinary expression statements.
+         * Interactive top-level input keeps the bare-expression form. */
+        if (!g_interactive) {
+            yyerror("syntax error missing ';' after expression");
+            YYERROR;
+        }
+        $$ = $1;
+    }
     | list { $$ = $1; }
     ;
 

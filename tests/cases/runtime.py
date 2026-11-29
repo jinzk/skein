@@ -629,9 +629,9 @@ def run_cases():
           'for (let k, v in {"a": 1}) { }\nk\n',
           stderr="symbol not found k")
 
-    check("do while while on next line rejected",
+    check("do while allows while on next line in scripts",
           "let i = 0;\ndo {\n  i = i + 1;\n}\nwhile (i < 2);\ni\n",
-          stderr="while must be on the same line as the preceding '}'")
+          stdout="= 2")
     check("range negative length", "std.utils.range(0, -1)\n",
           stderr="range length must be non-negative")
     check("range zero step", "std.utils.range(0, 3, 0)\n",

@@ -78,6 +78,65 @@ def run_cases():
     finally:
         os.unlink(path)
 
+    brace_source = (
+        "if (true)\n"
+        "{\n"
+        " let x = 1;\n"
+        "}\n"
+        "else\n"
+        "{\n"
+        " let y = 2;\n"
+        "}\n"
+    )
+    brace_expected = (
+        "if (true) {\n"
+        "  let x = 1;\n"
+        "} else {\n"
+        "  let y = 2;\n"
+        "}\n"
+    )
+    brace_path = write_temp(brace_source)
+    try:
+        formatted = run_fmt(brace_path)
+        assert formatted.returncode == 0, decode(formatted.stderr)
+        assert decode(formatted.stdout) == brace_expected, decode(formatted.stdout)
+
+        second = run_fmt("-", stdin=formatted.stdout)
+        assert second.returncode == 0, decode(second.stderr)
+        assert second.stdout == formatted.stdout, (
+            "fmt must be idempotent for compact braces\n"
+            f"first:\n{decode(formatted.stdout)}\n"
+            f"second:\n{decode(second.stdout)}"
+        )
+    finally:
+        os.unlink(brace_path)
+
+    decl_source = (
+        "func f()\n"
+        "{\n"
+        " return 7;\n"
+        "}\n"
+        "do {\n"
+        ' std.io.println("x");\n'
+        "}\n"
+        "while (false);\n"
+    )
+    decl_expected = (
+        "func f() {\n"
+        "  return 7;\n"
+        "}\n"
+        "do {\n"
+        '  std.io.println("x");\n'
+        "} while (false);\n"
+    )
+    decl_path = write_temp(decl_source)
+    try:
+        formatted = run_fmt(decl_path)
+        assert formatted.returncode == 0, decode(formatted.stderr)
+        assert decode(formatted.stdout) == decl_expected, decode(formatted.stdout)
+    finally:
+        os.unlink(decl_path)
+
     comment_source = (
         "#!/usr/bin/env skein\n"
         "\n"

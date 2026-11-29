@@ -452,6 +452,84 @@ std::vector<Line> split_lines(const std::vector<Token> &tokens) {
     return lines;
 }
 
+const Token *first_code(const Line &line) {
+    for (const Token &token : line.tokens) {
+        if (token.kind == TokenKind::Comment ||
+            token.kind == TokenKind::Whitespace ||
+            token.kind == TokenKind::Newline)
+            continue;
+        return &token;
+    }
+    return NULL;
+}
+
+const Token *last_code(const Line &line) {
+    for (std::size_t i = line.tokens.size(); i > 0; --i) {
+        const Token &token = line.tokens[i - 1];
+        if (token.kind == TokenKind::Comment ||
+            token.kind == TokenKind::Whitespace ||
+            token.kind == TokenKind::Newline)
+            continue;
+        return &token;
+    }
+    return NULL;
+}
+
+bool line_opens_body(const Line &line) {
+    const Token *first = first_code(line);
+    return first && first->raw == "{";
+}
+
+bool line_is_close_brace(const Line &line) {
+    const Token *first = first_code(line);
+    if (!first || first->raw != "}")
+        return false;
+    for (const Token &token : line.tokens) {
+        if (token.kind == TokenKind::Comment ||
+            token.kind == TokenKind::Whitespace ||
+            token.kind == TokenKind::Newline)
+            continue;
+        if (token.raw != "}")
+            return false;
+    }
+    return true;
+}
+
+/* Keep braces compact: `{` belongs to the header line and `}` joins a
+ * following `else` or `while`, so C-style brace-only lines become K&R style. */
+std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
+    std::vector<Line> out;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        Line line = lines[i];
+        if (!line.shebang && line_opens_body(line) && !out.empty()) {
+            Line &prev = out.back();
+            const Token *last = last_code(prev);
+            if (!prev.shebang && last && last->raw != ";" && last->raw != "{" &&
+                last->raw != "}") {
+                prev.tokens.insert(prev.tokens.end(), line.tokens.begin(),
+                                   line.tokens.end());
+                continue;
+            }
+        }
+        if (!line.shebang && line_is_close_brace(line)) {
+            std::size_t next = i + 1;
+            while (next < lines.size() && lines[next].tokens.empty())
+                ++next;
+            if (next < lines.size()) {
+                const Token *first = first_code(lines[next]);
+                if (first && (first->raw == "else" || first->raw == "while")) {
+                    line.tokens.insert(line.tokens.end(),
+                                       lines[next].tokens.begin(),
+                                       lines[next].tokens.end());
+                    i = next;
+                }
+            }
+        }
+        out.push_back(line);
+    }
+    return out;
+}
+
 bool semantic_equal(const std::vector<Token> &a, const std::vector<Token> &b,
                     std::string &error) {
     std::vector<Token> filtered_a;
@@ -519,7 +597,7 @@ bool format_source(const std::string &source, std::string &formatted,
                               ? "\r\n"
                               : "\n";
 
-    std::vector<Line> lines = split_lines(tokens);
+    std::vector<Line> lines = compact_brace_lines(split_lines(tokens));
     std::vector<Line> normalized;
     for (Line &line : lines) {
         bool empty = line.tokens.empty();

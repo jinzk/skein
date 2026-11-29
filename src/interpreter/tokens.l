@@ -71,6 +71,7 @@ struct brace_frame {
     bool macro_call_block;
     bool do_block;
     bool on_error_block;
+    bool statement_body;
 };
 
 /* Set when ')' closes an argument list whose following `{` is an expression
@@ -93,6 +94,21 @@ static std::vector<brace_frame> brace_stack;
 /* True once a non-newline token has been emitted on the current physical line.
  * Bare labels are only recognized as the first token on a line. */
 static bool line_has_token = false;
+
+/* After a control statement body closes in a script, the following newline
+ * needs one token of lookahead: it is swallowed for `else`, and kept as a
+ * statement separator otherwise. */
+static bool control_body_eol_pending = false;
+
+/* A line read ahead by the newline lookahead but not yet handed to flex. */
+static std::string pending_input_line;
+static bool pending_input_line_valid = false;
+
+/* A control header's parentheses have just closed; its body brace may start
+ * on the next line when the header is unambiguous (e.g. `if (x)\n{`). */
+static int header_paren_depth = 0;
+static bool header_paren_closed = false;
+static bool else_body_pending = false;
 
 /*
  * Base indentation of each pending `func` signature.  The matching body `{`
@@ -347,17 +363,13 @@ void skein_lexer_abort_pending_do() {
 }
 
 /* How a `while` token relates to a preceding `do`. */
-enum class while_kind { Normal, DoWhile, InvalidDoWhile };
+enum class while_kind { Normal, DoWhile };
 
 static while_kind classify_while() {
     if (!do_stack.empty() && do_stack.back() == indent_count) {
         do_stack.pop_back();
-        if (last_token_line != 0 && g_token_line != last_token_line) {
-            report_same_line_error(
-                "while must be on the same line as the preceding '}'");
-            /* Keep parsing the do-while so only one diagnostic is produced. */
-            return while_kind::InvalidDoWhile;
-        }
+        /* A `while` on the next line still closes this do-while in scripts;
+         * `skein fmt` rewrites it to the compact same-line form. */
         return while_kind::DoWhile;
     }
     return while_kind::Normal;
@@ -478,6 +490,12 @@ struct lexer_state_snapshot {
     bool declaration_header;
     bool extern_header;
     bool line_has_token;
+    bool control_body_eol_pending;
+    std::string pending_input_line;
+    bool pending_input_line_valid;
+    int header_paren_depth;
+    bool header_paren_closed;
+    bool else_body_pending;
     enum for_header_state for_header_value;
     bool for_paren_header;
     bool expect_paren_for_head;
@@ -537,6 +555,12 @@ static lexer_state_snapshot capture_lexer_state() {
     s.declaration_header = declaration_header;
     s.extern_header = extern_header;
     s.line_has_token = line_has_token;
+    s.control_body_eol_pending = control_body_eol_pending;
+    s.pending_input_line = pending_input_line;
+    s.pending_input_line_valid = pending_input_line_valid;
+    s.header_paren_depth = header_paren_depth;
+    s.header_paren_closed = header_paren_closed;
+    s.else_body_pending = else_body_pending;
     s.for_header_value = for_header;
     s.for_paren_header = for_paren_header;
     s.expect_paren_for_head = expect_paren_for_head;
@@ -596,6 +620,12 @@ static void restore_lexer_state(const lexer_state_snapshot &s) {
     declaration_header = s.declaration_header;
     extern_header = s.extern_header;
     line_has_token = s.line_has_token;
+    control_body_eol_pending = s.control_body_eol_pending;
+    pending_input_line = s.pending_input_line;
+    pending_input_line_valid = s.pending_input_line_valid;
+    header_paren_depth = s.header_paren_depth;
+    header_paren_closed = s.header_paren_closed;
+    else_body_pending = s.else_body_pending;
     for_header = s.for_header_value;
     for_paren_header = s.for_paren_header;
     expect_paren_for_head = s.expect_paren_for_head;
@@ -756,7 +786,7 @@ int yylex(void) {
 /* Flex generates the raw scanner; yylex() above wraps it. */
 #define yylex skein_yylex_raw
 
-#define YYRET(tok) do { int yyret_tok = (tok); if (yyret_tok != ')') { just_closed_macro_call_args = false; just_closed_on_error_args = false; } if (yyret_tok != SKEIN_TOK_ON && yyret_tok != SKEIN_TOK_ERROR && yyret_tok != '(') pending_on_error_args = false; note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKEIN_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKEIN_TOK_EOL); if (yyret_tok == SKEIN_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != '{' && yyret_tok != SKEIN_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
+#define YYRET(tok) do { int yyret_tok = (tok); if (yyret_tok != ')') { just_closed_macro_call_args = false; just_closed_on_error_args = false; } if (yyret_tok != SKEIN_TOK_ON && yyret_tok != SKEIN_TOK_ERROR && yyret_tok != '(') pending_on_error_args = false; if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != ')' && yyret_tok != SKEIN_TOK_ELSE) { header_paren_closed = false; else_body_pending = false; } note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKEIN_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKEIN_TOK_EOL); if (yyret_tok == SKEIN_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != '{' && yyret_tok != SKEIN_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
 
 
 /* After '.', keywords and builtin names are ordinary member names. */
@@ -881,6 +911,64 @@ static void strip_utf8_bom_once() {
     }
 }
 
+static bool source_line_starts_else(const std::string &line) {
+    std::size_t pos = 0;
+    while (pos < line.size() &&
+           (line[pos] == ' ' || line[pos] == '\t' || line[pos] == '\r'))
+        ++pos;
+    if (line.compare(pos, 4, "else") != 0)
+        return false;
+    pos += 4;
+    if (pos < line.size()) {
+        unsigned char c = (unsigned char)line[pos];
+        if (std::isalnum(c) || c == '_' || c >= 0x80)
+            return false;
+    }
+    return true;
+}
+
+/* Read the next physical line without changing the scanner state.  File input
+ * is buffered locally so flex still receives the line in the usual way. */
+static bool peek_next_source_line(std::string &line) {
+    if (pending_input_line_valid) {
+        line = pending_input_line;
+        return true;
+    }
+    if (input_memory) {
+        if (input_memory_pos >= input_memory_size)
+            return false;
+        const char *start = input_memory + input_memory_pos;
+        const void *newline = std::memchr(start, '\n',
+                                          input_memory_size - input_memory_pos);
+        std::size_t size = newline
+                               ? (std::size_t)((const char *)newline - start) + 1
+                               : input_memory_size - input_memory_pos;
+        line.assign(start, size);
+        return true;
+    }
+    if (yyin == NULL)
+        return false;
+    line.clear();
+    for (;;) {
+        int c = std::fgetc(yyin);
+        if (c == EOF)
+            break;
+        line.push_back((char)c);
+        if (c == '\n')
+            break;
+    }
+    if (line.empty())
+        return false;
+    pending_input_line = line;
+    pending_input_line_valid = true;
+    return true;
+}
+
+static bool next_source_line_starts_else() {
+    std::string line;
+    return peek_next_source_line(line) && source_line_starts_else(line);
+}
+
 static input_status read_input_line() {
     input_line.clear();
     input_pos = 0;
@@ -888,6 +976,15 @@ static input_status read_input_line() {
     input_line_view = NULL;
     input_line_view_size = 0;
     diag_start_input_line();
+
+    if (pending_input_line_valid) {
+        input_line = pending_input_line;
+        pending_input_line_valid = false;
+        bool complete = !input_line.empty() && input_line.back() == '\n';
+        if (!input_line.empty())
+            diag_record_line(diag_current_line(), input_line);
+        return complete ? INPUT_LINE : INPUT_PARTIAL;
+    }
 
     if (input_memory) {
         if (g_interrupted)
@@ -1579,7 +1676,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         for_header = FOR_HEADER_NONE;
         declaration_header = false;
         extern_header = false;
-        brace_stack.push_back(brace_frame{false, true, false, false, false, false});
+        brace_stack.push_back(
+            brace_frame{false, true, false, false, false, false, false});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1604,7 +1702,15 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         last_token == ')' ||
         last_token == SKEIN_TOK_ELSE || last_token == SKEIN_TOK_DO ||
         last_token == SKEIN_TOK_ARROW;
-    if (header_brace && prev_line != 0 && g_token_line != prev_line)
+    bool statement_body = (header_paren_closed || last_token == SKEIN_TOK_ELSE) &&
+                          !function_body && !declaration_body &&
+                          !macro_call_block && !do_block && !on_error_block;
+    /* A complete header, declaration, `else` or `do` may take its body brace
+     * on the next line in scripts; `fmt` rewrites to compact form.  Control
+     * headers without parentheses stay compact. */
+    if (header_brace && prev_line != 0 && g_token_line != prev_line &&
+        !header_paren_closed && !else_body_pending &&
+        !declaration_body && !function_body && last_token != SKEIN_TOK_DO)
         report_same_line_error(
             "opening brace must be on the same line as its header");
     for_header = FOR_HEADER_NONE;
@@ -1613,7 +1719,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     if (body_token) {
         if (for_body)
             for_body_pending = false;
-        brace_stack.push_back(brace_frame{false, true, false, false, false, false});
+        brace_stack.push_back(
+            brace_frame{false, true, false, false, false, false, true});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1624,7 +1731,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
                     declaration_body && !body_token && !function_body,
                     macro_call_block && !body_token && !function_body,
                     do_block && !body_token && !function_body,
-                    on_error_block && !body_token && !function_body});
+                    on_error_block && !body_token && !function_body,
+                    statement_body});
     indent_count++;
     YYRET('{');
 }
@@ -1640,6 +1748,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     if (!brace_stack.empty()) {
         brace_frame frame = brace_stack.back();
         brace_stack.pop_back();
+        if (frame.statement_body && !g_show_prompt)
+            control_body_eol_pending = true;
         if (frame.empty)
             tok = frame.is_dict ? SKEIN_TOK_EMPTY_DICT_CLOSE : SKEIN_TOK_EMPTY_BLOCK_CLOSE;
         if (frame.macro_call_block)
@@ -1686,6 +1796,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
             header_context{SKEIN_TOK_MATCH, pending_match_indent});
         pending_match_paren = false;
         pending_match_skip = false;
+        header_paren_depth = 1;
         indent_count++;
         YYRET(SKEIN_TOK_HEADER_LPAREN);
     }
@@ -1698,6 +1809,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     if (pending_header_kind != 0) {
         pending_header_kind = 0;
         pending_header_skip = false;
+        header_paren_depth = 1;
         indent_count++;
         YYRET(SKEIN_TOK_HEADER_LPAREN);
     }
@@ -1707,11 +1819,14 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         c_for_pending = false;
         for_header = FOR_HEADER_NONE;
         expect_paren_for_head = true;
+        header_paren_depth = 1;
         indent_count++;
         YYRET(SKEIN_TOK_HEADER_LPAREN);
     }
     if (for_header != FOR_HEADER_NONE)
         for_header = FOR_HEADER_NONE;
+    if (header_paren_depth > 0)
+        ++header_paren_depth;
     indent_count++;
     int paren_token = type_arg_open
                           ? static_cast<int>(SKEIN_TOK_TYPE_ARG_LPAREN)
@@ -1726,6 +1841,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         on_error_args_open = false;
         just_closed_on_error_args = true;
     }
+    if (header_paren_depth > 0 && --header_paren_depth == 0)
+        header_paren_closed = true;
     if (indent_count > 0) indent_count--;
     YYRET(')');
 }
@@ -1743,9 +1860,9 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     YYRET(SKEIN_TOK_IF);
 }
 "else" { MEMBER_NAME_AFTER_DOT();
-    if (last_token_line != 0 && g_token_line != last_token_line)
-        report_same_line_error(
-            "else must be on the same line as the preceding token");
+    /* A newline after a control body is swallowed in scripts, so `else` may
+     * start on the next line; `skein fmt` rewrites it to compact K&R form. */
+    else_body_pending = true;
     YYRET(SKEIN_TOK_ELSE);
 }
 "while" { MEMBER_NAME_AFTER_DOT();
@@ -2220,17 +2337,37 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 
 \n {
     line_has_token = false;
+    bool after_control_body =
+        control_body_eol_pending && !g_show_prompt && indent_count == 0;
+    control_body_eol_pending = false;
     if (indent_count == 0) {
         reset_for_header_state();
-        /*
-         * In a script a top-level `do` may still be waiting for its `while`
-         * tail, so swallow the newline to preserve the same-line diagnostic.
-         * In interactive mode `do {}` is complete at EOL: emit the newline so
-         * the block expression is evaluated instead of waiting for a token
-         * that will never arrive (`while` must share the `}` line anyway).
-         */
-        if (g_show_prompt || do_stack.empty() || do_stack.back() != 0)
-            YYRET(SKEIN_TOK_EOL);
+        /* A newline after a control body is swallowed only when the next line
+         * starts with `else`; otherwise it stays the statement separator.  The
+         * lookahead reads the next line but does not scan a token, so nested
+         * parses cannot steal a queued token. */
+        if (after_control_body) {
+            if (!next_source_line_starts_else())
+                YYRET(SKEIN_TOK_EOL);
+            /* Otherwise swallow: `else` continues the control statement. */
+        } else {
+            /*
+             * In a script a top-level `do` may still be waiting for its `while`
+             * tail, so swallow the newline to preserve the same-line diagnostic.
+             * In interactive mode `do {}` is complete at EOL: emit the newline
+             * so the block expression is evaluated instead of waiting for a
+             * token that will never arrive.
+             */
+            /* Keep a newline after a complete header available to the body `{`
+             * so C-style brace placement stays unambiguous. */
+            if (!g_show_prompt && (do_stack.empty() || do_stack.back() != 0) &&
+                (header_paren_closed || else_body_pending ||
+                 !header_stack.empty() || declaration_header || extern_header ||
+                 !func_signature_indents.empty() || pending_decl_kind != 0))
+                ; /* swallowed: the body brace is scanned next */
+            else if (g_show_prompt || do_stack.empty() || do_stack.back() != 0)
+                YYRET(SKEIN_TOK_EOL);
+        }
     }
 }
 
@@ -2269,6 +2406,9 @@ static void reset_scanner_common() {
     declaration_header = false;
     extern_header = false;
     line_has_token = false;
+    control_body_eol_pending = false;
+    pending_input_line_valid = false;
+    pending_input_line.clear();
     func_signature_indents.clear();
     header_stack.clear();
     pending_header_kind = 0;

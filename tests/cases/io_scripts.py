@@ -522,12 +522,19 @@ def run_cases():
             f.write(
                 "#!/usr/bin/env skein\nimport std;\n"
                 'std.io.println("script");\n'
-                "1 + 2\n"
+                "1 + 2;\n"
             )
         proc = run_file(script)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout == "script\n", repr(proc.stdout)
         assert proc.stderr == "", proc.stderr
+
+        bare_script = os.path.join(tmp, "bare.skein")
+        with open(bare_script, "w", encoding="utf-8") as f:
+            f.write("1 + 2\n")
+        proc = run_file(bare_script)
+        assert proc.returncode != 0, proc.stdout
+        assert "missing ';' after expression" in proc.stderr, proc.stderr
 
         bom_script = os.path.join(tmp, "bom.skein")
         with open(bom_script, "w", encoding="utf-8") as f:

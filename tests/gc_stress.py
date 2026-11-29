@@ -59,8 +59,8 @@ while (i < 2000) {
 }
 std.io.println(\"loop \" + str(total));
 
-/* Builtin accumulators keep user values only in C++ locals while the
- * callback runs; they must be registered as GC roots. */
+// Builtin accumulators keep user values only in C++ locals while the
+// callback runs; they must be registered as GC roots.
 let mapped = std.list.map([1, 2, 3], slow_make);
 let map_total = 0;
 for (let f in mapped) { map_total = map_total + f(); }
@@ -97,8 +97,8 @@ let captured = std.result.capture(func() {
 });
 std.io.println(\"capture \" + str(std.result.value(captured)()));
 
-/* Closure upvalue cells: closed after the creator returns, and open while
- * the creator frame is still running. */
+// Closure upvalue cells: closed after the creator returns, and open while
+// the creator frame is still running.
 func make_counter(start) {
   let n = start;
   func step() { n = n + 1; return n; }
@@ -134,7 +134,7 @@ while (m < 200) {
 }
 std.io.println(\"make \" + str(made));
 
-/* Iterator state keeps the iterable reachable for the loop's lifetime. */
+// Iterator state keeps the iterable reachable for the loop's lifetime.
 func iter_total(n) {
   let xs = [];
   let i = 0;
@@ -149,7 +149,7 @@ let it = 0;
 while (it < 200) { iter_sum = iter_sum + iter_total(4); it = it + 1; }
 std.io.println(\"iter \" + str(iter_sum));
 
-/* Handlers keep the captured error and recover value alive across unwinds. */
+// Handlers keep the captured error and recover value alive across unwinds.
 func handler_fail(n) {
   if (n > 0) { std.error.fail!(\"handler boom\"); }
   return n;
@@ -165,7 +165,7 @@ func handler_total(n) {
 }
 std.io.println(\"handler \" + str(handler_total(50)));
 
-/* Deferred assignments capture slots; their cells must stay rooted. */
+// Deferred assignments capture slots; their cells must stay rooted.
 func defer_total(n) {
   let total = 0;
   let i = 0;
@@ -177,8 +177,8 @@ func defer_total(n) {
 }
 std.io.println(\"defer \" + str(defer_total(50)));
 
-/* Lazy iterators and generator parameters live in C++ state until the
- * generator runs; they must be registered on the generator value. */
+// Lazy iterators and generator parameters live in C++ state until the
+// generator runs; they must be registered on the generator value.
 func make_adder(n) {
   let x = n + 100;
   return func(v) { return v + x; };
@@ -197,12 +197,12 @@ let gen = gen_echo(slow_make(5));
 let gen_first = std.generator.next(gen);
 std.io.println(\"generator \" + str(gen_first[\"value\"]()));
 std.generator.next(gen);
-/* Direct AST calls collect arguments into C++ locals. A nested VM/JIT call
- * must not clear the scope of an earlier closure argument. */
+// Direct AST calls collect arguments into C++ locals. A nested VM/JIT call
+// must not clear the scope of an earlier closure argument.
 let pair_total = apply_pair(make_one(1), slow_make_one(2), 0);
 std.io.println(\"pair \" + str(pair_total));
 
-/* A member call frees its receiver while the JIT slot is still rooted. */
+// A member call frees its receiver while the JIT slot is still rooted.
 struct Holder {
   f: Callable;
   func run(self, g, pad, churn) { return self.f(pad) + g(pad); }
@@ -211,9 +211,9 @@ let holder = Holder { f: make_one(3) };
 let member_total = holder.run(make_one(4), 0, slow_key(0));
 std.io.println(\"member \" + str(member_total));
 
-/* Native owners hold script values in C++ state.  Their visitors must keep
- * captured scopes alive, including when a detached method outlives the
- * userdata that created it. */
+// Native owners hold script values in C++ state.  Their visitors must keep
+// captured scopes alive, including when a detached method outlives the
+// userdata that created it.
 struct NativeBox {
   value: int;
 }

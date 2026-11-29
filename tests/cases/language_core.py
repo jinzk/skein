@@ -196,23 +196,40 @@ def run_cases():
     check("for_each is not a global builtin",
           "for_each([1], func(x) { })\n",
           stderr="symbol not found for_each")
-    check("body brace must share header line",
+    check("parenthesized header allows C-style brace lines",
           "func f() {\n"
           "  if (true)\n"
+          "  {\n"
+          '    std.io.println("yes");\n'
+          "  }\n"
+          "}\n"
+          "f();\n",
+          stdout="yes")
+    check("header without parentheses requires compact brace",
+          "func f() {\n"
+          "  if true\n"
           "  {\n"
           "  }\n"
           "}\n"
           "f();\n",
           stderr="opening brace must be on the same line as its header")
-    check("else must share closing brace line",
+    check("else allows brace and body on following lines",
           "func f() {\n"
           "  if (false) {\n"
           "  }\n"
           "  else {\n"
+          '    std.io.print("y");\n'
           "  }\n"
           "}\n"
           "f();\n",
-          stderr="else must be on the same line as the preceding token")
+          stdout="y")
+    check("top-level else starts on the next line",
+          "if (false) {\n"
+          "}\n"
+          "else {\n"
+          '  std.io.print("z");\n'
+          "}\n",
+          stdout="z")
     check("do block expression value",
           "let v = do { 1; 2; };\nv\n",
           stdout="= 2")
@@ -339,19 +356,25 @@ def run_cases():
           "}\n"
           "test();\n",
           stdout_all=["after"])
-    check("do while must share closing brace line",
+    check("do while allows while on the next line in scripts",
           'do {\n  std.io.print("x");\n}\nwhile (false);\n',
-          stderr="while must be on the same line as the preceding '}'")
-    check("struct body brace must share header line",
+          stdout="x")
+    check("declaration body allows brace on the next line",
+          "func f()\n"
+          "{\n"
+          "  return 7;\n"
+          "}\n"
+          "std.io.println(str(f()));\n",
+          stdout="7")
+    check("struct body allows brace on the next line",
           "func f() {\n"
           "  struct P\n"
           "  {\n"
           "    x: int = 1;\n"
           "  }\n"
           "}\n"
-          "f();\n",
-          stderr="opening brace must be on the same line as its header")
-    check("switch body brace must share header line",
+          "f();\n")
+    check("switch allows C-style brace lines",
           "func f() {\n"
           "  switch (1)\n"
           "  {\n"
@@ -359,7 +382,7 @@ def run_cases():
           "  }\n"
           "}\n"
           "f();\n",
-          stderr="opening brace must be on the same line as its header")
+          stdout="x")
     check("for in body brace must share header line",
           "func f() {\n"
           "  for x in [1, 2]\n"

@@ -59,11 +59,11 @@ xs |> f(a)       // f(xs, a)
 括号外换行通常表示语句结束；`()`、`[]`、`{}` 内部换行会被忽略。
 
 - 块内每条表达式语句都要以 `;` 结尾，包括块的最后一条；
-- 顶层表达式语句可以省略 `;`；
+- 脚本顶层表达式语句需要 `;`；只有交互顶层可以省略（带尾块的宏调用、`do { ... }`、`on error(e) { ... }` 仍可省略）；
 - `let` / `const` / `return` / `break` / `continue` / `fail` 等语句要 `;`；
 - `if` / `while` / `for` / `func` 的块结束处不需要 `;`。
 
-### 2. `{`、`else`、`while` 必须和头部同一行
+### 2. 提倡紧凑 K&R 风格
 
 ```text
 if x {
@@ -73,10 +73,9 @@ if x {
 }
 ```
 
-- body 的 `{` 必须和 `if` / `while` / `for` / `switch` / `match` / `func` /
-  `struct` / `enum` / `proto` / `impl` / `package` / `extern` 头部同一行；
-- `else` 必须和前面的 `}` 同一行；
-- `do { ... } while cond;` 的 `while` 必须和 `}` 同一行。
+- `skein fmt` 会把 `{` 贴到头部行，把 `}` 与后续 `else` / `while` 合并到同一行；
+- 唯一强制要求是省略括号的控制头（`if x` / `while x` / `for x in xs`）的 `{` 必须与头部同一行；
+- `else` / `else if` 和 `do ... while` 的 `while` 推荐紧接在 `}` 后面。
 
 进入 `{}` 之后可以自由换行。
 
@@ -251,10 +250,8 @@ std.io.println(str(n));
 
 | 现象 | 原因 / 修复 |
 |---|---|
-| `syntax error: unexpected end of line`，指向 header 末尾 | `{` 写到了下一行；把它移到 header 同一行 |
-| `syntax error: opening brace must be on the same line as its header` | 同上，块内的 `if` / `struct` / `enum` / `switch` / `for` 头部也会报这个 |
-| `syntax error: else must be on the same line as the preceding token` | `else` 另起了一行；写成 `} else {` |
-| `syntax error: while must be on the same line as the preceding '}'` | `do { }` 后的 `while` 换行了 |
+| `syntax error: unexpected end of line`，指向 header 末尾 | 省略括号的控制头后 `{` 写到了下一行；把它移到 header 同一行 |
+| `syntax error: opening brace must be on the same line as its header` | 省略括号的 `if` / `while` / `for` 头部要求 `{` 与头部同一行 |
 | `syntax error: unexpected built-in function` | 省略条件括号后写了单语句 body，或 for-in 后直接写语句；改用 `{ ... }` |
 | `runtime error: cannot add string and int` | 字符串拼接里混入了非字符串，套 `str()` |
 | `runtime error: key not found` | dict 没有该 key；用 `std.dict.get` / `std.dict.has` |
@@ -299,7 +296,7 @@ grep -n 'std\.iter' docs/stdlib.md SYNTAX.md
 ## 交付前检查
 
 - [ ] 用 `skein -` 或实际文件跑过，退出码为 0；
-- [ ] 每个 header 的 `{` 在同一行，`else` 和 `do ... while` 的 `while` 也在同一行；
+- [ ] 采用紧凑 K&R 风格；省略括号的控制头 `{` 与头部同一行；
 - [ ] 省略条件括号时，body 用了 `{ ... }`；
 - [ ] for-in 没写 `let`，双变量 for-in 只用于 dict；
 - [ ] 字符串拼接里的非字符串都套了 `str()`；

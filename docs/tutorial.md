@@ -145,7 +145,7 @@ if (name == null) {
 - 上一次非 `null` 结果保存为 `ans`，也可以使用 `_` 引用；
 - 顶层普通表达式、赋值和 `x++` 可以省略结尾分号；带尾块的宏调用、`expr { ... }`、`on error(e) { ... }` 作为语句时也可以省略；`let` / `const` / `import` / `include` / `defer` / `return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要；
 - `else` / `else if` 和 `do ... while` 的 `while` 推荐紧接在 `}` 后面，`fmt` 会输出成该形式；
-- `expr { ... }` 作为独立语句可以省略结尾 `;`：词法器在 `}` 后判断下一个 token 是否为 `on` / `is` / `as` 等续接 token，否则自动补上分隔符；`while` 不是续接 token，下一行的 `while` 明确是普通循环；交互模式在 `}` 所在行末尾直接求值并输出块的值；
+- `expr { ... }` 作为独立语句可以省略结尾 `;`：词法器在 `}` 后判断下一个 token 是否为 `on` / `is` / `as` 等续接 token，否则自动补上分隔符；交互模式在 `}` 所在行末尾直接求值并输出块的值；
 - 如果只是想开一个局部作用域，写裸 `{ ... }`；`expr { ... }` 是块表达式，不要用它代替作用域块；
 - REPL 命令：
   - `:help`
@@ -971,7 +971,7 @@ let n = expr {
 };
 ```
 
-`return` / `break` / `continue` 会直接穿出块；在 `expr { ... }` 块表达式中使用 `return` 会发出警告，推荐让最后一条表达式作为值。`expr { ... }` 用于需要块值的场景（如 `let v = expr { ... };`），普通代码块（函数体、`if` / `while` / `for` 体、`-> { ... }` lambda 体）继续用裸 `{ ... }`。`do { ... } while (...)` 仍是 do-while 语句，推荐把 `while` 紧接在 `}` 后面；`fmt` 只合并 do-while 的 `} while`，不会把 `expr { ... }` 与下一行的 `while` 合并。
+`return` / `break` / `continue` 会直接穿出块；在 `expr { ... }` 块表达式中使用 `return` 会发出警告，推荐让最后一条表达式作为值。`expr { ... }` 用于需要块值的场景（如 `let v = expr { ... };`），普通代码块（函数体、`if` / `while` / `for` 体、`-> { ... }` lambda 体）继续用裸 `{ ... }`。`do { ... } while (...)` 是 do-while 语句，推荐把 `while` 紧接在 `}` 后面，`fmt` 会输出成该形式。
 
 #### 日志
 

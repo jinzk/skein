@@ -947,7 +947,7 @@ opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型
 1 + 2    // 交互顶层
 ```
 
-交互顶层的普通表达式、赋值和自增可以省略结尾分号；`let` / `const`（含解构）、`import` / `include`、`defer`、`return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要。以块结尾的表达式（带尾块的宏调用、`expr { ... }`、`on error(e) { ... }`）作为语句时在脚本和交互模式都可以省略结尾分号：词法器在块后的下一个 token 不能延续表达式时自动补上分隔符。`while` 不是 `expr { ... }` 的续接 token，所以下一行的 `while (...)` 明确是块表达式后接普通循环。`expr { ... }` 的交互模式收尾规则见 5.10。
+交互顶层的普通表达式、赋值和自增可以省略结尾分号；`let` / `const`（含解构）、`import` / `include`、`defer`、`return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要。以块结尾的表达式（带尾块的宏调用、`expr { ... }`、`on error(e) { ... }`）作为语句时在脚本和交互模式都可以省略结尾分号：词法器在块后的下一个 token 不能延续表达式时自动补上分隔符。`expr { ... }` 的交互模式收尾规则见 5.10。
 
 代码块中的表达式语句需要分号：
 
@@ -2133,17 +2133,7 @@ let safe = expr {
 - `on error` 可选；`std.error.recover!` 的值成为整个 `expr ... on error` 表达式的值；
 - `return` / `break` / `continue` 直接穿出块；在 `expr { ... }` 块表达式中使用 `return` 会发出警告（包括 `-> expr { ... }` 和 lambda 体内的 `expr { ... }`），推荐用块的最后一条表达式作为值，或改用裸 `{ ... }` 写普通语句块；
 - 该警告只针对 `expr { ... }` 块表达式；`do { ... } while (...)` 循环体中的 `return` 不触发警告；`-> { ... }` 直接作为 lambda 块体时也不触发该警告；
-- `expr { ... }` 作为独立语句时可以省略末尾 `;`：词法器读到 `}` 后会判断下一个 token 是否为 `on` / `is` / `as` 等续接 token，否则自动补上分隔符。`while` 不是续接 token，所以下一行的 `while (...)` 明确是两条语句。交互模式在 `}` 所在行的末尾直接收尾并输出块的值；
-- `do { ... } while (...)` 才是 do-while 语句；`skein fmt` 只把 do-while 的 `}` 与 `while` 合并，不会把 `expr { ... }` 与后续 `while` 合并。
-
-```text
-let v = expr {
-  1;
-};
-while (cond) {
-  ...
-}
-```
+- `expr { ... }` 作为独立语句时可以省略末尾 `;`：词法器读到 `}` 后会判断下一个 token 是否为 `on` / `is` / `as` 等续接 token，否则自动补上分隔符。交互模式在 `}` 所在行的末尾直接收尾并输出块的值；
 
 `std.error.fail!` 接受任意值，但统一转换成 `error`：
 

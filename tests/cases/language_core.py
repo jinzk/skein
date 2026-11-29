@@ -346,7 +346,7 @@ def run_cases():
           "std.io.print(v);\n"
           "std.io.print(i);\n",
           stdout_all=["7", "2"])
-    check("expr block then while is a separate loop",
+    check("expr block followed by while statement",
           "expr { std.io.print(\"body\"); }\n"
           "while (false) { std.io.print(\"loop\"); }\n",
           stdout="body")

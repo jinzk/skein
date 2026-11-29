@@ -1698,7 +1698,7 @@ let n = expr {
 };
 ```
 
-`do { ... } while (...)` 才是 do-while 语句，`while` 推荐和 `}` 同一行；`expr { ... }` 后面的 `while` 是普通循环。
+`do { ... } while (...)` 是 do-while 语句，`while` 推荐和 `}` 同一行。
 
 `std.result.unwrap` 在 `err` 时通过 `fail` 抛出，因此可以被 `on error` 捕获：
 

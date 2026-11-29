@@ -507,9 +507,7 @@ bool line_ends_header(const Line &line) {
     return last->kind == TokenKind::Word;
 }
 
-/* True when the brace being closed belongs to a `do { ... } while (...)`
- * loop.  Only that form may take a following `while` on the same line; an
- * `expr { ... }` block must keep the loop separate. */
+/* True when the brace being closed belongs to a `do { ... } while (...)` loop. */
 bool matching_open_is_do(const std::vector<Line> &out) {
     int depth = 0;
     for (auto line = out.rbegin(); line != out.rend(); ++line) {
@@ -532,8 +530,8 @@ bool matching_open_is_do(const std::vector<Line> &out) {
     return false;
 }
 
-/* Keep braces compact: `{` belongs to the header line, `}` joins a following
- * `else`, and only a `do` block joins a following `while`. */
+/* Keep braces compact: `{` belongs to the header line and `}` joins a following
+ * `else` or do-while `while`. */
 std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
     std::vector<Line> out;
     for (std::size_t i = 0; i < lines.size(); ++i) {

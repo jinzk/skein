@@ -655,10 +655,8 @@ static void restore_lexer_state(const lexer_state_snapshot &s) {
     BEGIN(s.condition);
 }
 
-/* True when the token after a block expression can continue that expression.
- * `while` is not a continuation: `expr { ... } while (...)` is a block
- * expression followed by a separate loop, while `do { ... } while (...)`
- * remains a loop through its own lexer state. */
+/* True when the token after a block expression can continue that expression,
+ * so the parser-facing scanner can decide whether to inject a separator. */
 static bool block_follow_continues_expression(int tok) {
     if (tok == 0 || tok == ';')
         return true;
@@ -2371,8 +2369,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
              * In a script a top-level `do` may still be waiting for its `while`
              * tail, so swallow the newline to preserve the same-line diagnostic.
              * In interactive mode emit the newline so an unfinished `do ... while`
-             * reports an error instead of waiting forever.  `expr { ... }` has no
-             * tail to wait for and finishes at EOL in both modes.
+             * reports an error instead of waiting forever.
              */
             /* Keep a newline after a complete header available to the body `{`
              * so C-style brace placement stays unambiguous. */

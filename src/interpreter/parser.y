@@ -2715,8 +2715,7 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
       }
     | YIELD exp %prec '?'                  { note_yield(); $$ = newyield($2); }
     | YIELD %prec '?'                      { note_yield(); $$ = newyield(newnullast()); }
-    /* `expr { ... }` is a value expression.  A following `while` is always a
-     * separate statement, so no do-while tail can be attached here. */
+    /* `expr { ... }` is a value expression. */
     | expr_block_start expr_block {
         finish_expr_block();
         $$ = $2;

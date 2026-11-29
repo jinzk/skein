@@ -353,12 +353,16 @@ def run_cases():
         "macro twice(x:expr){return #x*2;}\n"
         "macro call_all(f:expr,args:expr...){return #f(#args...);}\n"
         "macro scoped(n:ident,b:block){let #n=1;#b}\n"
+        "macro paste(a:ident,b:ident){let #a##_count=1;return #a ## #b;}\n"
+        "macro label(n:ident){println(#(n));}\n"
         "std.io.println(str(twice!(3)));\n"
     )
     user_macro_expected = (
         "macro twice(x: expr) { return #x * 2; }\n"
         "macro call_all(f: expr, args: expr...) { return #f(#args...); }\n"
         "macro scoped(n: ident, b: block) { let #n = 1; #b}\n"
+        "macro paste(a: ident, b: ident) { let #a ## _count = 1; return #a ## #b; }\n"
+        "macro label(n: ident) { println(#(n)); }\n"
         "std.io.println(str(twice!(3)));\n"
     )
     user_macro_path = write_temp(user_macro_source)

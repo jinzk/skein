@@ -21,6 +21,14 @@ extern thread_local bool g_resolve_imported_macros;
  * with this prefix so existing grammar slots accept it without new rules.
  * It is resolved positionally against that call's arguments, never by name. */
 #define USER_MACRO_ARG_PREFIX "\001macroarg:"
+/* `#a ## suffix` is encoded as a NAME with this prefix so existing name slots
+ * accept it.  The payload is `<left><SEP><right>`, where a right operand that
+ * is itself an ident fragment carries USER_MACRO_PARAM_PREFIX. */
+#define USER_MACRO_PASTE_PREFIX "\001macropaste:"
+#define USER_MACRO_PASTE_SEP "\001"
+/* `#(n)` is encoded as a NAME with this prefix; expansion turns it into a
+ * string literal containing the call-site spelling of an `ident` fragment. */
+#define USER_MACRO_STRINGIFY_PREFIX "\001macrostringify:"
 
 enum class user_macro_param_kind {
     expr,

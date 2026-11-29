@@ -207,6 +207,67 @@ def run_cases():
         stdout="100\n3",
     )
     check(
+        "user macro ident paste with literal suffix",
+        'macro make(a: ident) {\n'
+        '  let #a ## _count = 7;\n'
+        '  return #a ## _count;\n'
+        '}\n'
+        'func test(): int { return make!(user); }\n'
+        'std.io.println(str(test()));\n',
+        stdout="7",
+    )
+    check(
+        "user macro ident paste with ident fragment",
+        'macro make(a: ident, b: ident) {\n'
+        '  let #a ## #b = 9;\n'
+        '  return #a ## #b;\n'
+        '}\n'
+        'func test(): int { return make!(user, count); }\n'
+        'std.io.println(str(test()));\n',
+        stdout="9",
+    )
+    check(
+        "user macro stringify ident fragment",
+        'macro label(n: ident) {\n'
+        '  println(#(n));\n'
+        '}\n'
+        'label!(user_count);\n',
+        stdout="user_count",
+    )
+    check(
+        "user macro stringify rejects expr fragment",
+        'macro label(x: expr) { println(#(x)); }\n'
+        'func test() { label!(1); }\n'
+        'test();\n',
+        stderr="macro stringify requires an ident fragment",
+    )
+    check(
+        "user macro ident paste in type position",
+        'struct user_code { value: int; }\n'
+        'macro check(n: ident, v: expr) { return #v is #n ## _code; }\n'
+        'func test(): bool { return check!(user, 11); }\n'
+        'std.io.println(str(test()));\n',
+        stdout="false",
+    )
+    check(
+        "user macro ident paste rejects expr left operand",
+        'macro bad(a: expr) {\n'
+        '  let #a ## _count = 1;\n'
+        '  return 0;\n'
+        '}\n'
+        'func test(): int { return bad!(1); }\n',
+        stderr="identifier paste requires an ident fragment",
+    )
+    check(
+        "user macro ident paste rejects expr right operand",
+        'macro bad(a: ident, b: expr) {\n'
+        '  let #a ## #b = 1;\n'
+        '  return 0;\n'
+        '}\n'
+        'func test(): int { return bad!(x, 1); }\n',
+        stderr="identifier paste requires an ident fragment",
+    )
+    check(
         "user macro expr list fragment",
         'func add3(a: int, b: int, c: int): int { return a + b + c; }\n'
         'macro call_all(f: expr, args: expr...) { return #f(#args...); }\n'

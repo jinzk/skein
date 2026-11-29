@@ -3,8 +3,11 @@
 #include "diagnostics.h"
 #include "error_report.h"
 #include "macros.h"
+#include "repl_ui.h"
 #include "static_type.h"
 #include "structeval.h"
+#include "unicode.h"
+#include "unicode_ident.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -24,6 +27,10 @@ namespace {
 constexpr std::size_t kParamPrefixLen = sizeof(USER_MACRO_PARAM_PREFIX) - 1;
 constexpr std::size_t kExpandPrefixLen = sizeof(USER_MACRO_EXPAND_PREFIX) - 1;
 constexpr std::size_t kArgPrefixLen = sizeof(USER_MACRO_ARG_PREFIX) - 1;
+constexpr std::size_t kPastePrefixLen = sizeof(USER_MACRO_PASTE_PREFIX) - 1;
+constexpr char kPasteSep = USER_MACRO_PASTE_SEP[0];
+constexpr std::size_t kStringifyPrefixLen =
+    sizeof(USER_MACRO_STRINGIFY_PREFIX) - 1;
 
 struct macro_entry {
     std::string name;
@@ -255,6 +262,125 @@ void report_at_arg_text(int line, int column, const char *prefix,
     report_at(line, column, message.c_str());
 }
 
+bool paste_placeholder_of(const char *name, std::string *left,
+                          std::string *right) {
+    if (!name || std::strncmp(name, USER_MACRO_PASTE_PREFIX,
+                              kPastePrefixLen) != 0)
+        return false;
+    const char *start = name + kPastePrefixLen;
+    const char *sep = std::strchr(start, kPasteSep);
+    if (!sep)
+        return false;
+    if (left)
+        *left = std::string(start, sep);
+    if (right)
+        *right = sep + 1;
+    return true;
+}
+
+bool paste_operand_name(const std::string &operand, expansion_state &state,
+                        int line, int column, std::string *out) {
+    std::string param_name;
+    if (!placeholder_of(operand.c_str(), &param_name)) {
+        *out = operand;
+        return true;
+    }
+    auto it = state.values.find(param_name);
+    if (it == state.values.end()) {
+        report_at(line, column, "unknown macro placeholder",
+                  param_name.c_str());
+        state.failed = true;
+        return false;
+    }
+    if (it->second.kind != user_macro_param_kind::ident) {
+        report_at(line, column,
+                  "identifier paste requires an ident fragment",
+                  param_name.c_str());
+        state.failed = true;
+        return false;
+    }
+    mark_used(state, param_name);
+    *out = it->second.ident;
+    return true;
+}
+
+/* Resolve `#a ## suffix` / `#a ## #b` into one call-site spelling.  The result
+ * is deliberately not hygienically renamed: it is an explicitly generated
+ * call-site name, just like a plain `ident` fragment. */
+bool resolve_paste_name(const char *encoded, expansion_state &state,
+                        int line, int column, std::string *out) {
+    std::string left;
+    std::string right;
+    if (!paste_placeholder_of(encoded, &left, &right)) {
+        state.failed = true;
+        return false;
+    }
+    std::string left_name;
+    std::string right_name;
+    const std::string left_param = USER_MACRO_PARAM_PREFIX + left;
+    if (!paste_operand_name(left_param, state, line, column, &left_name) ||
+        !paste_operand_name(right, state, line, column, &right_name))
+        return false;
+
+    std::string combined = left_name + right_name;
+    std::string normalized;
+    std::string error;
+    if (!normalize_nfc(combined, normalized, error) ||
+        !unicode_ident::is_identifier(normalized)) {
+        report_at(line, column, "identifier paste produced an invalid name",
+                  combined.c_str());
+        state.failed = true;
+        return false;
+    }
+    for (const std::string &keyword : skein::repl_ui::keywords()) {
+        if (normalized == keyword) {
+            report_at(line, column, "identifier paste produced a keyword",
+                      normalized.c_str());
+            state.failed = true;
+            return false;
+        }
+    }
+    *out = normalized;
+    return true;
+}
+
+bool stringify_placeholder_of(const char *name, std::string *param) {
+    if (!name || std::strncmp(name, USER_MACRO_STRINGIFY_PREFIX,
+                              kStringifyPrefixLen) != 0)
+        return false;
+    if (param)
+        *param = name + kStringifyPrefixLen;
+    return true;
+}
+
+/* Resolve `#(n)` to the call-site spelling of an ident fragment.  Unlike paste,
+ * the result is a string literal and never participates in name resolution. */
+bool resolve_stringify_ident(const char *encoded, expansion_state &state,
+                             int line, int column, std::string *out) {
+    std::string param_name;
+    if (!stringify_placeholder_of(encoded, &param_name)) {
+        state.failed = true;
+        return false;
+    }
+    auto it = state.values.find(param_name);
+    if (it == state.values.end()) {
+        report_at(line, column, "unknown macro placeholder",
+                  param_name.c_str());
+        state.failed = true;
+        return false;
+    }
+    if (it->second.kind != user_macro_param_kind::ident) {
+        report_at(line, column,
+                  "macro stringify requires an ident fragment",
+                  param_name.c_str());
+        state.failed = true;
+        return false;
+    }
+    mark_used(state, param_name);
+    *out = it->second.ident;
+    return true;
+}
+
 bool type_name_from_arg(const struct ast *arg, std::string &out) {
     if (!arg)
         return false;
@@ -397,6 +523,37 @@ const skein::typecheck::TypeNode *substitute_type_node(
             skein::typecheck::type_from_constraint(arg->value->type);
         return node->nullable ? skein::typecheck::type_nullable(substituted)
                               : substituted;
+    }
+    std::string stringified;
+    if (stringify_placeholder_of(node->name.c_str(), &stringified)) {
+        report_at(line, column,
+                  "macro stringify cannot be used as a type or name",
+                  stringified.c_str());
+        state.failed = true;
+        return skein::typecheck::type_any();
+    }
+    std::string paste_left;
+    std::string paste_right;
+    if (paste_placeholder_of(node->name.c_str(), &paste_left,
+                             &paste_right)) {
+        if (state.block_clone || state.preserve_arg_placeholders) {
+            report_at(line, column,
+                      "identifier paste is not valid in a macro block; use #N");
+            state.failed = true;
+            return skein::typecheck::type_any();
+        }
+        std::string pasted;
+        if (!resolve_paste_name(node->name.c_str(), state, line, column,
+                                &pasted))
+            return skein::typecheck::type_any();
+        changed = true;
+        struct type_constraint *named = new_named_type_constraint(
+            pasted.c_str(), diag_current_source_name().c_str());
+        named->nullable = node->nullable;
+        const skein::typecheck::TypeNode *result =
+            skein::typecheck::type_from_constraint(named);
+        free_type_constraint(named);
+        return result;
     }
     if ((state.block_clone || state.preserve_arg_placeholders) &&
         placeholder_of(node->name.c_str(), &param_name)) {
@@ -662,6 +819,28 @@ std::string resolve_placeholder_or_name(const char *name, expansion_state &state
         state.failed = true;
         return arg_text;
     }
+    std::string stringified;
+    if (stringify_placeholder_of(name, &stringified)) {
+        report_at(line, column,
+                  "macro stringify cannot be used as a type or name",
+                  stringified.c_str());
+        state.failed = true;
+        return stringified;
+    }
+    std::string paste_left;
+    std::string paste_right;
+    if (paste_placeholder_of(name, &paste_left, &paste_right)) {
+        if (state.block_clone || state.preserve_arg_placeholders) {
+            report_at(line, column,
+                      "identifier paste is not valid in a macro block; use #N");
+            state.failed = true;
+            return paste_left;
+        }
+        std::string pasted;
+        if (!resolve_paste_name(name, state, line, column, &pasted))
+            return paste_left;
+        return pasted;
+    }
     if ((state.block_clone || state.preserve_arg_placeholders) &&
         placeholder_of(name, &param_name)) {
         report_at_arg_text(line, column, "named macro placeholder #",
@@ -889,6 +1068,50 @@ struct ast *clone_node(const struct ast *node, expansion_state &state,
                           param_name.c_str());
                 state.failed = true;
                 return newref(copy_string(param_name.c_str()));
+            }
+            std::string stringified;
+            if (stringify_placeholder_of(ref->name, &stringified)) {
+                std::string text;
+                if (state.block_clone || state.preserve_arg_placeholders) {
+                    report_at(node->line, node->column,
+                              "macro stringify is not valid in a macro block; "
+                              "use #N");
+                    state.failed = true;
+                    return newref(copy_string(stringified.c_str()));
+                }
+                if (!resolve_stringify_ident(ref->name, state, node->line,
+                                             node->column, &text))
+                    return newref(copy_string(stringified.c_str()));
+                struct value_t *value = newstrval(text.c_str());
+                if (!value) {
+                    yyerror("out of space");
+                    state.failed = true;
+                    return newref(copy_string(stringified.c_str()));
+                }
+                struct ast *result = newvalnode(value);
+                result->line = node->line;
+                result->column = node->column;
+                return result;
+            }
+            std::string paste_left;
+            std::string paste_right;
+            if (paste_placeholder_of(ref->name, &paste_left, &paste_right)) {
+                if (state.block_clone || state.preserve_arg_placeholders) {
+                    report_at(node->line, node->column,
+                              "identifier paste is not valid in a macro block; "
+                              "use #N");
+                    state.failed = true;
+                    return newref(copy_string(paste_left.c_str()));
+                }
+                std::string pasted;
+                if (!resolve_paste_name(ref->name, state, node->line,
+                                        node->column, &pasted))
+                    return newref(copy_string(paste_left.c_str()));
+                struct ast *result =
+                    newref(copy_string(pasted.c_str()));
+                result->line = node->line;
+                result->column = node->column;
+                return result;
             }
             std::string arg_text;
             if (macro_arg_index_of(ref->name, &arg_text)) {

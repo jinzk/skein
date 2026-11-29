@@ -62,6 +62,8 @@ macro name(param: expr, label: ident, body: block) {
 | --- | --- | --- | --- |
 | 表达式 | `x: expr` | 表达式位置 | 克隆调用点表达式，必要时加括号保持优先级 |
 | 标识符 | `n: ident` | 名字位置，如 `let #n = ...` | 保留调用点拼写，故意不参与 hygiene 重命名 |
+| 标识符拼接 | `#n ## suffix` / `#n ## #m` | 名字位置 | 把 `ident` 片段与字面后缀或另一个 `ident` 片段拼成一个新标识符 |
+| 标识符字符串化 | `#(n)` | 表达式位置 | 把 `ident` 片段的调用点拼写转为普通字符串 |
 | 表达式序列 | `xs: expr...` | 最后一个表达式参数，可紧接尾部 `block` | 展开为逗号分隔的表达式列表 |
 | 块 | `b: block` | 语句列表位置，写成 `#b` 且不带分号 | 必须是最后一个参数；克隆调用点语句列表 |
 | 类型 | `T: type` | 类型位置，如 `let x: #T`、`#v is #T` | 传入类型名；复合类型用 `type(...)` 包装；调用点拼写与 import 别名保留 |
@@ -73,6 +75,9 @@ macro name(param: expr, label: ident, body: block) {
 - `block` 只能有一个，且必须是整个参数列表的最后一个；
 - `block` 不能放进括号内；
 - `type` 片段不支持 `...`，不能作为值或名字使用；
+- `##` 只用于宏模板中的标识符拼接：左侧必须是 `ident` 片段，右侧可以是字面标识符或另一个 `ident` 片段；结果必须是合法且非关键字的标识符；
+- `#(n)` 只接受 `ident` 片段，生成普通字符串字面量，只能用于表达式位置；`expr` / `type` / `block` 片段不能字符串化；
+- 拼接结果按调用点名字处理，不参与 hygiene 重命名；右侧字面标识符只取拼写，不解析为模板里的变量；
 - 不支持 `pattern`、`module`、`operator` 片段；
 - `#名字` 只用于宏定义模板体，只能引用当前宏的参数，未声明的占位符是定义期语法错误；
 - 调用点的尾部 block 使用 `#N` 按位置引用实参，不能写 `#名字`；两者不混用。
@@ -88,6 +93,21 @@ macro with_value(name: ident, value: expr, body: block) {
 macro call_all(f: expr, args: expr...) {
   #f(#args...);
 }
+
+macro make_field(prefix: ident, name: ident) {
+  let #prefix ## _count = 1;
+  let #prefix ## #name = 2;
+}
+```
+
+`make_field!(user, total)` 会生成 `user_count` 和 `usertotal` 两个名字。
+
+```text
+macro label(n: ident) {
+  println(#(n));
+}
+
+label!(user_count)  // 打印 user_count
 ```
 
 `type` 片段只接受调用点的普通类型名、限定名（`pkg.Type` / `pkg.Proto`）和内建

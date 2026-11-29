@@ -1387,6 +1387,108 @@ static int make_macro_arg_token() {
     return SKEIN_TOK_NAME;
 }
 
+/* Encode `#a ## suffix` (or `#a ## #b`) as one NAME.  Both identifiers are
+ * normalized with make_name_token; the parser sees an ordinary name token and
+ * the macro expander resolves the concatenation. */
+static int make_macro_paste_token(bool right_is_param) {
+    std::string_view text(yytext, (std::size_t)yyleng);
+    const std::size_t paste = text.find("##");
+    if (paste == std::string_view::npos) {
+        yyerror("invalid identifier paste");
+        return 0;
+    }
+    std::size_t left_start = 1;
+    std::size_t left_end = paste;
+    while (left_end > left_start &&
+           (yytext[left_end - 1] == ' ' || yytext[left_end - 1] == '\t'))
+        --left_end;
+    std::size_t right_start = paste + 2;
+    while (right_start < text.size() &&
+           (yytext[right_start] == ' ' || yytext[right_start] == '\t'))
+        ++right_start;
+    if (right_is_param) {
+        if (right_start >= text.size() || yytext[right_start] != '#') {
+            yyerror("invalid identifier paste");
+            return 0;
+        }
+        ++right_start;
+    }
+    std::size_t right_end = text.size();
+    while (right_end > right_start &&
+           (yytext[right_end - 1] == ' ' || yytext[right_end - 1] == '\t'))
+        --right_end;
+
+    int left_tok = make_name_token(yytext + left_start,
+                                   (int)(left_end - left_start));
+    if (left_tok == 0)
+        return 0;
+    std::string left(yylval.str);
+    std::free(yylval.str);
+    int right_tok = make_name_token(yytext + right_start,
+                                    (int)(right_end - right_start));
+    if (right_tok == 0)
+        return 0;
+    std::string right(yylval.str);
+    std::free(yylval.str);
+    (void)left_tok;
+    (void)right_tok;
+
+    std::string raw = std::string(USER_MACRO_PASTE_PREFIX) + left +
+                      USER_MACRO_PASTE_SEP;
+    if (right_is_param)
+        raw += USER_MACRO_PARAM_PREFIX;
+    raw += right;
+    yylval.str = (char *)std::malloc(raw.size() + 1);
+    if (!yylval.str) {
+        yyerror("out of space");
+        return 0;
+    }
+    std::memcpy(yylval.str, raw.data(), raw.size() + 1);
+    note_for_name_token();
+    return SKEIN_TOK_NAME;
+}
+
+/* Encode `#(n)` as a NAME with a reserved prefix.  Only ident fragments are
+ * stringified, so the payload is the normalized parameter name. */
+static int make_macro_stringify_token() {
+    std::string_view text(yytext, (std::size_t)yyleng);
+    const std::size_t open = text.find('(');
+    const std::size_t close = text.find(')',
+                                        open == std::string_view::npos
+                                            ? 0 : open + 1);
+    if (open == std::string_view::npos || close == std::string_view::npos) {
+        yyerror("invalid macro stringify syntax");
+        return 0;
+    }
+    std::size_t name_start = open + 1;
+    std::size_t name_end = close;
+    while (name_start < name_end &&
+           (yytext[name_start] == ' ' || yytext[name_start] == '\t'))
+        ++name_start;
+    while (name_end > name_start &&
+           (yytext[name_end - 1] == ' ' || yytext[name_end - 1] == '\t'))
+        --name_end;
+    int name_tok = make_name_token(yytext + name_start,
+                                   (int)(name_end - name_start));
+    if (name_tok == 0)
+        return 0;
+    (void)name_tok;
+    std::string name(yylval.str);
+    std::free(yylval.str);
+
+    const std::size_t prefix_len = std::strlen(USER_MACRO_STRINGIFY_PREFIX);
+    char *raw = (char *)std::malloc(prefix_len + name.size() + 1);
+    if (!raw) {
+        yyerror("out of space");
+        return 0;
+    }
+    std::memcpy(raw, USER_MACRO_STRINGIFY_PREFIX, prefix_len);
+    std::memcpy(raw + prefix_len, name.data(), name.size() + 1);
+    yylval.str = raw;
+    note_for_name_token();
+    return SKEIN_TOK_NAME;
+}
+
 /*
  * Decide whether an opening brace introduces a block body.  Only syntactic
  * positions that always require a body are treated as blocks; everything else
@@ -1502,6 +1604,7 @@ OCT_DIGITS [0-7](_?[0-7])*
 EXP ([Ee][-+]?{DIGITS})
 
 ASCII_NAME [A-Za-z_][A-Za-z0-9_]*
+HSPACE [ \t]*
 
 UTF8_2 [\xC2-\xDF][\x80-\xBF]
 UTF8_3 [\xE0-\xEF][\x80-\xBF]{2}
@@ -1598,6 +1701,27 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 
 "$" {
     int tok = make_placeholder_token();
+    if (tok == 0)
+        return 0;
+    YYRET(tok);
+}
+
+"#"{HSPACE}"("{HSPACE}{UNICODE_NAME}{HSPACE}")" {
+    int tok = make_macro_stringify_token();
+    if (tok == 0)
+        return 0;
+    YYRET(tok);
+}
+
+"#"{UNICODE_NAME}{HSPACE}"##"{HSPACE}{UNICODE_NAME} {
+    int tok = make_macro_paste_token(false);
+    if (tok == 0)
+        return 0;
+    YYRET(tok);
+}
+
+"#"{UNICODE_NAME}{HSPACE}"##"{HSPACE}"#"{UNICODE_NAME} {
+    int tok = make_macro_paste_token(true);
     if (tok == 0)
         return 0;
     YYRET(tok);

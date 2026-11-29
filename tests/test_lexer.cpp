@@ -366,6 +366,22 @@ void check_user_macro_tokens() {
             "expr... placeholder name mismatch");
 }
 
+void check_user_macro_paste_tokens() {
+    std::vector<token> tokens = lex_source(
+        "#a ## _count\n#a ## #b\n#(n)\n");
+    require(has_text(tokens, SKEIN_TOK_NAME,
+                     USER_MACRO_PASTE_PREFIX "a" USER_MACRO_PASTE_SEP
+                     "_count"),
+            "identifier paste was not encoded as a name");
+    require(has_text(tokens, SKEIN_TOK_NAME,
+                     USER_MACRO_PASTE_PREFIX "a" USER_MACRO_PASTE_SEP
+                     USER_MACRO_PARAM_PREFIX "b"),
+            "fragment paste was not encoded as a name");
+    require(has_text(tokens, SKEIN_TOK_NAME,
+                     USER_MACRO_STRINGIFY_PREFIX "n"),
+            "macro stringify was not encoded as a name");
+}
+
 } // namespace
 
 int main() {
@@ -392,6 +408,7 @@ int main() {
     check_contextual_weak_keyword();
     check_contextual_is_keyword();
     check_user_macro_tokens();
+    check_user_macro_paste_tokens();
 
     std::printf("lexer_test: ok\n");
     return 0;

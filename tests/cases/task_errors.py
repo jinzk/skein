@@ -519,9 +519,9 @@ def run_cases():
         stdout_all=["= true", "= y"],
     )
     check(
-        "expr block on error value",
+        "block expression on error value",
         "import std;\n"
-        "let v = expr {\n"
+        "let v = @{\n"
         "  let a = 3;\n"
         "  a + 4;\n"
         "} on error(e) { std.error.recover!(0); };\n"
@@ -529,9 +529,9 @@ def run_cases():
         stdout="= 7",
     )
     check(
-        "expr block on error catches fail",
+        "block expression on error catches fail",
         "import std;\n"
-        "let v = expr {\n"
+        "let v = @{\n"
         "  std.error.fail!(\"boom\");\n"
         "  1;\n"
         "} on error(e) {\n"
@@ -542,9 +542,9 @@ def run_cases():
         stdout_all=["boom", "= 42"],
     )
     check(
-        "expr block on error catches runtime",
+        "block expression on error catches runtime",
         "import std;\n"
-        "let v = expr {\n"
+        "let v = @{\n"
         "  1 / 0;\n"
         "} on error(e) {\n"
         "  std.io.print(std.error.kind(e));\n"
@@ -554,18 +554,18 @@ def run_cases():
         stdout_all=["runtime", "= -1"],
     )
     check(
-        "expr block on error result unwrap",
+        "block expression on error result unwrap",
         "import std;\n"
-        "let v = expr {\n"
+        "let v = @{\n"
         "  std.result.ok(11);\n"
         "} on error(e) { std.error.recover!(0); };\n"
         "v\n",
         stdout="= 11",
     )
     check(
-        "expr block on error result error",
+        "block expression on error result error",
         "import std;\n"
-        "let v = expr {\n"
+        "let v = @{\n"
         "  std.result.err(\"bad\");\n"
         "} on error(e) {\n"
         "  std.io.print(str(e));\n"
@@ -575,22 +575,22 @@ def run_cases():
         stdout_all=["bad", "= 12"],
     )
     check(
-        "expr block on error declaration value",
+        "block expression on error declaration value",
         "import std;\n"
-        "let a = expr {\n"
+        "let a = @{\n"
         "  let x = 5;\n"
         "} on error(e) { std.error.recover!(1); };\n"
-        "let b = expr {\n"
+        "let b = @{\n"
         "} on error(e) { std.error.recover!(2); };\n"
         "std.io.print(a);\n"
         "std.io.print(b);\n",
         stdout_all=["null", "null"],
     )
     check(
-        "expr block on error pass",
+        "block expression on error pass",
         "import std;\n"
         "func inner() {\n"
-        "  return expr {\n"
+        "  return @{\n"
         "    std.error.fail!(\"deep\");\n"
         "  } on error(e) { std.error.pass!(e); };\n"
         "}\n"
@@ -602,10 +602,10 @@ def run_cases():
         stdout_all=["outer deep", "= 8"],
     )
     check(
-        "expr block on error return",
+        "block expression on error return",
         "import std;\n"
         "func f() {\n"
-        "  let v = expr {\n"
+        "  let v = @{\n"
         "    return 5;\n"
         "  } on error(e) { std.error.recover!(0); };\n"
         "  return v + 1;\n"
@@ -614,12 +614,12 @@ def run_cases():
         stdout="= 5",
     )
     check(
-        "expr block on error break continue",
+        "block expression on error break continue",
         "import std;\n"
         "let total = 0;\n"
         "let i = 0;\n"
         "while (i < 5) {\n"
-        "  let v = expr {\n"
+        "  let v = @{\n"
         "    i = i + 1;\n"
         "    if (i == 2) { continue; }\n"
         "    if (i == 4) { break; }\n"
@@ -632,10 +632,10 @@ def run_cases():
         stdout_all=["40", "4"],
     )
     check(
-        "expr block on error then while",
+        "block expression on error then while",
         "import std;\n"
         "func f(n) {\n"
-        "  let v = expr { n + 1; } on error(e) { std.error.recover!(0); };\n"
+        "  let v = @{ n + 1; } on error(e) { std.error.recover!(0); };\n"
         "  let i = 0;\n"
         "  while (i < 3) { i = i + 1; }\n"
         "  return v + i;\n"
@@ -644,21 +644,21 @@ def run_cases():
         stdout="= 14",
     )
     check(
-        "expr block on error closure capture",
+        "block expression on error closure capture",
         "import std;\n"
         "func make(base) {\n"
         "  return func(x) {\n"
-        "    return expr { base + x; } on error(e) { std.error.recover!(-1); };\n"
+        "    return @{ base + x; } on error(e) { std.error.recover!(-1); };\n"
         "  };\n"
         "}\n"
         "make(10)(5)\n",
         stdout="= 15",
     )
     check(
-        "expr block on error defer",
+        "block expression on error defer",
         "import std;\n"
         "func f(flag) {\n"
-        "  return expr {\n"
+        "  return @{\n"
         "    defer std.io.print(\"deferred\");\n"
         "    if (flag) { std.error.fail!(\"flagged\"); }\n"
         "    1;\n"
@@ -669,17 +669,17 @@ def run_cases():
         stdout_all=["deferred", "1", "deferred", "2"],
     )
     check(
-        "expr block expression statement",
+        "block expression statement",
         "import std;\n"
-        "expr {\n"
+        "@{\n"
         "  std.io.print(\"x\");\n"
         "};\n",
         stdout="x",
     )
     check(
-        "expr block keeps statement semicolons",
+        "block expression keeps statement semicolons",
         "import std;\n"
-        "let v = expr {\n"
+        "let v = @{\n"
         "  1\n"
         "} on error(e) { std.error.recover!(0); };\n"
         "v\n",

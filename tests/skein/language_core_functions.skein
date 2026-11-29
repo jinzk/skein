@@ -47,8 +47,8 @@ ts_test("expression lambda precedence", func() {
   ts_eq(f(3), 7);
 });
 
-ts_test("lambda expr block body", func() {
-  let f = (x, y) -> expr {
+ts_test("lambda block expression body", func() {
+  let f = (x, y) -> @{
     let product = x * y;
     product + 1;
   };
@@ -77,7 +77,7 @@ ts_test("lambda brace block body", func() {
   let dict_body = (x) -> ({ "v": x });
   ts_eq(dict_body(4)["v"], 4);
 
-  let explicit = (x) -> expr { x + 1; };
+  let explicit = (x) -> @{ x + 1; };
   ts_eq(explicit(5), 6);
 });
 

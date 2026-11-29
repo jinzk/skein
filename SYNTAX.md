@@ -36,7 +36,7 @@ return break continue goto
 null true false
 ```
 
-`on` / `error` 不是全局保留字：它们只在 `expr on error(e) { ... }` handler
+`on` / `error` 不是全局保留字：它们只在 `@{ ... } on error(e) { ... }` handler
 位置作为 contextual keyword（保留 `%prec ON` 的绑定规则）；其他位置仍是普通
 标识符，可声明为变量、字段名或类型名。日志宏使用规范路径
 `std.log.error!`；`error!` 只有用户自定义宏时才会解析。
@@ -60,9 +60,7 @@ contextual keyword；其他位置可作为变量、字段或宏名。
 contextual keyword，不是全局保留字：`launch f()` 启动 task，`await f()` 等价
 `std.task.wait!(launch f())`。详见任务章节。
 
-`expr` 是值块表达式的 contextual keyword：只在表达式起始且同一行紧跟 `{` 时识别
-（`expr { ... }`），其他位置仍是普通标识符，可作变量、字段或类型名。`do` 只用于
-`do ... while` 循环，不再表示块表达式。
+`@{ ... }` 是块表达式；`@{` 是独立 token，`@` 后跟标识符仍是装饰器。
 
 协议类型声明关键字为 `proto`，属于全局保留字（`proto Drawable`）；`protocol`
 不再是关键字。泛型约束列表里的 `proto` 与 `type` 一样是 contextual 标记，只在
@@ -594,7 +592,7 @@ let inc2 = (x) -> x + 1;
 let add = (a, b) -> a + b;
 let zero = () -> 7;
 
-let multiply_add = (a, b) -> expr {
+let multiply_add = (a, b) -> @{
   let product = a * b;
   product + 1;
 };
@@ -605,7 +603,7 @@ let brace_add = (a, b) -> {
 };
 ```
 
-- `-> { ... }` 是 lambda 的函数体（裸 `{ ... }`），值为最后一个表达式的值；运行时等价于 `-> expr { ... }`，但 lambda 体推荐直接写 `-> { ... }`，因为 `-> expr { ... }` 仍按值块表达式处理并触发 `return` 警告；
+- `-> { ... }` 是 lambda 的函数体（裸 `{ ... }`），值为最后一个表达式的值；运行时等价于 `-> @{ ... }`，但 lambda 体推荐直接写 `-> { ... }`，因为 `-> @{ ... }` 仍触发 `return` 警告；
 - 在 `-> { ... }` 块内写 `return` 会从该 lambda 返回，这是正常写法，与 `func` 一致；块的最后一个表达式也可以作为返回值；
 - `->` 后也可以跟普通表达式；要返回 dict 作为 lambda 表达式体时用 `({...})`，因为 `->` 后第一个 `{` 固定按块处理；
 - 单参数可以写 `x -> ...` 或 `(x) -> ...`，多参数使用 `(a, b) -> ...`，零参数使用 `() -> ...`；
@@ -947,7 +945,7 @@ opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型
 1 + 2    // 交互顶层
 ```
 
-交互顶层的普通表达式、赋值和自增可以省略结尾分号；`let` / `const`（含解构）、`import` / `include`、`defer`、`return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要。以块结尾的表达式（带尾块的宏调用、`expr { ... }`、`on error(e) { ... }`）作为语句时在脚本和交互模式都可以省略结尾分号：词法器在块后的下一个 token 不能延续表达式时自动补上分隔符。`expr { ... }` 的交互模式收尾规则见 5.10。
+交互顶层的普通表达式、赋值和自增可以省略结尾分号；`let` / `const`（含解构）、`import` / `include`、`defer`、`return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要。以块结尾的表达式（带尾块的宏调用、`@{ ... }`、`on error(e) { ... }`）作为语句时在脚本和交互模式都可以省略结尾分号：词法器在块后的下一个 token 不能延续表达式时自动补上分隔符。`@{ ... }` 的交互模式收尾规则见 5.10。
 
 代码块中的表达式语句需要分号：
 
@@ -1616,7 +1614,7 @@ do {
 } while condition;
 ```
 
-`do ... while` 至少执行一次循环体。`do` 只用于循环，不再表示块表达式；独立的取值块用 `expr { ... }`。推荐把 `while` 紧接在 `}` 后面，`skein fmt` 会输出成 `} while (...);` 的紧凑形式。带括号形式的结尾分号可以省略，也可以保留（会当作空语句）；省略条件括号的形式必须以 `;` 结尾。
+`do ... while` 至少执行一次循环体。独立的取值块用 `@{ ... }`。推荐把 `while` 紧接在 `}` 后面，`skein fmt` 会输出成 `} while (...);` 的紧凑形式。带括号形式的结尾分号可以省略，也可以保留（会当作空语句）；省略条件括号的形式必须以 `;` 结尾。
 
 ### 5.5 for
 
@@ -2106,18 +2104,18 @@ load() on error(e) {
 };
 ```
 
-`expr { ... }` 是块表达式：
+`@{ ... }` 是块表达式：
 
-它的设计用途是在需要值的位置包住若干语句，例如 `let a = expr { ... };`、函数参数或返回值。如果只是想开一个局部作用域，写裸 `{ ... }`，不要写 `expr { ... }`；后者是取值表达式，作为独立语句时也可以省略结尾 `;`（见 5.1）。普通代码块（函数体、`if` / `while` / `for` 体、`-> { ... }` 的 lambda 体）继续使用裸 `{ ... }`，不要用 `expr` 再包一层；块内 `return` 警告就是为了鼓励前一种写法，避免在块表达式中提前退出。`expr` 只在表达式起始且同一行紧跟 `{` 时作为关键字，其他位置仍是普通标识符。
+它用于需要值的位置，例如 `let a = @{ ... };`、函数参数或返回值。如果只是想开一个局部作用域，写裸 `{ ... }`；作为独立语句时也可以省略结尾 `;`（见 5.1）。普通代码块（函数体、`if` / `while` / `for` 体、`-> { ... }` 的 lambda 体）继续使用裸 `{ ... }`。
 
 ```text
 import std;
-let n = expr {
+let n = @{
   let a = parse_positive(input);
   a * 2;
 };
 
-let safe = expr {
+let safe = @{
   let a = parse_positive(input);
   a * 2;
 } on error(e) {
@@ -2130,10 +2128,10 @@ let safe = expr {
 
 - 块的值是最后一个语句的值：表达式和赋值取其值；`let` / `const` / 函数等声明、`while` / `for`、空块为 `null`；
 - 块内语句仍然必须写分号，包括最后一条；
-- `on error` 可选；`std.error.recover!` 的值成为整个 `expr ... on error` 表达式的值；
-- `return` / `break` / `continue` 直接穿出块；在 `expr { ... }` 块表达式中使用 `return` 会发出警告（包括 `-> expr { ... }` 和 lambda 体内的 `expr { ... }`），推荐用块的最后一条表达式作为值，或改用裸 `{ ... }` 写普通语句块；
-- 该警告只针对 `expr { ... }` 块表达式；`do { ... } while (...)` 循环体中的 `return` 不触发警告；`-> { ... }` 直接作为 lambda 块体时也不触发该警告；
-- `expr { ... }` 作为独立语句时可以省略末尾 `;`：词法器读到 `}` 后会判断下一个 token 是否为 `on` / `is` / `as` 等续接 token，否则自动补上分隔符。交互模式在 `}` 所在行的末尾直接收尾并输出块的值；
+- `on error` 可选；`std.error.recover!` 的值成为整个 `@{ ... } on error` 表达式的值；
+- `return` / `break` / `continue` 直接穿出块；在块表达式中使用 `return` 会发出警告（包括 `-> @{ ... }` 和 lambda 体内的 `@{ ... }`），推荐用块的最后一条表达式作为值，或改用裸 `{ ... }` 写普通语句块；
+- 该警告只针对块表达式；`do { ... } while (...)` 循环体中的 `return` 不触发警告；`-> { ... }` 直接作为 lambda 块体时也不触发该警告；
+- `@{ ... }` 作为独立语句时可以省略末尾 `;`：词法器读到 `}` 后会判断下一个 token 是否为 `on` / `is` / `as` 等续接 token，否则自动补上分隔符。交互模式在 `}` 所在行的末尾直接收尾并输出块的值；
 
 `std.error.fail!` 接受任意值，但统一转换成 `error`：
 

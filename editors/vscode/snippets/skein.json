@@ -30,10 +30,10 @@
     ],
     "description": "Block-bodied lambda"
   },
-  "Skein expr block": {
-    "prefix": "exprblock",
+  "Skein block expression": {
+    "prefix": "blockexpr",
     "body": [
-      "let ${1:value} = expr {",
+      "let ${1:value} = @{",
       "\t$0",
       "};"
     ],

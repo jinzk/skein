@@ -59,7 +59,7 @@ xs |> f(a)       // f(xs, a)
 括号外换行通常表示语句结束；`()`、`[]`、`{}` 内部换行会被忽略。
 
 - 块内每条表达式语句都要以 `;` 结尾，包括块的最后一条；
-- 脚本顶层表达式语句需要 `;`；只有交互顶层可以省略（带尾块的宏调用、`expr { ... }`、`on error(e) { ... }` 仍可省略）；
+- 脚本顶层表达式语句需要 `;`；只有交互顶层可以省略（带尾块的宏调用、`@{ ... }`、`on error(e) { ... }` 仍可省略）；
 - `let` / `const` / `return` / `break` / `continue` / `fail` 等语句要 `;`；
 - `if` / `while` / `for` / `func` 的块结束处不需要 `;`。
 
@@ -242,7 +242,7 @@ std.io.println(str(n));
 ```
 
 - `std.error.fail!(expr);` 抛出错误，`std.error.fail!();` 抛出空错误；
-- `expr on error(e) { ... }` 捕获错误；
+- `@{ ... } on error(e) { ... }` 捕获错误；
 - handler 必须以 `recover`、`pass` 或 `fail` 结尾；
 - `std.error.recover!(expr);` 的值成为整个 `on error` 表达式的值。
 

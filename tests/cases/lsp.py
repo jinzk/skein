@@ -482,20 +482,20 @@ def run_cases():
             )
             assert any(item["name"] == "value" for item in symbols), symbols
 
-            # `expr` block returns surface as warnings; lambda block returns do not.
+            # block expression returns surface as warnings; lambda block returns do not.
             did_change(
                 session,
                 uri,
                 7,
                 "func f() {\n"
-                "  let v = expr { return 5; };\n"
+                "  let v = @{ return 5; };\n"
                 "  return v;\n"
                 "}\n"
                 "f();\n",
             )
             diagnostics = session.wait_for_diagnostics(uri)
             assert any(
-                "return inside an expr block" in item["message"]
+                "return inside a block expression" in item["message"]
                 for item in diagnostics
             ), diagnostics
             assert any(item["severity"] == 2 for item in diagnostics), diagnostics
@@ -512,7 +512,7 @@ def run_cases():
             )
             diagnostics = session.wait_for_diagnostics(uri)
             assert not any(
-                "return inside an expr block" in item["message"]
+                "return inside a block expression" in item["message"]
                 for item in diagnostics
             ), diagnostics
 

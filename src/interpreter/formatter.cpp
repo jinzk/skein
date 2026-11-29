@@ -63,8 +63,8 @@ const char *const OPERATORS[] = {
     "<<=", ">>=", "...", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=",
     "|=",  "^=",  "|>",  "->", "=>", "::", "&&", "||", "<<", ">>", "<>",
     "!=",  "==",  ">=",  "<=", "..", "+",  "-",  "*",  "/",  "%",  "=",
-    ",",   ":",   ";",   "&",  "|",  "^",  "~",  "!",  "@",  "?",  "$", "#",
-    "{",   "}",   "[",   "]",  "(",  ")",  "<",  ">",  ".",
+    ",",   ":",   ";",   "&",  "|",  "^",  "~",  "!",  "@{", "@",  "?",
+    "$",   "#",   "{",   "}",  "[",   "]",  "(",  ")",  "<",  ">",  ".",
 };
 
 bool consume_quoted(const std::string &source, std::size_t &pos, char quote,
@@ -265,7 +265,7 @@ bool is_trivia(TokenKind kind) {
 }
 
 bool is_open(const std::string &text) {
-    return text == "(" || text == "[" || text == "{";
+    return text == "(" || text == "[" || text == "{" || text == "@{";
 }
 
 bool is_close(const std::string &text) {
@@ -335,11 +335,11 @@ bool should_space(const Token &prev, const Token &cur, bool expect_operand,
         return ternary_pending;
     if (p == ":")
         return true;
-    if (c == "{")
+    if (c == "{" || c == "@{")
         return true;
     if (c == "}")
         return p == ";";
-    if (p == "{")
+    if (p == "{" || p == "@{")
         return c != "}";
     if (p == "," || p == ";")
         return true;
@@ -477,7 +477,7 @@ const Token *last_code(const Line &line) {
 
 bool line_opens_body(const Line &line) {
     const Token *first = first_code(line);
-    return first && first->raw == "{";
+    return first && (first->raw == "{" || first->raw == "@{");
 }
 
 bool line_is_close_brace(const Line &line) {
@@ -517,7 +517,7 @@ bool matching_open_is_do(const std::vector<Line> &out) {
                 continue;
             if (token->raw == "}") {
                 ++depth;
-            } else if (token->raw == "{") {
+            } else if (token->raw == "{" || token->raw == "@{") {
                 if (depth > 0) {
                     --depth;
                     continue;

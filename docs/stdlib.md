@@ -1674,10 +1674,10 @@ let n = parse(input) on error(e) {
 - `launch f() on error(...)` 会产生 `launch` warning，因为 handler 不能捕获
   任务体内的 `fail`；请改写为 `wait` 形式。
 
-`expr { ... }` 是块表达式，值为最后一个语句的值：
+`@{ ... }` 是块表达式，值为最后一个语句的值：
 
 ```text
-let v = expr {
+let v = @{
   let a = parse(input);
   a * 2;
 };                                  // v
@@ -1689,7 +1689,7 @@ let v = expr {
 
 ```text
 import std;
-let n = expr {
+let n = @{
   let a = parse(input);
   a * 2;
 } on error(e) {

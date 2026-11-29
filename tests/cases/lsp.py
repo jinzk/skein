@@ -582,8 +582,8 @@ def run_cases():
                 session,
                 uri,
                 12,
-                "macro wrap(T: type, v: expr) { let x: #T = #v; return x; }\n"
-                "func use(v) { return wrap!(int, v); }\n"
+                "macro wrap(T: type[int], v: expr[literal]) { let x: #T = #v; return x; }\n"
+                "func use(v) { return wrap!(int, 1); }\n"
                 "wra\n",
             )
             session.wait_for_diagnostics(uri)
@@ -602,7 +602,7 @@ def run_cases():
                     "position": {"line": 1, "character": 22},
                 },
             )
-            assert "macro wrap(T: type, v: expr)" in (
+            assert "macro wrap(T: type[int], v: expr[literal])" in (
                 macro_hover["contents"]["value"]
             ), macro_hover
             macro_definitions = session.request(

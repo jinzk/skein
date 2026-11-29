@@ -41,9 +41,12 @@ enum class user_macro_param_kind {
 struct user_macro_param {
     user_macro_param_kind kind;
     std::string name;
-    /* Non-empty only for `name: ident[a, b]`.  Call-site spellings outside
-     * this list are rejected when the fragment is bound, before expansion. */
-    std::vector<std::string> allowed_idents;
+    /* Call-site constraints inside `[...]`, interpreted by `kind`:
+     *   ident: allowed identifier spellings
+     *   expr:  expression forms such as `lvalue`, `const`, `literal`
+     *   type:  allowed simple type names
+     * Checked when the fragment is bound, before expansion. */
+    std::vector<std::string> constraints;
     int line = 0;
     int column = 0;
 };

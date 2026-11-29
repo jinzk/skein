@@ -288,14 +288,92 @@ def run_cases():
         stdout="4",
     )
     check(
-        "user macro value list requires ident fragment",
-        'macro bad(x: expr[fast, safe]) { return 1; }\n',
-        stderr="only ident parameters support a value list",
+        "user macro expr lvalue constraint accepts lvalue",
+        'macro setv(x: expr[lvalue], v: expr) { #x = #v; }\n'
+        'func test(): int { let a = 1; setv!(a, 7); return a; }\n'
+        'println(str(test()));\n',
+        stdout="7",
     )
     check(
-        "user macro ident value list rejects duplicates",
+        "user macro expr lvalue constraint rejects expression",
+        'macro setv(x: expr[lvalue], v: expr) { #x = #v; }\n'
+        'func test(): int { setv!(1 + 2, 7); return 1; }\n',
+        stderr="expr argument must be an lvalue",
+    )
+    check(
+        "user macro expr const constraint accepts literal expression",
+        'macro twice_const(x: expr[const]) { return #x * 2; }\n'
+        'func test(): int { return twice_const!(1 + 2); }\n'
+        'println(str(test()));\n',
+        stdout="6",
+    )
+    check(
+        "user macro expr const constraint accepts unary expression",
+        'macro twice_const(x: expr[const]) { return #x * 2; }\n'
+        'func test(): int { return twice_const!(-1 + 2); }\n'
+        'println(str(test()));\n',
+        stdout="2",
+    )
+    check(
+        "user macro expr const constraint rejects variable",
+        'macro twice_const(x: expr[const]) { return #x * 2; }\n'
+        'func test(): int { let n = 2; return twice_const!(n); }\n',
+        stderr="expr argument must be constant",
+    )
+    check(
+        "user macro expr literal constraint accepts boolean literal",
+        'macro keep_literal(x: expr[literal]) { return #x; }\n'
+        'func test(): bool { return keep_literal!(true); }\n'
+        'println(str(test()));\n',
+        stdout="true",
+    )
+    check(
+        "user macro expr literal constraint accepts literal",
+        'macro keep_literal(x: expr[literal]) { return #x; }\n'
+        'func test(): int { return keep_literal!(42); }\n'
+        'println(str(test()));\n',
+        stdout="42",
+    )
+    check(
+        "user macro expr literal constraint rejects expression",
+        'macro keep_literal(x: expr[literal]) { return #x; }\n'
+        'func test(): int { return keep_literal!(1 + 2); }\n',
+        stderr="expr argument must be a literal",
+    )
+    check(
+        "user macro type constraint accepts listed names",
+        'macro zero(T: type[int, float]) { let v: #T = 0; return v; }\n'
+        'func test(): int { return zero!(int); }\n'
+        'println(str(test()));\n',
+        stdout="0",
+    )
+    check(
+        "user macro type constraint rejects unlisted names",
+        'macro zero(T: type[int, float]) { let v: #T = 0; return v; }\n'
+        'func test(): int { return zero!(bool); }\n',
+        stderr="macro type constraint failed: bool",
+    )
+    check(
+        "user macro type constraint canonicalizes builtin names",
+        'macro val(T: type[str]) { let v: #T = "ok"; return v; }\n'
+        'func test(): string { return val!(string); }\n'
+        'println(test());\n',
+        stdout="ok",
+    )
+    check(
+        "user macro expr constraint rejects unknown value",
+        'macro bad(x: expr[fast]) { return 1; }\n',
+        stderr="unknown macro expr constraint: fast",
+    )
+    check(
+        "user macro constraint rejects duplicates",
         'macro bad(n: ident[fast, fast]) { println(#(n)); }\n',
-        stderr="duplicate macro ident value: fast",
+        stderr="duplicate macro constraint value: fast",
+    )
+    check(
+        "user macro constraint rejects block fragment",
+        'macro bad(b: block[fast]) { #b }\n',
+        stderr="only expr, ident and type parameters support constraints",
     )
     check(
         "user macro ident paste in type position",

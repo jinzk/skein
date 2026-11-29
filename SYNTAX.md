@@ -895,7 +895,9 @@ name!(expr, ...) { statements }
 `expr...` 的每个展开值各占一个位置；嵌套宏的 block 中 `#N` 绑定最近的宏调用。
 `ident` 片段可用 `#n ## suffix` 或 `#n ## #m` 拼接标识符，结果按调用点名字处理；
 `#(n)` 把 `ident` 片段转为普通字符串。`ident[a, b]` 给标识符片段声明调用点白名单，
-在实参绑定时检查；受约束片段仍可拼接和字符串化。
+在实参绑定时检查；受约束片段仍可拼接和字符串化。`expr[lvalue]`、`expr[const]`、
+`expr[literal]` 分别要求实参是左值、常量表达式或字面量；`type[A, B]` 把类型实参限制在
+列出的类型名内。这些约束都在宏展开前检查，不属于 `union` 类型。
 
 首批宏：
 
@@ -917,7 +919,8 @@ capture! { statements }
 
 宏在 typecheck 前展开成普通 AST，不提供类型内省、编译期执行、递归展开或专用
 opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型位置；简单类型名可裸写，
-复合类型（如 `list[int]`、`(int) -> int`）用 `type(...)` 包装；
+复合类型（如 `list[int]`、`(int) -> int`）用 `type(...)` 包装，`type[A, B]`
+可以在实参绑定阶段限制允许的类型名；
 详细规则见 [`docs/macros.md`](docs/macros.md) 与
 [`docs/macros_user_defined.md`](docs/macros_user_defined.md)。
 

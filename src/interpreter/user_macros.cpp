@@ -2049,13 +2049,127 @@ struct ast *expand_macro_impl(struct ast *callee, struct ast *args,
                               struct ast *block, int line, int column,
                               bool generator);
 
+bool constraint_contains(const user_macro_param &param,
+                         const std::string &value) {
+    return std::find(param.constraints.begin(), param.constraints.end(),
+                     value) != param.constraints.end();
+}
+
 bool ident_value_allowed(const user_macro_param &param,
                          const std::string &ident) {
-    if (param.allowed_idents.empty())
+    if (param.constraints.empty())
         return true;
-    return std::find(param.allowed_idents.begin(),
-                     param.allowed_idents.end(), ident) !=
-           param.allowed_idents.end();
+    return constraint_contains(param, ident);
+}
+
+bool is_expr_literal(const struct ast *node) {
+    if (!node)
+        return false;
+    if (node->nodetype == 'V' || node->nodetype == NODE_ENUM_LITERAL)
+        return true;
+    if (node->nodetype == 'l') {
+        const struct list_node *list = (const struct list_node *)node;
+        return (!list->value || is_expr_literal(list->value)) &&
+               (!list->next || is_expr_literal(list->next));
+    }
+    if (node->nodetype == 'd') {
+        const struct dict_node *dict = (const struct dict_node *)node;
+        return (!dict->key || is_expr_literal(dict->key)) &&
+               (!dict->value || is_expr_literal(dict->value)) &&
+               (!dict->next || is_expr_literal(dict->next));
+    }
+    if (node->nodetype == NODE_TUPLE) {
+        const struct list_node *tuple = (const struct list_node *)node;
+        return (!tuple->value || is_expr_literal(tuple->value)) &&
+               (!tuple->next || is_expr_literal(tuple->next));
+    }
+    return false;
+}
+
+bool is_const_expr(const struct ast *node) {
+    if (!node)
+        return false;
+    switch (node->nodetype) {
+        case 'V':
+        case NODE_ENUM_LITERAL:
+            return true;
+        case 'M':
+        case '!':
+        case '~':
+            return is_const_expr(node->l);
+        case '+':
+        case '-':
+        case '*':
+        case '/':
+        case '%':
+        case '&':
+        case '|':
+        case '^':
+        case 'A':
+        case 'Q':
+        case 's':
+        case 'r':
+        case '1':
+        case '2':
+        case '3':
+        case '4':
+        case '5':
+        case '6':
+            return is_const_expr(node->l) && is_const_expr(node->r);
+        case 'l':
+        case NODE_TUPLE: {
+            const struct list_node *list = (const struct list_node *)node;
+            return (!list->value || is_const_expr(list->value)) &&
+                   (!list->next || is_const_expr(list->next));
+        }
+        case 'd': {
+            const struct dict_node *dict = (const struct dict_node *)node;
+            return (!dict->key || is_const_expr(dict->key)) &&
+                   (!dict->value || is_const_expr(dict->value)) &&
+                   (!dict->next || is_const_expr(dict->next));
+        }
+        default:
+            return false;
+    }
+}
+
+bool is_lvalue_expr(const struct ast *node) {
+    if (!node)
+        return false;
+    if (node->nodetype == 'N' || node->nodetype == NODE_REF_TARGET)
+        return true;
+    if (node->nodetype == 'G' || node->nodetype == 'j')
+        return is_lvalue_expr(node->l);
+    return false;
+}
+
+bool expr_constraints_accept(const user_macro_param &param,
+                             const struct ast *expr) {
+    if (param.constraints.empty())
+        return true;
+    for (const std::string &constraint : param.constraints) {
+        if (constraint == "lvalue") {
+            if (!is_lvalue_expr(expr))
+                return false;
+        } else if (constraint == "const") {
+            if (!is_const_expr(expr))
+                return false;
+        } else if (constraint == "literal") {
+            if (!is_expr_literal(expr))
+                return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool type_constraints_accept(const user_macro_param &param,
+                             const struct type_constraint *type) {
+    if (param.constraints.empty())
+        return true;
+    const char *name = type_constraint_name(type);
+    return name && constraint_contains(param, name);
 }
 
 struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
@@ -2154,6 +2268,16 @@ struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
                     ok = false;
                     break;
                 }
+                if (!type_constraints_accept(param, value.type)) {
+                    const char *failed_name = type_constraint_name(value.type);
+                    std::string detail = failed_name ? failed_name : "";
+                    report_at(line, column, "macro type constraint failed",
+                              detail.c_str());
+                    free_type_constraint(value.type);
+                    value.type = NULL;
+                    ok = false;
+                    break;
+                }
             } else if (param.kind == user_macro_param_kind::ident) {
                 if (arg->nodetype != 'N' || is_internal_name(
                         ((const struct symref *)arg)->name)) {
@@ -2178,9 +2302,36 @@ struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
                     ok = false;
                     break;
                 }
+                if (!type_constraints_accept(param, value.type)) {
+                    const char *failed_name = type_constraint_name(value.type);
+                    std::string detail = failed_name ? failed_name : "";
+                    report_at(line, column, "macro type constraint failed",
+                              detail.c_str());
+                    free_type_constraint(value.type);
+                    value.type = NULL;
+                    treefree(arg);
+                    ok = false;
+                    break;
+                }
                 treefree(arg);
                 arg_values[i] = NULL;
             } else {
+                if (!expr_constraints_accept(param, arg)) {
+                    if (constraint_contains(param, "lvalue"))
+                        report_at(line, column,
+                                  "expr argument must be an lvalue");
+                    else if (constraint_contains(param, "const"))
+                        report_at(line, column,
+                                  "expr argument must be constant");
+                    else if (constraint_contains(param, "literal"))
+                        report_at(line, column,
+                                  "expr argument must be a literal");
+                    else
+                        report_at(line, column, "macro expr constraint failed",
+                                  param.name.c_str());
+                    ok = false;
+                    break;
+                }
                 value.expr = clone_node(arg, fragment_state,
                                         clone_context::expr);
             }
@@ -2280,13 +2431,13 @@ const char *macro_kind_spelling(user_macro_param_kind kind) {
 
 std::string macro_param_signature(const user_macro_param &param) {
     std::string text = param.name + ": " + macro_kind_spelling(param.kind);
-    if (param.allowed_idents.empty())
+    if (param.constraints.empty())
         return text;
     text += "[";
-    for (std::size_t i = 0; i < param.allowed_idents.size(); ++i) {
+    for (std::size_t i = 0; i < param.constraints.size(); ++i) {
         if (i != 0)
             text += ", ";
-        text += param.allowed_idents[i];
+        text += param.constraints[i];
     }
     text += "]";
     return text;
@@ -2450,19 +2601,28 @@ bool user_macro_define(const char *name,
             treefree(body);
             return false;
         }
-        if (!param.allowed_idents.empty() &&
-            param.kind != user_macro_param_kind::ident) {
+        if (!param.constraints.empty() &&
+            param.kind != user_macro_param_kind::ident &&
+            param.kind != user_macro_param_kind::expr &&
+            param.kind != user_macro_param_kind::type) {
             report_at(param.line, param.column,
-                      "only ident parameters support a value list",
+                      "only expr, ident and type parameters support constraints",
                       param.name.c_str());
             treefree(body);
             return false;
         }
         std::unordered_set<std::string> allowed;
-        for (const std::string &value : param.allowed_idents) {
+        for (const std::string &value : param.constraints) {
             if (!allowed.insert(value).second) {
                 report_at(param.line, param.column,
-                          "duplicate macro ident value", value.c_str());
+                          "duplicate macro constraint value", value.c_str());
+                treefree(body);
+                return false;
+            }
+            if (param.kind == user_macro_param_kind::expr &&
+                value != "lvalue" && value != "const" && value != "literal") {
+                report_at(param.line, param.column,
+                          "unknown macro expr constraint", value.c_str());
                 treefree(body);
                 return false;
             }
@@ -2636,7 +2796,7 @@ void user_macros_install_builtin_log() {
     std::vector<user_macro_param> log_params(3);
     log_params[0].kind = user_macro_param_kind::ident;
     log_params[0].name = "level";
-    log_params[0].allowed_idents = log_level_names();
+    log_params[0].constraints = log_level_names();
     log_params[1].kind = user_macro_param_kind::expr;
     log_params[1].name = "message";
     log_params[2].kind = user_macro_param_kind::expr_list;
@@ -2657,7 +2817,7 @@ void user_macros_install_builtin_log() {
     log_to_params[0].name = "logger";
     log_to_params[1].kind = user_macro_param_kind::ident;
     log_to_params[1].name = "level";
-    log_to_params[1].allowed_idents = log_level_names();
+    log_to_params[1].constraints = log_level_names();
     log_to_params[2].kind = user_macro_param_kind::expr;
     log_to_params[2].name = "message";
     log_to_params[3].kind = user_macro_param_kind::expr_list;

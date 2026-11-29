@@ -46,8 +46,9 @@ logger.flush()
 日志只有两个宏入口：`std.log.log!` 写默认 logger，`std.log.log_to!` 写指定
 logger。`level` 是宏的受限 `ident` 片段，调用点写裸标识符（如 `info`、`warn`），
 白名单由通用 `ident[trace, debug, info, warn, error]` 声明，在实参绑定时校验后
-字符串化为运行时 `level` 参数。用户宏可用同样的 `ident[a, b]` 写法。运行时核心
-`emit` / `enabled` 的 `level` 仍是字符串。
+字符串化为运行时 `level` 参数。用户宏可用同样的 `ident[a, b]` 写法，也可按
+[`docs/macros_user_defined.md`](macros_user_defined.md) 给 `expr` / `type` 片段声明约束。
+运行时核心 `emit` / `enabled` 的 `level` 仍是字符串。
 
 `logger` 是内置 `userdata` 类型：
 

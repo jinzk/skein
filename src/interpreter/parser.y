@@ -205,18 +205,18 @@ static char *g_macro_name = NULL;
 static int g_macro_decl_line = 0;
 static int g_macro_decl_column = 0;
 
-/* `name: ident[a, b]` is parsed as a small linked list so `%union` stays a
+/* `name: fragment[a, b]` is parsed as a small linked list so `%union` stays a
  * plain C union.  Values are moved into user_macro_param by add_macro_param. */
-struct macro_ident_value_list {
+struct macro_constraint_list {
     char *name;
-    struct macro_ident_value_list *next;
+    struct macro_constraint_list *next;
 };
 
-static struct macro_ident_value_list *
-new_macro_ident_value(char *name, struct macro_ident_value_list *next) {
-    struct macro_ident_value_list *node =
-        (struct macro_ident_value_list *)std::malloc(
-            sizeof(struct macro_ident_value_list));
+static struct macro_constraint_list *
+new_macro_constraint(char *name, struct macro_constraint_list *next) {
+    struct macro_constraint_list *node =
+        (struct macro_constraint_list *)std::malloc(
+            sizeof(struct macro_constraint_list));
     if (!node) {
         yyerror("out of space");
         std::exit(0);
@@ -226,9 +226,9 @@ new_macro_ident_value(char *name, struct macro_ident_value_list *next) {
     return node;
 }
 
-static void macro_ident_values_free(struct macro_ident_value_list *list) {
+static void macro_constraints_free(struct macro_constraint_list *list) {
     while (list) {
-        struct macro_ident_value_list *next = list->next;
+        struct macro_constraint_list *next = list->next;
         std::free(list->name);
         std::free(list);
         list = next;
@@ -253,16 +253,20 @@ static void begin_macro_decl(char *name, int line, int column) {
 }
 
 static void add_macro_param(char *name, char *fragment,
-                            struct macro_ident_value_list *values,
+                            struct macro_constraint_list *values,
                             bool variadic, int line, int column) {
     if (!name || !fragment) {
-        macro_ident_values_free(values);
+        macro_constraints_free(values);
         std::free(name);
         std::free(fragment);
         return;
     }
     bool valid = true;
     bool known_fragment = true;
+    const bool constrained = values != NULL;
+    const bool variadic_expr = name_is(fragment, "expr") && variadic;
+    const bool ident = name_is(fragment, "ident");
+    const bool type = name_is(fragment, "type");
     user_macro_param param;
     param.name = name;
     param.line = line;
@@ -270,18 +274,15 @@ static void add_macro_param(char *name, char *fragment,
     if (name_is(fragment, "expr")) {
         param.kind = variadic ? user_macro_param_kind::expr_list
                               : user_macro_param_kind::expr;
-    } else if (name_is(fragment, "ident")) {
+    } else if (ident) {
         if (variadic)
             valid = false;
         param.kind = user_macro_param_kind::ident;
-        for (const struct macro_ident_value_list *item = values; item;
-             item = item->next)
-            param.allowed_idents.push_back(item->name ? item->name : "");
     } else if (name_is(fragment, "block")) {
         if (variadic)
             valid = false;
         param.kind = user_macro_param_kind::block;
-    } else if (name_is(fragment, "type")) {
+    } else if (type) {
         if (variadic)
             valid = false;
         param.kind = user_macro_param_kind::type;
@@ -290,9 +291,18 @@ static void add_macro_param(char *name, char *fragment,
         valid = false;
         param.kind = user_macro_param_kind::expr;
     }
-    if (values && !name_is(fragment, "ident")) {
-        yyerror("only ident parameters support a value list");
-        valid = false;
+    if (constrained) {
+        if (!ident && !name_is(fragment, "expr") && !type) {
+            yyerror("only expr, ident and type parameters support constraints");
+            valid = false;
+        } else if (variadic_expr) {
+            yyerror("expr... parameters do not support constraints");
+            valid = false;
+        } else {
+            for (const struct macro_constraint_list *item = values; item;
+                 item = item->next)
+                param.constraints.push_back(item->name ? item->name : "");
+        }
     }
     if (!valid) {
         if (variadic)
@@ -302,7 +312,7 @@ static void add_macro_param(char *name, char *fragment,
     } else {
         g_macro_params.push_back(param);
     }
-    macro_ident_values_free(values);
+    macro_constraints_free(values);
     std::free(name);
     std::free(fragment);
 }
@@ -1605,7 +1615,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
     int fn;
     char *str;
     struct import_selection *sel;
-    struct macro_ident_value_list *ident_values;
+    struct macro_constraint_list *constraints;
 }
 
 %define api.token.prefix {SKEIN_TOK_}
@@ -1706,7 +1716,8 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %type <tl> type_list
 %type <str> importref importpath fieldname
 %type <sel> import_names import_name
-%type <ident_values> macro_ident_values
+%type <constraints> macro_constraints
+%type <str> macro_constraint_value
 %type <a> ffi_items ffi_item ffi_fields ffi_params ffi_param_list ffi_param ffi_type ffi_const_value ffi_annotations ffi_annotation_list ffi_annotation
 
 %destructor { treefree($$); } <a>
@@ -1715,7 +1726,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %destructor { free_type_constraint($$); } <type>
 %destructor { free_type_list($$); } <tl>
 %destructor { free_import_selections($$); } <sel>
-%destructor { macro_ident_values_free($$); } <ident_values>
+%destructor { macro_constraints_free($$); } <constraints>
 
 /* Postfix `.` binds tighter than a bare identifier, so field/enum access and
  * qualified structure literals are shifted instead of reducing `NAME` to
@@ -1731,7 +1742,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 macro_param: NAME ':' NAME {
         add_macro_param($1, $3, NULL, false, @1.first_line, @1.first_column);
       }
-    | NAME ':' NAME '[' macro_ident_values ']' {
+    | NAME ':' NAME '[' macro_constraints ']' {
         add_macro_param($1, $3, $5, false, @1.first_line, @1.first_column);
       }
     | NAME ':' NAME ELLIPSIS {
@@ -1739,11 +1750,25 @@ macro_param: NAME ':' NAME {
       }
     ;
 
-macro_ident_values: NAME {
-        $$ = new_macro_ident_value($1, NULL);
+macro_constraints: macro_constraint_value {
+        $$ = new_macro_constraint($1, NULL);
       }
-    | NAME ',' macro_ident_values {
-        $$ = new_macro_ident_value($1, $3);
+    | macro_constraint_value ',' macro_constraints {
+        $$ = new_macro_constraint($1, $3);
+      }
+    ;
+
+macro_constraint_value: NAME {
+        $$ = $1;
+      }
+    | CONST {
+        $$ = copy_text("const");
+      }
+    | BUILTIN {
+        const char *name = builtin_field_name($1);
+        const char *canonical =
+            name ? type_constraint_canonical_builtin_name(name) : NULL;
+        $$ = copy_text(canonical ? canonical : (name ? name : "invalid"));
       }
     ;
 

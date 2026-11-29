@@ -8,7 +8,9 @@
 
 - [`mysql/`](mysql/README.md)：用真实 MySQL/MariaDB C client 验证 native
   module / plugin ABI，演示源码形式 module 的 `skein get` / `skein build`、
-  ABI v2 异步 `query_task` 和 ABI v3 `new_string_len`。
+  ABI v2 异步 `query_task` 和 ABI v3 `new_string_len`；
+- [`http/`](http/README.md)：`std.http` 服务端的最小可运行示例，演示线程池
+  / 进程池两种模式和 Linux/BSD、Windows、macOS 的选择建议。
 
 ## 新增示例约定
 

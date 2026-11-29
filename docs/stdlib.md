@@ -732,6 +732,19 @@ let served = ts.join();
   `reuse_port`；macOS 的 `reuse_port` 需要 macOS runner 验证，当前按同一
   structured unsupported 路径处理。
 
+选择建议：
+
+- Linux/BSD 优先 `serve_processes` + `strategy: "reuse_port"`：worker 独立
+  bind/accept，`max_requests` / `max_connections` 通过共享 atomic 全局计数，
+  进程隔离也更好；
+- Windows 优先 `serve_threads` + `strategy: "dispatch"`：没有 `reuse_port`，
+  accept/TLS/keep-alive 留在主 event loop，请求交给线程池，比进程 `dispatch`
+  少一层 IPC；
+- macOS 当前按 `dispatch` 处理，优先 `serve_threads`；只有确实需要进程隔离时
+  才用 `serve_processes` + `dispatch`；
+- `strategy: "auto"` 会按平台解析，但示例显式写策略，便于看清差别。可运行
+  示例见 [`examples/http/README.md`](../examples/http/README.md)。
+
 `require` 示例：
 
 ```skein

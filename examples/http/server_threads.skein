@@ -1,0 +1,19 @@
+// Thread-pool HTTP server. Recommended on Windows, where reuse_port is
+// unavailable and the dispatch strategy keeps accept/TLS/keep-alive on the
+// main event loop while requests run in worker threads.
+import std;
+
+let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
+let server = std.http.listen("127.0.0.1", 0);
+
+// Print the bound port before starting the pool so callers can connect to
+// port 0 without a race.
+std.io.println(str(server["port"]));
+std.io.flush(std.io.stdout);
+
+let pool = std.http.serve_threads(server, 4, worker, {
+  "strategy": "dispatch",
+  "max_requests": 1
+});
+
+std.io.println("served " + str(pool.join()));

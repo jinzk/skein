@@ -1,0 +1,9 @@
+// Shared worker entry for both HTTP pool examples.
+// serve_threads / serve_processes call handle(req) in the pool.
+func handle(req) {
+  return {
+    "status": 200,
+    "headers": {"Content-Type": "text/plain"},
+    "body": "hello " + req["path"]
+  };
+}

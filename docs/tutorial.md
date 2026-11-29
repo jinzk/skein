@@ -2883,6 +2883,13 @@ let dispatch = std.http.thread_capabilities({"strategy": "dispatch"});
 - `"reuse_port"`：不支持的平台会报错；
 - 返回字段与 `std.thread.capabilities()` 一致。
 
+生产选择建议：Linux/BSD 优先 `serve_processes` + `reuse_port`，利用独立
+accept 和全局共享计数，并获得进程隔离；Windows 优先 `serve_threads` +
+`dispatch`，因为没有 `reuse_port`，线程池比进程池少一层 IPC；macOS 当前也
+走 `dispatch`，优先用线程池。可运行示例见
+[`examples/http/README.md`](../examples/http/README.md)，其中包含显式进程池、
+线程池和按能力自动选择的三个入口。
+
 `serve_threads` 的 `require` / `on_unsupported`：
 
 ```skein

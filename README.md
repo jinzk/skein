@@ -368,6 +368,9 @@ std.http.serve(server, func(req) {
 std.http.close(server);
 ```
 
+可运行的服务端示例与线程池 / 进程池选择建议见
+[examples/http/README.md](examples/http/README.md)。
+
 - HTTP/1.1 和 HTTP/2 客户端 / 服务端，支持 keep-alive、cookie jar、mTLS、ALPN 和 `reuse_port`（具体能力随协议和方向不同）；
 - 生产环境支持优雅关闭：POSIX 用 `SIGTERM`、Windows 用控制台关闭/关机事件触发，停止 accept、等待在途请求、到期强制关闭，`SKEIN_DRAIN_TIMEOUT_MS` 控制截止时间（默认 20000ms）；
 - WebSocket 客户端 / 服务端，基于 HTTP/1.1 Upgrade；

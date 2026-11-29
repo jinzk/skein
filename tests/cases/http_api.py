@@ -5,10 +5,15 @@ import http.client
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 
 from harness import *  # noqa: F401,F403
+
+
+EXAMPLE_HTTP_DIR = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), "..", "..", "examples", "http"))
 
 
 def start_server(source, label):
@@ -28,6 +33,24 @@ def start_server(source, label):
         proc.wait(timeout=5)
         raise AssertionError(f"{label} did not listen: {line!r}")
     # The port is printed before worker pools finish binding their handlers.
+    time.sleep(0.1)
+    return proc, int(line)
+
+
+def start_server_file(path, label):
+    proc = subprocess.Popen(
+        [BIN, path],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
+    line = proc.stdout.readline().strip()
+    if not line.isdigit():
+        proc.terminate()
+        proc.wait(timeout=5)
+        raise AssertionError(f"{label} did not listen: {line!r}")
     time.sleep(0.1)
     return proc, int(line)
 
@@ -332,5 +355,31 @@ std.io.println(\"served \" + str(n));
             assert payload["cookies"] == {"sid": "p"}, payload
             assert payload["request_id"] == "process-1", payload
             assert payload["client_ip"] == "127.0.0.1", payload
+        finally:
+            stop_server(proc)
+
+    # Runnable examples in examples/http/ must work as documented. The auto
+    # selector exercises the platform-preferred pool; the explicit scripts
+    # keep both patterns visible and verifiable.
+    for script in ("example.skein", "server_threads.skein"):
+        proc, port = start_server_file(
+            os.path.join(EXAMPLE_HTTP_DIR, script), f"http example {script}")
+        try:
+            status, headers, body = request(port, f"/{script}")
+            assert status == 200, (script, status)
+            assert body == f"hello /{script}", (script, body)
+            assert ("Content-Type", "text/plain") in headers, headers
+        finally:
+            stop_server(proc)
+
+    if sys.platform.startswith("linux"):
+        proc, port = start_server_file(
+            os.path.join(EXAMPLE_HTTP_DIR, "server_processes.skein"),
+            "http example processes")
+        try:
+            status, headers, body = request(port, "/server_processes.skein")
+            assert status == 200, status
+            assert body == "hello /server_processes.skein", body
+            assert ("Content-Type", "text/plain") in headers, headers
         finally:
             stop_server(proc)

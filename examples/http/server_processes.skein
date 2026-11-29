@@ -1,0 +1,20 @@
+// Process-pool HTTP server. Recommended on Linux/BSD, where reuse_port gives
+// each worker its own accept loop with shared max_requests/max_connections
+// accounting. macOS and Windows do not support reuse_port; use
+// server_threads.skein there.
+import std;
+
+let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
+let server = std.http.listen("127.0.0.1", 0);
+
+// Print the bound port before starting the pool so callers can connect to
+// port 0 without a race.
+std.io.println(str(server["port"]));
+std.io.flush(std.io.stdout);
+
+let pool = std.http.serve_processes(server, 4, worker, {
+  "strategy": "reuse_port",
+  "max_requests": 1
+});
+
+std.io.println("served " + str(pool.join()));

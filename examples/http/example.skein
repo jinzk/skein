@@ -1,0 +1,29 @@
+// Runnable std.http server example with a platform-aware pool choice:
+// Linux/BSD -> process pool with reuse_port.
+// Windows/macOS -> thread pool with dispatch.
+import std;
+
+let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
+let caps = std.http.thread_capabilities();
+let use_processes = caps["platform"] != "windows" && caps["reuse_port"];
+
+let server = std.http.listen("127.0.0.1", 0);
+
+// Print the bound port before starting the pool so callers can connect to
+// port 0 without a race.
+std.io.println(str(server["port"]));
+std.io.flush(std.io.stdout);
+
+if (use_processes) {
+  let pool = std.http.serve_processes(server, 4, worker, {
+    "strategy": "reuse_port",
+    "max_requests": 1
+  });
+  std.io.println("served " + str(pool.join()));
+} else {
+  let pool = std.http.serve_threads(server, 4, worker, {
+    "strategy": "dispatch",
+    "max_requests": 1
+  });
+  std.io.println("served " + str(pool.join()));
+}

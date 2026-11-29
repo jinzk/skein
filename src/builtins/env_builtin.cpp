@@ -2,6 +2,7 @@
 
 #include "ast.h"
 #include "diagnostics.h"
+#include "os_info_builtin.h"
 #include "platform.h"
 #include "runtime_state.h"
 #include "valuetype.h"
@@ -142,6 +143,8 @@ struct value_t *call_sys_builtin(
             return newstrval(sys_executable().c_str());
         case B_sys_is_main:
             return newboolval(diag_current_package_name() == "main");
+        case B_sys_os_info:
+            return os_info_value();
         default:
             yyerror("unknown sys function");
             return NULL;

@@ -32,12 +32,23 @@ curl http://127.0.0.1:<port>/hello
 
 ## 平台选择建议
 
-| 平台 | 推荐模式 | 原因 |
-|---|---|---|
-| Linux / BSD | `serve_processes` + `reuse_port` | 每个 worker 独立 bind/accept，`max_requests` / `max_connections` 用共享 atomic 全局计数，隔离性更好 |
-| Windows | `serve_threads` + `dispatch` | 没有 `reuse_port`；dispatch 在主 event loop 处理 accept/TLS/keep-alive，请求交给线程池，不需要进程 IPC |
-| macOS | `serve_threads` + `dispatch` | 当前不支持 `reuse_port`；与 Windows 一样回退到 dispatch |
+五种运行模式全部保留，由调用方选择：
 
-`strategy: "auto"` 会按平台选择，但示例显式写出策略，便于看清两种模式的差别。如果确实需要在 Windows/macOS 上做进程隔离，可以用 `serve_processes` + `dispatch`，但它不支持 `stream_request_body` / WebSocket / SSE。
+| 模式 | 入口 | 适用平台 |
+|---|---|---|
+| 单线程（fiber 事件循环） | `std.http.serve` | 所有平台，轻量服务 |
+| 线程池 + dispatch | `serve_threads` + `strategy: "dispatch"` | 所有平台 |
+| 线程池 + reuse_port | `serve_threads` + `strategy: "reuse_port"` | Linux / BSD |
+| 进程池 + dispatch | `serve_processes` + `strategy: "dispatch"` | 所有平台（能力受限） |
+| 进程池 + reuse_port | `serve_processes` + `strategy: "reuse_port"` | Linux / BSD |
+
+推荐（只是推荐，不强制）：支持 `reuse_port` 的平台用进程池 +
+`reuse_port`，每个 worker 独立 bind/accept，`max_requests` /
+`max_connections` 用共享 atomic 全局计数；不支持的平台用线程池 +
+`dispatch` 或单线程。`strategy: "auto"` 按此规则解析；显式请求
+`reuse_port` 在不支持的平台报错。`dispatch` 不支持
+`stream_request_body` / WebSocket / SSE。平台名可用
+`std.sys.os_info()["reuse_port"]` 判断；`example.skein` 直接读取该字段后
+自行决定用进程池还是线程池，五种模式的完整列表见上表。
 
 完整 API 和行为边界见 [docs/stdlib.md](../../docs/stdlib.md) 的 `std.http.serve_threads` / `std.http.serve_processes` 小节。

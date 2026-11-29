@@ -454,6 +454,7 @@ add_library(skein_builtins STATIC
   src/builtins/cookie.cpp
   src/builtins/crypto_builtin.cpp
   src/builtins/env_builtin.cpp
+  src/builtins/os_info_builtin.cpp
   src/builtins/error.cpp
   src/builtins/log.cpp
   src/builtins/builders.cpp

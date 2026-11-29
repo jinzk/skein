@@ -12,6 +12,7 @@
 #include "gc_roots.h"
 #include "gc.h"
 #include "native_async.h"
+#include "os_info_builtin.h"
 #include "package.h"
 #include "parser_lock.h"
 #include "path.h"
@@ -2432,17 +2433,7 @@ struct value_t *thread_capabilities(
     }
     value_t *caps = (value_t *)newdictval();
     dict_set(caps, "schema", newintval(1));
-#if defined(_WIN32)
-    dict_set(caps, "platform", newstrval("windows"));
-#elif defined(__linux__)
-    dict_set(caps, "platform", newstrval("linux"));
-#elif defined(__APPLE__)
-    dict_set(caps, "platform", newstrval("macos"));
-#elif defined(__FreeBSD__)
-    dict_set(caps, "platform", newstrval("freebsd"));
-#else
-    dict_set(caps, "platform", newstrval("unix"));
-#endif
+    dict_set(caps, "platform", newstrval(os_platform_name().c_str()));
     dict_set(caps, "strategy", newstrval("auto"));
     value_t *strategies = (value_t *)newlistval();
     ((list_value_t *)strategies)

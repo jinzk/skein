@@ -3433,7 +3433,7 @@ import std;
 std.env.get(name[, default]) / has(name) / set(name, value)
 std.env.unset(name) / all()
 std.sys.args() / script() / executable()
-std.sys.exit([code]) / is_main()
+std.sys.exit([code]) / is_main() / os_info()
 
 std.fs.listdir(path) / mkdir(path[, recursive])
 std.fs.remove(path) / remove_all(path) / rename(old, new) / stat(path)

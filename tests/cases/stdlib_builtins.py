@@ -44,6 +44,37 @@ def run_cases():
         stdout="2",
     )
 
+    expected_os_name = (
+        "windows" if sys.platform == "win32" else
+        "macos" if sys.platform == "darwin" else
+        "linux" if sys.platform.startswith("linux") else
+        "freebsd" if sys.platform.startswith("freebsd") else
+        "dragonfly" if sys.platform.startswith("dragonfly") else
+        "solaris" if sys.platform == "sunos" else
+        "aix" if sys.platform.startswith("aix") else "unix"
+    )
+    check(
+        "std.sys.os_info reports stable platform name",
+        "import std;\nstd.io.println(std.sys.os_info()[\"name\"]);\n",
+        stdout=expected_os_name,
+    )
+    check(
+        "std.sys.os_info fields are strings",
+        "import std;\n"
+        "let i = std.sys.os_info();\n"
+        "std.io.println(str(std.type.name(i[\"name\"]) + \":\" + "
+        "std.type.name(i[\"version\"]) + \":\" + "
+        "std.type.name(i[\"release\"]) + \":\" + "
+        "std.type.name(i[\"arch\"])));\n",
+        stdout="string:string:string:string",
+    )
+    check(
+        "std.sys.os_info reuse_port field is bool",
+        "import std;\n"
+        "std.io.println(std.type.name(std.sys.os_info()[\"reuse_port\"]));\n",
+        stdout="bool",
+    )
+
     constructor_source = (
         "std.io.println(str(std.list.new()));\n"
         "std.io.println(str(std.dict.new()));\n"

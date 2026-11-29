@@ -15,6 +15,7 @@
 #include "builtins_io.h"
 #include "json.h"
 #include "net.h"
+#include "os_info_builtin.h"
 #include "package.h"
 #include "parser_lock.h"
 #include "path.h"
@@ -5748,19 +5749,7 @@ value_t *thread_server_response(int status, const std::string &message) {
     return response;
 }
 
-std::string http_platform_name() {
-#if defined(_WIN32)
-    return "windows";
-#elif defined(__linux__)
-    return "linux";
-#elif defined(__APPLE__)
-    return "macos";
-#elif defined(__FreeBSD__)
-    return "freebsd";
-#else
-    return "unix";
-#endif
-}
+std::string http_platform_name() { return os_platform_name(); }
 
 bool request_unsupported_feature(value_t *request,
                                  std::string &message, bool allow_sse,

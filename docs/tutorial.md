@@ -2872,23 +2872,31 @@ std.thread.capabilities() -> dict
 `ThreadServer.capabilities` 返回实际策略的能力，并包含同样的
 `schema` / `platform` / `strategy` / `strategies` 字段。
 
-HTTP 侧也可以按策略查询：
+HTTP 侧也可以按策略查询（仅查询，不启动服务）：
 
 ```skein
 let caps = std.http.thread_capabilities({"strategy": "auto"});
 let dispatch = std.http.thread_capabilities({"strategy": "dispatch"});
 ```
 
-- `"auto"`：Linux 解析为 `reuse_port`，Windows 解析为 `dispatch`；
+- `"auto"`：查询当前平台能力；不支持 `reuse_port` 的平台返回
+  `reuse_port=false`；
 - `"reuse_port"`：不支持的平台会报错；
-- 返回字段与 `std.thread.capabilities()` 一致。
+- 返回字段与 `std.thread.capabilities()` 一致。启动服务时 `"auto"` 是推荐
+  值：支持 `reuse_port` 的平台解析为 `reuse_port`，否则解析为 `dispatch`。
 
-生产选择建议：Linux/BSD 优先 `serve_processes` + `reuse_port`，利用独立
-accept 和全局共享计数，并获得进程隔离；Windows 优先 `serve_threads` +
-`dispatch`，因为没有 `reuse_port`，线程池比进程池少一层 IPC；macOS 当前也
-走 `dispatch`，优先用线程池。可运行示例见
-[`examples/http/README.md`](../examples/http/README.md)，其中包含显式进程池、
-线程池和按能力自动选择的三个入口。
+五种运行模式全部保留，由调用方选择：
+
+- 单线程：`std.http.serve`（fiber 事件循环，无池化开销）；
+- 线程池 + `dispatch` / `reuse_port`：`std.http.serve_threads`；
+- 进程池 + `dispatch` / `reuse_port`：`std.http.serve_processes`；
+
+推荐（只是推荐，不强制）：支持 `reuse_port` 的平台用进程池 +
+`reuse_port`，利用独立 accept 和全局共享计数并获得进程隔离；不支持的平台用
+线程池 + `dispatch` 或单线程，线程池比进程 `dispatch` 少一层 IPC。
+`strategy: "auto"` 按此规则解析；显式请求不支持的 `reuse_port` 会报错。
+是否支持 reuse_port 可用 `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
+[`examples/http/README.md`](../examples/http/README.md)。
 
 `serve_threads` 的 `require` / `on_unsupported`：
 
@@ -2930,6 +2938,7 @@ std.sys.script()      → string        // 脚本路径；stdin/REPL 为空
 std.sys.executable()  → string        // 解释器可执行文件
 std.sys.exit([code])                  // 停止脚本并以 code（0–255）退出
 std.sys.is_main()     → bool          // 当前代码是否属于入口 main 包
+std.sys.os_info()     → dict          // {name, version, release, arch, reuse_port}
 ```
 
 解释器选项必须写在脚本路径之前；脚本路径之后的所有参数（包括以 `-` 开头的）
@@ -2944,6 +2953,29 @@ skein tool.skein --bin build/skein --check "a b"
 刷新标准流后以 `code` 退出；省略 `code` 等价于 `0`。
 `std.sys.is_main()` 按定义代码的包判断：入口脚本、stdin/REPL 和被入口脚本调用的
 main 包函数返回 `true`；被 import 的包及其函数返回 `false`。
+
+`std.sys.os_info()` 返回
+`{"name", "version", "release", "arch", "reuse_port"}`：`name` 是稳定平台名
+（`windows` / `linux` / `macos` / `freebsd` / `dragonfly` / `solaris` / `aix` /
+`unix`），与 `std.http` 报告的平台一致；`version` / `release` / `arch` 来自
+libuv `uv_os_uname()`，查询失败时为空串；`reuse_port` 是 bool，表示该平台
+是否支持 libuv `UV_TCP_REUSEPORT`（Linux / FreeBSD / DragonFly / Solaris / AIX
+为 `true`）。例如 Windows 上可能得到
+`{name: windows, version: Windows 11 Pro, release: 10.0.26300, arch: x86_64, reuse_port: false}`。
+
+拿到 `reuse_port` 即可自行决定 HTTP server 的运行模式，例如：
+
+```skein
+import std;
+let info = std.sys.os_info();
+if (info["reuse_port"]) {
+  // std.http.serve_processes(..., {"strategy": "reuse_port"})
+} else {
+  // std.http.serve_threads(..., {"strategy": "dispatch"}) 或 std.http.serve
+}
+```
+
+五种模式始终由调用方选择，`strategy: "auto"` 只是便捷推荐值，不会阻止你显式指定。
 
 旧名 `std.process.run` 已移除；请使用 `run_command`。
 

@@ -574,7 +574,7 @@ max_headers         默认 100
 max_body_bytes      默认 16 MiB
 ```
 
-- `strategy: "auto"` 在 Linux/BSD 选择 `reuse_port`，在 Windows 选择 `dispatch`；
+- `strategy: "auto"` 是推荐值：支持 `reuse_port` 的平台解析为 `reuse_port`，其他平台解析为 `dispatch`；也可显式指定 `dispatch` 或 `reuse_port`；
 - `dispatch`：accept、TLS、keep-alive 由主进程处理，每个请求通过内部
   bootstrap + hybrid IPC 发给进程 worker；
 - `reuse_port`：父进程创建 POSIX 共享内存并启动多个子进程；每个子进程内部
@@ -669,7 +669,7 @@ func handle(req) {
 
 规则：
 
-- `strategy: "auto"` 在 Linux/BSD 选择 `reuse_port`，在 Windows 选择 `dispatch`；
+- `strategy: "auto"` 是推荐值：支持 `reuse_port` 的平台解析为 `reuse_port`，其他平台解析为 `dispatch`；也可显式指定 `dispatch` 或 `reuse_port`；
 - `dispatch`：accept、TLS、HTTP/1.1 解析和 keep-alive 在主线程 event loop 中完成，每个请求通过线程池派发到 worker；
 - `reuse_port`：每个 worker 线程独立 bind + listen + accept + TLS + HTTP 解析，并在本地执行 `handle(req)`；
 - `reuse_port` 仅 Linux/FreeBSD/DragonFly/Solaris/AIX 支持；其他平台显式请求会报错；
@@ -723,27 +723,36 @@ let served = ts.join();
 
 - `reuse_port` 由 libuv `UV_TCP_REUSEPORT` 提供，支持 Linux / FreeBSD /
   DragonFly / Solaris / AIX；
-- Windows、macOS 不支持 `reuse_port`：`serve_threads` / `serve_processes`
-  显式指定时立即报 `reuse_port is not supported on this platform`，
-  `strategy: "auto"` 会退回 `dispatch`；`thread_capabilities` 同样返回不支持；
+- Windows、macOS 不支持 `reuse_port`：显式请求该模式时报
+  `reuse_port is not supported on this platform`；`strategy: "auto"` 是推荐
+  值，在这类平台解析为 `dispatch`，不报错；
 - `stream_request_body` 仅在 `reuse_port` 下可用；dispatch 下
   capability 为 false，请求返回 501，`require` 含该能力时启动失败；
-- Windows 可以使用 `serve_processes` 的 `dispatch` 进程池，但不能使用
-  `reuse_port`；macOS 的 `reuse_port` 需要 macOS runner 验证，当前按同一
-  structured unsupported 路径处理。
+- Windows / macOS 可以使用 `serve_processes` + `dispatch` 做进程隔离，也可以
+  使用 `serve_threads` + `dispatch` 或单线程 `serve`；`dispatch` 不支持
+  `stream_request_body` / WebSocket / SSE。平台名可通过
+  `std.sys.os_info()["reuse_port"]` 判断。
 
-选择建议：
+五种运行模式全部保留，由调用方选择：
 
-- Linux/BSD 优先 `serve_processes` + `strategy: "reuse_port"`：worker 独立
+| 模式 | 写法 | 平台 |
+|---|---|---|
+| 单线程 | `std.http.serve` | 所有平台，轻量服务 |
+| 线程池 + dispatch | `std.http.serve_threads` + `strategy: "dispatch"` | 所有平台 |
+| 线程池 + reuse_port | `std.http.serve_threads` + `strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
+| 进程池 + dispatch | `std.http.serve_processes` + `strategy: "dispatch"` | 所有平台（能力受限） |
+| 进程池 + reuse_port | `std.http.serve_processes` + `strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
+
+推荐（只是推荐，不强制）：
+
+- 支持 `reuse_port` 的平台优先进程池 + `reuse_port`：worker 独立
   bind/accept，`max_requests` / `max_connections` 通过共享 atomic 全局计数，
-  进程隔离也更好；
-- Windows 优先 `serve_threads` + `strategy: "dispatch"`：没有 `reuse_port`，
-  accept/TLS/keep-alive 留在主 event loop，请求交给线程池，比进程 `dispatch`
-  少一层 IPC；
-- macOS 当前按 `dispatch` 处理，优先 `serve_threads`；只有确实需要进程隔离时
-  才用 `serve_processes` + `dispatch`；
-- `strategy: "auto"` 会按平台解析，但示例显式写策略，便于看清差别。可运行
-  示例见 [`examples/http/README.md`](../examples/http/README.md)。
+  进程隔离更好；
+- 不支持的平台用线程池 + `dispatch` 或单线程 `serve`：没有 `reuse_port`，
+  线程池比进程 `dispatch` 少一层 IPC；
+- `strategy: "auto"` 按上述规则解析，是推荐值的便捷写法；平台名可用
+  `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
+  [`examples/http/README.md`](../examples/http/README.md)。
 
 `require` 示例：
 
@@ -798,9 +807,10 @@ SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
   `std.process.kill(p)` 总是立即终止，信号编号不影响结果；
   `serve_processes` 的 `dispatch` 策略不依赖信号，而是关闭 worker 的
   stdin，让 worker 完成当前请求后自然退出；
-- `reuse_port` 仅 Linux/BSD 支持；Windows 的 `strategy: "auto"` 选择
-  `dispatch`，因此不提供 `stream_response` / `stream_request_body` /
-  WebSocket 等仅 `reuse_port` 支持的能力。
+- `reuse_port` 仅 Linux/BSD 支持；Windows / macOS 上 `strategy: "auto"`
+  解析为 `dispatch`（显式请求 `reuse_port` 报错），因此不提供
+  `stream_response` / `stream_request_body` / WebSocket 等仅 `reuse_port`
+  支持的能力。
 
 Kubernetes 部署要点：
 
@@ -4239,6 +4249,7 @@ std.sys.script
 std.sys.executable
 std.sys.exit
 std.sys.is_main
+std.sys.os_info
 
 std.crypto.sha256
 std.crypto.hmac_sha256

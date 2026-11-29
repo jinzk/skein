@@ -1,12 +1,12 @@
-// Runnable std.http server example with a platform-aware pool choice:
-// Linux/BSD -> process pool with reuse_port.
-// Windows/macOS -> thread pool with dispatch.
+// Read std.sys.os_info() and choose the HTTP run mode yourself. reuse_port
+// is available on the platforms listed below; elsewhere use a thread pool
+// with dispatch, or std.http.serve for a single-threaded server.
 import std;
 
-let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
-let caps = std.http.thread_capabilities();
-let use_processes = caps["platform"] != "windows" && caps["reuse_port"];
+let info = std.sys.os_info();
+let use_processes = info["reuse_port"];
 
+let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
 let server = std.http.listen("127.0.0.1", 0);
 
 // Print the bound port before starting the pool so callers can connect to

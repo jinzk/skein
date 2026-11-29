@@ -383,3 +383,26 @@ std.io.println(\"served \" + str(n));
             assert ("Content-Type", "text/plain") in headers, headers
         finally:
             stop_server(proc)
+
+    # "auto" is a recommendation: it resolves to reuse_port where available
+    # and to dispatch elsewhere. Explicit reuse_port on an unsupported
+    # platform still errors (covered by dedicated cases in harness.py).
+    reuse_supported = (
+        sys.platform.startswith("linux") or
+        sys.platform.startswith("freebsd") or
+        sys.platform.startswith("dragonfly") or
+        sys.platform == "sunos" or
+        sys.platform.startswith("aix")
+    )
+    check(
+        "std.http.thread_capabilities auto resolves by platform",
+        "import std;\n"
+        'std.io.println(std.http.thread_capabilities()["strategy"]);\n',
+        stdout="reuse_port" if reuse_supported else "dispatch",
+    )
+    check(
+        "std.sys.os_info reuse_port matches platform",
+        "import std;\n"
+        'std.io.println(str(std.sys.os_info()["reuse_port"]));\n',
+        stdout="true" if reuse_supported else "false",
+    )

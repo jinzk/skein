@@ -288,6 +288,7 @@ bool constraint_is_hashable(const struct type_constraint &type,
         case TYPE_GENERATOR:
         case TYPE_SOCKET:
         case TYPE_LISTENER:
+        case TYPE_UDP_SOCKET:
         case TYPE_WEBSOCKET:
         case TYPE_STREAM:
         case TYPE_VOID:

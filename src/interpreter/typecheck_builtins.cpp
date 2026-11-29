@@ -1076,6 +1076,7 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
 
     const TypeNode *socket_type = type_builtin(TYPE_SOCKET);
     const TypeNode *listener_type = type_builtin(TYPE_LISTENER);
+    const TypeNode *udp_socket_type = type_builtin(TYPE_UDP_SOCKET);
     const TypeNode *websocket_type = type_builtin(TYPE_WEBSOCKET);
     const TypeNode *stream_type = type_builtin(TYPE_STREAM);
     const TypeNode *bytes_type = type_builtin(TYPE_BYTES);
@@ -1126,8 +1127,47 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
                             poly_list(dict_any), 2);
     if (path == "std.net.shutdown")
         return poly_builtin({socket_type, integer_type}, null_type, 1);
-    if (path == "std.net.local_addr" || path == "std.net.peer_addr")
+    if (path == "std.net.local_addr")
+        return poly_builtin(
+            {type_container(TYPE_UNION, {socket_type, udp_socket_type})},
+            dict_any);
+    if (path == "std.net.peer_addr")
         return poly_builtin({socket_type}, dict_any);
+
+    const TypeNode *udp_datagram = poly_dict(text(), any_type());
+    if (path == "std.net.udp_open")
+        return poly_builtin({text()}, udp_socket_type, 1);
+    if (path == "std.net.udp_bind")
+        return poly_builtin({text(), integer_type, integer_type, text(),
+                             dict_any},
+                            udp_socket_type, 3);
+    if (path == "std.net.udp_bind_task")
+        return poly_builtin({text(), integer_type, integer_type, text(),
+                             dict_any},
+                            poly_task(udp_socket_type), 3);
+    if (path == "std.net.sendto")
+        return poly_builtin({udp_socket_type, any_type(), text(),
+                             integer_type, integer_type, text()},
+                            integer_type, 2);
+    if (path == "std.net.sendto_task")
+        return poly_builtin({udp_socket_type, any_type(), text(),
+                             integer_type, integer_type, text()},
+                            poly_task(integer_type), 2);
+    if (path == "std.net.recvfrom")
+        return poly_builtin({udp_socket_type, integer_type, integer_type},
+                            udp_datagram, 1);
+    if (path == "std.net.recvfrom_task")
+        return poly_builtin({udp_socket_type, integer_type, integer_type},
+                            poly_task(udp_datagram), 1);
+    if (path == "std.net.udp_set_broadcast" ||
+        path == "std.net.udp_set_multicast_loop")
+        return poly_builtin({udp_socket_type, bool_type}, null_type);
+    if (path == "std.net.udp_set_ttl" ||
+        path == "std.net.udp_set_multicast_ttl")
+        return poly_builtin({udp_socket_type, integer_type}, null_type);
+    if (path == "std.net.udp_set_membership")
+        return poly_builtin({udp_socket_type, text(), text(), text()},
+                            null_type);
 
     if (path == "std.io.read_task")
         return poly_builtin({stream_type, integer_type, integer_type},

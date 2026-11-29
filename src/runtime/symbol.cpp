@@ -164,6 +164,7 @@ const builtin_type_name kBuiltinTypeNames[] = {
     {"generator", "generator", TYPE_GENERATOR},
     {"socket", "socket", TYPE_SOCKET},
     {"listener", "listener", TYPE_LISTENER},
+    {"udp_socket", "udp_socket", TYPE_UDP_SOCKET},
     {"websocket", "websocket", TYPE_WEBSOCKET},
     {"stream", "stream", TYPE_STREAM},
     {"pair", "pair", TYPE_PAIR},
@@ -315,6 +316,9 @@ bool type_constraint_matches(const struct type_constraint *type,
         case TYPE_LISTENER:
             return userdata_name &&
                    std::strcmp(userdata_name, "tcp_listener") == 0;
+        case TYPE_UDP_SOCKET:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "udp_socket") == 0;
         case TYPE_WEBSOCKET:
             return userdata_name && std::strcmp(userdata_name, "websocket") == 0;
         case TYPE_STREAM:
@@ -403,6 +407,7 @@ const char *type_constraint_name(const struct type_constraint *type) {
         case TYPE_GENERATOR: base = "generator"; break;
         case TYPE_SOCKET: base = "socket"; break;
         case TYPE_LISTENER: base = "listener"; break;
+        case TYPE_UDP_SOCKET: base = "udp_socket"; break;
         case TYPE_WEBSOCKET: base = "websocket"; break;
         case TYPE_STREAM: base = "stream"; break;
         case TYPE_PAIR: base = "pair"; break;

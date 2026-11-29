@@ -628,7 +628,7 @@ struct value_t *call_builtin(int functype,
         return module_dir_builtin(args);
     if (functype == B_module_native)
         return module_native_builtin(args);
-    if (functype >= B_net_tcp_connect && functype <= B_net_shutdown_async)
+    if (functype >= B_net_tcp_connect && functype <= B_net_recvfrom_task)
         return call_net_builtin(functype, args);
 #ifdef SKEIN_ENABLE_FFI
     if (functype >= B_ffi_open && functype <= B_ffi_declare)

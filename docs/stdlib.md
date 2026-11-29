@@ -122,6 +122,54 @@ shutdown_task(socket[, timeout_ms])                  → task
 - `std.net.close` 仍是同步操作；
 - `*_task` 是唯一名称；旧 `*_async` 名称已移除，文档统一使用 `*_task`。
 
+UDP（libuv 基础能力）：
+
+```text
+import std;
+
+let udp = std.net.udp_bind("127.0.0.1", 9000);
+std.net.sendto(udp, "ping", "127.0.0.1", 9001);
+let packet = std.net.recvfrom(udp, 4096, 1000);
+std.io.print(std.bytes.to_string(packet["data"]));
+std.net.close(udp);
+```
+
+同步 API：
+
+```text
+udp_open([family])                                  → udp_socket
+udp_bind(host, port[, timeout_ms[, family[, options]]]) → udp_socket
+sendto(socket, data, host, port[, timeout_ms[, family]]) → int
+recvfrom(socket, size[, timeout_ms])                → dict
+udp_set_broadcast(socket, bool)                     → null
+udp_set_multicast_loop(socket, bool)                → null
+udp_set_ttl(socket, ttl)                            → null
+udp_set_multicast_ttl(socket, ttl)                  → null
+udp_set_membership(socket, multicast, interface, mode) → null
+```
+
+- `udp_open` 创建未绑定 socket，首次 `sendto` 时由系统自动绑定；`family`
+  支持 `"any"` / `"ipv4"` / `"ipv6"`。
+- `udp_bind` 的 `options` 支持 `{"reuseaddr": true}`，对应 libuv
+  `UV_UDP_REUSEADDR`；libuv 没有 UDP `REUSEPORT`。
+- `recvfrom` 返回 `{data: bytes, address: string, port: int, family: string}`；
+  数据报在 socket 上排队，未取走的数据不会被丢弃。默认 `timeout_ms=0`
+  表示无限等待。
+- `udp_set_membership` 的 `mode` 为 `"join"` 或 `"leave"`；`interface`
+  传空字符串表示系统默认接口。
+- `local_addr(socket)` 同样接受 udp socket；`peer_addr` / `shutdown`
+  只适用于 TCP。
+
+异步 UDP：
+
+```text
+udp_bind_task(host, port[, timeout_ms[, family[, options]]]) → task[udp_socket]
+sendto_task(socket, data, host, port[, timeout_ms[, family]]) → task[int]
+recvfrom_task(socket, size[, timeout_ms])                   → task[dict]
+```
+
+语义与 TCP `*_task` 一致；同一 socket 同时只允许一个 `recvfrom_task`。
+
 Task：
 
 ```text
@@ -4139,6 +4187,18 @@ std.net.send_task
 std.net.recv_task
 std.net.resolve_task
 std.net.shutdown_task
+std.net.udp_open
+std.net.udp_bind
+std.net.sendto
+std.net.recvfrom
+std.net.udp_set_broadcast
+std.net.udp_set_multicast_loop
+std.net.udp_set_ttl
+std.net.udp_set_multicast_ttl
+std.net.udp_set_membership
+std.net.udp_bind_task
+std.net.sendto_task
+std.net.recvfrom_task
 
 std.http.request
 std.http.get

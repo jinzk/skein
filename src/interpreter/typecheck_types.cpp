@@ -86,6 +86,8 @@ const TypeNode *value_static_type(const struct value_t *value) {
                 return type_builtin(TYPE_SOCKET);
             if (name && std::strcmp(name, "tcp_listener") == 0)
                 return type_builtin(TYPE_LISTENER);
+            if (name && std::strcmp(name, "udp_socket") == 0)
+                return type_builtin(TYPE_UDP_SOCKET);
             if (name && std::strcmp(name, "websocket") == 0)
                 return type_builtin(TYPE_WEBSOCKET);
             if (userdata->meta && userdata->meta->stream)
@@ -215,7 +217,8 @@ bool needs_static_check(const TypeNode *type) {
     if (!type || type->kind == TYPE_ANY)
         return false;
     if (type->kind == TYPE_SOCKET || type->kind == TYPE_LISTENER ||
-        type->kind == TYPE_WEBSOCKET || type->kind == TYPE_STREAM)
+        type->kind == TYPE_UDP_SOCKET || type->kind == TYPE_WEBSOCKET ||
+        type->kind == TYPE_STREAM)
         return true;
     if (type->kind == TYPE_NAMED) {
         if (!type->args.empty())
@@ -684,6 +687,7 @@ KeyContract key_contract_inner(const TypeNode *type,
         case TYPE_GENERATOR:
         case TYPE_SOCKET:
         case TYPE_LISTENER:
+        case TYPE_UDP_SOCKET:
         case TYPE_WEBSOCKET:
         case TYPE_STREAM:
         case TYPE_VOID:

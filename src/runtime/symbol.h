@@ -43,6 +43,7 @@ enum type_constraint_kind {
     /* Static-only opaque userdata categories. */
     TYPE_SOCKET,
     TYPE_LISTENER,
+    TYPE_UDP_SOCKET,
     TYPE_WEBSOCKET,
     TYPE_STREAM,
     /* Static-only pair and union types. */

@@ -5450,5 +5450,100 @@ def run_cases():
             stdout_all=["= ipv4", "= ipv4"],
         )
         close_thread.join(timeout=5)
+
+        # UDP: bind / sendto / recvfrom, address helpers, options and tasks.
+        check(
+            "std net udp bind sendto recvfrom",
+            "import std;\n"
+            'let s: udp_socket = std.net.udp_bind("127.0.0.1", 0, 0, '
+            '"ipv4");\n'
+            "let addr = std.net.local_addr(s);\n"
+            'std.io.println(addr["family"]);\n'
+            'std.io.println(std.net.sendto(s, "ping", "127.0.0.1", '
+            'addr["port"], 1000, "ipv4"));\n'
+            "let packet = std.net.recvfrom(s, 100, 1000);\n"
+            'std.io.println(std.bytes.to_string(packet["data"]));\n'
+            'std.io.println(packet["address"]);\n'
+            'std.io.println(packet["family"]);\n'
+            "std.net.close(s);\n",
+            stdout_all=["ipv4", "4", "ping", "127.0.0.1", "ipv4"],
+        )
+
+        udp_proc = subprocess.Popen(
+            [BIN],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        try:
+            udp_proc.stdin.write(
+                "import std;\n"
+                'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
+                'std.io.println(str(std.net.local_addr(s)["port"]));\n'
+                "let packet = std.net.recvfrom(s, 100, 3000);\n"
+                'std.io.println(std.bytes.to_string(packet["data"]));\n'
+                "std.net.close(s);\n")
+            udp_proc.stdin.close()
+            udp_port = udp_proc.stdout.readline().strip()
+            assert udp_port.isdigit(), (udp_port, udp_proc.stderr.read())
+            sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sender.sendto(b"from-python", ("127.0.0.1", int(udp_port)))
+            sender.close()
+            udp_output = udp_proc.stdout.read()
+            udp_proc.wait(timeout=5)
+        except Exception:
+            if udp_proc.poll() is None:
+                udp_proc.terminate()
+            udp_proc.wait(timeout=5)
+            raise
+        assert udp_proc.returncode == 0, udp_proc.stderr
+        assert "from-python" in udp_output, udp_output
+
+        check(
+            "std net udp task variants",
+            "import std;\n"
+            'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
+            'let port = std.net.local_addr(s)["port"];\n'
+            "let recv = std.net.recvfrom_task(s, 100, 2000);\n"
+            'std.net.sendto_task(s, "task", "127.0.0.1", port, 1000, '
+            '"ipv4").wait();\n'
+            "let packet = std.task.wait(recv);\n"
+            'std.io.println(std.bytes.to_string(packet["data"]));\n'
+            "std.net.close(s);\n",
+            stdout="task",
+        )
+
+        check(
+            "std net udp options",
+            "import std;\n"
+            'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4", '
+            '{"reuseaddr": true});\n'
+            "std.net.udp_set_broadcast(s, true);\n"
+            "std.net.udp_set_ttl(s, 32);\n"
+            "std.net.udp_set_multicast_loop(s, false);\n"
+            "std.net.udp_set_multicast_ttl(s, 2);\n"
+            "std.net.close(s);\n",
+        )
+
+        check(
+            "std net udp_open auto bind",
+            "import std;\n"
+            'let s = std.net.udp_open("ipv4");\n'
+            'std.net.sendto(s, "x", "127.0.0.1", 9, 1000, "ipv4");\n'
+            'std.io.println("ok");\n'
+            "std.net.close(s);\n",
+            stdout="ok",
+        )
+
+        check(
+            "std net udp recvfrom timeout",
+            "import std;\n"
+            'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
+            "std.net.recvfrom(s, 100, 50);\n"
+            "std.net.close(s);\n",
+            stderr="timed out",
+        )
     except OSError:
         pass

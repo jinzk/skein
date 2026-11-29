@@ -569,6 +569,18 @@ value_t *build_namespace_impl() {
             {"recv_task", B_net_recv_async},
             {"resolve_task", B_net_resolve_async},
             {"shutdown_task", B_net_shutdown_async},
+            {"udp_open", B_net_udp_open},
+            {"udp_bind", B_net_udp_bind},
+            {"sendto", B_net_sendto},
+            {"recvfrom", B_net_recvfrom},
+            {"udp_set_broadcast", B_net_udp_set_broadcast},
+            {"udp_set_multicast_loop", B_net_udp_set_multicast_loop},
+            {"udp_set_ttl", B_net_udp_set_ttl},
+            {"udp_set_multicast_ttl", B_net_udp_set_multicast_ttl},
+            {"udp_set_membership", B_net_udp_set_membership},
+            {"udp_bind_task", B_net_udp_bind_task},
+            {"sendto_task", B_net_sendto_task},
+            {"recvfrom_task", B_net_recvfrom_task},
         })));
 #ifdef SKEIN_ENABLE_FFI
     root->payload->items.push_back(std::make_pair(

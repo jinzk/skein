@@ -46,6 +46,7 @@ const char *builtin_kind_name(enum type_constraint_kind kind) {
         case TYPE_GENERATOR: return "generator";
         case TYPE_SOCKET: return "socket";
         case TYPE_LISTENER: return "listener";
+        case TYPE_UDP_SOCKET: return "udp_socket";
         case TYPE_WEBSOCKET: return "websocket";
         case TYPE_STREAM: return "stream";
         case TYPE_PAIR: return "pair";

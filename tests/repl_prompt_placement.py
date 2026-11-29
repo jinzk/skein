@@ -13,7 +13,7 @@ CASES = [
 ]
 
 
-def run(source):
+def run(source, allow_stderr=False):
     proc = subprocess.run(
         [BIN, "-i"],
         input=source,
@@ -26,13 +26,22 @@ def run(source):
         raise AssertionError(
             f"interpreter exited with {proc.returncode}: "
             f"stdout={stdout!r}, stderr={proc.stderr!r}")
-    if proc.stderr:
+    if proc.stderr and not allow_stderr:
         raise AssertionError(f"unexpected stderr: {proc.stderr!r}")
-    return stdout
+    return stdout, proc.stderr
 
 
 for source, expected in CASES:
-    actual = run(source)
+    actual, _ = run(source)
     if actual != expected:
         raise AssertionError(
             f"input={source!r}: expected {expected!r}, got {actual!r}")
+
+# A syntax error in a macro header must not leave the lexer waiting for the
+# body: the next line is evaluated and the ordinary prompt returns.
+source = b"macro x(x, y:block) {\n1 + 2\n:quit\n"
+stdout, stderr = run(source, allow_stderr=True)
+if b"syntax error" not in stderr:
+    raise AssertionError(f"missing syntax error: {stderr!r}")
+if stdout != b"> \n> = 3\n> ":
+    raise AssertionError(f"input={source!r}: unexpected stdout {stdout!r}")

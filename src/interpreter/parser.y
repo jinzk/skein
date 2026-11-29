@@ -37,12 +37,14 @@ extern int yyparse();
 /* Defined by the lexer; see tokens.l. */
 extern void skein_lexer_finish_do_expression();
 extern void skein_lexer_abort_pending_do();
+extern void skein_lexer_abort_pending_construct();
 
 /*
  * Parser errors abandon the current statement.  Drop any pending `do`
  * bookkeeping first, otherwise the lexer keeps swallowing newlines and the
  * REPL cannot recover to the next top-level statement.  Lexer-side diagnostics
- * keep using the runtime yyerror directly.
+ * keep using the runtime yyerror directly.  Syntax errors additionally clear
+ * all pending construct state in yyreport_syntax_error().
  */
 static void parser_report_error(const char *s, ...);
 #define yyerror parser_report_error
@@ -349,6 +351,23 @@ static void end_macro_call_block() {
         g_call_block_defer_stack.pop_back();
     if (defer)
         user_macros_set_defer_block_calls(false);
+}
+
+/* A syntax error discards the whole statement, including any half-parsed
+ * declaration.  Drop parser-side pending state so a corrected declaration can
+ * be entered immediately afterwards. */
+static void parser_abort_pending_construct() {
+    user_macros_set_template_mode(false);
+    user_macros_set_defer_block_calls(false);
+    g_call_block_defer_stack.clear();
+    if (g_macro_name) {
+        std::free(g_macro_name);
+        g_macro_name = NULL;
+    }
+    g_macro_params.clear();
+    func_yield_counts.clear();
+    block_contexts.clear();
+    g_include_function_depth = 0;
 }
 
 static std::string import_selection_key(bool is_macro, const char *name) {
@@ -3626,7 +3645,8 @@ void parser_end_nested_parse() {
 
 int yyreport_syntax_error(const yypcontext_t *ctx) {
     /* Bison reports syntax errors through this hook rather than yyerror. */
-    skein_lexer_abort_pending_do();
+    skein_lexer_abort_pending_construct();
+    parser_abort_pending_construct();
     if (diag_lexical_error_on_line(g_token_line)) {
         clear_func_locations();
         return 0;

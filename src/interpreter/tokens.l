@@ -343,6 +343,9 @@ static int generic_param_depth = 0;
  * `type` keep their normal identifier spelling. */
 static int macro_arg_depth = 0;
 static std::vector<int> do_stack;
+/* Between a syntax error and the EOL that ends its recovery line, discarded
+ * tokens must not rebuild the pending state we just cleared. */
+static bool lexer_recovering_from_error = false;
 
 /*
  * A `do { ... }` block expression has been accepted by the parser.  Release
@@ -354,10 +357,55 @@ void skein_lexer_finish_do_expression() {
         do_stack.pop_back();
 }
 
-/* A syntax error abandons the statement, so a pending `do` must not keep
- * swallowing newlines while the parser recovers. */
 void skein_lexer_abort_pending_do() {
     do_stack.clear();
+}
+
+/*
+ * A syntax error abandons the statement.  Reset every lexer bit of pending
+ * state that can swallow newlines or wait for a closer, otherwise the parser
+ * keeps reading the user's next line as a continuation (`...>` in the REPL).
+ * Until the recovery EOL arrives, tokens discarded by Bison must not rebuild
+ * that state.  A line already read ahead for `else` detection is deliberately
+ * kept: it is still the next input line and will be replayed by
+ * read_input_line().
+ */
+void skein_lexer_abort_pending_construct() {
+    lexer_recovering_from_error = true;
+    indent_count = 0;
+    do_stack.clear();
+    brace_stack.clear();
+    header_stack.clear();
+    func_signature_indents.clear();
+    pending_body = pending_body_state::None;
+    reset_for_header_state();
+    pending_header_kind = 0;
+    pending_header_indent = 0;
+    pending_header_skip = false;
+    c_for_pending = false;
+    pending_for_skip = false;
+    pending_for_paren = false;
+    pending_do_while_skip = false;
+    pending_do_while_paren = false;
+    pending_match_skip = false;
+    pending_match_paren = false;
+    pending_match_indent = 0;
+    pending_decl_kind = 0;
+    pending_decl_skip = false;
+    header_paren_depth = 0;
+    generic_param_depth = 0;
+    macro_arg_depth = 0;
+    declaration_header = false;
+    extern_header = false;
+    lambda_brace_pending = false;
+    just_closed_macro_call_args = false;
+    just_closed_on_error_args = false;
+    pending_on_error_args = false;
+    on_error_args_open = false;
+    pending_block_expr = block_expr_kind::None;
+    contextual_package_name = false;
+    last_token_package_name = false;
+    prev_token_package_name = false;
 }
 
 /* How a `while` token relates to a preceding `do`. */
@@ -780,7 +828,7 @@ int yylex(void) {
 /* Flex generates the raw scanner; yylex() above wraps it. */
 #define yylex skein_yylex_raw
 
-#define YYRET(tok) do { int yyret_tok = (tok); if (yyret_tok != ')') { just_closed_macro_call_args = false; just_closed_on_error_args = false; } if (yyret_tok != SKEIN_TOK_ON && yyret_tok != SKEIN_TOK_ERROR && yyret_tok != '(') pending_on_error_args = false; if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != ')' && yyret_tok != '}' && yyret_tok != SKEIN_TOK_EMPTY_BLOCK_CLOSE && yyret_tok != SKEIN_TOK_ELSE) pending_body = pending_body_state::None; note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKEIN_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKEIN_TOK_EOL); if (yyret_tok == SKEIN_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != '{' && yyret_tok != SKEIN_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
+#define YYRET(tok) do { int yyret_tok = (tok); if (yyret_tok == SKEIN_TOK_EOL) lexer_recovering_from_error = false; else if (lexer_recovering_from_error) skein_lexer_abort_pending_construct(); if (yyret_tok != ')') { just_closed_macro_call_args = false; just_closed_on_error_args = false; } if (yyret_tok != SKEIN_TOK_ON && yyret_tok != SKEIN_TOK_ERROR && yyret_tok != '(') pending_on_error_args = false; if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != ')' && yyret_tok != '}' && yyret_tok != SKEIN_TOK_EMPTY_BLOCK_CLOSE && yyret_tok != SKEIN_TOK_ELSE) pending_body = pending_body_state::None; note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKEIN_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKEIN_TOK_EOL); if (yyret_tok == SKEIN_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != '{' && yyret_tok != SKEIN_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
 
 
 /* After '.', keywords and builtin names are ordinary member names. */

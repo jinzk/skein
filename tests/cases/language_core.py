@@ -136,6 +136,16 @@ def run_cases():
     check("ans and underscore reference last result",
           "1 + 2\nans * 4\n_\n_ + 1\n",
           stdout_all=["= 3", "= 12", "= 12", "= 13"])
+    check("macro header syntax error recovers in REPL",
+          "macro x(x, y:block) {\n1 + 2\n",
+          stdout="= 3",
+          stderr="syntax error: unexpected ','")
+    check("macro declaration after syntax error works in REPL",
+          "macro x(x, y:block) {\n"
+          "macro twice(x: expr) { #x * 2; }\n"
+          "twice!(21)\n",
+          stdout="= 42",
+          stderr="syntax error: unexpected ','")
     check("bare block expression does not poison following statements",
           "1;\ndo { 7; }\nprintln(\"after\");\n",
           stdout_all=["= 1", "after"])

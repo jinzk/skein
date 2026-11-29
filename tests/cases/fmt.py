@@ -140,7 +140,7 @@ def run_cases():
     block_while_source = (
         "@{\n"
         '  std.io.print("x");\n'
-        "}\n"
+        "};\n"
         "while (false) {\n"
         '  std.io.print("y");\n'
         "}\n"

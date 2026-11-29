@@ -69,7 +69,6 @@ struct brace_frame {
     bool empty;
     bool is_declaration;
     bool macro_call_block;
-    bool block_expr;
     bool on_error_block;
     bool statement_body;
 };
@@ -81,7 +80,7 @@ static bool pending_on_error_args = false;
 static bool on_error_args_open = false;
 static bool just_closed_on_error_args = false;
 
-enum class block_expr_kind { None, MacroCall, BlockExpr, OnError };
+enum class block_expr_kind { None, MacroCall, OnError };
 static block_expr_kind pending_block_expr = block_expr_kind::None;
 
 /*
@@ -721,7 +720,7 @@ static void yyunput(int c, char *buf_ptr);
 int skein_yylex_raw(void);
 
 /* Parser-facing scanner: inject the separator required by `scope: line ';'`
- * after a trailing-block macro call or an `@{ ... }` expression when the
+ * after a trailing-block macro call or an `on error` handler when the
  * following token cannot continue the expression. */
 int yylex(void) {
     YYSTYPE close_val = yylval;
@@ -1646,7 +1645,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     if (for_body_pending && indent_count < for_body_indent)
         for_body_pending = false;
     brace_stack.push_back(
-        brace_frame{false, true, false, false, true, false, false});
+        brace_frame{false, true, false, false, false, false});
     indent_count++;
     YYRET(SKEIN_TOK_BLOCK_EXPR_LBRACE);
 }
@@ -1685,7 +1684,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         declaration_header = false;
         extern_header = false;
         brace_stack.push_back(
-            brace_frame{false, true, false, false, false, false, false});
+            brace_frame{false, true, false, false, false, false});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1731,7 +1730,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         if (for_body)
             for_body_pending = false;
         brace_stack.push_back(
-            brace_frame{false, true, false, false, false, false, true});
+            brace_frame{false, true, false, false, false, true});
         indent_count++;
         YYRET(SKEIN_TOK_BODY_LBRACE);
     }
@@ -1741,7 +1740,6 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         brace_frame{!body_brace, true,
                     declaration_body && !body_token && !function_body,
                     macro_call_block && !body_token && !function_body,
-                    false, /* block_expr: `@{` has its own opening token */
                     on_error_block && !body_token && !function_body,
                     statement_body});
     indent_count++;
@@ -1765,8 +1763,6 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
             tok = frame.is_dict ? SKEIN_TOK_EMPTY_DICT_CLOSE : SKEIN_TOK_EMPTY_BLOCK_CLOSE;
         if (frame.macro_call_block)
             pending_block_expr = block_expr_kind::MacroCall;
-        else if (frame.block_expr)
-            pending_block_expr = block_expr_kind::BlockExpr;
         else if (frame.on_error_block)
             pending_block_expr = block_expr_kind::OnError;
     }

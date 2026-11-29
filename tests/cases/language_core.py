@@ -347,24 +347,33 @@ def run_cases():
           "std.io.print(i);\n",
           stdout_all=["7", "2"])
     check("block expression followed by while statement",
-          "@{ std.io.print(\"body\"); }\n"
+          "@{ std.io.print(\"body\"); };\n"
           "while (false) { std.io.print(\"loop\"); }\n",
           stdout="body")
     check("bare do block syntax was removed",
           "do { 7; }\n",
           stderr="expecting while")
-    check("block expression statement needs no semicolon",
+    fd, path = tempfile.mkstemp(suffix=".skein")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write('@{ std.io.print("body"); }\nwhile (false);\n')
+        proc = run_file(path)
+        assert proc.returncode != 0, proc.stdout + proc.stderr
+        assert "missing ';' after expression" in proc.stderr, proc.stderr
+    finally:
+        os.unlink(path)
+    check("block expression statement requires semicolon",
           "func test(): int {\n"
           "  let x = 0;\n"
-          "  @{ x = x + 1; }\n"
+          "  @{ x = x + 1; };\n"
           "  x = x + 10;\n"
           "  return x;\n"
           "}\n"
           "std.io.print(str(test()));\n",
           stdout="11")
-    check("block expression as last statement needs no semicolon",
+    check("block expression as last statement requires semicolon",
           "func test() {\n"
-          "  @{ std.io.print(\"body\"); }\n"
+          "  @{ std.io.print(\"body\"); };\n"
           "}\n"
           "test();\n"
           "std.io.print(\"after\");\n",

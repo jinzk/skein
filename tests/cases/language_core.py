@@ -230,6 +230,16 @@ def run_cases():
           '  std.io.print("z");\n'
           "}\n",
           stdout="z")
+    check("top-level else if starts on the next line",
+          "if (false) {\n"
+          "}\n"
+          "else if (true) {\n"
+          '  std.io.print("q");\n'
+          "}\n"
+          "else {\n"
+          '  std.io.print("r");\n'
+          "}\n",
+          stdout="q")
     check("do block expression value",
           "let v = do { 1; 2; };\nv\n",
           stdout="= 2")

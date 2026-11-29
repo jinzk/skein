@@ -111,6 +111,32 @@ def run_cases():
     finally:
         os.unlink(brace_path)
 
+    else_if_source = (
+        "if (false) {\n"
+        "}\n"
+        "else if (true) {\n"
+        '  std.io.print("q");\n'
+        "}\n"
+        "else {\n"
+        '  std.io.print("r");\n'
+        "}\n"
+    )
+    else_if_expected = (
+        "if (false) {\n"
+        "} else if (true) {\n"
+        '  std.io.print("q");\n'
+        "} else {\n"
+        '  std.io.print("r");\n'
+        "}\n"
+    )
+    else_if_path = write_temp(else_if_source)
+    try:
+        formatted = run_fmt(else_if_path)
+        assert formatted.returncode == 0, decode(formatted.stderr)
+        assert decode(formatted.stdout) == else_if_expected, decode(formatted.stdout)
+    finally:
+        os.unlink(else_if_path)
+
     decl_source = (
         "func f()\n"
         "{\n"

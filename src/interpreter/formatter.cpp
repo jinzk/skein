@@ -495,6 +495,18 @@ bool line_is_close_brace(const Line &line) {
     return true;
 }
 
+/* Only a completed header may take a body brace on the next line.  Requiring
+ * a `)` / `do` / `->` / word tail avoids swallowing braces that belong to a
+ * multi-line expression (e.g. `let x =\n{ ... }`). */
+bool line_ends_header(const Line &line) {
+    const Token *last = last_code(line);
+    if (!last)
+        return false;
+    if (last->raw == ")" || last->raw == "do" || last->raw == "->")
+        return true;
+    return last->kind == TokenKind::Word;
+}
+
 /* Keep braces compact: `{` belongs to the header line and `}` joins a
  * following `else` or `while`, so C-style brace-only lines become K&R style. */
 std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
@@ -503,9 +515,7 @@ std::vector<Line> compact_brace_lines(const std::vector<Line> &lines) {
         Line line = lines[i];
         if (!line.shebang && line_opens_body(line) && !out.empty()) {
             Line &prev = out.back();
-            const Token *last = last_code(prev);
-            if (!prev.shebang && last && last->raw != ";" && last->raw != "{" &&
-                last->raw != "}") {
+            if (!prev.shebang && line_ends_header(prev)) {
                 prev.tokens.insert(prev.tokens.end(), line.tokens.begin(),
                                    line.tokens.end());
                 continue;

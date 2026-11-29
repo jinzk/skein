@@ -3391,10 +3391,11 @@ type_name: NAME                           {
 
 top_expression: exp {
         /* Scripts require an explicit `;` for ordinary expression statements.
-         * Interactive top-level input keeps the bare-expression form. */
+         * Interactive top-level input keeps the bare-expression form.  Keep the
+         * reduction so `top_statement` still frees the AST and skips eval. */
         if (!g_interactive) {
             yyerror("syntax error missing ';' after expression");
-            YYERROR;
+            g_statement_invalid = true;
         }
         $$ = $1;
     }

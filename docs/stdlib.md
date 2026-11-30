@@ -1315,8 +1315,8 @@ std.http2.close(handle)
 
 `std.http2` 只提供客户端入口；服务端统一由 `std.http.server` 的
 `protocol: "auto"` / `"http2"` 提供。`std.http2.close` 与 `std.http.close`
-一样用于释放低层 listener / request 资源；统一 server 使用 `stop()` /
-`shutdown()`。
+共用实现，用于关闭句柄持有的底层 socket；`std.http2` 不再提供 listener
+创建入口，统一 server 使用 `stop()` / `shutdown()` 结束服务。
 
 客户端：
 

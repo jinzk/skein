@@ -417,6 +417,9 @@ let folded = std.unicode.casefold("Straße");
 | [SYNTAX.md](SYNTAX.md) | 词法、语法、类型、内置函数的完整参考 |
 | [docs/stdlib.md](docs/stdlib.md) | `std` 各模块的 API、参数和行为细节 |
 | [docs/network-api-refactor.md](docs/network-api-refactor.md) | `std.net` 句柄类型与 API 命名的破坏性重构方案 |
+| [docs/http-client-unification.md](docs/http-client-unification.md) | HTTP/1.1 与 HTTP/2 客户端统一入口方案 |
+| [docs/process-api-refactor.md](docs/process-api-refactor.md) | 进程 / 线程 / 子进程 API 的类型与边界重构计划 |
+| [docs/container-iter-api-plan.md](docs/container-iter-api-plan.md) | 容器与 `std.iter` API 调整计划 |
 | [docs/migration.md](docs/migration.md) | 破坏性变更迁移指南，包括 `std.net` 新名称与类型 |
 | [docs/package-manager.md](docs/package-manager.md) | module、缓存、锁、信任模型和包管理计划 |
 | [docs/lsp.md](docs/lsp.md) | LSP 协议、配置和编辑器接入 |

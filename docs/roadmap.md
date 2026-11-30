@@ -11,6 +11,9 @@
 - [`key-semantics.md`](key-semantics.md)
 - [`generics.md`](generics.md)
 - [`network-api-refactor.md`](network-api-refactor.md)
+- [`http-client-unification.md`](http-client-unification.md)
+- [`process-api-refactor.md`](process-api-refactor.md)
+- [`container-iter-api-plan.md`](container-iter-api-plan.md)
 
 已实现的专项计划（REPL、工具链、JIT、tuple 语义）中有长期价值的内容已合并到本文，其余实现细节不再单独维护，需要时可查 git 历史。
 

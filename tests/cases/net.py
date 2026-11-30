@@ -5458,16 +5458,47 @@ def run_cases():
         close_thread.join(timeout=5)
 
         # UDP: bind / sendto / recvfrom, address helpers, options and tasks.
+        # Use caller-chosen ports and keep stdout quiet until after recvfrom:
+        # some WSL2/libuv builds stop watching a UDP fd if stdout is written
+        # between bind() and recv_start().
+        udp_ports = set()
+
+        def free_udp_port():
+            # ctest may start the AST and VM suites at the same time, so keep
+            # their probe-then-bind UDP ports in disjoint ranges.
+            low = 50000 if os.environ.get("SKEIN_VM") == "1" else 40000
+            for _ in range(100):
+                probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                try:
+                    probe.bind(("127.0.0.1", 0))
+                    candidate = low + probe.getsockname()[1] % 8000
+                finally:
+                    probe.close()
+                if candidate in udp_ports:
+                    continue
+                check = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                try:
+                    check.bind(("127.0.0.1", candidate))
+                except OSError:
+                    continue
+                finally:
+                    check.close()
+                udp_ports.add(candidate)
+                return candidate
+            raise RuntimeError("no free UDP port found")
+
+        bind_port = free_udp_port()
         check(
             "std net udp bind sendto recvfrom",
             "import std;\n"
-            'let s: udp_socket = std.net.udp_bind("127.0.0.1", 0, 0, '
-            '"ipv4");\n'
+            f'let s: udp_socket = std.net.udp_bind("127.0.0.1", '
+            f'{bind_port}, 0, "ipv4");\n'
             "let addr = std.net.local_addr(s);\n"
-            'std.io.println(addr["family"]);\n'
-            'std.io.println(std.net.udp_sendto(s, "ping", "127.0.0.1", '
-            'addr["port"], 1000, "ipv4"));\n'
+            'let sent = std.net.udp_sendto(s, "ping", "127.0.0.1", '
+            'addr["port"], 1000, "ipv4");\n'
             "let packet = std.net.udp_recvfrom(s, 100, 1000);\n"
+            'std.io.println(addr["family"]);\n'
+            'std.io.println(str(sent));\n'
             'std.io.println(std.bytes.to_string(packet["data"]));\n'
             'std.io.println(packet["address"]);\n'
             'std.io.println(packet["family"]);\n'
@@ -5475,6 +5506,7 @@ def run_cases():
             stdout_all=["ipv4", "4", "ping", "127.0.0.1", "ipv4"],
         )
 
+        udp_port = free_udp_port()
         udp_proc = subprocess.Popen(
             [BIN],
             stdin=subprocess.PIPE,
@@ -5486,17 +5518,22 @@ def run_cases():
         try:
             udp_proc.stdin.write(
                 "import std;\n"
-                'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
-                'std.io.println(str(std.net.local_addr(s)["port"]));\n'
+                f'let s = std.net.udp_bind("127.0.0.1", {udp_port}, '
+                '0, "ipv4");\n'
                 "let packet = std.net.udp_recvfrom(s, 100, 3000);\n"
                 'std.io.println(std.bytes.to_string(packet["data"]));\n'
                 "std.net.close(s);\n")
             udp_proc.stdin.close()
-            udp_port = udp_proc.stdout.readline().strip()
-            assert udp_port.isdigit(), (udp_port, udp_proc.stderr.read())
-            sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sender.sendto(b"from-python", ("127.0.0.1", int(udp_port)))
-            sender.close()
+            # Give the interpreter time to reach recvfrom(), then retry so a
+            # slow start cannot lose the only datagram to an unbound port.
+            time.sleep(0.5)
+            for _ in range(10):
+                if udp_proc.poll() is not None:
+                    break
+                sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                sender.sendto(b"from-python", ("127.0.0.1", udp_port))
+                sender.close()
+                time.sleep(0.1)
             udp_output = udp_proc.stdout.read()
             udp_proc.wait(timeout=5)
         except Exception:
@@ -5507,14 +5544,15 @@ def run_cases():
         assert udp_proc.returncode == 0, udp_proc.stderr
         assert "from-python" in udp_output, udp_output
 
+        task_port = free_udp_port()
         check(
             "std net udp task variants",
             "import std;\n"
-            'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
-            'let port = std.net.local_addr(s)["port"];\n'
+            f'let s = std.net.udp_bind("127.0.0.1", {task_port}, '
+            '0, "ipv4");\n'
             "let recv = std.net.udp_recvfrom_task(s, 100, 2000);\n"
-            'std.net.udp_sendto_task(s, "task", "127.0.0.1", port, 1000, '
-            '"ipv4").wait();\n'
+            f'std.net.udp_sendto_task(s, "task", "127.0.0.1", {task_port}, '
+            '1000, "ipv4").wait();\n'
             "let packet = std.task.wait(recv);\n"
             'std.io.println(std.bytes.to_string(packet["data"]));\n'
             "std.net.close(s);\n",

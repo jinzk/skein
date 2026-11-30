@@ -63,6 +63,8 @@ build\skein.exe
 ./build/skein script.skein    # 脚本模式
 ./build/skein -               # 从 stdin 读取脚本
 ./build/skein --watch script.skein   # 改源码后自动重启
+./build/skein --log-level trace script.skein  # 默认 logger 初始级别
+./build/skein --debug script.skein            # 等价于 --log-level debug
 ```
 
 `--watch` 监听脚本目录下的 `.skein` 文件；用 `--watch-dir DIR` 增加目录，

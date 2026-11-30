@@ -4,6 +4,7 @@
 import json
 import os
 import re
+import subprocess
 import tempfile
 
 from harness import *  # noqa: F401,F403
@@ -203,3 +204,39 @@ def run_cases():
         "true",
         "true",
     ], proc.stdout
+
+    cli_source = (
+        "import std;\n"
+        'std.log.log!(debug, "cli debug", {"n": 1});\n'
+        'std.log.log!(trace, "cli trace");\n'
+        "std.log.flush();\n"
+    )
+
+    def run_cli(*flags):
+        return subprocess.run(
+            [BIN, *flags, "-"],
+            input=cli_source,
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            timeout=5,
+        )
+
+    proc = run_cli("--debug")
+    assert proc.returncode == 0, proc.stderr
+    assert "DEBUG cli debug n=1" in proc.stderr, proc.stderr
+    assert "cli trace" not in proc.stderr, proc.stderr
+
+    proc = run_cli("--log-level=trace")
+    assert proc.returncode == 0, proc.stderr
+    assert "DEBUG cli debug n=1" in proc.stderr, proc.stderr
+    assert "TRACE cli trace" in proc.stderr, proc.stderr
+
+    proc = run_cli("--log-level=warn", "--debug")
+    assert proc.returncode == 0, proc.stderr
+    assert "cli debug" not in proc.stderr, proc.stderr
+    assert "cli trace" not in proc.stderr, proc.stderr
+
+    proc = run_cli("--log-level=bogus")
+    assert proc.returncode == 2, proc.stderr
+    assert "invalid --log-level value 'bogus'" in proc.stderr, proc.stderr

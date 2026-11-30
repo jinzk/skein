@@ -20,6 +20,7 @@
 #include "fiber.h"
 #include "http.h"
 #include "http2.h"
+#include "log.h"
 #include "native_async.h"
 #include "net.h"
 #include "package.h"
@@ -78,7 +79,7 @@ static struct value_t *runtime_call_builtin(
 
 static void print_usage(const char *program) {
     std::fprintf(stderr,
-                 "usage: %s [-i] [--vm|--no-vm] [--vm-stats] [-I dir] "
+                 "usage: %s [-i] [--vm|--no-vm] [--vm-stats] [--log-level trace|debug|info|warn|error] [--debug] [-I dir] "
                  "[--package-path dir] [--encoding name] "
                  "[--typecheck=off|loose|warn|strict] "
                  "[--watch [--watch-dir dir]] "
@@ -215,6 +216,8 @@ int main(int argc, char **argv) {
     std::vector<std::string> script_args;
     std::vector<std::string> watch_dirs;
     std::string source_encoding;
+    std::string log_level;
+    bool debug_logging = false;
     bool force_interactive = false;
     bool watch_mode = false;
     bool run_entry = false;
@@ -299,6 +302,20 @@ int main(int argc, char **argv) {
 #endif
         } else if (arg == "--vm-stats") {
             skein_vm_set_stats(true);
+        } else if (arg == "--debug") {
+            debug_logging = true;
+        } else if (arg == "--log-level") {
+            if (i + 1 >= args.size() || args[i + 1].empty()) {
+                print_usage(program);
+                return 2;
+            }
+            log_level = args[++i];
+        } else if (arg.starts_with("--log-level=")) {
+            log_level = arg.substr(12);
+            if (log_level.empty()) {
+                print_usage(program);
+                return 2;
+            }
         } else if (arg == "-k" || arg == "--keep-going") {
             g_keep_going = true;
         } else if (arg == "--run-entry") {
@@ -320,6 +337,18 @@ int main(int argc, char **argv) {
         }
     }
     skein::startup_profile::mark("arg_parse");
+
+    /* --log-level wins regardless of argument order; --debug is a shortcut
+     * for --log-level debug.  Scripts can still override the level later. */
+    if (!log_level.empty() || debug_logging) {
+        const char *initial_level = log_level.empty() ? "debug"
+                                                      : log_level.c_str();
+        if (!log_set_default_level(initial_level)) {
+            std::fprintf(stderr, "%s: invalid --log-level value '%s'\n",
+                         program, initial_level);
+            return 2;
+        }
+    }
 
     std::string executable = platform_executable_path();
     if (executable.empty())

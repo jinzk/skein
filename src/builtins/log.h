@@ -10,4 +10,8 @@ struct value_t;
 struct value_t *call_log_builtin(
     int functype, const std::vector<struct value_t *> &args);
 
+/* CLI startup: set the default logger's initial level.  Returns false for an
+ * unknown level name so the caller can report a usage error. */
+bool log_set_default_level(const char *level);
+
 #endif

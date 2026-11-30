@@ -72,7 +72,25 @@ std.log.log_to!(worker_logger, warn, "retry", {"n": 3});
 > 数学函数 `std.math.log`（需要 `import std;`）与 logger 概念容易混淆，
 > 示例中的 logger 变量使用 `lg`。
 
-## 3. 选项
+## 3. 命令行开关
+
+```text
+skein --log-level trace|debug|info|warn|error script.skein
+skein --debug script.skein            // 等价于 --log-level debug
+```
+
+两者只设置**默认 logger 的初始级别**，不改变 `format` / `output`，也不影响
+用 `std.log.new` 显式创建的 logger。级别是包含式的：`--log-level debug`
+打开 `debug` 及以上，但不会打开 `trace`；要打开 `trace` 需显式指定
+`--log-level trace`，或在脚本中调用 `std.log.set_level("trace")`。
+
+- `--debug` 是 `--log-level debug` 的快捷方式；两者同时出现时
+  `--log-level` 优先，与参数顺序无关。
+- 脚本里的 `std.log.set_level(...)` 会覆盖命令行初始值。
+- `--watch` 模式下这些参数会传给被重启的子进程。
+- 未知级别报 usage 错误（退出码 2）。
+
+## 4. 选项
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
@@ -90,7 +108,7 @@ std.log.log_to!(worker_logger, warn, "retry", {"n": 3});
 
 未知选项、未知级别、错误类型都会立即报错，避免配置拼写错误被静默忽略。
 
-## 4. 输出格式
+## 5. 输出格式
 
 ### text
 
@@ -115,7 +133,7 @@ std.log.log_to!(worker_logger, warn, "retry", {"n": 3});
 - 嵌套 `list` / `dict` 递归转换，深度上限 8；
 - 无法表示的值（函数、userdata 等）退化为 `str(value)`。
 
-## 5. 语义
+## 6. 语义
 
 ### 级别过滤
 
@@ -156,7 +174,7 @@ lg.with({"request_id": "r1"}).emit("info", "done", {"ms": 12});
 - `writer` 是脚本函数值，不能跨线程序列化；
 - `logger` 不参与线程传输。
 
-## 6. 测试
+## 7. 测试
 
 `tests/cases/logging.py` 覆盖：
 
@@ -167,7 +185,7 @@ lg.with({"request_id": "r1"}).emit("info", "done", {"ms": 12});
 - 模块级默认 logger 与 `set_level`
 - 未知选项 / 级别、缺少 path、消息类型错误
 
-## 7. 后续
+## 8. 后续
 
 - 文件轮转（按大小 / 按天）
 - 异步写入与有界队列

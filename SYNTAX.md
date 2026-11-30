@@ -1188,6 +1188,15 @@ SKEIN_TYPECHECK=off|loose|warn|strict
 - `warn`（默认）：确定冲突报错，隐式 `any -> 容器[T]` 发 warning；
 - `strict`：隐式 `any -> 容器[T]` 也报错。
 
+日志级别（只影响默认 logger 的初始级别，脚本内 `std.log.set_level` 可覆盖）：
+
+```text
+--log-level trace|debug|info|warn|error
+--debug                         // 等价于 --log-level debug
+```
+
+`--log-level` 优先于 `--debug`；级别是包含式的，`debug` 不会打开 `trace`。
+
 对动态边界使用 `as` 显式断言：
 
 ```text

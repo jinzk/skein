@@ -673,6 +673,20 @@ std::shared_ptr<log_state> default_logger() {
     return state;
 }
 
+} // namespace
+
+bool log_set_default_level(const char *level) {
+    if (!level)
+        return false;
+    LogLevel parsed;
+    if (!parse_level(level, parsed))
+        return false;
+    default_logger()->level.store(static_cast<int>(parsed),
+                                  std::memory_order_relaxed);
+    return true;
+}
+
+namespace {
 std::string logger_describe(const void *data) {
     const log_state *state = static_cast<const log_state *>(data);
     if (!state)

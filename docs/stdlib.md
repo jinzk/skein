@@ -1890,7 +1890,7 @@ let n = parse(input) on error(e) {
 - `launch f() on error(...)` 会产生 `launch` warning，因为 handler 不能捕获
   任务体内的 `fail`；请改写为 `wait` 形式。
 
-`try!` / `catch!` 是 `on error` 的用户级后缀宏写法：
+`try!` / `catch!` 是 `on error` 的默认宏别名写法：
 
 ```text
 import std;
@@ -1904,8 +1904,10 @@ let n = try! {
 
 `try!` 提供受保护的块表达式；`catch!(e) { ... }` 展开为
 `(#recv) on error(e) { ... }`，同样捕获显式 `fail`、运行时错误和 `result.err`。
-`try!` 不把结果包装成 `result`：块成功时整个表达式直接是块的值，handler 用
-`recover` 给出恢复值。需要 result 值时仍用 `std.result.capture` / `capture!`。
+规范路径是 `std.error.try!` / `std.error.catch!`，可显式写出，包括后缀形式
+`expr std.error.catch!(e) { ... }`。`try!` 不把结果包装成 `result`：块成功时整个
+表达式直接是块的值，handler 用 `recover` 给出恢复值。需要 result 值时仍用
+`std.result.capture` / `capture!`。
 
 `do { ... }` 是块表达式，值为最后一个语句的值：
 

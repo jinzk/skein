@@ -232,7 +232,7 @@ demo();
 - `postfix macro name(...)` 定义后缀宏，`expr name!(...)` 调用；接收者在模板中用 `#recv` 引用，按 `PRIMARY` 优先级绑定且可链式调用；`#recv` 不参与 `#1` / `#2` 编号；
 - 尾部 block 中的 `#1`、`#2` 对应括号内实参，从 1 开始且没有 1–9 上限；它们不是变量绑定，不会遮蔽同名标识符；
 - 宏不是文本替换，也不是编译期任意执行；不能生成声明，也不支持 `pattern` / `operator` 片段；
-- `std.task.wait!`、`std.log.log!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` 裸写法；
+- `std.task.wait!`、`std.log.log!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` / `try!` / `catch!` 裸写法；`catch!` 也可写成规范后缀形式 `expr std.error.catch!(e) { ... }`；
 - 泛型负责类型抽象，宏负责语法抽象；规范见 [SYNTAX.md](SYNTAX.md) 的泛型与宏章节。
 
 ### 数据处理与模式匹配
@@ -336,7 +336,7 @@ let n = parse_positive("0") on error(e) {
   std.error.recover!(0);
 };
 
-// try! / catch! 是同一套 on error 语义的后缀宏写法：
+// try! / catch! 是同一套 on error 语义的默认宏别名写法：
 let m = try! {
   parse_positive("-1");
 } catch!(e) {
@@ -346,6 +346,7 @@ let m = try! {
 ```
 
 - 捕获 `fail`、运行时错误和 `result.err`；`result.ok(v)` 直接解包为 `v`；
+- `try!` / `catch!` 的规范路径是 `std.error.try!` / `std.error.catch!`，可显式写出；
 - `try!` 不包装 `result`，成功值直接返回；需要 result 值时用 `capture! { ... }`；
 - `e` 是 `error` 值，可用 `str(e)` / `std.error.message(e)` / `std.error.kind(e)` 检查；
 - `on error()` 可以不绑定错误值；handler 以 `recover`、`pass` 或 `fail` 结束；

@@ -116,18 +116,24 @@ struct ast *builtin_call(int functype, struct ast *args, int line,
 /* Deliberately retained convenience bindings.  These are the only bare macro
  * names resolved by default; logging macros have no bare alias and must use
  * their std.log.log! / std.log.log_to! canonical paths. */
-std::string default_macro_path(const std::string &name) {
-    static const struct {
-        const char *alias;
-        const char *canonical;
-    } bindings[] = {
-        {"capture", "std.result.capture"},
-        {"fail", "std.error.fail"},
-        {"recover", "std.error.recover"},
-        {"pass", "std.error.pass"},
-        {"wait", "std.task.wait"},
-    };
-    for (const auto &entry : bindings) {
+struct builtin_macro_binding {
+    const char *alias;
+    const char *canonical;
+    bool postfix;
+};
+
+static const builtin_macro_binding kBuiltinMacroBindings[] = {
+    {"capture", "std.result.capture", false},
+    {"fail", "std.error.fail", false},
+    {"recover", "std.error.recover", false},
+    {"pass", "std.error.pass", false},
+    {"wait", "std.task.wait", false},
+    {"try", "std.error.try", false},
+    {"catch", "std.error.catch", true},
+};
+
+std::string canonical_builtin_path(const std::string &name) {
+    for (const auto &entry : kBuiltinMacroBindings) {
         if (name == entry.alias)
             return entry.canonical;
     }
@@ -194,6 +200,29 @@ struct ast *wait_macro(struct ast *args, struct ast *block,
 
 } // namespace
 
+std::string default_macro_path(const std::string &name) {
+    return canonical_builtin_path(name);
+}
+
+bool builtin_macro_is_defined(const char *name) {
+    if (!name)
+        return false;
+    const std::string canonical = canonical_builtin_path(name);
+    if (canonical != name)
+        return true;
+    for (const auto &entry : kBuiltinMacroBindings) {
+        if (canonical == entry.canonical)
+            return true;
+    }
+    return false;
+}
+
+bool builtin_macro_is_postfix(const char *name) {
+    if (!name)
+        return false;
+    return canonical_builtin_path(name) == "std.error.catch";
+}
+
 struct ast *expand_builtin_macro(struct ast *receiver, struct ast *callee,
                                  struct ast *args, struct ast *block,
                                  int line, int column, bool is_generator) {
@@ -208,7 +237,9 @@ struct ast *expand_builtin_macro(struct ast *receiver, struct ast *callee,
     }
     name = default_macro_path(name);
 
-    if (receiver) {
+    /* Only `std.error.catch` is a postfix built-in; every other built-in macro
+     * rejects a receiver before its own argument validation. */
+    if (receiver && name != "std.error.catch") {
         yyerror("macro %s does not accept a postfix receiver", name.c_str());
         treefree(receiver);
         treefree(callee);
@@ -222,6 +253,7 @@ struct ast *expand_builtin_macro(struct ast *receiver, struct ast *callee,
     for (struct ast *value : checked_args) {
         if (value && value->nodetype == NODE_MACRO_TYPE_ARG) {
             yyerror("macro %s does not accept type arguments", name.c_str());
+            treefree(receiver);
             treefree(callee);
             treefree(args);
             treefree(block);
@@ -284,6 +316,58 @@ struct ast *expand_builtin_macro(struct ast *receiver, struct ast *callee,
             newfunc(NULL, NULL, block, false, is_generator, NULL);
         set_location(thunk, line, column);
         return builtin_call(B_result_capture, thunk, line, column);
+    }
+
+    if (name == "std.error.try") {
+        if (!block)
+            return fail_expansion(name.c_str(), "expects a block", NULL, args,
+                                  NULL);
+        if (arg_count != 0)
+            return fail_expansion(name.c_str(),
+                                  "does not accept expression arguments", NULL,
+                                  args, block);
+        treefree(args);
+        struct ast *scope = newscope(block);
+        set_location(scope, line, column);
+        return scope;
+    }
+
+    if (name == "std.error.catch") {
+        if (!receiver) {
+            yyerror("postfix macro %s requires a receiver", name.c_str());
+            treefree(args);
+            treefree(block);
+            return NULL;
+        }
+        if (!block) {
+            yyerror("macro %s expects a block", name.c_str());
+            treefree(receiver);
+            treefree(args);
+            return NULL;
+        }
+        if (arg_count != 1) {
+            yyerror("macro %s expects 1 identifier argument", name.c_str());
+            treefree(receiver);
+            treefree(args);
+            treefree(block);
+            return NULL;
+        }
+        std::vector<struct ast *> values = take_args(args);
+        struct ast *arg = values[0];
+        if (any_spread(values) || !arg || arg->nodetype != 'N' ||
+            !((const struct symref *)arg)->name) {
+            yyerror("macro %s expects 1 identifier argument", name.c_str());
+            free_values(values);
+            treefree(receiver);
+            treefree(block);
+            return NULL;
+        }
+        char *error_name = copy_text(((const struct symref *)arg)->name);
+        treefree(arg);
+        struct ast *scope = newscope(block);
+        struct ast *result = newonerror(receiver, error_name, scope);
+        set_location(result, line, column);
+        return result;
     }
 
     if (name == "std.error.fail" || name == "std.error.recover" ||

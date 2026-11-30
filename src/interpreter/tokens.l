@@ -822,7 +822,7 @@ int yylex(void) {
     if ((follow == SKEIN_TOK_NAME ||
          follow == SKEIN_TOK_POSTFIX_MACRO_NAME) &&
         kind == block_expr_kind::MacroCall &&
-        yylval.str && user_macro_is_postfix(yylval.str)) {
+        yylval.str && macro_name_is_postfix(yylval.str)) {
         /* `} catch!(...)`: only a declared postfix macro may continue the
          * preceding macro-call block without an inserted separator.  Look one
          * token further so a plain `catch` expression is not mistaken for a
@@ -891,7 +891,33 @@ int yylex(void) {
         YYRET(macro_tok);                                           \
     } while (0)
 
+/* Like MACRO_CALLEE_NAME(), but a built-in alias after an expression becomes a
+ * postfix callee so expansion can report a precise receiver diagnostic. */
+#define MACRO_CALLEE_OR_POSTFIX_NAME()                              \
+    do {                                                            \
+        int macro_tok = make_name_token(yytext, yyleng);            \
+        if (macro_tok == 0)                                         \
+            return 0;                                               \
+        note_for_name_token();                                      \
+        if (macro_tok == SKEIN_TOK_NAME && yylval.str &&            \
+            expression_end_token(last_token) &&                     \
+            macro_name_is_defined(yylval.str))                      \
+            YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);                    \
+        YYRET(macro_tok);                                           \
+    } while (0)
+
 static int make_name_token(const char *text, int len);
+
+static char *dup_lex_text(const char *text, std::size_t len) {
+    char *copy = (char *)std::malloc(len + 1);
+    if (!copy) {
+        yyerror("out of space");
+        return NULL;
+    }
+    std::memcpy(copy, text, len);
+    copy[len] = '\0';
+    return copy;
+}
 
 /* Keep a contextual keyword's spelling usable as an ordinary identifier. */
 static int contextual_name_token() {
@@ -1697,6 +1723,8 @@ UTF8_4 [\xF0-\xF4][\x80-\xBF]{3}
 UTF8_SEQ ({UTF8_2}|{UTF8_3}|{UTF8_4})
 
 UNICODE_NAME ([A-Za-z_]|{UTF8_SEQ})([A-Za-z0-9_]|{UTF8_SEQ})*
+DOTTED_ASCII_NAME {ASCII_NAME}("."{ASCII_NAME})+
+DOTTED_UNICODE_NAME {UNICODE_NAME}("."{UNICODE_NAME})+
 TASK_KEYWORD_NEXT ([A-Za-z_]|{UTF8_SEQ}|\(|\[|\{|[0-9]|\"|\')
 REF_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|\(|#)
 TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
@@ -2206,7 +2234,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     YYRET(contextual_task_token(SKEIN_TOK_LAUNCH));
 }
 "launch" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
-"wait"/"!" { MACRO_CALLEE_NAME(); }
+"wait"/"!" { MACRO_CALLEE_OR_POSTFIX_NAME(); }
 "wait" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "await"/"!" { MACRO_CALLEE_NAME(); }
 "await"/[ \t]*{TASK_KEYWORD_NEXT} {
@@ -2231,7 +2259,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 "return" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_RETURN); }
 "break" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_BREAK); }
 "continue" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_CONTINUE); }
-"fail"/"!" { MACRO_CALLEE_NAME(); }
+"fail"/"!" { MACRO_CALLEE_OR_POSTFIX_NAME(); }
 "fail" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "is"/"!" { MACRO_CALLEE_NAME(); }
 "is"/[ \t]*"as"[^A-Za-z0-9_] {
@@ -2272,9 +2300,9 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     }
     YYRET(contextual_name_token());
   }
-"recover"/"!" { MACRO_CALLEE_NAME(); }
+"recover"/"!" { MACRO_CALLEE_OR_POSTFIX_NAME(); }
 "recover" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
-"pass"/"!" { MACRO_CALLEE_NAME(); }
+"pass"/"!" { MACRO_CALLEE_OR_POSTFIX_NAME(); }
 "pass" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "package" {
     MEMBER_NAME_AFTER_DOT();
@@ -2388,16 +2416,78 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     }
     YYRET(SKEIN_TOK_PROTOCOL);
 }
- /* A user-defined macro name immediately followed by `!` in an expression-end
-  * position is a postfix-callee token.  The parser/expander then diagnoses
-  * prefix macros used postfix instead of leaving a generic syntax error. */
+ /* A dotted macro path ending in `!` can be a canonical postfix macro callee,
+  * for example `expr std.error.catch!(e) { ... }`.  Consume the `!` with the
+  * path, then push it back so the ordinary MACRO_BANG rule still emits it. */
+{DOTTED_ASCII_NAME}"!" {
+    const char *dot = std::strchr(yytext, '.');
+    const int first_len = (int)(dot - yytext);
+    if (expression_end_token(last_token)) {
+        const std::string path(yytext, (size_t)yyleng - 1);
+        if (macro_name_is_postfix(path.c_str())) {
+            yylval.str = dup_lex_text(path.c_str(), path.size());
+            if (!yylval.str)
+                return 0;
+            diag_scan_rewind(yytext + path.size(), 1);
+            yyless((int)(yyleng - 1));
+            yylloc.last_column = yylloc.first_column + (int)path.size();
+            YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
+        }
+    }
+    diag_scan_rewind(yytext + first_len, yyleng - first_len);
+    yyless(first_len);
+    yylloc.last_column = yylloc.first_column + first_len;
+    int tok = make_name_token(yytext, yyleng);
+    if (tok == 0)
+        return 0;
+    note_contextual_declaration_name(yytext, yyleng);
+    note_contextual_in_name(yytext, yyleng);
+    note_for_name_token();
+    YYRET(tok);
+}
+
+{DOTTED_UNICODE_NAME}"!" {
+    const char *dot = std::strchr(yytext, '.');
+    const int first_len = (int)(dot - yytext);
+    if (expression_end_token(last_token)) {
+        const std::string path(yytext, (size_t)yyleng - 1);
+        if (macro_name_is_postfix(path.c_str())) {
+            yylval.str = dup_lex_text(path.c_str(), path.size());
+            if (!yylval.str)
+                return 0;
+            diag_scan_rewind(yytext + path.size(), 1);
+            yyless((int)(yyleng - 1));
+            yylloc.last_column = yylloc.first_column + (int)path.size();
+            YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
+        }
+    }
+    diag_scan_rewind(yytext + first_len, yyleng - first_len);
+    yyless(first_len);
+    yylloc.last_column = yylloc.first_column + first_len;
+    unicode_ident::scan_result scanned =
+        unicode_ident::scan_identifier(yytext, (size_t)yyleng);
+    if (!scanned.valid)
+        return 0;
+    int tok = make_name_token(yytext, yyleng);
+    if (tok == 0)
+        return 0;
+    note_contextual_declaration_name(yytext, yyleng);
+    note_contextual_in_name(yytext, yyleng);
+    note_for_name_token();
+    YYRET(tok);
+}
+
+ /* A macro name immediately followed by `!` in an expression-end position is
+  * a postfix-callee token.  This covers user macros and built-in bare aliases;
+  * the parser/expander then diagnoses prefix macros used postfix instead of
+  * leaving a generic syntax error. */
 {ASCII_NAME}/"!" {
     int tok = contextual_name_token();
     if (tok == 0)
         return 0;
     if (tok == SKEIN_TOK_NAME && yylval.str &&
         expression_end_token(last_token) &&
-        user_macro_is_defined(yylval.str))
+        macro_name_is_defined(yylval.str))
         YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
     YYRET(tok);
 }
@@ -2422,7 +2512,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         return 0;
     if (tok == SKEIN_TOK_NAME && yylval.str &&
         expression_end_token(last_token) &&
-        user_macro_is_defined(yylval.str))
+        macro_name_is_defined(yylval.str))
         YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
     YYRET(tok);
 }

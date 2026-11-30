@@ -358,10 +358,33 @@ static void end_macro_call_block() {
         user_macros_set_defer_block_calls(false);
 }
 
-/* A postfix callee is a plain NAME token followed by `!`; turn it into the
- * callee AST node used by the shared macro-call helpers. */
+static char *copy_text(const char *text);
+
+/* A postfix callee token carries either a plain name or a dotted canonical
+ * macro path.  Rebuild the path AST consumed by macro_path() before handing it
+ * to the shared macro-call helpers. */
 static struct ast *new_postfix_callee(char *name) {
-    return newref(name);
+    if (!name)
+        return NULL;
+    const std::string path(name);
+    std::free(name);
+
+    struct ast *callee = NULL;
+    std::size_t begin = 0;
+    for (;;) {
+        const std::size_t dot = path.find('.', begin);
+        const std::string part = path.substr(
+            begin, dot == std::string::npos ? std::string::npos : dot - begin);
+        if (!callee) {
+            callee = newref(copy_text(part.c_str()));
+        } else {
+            callee = newast('j', callee, newstr(part.c_str()));
+        }
+        if (dot == std::string::npos)
+            break;
+        begin = dot + 1;
+    }
+    return callee;
 }
 
 /* A syntax error discards the whole statement, including any half-parsed
@@ -1754,7 +1777,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
  * `exp is identifier . identifier`, where the type path must win over
  * `(exp is type) . field`.  Keep that one visible so future grammar changes
  * cannot silently add a new ambiguity. */
-%expect 1
+%expect 0
 
 %start program
 %%
@@ -3527,7 +3550,7 @@ type_list: %empty                         { $$ = NULL; }
     | type ',' type_list                  { $$ = new_type_list($1, $3); }
     ;
 
-type_name: NAME                           {
+type_name: NAME %prec AS                  {
         $$ = type_constraint_from_name($1);
         free($1);
       }

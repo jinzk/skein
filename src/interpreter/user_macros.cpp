@@ -2519,7 +2519,6 @@ std::vector<user_macro_info> user_macros_snapshot() {
 void user_macros_reset() {
     g_macros.clear();
     user_macros_install_builtin_log();
-    user_macros_install_builtin_try_catch();
 }
 
 void user_macros_push() {
@@ -2567,6 +2566,14 @@ bool user_macro_is_defined(const char *name) {
 bool user_macro_is_postfix(const char *name) {
     macro_entry *entry = find_macro(name);
     return entry && entry->body.postfix;
+}
+
+bool macro_name_is_defined(const char *name) {
+    return user_macro_is_defined(name) || builtin_macro_is_defined(name);
+}
+
+bool macro_name_is_postfix(const char *name) {
+    return user_macro_is_postfix(name) || builtin_macro_is_postfix(name);
 }
 
 void user_macros_set_export_key(const char *key) {
@@ -2915,35 +2922,6 @@ void user_macros_install_builtin_log() {
                                  newnullast());
     struct ast *sequence = newast('L', binding, branch);
     install_log_macro("std.log.log_to", log_to_params, newscope(sequence));
-}
-
-void user_macros_install_builtin_try_catch() {
-    /* `try! { ... }` is a small wrapper around a `do` block.  Keeping it as a
-     * user-level template means the block is parsed with the normal macro
-     * deferral rules, so control macros such as `fail!` can appear inside it. */
-    std::vector<user_macro_param> try_params(1);
-    try_params[0].kind = user_macro_param_kind::block;
-    try_params[0].name = "body";
-    install_log_macro("try", try_params,
-                      newscope(param_ref(USER_MACRO_PARAM_PREFIX, "body")));
-
-    /* `expr catch!(e) { ... }` attaches an `on error` handler to the receiver.
-     * The receiver is the expression to protect, not an explicit argument. */
-    std::vector<user_macro_param> catch_params(2);
-    catch_params[0].kind = user_macro_param_kind::ident;
-    catch_params[0].name = "e";
-    catch_params[1].kind = user_macro_param_kind::block;
-    catch_params[1].name = "body";
-    struct ast *receiver = param_ref(USER_MACRO_PARAM_PREFIX, "recv");
-    const std::string name_text = std::string(USER_MACRO_PARAM_PREFIX) + "e";
-    struct ast *body = param_ref(USER_MACRO_PARAM_PREFIX, "body");
-    struct ast *handler =
-        newonerror(receiver, dup_builtin_text(name_text.c_str()),
-                   newscope(body));
-    const std::string saved_export = user_macros_export_key();
-    user_macros_set_export_key(nullptr);
-    user_macro_define("catch", catch_params, handler, 0, 0, true);
-    user_macros_set_export_key(saved_export.c_str());
 }
 
 static struct ast *expand_macro_common(struct ast *receiver,

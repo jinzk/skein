@@ -1408,3 +1408,27 @@ def run_cases():
         'std.console.write_line(str(r));\n',
         stdout_all=["caught:123", "7"],
     )
+    check(
+        "try catch canonical macro paths",
+        'import std;\n'
+        'let r = std.error.try! {\n'
+        '  std.error.fail!("boom");\n'
+        '} std.error.catch!(e) {\n'
+        '  std.console.write_line("caught:" + str(e));\n'
+        '  recover!(7);\n'
+        '};\n'
+        'std.console.write_line(str(r));\n',
+        stdout_all=["caught:boom", "7"],
+    )
+    check(
+        "builtin alias used as postfix is diagnosed",
+        'import std;\n'
+        'std.console.write_line(str(1 fail!()));\n',
+        stderr="macro std.error.fail does not accept a postfix receiver",
+    )
+    check(
+        "canonical catch macro requires a receiver",
+        'import std;\n'
+        'std.error.catch!(e) { recover!(1); };\n',
+        stderr="postfix macro std.error.catch requires a receiver",
+    )

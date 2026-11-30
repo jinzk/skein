@@ -907,7 +907,7 @@ expr name!(args) { ... }         // 后缀调用，expr 是隐式接收者
 后缀宏按 `PRIMARY` 优先级绑定，可以连续书写 `expr a!() b!()`。后缀调用的接收者
 在模板中用 `#recv` 引用；它是 `expr` 片段，不参与 `#1` / `#2` 的编号，且显式
 参数 `recv` 被保留。前缀宏不能写成后缀调用，后缀宏也不能省略接收者，两种情况
-都会在展开时报错。内置宏目前都是前缀宏。
+都会在展开时报错。内置宏中只有 `catch!` 是后缀宏。
 
 用户宏定义模板用 `#name` 引用片段；调用点的尾部 block 用 `#N` 按位置引用实参。
 `#N` 从 1 开始，只计括号内实参，没有 1–9 上限；尾部 block 自身不占编号。
@@ -939,9 +939,10 @@ try! { statements } catch!(e) { statements }
 实参绑定时校验白名单；用户宏可用同样的 `ident[a, b]` 写法。宏先检查
 `enabled(level)`，级别关闭时 `message` / `fields` 不求值。
 `capture! { ... }` 展开成 `std.result.capture(func() { ... })`，是 result-valued
-捕获路径。`try! { ... } catch!(e) { ... }` 由用户级后缀宏实现：`try!` 提供受保护
-的块表达式，`catch!` 展开成 `(#recv) on error(e) { ... }`。`try!` 不把错误包装成
-`result`，成功值直接就是块表达式的值。
+捕获路径。`try! { ... } catch!(e) { ... }` 是默认宏别名加内置后缀展开：`try!` 提供
+受保护的块表达式，`catch!` 展开成 `(#recv) on error(e) { ... }`。`try!` 不把错误
+包装成 `result`，成功值直接就是块表达式的值。两者也有规范路径
+`std.error.try!` / `std.error.catch!`，可显式写出。
 
 宏在 typecheck 前展开成普通 AST，不提供类型内省、编译期执行、递归展开或专用
 opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型位置；简单类型名可裸写，
@@ -953,10 +954,11 @@ opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型
 表达式、嵌套宏和成员链仍写括号。控制流宏 `fail!` / `recover!` / `pass!` 与任务宏
 `wait!`（规范路径 `std.task.wait!`，展开为 `#expr.wait()`）已实现，见本文“宏”章节。
 
-保留的默认宏绑定只有 `capture!` / `fail!` / `recover!` / `pass!` / `wait!`；
-它们是解析期便利别名，规范路径为 `std.result.capture!`、`std.error.*!`、
-`std.task.wait!`。`iter!` 已移除，迭代使用 `x.iter()` 或 `std.iter.*`；日志宏没有
-裸名别名，必须写 `std.log.*!`。规范路径始终可以显式调用，用户宏只遮蔽裸名。
+保留的默认宏绑定有 `capture!` / `fail!` / `recover!` / `pass!` / `wait!` /
+`try!` / `catch!`；它们是解析期便利别名，规范路径为 `std.result.capture!`、
+`std.error.*!`、`std.task.wait!`。`iter!` 已移除，迭代使用 `x.iter()` 或
+`std.iter.*`；日志宏没有裸名别名，必须写 `std.log.*!`。规范路径始终可以显式调用，
+包括后缀形式 `expr std.error.catch!(e) { ... }`；用户宏只遮蔽裸名。
 用户宏可用 `export macro name(params) { ... }` 或
 `export postfix macro name(params) { ... }` 导出，再用
 `import {name! [as alias]} from pkg;` 跨包导入；宏导入在解析期绑定，只读取导出
@@ -2103,7 +2105,7 @@ let n = parse_positive("0") on error(e) {
 - `std.error.recover!` / `std.error.pass!` 只能出现在 handler 内；
 - 未捕获的错误在脚本顶层报错并停止脚本。
 
-`try!` / `catch!` 是同一套错误语义的用户级后缀宏写法：
+`try!` / `catch!` 是同一套错误语义的默认宏别名写法：
 
 ```text
 import std;
@@ -2116,9 +2118,10 @@ let n = try! {
 ```
 
 `try! { ... }` 提供受保护的块表达式，`expr catch!(e) { ... }` 展开为
-`expr on error(e) { ... }`。`try!` 不包装 `result`：成功时整个表达式就是块的
-值，失败时由 handler 的 `recover` 给出恢复值。要得到 result 值本身时使用
-`capture! { ... }` / `std.result.capture`。
+`expr on error(e) { ... }`。规范路径 `std.error.try!` / `std.error.catch!` 可以
+显式写出，后缀形式如 `expr std.error.catch!(e) { ... }`。`try!` 不包装 `result`：
+成功时整个表达式就是块的值，失败时由 handler 的 `recover` 给出恢复值。要得到
+result 值本身时使用 `capture! { ... }` / `std.result.capture`。
 
 `on error` 也直接消费 `result`：
 

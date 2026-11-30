@@ -67,9 +67,6 @@ void user_macros_reset();
 /* Reinstalls the built-in `std.log.log!` / `std.log.log_to!` templates.
  * Called by reset so every parse starts with the logging macros available. */
 void user_macros_install_builtin_log();
-/* Reinstalls the built-in `try!` / `catch!` templates used for expression-level
- * error handling. */
-void user_macros_install_builtin_try_catch();
 void user_macros_push();
 void user_macros_pop();
 void user_macros_set_template_mode(bool enabled);
@@ -82,6 +79,12 @@ bool user_macro_callee_is_defined(struct ast *callee);
 bool user_macro_is_defined(const char *name);
 /* True when `name` resolves to a macro declared with `postfix macro`. */
 bool user_macro_is_postfix(const char *name);
+/* True when `name` resolves to any macro visible by default: a user macro or
+ * a built-in macro path / default bare alias. */
+bool macro_name_is_defined(const char *name);
+/* True when `name` resolves to a postfix-capable macro, including built-in
+ * postfix aliases such as `catch!`. */
+bool macro_name_is_postfix(const char *name);
 
 /* Cross-package macro exports.  The export key is the canonical source path
  * of the package being parsed; it is set only for the nested parse that reads

@@ -21,6 +21,41 @@ package web {
     return null;
   }
 
+  // Request dicts are copied at middleware boundaries, so debug state is kept
+  // in a bounded registry keyed by request / trace identity instead.  The
+  // registry is deliberately process-local and never serialized to clients.
+  let _debug_contexts = {};
+
+  func _debug_context_get(key) {
+    return _dict_get(_debug_contexts, key);
+  }
+
+  func _debug_context_set(key, context) {
+    _debug_contexts[key] = context;
+  }
+
+  func _debug_context_count() {
+    return (std.dict.keys(_debug_contexts)).length();
+  }
+
+  func _debug_context_reset() {
+    _debug_contexts = {};
+  }
+
+  func _debug_key(req) {
+    if (std.type.kind_of(req) != "dict") {
+      return "";
+    }
+    return str(std.dict.get(req, "request_id", "")) + "|" +
+           str(std.dict.get(req, "trace_id", "")) + "|" +
+           str(std.dict.get(req, "method", "")) + "|" +
+           str(std.dict.get(req, "path", ""));
+  }
+
+  func _debug_context(req) {
+    return _debug_context_get(_debug_key(req));
+  }
+
   func _header(req, name) {
     let headers = req["headers"];
     let value = std.dict.get(headers, name, null);
@@ -377,9 +412,259 @@ package web {
           fields["stack_text"] = _stack_text(req, frames, stack_paths);
         }
       }
+      let debug_context = _debug_context(req);
+      if (debug_context != null) {
+        fields["debug"] = true;
+        fields["debug_events"] = std.dict.get(debug_context, "events", []);
+      }
       logger.emit("error", "request_failed", fields);
       return response;
     };
+  }
+
+  func _debug_redacted(key, names) {
+    if (std.type.kind_of(key) != "string") {
+      return false;
+    }
+    let lower = std.string.to_lower(key);
+    for (let name in names) {
+      if (lower == name ||
+          std.string.starts_with(lower, name + "_") ||
+          std.string.starts_with(lower, name + "-") ||
+          std.string.ends_with(lower, "_" + name) ||
+          std.string.ends_with(lower, "-" + name)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  func _debug_text(value, max_value) {
+    let kind = std.type.kind_of(value);
+    if (value == null) {
+      return "null";
+    }
+    let text = "";
+    if (kind == "string") {
+      text = value;
+    } else if (kind == "int" || kind == "float" || kind == "bool" ||
+               kind == "char" || kind == "byte") {
+      text = str(value);
+    } else {
+      let encoded = std.result.capture(func() {
+        return std.json.stringify(value);
+      });
+      if (std.result.is_ok(encoded)) {
+        text = std.result.value(encoded);
+      } else {
+        text = "<" + kind + ">";
+      }
+    }
+    if ((text).length() > max_value) {
+      return std.string.substr(text, 0, max_value) + "...";
+    }
+    return text;
+  }
+
+  func _debug_clean(value, names, max_value, max_fields, depth) {
+    if (depth > 2) {
+      return "[truncated]";
+    }
+    let kind = std.type.kind_of(value);
+    if (kind == "dict") {
+      let out = {};
+      let count = 0;
+      for (let key in std.dict.keys(value)) {
+        if (count >= max_fields) {
+          out["..."] = "truncated";
+          break;
+        }
+        let name = str(key);
+        if (_debug_redacted(name, names)) {
+          out[name] = "[redacted]";
+        } else {
+          out[name] = _debug_clean(
+            value[key], names, max_value, max_fields, depth + 1);
+        }
+        count = count + 1;
+      }
+      return out;
+    }
+    if (kind == "list") {
+      let out = [];
+      let count = 0;
+      for (let item in value) {
+        if (count >= max_fields) {
+          out = std.list.append(out, "[truncated]");
+          break;
+        }
+        out = std.list.append(
+          out, _debug_clean(item, names, max_value, max_fields, depth + 1));
+        count = count + 1;
+      }
+      return out;
+    }
+    return _debug_text(value, max_value);
+  }
+
+  export func debug_event(req, name, fields = {}) {
+    let key = _debug_key(req);
+    if (key == "") {
+      return false;
+    }
+    let context = _debug_context_get(key);
+    if (context == null) {
+      return false;
+    }
+    let events = std.dict.get(context, "events", []);
+    if ((events).length() >= std.dict.get(context, "max_events", 32)) {
+      return false;
+    }
+    let clean = {};
+    if (std.type.kind_of(fields) == "dict") {
+      clean = _debug_clean(
+        fields,
+        std.dict.get(context, "redact", []),
+        std.dict.get(context, "max_value", 512),
+        std.dict.get(context, "max_fields", 16),
+        0);
+    }
+    context["events"] = std.list.append(events, {
+      "name": str(name),
+      "at_ms": std.time.now_ms() - std.dict.get(
+        context, "start_ms", std.time.now_ms()),
+      "fields": clean
+    });
+    _debug_context_set(key, context);
+    return true;
+  }
+
+  func _debug_span_end(req, name, start, options) {
+    let extra = std.dict.get(options, "fields", {});
+    let fields = {};
+    if (std.type.kind_of(extra) == "dict") {
+      for (let key in std.dict.keys(extra)) {
+        fields[key] = extra[key];
+      }
+    }
+    fields["duration_ms"] = std.time.now_ms() - start;
+    debug_event(req, name, fields);
+  }
+
+  export func debug_span(req, name, fn, options = {}) {
+    if (_debug_context(req) == null) {
+      return fn();
+    }
+    let start = std.time.now_ms();
+    defer _debug_span_end(req, name, start, options);
+    return fn();
+  }
+
+  export func debug(options = {}) {
+    let secret = std.dict.get(options, "secret", null);
+    if (std.type.kind_of(secret) != "string" || secret == "") {
+      std.error.fail!("web.debug requires a non-empty secret");
+    }
+    let header = std.dict.get(options, "header", "X-Skein-Debug");
+    if (std.type.kind_of(header) != "string" || header == "") {
+      std.error.fail!("web.debug header must be a non-empty string");
+    }
+    header = std.string.to_lower(header);
+
+    let level = std.dict.get(options, "level", "debug");
+    if (std.type.kind_of(level) != "string" || level == "") {
+      std.error.fail!("web.debug level must be a non-empty string");
+    }
+    let logger = std.dict.get(options, "logger", null);
+    if (logger == null) {
+      logger = std.log.new({
+        "format": "json",
+        "output": "stderr",
+        "level": level,
+        "name": "debug"
+      });
+    }
+
+    let max_events = std.dict.get(options, "max_events", 32);
+    if (std.type.kind_of(max_events) != "int" || max_events < 0) {
+      std.error.fail!("web.debug max_events must be a non-negative integer");
+    }
+    let max_value = std.dict.get(options, "max_value", 512);
+    if (std.type.kind_of(max_value) != "int" || max_value < 0) {
+      std.error.fail!("web.debug max_value must be a non-negative integer");
+    }
+    let max_fields = std.dict.get(options, "max_fields", 16);
+    if (std.type.kind_of(max_fields) != "int" || max_fields < 0) {
+      std.error.fail!("web.debug max_fields must be a non-negative integer");
+    }
+
+    let redact = [
+      "authorization", "cookie", "password", "passwd", "secret", "token",
+      "api_key", "apikey", "access_key", "private_key"
+    ];
+    let extra_redact = std.dict.get(options, "redact_fields", []);
+    if (std.type.kind_of(extra_redact) != "list") {
+      std.error.fail!("web.debug redact_fields must be a list");
+    }
+    for (let name in extra_redact) {
+      if (std.type.kind_of(name) == "string" && name != "") {
+        redact = std.list.append(redact, std.string.to_lower(name));
+      }
+    }
+
+    let config = {
+      "max_events": max_events,
+      "max_value": max_value,
+      "max_fields": max_fields,
+      "redact": redact
+    };
+    let before = func(req) {
+      let headers = std.dict.get(req, "headers", {});
+      if (std.type.kind_of(headers) != "dict") {
+        return null;
+      }
+      let token = std.dict.get(headers, header, null);
+      if (token != secret) {
+        return null;
+      }
+      let key = _debug_key(req);
+      if (_debug_context_count() >= 256) {
+        _debug_context_reset();
+      }
+      _debug_context_set(key, {
+        "start_ms": std.time.now_ms(),
+        "events": [],
+        "max_events": config["max_events"],
+        "max_value": config["max_value"],
+        "max_fields": config["max_fields"],
+        "redact": config["redact"]
+      });
+      return null;
+    };
+    let after = func(req, response) {
+      let context = _debug_context(req);
+      if (context == null) {
+        return response;
+      }
+      let fields = {
+        "request_id": std.dict.get(req, "request_id", null),
+        "trace_id": std.dict.get(req, "trace_id", null),
+        "span_id": std.dict.get(req, "span_id", null),
+        "method": std.dict.get(req, "method", null),
+        "path": std.dict.get(req, "path", null),
+        "status": std.dict.get(response, "status", 0),
+        "latency_ms": std.time.now_ms() - std.dict.get(
+          context, "start_ms", std.time.now_ms()),
+        "events": std.dict.get(context, "events", [])
+      };
+      if (std.dict.has(req, "__route_error")) {
+        fields["error_kind"] = std.dict.get(req, "__error_kind", null);
+        fields["error_message"] = std.dict.get(req, "__error_message", null);
+      }
+      logger.emit(level, "request_debug", fields);
+      return response;
+    };
+    return {"before": before, "after": after};
   }
 
   func _rate_response(result, message) {

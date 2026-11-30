@@ -3782,7 +3782,19 @@ let ip = web.client_ip(req, {
   可读 `stack_text`；stack 只写日志，不写响应 body。选项：`logger`、
   `max_body`（默认 4096）、`stack`（默认 `true`）、`max_frames`（默认 64）、
   `sample_rate`（默认 `1.0`，按 `trace_id` / `request_id` 稳定采样）、
-  `stack_paths`（`full` / `base` / `none`，默认 `full`）。
+  `stack_paths`（`full` / `base` / `none`，默认 `full`）。授权 debug 请求还
+  会带 `debug: true` 和 `debug_events`。
+- `web.debug(options)` 返回 `{before, after}` 请求级 debug middleware：
+  `before` 检查小写化的 `X-Skein-Debug` 头（可用 `header` 改名）是否等于
+  `secret`，`after` 输出 `request_debug` 日志，包含 latency 和事件时间线。
+  授权后可用 `web.debug_event(req, name, fields)` 记录事件，或用
+  `web.debug_span(req, name, fn[, options])` 自动记录耗时；span 出错时
+  `defer` 仍会写事件且原错误继续传播。事件写入日志前会脱敏并截断，
+  默认 redact `authorization` / `cookie` / `password` / `secret` / `token`
+  等字段，可用 `redact_fields` 追加。选项：`secret`（必填非空）、`logger`、
+  `level`（默认 `debug`）、`max_events`（默认 32）、`max_value`（默认 512）、
+  `max_fields`（默认 16）。debug 状态保存在进程内有界 registry（上限 256），
+  只进日志，不进响应 body；生产环境应配合 token / allowlist 使用。
 - `web.metrics_middleware` 记录 `http_requests_total` 和
   `http_request_duration_seconds`，需要传入 `std.metrics` registry。
 - `web.metrics_route(app, registry)` 注册 `/metrics`，输出 Prometheus

@@ -3191,6 +3191,7 @@ std.dict_key（内嵌 Skein 源码包）
 std.ops（内嵌 Skein 源码包）
 std.traits（内嵌 Skein 源码包）
 std.rpc（内嵌 Skein 源码包）
+std.config（内嵌 Skein 源码包）
 ```
 
 常用示例：
@@ -5791,6 +5792,68 @@ Windows 模式支持盘符、UNC、`\\?\`、drive-relative、rooted 路径和混
 `\\?\` 只作为词法前缀处理；`equals` 在 Windows 模式下只做 ASCII 大小写不敏感比较。
 `std.path.AUTO` / `detect` / `join_list` 与宿主原生 `std.fs.path_*` 均已移除，
 路径字符串处理请使用本节 API；真实文件 I/O 仍使用 `std.fs`。
+
+### std.config
+
+`std.config` 是分层配置库，源码位于 `lib/std/config.skein`，是内嵌 Skein 源码包，不是 C++ builtin 模块；其 API 不列入内建函数注册表。它只负责配置层、key path、类型化读取和 JSON 文件读写，JSON 解析与文件 I/O 仍分别走 `std.json` 和 `std.fs`：
+
+```text
+import std;
+import std.config;
+
+let cfg = config.create(
+  {"db": {"host": "localhost", "port": 5432}, "debug": false},
+  {"path": "app.json", "env_prefix": "APP_", "overrides": {"debug": true}}
+);
+
+config.get(cfg, "db.host")        // "db.host" 或 ["db", "host"]
+config.get_int(cfg, "db.port")
+config.get(cfg, "missing", "fallback")
+let updated = config.set(cfg, "db.host", "127.0.0.1");
+```
+
+API：
+
+```text
+config.load(path[, options])                  -> dict
+config.load_task(path[, options])             -> task
+config.load_text(text[, options])             -> dict
+config.save(path, value[, options])           -> int
+config.save_task(path, value[, options])      -> task
+config.env(prefix = "", options = {})         -> dict
+config.layers(values[, options])              -> dict
+config.merge(base, override[, options])       -> dict
+config.create(defaults = {}, options = {})    -> dict
+config.get(config, key_path[, fallback])      -> value / fallback
+config.has(config, key_path)                  -> bool
+config.set(config, key_path, value)           -> dict
+config.snapshot(config)                       -> dict
+config.decode(value, schema)                  -> T
+config.get_string / get_int / get_float / get_bool / get_list / get_dict
+```
+
+`create` 的合并顺序是 `defaults -> JSON 文件 -> 环境变量 -> overrides`；后面的层覆盖前面的层。`key_path` 支持点分字符串和字符串列表。由于 dict/list 是值语义，`set` 返回新 dict，`snapshot` 递归复制。
+
+常用 `options`：
+
+```text
+format          "json"；默认从 .json 后缀推断，不做内容嗅探
+encoding        文本编码，传给 std.fs
+missing_ok      文件不存在时是否回退到 default / defaults
+default         load 的缺失文件回退 dict
+overwrite       save 目标已存在时是否允许覆盖，默认 true
+timeout_ms      save_task 的异步超时
+prefix          env 读取的环境变量前缀
+separator       env 嵌套分隔符，默认 "__"；APP_DB__PORT -> db.port
+parse           env 值是否尝试 std.json 标量解析，默认 true
+lower           env key 是否转小写，默认 true
+env_prefix      create 的环境变量层前缀，null 表示禁用
+overrides       create 的最高优先级 dict
+deep            是否递归合并 dict，默认 true；list 整体替换
+conflict        "overwrite" 或 "error"，后者对冲突叶子值报错
+```
+
+错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`。当前只支持 JSON，文件监听、TOML、YAML 尚未提供。
 
 ### 6.6 查找路径
 

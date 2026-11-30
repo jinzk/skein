@@ -2606,6 +2606,7 @@ std.dict_key（内嵌 Skein 源码包）
 std.ops（内嵌 Skein 源码包）
 std.traits（内嵌 Skein 源码包）
 std.rpc（内嵌 Skein 源码包）
+std.config（内嵌 Skein 源码包）
 ```
 
 `std.fsm` 是内嵌 Skein 源码标准库，源码位于 `lib/std/fsm.skein`，构建时嵌入解释器，不需要安装额外文件：
@@ -3186,6 +3187,77 @@ rpc.pool(clients, {
 - 超过 `cooldown_ms` 后熔断自动闭合，下一次调用会重新探测该客户端；
 - 调用成功后对应客户端的失败计数清零，熔断闭合；
 - `health()` 返回每个客户端的 `{index, failures, open}`；`reset()` 清除所有失败计数并闭合所有熔断。
+
+`std.config` 是分层配置库，源码位于 `lib/std/config.skein`，构建时嵌入解释器；它负责配置层合并、key path 访问、类型化读取和 JSON 文件读写，不重新实现 JSON 解析，也不替代各模块自己的 options 校验：
+
+```text
+import std;
+import std.config;
+
+let cfg = config.create(
+  {"db": {"host": "localhost", "port": 5432}, "debug": false},
+  {"path": "app.json", "env_prefix": "APP_", "overrides": {"debug": true}}
+);
+
+config.get(cfg, "db.host")             // "localhost" / 文件 / 环境变量覆盖后的值
+config.get_int(cfg, "db.port")         // int，类型不符时报 config.decode_error
+std.json.stringify(config.snapshot(cfg))
+```
+
+API：
+
+```text
+config.load(path[, options])                  -> dict
+config.load_task(path[, options])             -> task
+config.load_text(text[, options])             -> dict
+config.save(path, value[, options])           -> int
+config.save_task(path, value[, options])      -> task
+config.env(prefix = "", options = {})         -> dict
+config.layers(values[, options])              -> dict
+config.merge(base, override[, options])       -> dict
+config.create(defaults = {}, options = {})    -> dict
+config.get(config, key_path[, fallback])      -> value / fallback
+config.has(config, key_path)                  -> bool
+config.set(config, key_path, value)           -> dict
+config.snapshot(config)                       -> dict
+config.decode(value, schema)                  -> T
+config.get_string(config, key_path[, fallback]) -> string / fallback
+config.get_int(config, key_path[, fallback])    -> int / fallback
+config.get_float(config, key_path[, fallback])  -> float / fallback
+config.get_bool(config, key_path[, fallback])   -> bool / fallback
+config.get_list(config, key_path[, fallback])   -> list / fallback
+config.get_dict(config, key_path[, fallback])   -> dict / fallback
+```
+
+`create` 按以下顺序合并，后面的层覆盖前面的层：
+
+```text
+defaults -> JSON 文件 -> 环境变量 -> overrides
+```
+
+`key_path` 可以是点分字符串（`"db.port"`）或字符串列表（`["db", "port"]`）。Skein 的 dict/list 是值语义，因此 `set` 返回更新后的新 dict，不修改原参数；`snapshot` 也会递归复制 dict/list。
+
+`options`：
+
+| key | 适用 API | 默认值 | 含义 |
+| --- | --- | --- | --- |
+| `format` | `load` / `save` / `create` | 从 `.json` 后缀推断 | 目前只支持 `"json"`，不做内容嗅探 |
+| `encoding` | `load` / `save` / `create` | `null` | 传给 `std.fs` 的文本编码 |
+| `missing_ok` | `load` / `create` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
+| `default` | `load` / `create` | `null` | `missing_ok` 时的文件层回退 dict |
+| `overwrite` | `save` | `true` | 为 `false` 且目标存在时报错 |
+| `timeout_ms` | `save_task` | `0` | 异步写超时 |
+| `prefix` | `env` | `""` | 只读取该前缀开头的环境变量 |
+| `separator` | `env` | `"__"` | 嵌套 key 分隔符；`APP_DB__PORT` 映射为 `db.port` |
+| `parse` | `env` | `true` | 对环境变量值尝试 `std.json` 标量解析，失败时保留原字符串 |
+| `lower` | `env` | `true` | 是否把环境变量 key 转成小写 |
+| `env_prefix` | `create` | `null` | 非空时启用环境变量层 |
+| `env_separator` / `env_parse` / `env_lower` | `create` | 同 `env` | 配置环境变量层 |
+| `overrides` | `create` | `{}` | 最高优先级层的 dict |
+| `deep` | `layers` / `merge` / `create` | `true` | 是否递归合并 dict；list 始终整体替换 |
+| `conflict` | `layers` / `merge` / `create` | `"overwrite"` | `"error"` 时对冲突叶子值报 `config.merge_conflict` |
+
+`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`。当前不提供文件监听、TOML 或 YAML；`watch` 需要等 `std.fs.watch` 落地后再单独实现。
 
 `Iterable[T]` 是结构化迭代器 proto：
 

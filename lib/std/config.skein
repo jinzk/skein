@@ -1,0 +1,539 @@
+package config {
+  import std;
+
+  // Layered configuration helpers.  std.config only owns configuration
+  // layers; JSON parsing stays in std.json and file I/O stays in std.fs.
+
+  func _fail(kind, message) {
+    std.error.fail!(std.error.new(kind, message));
+  }
+
+  func _list_has(values, target) {
+    for (let item in values) {
+      if (item == target) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  func _check_options(who, options, allowed) {
+    if (std.type.kind_of(options) != "dict") {
+      _fail("config.invalid_option", who + " options must be a dict");
+    }
+    for (let key in std.dict.keys(options)) {
+      if (!_list_has(allowed, key)) {
+        _fail("config.invalid_option", who + ": unknown option " + key);
+      }
+    }
+    return options;
+  }
+
+  func _require_string(who, value, what) {
+    if (std.type.kind_of(value) != "string") {
+      _fail("config.invalid_option", who + " expects " + what + " string, got " +
+            std.type.kind_of(value));
+    }
+    return value;
+  }
+
+  func _require_bool(who, value, what) {
+    if (std.type.kind_of(value) != "bool") {
+      _fail("config.invalid_option", who + " expects " + what + " bool, got " +
+            std.type.kind_of(value));
+    }
+    return value;
+  }
+
+  func _require_dict(who, value, what) {
+    if (std.type.kind_of(value) != "dict") {
+      _fail("config.merge_conflict", who + " expects " + what + " dict, got " +
+            std.type.kind_of(value));
+    }
+    return value;
+  }
+
+  func _extension(file_path) {
+    let parts = std.string.split(file_path, "/");
+    let name = parts[(parts).length() - 1];
+    parts = std.string.split(name, "\\");
+    name = parts[(parts).length() - 1];
+    let dot = -1;
+    let offset = 0;
+    while (true) {
+      let found = std.string.find(std.string.substr(name, offset), ".");
+      if (found < 0) {
+        break;
+      }
+      dot = offset + found;
+      offset = dot + 1;
+    }
+    if (dot < 0) {
+      return "";
+    }
+    return std.string.substr(name, dot);
+  }
+
+  func _format_for_path(who, file_path, format) {
+    if (format != null) {
+      if (format != "json") {
+        _fail("config.invalid_format", who + ": unsupported format " + format);
+      }
+      return format;
+    }
+    let ext = _extension(file_path);
+    if (ext == "" || std.string.to_lower(ext) != ".json") {
+      _fail("config.invalid_format", who + ": format must be \"json\" or inferred " +
+            "from a .json path");
+    }
+    return "json";
+  }
+
+  func _parse_json(text, source) {
+    let parsed = std.json.try_parse(text);
+    if (std.result.is_err(parsed)) {
+      _fail("config.parse_error", "invalid JSON in " + source + ": " +
+            std.error.message(std.result.error(parsed)));
+    }
+    let value = std.result.value(parsed);
+    if (std.type.kind_of(value) != "dict") {
+      _fail("config.parse_error", source + " must contain a JSON object");
+    }
+    return value;
+  }
+
+  func _encode_json(value) {
+    let encoded = std.result.capture(func() {
+      return std.json.stringify(value);
+    });
+    if (std.result.is_err(encoded)) {
+      _fail("config.serialize_error", "cannot encode config: " +
+            std.error.message(std.result.error(encoded)));
+    }
+    return std.result.value(encoded);
+  }
+
+  func _snapshot(value) {
+    let kind = std.type.kind_of(value);
+    if (kind == "dict") {
+      let out = {};
+      for (let key in std.dict.keys(value)) {
+        out[key] = _snapshot(value[key]);
+      }
+      return out;
+    }
+    if (kind == "list") {
+      return std.list.map(value, func(item) {
+        return _snapshot(item);
+      });
+    }
+    return value;
+  }
+
+  func _merge_dicts(base, override, deep, conflict) {
+    let out = {};
+    for (let key in std.dict.keys(base)) {
+      out[key] = _snapshot(base[key]);
+    }
+    for (let key in std.dict.keys(override)) {
+      if (std.dict.has(base, key)) {
+        let left = base[key];
+        let right = override[key];
+        if (deep && std.type.kind_of(left) == "dict" &&
+            std.type.kind_of(right) == "dict") {
+          out[key] = _merge_dicts(left, right, deep, conflict);
+          continue;
+        }
+        if (conflict == "error" && left != right) {
+          _fail("config.merge_conflict", "conflicting value for key " + key);
+        }
+      }
+      out[key] = _snapshot(override[key]);
+    }
+    return out;
+  }
+
+  func _merge_options(who, options) {
+    let opts = _check_options(who, options, ["deep", "conflict"]);
+    let deep = _require_bool(who, std.dict.get(opts, "deep", true), "deep");
+    let conflict = std.dict.get(opts, "conflict", "overwrite");
+    if (conflict != "overwrite" && conflict != "error") {
+      _fail("config.invalid_option", who + ": conflict must be \"overwrite\" " +
+            "or \"error\"");
+    }
+    return {"deep": deep, "conflict": conflict};
+  }
+
+  func _path_parts(who, key_path) {
+    let kind = std.type.kind_of(key_path);
+    let raw = [];
+    if (kind == "string") {
+      raw = std.string.split(key_path, ".");
+    } else if (kind == "list" || kind == "tuple") {
+      raw = key_path;
+    } else {
+      _fail("config.invalid_path", who + ": key path must be a string, list " +
+            "or tuple, got " + kind);
+    }
+    let parts = [];
+    for (let part in raw) {
+      if (std.type.kind_of(part) != "string" || part == "") {
+        _fail("config.invalid_path", who + ": key path segments must be " +
+              "non-empty strings");
+      }
+      parts = std.list.append(parts, part);
+    }
+    if ((parts).length() == 0) {
+      _fail("config.invalid_path", who + ": key path cannot be empty");
+    }
+    return parts;
+  }
+
+  func _get_path(config, parts, fallback) {
+    let current = config;
+    for (let part in parts) {
+      if (std.type.kind_of(current) != "dict" || !std.dict.has(current, part)) {
+        return fallback;
+      }
+      current = current[part];
+    }
+    return current;
+  }
+
+  func _read_options(who, path, options) {
+    let opts = _check_options(who, options,
+                              ["format", "encoding", "missing_ok", "default"]);
+    let format = _format_for_path(who, path, std.dict.get(opts, "format", null));
+    let fs_options = {};
+    if (std.dict.has(opts, "encoding") && opts["encoding"] != null) {
+      fs_options["encoding"] = _require_string(who, opts["encoding"], "encoding");
+    }
+    let missing_ok = _require_bool(who, std.dict.get(opts, "missing_ok", false),
+                                   "missing_ok");
+    let default_value = std.dict.get(opts, "default", null);
+    if (default_value != null) {
+      _require_dict(who, default_value, "default");
+    }
+    return {
+      "format": format,
+      "fs_options": fs_options,
+      "missing_ok": missing_ok,
+      "default": default_value
+    };
+  }
+
+  func _load_sync(path, options) {
+    let settings = _read_options("std.config.load", path, options);
+    let read = std.result.capture(func() {
+      return std.fs.read_text(path, settings["fs_options"]);
+    });
+    if (std.result.is_err(read)) {
+      let error = std.result.error(read);
+      if (settings["missing_ok"] && std.error.kind(error) == "fs.not_found") {
+        if (settings["default"] == null) {
+          return {};
+        }
+        return _snapshot(settings["default"]);
+      }
+      std.error.fail!(error);
+    }
+    return _parse_json(std.result.value(read), path);
+  }
+
+  func _env_value(value, parse) {
+    if (!parse) {
+      return value;
+    }
+    let parsed = std.json.try_parse(value);
+    if (std.result.is_ok(parsed)) {
+      return std.result.value(parsed);
+    }
+    return value;
+  }
+
+  func _copy_dict(source) {
+    let out = {};
+    for (let key in std.dict.keys(source)) {
+      out[key] = source[key];
+    }
+    return out;
+  }
+
+  // Skein dicts have value semantics, so path updates return a new dict
+  // instead of trying to mutate the caller's copy in place.
+  func _set_parts(target, parts, index, value) {
+    let key = parts[index];
+    let out = _copy_dict(target);
+    if (index == (parts).length() - 1) {
+      if (std.dict.has(target, key) &&
+          std.type.kind_of(target[key]) == "dict" &&
+          std.type.kind_of(value) == "dict") {
+        out[key] = _merge_dicts(target[key], value, true, "overwrite");
+      } else {
+        out[key] = _snapshot(value);
+      }
+      return out;
+    }
+    let child = {};
+    if (std.dict.has(target, key)) {
+      if (std.type.kind_of(target[key]) != "dict") {
+        _fail("config.invalid_path", "cannot use " + key + " as a config " +
+              "namespace");
+      }
+      child = target[key];
+    }
+    out[key] = _set_parts(child, parts, index + 1, value);
+    return out;
+  }
+
+  export func load(path, options = {}) {
+    return _load_sync(path, options);
+  }
+
+  export func load_task(path, options = {}) {
+    return launch _load_sync(path, options);
+  }
+
+  export func load_text(text, options = {}) {
+    let opts = _check_options("std.config.load_text", options, ["format"]);
+    _require_string("std.config.load_text", text, "text");
+    let format = std.dict.get(opts, "format", "json");
+    if (format != "json") {
+      _fail("config.invalid_format", "std.config.load_text: unsupported format " +
+            format);
+    }
+    return _parse_json(text, "text");
+  }
+
+  export func save(path, value, options = {}) {
+    let opts = _check_options("std.config.save", options,
+                              ["format", "encoding", "overwrite"]);
+    _format_for_path("std.config.save", path,
+                     std.dict.get(opts, "format", null));
+    _require_dict("std.config.save", value, "value");
+    let overwrite = _require_bool("std.config.save",
+                                  std.dict.get(opts, "overwrite", true),
+                                  "overwrite");
+    if (!overwrite && std.fs.exists(path)) {
+      _fail("config.invalid_option", "std.config.save: " + path + " exists");
+    }
+    let fs_options = {};
+    if (std.dict.has(opts, "encoding") && opts["encoding"] != null) {
+      fs_options["encoding"] = _require_string("std.config.save", opts["encoding"],
+                                               "encoding");
+    }
+    return std.fs.write_text(path, _encode_json(value), fs_options);
+  }
+
+  export func save_task(path, value, options = {}) {
+    let opts = _check_options("std.config.save_task", options,
+                              ["format", "encoding", "overwrite", "timeout_ms"]);
+    _format_for_path("std.config.save_task", path,
+                     std.dict.get(opts, "format", null));
+    _require_dict("std.config.save_task", value, "value");
+    let overwrite = _require_bool("std.config.save_task",
+                                  std.dict.get(opts, "overwrite", true),
+                                  "overwrite");
+    if (!overwrite && std.fs.exists(path)) {
+      _fail("config.invalid_option", "std.config.save_task: " + path + " exists");
+    }
+    let fs_options = {};
+    if (std.dict.has(opts, "encoding") && opts["encoding"] != null) {
+      fs_options["encoding"] = _require_string("std.config.save_task",
+                                               opts["encoding"], "encoding");
+    }
+    if (std.dict.has(opts, "timeout_ms")) {
+      fs_options["timeout_ms"] = opts["timeout_ms"];
+    }
+    return std.fs.write_text_task(path, _encode_json(value), fs_options);
+  }
+
+  export func env(prefix = "", options = {}) {
+    let opts = _check_options("std.config.env", options,
+                              ["separator", "parse", "lower"]);
+    _require_string("std.config.env", prefix, "prefix");
+    let separator = _require_string("std.config.env",
+                                    std.dict.get(opts, "separator", "__"),
+                                    "separator");
+    if (separator == "") {
+      _fail("config.invalid_option", "std.config.env: separator cannot be empty");
+    }
+    let parse = _require_bool("std.config.env", std.dict.get(opts, "parse", true),
+                              "parse");
+    let lower = _require_bool("std.config.env", std.dict.get(opts, "lower", true),
+                              "lower");
+
+    let out = {};
+    let variables = std.env.all();
+    for (let name in std.dict.keys(variables)) {
+      if (prefix != "" && !std.string.starts_with(name, prefix)) {
+        continue;
+      }
+      let suffix = std.string.substr(name, (prefix).length());
+      let raw_parts = std.string.split(suffix, separator);
+      let parts = [];
+      for (let part in raw_parts) {
+        if (part == "") {
+          continue;
+        }
+        if (lower) {
+          part = std.string.to_lower(part);
+        }
+        parts = std.list.append(parts, part);
+      }
+      if ((parts).length() == 0) {
+        continue;
+      }
+      out = _set_parts(out, parts, 0,
+                       _env_value(variables[name], parse));
+    }
+    return out;
+  }
+
+  export func layers(values, options = {}) {
+    let settings = _merge_options("std.config.layers", options);
+    if (std.type.kind_of(values) != "list") {
+      _fail("config.merge_conflict", "std.config.layers expects a list of dicts");
+    }
+    let out = {};
+    for (let layer in values) {
+      _require_dict("std.config.layers", layer, "layer");
+      out = _merge_dicts(out, layer, settings["deep"], settings["conflict"]);
+    }
+    return out;
+  }
+
+  export func merge(base, override, options = {}) {
+    let settings = _merge_options("std.config.merge", options);
+    _require_dict("std.config.merge", base, "base");
+    _require_dict("std.config.merge", override, "override");
+    return _merge_dicts(base, override, settings["deep"], settings["conflict"]);
+  }
+
+  export func create(defaults = {}, options = {}) {
+    let opts = _check_options("std.config.create", options, [
+      "path", "format", "encoding", "missing_ok", "default", "env_prefix",
+      "env_separator", "env_parse", "env_lower", "overrides", "deep", "conflict"
+    ]);
+    _require_dict("std.config.create", defaults, "defaults");
+    let settings = _merge_options("std.config.create", {
+      "deep": std.dict.get(opts, "deep", true),
+      "conflict": std.dict.get(opts, "conflict", "overwrite")
+    });
+
+    let path = std.dict.get(opts, "path", null);
+    let file_layer = {};
+    if (path != null) {
+      _require_string("std.config.create", path, "path");
+      file_layer = _load_sync(path, {
+        "format": std.dict.get(opts, "format", null),
+        "encoding": std.dict.get(opts, "encoding", null),
+        "missing_ok": std.dict.get(opts, "missing_ok", false),
+        "default": std.dict.get(opts, "default", {})
+      });
+    }
+
+    let env_layer = {};
+    if (std.dict.has(opts, "env_prefix") && opts["env_prefix"] != null) {
+      env_layer = env(opts["env_prefix"], {
+        "separator": std.dict.get(opts, "env_separator", "__"),
+        "parse": std.dict.get(opts, "env_parse", true),
+        "lower": std.dict.get(opts, "env_lower", true)
+      });
+    }
+
+    let overrides = std.dict.get(opts, "overrides", {});
+    _require_dict("std.config.create", overrides, "overrides");
+    return layers([_snapshot(defaults), file_layer, env_layer, overrides], {
+      "deep": settings["deep"],
+      "conflict": settings["conflict"]
+    });
+  }
+
+  export func get(config, key_path, fallback = null) {
+    _require_dict("std.config.get", config, "config");
+    return _get_path(config, _path_parts("std.config.get", key_path), fallback);
+  }
+
+  export func has(config, key_path) {
+    _require_dict("std.config.has", config, "config");
+    let parts = _path_parts("std.config.has", key_path);
+    let current = config;
+    for (let part in parts) {
+      if (std.type.kind_of(current) != "dict" || !std.dict.has(current, part)) {
+        return false;
+      }
+      current = current[part];
+    }
+    return true;
+  }
+
+  export func set(config, key_path, value) {
+    _require_dict("std.config.set", config, "config");
+    return _set_parts(config, _path_parts("std.config.set", key_path), 0, value);
+  }
+
+  export func snapshot(config) {
+    _require_dict("std.config.snapshot", config, "config");
+    return _snapshot(config);
+  }
+
+  func _typed_get(config, key_path, fallback, kind, who) {
+    if (!has(config, key_path)) {
+      return fallback;
+    }
+    let value = get(config, key_path, fallback);
+    if (std.type.kind_of(value) != kind &&
+        !(kind == "float" && std.type.kind_of(value) == "int")) {
+      _fail("config.decode_error", who + " expects " + kind + " at " +
+            str(key_path) + ", got " + std.type.kind_of(value));
+    }
+    if (kind == "float") {
+      return float(value);
+    }
+    return value;
+  }
+
+  export func get_string(config, key_path, fallback = null) {
+    return _typed_get(config, key_path, fallback, "string", "std.config.get_string");
+  }
+
+  export func get_int(config, key_path, fallback = null) {
+    return _typed_get(config, key_path, fallback, "int", "std.config.get_int");
+  }
+
+  export func get_float(config, key_path, fallback = null) {
+    return _typed_get(config, key_path, fallback, "float", "std.config.get_float");
+  }
+
+  export func get_bool(config, key_path, fallback = null) {
+    return _typed_get(config, key_path, fallback, "bool", "std.config.get_bool");
+  }
+
+  export func get_list(config, key_path, fallback = null) {
+    return _typed_get(config, key_path, fallback, "list", "std.config.get_list");
+  }
+
+  export func get_dict(config, key_path, fallback = null) {
+    return _typed_get(config, key_path, fallback, "dict", "std.config.get_dict");
+  }
+
+  export func decode(value, schema) {
+    let kind = std.type.kind_of(schema);
+    if (kind == "function") {
+      return schema(value);
+    }
+    if (kind != "string") {
+      _fail("config.decode_error", "std.config.decode: schema must be a " +
+            "type name string or a function");
+    }
+    let decoded = std.result.capture(func() {
+      return std.struct.decode(value, schema);
+    });
+    if (std.result.is_err(decoded)) {
+      _fail("config.decode_error", "cannot decode config: " +
+            std.error.message(std.result.error(decoded)));
+    }
+    return std.result.value(decoded);
+  }
+}

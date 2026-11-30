@@ -805,7 +805,7 @@ std.config.load(path, options = {}) -> dict
 std.config.load_text(text, options = {"format": "json" | "toml" | "yaml"}) -> dict
 std.config.layers(layers, options = {}) -> dict
 std.config.get(config, key_path, default) -> any
-std.config.set(config, key_path, value) -> null
+std.config.set(config, key_path, value) -> dict
 std.config.decode(value, schema) -> T
 std.config.env(prefix, options = {}) -> dict
 std.config.save(path, value, options = {}) -> int
@@ -823,6 +823,13 @@ config.merge_conflict
 config.missing_key
 config.decode_error
 ```
+
+实现状态：JSON 子集已落地为 `lib/std/config.skein`，提供 `load` /
+`load_task` / `save` / `save_task` / `env` / `layers` / `merge` / `create` /
+`get` / `has` / `set` / `snapshot` / `decode` 与类型化读取。分层顺序为
+`defaults -> JSON 文件 -> 环境变量 -> overrides`。由于 Skein 的 dict/list 是
+值语义，`set` 返回更新后的新 dict，而不是原地修改。当前不提供 `watch`、
+TOML 和 YAML；`watch` 仍依赖下面的 `std.fs.watch`。
 
 前置依赖：
 

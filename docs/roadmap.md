@@ -989,7 +989,8 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
   [`file-api-refactor.md`](file-api-refactor.md) 的七个提交执行完成，方案与旧名迁移表见该文档。
   本次重构完成后，按该文档“本次重构完成后的后续计划”依次推进文件型配置字段归一化、
   标准流异步能力补齐、控制台辅助 API 归属、`std.kv` 协议补齐、文件监听 API 和
-  `std.config` 独立库；其中 `std.config` 依赖文件监听能力。
+  `std.config` 独立库；其中 JSON 分层配置已落地，基于 `std.fs.watch`
+  的 `watch` 重载仍需等文件监听 API 实现。
 
 - `SKEIN_JIT` 运行时默认开启（JIT 构建）；`SKEIN_JIT=0` 保留 kill switch。
 - pair/tuple 字面量要求 `(a, b)`，可用于 let/const、函数参数和 match；

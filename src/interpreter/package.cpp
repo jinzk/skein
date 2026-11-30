@@ -44,6 +44,7 @@
 #include "std_ops_source.inc"
 #include "std_traits_source.inc"
 #include "std_rpc_source.inc"
+#include "std_config_source.inc"
 
 #include <chrono>
 
@@ -126,6 +127,7 @@ const embedded_package_source kEmbeddedPackages[] = {
     {"std.ops", kStdOpsSource},
     {"std.traits", kStdTraitsSource},
     {"std.rpc", kStdRpcSource},
+    {"std.config", kStdConfigSource},
 };
 
 const char *find_embedded_source(const std::string &dotted) {

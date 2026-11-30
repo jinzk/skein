@@ -1,5 +1,6 @@
 #include "tls.h"
 #include "io_options.h"
+#include "path_option.h"
 
 #include "ast.h"
 #include "diagnostics.h"
@@ -853,6 +854,41 @@ std::string option_string(value_t *options, const char *key) {
     return ((string_value_t *)value)->value;
 }
 
+/* Validate all local paths before a TLS builtin starts building contexts, so
+ * path failures report structured fs.* errors rather than plain yyerror(). */
+bool validate_client_paths(value_t *options) {
+    std::string ignored;
+    std::string cert_path;
+    std::string key_path;
+    return skein_path::option_file(options, "ca_path", "std.tls.client",
+                                   ignored) &&
+           skein_path::option_file_pair(options, "cert_path", "key_path",
+                                        "std.tls.client", cert_path, key_path);
+}
+
+bool validate_server_paths(value_t *options) {
+    std::string ignored;
+    if (!skein_path::option_file(options, "client_ca_path", "std.tls.server",
+                                 ignored))
+        return false;
+    value_t *certs = dict_get(options, "certs");
+    if (!certs || certs->type != T_list)
+        return true;
+    list_value_t *list = (list_value_t *)certs;
+    for (size_t i = 0; i < list->payload->items.size(); ++i) {
+        value_t *item = list->payload->items[i];
+        if (!item || item->type != T_dict)
+            continue;
+        std::string cert_path;
+        std::string key_path;
+        if (!skein_path::option_file_pair(item, "cert_path", "key_path",
+                                          "std.tls.server", cert_path,
+                                          key_path))
+            return false;
+    }
+    return true;
+}
+
 bool build_alpn_wire(value_t *options, std::string &wire) {
     value_t *value = dict_get(options, "alpn");
     if (!value || value->type == T_null)
@@ -975,12 +1011,12 @@ bool parse_sni_certs(value_t *options, std::vector<sni_cert_spec> &out,
         sni_cert_spec spec;
         spec.server_name =
             lowercase_ascii(option_string(item, "server_name"));
-        spec.cert_file = option_string(item, "cert_file");
-        spec.key_file = option_string(item, "key_file");
+        spec.cert_file = skein_path::resolve(option_string(item, "cert_path"));
+        spec.key_file = skein_path::resolve(option_string(item, "key_path"));
         if (spec.server_name.empty() || spec.cert_file.empty() ||
             spec.key_file.empty()) {
             error = "std.tls.server: certs entries require server_name, "
-                    "cert_file and key_file";
+                    "cert_path and key_path";
             return false;
         }
         if (spec.server_name.find('*') != std::string::npos &&
@@ -1060,8 +1096,9 @@ std::string server_options_signature(value_t *options) {
                     signature, "alpn", ((string_value_t *)item)->value);
         }
     }
-    append_option_signature(signature, "client_ca",
-                            option_string(options, "client_ca_file"));
+    append_option_signature(
+        signature, "client_ca",
+        skein_path::resolve(option_string(options, "client_ca_path")));
     append_option_signature(signature, "client_auth",
                             option_string(options, "client_auth"));
     value_t *certs = dict_get(options, "certs");
@@ -1074,10 +1111,12 @@ std::string server_options_signature(value_t *options) {
             append_option_signature(
                 signature, "sni_name",
                 lowercase_ascii(option_string(item, "server_name")));
-            append_option_signature(signature, "sni_cert",
-                                    option_string(item, "cert_file"));
-            append_option_signature(signature, "sni_key",
-                                    option_string(item, "key_file"));
+            append_option_signature(
+                signature, "sni_cert",
+                skein_path::resolve(option_string(item, "cert_path")));
+            append_option_signature(
+                signature, "sni_key",
+                skein_path::resolve(option_string(item, "key_path")));
         }
     }
     return signature;
@@ -1118,7 +1157,8 @@ SSL_CTX *build_base_server_ctx(const std::string &cert_file,
         SSL_CTX_free(ctx);
         return NULL;
     }
-    std::string client_ca = option_string(options, "client_ca_file");
+    std::string client_ca =
+        skein_path::resolve(option_string(options, "client_ca_path"));
     if (!client_ca.empty()) {
         std::string ca_error;
         if (!load_verify_file(ctx, client_ca, ca_error)) {
@@ -1131,7 +1171,7 @@ SSL_CTX *build_base_server_ctx(const std::string &cert_file,
         SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, NULL);
     } else {
         if (client_ca.empty()) {
-            error = "std.tls.server: client_ca_file is required when "
+            error = "std.tls.server: client_ca_path is required when "
                     "client_auth is optional or required";
             SSL_CTX_free(ctx);
             return NULL;
@@ -1332,6 +1372,8 @@ value_t *tls_client(const std::vector<value_t *> &args) {
         yyerror("std.tls.client options must be a dict");
         return NULL;
     }
+    if (!validate_client_paths(options))
+        return NULL;
 
     std::shared_ptr<tls_stream> stream = std::make_shared<tls_stream>();
     stream->source = dupval(args[0]);
@@ -1350,7 +1392,7 @@ value_t *tls_client(const std::vector<value_t *> &args) {
     bool verify = option_bool(options, "verify", true);
     if (verify) {
         SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
-        std::string ca_file = option_string(options, "ca_file");
+        std::string ca_file = skein_path::resolve(option_string(options, "ca_path"));
         if (!ca_file.empty()) {
             std::string ca_error;
             if (!load_verify_file(ctx, ca_file, ca_error)) {
@@ -1365,10 +1407,12 @@ value_t *tls_client(const std::vector<value_t *> &args) {
         SSL_CTX_set_verify(ctx, SSL_VERIFY_NONE, NULL);
     }
 
-    std::string client_cert = option_string(options, "cert_file");
-    std::string client_key = option_string(options, "key_file");
+    std::string client_cert =
+        skein_path::resolve(option_string(options, "cert_path"));
+    std::string client_key =
+        skein_path::resolve(option_string(options, "key_path"));
     if (client_cert.empty() != client_key.empty()) {
-        yyerror("std.tls.client: cert_file and key_file must be provided "
+        yyerror("std.tls.client: cert_path and key_path must be provided "
                 "together");
         SSL_CTX_free(ctx);
         return NULL;
@@ -1461,6 +1505,15 @@ value_t *tls_server(const std::vector<value_t *> &args) {
         yyerror("std.tls.server options must be a dict");
         return NULL;
     }
+    if (!validate_server_paths(options))
+        return NULL;
+    std::string cert_path;
+    std::string key_path;
+    if (!skein_path::value_file(((string_value_t *)args[1])->value,
+                                "std.tls.server", cert_path) ||
+        !skein_path::value_file(((string_value_t *)args[2])->value,
+                                "std.tls.server", key_path))
+        return NULL;
 
     std::shared_ptr<tls_stream> stream = std::make_shared<tls_stream>();
     stream->source = dupval(args[0]);
@@ -1468,12 +1521,9 @@ value_t *tls_server(const std::vector<value_t *> &args) {
     stream->source_data = source.data;
     stream->source_owner = source.owner;
 
-    const char *cert_file = ((string_value_t *)args[1])->value;
-    const char *key_file = ((string_value_t *)args[2])->value;
-
     std::string ctx_error;
     SSL_CTX *ctx =
-        acquire_server_ctx(cert_file, key_file, options, ctx_error);
+        acquire_server_ctx(cert_path, key_path, options, ctx_error);
     if (!ctx) {
         yyerror("%s", ctx_error.c_str());
         return NULL;

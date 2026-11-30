@@ -3,6 +3,7 @@
 #include "ast.h"
 #include "builtins_internal.h"
 #include "log_levels.h"
+#include "path_option.h"
 #include "platform.h"
 #include "valuetype.h"
 
@@ -571,7 +572,8 @@ std::shared_ptr<log_state> make_logger(const std::vector<value_t *> &args) {
         if (!read_string_option(options, "level", level) ||
             !read_string_option(options, "format", format) ||
             !read_string_option(options, "output", output) ||
-            !read_string_option(options, "path", path) ||
+            !skein_path::option_output_path(const_cast<value_t *>(options),
+                                            "path", "std.log.new", path) ||
             !read_string_option(options, "time", time) ||
             !read_string_option(options, "on_error", on_error) ||
             !read_string_option(options, "name", name) ||
@@ -643,8 +645,11 @@ std::shared_ptr<log_state> make_logger(const std::vector<value_t *> &args) {
         }
         sink->file = platform_open_file(path, append ? "ab" : "wb");
         if (!sink->file) {
-            yyerror("std.log.new: cannot open %s: %s", path.c_str(),
-                    std::strerror(errno));
+            int open_errno = errno;
+            std::string message = "std.log.new: cannot open " + path + ": " +
+                                  std::strerror(open_errno);
+            skein_fs::report_message_error(
+                message, "std.log.new: cannot open " + path);
             return nullptr;
         }
     } else if (sink->output == "stderr" || sink->output == "stdout") {

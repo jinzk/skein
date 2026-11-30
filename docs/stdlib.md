@@ -403,14 +403,14 @@ HTTPS 同步客户端：
 import std;
 let r = std.http.get("https://example.com/", {
   "tls": {
-    "ca_file": "/etc/ssl/certs/ca-certificates.crt",
-    "cert_file": "client-cert.pem",
-    "key_file": "client-key.pem"
+    "ca_path": "/etc/ssl/certs/ca-certificates.crt",
+    "cert_path": "client-cert.pem",
+    "key_path": "client-key.pem"
   }
 });
 ```
 
-`cert_file` / `key_file` 用于 mTLS；同步和 task-returning 客户端都会透传。
+`cert_path` / `key_path` 用于 mTLS；同步和 task-returning 客户端都会透传。
 
 HTTPS 同步服务端：
 
@@ -427,13 +427,13 @@ mTLS 服务端可以在 `listen_tls` 的第 6 个参数传入选项：
 ```text
 import std;
 let s = std.http.listen_tls("127.0.0.1", 8443, "cert.pem", "key.pem", 0, {
-  "client_ca_file": "ca.pem",
+  "client_ca_path": "ca.pem",
   "client_auth": "required"
 });
 ```
 
 `std.http.server` 的 `tls` 配置会沿用服务端
-`client_ca_file` / `client_auth`。
+`client_ca_path` / `client_auth`。
 
 SNI 多证书通过 `certs` 选项传入，形状与 `std.tls.server` 相同：
 
@@ -441,10 +441,10 @@ SNI 多证书通过 `certs` 选项传入，形状与 `std.tls.server` 相同：
 import std;
 let s = std.http.listen_tls("127.0.0.1", 8443, "default.pem", "default-key.pem", 0, {
   "certs": [
-    {"server_name": "api.example.com", "cert_file": "api.pem",
-     "key_file": "api-key.pem"},
-    {"server_name": "*.example.com", "cert_file": "wild.pem",
-     "key_file": "wild-key.pem"}
+    {"server_name": "api.example.com", "cert_path": "api.pem",
+     "key_path": "api-key.pem"},
+    {"server_name": "*.example.com", "cert_path": "wild.pem",
+     "key_path": "wild-key.pem"}
   ]
 });
 ```
@@ -617,9 +617,9 @@ protocol  "auto" / "http1" / "http2"          // 默认 "auto"
   "entry": {"script": "worker.skein", "func": "handle"},
   "workers": 4,
   "tls": {
-    "cert": "cert.pem",
-    "key": "key.pem",
-    "client_ca_file": "...",    // 可选
+    "cert_path": "cert.pem",
+    "key_path": "key.pem",
+    "client_ca_path": "...",    // 可选
     "client_auth": "required",  // 可选
     "alpn": ["h2", "http/1.1"], // 可选
     "certs": [...]              // 可选，SNI
@@ -1343,8 +1343,8 @@ std.http.close(handle)
 import std;
 let a = std.http.get("https://example.com/", {
   "headers": {"Accept": "text/plain"},
-  "tls": {"verify": true, "ca_file": "/etc/ssl/certs/ca-certificates.crt",
-          "cert_file": "client-cert.pem", "key_file": "client-key.pem"}
+  "tls": {"verify": true, "ca_path": "/etc/ssl/certs/ca-certificates.crt",
+          "cert_path": "client-cert.pem", "key_path": "client-key.pem"}
 });
 
 std.io.print(str(a["status"]) + " " + a["protocol"]);
@@ -1480,7 +1480,7 @@ TLS：
 ```text
 import std;
 std.tls.client(stream, server_name[, options]) → tls_stream
-std.tls.server(stream, cert_file, key_file[, options]) → tls_stream
+std.tls.server(stream, cert_path, key_path[, options]) → tls_stream
 std.tls.alpn(tls_stream)                       → string
 std.tls.reused(tls_stream)                     → bool
 std.tls.peer_subject(tls_stream)               → string
@@ -1495,7 +1495,7 @@ let socket = std.net.tcp_connect("127.0.0.1", 8443, 1000);
 
 let tls = std.tls.client(socket, "example.com", {
   "verify": true,
-  "ca_file": "/etc/ssl/certs/ca-certificates.crt",
+  "ca_path": "/etc/ssl/certs/ca-certificates.crt",
   "alpn": ["h2", "http/1.1"]
 });
 
@@ -1525,15 +1525,22 @@ std.net.close(listener);
 
 ```text
 verify          // bool，客户端默认 true
-ca_file         // 客户端 CA 文件
-cert_file       // 客户端证书（mTLS）
-key_file        // 客户端私钥（mTLS）
-client_ca_file  // 服务端用于校验客户端证书的 CA 文件
+ca_path         // 客户端 CA 文件
+cert_path       // 客户端证书（mTLS）
+key_path        // 客户端私钥（mTLS）
+client_ca_path  // 服务端用于校验客户端证书的 CA 文件
 client_auth     // 服务端客户端证书策略：none（默认）/ optional / required
 alpn            // 客户端/服务端 ALPN 协议列表
 session_reuse   // 客户端会话复用，默认 true
 certs           // 服务端 SNI 证书列表，见下节
 ```
+
+路径型 option 规则：`ca_path`、`cert_path`、`key_path`、
+`client_ca_path`、SNI `certs[]` 条目、`std.http.server` 的 TLS 路径、
+`std.log.new` 的 `path` 与 `shared_state_path` 都是本地文件路径，按调用线程的
+cwd 解析。非字符串抛 `fs.invalid_path`，文件不存在抛 `fs.not_found`，
+权限不足抛 `fs.permission`。URI、`std.config` 的配置键路径和 HTTP request
+`path` 保持原语义，不做本地路径解析。
 
 mTLS：
 
@@ -1541,22 +1548,22 @@ mTLS：
 import std;
 // 服务端要求客户端证书
 let tls = std.tls.server(client, "cert.pem", "key.pem", {
-  "client_ca_file": "ca.pem",
+  "client_ca_path": "ca.pem",
   "client_auth": "required"
 });
 
 // 客户端提供证书
 let tls = std.tls.client(socket, "example.com", {
-  "ca_file": "ca.pem",
-  "cert_file": "client-cert.pem",
-  "key_file": "client-key.pem"
+  "ca_path": "ca.pem",
+  "cert_path": "client-cert.pem",
+  "key_path": "client-key.pem"
 });
 ```
 
 - `client_auth = "optional"`：请求客户端证书，但客户端不提供时仍继续握手；
 - `client_auth = "required"`：客户端必须提供可验证证书，否则握手失败；
-- `client_auth` 为 `optional`/`required` 时必须提供 `client_ca_file`；
-- 客户端 `cert_file` 与 `key_file` 必须成对提供；
+- `client_auth` 为 `optional`/`required` 时必须提供 `client_ca_path`；
+- 客户端 `cert_path` 与 `key_path` 必须成对提供；
 - 证书校验失败会报告 `tls: certificate verification failed: ...`。
 
 SNI 多证书（服务端）：
@@ -1565,18 +1572,18 @@ SNI 多证书（服务端）：
 import std;
 let tls = std.tls.server(client, "default-cert.pem", "default-key.pem", {
   "certs": [
-    {"server_name": "api.example.com", "cert_file": "api.pem",
-     "key_file": "api-key.pem"},
-    {"server_name": "*.example.com", "cert_file": "wild.pem",
-     "key_file": "wild-key.pem"}
+    {"server_name": "api.example.com", "cert_path": "api.pem",
+     "key_path": "api-key.pem"},
+    {"server_name": "*.example.com", "cert_path": "wild.pem",
+     "key_path": "wild-key.pem"}
   ]
 });
 ```
 
 - 按 ClientHello 的 server name 选择证书：先精确匹配，再匹配单层通配符
   （`*.example.com` 只匹配一个标签）；
-- 没有匹配项时使用默认证书（`cert_file` / `key_file` 参数）；
-- `certs` 条目只覆盖证书/私钥，其余选项（`client_auth`、`client_ca_file`、
+- 没有匹配项时使用默认证书（`cert_path` / `key_path` 参数）；
+- `certs` 条目只覆盖证书/私钥，其余选项（`client_auth`、`client_ca_path`、
   `alpn`）继承默认上下文；
 - 任意一个证书/私钥文件变化都会重建整个上下文组；重建失败保留旧证书；
 - `std.http.listen_tls` / `std.tls.server` 的 `certs` 选项形状相同。
@@ -1597,8 +1604,8 @@ std.tls.server_name(tls)     // 服务端收到的 SNI；客户端为空字符�
 - 跨进程 worker 之间不共享客户端会话缓存。
 
 OCSP / 吊销检查：Skein 不实现自定义 OCSP 拉取或 stapling，证书吊销检查
-遵循当前操作系统的信任库和 OpenSSL 默认策略；需要固定 CA 时通过 `ca_file`
-或 `client_ca_file` 指定。
+遵循当前操作系统的信任库和 OpenSSL 默认策略；需要固定 CA 时通过 `ca_path`
+或 `client_ca_path` 指定。
 
 `std.tls.alpn(stream)` 返回握手后协商出的协议：
 
@@ -3566,7 +3573,7 @@ client.close() -> bool
 - 值支持 string / bytes，`get` 返回 bytes；
 - `incr_window` 原子地执行 `INCR` 和首次 `PEXPIRE`，供固定窗口限流使用；
 - 选项：`connect_timeout_ms`、`read_timeout_ms`、`write_timeout_ms`、
-  `username`、`password`、`database`、`tls`、`verify`、`ca_file`、
+  `username`、`password`、`database`、`tls`、`verify`、`ca_path`、
   `server_name`；
 - 使用现有 `std.net` / `std.tls`，不依赖外部客户端库；
 - 当前不做 Cluster / Sentinel、pub/sub、Streams、任意命令透传或 Lua；
@@ -4799,7 +4806,8 @@ std.io.println(x + y);
 
 ### 流式读写
 
-文件句柄和 TCP socket 共用 `std.io` 流接口：
+文件句柄、标准流（stdin / stdout / stderr）、TCP socket 和子进程 pipe
+共用 `std.io` 流接口：
 
 ```text
 import std;
@@ -4861,6 +4869,17 @@ let n = std.io.write_task(f, std.bytes.from_string("hello")).wait();
 std.io.close(f);
 ```
 
+标准流异步（stdin 为管道或重定向文件时可用；TTY 抛
+`io.async_unsupported`）：
+
+```text
+import std;
+
+let line = std.io.read_line_task(std.io.stdin, {"timeout_ms": 1000}).wait();
+std.io.write_text_task(std.io.stdout, "ok\n").wait();
+std.io.write_text_task(std.io.stderr, "warn\n").wait();
+```
+
 ```text
 import std;
 std.io.read(stream, max_bytes, options = {})       → bytes / null
@@ -4920,12 +4939,14 @@ std.io.close_task(stream, options = {})            → task
 - `copy` 统一为源在前、目标在后；
 - `buffered` 包装读缓冲和写缓冲，`close` 会先 flush；
 - 每个阻塞读/写/复制/flush/close API 都有对应的 `*_task` 版本，接受同样的 `options`；
-- `read_task` / `write_task` 返回 task，socket 和文件都支持；
-- 文件异步 I/O 使用 libuv 线程池，不阻塞事件循环；
-- 同一文件同时只允许一个异步操作；异步未完成时同步 read/write/seek/tell/close 会报错；
+- `read_task` / `write_task` 返回 task，文件、标准流、socket 和子进程 pipe 都支持；
+- 文件、标准流和 socket 的异步 I/O 使用 libuv，不阻塞事件循环；
+- 同一流同时只允许一个异步操作；异步未完成时同步 read/write/seek/tell/close 会报错；
+- 标准流在 TTY 等不支持异步的平台上抛 `io.async_unsupported`，不静默退化为同步 task；
+- `close(std.io.stdin)` / `close(std.io.stdout)` / `close(std.io.stderr)` 默认禁止，抛 `io.not_closable`；底层 `FILE*` 不关闭，`print` / `println` / `std.io.input` 不受影响；
 - `write_task` 返回实际写入字节数，可能部分写入；
 - buffered 流会代理底层流的异步读写；
-- 文件和 socket 共用 `std.io`。
+- 文件、标准流和 socket 共用 `std.io`。
 
 ### 文件系统路径 API
 

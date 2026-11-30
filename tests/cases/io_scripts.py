@@ -469,6 +469,50 @@ def run_cases():
             stderr="pending async operation",
         )
         check(
+            "io stdio async stdout",
+            'import std;\n'
+            'let n = std.io.write_text_task(std.io.stdout, '
+            '"stdio async ok\\n", {"timeout_ms": 1000}).wait();\n'
+            'let r = std.result.capture(func() { '
+            'return std.io.close(std.io.stdout); });\n'
+            'std.error.kind(std.result.error(r))\n',
+            stdout_all=["stdio async ok", "= io.not_closable"],
+        )
+        check(
+            "io stdio async no async on stdin write",
+            'import std;\n'
+            'let r = std.result.capture(func() { return '
+            'std.io.write_text_task(std.io.stdin, "x").wait(); });\n'
+            'std.error.kind(std.result.error(r))\n',
+            stdout_all=["= io.not_writable"],
+        )
+        stdio_script = os.path.join(tmp, "stdio_task.skein")
+        with open(stdio_script, "w", encoding="utf-8") as handle:
+            handle.write(
+                'import std;\n'
+                'let line: any = std.io.read_line_task(std.io.stdin, '
+                '{"timeout_ms": 1000}).wait();\n'
+                'std.io.print(std.bytes.to_string(line));\n'
+                'std.io.print("|");\n'
+                'let n = std.io.write_text_task(std.io.stderr, '
+                '"err-task\\n", {"timeout_ms": 1000}).wait();\n'
+                'std.io.print(str(n));\n'
+            )
+        proc = subprocess.run(
+            [BIN, stdio_script], input=b"from pipe\n", capture_output=True,
+            timeout=5)
+        stdout = proc.stdout.decode("utf-8", errors="replace").replace(
+            "\r\n", "\n")
+        stderr = proc.stderr.decode("utf-8", errors="replace").replace(
+            "\r\n", "\n")
+        assert proc.returncode == 0, (
+            "io stdio async stdin/stderr: expected exit 0, got "
+            f"{proc.returncode}\nstdout:\n{stdout}\nstderr:\n{stderr}")
+        assert "from pipe|9" in stdout, (
+            f"io stdio async stdin: missing read result, stdout:\n{stdout}")
+        assert "err-task" in stderr, (
+            f"io stdio async stderr: missing write, stderr:\n{stderr}")
+        check(
             "io stream type",
             "import std;\nstd.io.read(42, 10)\n",
             stderr="type error: expected stream, got int",

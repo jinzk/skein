@@ -142,6 +142,25 @@ def run_cases():
         stderr='requires a path',
     )
     check(
+        "std log file path type",
+        "import std;\n"
+        "let r = std.result.capture(func() { return "
+        'std.log.new({"output": "file", "path": 123}); });\n'
+        "std.error.kind(std.result.error(r));\n",
+        stdout="= fs.invalid_path",
+    )
+    with tempfile.TemporaryDirectory() as temporary:
+        missing = os.path.join(temporary, "missing", "app.log")
+        check(
+            "std log file path missing",
+            "import std;\n"
+            "let r = std.result.capture(func() { return "
+            'std.log.new({"output": "file", "path": ' +
+            skein_string(missing) + '}); });\n'
+            "std.error.kind(std.result.error(r));\n",
+            stdout="= fs.not_found",
+        )
+    check(
         "std log writer conflict",
         'import std;\n'
         'std.log.new({"writer": func(r) { }, "output": "stderr"});\n',

@@ -60,6 +60,24 @@ def _utf8_path_cases():
             assert "中文" in handle.read()
 
 
+def _relative_path_option_cases():
+    with tempfile.TemporaryDirectory(prefix="skein_relative_") as directory:
+        nested = os.path.join(directory, "cwd")
+        os.makedirs(nested)
+        proc = run(
+            "import std;\n"
+            f"std.fs.chdir({skein_string(nested)});\n"
+            'let lg = std.log.new({"output": "file", '
+            '"path": "relative.log"});\n'
+            'lg.emit("info", "resolved");\n'
+            "lg.flush();\n"
+        )
+        assert proc.returncode == 0, proc.stderr
+        resolved = os.path.join(nested, "relative.log")
+        with open(resolved, encoding="utf-8") as handle:
+            assert "resolved" in handle.read()
+
+
 def run_cases():
     run_skein("paths.skein")
     check(
@@ -72,3 +90,4 @@ def run_cases():
         stdout_all=["posix", "[a, b, .., c.txt]", "/a/c.txt"],
     )
     _utf8_path_cases()
+    _relative_path_option_cases()

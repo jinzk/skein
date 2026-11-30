@@ -159,11 +159,11 @@ package cache {
     if (std.type.kind_of(verify) != "bool") {
       std.error.fail!("std.cache.open verify must be a bool");
     }
-    let ca_file = _option(options, "ca_file", "");
+    let ca_path = _option(options, "ca_path", "");
     let server_name = _option(options, "server_name", host);
-    if (std.type.kind_of(ca_file) != "string" ||
+    if (std.type.kind_of(ca_path) != "string" ||
         std.type.kind_of(server_name) != "string") {
-      std.error.fail!("std.cache.open ca_file/server_name must be strings");
+      std.error.fail!("std.cache.open ca_path/server_name must be strings");
     }
     return {
       "host": host,
@@ -173,7 +173,7 @@ package cache {
       "database": database,
       "tls": configured_tls,
       "verify": verify,
-      "ca_file": ca_file,
+      "ca_path": ca_path,
       "server_name": server_name,
       "connect_timeout_ms": _timeout_option(
         options, "connect_timeout_ms"),
@@ -493,8 +493,8 @@ package cache {
         std.error.fail!("std.cache: TLS is not available in this build");
       }
       let tls_options = {"verify": config["verify"]};
-      if (config["ca_file"] != "") {
-        tls_options["ca_file"] = config["ca_file"];
+      if (config["ca_path"] != "") {
+        tls_options["ca_path"] = config["ca_path"];
       }
       stream = std.tls.client(stream, config["server_name"], tls_options);
     }

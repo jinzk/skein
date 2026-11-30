@@ -1,6 +1,6 @@
 # `std` 文件操作 API 系统性归一化方案
 
-状态：**阶段 1 已实施；后续专项见文末**。
+状态：**阶段 1 与专项 1 / 2（P1）已实施，其余专项见文末**。
 
 本方案不考虑向后兼容性，只考虑模块职责、类型语义、调用形式和命名的一致性。目标是彻底拆分“文件系统路径操作”“通用 stream I/O”“词法路径处理”和“文件型存储”，并把所有可选参数、返回值、错误和异步形式收敛到一套规则。
 
@@ -699,7 +699,7 @@ std.io.read_exact 遇到提前 EOF 抛 io.unexpected_eof
 
 以下内容在本次重构中保持现状，避免范围失控；但它们不是永久豁免，需在本次重构稳定后作为独立专项继续推进。所有后续专项都以本次归一化后的模块边界、options 规则、错误模型和 task 契约为基线，不再重新讨论这些基础决策。
 
-### 1. 全 std 文件型配置字段归一化（P1）
+### 1. 全 std 文件型配置字段归一化（P1，已完成）
 
 目标：把散落在 `std.tls` / `std.http` 等模块中的文件路径型配置字段纳入统一的路径解析与命名规则。
 
@@ -717,9 +717,26 @@ std.io.read_exact 遇到提前 EOF 抛 io.unexpected_eof
 4. 复用本次重构引入的 `fs.invalid_path` / `fs.not_found` / `fs.permission` 错误类型；
 5. 在 `docs/stdlib.md` 中补充“路径型 option”的统一规则。
 
-交付物：独立破坏性变更提交 + 迁移表 + 静态类型负例测试。
+交付物：迁移表 + 运行时 `fs.*` 错误 kind 负例测试。
 
-### 2. 标准流异步能力补齐（P1）
+本轮实施细节：
+
+- 本地文件路径型 key 统一改名为 `*_path`：`ca_file` → `ca_path`、
+  `cert_file` → `cert_path`、`key_file` → `key_path`、
+  `client_ca_file` → `client_ca_path`；SNI `certs[]` 条目同步改名；
+  HTTP server 的 `cert` / `key`（含 `tls` 子字典）改为 `cert_path` /
+  `key_path`。`std.log.new` 的 `path`、`std.config` 的 `path` 与
+  `shared_state_path` 已是路径名，保留原名但补齐解析与错误语义。
+- 所有上述本地路径在读取选项时经 `thread_resolve_path` 解析；URI / URL /
+  配置键路径（如 `std.config` 的 `key_path`、HTTP request `path`）保持原语义。
+- 路径类型错误抛 `fs.invalid_path`，文件不存在抛 `fs.not_found`，
+  权限不足抛 `fs.permission`；PEM 内容错误仍保留 TLS 错误文本。
+- `std.cache` 的 `ca_file` 同步改为 `ca_path`，最终经 `std.tls.client`
+  使用同一套解析与错误规则。
+- 交付物包含 `docs/migration.md` 迁移表、TLS / HTTP / cache / log 测试更新，
+  以及非字符串路径选项的运行时 `fs.invalid_path` / `fs.not_found` 负例。
+
+### 2. 标准流异步能力补齐（P1，已完成）
 
 目标：让 `stdin` / `stdout` / `stderr` 与文件 stream 的能力边界一致。
 
@@ -732,6 +749,21 @@ std.io.read_exact 遇到提前 EOF 抛 io.unexpected_eof
 5. 补齐 task 成功/失败/超时测试。
 
 交付物：stream 能力补齐提交 + stdio 语义文档。
+
+本轮实施细节：
+
+- 标准流继续以 `stdio` userdata 暴露，复用现有 `std.io.*_task` 注册名与
+  builtin ID，不新增 ID、不重编号；
+- 在 `kStdioOps` 上补 `read_async` / `write_async`，以 libuv `uv_fs_read` /
+  `uv_fs_write` 对 fd 0/1/2 做真正的异步读写，沿用文件 stream 的
+  `skein_async::prepare_async` / task 完成与超时语义；
+- 不引入静默降级：`read_task` / `write_task` 遇到无异步能力的流时抛出
+  `io.async_unsupported`（原为 `io.error`）；TTY 等不适合 `uv_fs_*` 的标准流
+  由 `stdio_stream.cpp` 明确返回该错误；
+- 新增 `io.not_closable`：`stdio_close` 默认拒绝关闭 stdin / stdout / stderr，
+  底层 `FILE*` 不 `fclose`，`print` / `println` / `std.io.input` 不受影响；
+- 测试落在 `tests/cases/io_scripts.py`（成功、失败、超时与 close 负例）和
+  `tests/harness.py`（真实 pipe 标准流）。
 
 ### 3. 控制台辅助 API 归属（P2）
 

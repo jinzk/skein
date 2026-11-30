@@ -3644,6 +3644,15 @@ let rest = std.io.read_task(f, 4096).wait();
 std.io.close(f)
 ```
 
+标准流 task：
+
+```text
+import std;
+let line = std.io.read_line_task(std.io.stdin, {"timeout_ms": 1000}).wait();
+std.io.write_text_task(std.io.stdout, "ok\n").wait();
+std.io.write_text_task(std.io.stderr, "warn\n").wait();
+```
+
 带编码的文本文件：
 
 ```text
@@ -3713,11 +3722,13 @@ std.io.close_task(stream, options = {})            → task
 - `copy` 源在前、目标在后；
 - `buffered` 同时提供读缓冲和写缓冲，`close` 会先 flush；
 - 每个阻塞读/写/复制/flush/close API 都有对应的 `*_task` 版本；
-- 文件异步 I/O 使用 libuv 线程池；
-- 同一文件同时只允许一个异步操作；异步未完成时同步操作会报错；
+- 文件、标准流和 socket 的异步 I/O 使用 libuv 线程池；
+- 标准流 task 在 TTY 等不支持异步的平台上抛 `io.async_unsupported`，不静默退化为同步 task；
+- `close(std.io.stdin)` / `close(std.io.stdout)` / `close(std.io.stderr)` 默认禁止，抛 `io.not_closable`；
+- 同一流同时只允许一个异步操作；异步未完成时同步操作会报错；
 - `write_task` 可能部分写入，返回实际写入字节数；
 - buffered 流会代理底层流的异步读写；
-- 文件和 socket 共用 `std.io`；
+- 文件、标准流和 socket 共用 `std.io`；
 - 文件句柄的定位使用 `std.io.seek` / `std.io.tell`。
 
 新增模块说明：
@@ -3920,7 +3931,7 @@ HTTPS 同步客户端：
 ```text
 import std;
 let r = std.http.get("https://example.com/", {
-  "tls": {"ca_file": "/etc/ssl/certs/ca-certificates.crt"}
+  "tls": {"ca_path": "/etc/ssl/certs/ca-certificates.crt"}
 });
 ```
 
@@ -4098,7 +4109,7 @@ srv.start();
   "handler": func(req) {...},                    // fiber 模型
   "entry": {"script", "func"},                   // threads / processes 模型
   "workers": N,
-  "tls": {"cert", "key", "client_ca_file", "client_auth", "alpn", "certs"},
+  "tls": {"cert_path", "key_path", "client_ca_path", "client_auth", "alpn", "certs"},
   "limits": {
     "max_requests", "max_per_connection", "idle_timeout_ms",
     "max_connections", "max_header_bytes", "max_headers", "max_body_bytes",
@@ -4144,7 +4155,7 @@ std.http.request_many(requests[, options])
 std.http.request_many_task(requests[, options])
 std.http.server(config) → HttpServer
 std.http.listen(host, port[, timeout_ms])
-std.http.listen_tls(host, port, cert_file, key_file[, timeout_ms[, options]])
+std.http.listen_tls(host, port, cert_path, key_path[, timeout_ms[, options]])
 std.http.accept(server[, timeout_ms])
 std.http.accept_task(server[, timeout_ms])
 std.http.respond(request, status[, headers[, body]])
@@ -4459,8 +4470,8 @@ std.http.close(handle)
 import std;
 let a = std.http.get("https://example.com/", {
   "headers": {"Accept": "text/plain"},
-  "tls": {"verify": true, "ca_file": "/etc/ssl/certs/ca-certificates.crt",
-          "cert_file": "client-cert.pem", "key_file": "client-key.pem"}
+  "tls": {"verify": true, "ca_path": "/etc/ssl/certs/ca-certificates.crt",
+          "cert_path": "client-cert.pem", "key_path": "client-key.pem"}
 });
 
 std.io.print(str(a["status"]) + " " + a["protocol"]);
@@ -4596,7 +4607,7 @@ enable_push              // 仅客户端，bool
 ```text
 import std;
 std.tls.client(stream, server_name[, options]) → tls_stream
-std.tls.server(stream, cert_file, key_file[, options]) → tls_stream
+std.tls.server(stream, cert_path, key_path[, options]) → tls_stream
 std.tls.alpn(tls_stream)                       → string
 std.tls.reused(tls_stream)                     → bool
 std.tls.peer_subject(tls_stream)               → string
@@ -4610,7 +4621,7 @@ import std;
 let socket = std.net.tcp_connect("127.0.0.1", 8443, 1000);
 let tls = std.tls.client(socket, "example.com", {
   "verify": true,
-  "ca_file": "/etc/ssl/certs/ca-certificates.crt",
+  "ca_path": "/etc/ssl/certs/ca-certificates.crt",
   "alpn": ["h2", "http/1.1"]
 });
 
@@ -4636,15 +4647,22 @@ std.net.close(listener);
 
 ```text
 verify          // 客户端默认 true
-ca_file         // 客户端 CA 文件
-cert_file       // 客户端证书（mTLS）
-key_file        // 客户端私钥（mTLS）
-client_ca_file  // 服务端校验客户端证书的 CA 文件
+ca_path         // 客户端 CA 文件
+cert_path       // 客户端证书（mTLS）
+key_path        // 客户端私钥（mTLS）
+client_ca_path  // 服务端校验客户端证书的 CA 文件
 client_auth     // none / optional / required
 alpn            // 客户端/服务端 ALPN 列表
 session_reuse   // 客户端会话复用，默认 true
 certs           // 服务端 SNI 证书列表
 ```
+
+路径型 option 规则：`ca_path`、`cert_path`、`key_path`、
+`client_ca_path`、SNI `certs[]` 条目、`std.http.server` 的 TLS 路径、
+`std.log.new` 的 `path` 与 `shared_state_path` 都是本地文件路径，按调用线程的
+cwd 解析。非字符串抛 `fs.invalid_path`，文件不存在抛 `fs.not_found`，
+权限不足抛 `fs.permission`；URI、`std.config` 的配置键路径和 HTTP request
+`path` 不属于本地路径，不做解析。
 
 服务端 SNI：
 
@@ -4652,10 +4670,10 @@ certs           // 服务端 SNI 证书列表
 import std;
 let tls = std.tls.server(client, "default-cert.pem", "default-key.pem", {
   "certs": [
-    {"server_name": "api.example.com", "cert_file": "api.pem",
-     "key_file": "api-key.pem"},
-    {"server_name": "*.example.com", "cert_file": "wild.pem",
-     "key_file": "wild-key.pem"}
+    {"server_name": "api.example.com", "cert_path": "api.pem",
+     "key_path": "api-key.pem"},
+    {"server_name": "*.example.com", "cert_path": "wild.pem",
+     "key_path": "wild-key.pem"}
   ]
 });
 ```

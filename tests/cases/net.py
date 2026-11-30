@@ -2550,6 +2550,43 @@ def run_cases():
                     capture_output=True, text=True)
                 assert cert_proc.returncode == 0, cert_proc.stderr
 
+                missing_ca = os.path.join(tls_tmp, "missing-ca.pem")
+                check(
+                    "tls ca_path type",
+                    "import std;\n"
+                    "let r = std.result.capture(func() { return "
+                    'std.http.get("https://example.com/", '
+                    '{"tls": {"ca_path": 123}}); });\n'
+                    "std.error.kind(std.result.error(r));\n",
+                    stdout="= fs.invalid_path",
+                )
+                check(
+                    "tls ca_path not found",
+                    "import std;\n"
+                    "let r = std.result.capture(func() { return "
+                    'std.http.get("https://example.com/", '
+                    '{"tls": {"ca_path": ' + skein_string(missing_ca) +
+                    '}}); });\n'
+                    "std.error.kind(std.result.error(r));\n",
+                    stdout="= fs.not_found",
+                )
+                check(
+                    "http listen_tls cert_path type",
+                    "import std;\n"
+                    'std.http.listen_tls("127.0.0.1", 0, 1, "key.pem");\n',
+                    stderr="type error: expected string, got int",
+                )
+                check(
+                    "http listen_tls client_ca_path type",
+                    "import std;\n"
+                    "let r = std.result.capture(func() { return "
+                    f'std.http.listen_tls("127.0.0.1", 0, '
+                    f'{skein_string(tls_cert)}, {skein_string(tls_key)}, '
+                    '{"client_ca_path": 123}); });\n'
+                    "std.error.kind(std.result.error(r));\n",
+                    stdout="= fs.invalid_path",
+                )
+
                 tls_server = socket.socket()
                 tls_server.setsockopt(
                     socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -2580,7 +2617,7 @@ def run_cases():
                     f'let s = std.net.tcp_connect("127.0.0.1", {tls_port}, '
                     '1000);\n'
                     'let t = std.tls.client(s, "localhost", '
-                    f'{{"ca_file": "{tls_cert}", '
+                    f'{{"ca_path": "{tls_cert}", '
                     '"alpn": ["h2", "http/1.1"]});\n'
                     "std.io.println(std.tls.alpn(t));\n"
                     'std.io.write_text(t, "hello");\n'
@@ -2625,9 +2662,9 @@ def run_cases():
                     "std.io.flush(std.io.stdout);\n"
                     "let certs = [\n"
                     '  {"server_name": "api.example.com", '
-                    f'"cert_file": "{api_cert}", "key_file": "{api_key}"}},\n'
+                    f'"cert_path": "{api_cert}", "key_path": "{api_key}"}},\n'
                     '  {"server_name": "*.wild.example.com", '
-                    f'"cert_file": "{wild_cert}", "key_file": "{wild_key}"}}\n'
+                    f'"cert_path": "{wild_cert}", "key_path": "{wild_key}"}}\n'
                     "];\n"
                     "for (let i = 0; i < 3; i = i + 1) {\n"
                     "  let s = std.net.tcp_accept_task(listener, 5000).wait();\n"
@@ -2920,7 +2957,7 @@ def run_cases():
                     f'let s = std.net.tcp_connect("127.0.0.1", '
                     f'{tls_async_port}, 1000);\n'
                     'let t = std.tls.client(s, "localhost", '
-                    f'{{"ca_file": "{tls_cert}"}});\n'
+                    f'{{"ca_path": "{tls_cert}"}});\n'
                     'std.io.write_text_task(t, "hello").wait();\n'
                     "let data: any = std.io.read_task(t, 100).wait();\n"
                     "std.io.println(std.bytes.to_string(data));\n"
@@ -2967,7 +3004,7 @@ def run_cases():
                 https_proc = run(
                     "import std;\n"
                     f'let r = std.http.get("https://localhost:{https_port}/", '
-                    f'{{"tls": {{"ca_file": "{tls_cert}"}}}});\n'
+                    f'{{"tls": {{"ca_path": "{tls_cert}"}}}});\n'
                     'std.io.println(r["status"]);\n'
                     'std.io.println(std.bytes.to_string(r["body"]));\n'
                 )
@@ -3076,7 +3113,7 @@ def run_cases():
                     "import std;\n"
                     f'let r = std.http.get_task('
                     f'"https://localhost:{async_https_port}/", '
-                    f'{{"tls": {{"ca_file": "{tls_cert}"}}}}).wait();\n'
+                    f'{{"tls": {{"ca_path": "{tls_cert}"}}}}).wait();\n'
                     'std.io.println(r["status"]);\n'
                     'std.io.println(std.bytes.to_string(r["body"]));\n'
                 )
@@ -3317,7 +3354,7 @@ def run_cases():
                         "1000);\n"
                         "let c = std.net.tcp_accept(l, 5000);\n"
                         f'let t = std.tls.server(c, "{mtls_server_cert}", '
-                        f'"{mtls_server_key}", {{"client_ca_file": '
+                        f'"{mtls_server_key}", {{"client_ca_path": '
                         f'"{ca_cert}", "client_auth": "{auth}"}});\n'
                         "let data = std.io.read(t, 100);\n"
                         'std.io.write_text(t, "mtls:" + '
@@ -3430,9 +3467,9 @@ def run_cases():
                     f'let s = std.net.tcp_connect("127.0.0.1", {py_port}, '
                     "1000);\n"
                     'let t = std.tls.client(s, "localhost", {\n'
-                    f'  "ca_file": "{ca_cert}",\n'
-                    f'  "cert_file": "{mtls_client_cert}",\n'
-                    f'  "key_file": "{mtls_client_key}"\n'
+                    f'  "ca_path": "{ca_cert}",\n'
+                    f'  "cert_path": "{mtls_client_cert}",\n'
+                    f'  "key_path": "{mtls_client_key}"\n'
                     "});\n"
                     'std.io.write_text(t, "hello");\n'
                     'let data: any = std.io.read(t, 100);\n'
@@ -3496,9 +3533,9 @@ def run_cases():
                     "let r = std.http.get("
                     f'"https://localhost:{py_https_port}/secure", '
                     '{"tls": {'
-                    f'"ca_file": "{ca_cert}", '
-                    f'"cert_file": "{mtls_client_cert}", '
-                    f'"key_file": "{mtls_client_key}"'
+                    f'"ca_path": "{ca_cert}", '
+                    f'"cert_path": "{mtls_client_cert}", '
+                    f'"key_path": "{mtls_client_key}"'
                     "}});\n"
                     'std.io.println(r["status"]);\n'
                     'std.io.println(std.bytes.to_string(r["body"]));\n'
@@ -3532,7 +3569,7 @@ def run_cases():
                         "import std;\n"
                         f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{serve_mtls_port}, "{mtls_server_cert}", '
-                        f'"{mtls_server_key}", 0, {{"client_ca_file": '
+                        f'"{mtls_server_key}", 0, {{"client_ca_path": '
                         f'"{ca_cert}", "client_auth": "required"}});\n'
                         "let srv = std.http.server({\n"
                         "  \"model\": \"fiber\",\n"
@@ -3607,7 +3644,7 @@ def run_cases():
                         "import std;\n"
                         f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{h2_mtls_port}, "{mtls_server_cert}", '
-                        f'"{mtls_server_key}", 0, {{"client_ca_file": '
+                        f'"{mtls_server_key}", 0, {{"client_ca_path": '
                         f'"{ca_cert}", "client_auth": "required"}});\n'
                         "let srv = std.http.server({\n"
                         "  \"model\": \"fiber\",\n"
@@ -3629,9 +3666,9 @@ def run_cases():
                         f'let a = std.http.get('
                         f'"https://localhost:{h2_mtls_port}/secure", '
                         '{"tls": {'
-                        f'"ca_file": "{ca_cert}", '
-                        f'"cert_file": "{mtls_client_cert}", '
-                        f'"key_file": "{mtls_client_key}"'
+                        f'"ca_path": "{ca_cert}", '
+                        f'"cert_path": "{mtls_client_cert}", '
+                        f'"key_path": "{mtls_client_key}"'
                         "}});\n"
                         'std.io.println(str(a["status"]) + " " + a["protocol"]);\n'
                         'std.io.println(std.bytes.to_string(a["body"]));\n',
@@ -3824,11 +3861,11 @@ def run_cases():
                             "import std;\n"
                             "let certs = [\n"
                             '  {"server_name": "api.example.com", '
-                            f'"cert_file": "{sni_api_cert}", '
-                            f'"key_file": "{sni_api_key}"}},\n'
+                            f'"cert_path": "{sni_api_cert}", '
+                            f'"key_path": "{sni_api_key}"}},\n'
                             '  {"server_name": "*.wild.example.com", '
-                            f'"cert_file": "{sni_wild_cert}", '
-                            f'"key_file": "{sni_wild_key}"}}\n'
+                            f'"cert_path": "{sni_wild_cert}", '
+                            f'"key_path": "{sni_wild_key}"}}\n'
                             "];\n"
                             "let s = std.http.listen_tls("
                             f"\"127.0.0.1\", 0, \"{sni_default_cert}\", "

@@ -1,7 +1,5 @@
 #include "stdio_stream.h"
 
-#include "valuetype.h"
-
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -39,15 +37,6 @@ void ensure_stdout_newline() {
     std::fflush(stdout);
     g_stdout_line_dirty = false;
 }
-
-struct stdio_resource {
-    std::FILE *file = nullptr;
-    std::string name;
-    bool readable = false;
-    bool writable = false;
-    bool open = true;
-    bool eof = false;
-};
 
 static std::string describe_stdio(const void *data) {
     const stdio_resource *resource = static_cast<const stdio_resource *>(data);
@@ -126,10 +115,8 @@ static bool stdio_flush(void *data, std::string &error) {
 static bool stdio_close(void *data, bool &was_open, std::string &error) {
     stdio_resource *resource = static_cast<stdio_resource *>(data);
     was_open = resource && resource->open;
-    if (resource)
-        resource->open = false;
-    error.clear();
-    return true;
+    error = "standard stream cannot be closed";
+    return false;
 }
 
 static bool stdio_eof(void *data, bool &eof, std::string &error) {
@@ -164,7 +151,9 @@ static bool stdio_tell(void *data, long long &position, std::string &error) {
     return false;
 }
 
-static const stream_ops kStdioOps = {
+/* Async slots are installed by the builtins layer (src/builtins/io.cpp),
+ * which owns the event loop and task integration. */
+stream_ops kStdioOps = {
     stdio_read, stdio_write, stdio_flush, stdio_close, stdio_eof,
     stdio_seekable, stdio_seek, stdio_tell, nullptr, nullptr,
 };

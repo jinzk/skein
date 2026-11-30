@@ -20,6 +20,7 @@
 #include "package.h"
 #include "parser_lock.h"
 #include "path.h"
+#include "path_option.h"
 #include "platform.h"
 #include "process_spawn.h"
 #include "repl.h"
@@ -218,13 +219,6 @@ bool option_bool(value_t *options, const char *key, bool fallback) {
     if (!value || value->type != T_bool)
         return fallback;
     return ((bool_value_t *)value)->value;
-}
-
-std::string option_string(value_t *options, const char *key) {
-    value_t *value = dict_get(options, key);
-    if (!value || value->type != T_string)
-        return std::string();
-    return ((string_value_t *)value)->value;
 }
 
 void dict_set(value_t *dict, const std::string &key, value_t *value) {
@@ -1673,9 +1667,13 @@ value_t *do_request_once(const std::string &method,
         }
         if (tls_options) {
             tls_verify = option_bool(tls_options, "verify", true);
-            tls_ca_file = option_string(tls_options, "ca_file");
-            tls_cert_file = option_string(tls_options, "cert_file");
-            tls_key_file = option_string(tls_options, "key_file");
+            if (!skein_path::option_file(tls_options, "ca_path", "std.http",
+                                         tls_ca_file) ||
+                !skein_path::option_file(tls_options, "cert_path", "std.http",
+                                         tls_cert_file) ||
+                !skein_path::option_file(tls_options, "key_path", "std.http",
+                                         tls_key_file))
+                return NULL;
         }
     }
 
@@ -2110,9 +2108,13 @@ value_t *do_request_async_once(const std::string &method,
         }
         if (tls_options) {
             tls_verify = option_bool(tls_options, "verify", true);
-            tls_ca_file = option_string(tls_options, "ca_file");
-            tls_cert_file = option_string(tls_options, "cert_file");
-            tls_key_file = option_string(tls_options, "key_file");
+            if (!skein_path::option_file(tls_options, "ca_path", "std.http",
+                                         tls_ca_file) ||
+                !skein_path::option_file(tls_options, "cert_path", "std.http",
+                                         tls_cert_file) ||
+                !skein_path::option_file(tls_options, "key_path", "std.http",
+                                         tls_key_file))
+                return NULL;
         }
     }
 
@@ -2272,13 +2274,13 @@ value_t *do_request_async_once(const std::string &method,
                 value_t *tls_options = (value_t *)newdictval();
                 dict_set(tls_options, "verify", newboolval(tls_verify));
                 if (!tls_ca_file.empty())
-                    dict_set(tls_options, "ca_file",
+                    dict_set(tls_options, "ca_path",
                              newstrval(tls_ca_file.c_str()));
                 if (!tls_cert_file.empty())
-                    dict_set(tls_options, "cert_file",
+                    dict_set(tls_options, "cert_path",
                              newstrval(tls_cert_file.c_str()));
                 if (!tls_key_file.empty())
-                    dict_set(tls_options, "key_file",
+                    dict_set(tls_options, "key_path",
                              newstrval(tls_key_file.c_str()));
                 std::vector<value_t *> tls_args;
                 tls_args.push_back(dupval(client));
@@ -2338,13 +2340,13 @@ value_t *do_request_async_once(const std::string &method,
                     value_t *tls_options = (value_t *)newdictval();
                     dict_set(tls_options, "verify", newboolval(tls_verify));
                     if (!tls_ca_file.empty())
-                        dict_set(tls_options, "ca_file",
+                        dict_set(tls_options, "ca_path",
                                  newstrval(tls_ca_file.c_str()));
                     if (!tls_cert_file.empty())
-                        dict_set(tls_options, "cert_file",
+                        dict_set(tls_options, "cert_path",
                                  newstrval(tls_cert_file.c_str()));
                     if (!tls_key_file.empty())
-                        dict_set(tls_options, "key_file",
+                        dict_set(tls_options, "key_path",
                                  newstrval(tls_key_file.c_str()));
                     std::vector<value_t *> tls_args;
                     tls_args.push_back(dupval(client));
@@ -2729,14 +2731,19 @@ bool parse_tls_certs(value_t *dict, const char *who,
         }
         tls_sni_cert entry;
         entry.server_name = dict_string_field(item, "server_name");
-        entry.cert_file = dict_string_field(item, "cert_file");
-        entry.key_file = dict_string_field(item, "key_file");
+        entry.cert_file =
+            skein_path::resolve(dict_string_field(item, "cert_path"));
+        entry.key_file =
+            skein_path::resolve(dict_string_field(item, "key_path"));
         if (entry.server_name.empty() || entry.cert_file.empty() ||
             entry.key_file.empty()) {
-            yyerror("%s certs entries require server_name, cert_file and "
-                    "key_file", who);
+            yyerror("%s certs entries require server_name, cert_path and "
+                    "key_path", who);
             return false;
         }
+        if (!skein_path::require_existing_file(entry.cert_file, who) ||
+            !skein_path::require_existing_file(entry.key_file, who))
+            return false;
         if (entry.server_name.find('*') != std::string::npos &&
             entry.server_name.rfind("*.", 0) != 0) {
             yyerror("%s certs wildcard server_name must start with \"*.\"",
@@ -2762,9 +2769,9 @@ std::string tls_certs_source(const std::vector<tls_sni_cert> &certs) {
             out += ", ";
         out += "{\"server_name\": \"" +
                escape_skein_string(certs[i].server_name) +
-               "\", \"cert_file\": \"" +
+               "\", \"cert_path\": \"" +
                escape_skein_string(certs[i].cert_file) +
-               "\", \"key_file\": \"" +
+               "\", \"key_path\": \"" +
                escape_skein_string(certs[i].key_file) + "\"}";
     }
     out += "]";
@@ -2773,7 +2780,7 @@ std::string tls_certs_source(const std::vector<tls_sni_cert> &certs) {
 #endif
 
 value_t *build_server_tls_options(value_t *server) {
-    value_t *client_ca = dict_get(server, "client_ca_file");
+    value_t *client_ca = dict_get(server, "client_ca_path");
     value_t *client_auth = dict_get(server, "client_auth");
     value_t *alpn = dict_get(server, "alpn");
     value_t *certs = dict_get(server, "certs");
@@ -2781,7 +2788,7 @@ value_t *build_server_tls_options(value_t *server) {
         return NULL;
     value_t *options = (value_t *)newdictval();
     if (client_ca)
-        dict_set(options, "client_ca_file", dupval(client_ca));
+        dict_set(options, "client_ca_path", dupval(client_ca));
     if (client_auth)
         dict_set(options, "client_auth", dupval(client_auth));
     if (alpn)
@@ -2796,8 +2803,8 @@ value_t *tls_certs_value(const std::vector<tls_sni_cert> &certs) {
     for (const tls_sni_cert &cert : certs) {
         value_t *item = (value_t *)newdictval();
         dict_set(item, "server_name", newstrval(cert.server_name.c_str()));
-        dict_set(item, "cert_file", newstrval(cert.cert_file.c_str()));
-        dict_set(item, "key_file", newstrval(cert.key_file.c_str()));
+        dict_set(item, "cert_path", newstrval(cert.cert_file.c_str()));
+        dict_set(item, "key_path", newstrval(cert.key_file.c_str()));
         ((list_value_t *)list)->payload->items.push_back(item);
     }
     return list;
@@ -2832,6 +2839,13 @@ value_t *http_listen_tls(const std::vector<value_t *> &args) {
 #else
     long long timeout_ms = 0;
     value_t *tls_options = NULL;
+    std::string cert_path;
+    std::string key_path;
+    if (!skein_path::value_file(((string_value_t *)args[2])->value,
+                                "std.http.listen_tls", cert_path) ||
+        !skein_path::value_file(((string_value_t *)args[3])->value,
+                                "std.http.listen_tls", key_path))
+        return NULL;
     if (args.size() >= 5) {
         if (args[4]->type == T_int) {
             if (((int_value_t *)args[4])->value < 0) {
@@ -2861,13 +2875,12 @@ value_t *http_listen_tls(const std::vector<value_t *> &args) {
         }
     }
     if (tls_options) {
-        value_t *client_ca = dict_get(tls_options, "client_ca_file");
+        std::string ignored;
+        if (!skein_path::option_file(tls_options, "client_ca_path",
+                                     "std.http.listen_tls", ignored))
+            return NULL;
         value_t *client_auth = dict_get(tls_options, "client_auth");
         value_t *alpn = dict_get(tls_options, "alpn");
-        if (client_ca && client_ca->type != T_string) {
-            yyerror("std.http.listen_tls client_ca_file must be a string");
-            return NULL;
-        }
         if (client_auth && client_auth->type != T_string) {
             yyerror("std.http.listen_tls client_auth must be a string");
             return NULL;
@@ -2889,15 +2902,15 @@ value_t *http_listen_tls(const std::vector<value_t *> &args) {
     free_args(listen_args);
     if (!server)
         return NULL;
-    dict_set(server, "cert", dupval(args[2]));
-    dict_set(server, "key", dupval(args[3]));
+    dict_set(server, "cert_path", newstrval(cert_path.c_str()));
+    dict_set(server, "key_path", newstrval(key_path.c_str()));
     if (tls_options) {
-        value_t *client_ca = dict_get(tls_options, "client_ca_file");
+        value_t *client_ca = dict_get(tls_options, "client_ca_path");
         value_t *client_auth = dict_get(tls_options, "client_auth");
         value_t *alpn = dict_get(tls_options, "alpn");
         value_t *certs = dict_get(tls_options, "certs");
         if (client_ca)
-            dict_set(server, "client_ca_file", dupval(client_ca));
+            dict_set(server, "client_ca_path", dupval(client_ca));
         if (client_auth)
             dict_set(server, "client_auth", dupval(client_auth));
         if (alpn)
@@ -2945,8 +2958,8 @@ value_t *http_accept(const std::vector<value_t *> &args) {
         return NULL;
 
     value_t *stream = client;
-    value_t *cert = dict_get(args[0], "cert");
-    value_t *key = dict_get(args[0], "key");
+    value_t *cert = dict_get(args[0], "cert_path");
+    value_t *key = dict_get(args[0], "key_path");
     if (cert || key) {
         if (!cert || !key || cert->type != T_string ||
             key->type != T_string) {
@@ -3004,8 +3017,8 @@ value_t *http_accept_async(const std::vector<value_t *> &args) {
     }
     std::string cert_file;
     std::string key_file;
-    value_t *cert_value = dict_get(args[0], "cert");
-    value_t *key_value = dict_get(args[0], "key");
+    value_t *cert_value = dict_get(args[0], "cert_path");
+    value_t *key_value = dict_get(args[0], "key_path");
     if (cert_value || key_value) {
         if (!cert_value || !key_value ||
             cert_value->type != T_string || key_value->type != T_string) {
@@ -3821,7 +3834,7 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
                         dict_set(options, "alpn", protocols);
                     }
                     if (!client_ca_file.empty())
-                        dict_set(options, "client_ca_file",
+                        dict_set(options, "client_ca_path",
                                  newstrval(client_ca_file.c_str()));
                     if (!client_auth.empty())
                         dict_set(options, "client_auth",
@@ -4001,26 +4014,11 @@ value_t *http_serve(const std::vector<value_t *> &args,
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    value_t *cert_value = dict_get(args[0], "cert");
-    value_t *key_value = dict_get(args[0], "key");
-    if (cert_value || key_value) {
-        if (!cert_value || !key_value ||
-            cert_value->type != T_string || key_value->type != T_string) {
-            yyerror("std.http.serve: invalid TLS server certificate");
-            return NULL;
-        }
-        cert_file = ((string_value_t *)cert_value)->value;
-        key_file = ((string_value_t *)key_value)->value;
-    }
-    value_t *client_ca_value = dict_get(args[0], "client_ca_file");
+    if (!skein_path::option_server_tls_paths(args[0], "std.http.serve",
+                                             cert_file, key_file,
+                                             client_ca_file))
+        return NULL;
     value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (client_ca_value) {
-        if (client_ca_value->type != T_string) {
-            yyerror("std.http.serve: invalid client_ca_file");
-            return NULL;
-        }
-        client_ca_file = ((string_value_t *)client_ca_value)->value;
-    }
     if (client_auth_value) {
         if (client_auth_value->type != T_string) {
             yyerror("std.http.serve: invalid client_auth");
@@ -4295,11 +4293,11 @@ std::string make_reuse_port_bootstrap(
     source += "  \"listen\": {\"host\": \"" + escape_skein_string(host) +
               "\", \"port\": " + std::to_string(port) + "},\n";
     if (!cert_file.empty()) {
-        source += "  \"tls\": {\"cert\": \"" +
-                  escape_skein_string(cert_file) + "\", \"key\": \"" +
+        source += "  \"tls\": {\"cert_path\": \"" +
+                  escape_skein_string(cert_file) + "\", \"key_path\": \"" +
                   escape_skein_string(key_file) + "\"";
         if (!client_ca_file.empty())
-            source += ", \"client_ca_file\": \"" +
+            source += ", \"client_ca_path\": \"" +
                       escape_skein_string(client_ca_file) + "\"";
         if (!client_auth.empty())
             source += ", \"client_auth\": \"" +
@@ -5099,8 +5097,8 @@ value_t *http_serve_processes(const std::vector<value_t *> &args) {
 
     bool process_tls = false;
     {
-        value_t *cert = dict_get(args[0], "cert");
-        value_t *key = dict_get(args[0], "key");
+        value_t *cert = dict_get(args[0], "cert_path");
+        value_t *key = dict_get(args[0], "key_path");
         process_tls = cert && key;
     }
     bool reuse_mode = strategy == "reuse_port";
@@ -5317,17 +5315,13 @@ value_t *http_serve_processes(const std::vector<value_t *> &args) {
         std::string key_file;
         std::string client_ca_file;
         std::string client_auth;
-        value_t *cert = dict_get(args[0], "cert");
-        value_t *key = dict_get(args[0], "key");
-        if (cert && key && cert->type == T_string &&
-            key->type == T_string) {
-            cert_file = ((string_value_t *)cert)->value;
-            key_file = ((string_value_t *)key)->value;
+        if (!skein_path::option_server_tls_paths(
+                args[0], "std.http.serve_processes", cert_file, key_file,
+                client_ca_file)) {
+            call_net(B_net_close, {dupval(listener)});
+            return NULL;
         }
-        value_t *client_ca = dict_get(args[0], "client_ca_file");
         value_t *client_auth_value = dict_get(args[0], "client_auth");
-        if (client_ca && client_ca->type == T_string)
-            client_ca_file = ((string_value_t *)client_ca)->value;
         if (client_auth_value && client_auth_value->type == T_string)
             client_auth = ((string_value_t *)client_auth_value)->value;
         std::vector<tls_sni_cert> sni_certs;
@@ -5493,28 +5487,13 @@ value_t *http_serve_processes(const std::vector<value_t *> &args) {
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    value_t *cert = dict_get(args[0], "cert");
-    value_t *key = dict_get(args[0], "key");
-    if (cert && key) {
-        if (cert->type != T_string || key->type != T_string) {
-            freeval(pool);
-            yyerror("std.http.serve_processes: invalid TLS server "
-                    "certificate");
-            return NULL;
-        }
-        cert_file = ((string_value_t *)cert)->value;
-        key_file = ((string_value_t *)key)->value;
+    if (!skein_path::option_server_tls_paths(
+            args[0], "std.http.serve_processes", cert_file, key_file,
+            client_ca_file)) {
+        freeval(pool);
+        return NULL;
     }
-    value_t *client_ca = dict_get(args[0], "client_ca_file");
     value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (client_ca) {
-        if (client_ca->type != T_string) {
-            freeval(pool);
-            yyerror("std.http.serve_processes: invalid client_ca_file");
-            return NULL;
-        }
-        client_ca_file = ((string_value_t *)client_ca)->value;
-    }
     if (client_auth_value) {
         if (client_auth_value->type != T_string) {
             freeval(pool);
@@ -6872,26 +6851,12 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    value_t *cert_value = dict_get(args[0], "cert");
-    value_t *key_value = dict_get(args[0], "key");
-    if (cert_value || key_value) {
-        if (!cert_value || !key_value ||
-            cert_value->type != T_string || key_value->type != T_string) {
-            yyerror("std.http.serve_threads: invalid TLS certificate");
-            return NULL;
-        }
-        cert_file = ((string_value_t *)cert_value)->value;
-        key_file = ((string_value_t *)key_value)->value;
-    }
-    value_t *client_ca_value = dict_get(args[0], "client_ca_file");
+    if (!skein_path::option_server_tls_paths(args[0],
+                                             "std.http.serve_threads",
+                                             cert_file, key_file,
+                                             client_ca_file))
+        return NULL;
     value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (client_ca_value) {
-        if (client_ca_value->type != T_string) {
-            yyerror("std.http.serve_threads: invalid client_ca_file");
-            return NULL;
-        }
-        client_ca_file = ((string_value_t *)client_ca_value)->value;
-    }
     if (client_auth_value) {
         if (client_auth_value->type != T_string) {
             yyerror("std.http.serve_threads: invalid client_auth");
@@ -7052,15 +7017,14 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     value_t *shared_path_value =
         options ? dict_get(options, "shared_state_path") : nullptr;
     if (shared_path_value) {
-        if (shared_path_value->type != T_string) {
-            yyerror("std.http.serve_threads shared_state_path must be a "
-                    "string");
+        std::string shared_path;
+        if (!skein_path::option_output_path(options, "shared_state_path",
+                                            "std.http.serve_threads",
+                                            shared_path))
             return NULL;
-        }
         std::string shared_error;
-        state->shared = map_shared_state_file(
-            ((string_value_t *)shared_path_value)->value, false,
-            shared_error);
+        state->shared = map_shared_state_file(shared_path, false,
+                                              shared_error);
         if (!state->shared) {
             yyerror("std.http.serve_threads: %s", shared_error.c_str());
             return NULL;
@@ -7966,20 +7930,38 @@ value_t *http_server(const std::vector<value_t *> &args) {
         }
         std::string cert;
         std::string key;
-        if (!(tls_cfg && dict_get(tls_cfg, "cert")) &&
-            !unified_read_string(cfg, "cert", cert))
+        if (!(tls_cfg && dict_get(tls_cfg, "cert_path")) &&
+            !unified_read_string(cfg, "cert_path", cert))
             return NULL;
-        if (!(tls_cfg && dict_get(tls_cfg, "key")) &&
-            !unified_read_string(cfg, "key", key))
+        if (!(tls_cfg && dict_get(tls_cfg, "key_path")) &&
+            !unified_read_string(cfg, "key_path", key))
             return NULL;
-        if (!unified_read_string(tls_cfg, "cert", cert) ||
-            !unified_read_string(tls_cfg, "key", key))
+        if (!unified_read_string(tls_cfg, "cert_path", cert) ||
+            !unified_read_string(tls_cfg, "key_path", key))
+            return NULL;
+        if ((!cert.empty() &&
+             !skein_path::value_file(cert, "std.http.server", cert)) ||
+            (!key.empty() &&
+             !skein_path::value_file(key, "std.http.server", key)))
+            return NULL;
+        if (cert.empty() != key.empty()) {
+            skein_fs::raise_error(
+                "fs.invalid_path",
+                "std.http.server: cert_path and key_path must be provided "
+                "together");
+            return NULL;
+        }
+        std::string client_ca;
+        if (!skein_path::option_file(tls_cfg, "client_ca_path",
+                                     "std.http.server", client_ca))
             return NULL;
         value_t *tls_options = nullptr;
         if (tls_cfg) {
             tls_options = (value_t *)newdictval();
-            for (const char *name : {"client_ca_file", "client_auth", "alpn",
-                                     "certs"}) {
+            if (!client_ca.empty())
+                dict_set(tls_options, "client_ca_path",
+                         newstrval(client_ca.c_str()));
+            for (const char *name : {"client_auth", "alpn", "certs"}) {
                 value_t *value = dict_get(tls_cfg, name);
                 if (value)
                     dict_set(tls_options, name, dupval(value));
@@ -7999,8 +7981,8 @@ value_t *http_server(const std::vector<value_t *> &args) {
                         freeval(tls_options);
                     return NULL;
                 }
-                dict_set(listener, "cert", newstrval(cert.c_str()));
-                dict_set(listener, "key", newstrval(key.c_str()));
+                dict_set(listener, "cert_path", newstrval(cert.c_str()));
+                dict_set(listener, "key_path", newstrval(key.c_str()));
                 if (tls_options) {
                     for (const auto &item :
                          ((dict_value_t *)tls_options)->payload->items) {
@@ -8128,7 +8110,7 @@ value_t *http_server(const std::vector<value_t *> &args) {
         probe.model = model;
         probe.strategy = strategy;
         probe.protocol = protocol;
-        probe.tls = dict_get(listener, "cert") != nullptr;
+        probe.tls = dict_get(listener, "cert_path") != nullptr;
         probe.stream_request_body = stream_request_body;
         http_capabilities caps = make_unified_capabilities(probe);
         std::string missing;
@@ -8211,7 +8193,7 @@ value_t *http_server(const std::vector<value_t *> &args) {
     st->model = model;
     st->strategy = strategy;
     st->protocol = protocol;
-    st->tls = dict_get(listener, "cert") != nullptr;
+    st->tls = dict_get(listener, "cert_path") != nullptr;
     st->stream_request_body = stream_request_body;
     st->unsupported_501 = unsupported_501;
     st->unsupported_message = unsupported_message;

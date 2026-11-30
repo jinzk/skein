@@ -1,13 +1,19 @@
 #include "builtins_io.h"
 
 #include "ast.h"
+#include "async_support.h"
 #include "dict.h"
 #include "encoding.h"
 #include "eval.h"
+#include "event_loop.h"
 #include "fiber.h"
+#include "platform.h"
 #include "repl.h"
+#include "stdio_stream.h"
 #include "task.h"
 #include "valuetype.h"
+
+#include <uv.h>
 
 #include <algorithm>
 #include <cstring>
@@ -170,6 +176,10 @@ bool get_text(value_t *value, std::string &data, const char *who) {
 }
 
 const char *io_error_kind(const std::string &error) {
+    if (error.find("cannot be closed") != std::string::npos)
+        return "io.not_closable";
+    if (error.find("async unsupported") != std::string::npos)
+        return "io.async_unsupported";
     if (error.find("closed") != std::string::npos)
         return "io.closed";
     if (error.find("timed out") != std::string::npos ||
@@ -1174,7 +1184,8 @@ value_t *io_read_async(const std::vector<value_t *> &args) {
     if (!get_stream(args[0], stream, "std.io.read_task"))
         return NULL;
     if (!stream.ops->read_async) {
-        raise_io_error("io.error", "stream does not support async reads");
+        raise_io_error("io.async_unsupported",
+                       "stream does not support async reads");
         return NULL;
     }
     std::size_t max_bytes = 0;
@@ -1204,7 +1215,8 @@ value_t *io_write_async(const std::vector<value_t *> &args) {
     if (!get_stream(args[0], stream, "std.io.write_task"))
         return NULL;
     if (!stream.ops->write_async) {
-        raise_io_error("io.error", "stream does not support async writes");
+        raise_io_error("io.async_unsupported",
+                       "stream does not support async writes");
         return NULL;
     }
     std::string data;
@@ -1460,6 +1472,210 @@ value_t *io_close_async(const std::vector<value_t *> &args) {
         return NULL;
     return spawn_io_task([stream]() -> value_t * { return do_close(stream); });
 }
+
+/* Standard streams share the generic std.io task API.  The runtime layer
+ * exposes the stream ops but not the event loop, so the async slots are
+ * installed here, where task / uv integration lives. */
+struct stdio_async_op : skein_async::state {
+    uv_fs_t request = {};
+    std::shared_ptr<void> owner;
+    stdio_resource *resource = NULL;
+    std::string buffer;
+};
+
+/* uv_fs_* works for redirected standard streams (pipes / regular files).
+ * Interactive terminals need uv_tty_t, so fail explicitly instead of
+ * silently downgrading the task to a synchronous read. */
+bool stdio_async_supported(const stdio_resource *resource) {
+    if (!resource)
+        return false;
+    if (resource->name == "stdin")
+        return !platform_stdin_is_tty();
+    return !platform_stdout_is_tty();
+}
+
+void finish_stdio_async(stdio_async_op *op) {
+    if (op->resource)
+        op->resource->async_pending = false;
+    uv_fs_req_cleanup(&op->request);
+}
+
+void on_stdio_read_async(uv_fs_t *request) {
+    stdio_async_op *op = static_cast<stdio_async_op *>(request->data);
+    if (!op)
+        return;
+    if (op->finished) {
+        finish_stdio_async(op);
+        delete op;
+        return;
+    }
+    ssize_t result = request->result;
+    if (result > 0) {
+        op->buffer.resize((std::size_t)result);
+        if (op->resource)
+            op->resource->eof = false;
+        finish_stdio_async(op);
+        skein_async::async_complete(op, newbytesval(std::move(op->buffer)));
+        return;
+    }
+    if (result == 0) {
+        if (op->resource)
+            op->resource->eof = true;
+        finish_stdio_async(op);
+        skein_async::async_complete(op, newnull());
+        return;
+    }
+    std::string error = std::string("read_task: ") + uv_strerror((int)result);
+    finish_stdio_async(op);
+    skein_async::async_fail(op, error);
+}
+
+void on_stdio_write_async(uv_fs_t *request) {
+    stdio_async_op *op = static_cast<stdio_async_op *>(request->data);
+    if (!op)
+        return;
+    if (op->finished) {
+        finish_stdio_async(op);
+        delete op;
+        return;
+    }
+    ssize_t result = request->result;
+    if (result >= 0) {
+        if (op->resource)
+            op->resource->eof = false;
+        if (op->resource && op->resource->file == stdout)
+            note_stdout_bytes(op->buffer.data(), (std::size_t)result);
+        finish_stdio_async(op);
+        skein_async::async_complete(op, newintval((long long)result));
+        return;
+    }
+    std::string error = std::string("write_task: ") + uv_strerror((int)result);
+    finish_stdio_async(op);
+    skein_async::async_fail(op, error);
+}
+
+value_t *stdio_read_async(void *data, const std::shared_ptr<void> &owner,
+                          std::size_t max_bytes, long long timeout_ms,
+                          std::string &error) {
+    stdio_resource *resource = static_cast<stdio_resource *>(data);
+    if (!resource || !resource->open || !resource->readable) {
+        error = "stream is not readable";
+        return NULL;
+    }
+    if (!stdio_async_supported(resource)) {
+        error = "async unsupported on standard stream";
+        return NULL;
+    }
+    if (resource->async_pending) {
+        error = "stream has a pending async operation";
+        return NULL;
+    }
+    if (max_bytes == 0 ||
+        max_bytes > (std::size_t)std::numeric_limits<unsigned int>::max()) {
+        error = "read_task size is too large";
+        return NULL;
+    }
+
+    stdio_async_op *op = new stdio_async_op;
+    task_ptr task;
+    if (!skein_async::prepare_async(
+            op, task, timeout_ms,
+            skein_async::async_timeout_error("read_task", timeout_ms))) {
+        delete op;
+        error = "read_task: cannot initialize event loop";
+        return NULL;
+    }
+    op->owner = owner;
+    op->resource = resource;
+    op->buffer.resize(max_bytes);
+    op->callback_after_cancel = true;
+    op->cancel_operation = [op] {
+        int rc = uv_cancel((uv_req_t *)&op->request);
+        if (rc == 0 && op->resource)
+            op->resource->async_pending = false;
+    };
+    op->request.data = op;
+    resource->async_pending = true;
+
+    uv_buf_t buffer =
+        uv_buf_init(op->buffer.data(), (unsigned int)op->buffer.size());
+    int rc = uv_fs_read(event_loop_handle(), &op->request,
+                        fileno(resource->file), &buffer, 1, -1,
+                        on_stdio_read_async);
+    if (rc < 0) {
+        resource->async_pending = false;
+        skein_async::async_fail(op,
+                                std::string("read_task: ") + uv_strerror(rc));
+    }
+    return new_task_value(std::move(task));
+}
+
+value_t *stdio_write_async(void *data, const std::shared_ptr<void> &owner,
+                           const std::string &bytes, long long timeout_ms,
+                           std::string &error) {
+    stdio_resource *resource = static_cast<stdio_resource *>(data);
+    if (!resource || !resource->open || !resource->writable) {
+        error = "stream is not writable";
+        return NULL;
+    }
+    if (!stdio_async_supported(resource)) {
+        error = "async unsupported on standard stream";
+        return NULL;
+    }
+    if (resource->async_pending) {
+        error = "stream has a pending async operation";
+        return NULL;
+    }
+    if (bytes.empty()) {
+        task_ptr task = task_create();
+        task_complete(task, newintval(0));
+        return new_task_value(std::move(task));
+    }
+    if (bytes.size() >
+        (std::size_t)std::numeric_limits<unsigned int>::max()) {
+        error = "write_task data is too large";
+        return NULL;
+    }
+
+    stdio_async_op *op = new stdio_async_op;
+    task_ptr task;
+    if (!skein_async::prepare_async(
+            op, task, timeout_ms,
+            skein_async::async_timeout_error("write_task", timeout_ms))) {
+        delete op;
+        error = "write_task: cannot initialize event loop";
+        return NULL;
+    }
+    op->owner = owner;
+    op->resource = resource;
+    op->buffer = bytes;
+    op->callback_after_cancel = true;
+    op->cancel_operation = [op] {
+        int rc = uv_cancel((uv_req_t *)&op->request);
+        if (rc == 0 && op->resource)
+            op->resource->async_pending = false;
+    };
+    op->request.data = op;
+    resource->async_pending = true;
+
+    uv_buf_t buffer =
+        uv_buf_init(op->buffer.data(), (unsigned int)op->buffer.size());
+    int rc = uv_fs_write(event_loop_handle(), &op->request,
+                         fileno(resource->file), &buffer, 1, -1,
+                         on_stdio_write_async);
+    if (rc < 0) {
+        resource->async_pending = false;
+        skein_async::async_fail(op,
+                                std::string("write_task: ") + uv_strerror(rc));
+    }
+    return new_task_value(std::move(task));
+}
+
+[[maybe_unused]] static const bool g_stdio_async_installed = [] {
+    kStdioOps.read_async = stdio_read_async;
+    kStdioOps.write_async = stdio_write_async;
+    return true;
+}();
 
 } // namespace
 

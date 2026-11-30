@@ -54,7 +54,7 @@ srv.serve();
 | `strategy` | `auto` 按平台解析；`dispatch` 主循环解析后派发；`reuse_port` worker 独立 accept |
 | `protocol` | `auto` 按连接协商 h2/h1；`http1` 强制 1.1；`http2` 强制 2（要求 `reuse_port`） |
 | `listen` | 监听地址；也可以直接传 `socket` 复用已有 listener |
-| `tls` | `cert` / `key` 以及可选 `client_ca_file`、`client_auth`、`alpn`、`certs` |
+| `tls` | `cert_path` / `key_path` 以及可选 `client_ca_path`、`client_auth`、`alpn`、`certs` |
 | `entry` | pool 模型的 `script` 和 `func`；`fiber` 模型改用 `handler` 函数 |
 | `workers` | pool 模型的 worker 数 |
 | `limits` | `max_requests` / `max_connections` / `max_body_bytes` / `handler_timeout_ms` 等 |

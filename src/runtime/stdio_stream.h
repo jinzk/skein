@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <mutex>
+#include <string>
 
 #include "valuetype.h"
 
@@ -22,6 +23,19 @@ std::mutex &stdio_output_mutex();
 void note_stdout_bytes(const char *data, std::size_t size);
 void note_stdout_bytes_locked(const char *data, std::size_t size);
 void ensure_stdout_newline();
+
+struct stdio_resource {
+    std::FILE *file = nullptr;
+    std::string name;
+    bool readable = false;
+    bool writable = false;
+    bool open = true;
+    bool eof = false;
+    bool async_pending = false;
+};
+
+/* The async slots are nullptr until the builtins layer installs them. */
+extern stream_ops kStdioOps;
 
 struct value_t *new_stdio_stream_value(std::FILE *file, const char *name,
                                        bool readable, bool writable);

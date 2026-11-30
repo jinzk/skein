@@ -421,6 +421,7 @@ let folded = std.unicode.casefold("Straße");
 | [docs/process-api-refactor.md](docs/process-api-refactor.md) | 进程 / 线程 / 子进程 API 的类型与边界重构计划 |
 | [docs/container-iter-api-plan.md](docs/container-iter-api-plan.md) | 容器与 `std.iter` API 调整计划 |
 | [docs/migration.md](docs/migration.md) | 破坏性变更迁移指南，包括 `std.net` 新名称与类型 |
+| [docs/file-api-refactor.md](docs/file-api-refactor.md) | `std` 文件操作 API 的系统性归一化方案 |
 | [docs/package-manager.md](docs/package-manager.md) | module、缓存、锁、信任模型和包管理计划 |
 | [docs/lsp.md](docs/lsp.md) | LSP 协议、配置和编辑器接入 |
 | [docs/key-semantics.md](docs/key-semantics.md) | dict / set key 的类型、哈希和相等规则 |

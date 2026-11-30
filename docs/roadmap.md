@@ -48,7 +48,7 @@
 | 操作符重载（O0–O4） | O0–O4 已完成 | 自引用 proto 约束、`std.ops` 协议、算术/相等/比较运算符重写，以及标准库算法接入 `Comparable` 均已落地，见 2.9 |
 | 标准库 API 清理（P0–P4 与旧入口移除） | 已完成 | `kv.StoreApi`、`std.ops` 组合协议、`kv` 的 dict 选项（原 `kv.OpenOptions` 已移除）、`graph` 的 `result` envelope 与 `fsm.MachineApi` 门面已落地；`std.string.split_ws`、`fsm` 包级旧入口、`len` / `iter!` 与多余 prelude 裸名已移除，统一使用 `std.*` 规范路径与 `length()` / `iter()` 方法 |
 | `std.cache`（M7）/ `std.kv` | 已完成 | 维护；Valkey 独立 CI 服务可按需补 |
-| FFI 平台 CI / fuzz | 按需 | Windows x64（MinGW/MSVC）进入正式发布；32 位 / ARM 与 fuzz 按需，见 `architecture.md` |
+| FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 / arm32 明确不支持；Windows x64（MinGW/MSVC）CI 为发布门槛；FFI fuzz（manifest/bindgen 等输入的模糊测试）按需，见 `architecture.md` |
 
 最近完成：
 
@@ -1079,8 +1079,10 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
   GC 启动。
 - AOT / 字节码磁盘缓存（2026-11-25，已确认）：都不做；不冻结字节码 ABI，
   不预编译 stdlib，冷启动优化以现有解析 fast path 为止。
-- Windows 正式发布（2026-11-25，已确认）：Windows x64 进入发布矩阵，
-  MinGW / MSVC 构建与 CI 视为发布门槛；32 位、ARM 和 fuzz 仍按需。
+- 平台范围（2026-11-30，已确认）：仅支持 64 位 CPU（当前目标 x86-64 /
+  ARM64），x86-32 与 arm32 明确不支持；Windows x64 进入发布矩阵，
+  MinGW / MSVC 构建与 CI 视为发布门槛；FFI fuzz（manifest/bindgen 等
+  输入的模糊测试）仍按需。
 - vendor / workspace（2026-11-25，已确认）：暂不做；保持单模块项目 +
   全局缓存，不为本地目录集合引入新的依赖模型。
 - 私有模块认证（2026-11-25，已确认）：暂不做；保持本地路径 / 全局缓存 /

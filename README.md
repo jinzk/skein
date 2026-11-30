@@ -35,6 +35,8 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
+平台支持：仅 64 位 CPU（当前目标 x86-64 / ARM64）；x86-32 与 arm32 明确不支持。
+
 Linux / Windows 的 x86-64 默认会编译 JIT，运行时默认启用：
 
 ```bash
@@ -42,7 +44,7 @@ Linux / Windows 的 x86-64 默认会编译 JIT，运行时默认启用：
 # 对比纯 VM：SKEIN_JIT=0 ./build/skein benchmarks/fib_bench.skein
 ```
 
-其他架构默认不编译 JIT；64-bit x86 可用 `-DSKEIN_ENABLE_JIT=ON` 显式开启。
+其他受支持的 64 位平台默认不编译 JIT；x86-64 可用 `-DSKEIN_ENABLE_JIT=ON` 显式开启。
 
 Windows / MinGW：
 

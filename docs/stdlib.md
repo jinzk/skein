@@ -2287,6 +2287,7 @@ manifest 函数可以声明调用约定：
 
 - 支持 `"c"`/`"cdecl"`、`"stdcall"`、`"fastcall"`，平台/架构不支持时
   manifest 加载或调用会报错；
+- FFI 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；
 - x86_64/ARM64 上 stdcall/fastcall 与默认约定一致，会按默认 ABI 调用；
 - 回调目前固定使用默认 ABI，带调用约定的回调类型会被 bindgen 拒绝。
 

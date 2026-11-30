@@ -15,6 +15,8 @@
 
 不支持 C++ ABI：类、模板、异常、RTTI、引用、重载、`std::` 类型。
 
+平台仅支持 64 位 CPU（x86-64 / ARM64）；x86-32 与 arm32 明确不支持。
+
 ## 2. 类型与调用
 
 支持：
@@ -225,13 +227,13 @@ task 完成队列被 drain，因此 worker "先投递再返回" 能保证回调�
 
 ## 9. 已知限制
 
-- 没有 Windows / 32 位 / ARM 的 CI 验证；
+- 不做 x86-32 / arm32 兼容支持；Windows x64（MinGW / MSVC）CI 为发布门槛；
 - 回调固定使用默认 ABI；
 - `returns_owned` 不支持带额外参数的 free；
 - `consumes` 后 alias/view 的安全性由调用者保证；
 - `ffi.call_task` 不可取消、无超时；
 - `ffi.errno` 在顶层语句之间可能被解释器内部 I/O 重置；
-- 没有 manifest/bindgen fuzz；
+- 没有 manifest/bindgen fuzz（对 manifest/头文件等 FFI 输入的模糊测试）；
 - 没有自动 sidecar manifest 查找。
 
 ## 9. 验证

@@ -535,7 +535,17 @@ enum bifs {
     B_fs_copy_task,
     B_fs_glob_task,
     B_fs_which_task,
-    B_fs_mkdtemp_task
+    B_fs_mkdtemp_task,
+    /* Appended unified HTTP client builtins.  Keep these at the end: builtin
+     * IDs are serialized as raw functype values in worker/thread transfers. */
+    B_http_client_request,
+    B_http_client_get,
+    B_http_client_post,
+    B_http_client_request_async,
+    B_http_client_get_async,
+    B_http_client_post_async,
+    B_http_request_many,
+    B_http_request_many_async
 };
 
 #endif

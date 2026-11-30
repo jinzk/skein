@@ -1642,22 +1642,13 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
         return poly_builtin({text(), dict_any}, poly_task(dict_any), 1);
     if (path == "std.http.post_task")
         return poly_builtin({text(), any_type(), dict_any},
-                            poly_task(dict_any), 1);
+                            poly_task(dict_any), 2);
+    if (path == "std.http.request_many_task")
+        return poly_builtin({poly_list(any_type()), dict_any},
+                            poly_task(poly_list(dict_any)), 1);
     if (path == "std.http.accept_task")
         return poly_builtin({dict_any, integer_type},
                             poly_task(dict_any), 1);
-
-    if (path == "std.http2.request_task")
-        return poly_builtin({text(), text(), dict_any},
-                            poly_task(dict_any), 1);
-    if (path == "std.http2.get_task")
-        return poly_builtin({text(), dict_any}, poly_task(dict_any), 1);
-    if (path == "std.http2.post_task")
-        return poly_builtin({text(), any_type(), dict_any},
-                            poly_task(dict_any), 2);
-    if (path == "std.http2.request_many_task")
-        return poly_builtin({poly_list(any_type()), dict_any},
-                            poly_task(poly_list(dict_any)), 1);
 
     if (path == "std.websocket.connect_task")
         return poly_builtin({text(), dict_any},

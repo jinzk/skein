@@ -47,6 +47,11 @@ struct value_t *http_json_error_response(long long status,
 struct value_t *call_http_builtin(
     int functype, const std::vector<struct value_t *> &args);
 
+/* Unified public client entry: selects HTTP/1.1 or HTTP/2 from
+ * `options.protocol` and delegates to the matching backend. */
+struct value_t *call_http_client_builtin(
+    int functype, const std::vector<struct value_t *> &args);
+
 void http_shutdown();
 
 #endif

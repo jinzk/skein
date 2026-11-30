@@ -1,6 +1,7 @@
 # HTTP 客户端统一入口方案
 
-状态：**计划，未实施**。
+状态：**已实施**。统一入口、协议探测、选项归一化、HTTP/1.1 `request_many`
+与旧名删除均已完成；保留本文档作为设计记录。
 
 本方案只处理客户端公开 API 的分层，不考虑向后兼容。目标是把 HTTP/1.1 与
 HTTP/2 客户端合并为一套入口，传输差异在调用层内部消化。服务端已经完成同等
@@ -40,7 +41,8 @@ HTTP/2 客户端合并为一套入口，传输差异在调用层内部消化。�
 - 调用方只在 `options.protocol` 中表达协议偏好，其余选项协议无关；
 - 内部按协议分流到现有两个后端，不合并 nghttp2 与 HTTP/1.1 解析器；
 - 连接池对调用方透明，但内部按实际协议隔离；
-- `auto` 模式在 HTTPS 上按 ALPN 协商、明文按 h2c preface 探测，失败回退 HTTP/1.1。
+- `auto` 模式在 HTTPS 上按 ALPN 协商；明文先按 HTTP/1.1 请求，失败后用
+  h2c preface 探测，确认 h2 后重试并缓存结果。
 
 ## 目标 API
 
@@ -59,7 +61,7 @@ std.http.request_many_task(requests[, options])   → task
 
 | `protocol` | 行为 |
 | --- | --- |
-| `auto`（默认） | HTTPS 用 ALPN 协商 `h2` / `http/1.1`；HTTP 明文探测 h2c preface，失败回退 HTTP/1.1 |
+| `auto`（默认） | HTTPS 用 ALPN 协商 `h2` / `http/1.1`；HTTP 先尝试 HTTP/1.1，失败后探测 h2c 并以 HTTP/2 重试 |
 | `http1` | 强制 HTTP/1.1 |
 | `http2` | 强制 HTTP/2；HTTPS 未协商出 `h2` 报错，HTTP 使用 h2c prior knowledge |
 
@@ -73,7 +75,8 @@ std.http.request_many_task(requests[, options])   → task
   （`docs/stdlib.md:1182`）；
 - HTTP/2 池 key：scheme + host + port + TLS 参数 + `settings`
   （`docs/stdlib.md:1455`）；
-- `auto` 模式下，首次连接通过 ALPN 或 h2c preface 探测确定协议，
+- `auto` 模式下，HTTPS 首次通过 ALPN 探测确定协议；HTTP 首次先按 HTTP/1.1
+  发送，失败后用 h2c preface 探测并按需重试，结果按 origin 缓存；
   之后按解析出的协议进入对应池；池 key 必须包含已解析协议，
   否则同一 URL 的第二次请求可能错误复用不同协议的连接；
 - `http1` / `http2` 强制模式下，池 key 直接包含显式协议。
@@ -131,7 +134,7 @@ std.http.request_many_task(requests[, options])   → task
 
 在 `std.http` 模块注册统一入口，增加 `options.protocol` 解析、
 ALPN / h2c 探测和后端选择；响应补 `protocol` 字段。
-此阶段保留 `std.http2.*` 以对照验证，但文档先声明其为过渡名。
+此阶段曾保留 `std.http2.*` 以对照验证；阶段 3 已删除旧名。
 
 ### 阶段 2：能力对齐
 
@@ -158,13 +161,14 @@ ALPN / h2c 探测和后端选择；响应补 `protocol` 字段。
 - `protocol: "http2"` 且 HTTPS 未协商出 `h2` 时报错；`auto` 下回退 HTTP/1.1；
 - `protocol: "http1"` 下传 `settings` 报错；`protocol: "http2"` 下传 `upgrade` 报错；
 - 同一 origin 的 `auto` 请求在协议探测后不会跨协议复用连接；
+- `body_stream` 在 `auto` 失败后不重试，h2c 流式上传需显式指定 `"http2"`；
 - `std.http2.get` 等旧名全部不再注册；
 - 全量 `ctest` 通过，`git diff --check` 干净。
 
 ## 风险与约束
 
-- `auto` 模式的探测会增加首次连接的握手成本；必须确保失败回退不会重复
-  发送非幂等请求；
+- 明文 `auto` 的 h2c 探测只在 HTTP/1.1 失败后发生，且不重发已被服务端处理的
+  请求；`body_stream` 不可重放，因此不参与自动重试；
 - HTTP/1.1 的 `request_many` 用多连接实现，连接数上限和失败重试语义
   需要单独定义；
 - `follow_redirects` 在 HTTP/2 下当前缺失，统一入口必须在阶段 2 前决定

@@ -1394,7 +1394,7 @@ import std;
   `await (f().xxx)`；先 await 再取字段写 `(await f()).xxx`。
   `await f() on error(e) { ... }` 与 `std.task.wait!(launch f()) on error(...)` 等价，
   handler 覆盖 task 内失败；`launch f() on error(...)` 仍只覆盖启动调用并告警。
-- 部分 `std.net` / `std.io` / `std.http` / `std.http2` / `std.websocket` 的 `*_task` builtin 返回 `task[...]`，例如 `std.http.get_task` 返回 `task[dict[string, any]]`；旧 `*_async` 名称已移除；其余未覆盖的异步 builtin 仍可能退化为 `any`；
+- 部分 `std.net` / `std.io` / `std.http` / `std.websocket` 的 `*_task` builtin 返回 `task[...]`，例如 `std.http.get_task` 返回 `task[dict[string, any]]`；旧 `*_async` 名称已移除；其余未覆盖的异步 builtin 仍可能退化为 `any`；
 - 提供不可构造的静态 userdata 类型 `socket`、`listener`、`websocket`、`stream`；网络、I/O 和文件接口会返回这些类型，`socket` 可传给接受 `stream` 的接口；
 - `file` 是 `std.fs.open` 返回的具体文件句柄类型，可赋给 `stream`，但 `stream` 不可赋给 `file`；
 - `std.task.catch` 返回 `task[result[T, error]]`；`std.task.try_wait` / `std.task.try_wait_all` / `std.task.timeout` 返回 `result[...]`；`std.task.retry` 返回 task，回调结果类型暂不精化；
@@ -3731,7 +3731,7 @@ std.io.close_task(stream, options = {})            → task
 - `std.type`：`kind_of`、`name`、`module`、`source`；
 - `std.meta`：只读类型反射，查询字段、变体、方法和 proto；
 - `std.net`：同步和 task 形式异步的 TCP/DNS，底层使用 libuv；
-- `std.http`：基于 llhttp 的 HTTP/1.1 客户端和服务端，客户端支持 sync/task；
+- `std.http`：统一 HTTP/1.1 / HTTP/2 客户端和服务端，客户端支持 sync/task；
 - `std.tls`：基于 OpenSSL 的同步 TLS 流包装（可选）；
 - `std.task`：原生 task、等待、批量等待、取消和完成状态；
 - `std.generator`：生成器的 `next` / `done` / `close`；
@@ -3992,7 +3992,7 @@ std.io.close(stream);
 - 服务端返回 `101` 时，响应 dict 包含 `"upgraded": true` 和 `"socket"`；
 - `std.http.upgrade(request[, headers])` 发送 `101 Switching Protocols` 并返回原始 stream；
 - 升级后的读写使用 `std.io`；
-- 当前只支持 HTTP/1.1 Upgrade；HTTP/2 extended CONNECT 尚未实现。
+- `upgrade` 只适用于 HTTP/1.1；`protocol: "http2"` 时显式报错，HTTP/2 extended CONNECT 尚未实现。
 
 WebSocket：
 
@@ -4139,6 +4139,8 @@ std.http.post(url[, body][, options])
 std.http.request_task(method, url[, options])
 std.http.get_task(url[, options])
 std.http.post_task(url[, body][, options])
+std.http.request_many(requests[, options])
+std.http.request_many_task(requests[, options])
 std.http.server(config) → HttpServer
 std.http.listen(host, port[, timeout_ms])
 std.http.listen_tls(host, port, cert_file, key_file[, timeout_ms[, options]])
@@ -4290,17 +4292,41 @@ std.http.json_error(status, code, message[, details]) -> response
 
 - 支持 `http://` 和 `https://`；
 - `https://` 支持同步和 task-returning 客户端/服务端；
-- 低层 `std.http` 客户端接口只支持 HTTP/1.1；统一 server 可通过 `protocol`
-  选择 HTTP/1.1 或 HTTP/2，HTTP/2 客户端使用 `std.http2`；
-- 同步和 task-returning 客户端共用 HTTP/1.1 keep-alive 连接池；
-- 复用连接失败时，幂等方法（GET/HEAD/OPTIONS/TRACE）会用新连接重试一次；
+- `std.http` 是唯一客户端入口，通过 `options.protocol` 选择 HTTP/1.1 或
+  HTTP/2；`std.http.server` 用同名选项选择服务端协议；
+- 所有响应都带 `protocol`：HTTP/1.1 为 `"http/1.1"`，HTTP/2 为 `"h2"`；
+- 连接池按实际协议隔离，同一 origin 不会跨协议复用连接；
+- 复用连接失败时，幂等方法（GET/HEAD/OPTIONS/TRACE）会自动用新连接重试一次；
 - `std.http.server` 支持服务端 keep-alive；
 - `std.http.accept` / `respond` 仍是一次连接一个请求；
-- 默认整体读取 body；可用 `body_stream` / `on_body` 流式处理；
-- 客户端 `options` 支持 `upgrade`，用于 HTTP/1.1 协议升级；
+- 默认整体读取请求和响应 body；可用 `body_stream` / `on_body` 流式处理；
+- 客户端 `options` 还支持 `upgrade`，仅用于 HTTP/1.1 协议升级；
 - `max_body_bytes` 默认 16 MiB；
-- 同名 header 只保留最后一个；
-- 客户端和服务端都支持同步和 task-returning 接口。
+- 同名 header 在 dict 中只保留最后一个；
+- `std.http` 客户端和服务端都提供同步和 task-returning 接口。
+
+协议选择：
+
+```text
+import std;
+let r = std.http.get(url, {"protocol": "auto", "decompress": true});
+```
+
+| `protocol` | 行为 |
+| --- | --- |
+| `auto`（默认） | HTTPS 先用 ALPN 协商；HTTP 先按 HTTP/1.1 请求，失败后再探测 h2c 并以 HTTP/2 重试 |
+| `http1` | 强制 HTTP/1.1 |
+| `http2` | 强制 HTTP/2；HTTPS 未协商出 `h2` 时报错，HTTP 使用 h2c prior knowledge |
+
+- HTTPS 的 `auto` 探测只建立独立连接，不会重复发送业务请求；
+- HTTP 的 `auto` 首次失败后才探测 h2c；h2c 服务会在处理 HTTP/1.1 字节前拒绝
+  连接，因此重试不会重复执行非幂等请求；探测结果按 origin 缓存；
+- `body_stream` 是一次性生成器，`auto` 不会在失败后重试；h2c 流式上传需显式
+  指定 `protocol: "http2"`；
+- `http1` 下传 `settings` 或 `max_connections` 会报错；
+- `http2` 下传 `follow_redirects`、`max_redirects` 或 `upgrade` 会报错；
+- HTTP/2 不支持自动重定向，避免静默忽略选项；
+- `std.http.close(handle)` 保持不变，用于关闭句柄持有的底层 socket。
 
 重定向：
 
@@ -4321,7 +4347,7 @@ let r = std.http.get(url, {
 - 跨 origin 重定向会删除 `Authorization` / `Cookie`；
 - 重定向时删除 `Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`Upgrade`；
 - `body_stream` 无法重放：`301/302/303` 会丢弃 body，`307/308` 会报错；
-- 同步和 task-returning 客户端都支持。
+- 仅 HTTP/1.1 支持；`protocol: "http2"` 时这些选项会报错。
 
 Cookie：
 
@@ -4357,9 +4383,8 @@ same_site
 host_only
 ```
 
-- HTTP/1.1 客户端支持自动 cookie jar；
-- HTTP/2 响应也提供 `set_cookie`，可用 `std.http.cookies` 解析；
-- HTTP/2 单请求和 `request_many` 都支持自动 cookie jar。
+- HTTP/1.1 与 HTTP/2 的单请求和 `request_many` 都支持自动 cookie jar；
+- 两种协议的响应都提供 `set_cookie`，可用 `std.http.cookies` 解析。
 
 压缩：
 
@@ -4378,8 +4403,7 @@ std.io.print(std.bytes.to_string(r["body"]));
 - 不能与 `on_body` 同时使用；
 - 同步和 task-returning 客户端都支持；
 - 构建选项 `-DSKEIN_ENABLE_COMPRESSION=OFF` 可关闭；
-- HTTP/2 单请求和 `request_many` 都支持自动解压。
-
+- HTTP/1.1 与 HTTP/2 的单请求和 `request_many` 都支持自动解压。
 
 资源限制：
 
@@ -4409,65 +4433,64 @@ s["max_connections"] = 100;
 - 超过限制时请求失败或连接关闭；
 - `max_connections = 0` 表示不限制；
 - `std.http.accept` / `accept_task` 也使用 server dict 中的限制；
-- HTTP/2 使用 `max_body_bytes` / `max_connections`，header 限制通过 `settings.max_header_list_size`。
+- HTTP/2 的 `max_header_bytes` 映射为 `settings.max_header_list_size`；
+  `max_headers` 保留给 HTTP/1.1；
+- `settings` 和 `max_connections` 仅在 `protocol: "http2"` 下有效。
 
-### HTTP/2
+统一客户端 API：
 
 ```text
 import std;
-std.http2.request(method, url[, options]) → response
-std.http2.get(url[, options])           → response
-std.http2.post(url[, body[, options]])  → response
-std.http2.request_task(method, url[, options]) → task
-std.http2.get_task(url[, options])             → task
-std.http2.post_task(url[, body[, options]])    → task
-std.http2.request_many(requests[, options])     → list
-std.http2.request_many_task(requests[, options]) → task
-std.http2.close(handle)
+std.http.request(method, url[, options])          → response
+std.http.get(url[, options])                      → response
+std.http.post(url[, body[, options]])             → response
+std.http.request_task(method, url[, options])     → task
+std.http.get_task(url[, options])                 → task
+std.http.post_task(url[, body[, options]])        → task
+std.http.request_many(requests[, options])        → list
+std.http.request_many_task(requests[, options])   → task
+std.http.close(handle)
 ```
 
-`std.http2` 只提供客户端入口；HTTP/2 服务端由 `std.http.server` 的
-`protocol: "auto"` / `"http2"` 提供。`std.http2.close` 与 `std.http.close`
-一样释放低层 listener / request 资源，统一 server 使用 `stop()` /
-`shutdown()`。
-
-客户端：
+客户端示例：
 
 ```text
 import std;
-let a = std.http2.get("https://example.com/", {
+let a = std.http.get("https://example.com/", {
   "headers": {"Accept": "text/plain"},
-  "tls": {"verify": true}
+  "tls": {"verify": true, "ca_file": "/etc/ssl/certs/ca-certificates.crt",
+          "cert_file": "client-cert.pem", "key_file": "client-key.pem"}
 });
 
 std.io.print(str(a["status"]) + " " + a["protocol"]);
 std.io.print(std.bytes.to_string(a["body"]));
 
-let b = std.http2.post("https://example.com/echo", "payload");
-let c = std.http2.get_task("https://example.com/async").wait();
+let b = std.http.post("https://example.com/echo", "payload",
+                      {"protocol": "http2"});
+let c = std.http.get_task("https://example.com/async").wait();
 ```
 
 批量并发请求：
 
 ```text
 import std;
-let responses = std.http2.request_many([
+let responses = std.http.request_many([
   {"url": "https://example.com/a"},
-  {"url": "https://example.com/b", "method": "POST", "body": "payload"}
-]);
+  {"url": "https://example.com/b", "method": "POST", "body": "payload"},
+  {"url": "https://example.com/c", "method": "PUT", "body": "x"}
+], {"protocol": "http2"});
 
-let responses2 = std.http2.request_many_task([
-  {"url": "https://example.com/c"},
-  {"url": "https://example.com/d", "method": "DELETE"}
+let responses2 = std.http.request_many_task([
+  {"url": "https://example.com/d"},
+  {"url": "https://example.com/e", "method": "DELETE"}
 ]).wait();
 ```
 
-- 所有请求必须属于同一个 origin；
-- 同一连接上同时提交多个 stream；
-- 返回列表顺序与输入一致；
-- 请求项支持 `url`、`method`、`headers`、`body`、`body_stream`、`on_body`；
-- 每个请求项可以独立流式发送请求 body 和流式接收响应 body；
-- `options` 中的 `cookie_jar` / `decompress` 会分别应用到每个请求项的 URL / path。
+- 返回列表顺序与输入顺序一致；
+- 每个请求项支持 `url`、`method`、`headers`、`body`、`body_stream`、`on_body`；
+- `options` 中的 `cookie_jar` / `decompress` 分别应用到每个请求项的 URL / path；
+- HTTP/2 要求所有请求属于同一 origin，并在单连接上并发提交多个 stream；
+- HTTP/1.1 使用多个连接并发，结果同样按输入顺序返回，不承诺单连接复用。
 
 服务端（统一入口）：
 
@@ -4491,30 +4514,36 @@ srv.start();
 
 规则：
 
-- `http://` 使用 h2c prior knowledge；
-- `https://` 通过 TLS ALPN 协商 `h2`，未协商成功会报错；
-- 支持同步和 task-returning 客户端；
+- `protocol: "http2"` 的 `http://` 使用 h2c prior knowledge；
+- `protocol: "http2"` 的 `https://` 通过 TLS ALPN 协商 `h2`，未协商成功会报错；
+- 客户端 `auto` 在 HTTPS 上按 ALPN 结果选择协议，在明文上先走 HTTP/1.1、
+  失败后探测 h2c 并重试；
 - 统一 server 的 `protocol: "auto"` / `"http2"` 支持 h2c / TLS 服务端；
-- 默认整体读取 body；可用 `body_stream` / `on_body` 流式处理；
+- flow control 由 nghttp2 管理：大 body 在 `initial_window_size` 较小时通过 WINDOW_UPDATE 推进；
+- 服务端 draining 时会等待响应 body 发送完成后再发送 GOAWAY；
+- 客户端允许在响应完成前收到 GOAWAY，只要对应 stream 已被处理；
+- `stream_request_body` + `read_body` 与客户端 `on_body` / `body_stream` 形成双向背压；
+- priority/weight 交给 nghttp2 默认调度，当前未暴露显式权重 API；
+- 默认整体读取请求和响应 body；可用 `body_stream` / `on_body` 流式处理；
 - `max_body_bytes` 默认 16 MiB；
-- request dict 额外包含 `connection_id`；
+- request dict 额外包含 `connection_id`，便于标识所属连接；
 - 支持 `body_stream` 生成器流式发送请求 body；
 - 支持 `on_body` 回调流式接收响应 body；
 - 服务端响应 dict 支持 `body_stream` 流式发送；
 - task-returning 服务端 handler 可在多个 stream 之间并发执行；
-- 每个客户端连接在独立 fiber 中处理，多个连接可以并发服务；
+- 客户端 `options` 支持 `headers`、`body`、`body_stream`、`on_body`、`timeout_ms`、`max_body_bytes`、`tls`；
+- 服务端 handler 接收 request dict，返回 response dict；
+- 每个请求在独立 fiber 中执行，task-returning handler 可以跨 stream 并发；
+- 每个客户端连接也在独立 fiber 中处理，多个连接可以并发服务；
 - 达到 `max_requests` 后进入 graceful drain：停止接受新连接和新 stream，已启动的 handler 会继续完成并发送响应；
 - 达到 `max_per_connection` 后关闭当前连接，未处理的 stream 由客户端按幂等规则重试；
-- `options` 支持 `headers`、`body`、`body_stream`、`on_body`、`timeout_ms`、`max_body_bytes`、`tls`；
 - `max_requests = 0` 表示总请求数不限制；
 - `max_per_connection` 默认 100，`0` 表示不限制；
 - `idle_timeout_ms` 默认 0，表示不设置连接空闲超时；
-- `limits.handler_timeout_ms` 默认 0；超时的 task handler 返回 504 JSON；
-- 同步和 task-returning 客户端共用 HTTP/2 连接池；
-- 同步请求按顺序复用连接；
-- task-returning 的 `get_task` / `post_task` / `request_task` 可以共享同一连接并并发执行；
-- task 流式请求（`on_body` / `body_stream`）也可以共享同一连接；
-- `request_many` / `request_many_task` 在单连接上并发提交多个 stream；
+- `limits.handler_timeout_ms` 默认 0；超时的 task handler 会返回 504 JSON；
+- 同步和 task-returning 客户端分别按协议复用对应连接池；
+- HTTP/2 的 task 请求可以共享同一连接并并发执行；
+- HTTP/2 的 `request_many` / `request_many_task` 在单连接上并发提交多个 stream；
 - 收到 GOAWAY 或共享连接失败时，task 幂等请求会换新连接重试一次；
 - 使用 `body_stream` / `on_body` 的请求不自动重试。
 
@@ -4524,7 +4553,8 @@ HTTP/2 SETTINGS 与 flow control：
 
 ```text
 import std;
-let a = std.http2.get(url, {
+let a = std.http.get(url, {
+  "protocol": "http2",
   "settings": {"initial_window_size": 1048576}
 });
 ```

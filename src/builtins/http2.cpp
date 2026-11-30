@@ -209,7 +209,7 @@ bool apply_http2_decompression(value_t *response) {
     std::string error;
     if (!decompress_content_encoding(
             encoding, ((bytes_value_t *)body)->value, output, error)) {
-        yyerror("std.http2: %s", error.c_str());
+        yyerror("std.http: %s", error.c_str());
         return false;
     }
     dict_set(response, "body", newbytesval(output));
@@ -229,7 +229,7 @@ bool build_h2_settings(value_t *settings, bool server,
     if (!settings || settings->type == T_null)
         return true;
     if (settings->type != T_dict) {
-        yyerror("std.http2: settings must be a dict");
+        yyerror("std.http: settings must be a dict");
         return false;
     }
     dict_value_t *dict = (dict_value_t *)settings;
@@ -237,7 +237,7 @@ bool build_h2_settings(value_t *settings, bool server,
         value_t *key = dict->payload->items[i].first;
         value_t *value = dict->payload->items[i].second;
         if (key->type != T_string) {
-            yyerror("std.http2: settings keys must be strings");
+            yyerror("std.http: settings keys must be strings");
             return false;
         }
         std::string name = ((string_value_t *)key)->value;
@@ -245,7 +245,7 @@ bool build_h2_settings(value_t *settings, bool server,
         if (name == "max_concurrent_streams") {
             if (value->type != T_int ||
                 ((int_value_t *)value)->value <= 0) {
-                yyerror("std.http2: max_concurrent_streams must be a "
+                yyerror("std.http: max_concurrent_streams must be a "
                         "positive integer");
                 return false;
             }
@@ -255,7 +255,7 @@ bool build_h2_settings(value_t *settings, bool server,
             if (value->type != T_int ||
                 ((int_value_t *)value)->value <= 0 ||
                 ((int_value_t *)value)->value > 2147483647LL) {
-                yyerror("std.http2: initial_window_size must be between 1 "
+                yyerror("std.http: initial_window_size must be between 1 "
                         "and 2147483647");
                 return false;
             }
@@ -265,7 +265,7 @@ bool build_h2_settings(value_t *settings, bool server,
             if (value->type != T_int ||
                 ((int_value_t *)value)->value < 16384 ||
                 ((int_value_t *)value)->value > 16777215LL) {
-                yyerror("std.http2: max_frame_size must be between 16384 "
+                yyerror("std.http: max_frame_size must be between 16384 "
                         "and 16777215");
                 return false;
             }
@@ -274,7 +274,7 @@ bool build_h2_settings(value_t *settings, bool server,
         } else if (name == "max_header_list_size") {
             if (value->type != T_int ||
                 ((int_value_t *)value)->value <= 0) {
-                yyerror("std.http2: max_header_list_size must be a "
+                yyerror("std.http: max_header_list_size must be a "
                         "positive integer");
                 return false;
             }
@@ -282,17 +282,17 @@ bool build_h2_settings(value_t *settings, bool server,
             entry.value = (uint32_t)((int_value_t *)value)->value;
         } else if (name == "enable_push") {
             if (server) {
-                yyerror("std.http2: enable_push is only valid for clients");
+                yyerror("std.http: enable_push is only valid for clients");
                 return false;
             }
             if (value->type != T_bool) {
-                yyerror("std.http2: enable_push must be a bool");
+                yyerror("std.http: enable_push must be a bool");
                 return false;
             }
             entry.settings_id = NGHTTP2_SETTINGS_ENABLE_PUSH;
             entry.value = ((bool_value_t *)value)->value ? 1 : 0;
         } else {
-            yyerror("std.http2: unknown setting '%s'", name.c_str());
+            yyerror("std.http: unknown setting '%s'", name.c_str());
             return false;
         }
         entries.push_back(entry);
@@ -1007,7 +1007,7 @@ ssize_t generator_read_callback(nghttp2_session *, int32_t, uint8_t *buf,
                     ((bytes_value_t *)value)->value;
             else {
                 freeval(value);
-                yyerror("std.http2: body_stream must yield string or bytes");
+                yyerror("std.http: body_stream must yield string or bytes");
                 return NGHTTP2_ERR_CALLBACK_FAILURE;
             }
             freeval(value);
@@ -1050,7 +1050,7 @@ ssize_t generator_state_read_callback(nghttp2_session *, int32_t,
                 state->chunk = ((bytes_value_t *)value)->value;
             else {
                 freeval(value);
-                yyerror("std.http2: body_stream must yield string or bytes");
+                yyerror("std.http: body_stream must yield string or bytes");
                 return NGHTTP2_ERR_CALLBACK_FAILURE;
             }
             freeval(value);
@@ -1448,7 +1448,7 @@ bool collect_request_headers(value_t *headers,
     if (!headers || headers->type == T_null)
         return true;
     if (headers->type != T_dict) {
-        yyerror("std.http2: headers must be a dict");
+        yyerror("std.http: headers must be a dict");
         return false;
     }
     dict_value_t *dict = (dict_value_t *)headers;
@@ -1456,12 +1456,12 @@ bool collect_request_headers(value_t *headers,
         value_t *key = dict->payload->items[i].first;
         value_t *value = dict->payload->items[i].second;
         if (key->type != T_string || value->type != T_string) {
-            yyerror("std.http2: header names and values must be strings");
+            yyerror("std.http: header names and values must be strings");
             return false;
         }
         std::string name = ((string_value_t *)key)->value;
         if (name.empty() || name[0] == ':') {
-            yyerror("std.http2: header names must not be pseudo headers");
+            yyerror("std.http: header names must not be pseudo headers");
             return false;
         }
         if (header_is_connection_specific(name))
@@ -1563,14 +1563,14 @@ bool open_client_connection(
             protocol = ((string_value_t *)selected)->value;
         freeval(selected);
         if (protocol != "h2") {
-            yyerror("std.http2: server did not negotiate h2 (got '%s')",
+            yyerror("std.http: server did not negotiate h2 (got '%s')",
                     protocol.c_str());
             close_socket(stream);
             freeval(stream);
             return false;
         }
 #else
-        yyerror("std.http2: https is not supported (TLS disabled)");
+        yyerror("std.http: https is not supported (TLS disabled)");
         close_socket(client);
         freeval(client);
         return false;
@@ -1579,7 +1579,7 @@ bool open_client_connection(
 
     nghttp2_session_callbacks *callbacks = NULL;
     if (nghttp2_session_callbacks_new(&callbacks) != 0) {
-        yyerror("std.http2: cannot create nghttp2 callbacks");
+        yyerror("std.http: cannot create nghttp2 callbacks");
         close_socket(stream);
         freeval(stream);
         return false;
@@ -1589,7 +1589,7 @@ bool open_client_connection(
                                         connection);
     nghttp2_session_callbacks_del(callbacks);
     if (rv != 0) {
-        yyerror("std.http2: cannot create nghttp2 session");
+        yyerror("std.http: cannot create nghttp2 session");
         close_socket(stream);
         freeval(stream);
         return false;
@@ -1652,7 +1652,7 @@ value_t *exchange_once(h2_connection *connection,
         connection->session, NULL, nva.data(), nva.size(), provider_ptr,
         NULL);
     if (connection->stream_id < 0) {
-        yyerror("std.http2: cannot submit request");
+        yyerror("std.http: cannot submit request");
         return NULL;
     }
 
@@ -1698,7 +1698,7 @@ value_t *exchange_once(h2_connection *connection,
     connection->on_body = NULL;
     connection->request_generator.reset();
     if (!connection->failure.empty()) {
-        yyerror("std.http2: %s", connection->failure.c_str());
+        yyerror("std.http: %s", connection->failure.c_str());
         return NULL;
     }
     return make_response(*connection);
@@ -1817,7 +1817,7 @@ value_t *exchange_shared(const std::string &method, const url_parts &url,
         NULL);
     if (stream_id < 0) {
         h2_session_unlock(connection);
-        yyerror("std.http2: cannot submit request");
+        yyerror("std.http: cannot submit request");
         return NULL;
     }
 
@@ -1856,7 +1856,7 @@ value_t *exchange_shared(const std::string &method, const url_parts &url,
         if (connection->active_streams > 0)
             --connection->active_streams;
         h2_pool_discard(connection);
-        yyerror("std.http2: nghttp2 send failed");
+        yyerror("std.http: nghttp2 send failed");
         return NULL;
     }
 
@@ -1876,40 +1876,40 @@ value_t *exchange(const std::string &method, const std::string &url_text,
     url_parts url;
     std::string error;
     if (!parse_url(url_text, url, error)) {
-        yyerror("std.http2: %s", error.c_str());
+        yyerror("std.http: %s", error.c_str());
         return NULL;
     }
 
     value_t *headers = dict_get(options, "headers");
     value_t *cookie_jar = dict_get(options, "cookie_jar");
     if (cookie_jar && cookie_jar->type != T_dict) {
-        yyerror("std.http2: cookie_jar must be a dict");
+        yyerror("std.http: cookie_jar must be a dict");
         return NULL;
     }
     bool decompress = option_bool(options, "decompress", false);
     value_t *decompress_value = dict_get(options, "decompress");
     if (decompress_value && decompress_value->type != T_bool) {
-        yyerror("std.http2: decompress must be a bool");
+        yyerror("std.http: decompress must be a bool");
         return NULL;
     }
 
     std::string body;
     value_t *body_option =
         body_override ? body_override : dict_get(options, "body");
-    if (!body_value(body_option, body, "std.http2"))
+    if (!body_value(body_option, body, "std.http"))
         return NULL;
 
     value_t *body_stream_value = dict_get(options, "body_stream");
     generator_ptr body_generator;
     if (body_stream_value && body_stream_value->type != T_null) {
         if (!fiber_is_generator(body_stream_value)) {
-            yyerror("std.http2: body_stream must be a generator");
+            yyerror("std.http: body_stream must be a generator");
             return NULL;
         }
         if (!get_generator_value(body_stream_value, body_generator))
             return NULL;
         if (!body.empty()) {
-            yyerror("std.http2: body and body_stream cannot both be set");
+            yyerror("std.http: body and body_stream cannot both be set");
             return NULL;
         }
     }
@@ -1919,7 +1919,7 @@ value_t *exchange(const std::string &method, const std::string &url_text,
     if (timeout_value) {
         if (timeout_value->type != T_int ||
             ((int_value_t *)timeout_value)->value < 0) {
-            yyerror("std.http2: timeout_ms must be a non-negative integer");
+            yyerror("std.http: timeout_ms must be a non-negative integer");
             return NULL;
         }
         timeout_ms = ((int_value_t *)timeout_value)->value;
@@ -1932,7 +1932,7 @@ value_t *exchange(const std::string &method, const std::string &url_text,
     if (url.tls) {
         value_t *tls_options = dict_get(options, "tls");
         if (tls_options && tls_options->type != T_dict) {
-            yyerror("std.http2: tls options must be a dict");
+            yyerror("std.http: tls options must be a dict");
             return NULL;
         }
         if (tls_options) {
@@ -1947,11 +1947,11 @@ value_t *exchange(const std::string &method, const std::string &url_text,
     if (on_body && on_body->type == T_null)
         on_body = NULL;
     if (on_body && !callable_value(on_body)) {
-        yyerror("std.http2: on_body must be a function");
+        yyerror("std.http: on_body must be a function");
         return NULL;
     }
     if (decompress && on_body) {
-        yyerror("std.http2: decompress cannot be combined with on_body");
+        yyerror("std.http: decompress cannot be combined with on_body");
         return NULL;
     }
 
@@ -1960,7 +1960,7 @@ value_t *exchange(const std::string &method, const std::string &url_text,
     if (max_body) {
         if (max_body->type != T_int ||
             ((int_value_t *)max_body)->value <= 0) {
-            yyerror("std.http2: max_body_bytes must be a positive integer");
+            yyerror("std.http: max_body_bytes must be a positive integer");
             return NULL;
         }
         max_body_bytes =
@@ -1987,7 +1987,7 @@ value_t *exchange(const std::string &method, const std::string &url_text,
         !dict_has_header(request_headers, "Accept-Encoding")) {
         std::string encodings = compression_accept_encoding();
         if (encodings.empty()) {
-            yyerror("std.http2: compression support is disabled");
+            yyerror("std.http: compression support is disabled");
             return NULL;
         }
         if (!owned_headers) {
@@ -2040,7 +2040,7 @@ value_t *exchange(const std::string &method, const std::string &url_text,
             if (captured.failed)
                 eval_raise(captured.error);
             else
-                yyerror("std.http2: request failed");
+                yyerror("std.http: request failed");
             return NULL;
         }
         freeval(captured.error);
@@ -2116,7 +2116,7 @@ value_t *make_multi_response(h2_connection::multi_response &state) {
 
 value_t *exchange_many(value_t *requests, value_t *options, bool async) {
     if (!requests || requests->type != T_list) {
-        yyerror("std.http2.request_many expects a list of requests");
+        yyerror("std.http.request_many expects a list of requests");
         return NULL;
     }
     list_value_t *request_list = (list_value_t *)requests;
@@ -2128,7 +2128,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
     if (timeout_value) {
         if (timeout_value->type != T_int ||
             ((int_value_t *)timeout_value)->value < 0) {
-            yyerror("std.http2: timeout_ms must be a non-negative integer");
+            yyerror("std.http: timeout_ms must be a non-negative integer");
             return NULL;
         }
         timeout_ms = ((int_value_t *)timeout_value)->value;
@@ -2141,7 +2141,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
     value_t *tls_options = dict_get(options, "tls");
     if (tls_options) {
         if (tls_options->type != T_dict) {
-            yyerror("std.http2: tls options must be a dict");
+            yyerror("std.http: tls options must be a dict");
             return NULL;
         }
         tls_verify = option_bool(tls_options, "verify", true);
@@ -2155,7 +2155,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
     if (max_body) {
         if (max_body->type != T_int ||
             ((int_value_t *)max_body)->value <= 0) {
-            yyerror("std.http2: max_body_bytes must be a positive integer");
+            yyerror("std.http: max_body_bytes must be a positive integer");
             return NULL;
         }
         max_body_bytes =
@@ -2164,13 +2164,13 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
 
     value_t *cookie_jar = dict_get(options, "cookie_jar");
     if (cookie_jar && cookie_jar->type != T_dict) {
-        yyerror("std.http2: cookie_jar must be a dict");
+        yyerror("std.http: cookie_jar must be a dict");
         return NULL;
     }
     bool decompress = option_bool(options, "decompress", false);
     value_t *decompress_value = dict_get(options, "decompress");
     if (decompress_value && decompress_value->type != T_bool) {
-        yyerror("std.http2: decompress must be a bool");
+        yyerror("std.http: decompress must be a bool");
         return NULL;
     }
 
@@ -2189,18 +2189,18 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
     for (size_t i = 0; i < request_list->payload->items.size(); ++i) {
         value_t *item = request_list->payload->items[i];
         if (!item || item->type != T_dict) {
-            yyerror("std.http2.request_many items must be dicts");
+            yyerror("std.http.request_many items must be dicts");
             return NULL;
         }
         value_t *url_value = dict_get(item, "url");
         if (!url_value || url_value->type != T_string) {
-            yyerror("std.http2.request_many item is missing a URL");
+            yyerror("std.http.request_many item is missing a URL");
             return NULL;
         }
         url_parts url;
         std::string error;
         if (!parse_url(((string_value_t *)url_value)->value, url, error)) {
-            yyerror("std.http2: %s", error.c_str());
+            yyerror("std.http: %s", error.c_str());
             return NULL;
         }
         std::string item_key =
@@ -2209,7 +2209,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
         if (i == 0)
             key = item_key;
         else if (item_key != key) {
-            yyerror("std.http2.request_many requires all requests to "
+            yyerror("std.http.request_many requires all requests to "
                     "share one origin");
             return NULL;
         }
@@ -2218,7 +2218,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
         value_t *method_value = dict_get(item, "method");
         if (method_value) {
             if (method_value->type != T_string) {
-                yyerror("std.http2.request_many method must be a string");
+                yyerror("std.http.request_many method must be a string");
                 return NULL;
             }
             method = ((string_value_t *)method_value)->value;
@@ -2226,19 +2226,19 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
         value_t *item_headers = dict_get(item, "headers");
         if (item_headers && item_headers->type != T_dict &&
             item_headers->type != T_null) {
-            yyerror("std.http2.request_many headers must be a dict");
+            yyerror("std.http.request_many headers must be a dict");
             return NULL;
         }
         std::string body;
         if (!body_value(dict_get(item, "body"), body,
-                        "std.http2.request_many"))
+                        "std.http.request_many"))
             return NULL;
 
         value_t *item_on_body = dict_get(item, "on_body");
         if (item_on_body && item_on_body->type == T_null)
             item_on_body = NULL;
         if (item_on_body && !callable_value(item_on_body)) {
-            yyerror("std.http2.request_many on_body must be a function");
+            yyerror("std.http.request_many on_body must be a function");
             return NULL;
         }
         generator_ptr item_generator;
@@ -2248,14 +2248,14 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
                 !get_generator_value(item_stream, item_generator))
                 return NULL;
             if (!body.empty()) {
-                yyerror("std.http2.request_many: body and body_stream "
+                yyerror("std.http.request_many: body and body_stream "
                         "cannot both be set");
                 return NULL;
             }
         }
 
         if (decompress && item_on_body) {
-            yyerror("std.http2.request_many: decompress cannot be combined "
+            yyerror("std.http.request_many: decompress cannot be combined "
                     "with on_body");
             return NULL;
         }
@@ -2275,7 +2275,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
             !dict_has_header(effective_headers, "Accept-Encoding")) {
             std::string encodings = compression_accept_encoding();
             if (encodings.empty()) {
-                yyerror("std.http2: compression support is disabled");
+                yyerror("std.http: compression support is disabled");
                 return NULL;
             }
             if (!owned_headers) {
@@ -2345,7 +2345,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
         }
         if (!ok) {
             h2_pool_discard(connection);
-            yyerror("std.http2: failed to receive peer settings");
+            yyerror("std.http: failed to receive peer settings");
             return NULL;
         }
     }
@@ -2399,7 +2399,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
             connection->session, NULL, nva.data(), nva.size(),
             provider_ptr, NULL);
         if (stream_id < 0) {
-            yyerror("std.http2.request_many: cannot submit request");
+            yyerror("std.http.request_many: cannot submit request");
             failed = true;
             break;
         }
@@ -2492,7 +2492,7 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
     if (failed || !failure.empty()) {
         connection->multi_streams.clear();
         h2_pool_discard(connection);
-        yyerror("std.http2: %s",
+        yyerror("std.http: %s",
                 failure.empty() ? "request failed" : failure.c_str());
         return NULL;
     }
@@ -2525,12 +2525,12 @@ value_t *exchange_many(value_t *requests, value_t *options, bool async) {
 value_t *http2_request(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3 || args[0]->type != T_string ||
         args[1]->type != T_string) {
-        yyerror("std.http2.request expects method, URL, and optional options");
+        yyerror("std.http.request expects method, URL, and optional options");
         return NULL;
     }
     value_t *options = args.size() == 3 ? args[2] : NULL;
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     return exchange(((string_value_t *)args[0])->value,
@@ -2539,12 +2539,12 @@ value_t *http2_request(const std::vector<value_t *> &args) {
 
 value_t *http2_get(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2 || args[0]->type != T_string) {
-        yyerror("std.http2.get expects URL and optional options");
+        yyerror("std.http.get expects URL and optional options");
         return NULL;
     }
     value_t *options = args.size() == 2 ? args[1] : NULL;
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     return exchange("GET", ((string_value_t *)args[0])->value, options, NULL,
@@ -2553,7 +2553,7 @@ value_t *http2_get(const std::vector<value_t *> &args) {
 
 value_t *http2_post(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 3 || args[0]->type != T_string) {
-        yyerror("std.http2.post expects URL, optional body, and options");
+        yyerror("std.http.post expects URL, optional body, and options");
         return NULL;
     }
     value_t *body = NULL;
@@ -2568,7 +2568,7 @@ value_t *http2_post(const std::vector<value_t *> &args) {
         options = args[2];
     }
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     return exchange("POST", ((string_value_t *)args[0])->value, options, body,
@@ -2578,13 +2578,13 @@ value_t *http2_post(const std::vector<value_t *> &args) {
 value_t *http2_request_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3 || args[0]->type != T_string ||
         args[1]->type != T_string) {
-        yyerror("std.http2.request_task expects method, URL, and optional "
+        yyerror("std.http.request_task expects method, URL, and optional "
                 "options");
         return NULL;
     }
     value_t *options = args.size() == 3 ? args[2] : NULL;
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     std::string method = ((string_value_t *)args[0])->value;
@@ -2604,12 +2604,12 @@ value_t *http2_request_async(const std::vector<value_t *> &args) {
 
 value_t *http2_get_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2 || args[0]->type != T_string) {
-        yyerror("std.http2.get_task expects URL and optional options");
+        yyerror("std.http.get_task expects URL and optional options");
         return NULL;
     }
     value_t *options = args.size() == 2 ? args[1] : NULL;
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     std::string url = ((string_value_t *)args[0])->value;
@@ -2628,7 +2628,7 @@ value_t *http2_get_async(const std::vector<value_t *> &args) {
 
 value_t *http2_post_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 3 || args[0]->type != T_string) {
-        yyerror("std.http2.post_task expects URL, optional body, and "
+        yyerror("std.http.post_task expects URL, optional body, and "
                 "options");
         return NULL;
     }
@@ -2645,7 +2645,7 @@ value_t *http2_post_async(const std::vector<value_t *> &args) {
         options = args[2];
     }
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     value_t *owned_body = body ? dupval(body) : NULL;
@@ -2667,13 +2667,13 @@ value_t *http2_post_async(const std::vector<value_t *> &args) {
 
 value_t *http2_request_many(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2 || args[0]->type != T_list) {
-        yyerror("std.http2.request_many expects a request list and optional "
+        yyerror("std.http.request_many expects a request list and optional "
                 "options");
         return NULL;
     }
     value_t *options = args.size() == 2 ? args[1] : NULL;
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     return exchange_many(args[0], options, false);
@@ -2681,13 +2681,13 @@ value_t *http2_request_many(const std::vector<value_t *> &args) {
 
 value_t *http2_request_many_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2 || args[0]->type != T_list) {
-        yyerror("std.http2.request_many_task expects a request list and "
+        yyerror("std.http.request_many_task expects a request list and "
                 "optional options");
         return NULL;
     }
     value_t *options = args.size() == 2 ? args[1] : NULL;
     if (options && options->type != T_dict) {
-        yyerror("std.http2: options must be a dict");
+        yyerror("std.http: options must be a dict");
         return NULL;
     }
     value_t *owned_requests = dupval(args[0]);
@@ -2710,19 +2710,19 @@ value_t *http2_request_many_async(const std::vector<value_t *> &args) {
 value_t *http2_listen(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3 || args[0]->type != T_string ||
         args[1]->type != T_int) {
-        yyerror("std.http2.listen expects host, port, and optional timeout");
+        yyerror("std.http.listen expects host, port, and optional timeout");
         return NULL;
     }
     long long port = ((int_value_t *)args[1])->value;
     if (port < 0 || port > 65535) {
-        yyerror("std.http2.listen port must be between 0 and 65535");
+        yyerror("std.http.listen port must be between 0 and 65535");
         return NULL;
     }
     long long timeout_ms = 0;
     if (args.size() == 3) {
         if (args[2]->type != T_int ||
             ((int_value_t *)args[2])->value < 0) {
-            yyerror("std.http2.listen timeout must be a non-negative "
+            yyerror("std.http.listen timeout must be a non-negative "
                     "integer");
             return NULL;
         }
@@ -2756,16 +2756,17 @@ value_t *http2_listen(const std::vector<value_t *> &args) {
     return server;
 }
 
-value_t *http2_listen_tls(const std::vector<value_t *> &args) {
+[[maybe_unused]] value_t *
+http2_listen_tls(const std::vector<value_t *> &args) {
     if (args.size() < 4 || args.size() > 6 || args[0]->type != T_string ||
         args[1]->type != T_int || args[2]->type != T_string ||
         args[3]->type != T_string) {
-        yyerror("std.http2.listen_tls expects host, port, cert file, key "
+        yyerror("std.http.listen_tls expects host, port, cert file, key "
                 "file, optional timeout, and optional options");
         return NULL;
     }
 #ifndef SKEIN_ENABLE_TLS
-    yyerror("std.http2.listen_tls: TLS is disabled");
+    yyerror("std.http.listen_tls: TLS is disabled");
     return NULL;
 #else
     value_t *tls_options = NULL;
@@ -2778,7 +2779,7 @@ value_t *http2_listen_tls(const std::vector<value_t *> &args) {
             if (args.size() == 6) {
                 if (args[5]->type != T_dict) {
                     free_args(listen_args);
-                    yyerror("std.http2.listen_tls options must be a dict");
+                    yyerror("std.http.listen_tls options must be a dict");
                     return NULL;
                 }
                 tls_options = args[5];
@@ -2786,14 +2787,14 @@ value_t *http2_listen_tls(const std::vector<value_t *> &args) {
         } else if (args[4]->type == T_dict) {
             if (args.size() == 6) {
                 free_args(listen_args);
-                yyerror("std.http2.listen_tls options must be the last "
+                yyerror("std.http.listen_tls options must be the last "
                         "argument");
                 return NULL;
             }
             tls_options = args[4];
         } else {
             free_args(listen_args);
-            yyerror("std.http2.listen_tls expects an optional timeout or "
+            yyerror("std.http.listen_tls expects an optional timeout or "
                     "options dict");
             return NULL;
         }
@@ -2809,15 +2810,15 @@ value_t *http2_listen_tls(const std::vector<value_t *> &args) {
         value_t *client_auth = dict_get(tls_options, "client_auth");
         value_t *alpn = dict_get(tls_options, "alpn");
         if (client_ca && client_ca->type != T_string) {
-            yyerror("std.http2.listen_tls client_ca_file must be a string");
+            yyerror("std.http.listen_tls client_ca_file must be a string");
             return NULL;
         }
         if (client_auth && client_auth->type != T_string) {
-            yyerror("std.http2.listen_tls client_auth must be a string");
+            yyerror("std.http.listen_tls client_auth must be a string");
             return NULL;
         }
         std::vector<h2_tls_sni_cert> certs;
-        if (!parse_h2_tls_certs(tls_options, "std.http2.listen_tls", certs))
+        if (!parse_h2_tls_certs(tls_options, "std.http.listen_tls", certs))
             return NULL;
         if (client_ca)
             dict_set(server, "client_ca_file", dupval(client_ca));
@@ -2844,7 +2845,7 @@ struct h2_pull_body : request_body {
         done = false;
         while (request->body_chunks.empty()) {
             if (request->body_failed) {
-                yyerror("std.http2.serve: %s",
+                yyerror("std.http.serve: %s",
                         request->body_error.c_str());
                 return false;
             }
@@ -2915,7 +2916,7 @@ value_t *make_request(
 bool feed_chunk(h2_connection &connection, value_t *chunk) {
     if (!chunk || chunk->type != T_bytes) {
         freeval(chunk);
-        yyerror("std.http2: read returned non-bytes");
+        yyerror("std.http: read returned non-bytes");
         return false;
     }
     const std::string &data = ((bytes_value_t *)chunk)->value;
@@ -2923,7 +2924,7 @@ bool feed_chunk(h2_connection &connection, value_t *chunk) {
         connection.session, (const uint8_t *)data.data(), data.size());
     freeval(chunk);
     if (consumed < 0) {
-        yyerror("std.http2: nghttp2 receive failed");
+        yyerror("std.http: nghttp2 receive failed");
         return false;
     }
     return true;
@@ -2932,22 +2933,22 @@ bool feed_chunk(h2_connection &connection, value_t *chunk) {
 bool submit_server_response(h2_connection &connection, int32_t stream_id,
                             value_t *response) {
     if (response->type != T_dict) {
-        yyerror("std.http2.serve handler must return a response dict");
+        yyerror("std.http.serve handler must return a response dict");
         return false;
     }
     value_t *status_value = dict_get(response, "status");
     if (!status_value || status_value->type != T_int) {
-        yyerror("std.http2.serve response status must be an integer");
+        yyerror("std.http.serve response status must be an integer");
         return false;
     }
     long long status = ((int_value_t *)status_value)->value;
     if (status < 100 || status > 999) {
-        yyerror("std.http2.serve response status is invalid");
+        yyerror("std.http.serve response status is invalid");
         return false;
     }
     value_t *headers = dict_get(response, "headers");
     if (headers && headers->type != T_dict && headers->type != T_null) {
-        yyerror("std.http2.serve response headers must be a dict");
+        yyerror("std.http.serve response headers must be a dict");
         return false;
     }
     std::string body;
@@ -2958,15 +2959,15 @@ bool submit_server_response(h2_connection &connection, int32_t stream_id,
             !get_generator_value(body_stream_value, body_generator))
             return false;
         if (!body_value(dict_get(response, "body"), body,
-                        "std.http2.serve"))
+                        "std.http.serve"))
             return false;
         if (!body.empty()) {
-            yyerror("std.http2.serve: body and body_stream cannot both be "
+            yyerror("std.http.serve: body and body_stream cannot both be "
                     "set");
             return false;
         }
     } else if (!body_value(dict_get(response, "body"), body,
-                           "std.http2.serve")) {
+                           "std.http.serve")) {
         return false;
     }
 
@@ -2980,7 +2981,7 @@ bool submit_server_response(h2_connection &connection, int32_t stream_id,
     auto add_response_header = [&](const std::string &name,
                                    const std::string &value) {
         if (name.empty() || name[0] == ':') {
-            yyerror("std.http2.serve header names must not be pseudo "
+            yyerror("std.http.serve header names must not be pseudo "
                     "headers");
             return false;
         }
@@ -3003,7 +3004,7 @@ bool submit_server_response(h2_connection &connection, int32_t stream_id,
             value_t *key = dict->payload->items[i].first;
             value_t *value = dict->payload->items[i].second;
             if (key->type != T_string) {
-                yyerror("std.http2.serve header names must be strings");
+                yyerror("std.http.serve header names must be strings");
                 return false;
             }
             std::string name = ((string_value_t *)key)->value;
@@ -3017,7 +3018,7 @@ bool submit_server_response(h2_connection &connection, int32_t stream_id,
                 list_value_t *list = (list_value_t *)value;
                 for (value_t *item : list->payload->items) {
                     if (!item || item->type != T_string) {
-                        yyerror("std.http2.serve header list values must be "
+                        yyerror("std.http.serve header list values must be "
                                 "strings");
                         return false;
                     }
@@ -3027,7 +3028,7 @@ bool submit_server_response(h2_connection &connection, int32_t stream_id,
                 }
                 continue;
             }
-            yyerror("std.http2.serve header names and values must be "
+            yyerror("std.http.serve header names and values must be "
                     "strings or string lists");
             return false;
         }
@@ -3071,7 +3072,7 @@ bool submit_server_response(h2_connection &connection, int32_t stream_id,
     int rv = nghttp2_submit_response(connection.session, stream_id,
                                      nva.data(), nva.size(), provider_ptr);
     if (rv != 0) {
-        yyerror("std.http2.serve: cannot submit response");
+        yyerror("std.http.serve: cannot submit response");
         return false;
     }
     std::shared_ptr<h2_connection::server_request> request =
@@ -3386,7 +3387,7 @@ void handle_h2_server_connection(value_t *stream, long long connection_id,
                     if (message.find("timed out") != std::string::npos)
                         timed_out = true;
                     else if (!message.empty())
-                        yyerror("std.http2.serve: %s", message.c_str());
+                        yyerror("std.http.serve: %s", message.c_str());
                 }
             }
             if (timed_out) {
@@ -3452,17 +3453,18 @@ void handle_h2_server_connection(value_t *stream, long long connection_id,
         freeval(stream);
 }
 
-value_t *http2_serve(const std::vector<value_t *> &args) {
+[[maybe_unused]] value_t *
+http2_serve(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 5 || args[0]->type != T_dict ||
         (args[1]->type != T_func && args[1]->type != T_builtin &&
          args[1]->type != T_method)) {
-        yyerror("std.http2.serve expects server, handler, optional "
+        yyerror("std.http.serve expects server, handler, optional "
                 "max_requests, max_per_connection, idle_timeout_ms");
         return NULL;
     }
     value_t *socket = dict_get(args[0], "socket");
     if (!socket) {
-        yyerror("std.http2.serve expects a std.http2 server");
+        yyerror("std.http.serve expects a std.http server");
         return NULL;
     }
 
@@ -3472,7 +3474,7 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
     for (size_t i = 2; i < args.size(); ++i) {
         if (args[i]->type != T_int ||
             ((int_value_t *)args[i])->value < 0) {
-            yyerror("std.http2.serve limits must be non-negative integers");
+            yyerror("std.http.serve limits must be non-negative integers");
             return NULL;
         }
         long long value = ((int_value_t *)args[i])->value;
@@ -3493,7 +3495,7 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
     if (cert_value || key_value) {
         if (!cert_value || !key_value ||
             cert_value->type != T_string || key_value->type != T_string) {
-            yyerror("std.http2.serve: invalid TLS server certificate");
+            yyerror("std.http.serve: invalid TLS server certificate");
             return NULL;
         }
         cert_file = ((string_value_t *)cert_value)->value;
@@ -3503,27 +3505,27 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
     value_t *client_auth_value = dict_get(args[0], "client_auth");
     if (client_ca_value) {
         if (client_ca_value->type != T_string) {
-            yyerror("std.http2.serve: invalid client_ca_file");
+            yyerror("std.http.serve: invalid client_ca_file");
             return NULL;
         }
         client_ca_file = ((string_value_t *)client_ca_value)->value;
     }
     if (client_auth_value) {
         if (client_auth_value->type != T_string) {
-            yyerror("std.http2.serve: invalid client_auth");
+            yyerror("std.http.serve: invalid client_auth");
             return NULL;
         }
         client_auth = ((string_value_t *)client_auth_value)->value;
     }
     std::vector<h2_tls_sni_cert> sni_certs;
-    if (!parse_h2_tls_certs(args[0], "std.http2.serve", sni_certs))
+    if (!parse_h2_tls_certs(args[0], "std.http.serve", sni_certs))
         return NULL;
 
     value_t *on_request_body = dict_get(args[0], "on_request_body");
     if (on_request_body && on_request_body->type == T_null)
         on_request_body = NULL;
     if (on_request_body && !callable_value(on_request_body)) {
-        yyerror("std.http2.serve on_request_body must be a function");
+        yyerror("std.http.serve on_request_body must be a function");
         return NULL;
     }
     bool stream_request_body = false;
@@ -3531,14 +3533,14 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
         dict_get(args[0], "stream_request_body");
     if (stream_body_value && stream_body_value->type != T_null) {
         if (stream_body_value->type != T_bool) {
-            yyerror("std.http2.serve stream_request_body must be a bool");
+            yyerror("std.http.serve stream_request_body must be a bool");
             return NULL;
         }
         stream_request_body =
             ((bool_value_t *)stream_body_value)->value;
     }
     if (stream_request_body && on_request_body) {
-        yyerror("std.http2.serve cannot combine stream_request_body with "
+        yyerror("std.http.serve cannot combine stream_request_body with "
                 "on_request_body");
         return NULL;
     }
@@ -3551,7 +3553,7 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
     if (max_connections_value) {
         if (max_connections_value->type != T_int ||
             ((int_value_t *)max_connections_value)->value < 0) {
-            yyerror("std.http2.serve max_connections must be a "
+            yyerror("std.http.serve max_connections must be a "
                     "non-negative integer");
             return NULL;
         }
@@ -3562,7 +3564,7 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
     if (max_body_value) {
         if (max_body_value->type != T_int ||
             ((int_value_t *)max_body_value)->value <= 0) {
-            yyerror("std.http2.serve max_body_bytes must be a positive "
+            yyerror("std.http.serve max_body_bytes must be a positive "
                     "integer");
             return NULL;
         }
@@ -3576,7 +3578,7 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
         handler_timeout_value->type != T_null) {
         if (handler_timeout_value->type != T_int ||
             ((int_value_t *)handler_timeout_value)->value < 0) {
-            yyerror("std.http2.serve handler_timeout_ms must be a "
+            yyerror("std.http.serve handler_timeout_ms must be a "
                     "non-negative integer");
             return NULL;
         }
@@ -3724,7 +3726,7 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
                 }
                 freeval(client);
 #else
-                yyerror("std.http2.serve: TLS is disabled");
+                yyerror("std.http.serve: TLS is disabled");
                 close_socket(client);
                 freeval(client);
                 continue;
@@ -3826,14 +3828,8 @@ value_t *call_http2_builtin(int functype,
             return http2_request_many(args);
         case B_http2_request_many_async:
             return http2_request_many_async(args);
-        case B_http2_listen:
-            return http2_listen(args);
-        case B_http2_listen_tls:
-            return http2_listen_tls(args);
-        case B_http2_serve:
-            return http2_serve(args);
         default:
-            yyerror("unknown std.http2 function");
+            yyerror("unknown std.http function");
             return NULL;
     }
 }

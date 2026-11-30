@@ -69,3 +69,48 @@ std.net.close(tcp);
 ```
 
 UDP 代码相应改为 `udp_sendto` / `udp_recvfrom` 及其 `*_task` 形式。
+
+## HTTP 客户端统一入口
+
+`std.http2.*` 已全部删除，不保留别名。HTTP/1.1 与 HTTP/2 客户端统一到
+`std.http.*`，通过 `options.protocol` 选择协议。详细方案见
+[`http-client-unification.md`](http-client-unification.md)。
+
+| 旧名 | 新名 | 说明 |
+| --- | --- | --- |
+| `std.http2.request` | `std.http.request` | 增加 `options.protocol: "http2"` |
+| `std.http2.get` | `std.http.get` | 增加 `options.protocol: "http2"` |
+| `std.http2.post` | `std.http.post` | 增加 `options.protocol: "http2"` |
+| `std.http2.request_task` | `std.http.request_task` | 增加 `options.protocol: "http2"` |
+| `std.http2.get_task` | `std.http.get_task` | 增加 `options.protocol: "http2"` |
+| `std.http2.post_task` | `std.http.post_task` | 增加 `options.protocol: "http2"` |
+| `std.http2.request_many` | `std.http.request_many` | 增加 `options.protocol: "http2"` |
+| `std.http2.request_many_task` | `std.http.request_many_task` | 增加 `options.protocol: "http2"` |
+| `std.http2.close` | `std.http.close` | 语义不变 |
+
+`std.http.get(url)` 默认使用 `protocol: "auto"`：HTTPS 通过 ALPN 协商
+`h2` / `http/1.1`，明文先按 HTTP/1.1 请求，失败后再探测 h2c 并以 HTTP/2 重试。
+需要强制协议时显式传 `"http1"` 或 `"http2"`；使用 `body_stream` 的 h2c 请求必须
+显式传 `"http2"`。所有响应都带 `protocol` 字段，HTTP/1.1 为
+`"http/1.1"`，HTTP/2 为 `"h2"`。
+
+旧代码：
+
+```text
+let a = std.http2.get("https://example.com/", {"decompress": true});
+let b = std.http2.post(url, "payload");
+```
+
+新代码：
+
+```text
+let a = std.http.get("https://example.com/", {
+  "protocol": "http2",
+  "decompress": true
+});
+let b = std.http.post(url, "payload", {"protocol": "http2"});
+```
+
+`http2` 下 `follow_redirects`、`max_redirects`、`upgrade` 会显式报错；
+`http1` 下 `settings`、`max_connections` 会显式报错。`max_header_bytes`
+在 HTTP/2 下映射为 `settings.max_header_list_size`。

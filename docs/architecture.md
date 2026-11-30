@@ -72,7 +72,7 @@ L0  platform          src/platform/：OS 原语（文件/时间/线程/进程/so
 - `file_lock.*` 同时供 app 工具和运行时模块加载使用；运行时缓存锁是进程级共享锁，用来阻止 `mod clean` 删除正在读取的缓存。
 - `std.set` / `deque` / `heap` 的值类型在 L1，`std.lru` / `std.route` / `std.graph` / `std.arena` / `std.path` 等 `lib/std/*.skein` 包由 L2 的 package loader 加载。
 - `lib/std/internal/container_adapter.skein` 是私有嵌入源，只由 `src/interpreter/std_namespace.cpp` 解析，不进入公开 package 列表。
-- `std.regex` 依赖 PCRE2、`std.compress` 依赖 zlib/brotli、`std.net` 依赖 libuv、`std.tls` 依赖 OpenSSL、`std.http2` 依赖 nghttp2、`std.ffi` 依赖 libffi：都属于 L3 可选模块。
+- `std.regex` 依赖 PCRE2、`std.compress` 依赖 zlib/brotli、`std.net` 依赖 libuv、`std.tls` 依赖 OpenSSL、`std.http` 的 HTTP/2 后端依赖 nghttp2、`std.ffi` 依赖 libffi：都属于 L3 可选模块。
 - `std.db` 的 SQLite / PostgreSQL / MySQL / MariaDB 驱动分别依赖 sqlite3 / libpq / MariaDB Connector/C（或 libmysqlclient）；驱动通过 `db_internal.h` 的 C++ 接口静态链接，不跨越 native module ABI。
 - `std.cache` 是 `lib/std/cache.skein` 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不引入额外 native 依赖。
 - `std.kv` 是 `lib/std/kv.skein` 内嵌包，默认复用 `std.db` 的 SQLite 后端；LevelDB / RocksDB 目录后端仅保留为未来能力。

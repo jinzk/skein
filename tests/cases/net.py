@@ -482,11 +482,11 @@ def run_cases():
             "}\n"
             f'let a = std.http.post('
             f'"http://127.0.0.1:{request_stream_port}/a", '
-            '{"body_stream": parts()});\n'
+            '{"protocol": "http1", "body_stream": parts()});\n'
             'std.io.println(std.bytes.to_string(a["body"]));\n'
             f'let b = std.http.post_task('
             f'"http://127.0.0.1:{request_stream_port}/b", '
-            '{"body_stream": async_parts()}).wait();\n'
+            '{"protocol": "http1", "body_stream": async_parts()}).wait();\n'
             'std.io.println(std.bytes.to_string(b["body"]));\n',
             timeout=15,
         )
@@ -735,7 +735,12 @@ def run_cases():
                 http_async_client.close()
             http_async_server_proc.wait(timeout=10)
 
-        http2_probe = run('import std;\nstd.dict.has(std, "http2")\n')
+        http2_probe = run(
+            "import std;\n"
+            'let c = std.http.thread_capabilities('
+            '{"strategy": "reuse_port"});\n'
+            'std.io.println(str(c["http2"]));\n'
+        )
         http2_enabled = "= true" in http2_probe.stdout
         if http2_enabled:
             http2_probe_sock = socket.socket()
@@ -790,16 +795,16 @@ def run_cases():
                 assert ready, "http2 server did not listen"
                 http2_client_proc = run(
                     "import std;\n"
-                    f'let a = std.http2.get('
+                    f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_port}/hello");\n'
                     'std.io.println(str(a["status"]) + " " + a["status_text"] '
                     '+ " " + a["protocol"]);\n'
                     'std.io.println(std.bytes.to_string(a["body"]));\n'
                     'std.io.println(a["headers"]["x-path"]);\n'
-                    f'let b = std.http2.post('
+                    f'let b = std.http.post('
                     f'"http://127.0.0.1:{http2_port}/post", "payload");\n'
                     'std.io.println(std.bytes.to_string(b["body"]));\n'
-                    'let c = std.http2.get_task('
+                    'let c = std.http.get_task('
                     f'"http://127.0.0.1:{http2_port}/async").wait();\n'
                     'std.io.println(std.bytes.to_string(c["body"]));\n',
                     timeout=15,
@@ -898,13 +903,13 @@ def run_cases():
                 flow_client = run(
                     "import std;\n"
                     + h2_build_body +
-                    f'let up = std.http2.post('
+                    f'let up = std.http.post('
                     f'"http://127.0.0.1:{flow_port}/upload", body,\n'
                     '  {"settings": {"initial_window_size": 16384}});\n'
                     'std.io.println("sent=" + str((body).length()));\n'
                     'std.io.println(str(up["status"]) + ":" + '
                     'std.bytes.to_string(up["body"]));\n'
-                    f'let down = std.http2.get('
+                    f'let down = std.http.get('
                     f'"http://127.0.0.1:{flow_port}/download",\n'
                     '  {"settings": {"initial_window_size": 16384}});\n'
                     'std.io.println("down=" + str((down["body"]).length()));\n',
@@ -955,7 +960,7 @@ def run_cases():
                 stream_client = run(
                     "import std;\n"
                     + h2_build_body +
-                    f'let r = std.http2.post('
+                    f'let r = std.http.post('
                     f'"http://127.0.0.1:{stream_port}/upload", body,\n'
                     '  {"settings": {"initial_window_size": 16384}});\n'
                     'std.io.println(str(r["status"]) + ":" + '
@@ -997,7 +1002,7 @@ def run_cases():
                     "import std;\n"
                     "let total = 0;\n"
                     "let chunks = 0;\n"
-                    f'let r = std.http2.get('
+                    f'let r = std.http.get('
                     f'"http://127.0.0.1:{back_port}/big",\n'
                     '  {"settings": {"initial_window_size": 16384},\n'
                     '   "on_body": func(chunk) {\n'
@@ -1048,7 +1053,7 @@ def run_cases():
                     for i in range(16))
                 many_client = run(
                     "import std;\n"
-                    f"let responses = std.http2.request_many(["
+                    f"let responses = std.http.request_many(["
                     f"{many_items}],\n"
                     '  {"settings": {"max_concurrent_streams": 2, '
                     '"initial_window_size": 16384}});\n'
@@ -1117,9 +1122,9 @@ def run_cases():
                 assert ready, "http2 goaway server did not listen"
                 http2_goaway_client = run(
                     "import std;\n"
-                    f'let a = std.http2.get('
+                    f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_goaway_port}/a");\n'
-                    f'let b = std.http2.get('
+                    f'let b = std.http.get('
                     f'"http://127.0.0.1:{http2_goaway_port}/b");\n'
                     'std.io.println(std.bytes.to_string(a["body"]));\n'
                     'std.io.println(std.bytes.to_string(b["body"]));\n',
@@ -1195,13 +1200,13 @@ def run_cases():
                     "func async_parts() {\n"
                     '  yield "h2-async";\n'
                     "}\n"
-                    f'let a = std.http2.post('
+                    f'let a = std.http.post('
                     f'"http://127.0.0.1:{http2_stream_port}/a", '
                     '{"body_stream": parts(), "on_body": func(chunk) {\n'
                     '  std.io.println("s=" + std.bytes.to_string(chunk));\n'
                     "}});\n"
                     'std.io.println("sb=" + std.bytes.to_string(a["body"]));\n'
-                    f'let b = std.http2.post_task('
+                    f'let b = std.http.post_task('
                     f'"http://127.0.0.1:{http2_stream_port}/b", '
                     '{"body_stream": async_parts(), '
                     '"on_body": func(chunk) {\n'
@@ -1280,10 +1285,10 @@ def run_cases():
                 assert ready, "http2 send stream server did not listen"
                 http2_send_client = run(
                     "import std;\n"
-                    f'let a = std.http2.get('
+                    f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_send_port}/a");\n'
                     'std.io.println(std.bytes.to_string(a["body"]));\n'
-                    f'let b = std.http2.get_task('
+                    f'let b = std.http.get_task('
                     f'"http://127.0.0.1:{http2_send_port}/b").wait();\n'
                     'std.io.println(std.bytes.to_string(b["body"]));\n',
                     timeout=15,
@@ -1347,7 +1352,7 @@ def run_cases():
                 assert ready, "http2 many server did not listen"
                 http2_many_client = run(
                     "import std;\n"
-                    "let rs = std.http2.request_many([\n"
+                    "let rs = std.http.request_many([\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_many_port}/a"}},\n'
                     f'  {{"url": '
@@ -1360,7 +1365,7 @@ def run_cases():
                     'std.io.println(std.bytes.to_string(rs[0]["body"]));\n'
                     'std.io.println(std.bytes.to_string(rs[1]["body"]));\n'
                     'std.io.println(std.bytes.to_string(rs[2]["body"]));\n'
-                    "let rs2 = std.http2.request_many_task([\n"
+                    "let rs2 = std.http.request_many_task([\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_many_port}/d"}},\n'
                     f'  {{"url": '
@@ -1446,7 +1451,7 @@ def run_cases():
                     "import std;\n"
                     "func p1() { yield \"one\"; }\n"
                     "func p2() { yield \"two\"; }\n"
-                    "let rs = std.http2.request_many([\n"
+                    "let rs = std.http.request_many([\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_ms_port}/a", '
                     '"method": "POST", "body_stream": p1(), '
@@ -1536,7 +1541,7 @@ def run_cases():
                     "    yield chunk;\n"
                     "  }\n"
                     "}\n"
-                    "let rs = std.http2.request_many([\n"
+                    "let rs = std.http.request_many([\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_set_port}/a", '
                     '"method": "POST", "body_stream": big()},\n'
@@ -1562,7 +1567,7 @@ def run_cases():
 
             bad_settings = run(
                 "import std;\n"
-                'std.http2.get("http://127.0.0.1:1/", '
+                'std.http.get("http://127.0.0.1:1/", '
                 '{"settings": {"max_frame_size": 100}});\n'
             )
             assert "max_frame_size must be between" in bad_settings.stderr, (
@@ -1587,7 +1592,7 @@ def run_cases():
 
             h2_comp_probe = run(
                 "import std;\n"
-                'std.http2.get("http://127.0.0.1:1/", '
+                'std.http.get("http://127.0.0.1:1/", '
                 '{"decompress": true});\n'
             )
             h2_compression_enabled = (
@@ -1651,29 +1656,29 @@ def run_cases():
                 h2_cookie_source = (
                     "import std;\n"
                     "let jar = {};\n"
-                    f'let a = std.http2.get('
+                    f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_cookie_port}/set", '
                     '{"cookie_jar": jar});\n'
-                    f'let b = std.http2.get('
+                    f'let b = std.http.get('
                     f'"http://127.0.0.1:{http2_cookie_port}/check", '
                     '{"cookie_jar": jar});\n'
                     'std.io.println(std.bytes.to_string(b["body"]));\n'
                     "let jar2 = {};\n"
-                    f'let c = std.http2.get_task('
+                    f'let c = std.http.get_task('
                     f'"http://127.0.0.1:{http2_cookie_port}/set", '
                     '{"cookie_jar": jar2}).wait();\n'
-                    f'let d = std.http2.get_task('
+                    f'let d = std.http.get_task('
                     f'"http://127.0.0.1:{http2_cookie_port}/check", '
                     '{"cookie_jar": jar2}).wait();\n'
                     'std.io.println(std.bytes.to_string(d["body"]));\n'
                 )
                 if h2_compression_enabled:
                     h2_cookie_source += (
-                        f'let g = std.http2.get('
+                        f'let g = std.http.get('
                         f'"http://127.0.0.1:{http2_cookie_port}/gzip", '
                         '{"decompress": true});\n'
                         'std.io.println(std.bytes.to_string(g["body"]));\n'
-                        f'let h = std.http2.get_task('
+                        f'let h = std.http.get_task('
                         f'"http://127.0.0.1:{http2_cookie_port}/gzip", '
                         '{"decompress": true}).wait();\n'
                         'std.io.println(std.bytes.to_string(h["body"]));\n'
@@ -1759,10 +1764,10 @@ def run_cases():
                 h2_many_source = (
                     "import std;\n"
                     "let jar = {};\n"
-                    f'let a = std.http2.get('
+                    f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_many2_port}/set", '
                     '{"cookie_jar": jar});\n'
-                    f'let rs = std.http2.request_many([\n'
+                    f'let rs = std.http.request_many([\n'
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_many2_port}/check"}},\n'
                     f'  {{"url": '
@@ -1773,7 +1778,7 @@ def run_cases():
                 )
                 if h2_compression_enabled:
                     h2_many_source += (
-                        f'let gs = std.http2.request_many([\n'
+                        f'let gs = std.http.request_many([\n'
                         f'  {{"url": '
                         f'"http://127.0.0.1:{http2_many2_port}/gzip"}},\n'
                         f'  {{"url": '
@@ -1847,7 +1852,7 @@ def run_cases():
                 assert ready, "http2 max_connections server did not listen"
                 client_source = (
                     "import std;\n"
-                    f'let a = std.http2.get('
+                    f'let a = std.http.get('
                     f'"http://127.0.0.1:{h2_maxconn_port}/a");\n'
                     'std.io.println(std.bytes.to_string(a["body"]));\n'
                 )
@@ -1935,7 +1940,7 @@ def run_cases():
                     '  yield " ";\n'
                     '  yield "world";\n'
                     "}\n"
-                    f'let a = std.http2.post('
+                    f'let a = std.http.post('
                     f'"http://127.0.0.1:{rb2_port}/a", '
                     '{"body_stream": parts()});\n'
                     'std.io.println(std.bytes.to_string(a["body"]));\n',
@@ -2003,7 +2008,7 @@ def run_cases():
                 started = time.time()
                 http2_conc_client = run(
                     "import std;\n"
-                    "let rs = std.http2.request_many([\n"
+                    "let rs = std.http.request_many([\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_conc_port}/a"}},\n'
                     f'  {{"url": '
@@ -2082,7 +2087,7 @@ def run_cases():
                 assert ready, "http2 multi-conn server did not listen"
                 client_source = (
                     "import std;\n"
-                    f'let a = std.http2.get('
+                    f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_mc_port}/a");\n'
                     'std.io.println(std.bytes.to_string(a["body"]));\n'
                 )
@@ -2166,11 +2171,11 @@ def run_cases():
                 started = time.time()
                 http2_shared_client = run(
                     "import std;\n"
-                    f'let t1 = std.http2.get_task('
+                    f'let t1 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_port}/a");\n'
-                    f'let t2 = std.http2.get_task('
+                    f'let t2 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_port}/b");\n'
-                    f'let t3 = std.http2.get_task('
+                    f'let t3 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_port}/c");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
@@ -2178,11 +2183,11 @@ def run_cases():
                     'std.io.println(std.bytes.to_string(a["body"]));\n'
                     'std.io.println(std.bytes.to_string(b["body"]));\n'
                     'std.io.println(std.bytes.to_string(c["body"]));\n'
-                    f'let p1 = std.http2.post_task('
+                    f'let p1 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_shared_port}/d", "one");\n'
-                    f'let p2 = std.http2.post_task('
+                    f'let p2 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_shared_port}/e", "two");\n'
-                    f'let p3 = std.http2.post_task('
+                    f'let p3 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_shared_port}/f", "three");\n'
                     "let d = p1.wait();\n"
                     "let e = p2.wait();\n"
@@ -2265,15 +2270,15 @@ def run_cases():
                 assert ready, "http2 shared goaway server did not listen"
                 http2_shared_go_client = run(
                     "import std;\n"
-                    f'let a = std.http2.get_task('
+                    f'let a = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_go_port}/a").wait();\n'
-                    f'let b = std.http2.get_task('
+                    f'let b = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_go_port}/b").wait();\n'
                     'std.io.println(std.bytes.to_string(a["body"]));\n'
                     'std.io.println(std.bytes.to_string(b["body"]));\n'
-                    f'let t1 = std.http2.get_task('
+                    f'let t1 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_go_port}/c");\n'
-                    f'let t2 = std.http2.get_task('
+                    f'let t2 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_go_port}/d");\n'
                     "let c = t1.wait();\n"
                     "let d = t2.wait();\n"
@@ -2344,9 +2349,9 @@ def run_cases():
                 assert ready, "http2 retry server did not listen"
                 http2_retry_client = run(
                     "import std;\n"
-                    f'let t1 = std.http2.get_task('
+                    f'let t1 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_retry_port}/a");\n'
-                    f'let t2 = std.http2.get_task('
+                    f'let t2 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_retry_port}/b");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
@@ -2419,9 +2424,9 @@ def run_cases():
                 assert ready, "http2 drain server did not listen"
                 http2_drain_client = run(
                     "import std;\n"
-                    f'let t1 = std.http2.get_task('
+                    f'let t1 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_drain_port}/a");\n'
-                    f'let t2 = std.http2.get_task('
+                    f'let t2 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_drain_port}/b");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
@@ -2495,12 +2500,12 @@ def run_cases():
                     "import std;\n"
                     "func p1() { yield \"hello\"; }\n"
                     "func p2() { yield \"world\"; }\n"
-                    f'let t1 = std.http2.post_task('
+                    f'let t1 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_ss_port}/a", '
                     '{"body_stream": p1(), "on_body": func(c) {\n'
                     '  std.io.println("s1=" + std.bytes.to_string(c));\n'
                     "}});\n"
-                    f'let t2 = std.http2.post_task('
+                    f'let t2 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_ss_port}/b", '
                     '{"body_stream": p2(), "on_body": func(c) {\n'
                     '  std.io.println("s2=" + std.bytes.to_string(c));\n'
@@ -2805,7 +2810,7 @@ def run_cases():
                     time.sleep(0.5)
                     h2_tls_client_proc = run(
                         "import std;\n"
-                        f'let a = std.http2.get('
+                        f'let a = std.http.get('
                         f'"https://127.0.0.1:{h2_tls_port}/secure", '
                         '{"tls": {"verify": false}});\n'
                         'std.io.println(str(a["status"]) + " " + a["protocol"]);\n'
@@ -3621,7 +3626,7 @@ def run_cases():
                     time.sleep(0.5)
                     h2_mtls_client = run(
                         "import std;\n"
-                        f'let a = std.http2.get('
+                        f'let a = std.http.get('
                         f'"https://localhost:{h2_mtls_port}/secure", '
                         '{"tls": {'
                         f'"ca_file": "{ca_cert}", '
@@ -3936,7 +3941,7 @@ def run_cases():
                         if http2_enabled:
                             h2 = run(
                                 "import std;\n"
-                                f'let a = std.http2.get('
+                                f'let a = std.http.get('
                                 f'"https://127.0.0.1:{rp_port}/h2", '
                                 '{"tls": {"verify": false}});\n'
                                 'std.io.println(str(a["status"]) + " " + '
@@ -5142,12 +5147,13 @@ def run_cases():
                 '  yield " ";\n'
                 '  yield "world";\n'
                 "}\n"
-                f'let a = std.http2.post('
+                f'let a = std.http.post('
                 f'"http://127.0.0.1:{pull2_port}/a", '
-                '{"body_stream": parts()});\n'
+                '{"protocol": "http2", "body_stream": parts()});\n'
                 'std.io.println(std.bytes.to_string(a["body"]));\n'
-                f'let b = std.http2.get('
-                f'"http://127.0.0.1:{pull2_port}/b");\n'
+                f'let b = std.http.get('
+                f'"http://127.0.0.1:{pull2_port}/b", '
+                '{"protocol": "http2"});\n'
                 'std.io.println(std.bytes.to_string(b["body"]));\n',
                 timeout=15,
             )
@@ -5456,6 +5462,128 @@ def run_cases():
             stdout_all=["= ipv4", "= ipv4"],
         )
         close_thread.join(timeout=5)
+
+        unified_h1_proc, unified_h1_port = start_server(
+            "import std;\n"
+            "func handler(req) {\n"
+            '  return {"status": 200, "body": "h1:" + req["method"] + ":" + '
+            'req["path"]};\n'
+            "}\n"
+            'let s = std.http.listen("127.0.0.1", 0);\n'
+            'std.io.println(str(s["port"]));\n'
+            "std.io.flush(std.io.stdout);\n"
+            'let srv = std.http.server({\n'
+            '  "model": "fiber",\n'
+            '  "protocol": "http1",\n'
+            '  "socket": s,\n'
+            '  "handler": handler,\n'
+            '  "limits": {"max_requests": 16}\n'
+            "});\n"
+            "srv.serve();\n",
+            "unified http1 server",
+        )
+        try:
+            h1_url = f"http://127.0.0.1:{unified_h1_port}/auto"
+            check(
+                "std http auto falls back to http1",
+                "import std;\n"
+                f'let url = "{h1_url}";\n'
+                "let a = std.http.get(url);\n"
+                'std.io.println(a["protocol"]);\n'
+                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'let b = std.http.get_task(url, '
+                '{"protocol": "http1"}).wait();\n'
+                'std.io.println(b["protocol"]);\n'
+                'std.io.println(std.bytes.to_string(b["body"]));\n',
+                stdout_all=[
+                    "http/1.1",
+                    "h1:GET:/auto",
+                ],
+            )
+            check(
+                "std http request_many task",
+                "import std;\n"
+                f'let url = "http://127.0.0.1:{unified_h1_port}";\n'
+                "let rs = std.http.request_many_task([\n"
+                '  {"url": url + "/a"},\n'
+                '  {"method": "POST", "url": url + "/b", "body": "x"},\n'
+                '  {"url": url + "/c"}\n'
+                '], {"protocol": "http1"}).wait();\n'
+                'std.io.println(str(rs.length()));\n'
+                'for r in rs {\n'
+                '  std.io.println(r["protocol"] + " " + '
+                'std.bytes.to_string(r["body"]));\n'
+                "}\n",
+                stdout_all=[
+                    "http/1.1 h1:GET:/a",
+                    "http/1.1 h1:POST:/b",
+                    "http/1.1 h1:GET:/c",
+                ],
+            )
+        finally:
+            if unified_h1_proc.poll() is None:
+                unified_h1_proc.terminate()
+                unified_h1_proc.wait(timeout=5)
+
+        unified_h2_proc, unified_h2_port = start_server(
+            "import std;\n"
+            "func handler(req) {\n"
+            '  return {"status": 200, "body": "h2:" + req["method"] + ":" + '
+            'req["path"]};\n'
+            "}\n"
+            'let s = std.http.listen("127.0.0.1", 0);\n'
+            'std.io.println(str(s["port"]));\n'
+            "std.io.flush(std.io.stdout);\n"
+            'let srv = std.http.server({\n'
+            '  "model": "fiber",\n'
+            '  "protocol": "http2",\n'
+            '  "socket": s,\n'
+            '  "handler": handler,\n'
+            '  "limits": {"max_requests": 16}\n'
+            "});\n"
+            "srv.serve();\n",
+            "unified http2 server",
+        )
+        try:
+            check(
+                "std http auto selects http2",
+                "import std;\n"
+                f'let url = "http://127.0.0.1:{unified_h2_port}/auto";\n'
+                "let a = std.http.get(url);\n"
+                'std.io.println(a["protocol"]);\n'
+                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'let b = std.http.get_task(url, '
+                '{"protocol": "http2"}).wait();\n'
+                'std.io.println(b["protocol"]);\n'
+                'std.io.println(std.bytes.to_string(b["body"]));\n',
+                stdout_all=["h2", "h2:GET:/auto"],
+            )
+        finally:
+            if unified_h2_proc.poll() is None:
+                unified_h2_proc.terminate()
+                unified_h2_proc.wait(timeout=5)
+
+        check(
+            "std http protocol validation",
+            "import std;\n"
+            'std.http.get("http://127.0.0.1:1/", '
+            '{"protocol": "bogus"});\n',
+            stderr="unknown protocol",
+        )
+        check(
+            "std http http1 rejects settings",
+            "import std;\n"
+            'std.http.get("http://127.0.0.1:1/", '
+            '{"protocol": "http1", "settings": {}});\n',
+            stderr="require",
+        )
+        check(
+            "std http http2 rejects upgrade",
+            "import std;\n"
+            'std.http.get("http://127.0.0.1:1/", '
+            '{"protocol": "http2", "upgrade": true});\n',
+            stderr="not supported with protocol",
+        )
 
         # UDP: bind / sendto / recvfrom, address helpers, options and tasks.
         # Use caller-chosen ports and keep stdout quiet until after recvfrom:

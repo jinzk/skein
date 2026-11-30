@@ -3226,13 +3226,15 @@ def check_extended_stdlib():
                     assert http2_flag == "true", info_line
                     client = run(
                         "import std;\n"
-                        f'let a = std.http2.get('
-                        f'"http://127.0.0.1:{port_text}/h2");\n'
+                        f'let a = std.http.get('
+                        f'"http://127.0.0.1:{port_text}/h2", '
+                        '{"protocol": "http2"});\n'
                         'std.io.println(str(a["status"]) + " " + '
                         'a["protocol"]);\n'
                         'std.io.println(std.bytes.to_string(a["body"]));\n'
                         f'let b = std.http.get('
-                        f'"http://127.0.0.1:{port_text}/h1");\n'
+                        f'"http://127.0.0.1:{port_text}/h1", '
+                        '{"protocol": "http1"});\n'
                         'std.io.println(str(b["status"]));\n'
                         'std.io.println(std.bytes.to_string(b["body"]));\n',
                         timeout=20,
@@ -3305,15 +3307,15 @@ def check_extended_stdlib():
                     assert info_line.endswith(":true"), info_line
                     client = run(
                         "import std;\n"
-                        f'let a = std.http2.get('
+                        f'let a = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h2", '
-                        '{"tls": {"verify": false}});\n'
+                        '{"protocol": "http2", "tls": {"verify": false}});\n'
                         'std.io.println(str(a["status"]) + " " + '
                         'a["protocol"]);\n'
                         'std.io.println(std.bytes.to_string(a["body"]));\n'
                         f'let b = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h1", '
-                        '{"tls": {"verify": false}});\n'
+                        '{"protocol": "http1", "tls": {"verify": false}});\n'
                         'std.io.println(str(b["status"]));\n'
                         'std.io.println(std.bytes.to_string(b["body"]));\n',
                         timeout=20,
@@ -3371,15 +3373,15 @@ def check_extended_stdlib():
                     assert info_line.endswith(":true"), info_line
                     client = run(
                         "import std;\n"
-                        f'let a = std.http2.get('
+                        f'let a = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h2", '
-                        '{"tls": {"verify": false}});\n'
+                        '{"protocol": "http2", "tls": {"verify": false}});\n'
                         'std.io.println(str(a["status"]) + " " + '
                         'a["protocol"]);\n'
                         'std.io.println(std.bytes.to_string(a["body"]));\n'
                         f'let b = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h1", '
-                        '{"tls": {"verify": false}});\n'
+                        '{"protocol": "http1", "tls": {"verify": false}});\n'
                         'std.io.println(str(b["status"]));\n'
                         'std.io.println(std.bytes.to_string(b["body"]));\n',
                         timeout=30,

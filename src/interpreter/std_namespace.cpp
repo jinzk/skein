@@ -694,12 +694,14 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("http"),
         builtin_module({
-            {"request", B_http_request},
-            {"get", B_http_get},
-            {"post", B_http_post},
-            {"request_task", B_http_request_async},
-            {"get_task", B_http_get_async},
-            {"post_task", B_http_post_async},
+            {"request", B_http_client_request},
+            {"get", B_http_client_get},
+            {"post", B_http_client_post},
+            {"request_task", B_http_client_request_async},
+            {"get_task", B_http_client_get_async},
+            {"post_task", B_http_client_post_async},
+            {"request_many", B_http_request_many},
+            {"request_many_task", B_http_request_many_async},
             {"server", B_http_server},
             {"listen", B_http_listen},
             {"listen_tls", B_http_listen_tls},
@@ -715,21 +717,6 @@ value_t *build_namespace_impl() {
             {"json_error", B_http_json_error},
             {"set_cookie", B_http_set_cookie},
         })));
-#ifdef SKEIN_ENABLE_HTTP2
-    root->payload->items.push_back(std::make_pair(
-        newstrval("http2"),
-        builtin_module({
-            {"request", B_http2_request},
-            {"get", B_http2_get},
-            {"post", B_http2_post},
-            {"request_task", B_http2_request_async},
-            {"get_task", B_http2_get_async},
-            {"post_task", B_http2_post_async},
-            {"request_many", B_http2_request_many},
-            {"request_many_task", B_http2_request_many_async},
-            {"close", B_http_close},
-        })));
-#endif
 #ifdef SKEIN_ENABLE_DB
     root->payload->items.push_back(std::make_pair(
         newstrval("db"),

@@ -539,7 +539,7 @@ struct Handler {
 - `std.iter.map/filter` 会检查回调签名；`std.fn.compose/pipe` 只接受两个函数并推导完整组合类型，更多函数请嵌套组合；
 - `task[T]` 可用于变量、参数和返回类型；`launch f()` 推导为 `task[T]`；
 - task 方法有静态类型：`t.wait() -> T`、`t.try_wait() -> result[T, error]`、`t.detach() -> task[T]`；`task[T]` 采用 invariant；
-- 部分 `std.net` / `std.io` / `std.http` / `std.http2` / `std.websocket` 的 `*_task` builtin 返回 `task[...]`，例如 `std.http.get_task` 返回 `task[dict[string, any]]`；其余未覆盖的异步 builtin 仍可能退化为 `any`；
+- 部分 `std.net` / `std.io` / `std.http` / `std.websocket` 的 `*_task` builtin 返回 `task[...]`，例如 `std.http.get_task` 返回 `task[dict[string, any]]`；其余未覆盖的异步 builtin 仍可能退化为 `any`；
 - 提供不可构造的静态 userdata 类型 `socket`、`listener`、`websocket`、`stream`；网络、I/O 和文件接口会返回这些类型，`socket` 可传给接受 `stream` 的接口；
 - `std.task.catch` 返回 `task[result[T, error]]`；`std.task.try_wait` / `std.task.try_wait_all` / `std.task.timeout` 返回 `result[...]`；
 - generator 函数的类型为 `(参数) -> generator[T]`，`T` 由函数体中的 `yield` 表达式合并得到；发送值类型可以写成 `generator[T, S]`；
@@ -2938,8 +2938,8 @@ let dispatch = dispatchSrv.capabilities();
   值：支持 `reuse_port` 的平台解析为 `reuse_port`，否则解析为 `dispatch`。
 
 服务端统一为 `std.http.server(config)`：先选 `model`，再选 `strategy`，最后选
-`protocol`。协议是模型下面的一层，不再通过选择 `std.http` 或 `std.http2`
-表达。五种运行组合如下：
+`protocol`。协议是模型下面的一层，客户端也在 `std.http.*` 内通过
+`options.protocol` 选择，不再有独立的 `std.http2` 模块。五种运行组合如下：
 
 - `model: "fiber"`：单进程事件循环，无池化开销，用 `handler` 函数；
 - `model: "threads"` + `strategy: "dispatch"` / `"reuse_port"`：线程池；

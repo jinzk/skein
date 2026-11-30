@@ -413,7 +413,9 @@ std::string connection_key(const url_parts &url, bool verify,
                            const std::string &ca_file,
                            const std::string &cert_file,
                            const std::string &key_file) {
-    std::string key = url.tls ? "https://" : "http://";
+    /* The protocol tag is part of the key so a unified client can never reuse
+     * an HTTP/1.1 connection after protocol negotiation selected HTTP/2. */
+    std::string key = url.tls ? "http1:https://" : "http1:http://";
     key += url.host;
     key += ":";
     key += std::to_string(url.port);
@@ -995,6 +997,9 @@ value_t *make_response(const http1::message &message) {
     dict_set(response, "body", newbytesval(message.body));
     dict_set(response, "http_major", newintval(message.http_major));
     dict_set(response, "http_minor", newintval(message.http_minor));
+    std::string protocol = "http/" + std::to_string(message.http_major) +
+                           "." + std::to_string(message.http_minor);
+    dict_set(response, "protocol", newstrval(protocol.c_str()));
     dict_set(response, "set_cookie", set_cookie_list(message.headers));
     return response;
 }

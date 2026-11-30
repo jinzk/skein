@@ -699,6 +699,9 @@ struct value_t *call_builtin(int functype,
 #endif
     if (functype >= B_compress_gzip && functype <= B_compress_inflate)
         return call_compress_builtin(functype, args);
+    if (functype >= B_http_client_request &&
+        functype <= B_http_request_many_async)
+        return call_http_client_builtin(functype, args);
     if ((functype >= B_http_request &&
          functype <= B_http_set_cookie) ||
         functype == B_http_server)

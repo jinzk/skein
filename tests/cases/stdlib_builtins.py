@@ -2175,6 +2175,7 @@ def run_cases():
         '"path_abs", "path_normalize"]);\n'
         '  stale = stale + count_stale(path, ["AUTO", "detect", "host", '
         '"join_list"]);\n'
+        '  if (std.dict.has(std, "http2")) { stale = stale + 1; }\n'
         '  std.io.println("stale=" + str(stale));\n'
         '  std.io.println("primary=" + str(std.dict.has(std.process, "run_command")) + '
         '"," + str(std.dict.has(std.thread, "spawn_script")) + "," + '
@@ -2235,6 +2236,9 @@ def run_cases():
         'str(std.dict.has(std.fs, "glob_task")) + "," + '
         'str(std.dict.has(std.fs, "which_task")) + "," + '
         'str(std.dict.has(std.fs, "mkdtemp_task")));\n'
+        '  std.io.println("http_unified=" + '
+        'str(std.dict.has(std.http, "request_many")) + "," + '
+        'str(std.dict.has(std.http, "request_many_task")));\n'
         '  std.io.println("path_new=" + '
         'str(std.dict.has(path, "style")) + "," + '
         'str(std.dict.has(path, "sep")) + "," + '
@@ -2262,6 +2266,7 @@ def run_cases():
         stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1\n"
         "io_new=1,1,1,1,1,1,1,1,1,1,1,1,1\n"
         "fs_new=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1\n"
+        "http_unified=1,1\n"
         "path_new=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1\n"
         "unbounded=-1\n",
     )
@@ -3524,7 +3529,7 @@ def run_cases():
             "  std.error.recover!(0);\n"
             "};\n"
             'std.io.println("ok");\n',
-            stdout="= ok",
+            stdout="ok",
         )
         check(
             "process io attaches existing handle",

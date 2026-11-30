@@ -461,6 +461,7 @@ add_library(skein_builtins STATIC
   src/builtins/filetype.cpp
   src/builtins/fs_extra.cpp
   src/builtins/http.cpp
+  src/builtins/http_client.cpp
   src/builtins/http1_parser.cpp
   src/builtins/io.cpp
   src/builtins/net.cpp
@@ -713,7 +714,7 @@ if(SKEIN_ENABLE_COMPRESSION)
   endif()
 endif()
 
-option(SKEIN_ENABLE_HTTP2 "Enable the optional std.http2 module (requires nghttp2)" ON)
+option(SKEIN_ENABLE_HTTP2 "Enable the HTTP/2 backend (requires nghttp2)" ON)
 if(SKEIN_ENABLE_HTTP2)
   if(PKG_CONFIG_FOUND)
     pkg_check_modules(NGHTTP2 QUIET IMPORTED_TARGET libnghttp2)
@@ -724,7 +725,7 @@ if(SKEIN_ENABLE_HTTP2)
     target_compile_definitions(skein_interpreter PRIVATE SKEIN_ENABLE_HTTP2=1)
     target_link_libraries(skein_builtins PUBLIC PkgConfig::NGHTTP2)
   else()
-    message(STATUS "nghttp2 not found; std.http2 is disabled")
+    message(STATUS "nghttp2 not found; HTTP/2 client support is disabled")
   endif()
 endif()
 

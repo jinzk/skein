@@ -282,15 +282,15 @@ std.io.println(\"served \" + str(n));
     try:
         client = run(
             "import std;\n"
-            f'let a = std.http2.get("http://127.0.0.1:{port}/ctx?a=1",\n'
+            f'let a = std.http.get("http://127.0.0.1:{port}/ctx?a=1",\n'
             '  {"headers": {"Cookie": "sid=abc"}});\n'
             'std.io.println(str(a["status"]));\n'
             'std.io.println(str((a["set_cookie"]).length()));\n'
             'std.io.println(std.bytes.to_string(a["body"]));\n'
-            f'let b = std.http2.get("http://127.0.0.1:{port}/boom");\n'
+            f'let b = std.http.get("http://127.0.0.1:{port}/boom");\n'
             'std.io.println(str(b["status"]));\n'
             'std.io.println(std.bytes.to_string(b["body"]));\n'
-            f'let c = std.http2.get("http://127.0.0.1:{port}/slow");\n'
+            f'let c = std.http.get("http://127.0.0.1:{port}/slow");\n'
             'std.io.println(str(c["status"]));\n'
             'std.io.println(std.bytes.to_string(c["body"]));\n'
         )

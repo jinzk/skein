@@ -198,16 +198,6 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         result = thread_type;
         return true;
     }
-    if (path == "std.thread.spawn_script_with_channel") {
-        if (!check_arity(3, 4) ||
-            !check_arg(0, type_builtin(TYPE_STRING), false) ||
-            !check_arg(1, thread_message_type, false) ||
-            !check_arg(2, type_builtin(TYPE_INT), false) ||
-            !check_arg(3, dict_any, false))
-            return true;
-        result = thread_type;
-        return true;
-    }
     if (path == "std.thread.select") {
         if (!check_arity(1, 2) || !check_arg(0, endpoint_list, false) ||
             !check_arg(1, type_builtin(TYPE_INT), false))
@@ -225,8 +215,13 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
                      : type_builtin(TYPE_NULL);
         return true;
     }
-    if (path == "std.thread.debug_counts" ||
-        path == "std.thread.capabilities") {
+    if (path == "std.thread.debug_counts") {
+        if (!check_arity(0, 0))
+            return true;
+        result = dict_any;
+        return true;
+    }
+    if (path == "std.sys.capabilities") {
         if (!check_arity(0, 0))
             return true;
         result = dict_any;
@@ -315,8 +310,7 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         result = type_builtin(TYPE_STRING);
         return true;
     }
-    if (path == "std.process.status" ||
-        path == "std.process.command_status") {
+    if (path == "std.process.command_status") {
         if (!check_arity(1, 2) ||
             !check_arg(0, type_builtin(TYPE_STRING), false) ||
             !check_arg(1, dict_any, false))

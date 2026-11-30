@@ -378,6 +378,7 @@ value_t *build_namespace_impl() {
             {"exit", B_sys_exit},
             {"is_main", B_sys_is_main},
             {"os_info", B_sys_os_info},
+            {"capabilities", B_sys_capabilities},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("crypto"),
@@ -407,7 +408,6 @@ value_t *build_namespace_impl() {
         newstrval("process"),
         builtin_module({
             {"command", B_command},
-            {"status", B_command_status},
             {"command_status", B_command_status},
             {"run_command", B_process_run_command},
             {"spawn_command", B_process_spawn_command},
@@ -449,13 +449,11 @@ value_t *build_namespace_impl() {
         {"spawn_source", B_thread_spawn_source},
         {"spawn_function", B_thread_spawn_function},
         {"spawn_entry", B_thread_spawn_entry},
-        {"spawn_script_with_channel", B_thread_spawn_script_with_channel},
         {"debug_counts", B_thread_debug_counts},
         {"collect", B_thread_collect},
         {"select", B_thread_select},
         {"try_broadcast", B_thread_try_broadcast},
         {"broadcast", B_thread_broadcast},
-        {"capabilities", B_thread_capabilities},
     });
     dict_append_item((struct dict_value_t *)thread_module,
                      newstrval("Message"), message_namespace);

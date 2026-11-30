@@ -2146,9 +2146,10 @@ def run_cases():
         "}\n"
         "func main() {\n"
         "  let stale = 0;\n"
-        '  stale = stale + count_stale(std.process, ["run", "spawn"]);\n'
+        '  stale = stale + count_stale(std.process, ["run", "spawn", "status"]);\n'
         "  stale = stale + count_stale(std.thread, [\"spawn\", "
-        '"spawn_with_channel", "spawn_with_duplex", "unbounded_channel"]);\n'
+        '"spawn_with_channel", "spawn_with_duplex", "unbounded_channel", '
+        '"spawn_script_with_channel", "capabilities"]);\n'
         '  stale = stale + count_stale(std.io, ["read_async", "write_async"]);\n'
         "  stale = stale + count_stale(std.net, [\"tcp_connect_async\", "
         '"tcp_listen_async", "accept_async", "send_async", "recv_async", '
@@ -2185,7 +2186,8 @@ def run_cases():
         'str(std.dict.has(std.websocket, "connect_task")) + "," + '
         'str(std.dict.has(std.ffi, "call_task")) + "," + '
         'str(std.dict.has(std.type, "package_name")) + "," + '
-        'str(std.dict.has(std.type, "module_name")));\n'
+        'str(std.dict.has(std.type, "module_name")) + "," + '
+        'str(std.dict.has(std.sys, "capabilities")));\n'
         '  std.io.println("io_new=" + '
         'str(std.dict.has(std.io, "read_text")) + "," + '
         'str(std.dict.has(std.io, "read_line_text")) + "," + '
@@ -2263,7 +2265,7 @@ def run_cases():
         '  std.io.println("unbounded=" + str(ends[0].capacity));\n'
         "}\n"
         "main();\n",
-        stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1\n"
+        stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1,1\n"
         "io_new=1,1,1,1,1,1,1,1,1,1,1,1,1\n"
         "fs_new=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1\n"
         "http_unified=1,1\n"

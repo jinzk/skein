@@ -2828,11 +2828,12 @@ Channel 是唯一的有方向模型；旧的共享队列与 `std.thread.duplex` 
 `endpoint.child` / `endpoint.peer` 返回对端端点。
 
 ```text
-std.thread.spawn_script_with_channel(script, message, capacity[, options]) -> thread
+std.thread.spawn_script(script, message[, options]) -> thread
+options: {"entry": string, "channel": int}
 thread.channel -> endpoint
 ```
 
-- `spawn_script_with_channel` 创建端点对，子端注入 `ctx.handles["channel"]`，父端通过 `thread.channel` 访问；
+- `spawn_script` 的 `options.channel` 创建端点对，子端注入 `ctx.handles["channel"]`，父端通过 `thread.channel` 访问；`channel` 取非负整数或 `-1`（无界），旧 `spawn_script_with_channel` 已删除；
 - `close_send` 只关闭 out 方向；对端 `recv` 排空后得到 `null`；
 - `close_recv` 只关闭 in 方向；`closed` 反映任一方向关闭；
 - `select` 接受端点并使用其 in 方向；`broadcast` / `try_broadcast` 向端点列表的 out 方向各发一份；
@@ -2884,7 +2885,7 @@ print(r["value"].payload["v"]);
 #### 能力查询
 
 ```text
-std.thread.capabilities() -> dict
+std.sys.capabilities() -> dict
 ```
 
 返回全局能力：
@@ -2934,7 +2935,7 @@ let dispatch = dispatchSrv.capabilities();
 - `"auto"`：查询当前平台能力；不支持 `reuse_port` 的平台返回
   `reuse_port=false`；
 - `"reuse_port"`：不支持的平台会报错；
-- 返回字段与 `std.thread.capabilities()` 一致。启动服务时 `"auto"` 是推荐
+- 返回字段与 `std.sys.capabilities()` 一致。启动服务时 `"auto"` 是推荐
   值：支持 `reuse_port` 的平台解析为 `reuse_port`，否则解析为 `dispatch`。
 
 服务端统一为 `std.http.server(config)`：先选 `model`，再选 `strategy`，最后选
@@ -3000,6 +3001,7 @@ std.sys.executable()  → string        // 解释器可执行文件
 std.sys.exit([code])                  // 停止脚本并以 code（0–255）退出
 std.sys.is_main()     → bool          // 当前代码是否属于入口 main 包
 std.sys.os_info()     → dict          // {name, version, release, arch, reuse_port}
+std.sys.capabilities() → dict         // 本构建/运行时实际启用的能力快照
 ```
 
 解释器选项必须写在脚本路径之前；脚本路径之后的所有参数（包括以 `-` 开头的）
@@ -3023,6 +3025,12 @@ libuv `uv_os_uname()`，查询失败时为空串；`reuse_port` 是 bool，表�
 是否支持 libuv `UV_TCP_REUSEPORT`（Linux / FreeBSD / DragonFly / Solaris / AIX
 为 `true`）。例如 Windows 上可能得到
 `{name: windows, version: Windows 11 Pro, release: 10.0.26300, arch: x86_64, reuse_port: false}`。
+
+`std.sys.capabilities()` 返回本构建/运行时实际启用的能力快照：`schema` /
+`platform` / `strategy` / `strategies` / `reuse_port` / `dispatch` / `http1` /
+`http2` / `tls` / `keep_alive` / `stream_request_body` / `stream_response` /
+`websocket` / `sse` / `raw_socket`。字段只追加、不重命名、不删除，适用于能力探测；
+它不替代 `os_info()` 的静态平台信息。旧 `std.thread.capabilities()` 已删除。
 
 拿到 `reuse_port` 即可自行决定 HTTP server 的模型，例如：
 

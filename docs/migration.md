@@ -114,3 +114,50 @@ let b = std.http.post(url, "payload", {"protocol": "http2"});
 `http2` 下 `follow_redirects`、`max_redirects`、`upgrade` 会显式报错；
 `http1` 下 `settings`、`max_connections` 会显式报错。`max_header_bytes`
 在 HTTP/2 下映射为 `settings.max_header_list_size`。
+
+## 进程 / 线程 API 清理
+
+详细方案见 [`process-api-refactor.md`](process-api-refactor.md)。旧名全部删除，
+不保留别名；已删除名字的 builtin ID 和诊断 case 继续保留，不重编号。
+
+### 函数与返回形状
+
+| 旧名 / 旧形状 | 新名 / 新形状 | 说明 |
+| --- | --- | --- |
+| `std.process.status` | `std.process.command_status` | 冗余别名删除 |
+| `std.process.spawn_pipe(...)` 返回 `process_io` | 返回 `{"process": <spawn dict>, "io": <process_io>}` | 生命周期只由 `process` 字段控制 |
+| `process_io.wait()` / `kill()` / `pid()` / `process` | 改用返回的 `process` 字段 | `process_io` 只做字节 I/O，不属于 `stream` |
+| `std.process.wait(p, timeout_ms)` 超时 SIGTERM | 超时只报错，默认不杀进程 | 需要旧行为时传第三个 options：`{"terminate_on_timeout": true}`；也可显式 `kill` 后 `wait` |
+| `std.thread.capabilities()` | `std.sys.capabilities()` | 返回字段不变；只追加 key，不重命名、不删除 |
+| `std.thread.spawn_script_with_channel(script, msg, capacity[, options])` | `std.thread.spawn_script(script, msg, {"channel": capacity[, "entry": ...]})` | 子端仍注入 `ctx.handles["channel"]`，父端仍是 `thread.channel` |
+| `std.thread.Channel.unbounded()` | 同名保留 | 现在是注册式静态成员，等价于 `Channel(-1)` |
+
+### 静态类型
+
+- `process` / `process_io` / `process_pipe` 是具体类型，`process_handle` 是能力类型；
+- `process` 可赋给 `process_handle`，反向不允许；
+- `process_pipe` 属于 `stream`，`process_io` 不属于 `stream`；
+- `thread_endpoint` 属于 `endpoint`；`thread_future` / `worker_job` 属于 `job`。
+
+### 迁移示例
+
+旧代码：
+
+```text
+let piped = std.process.spawn_pipe("/bin/cat");
+piped.write("hello");
+piped.wait();
+let caps = std.thread.capabilities();
+let t = std.thread.spawn_script_with_channel("worker.skein", msg, 1);
+```
+
+新代码：
+
+```text
+let piped = std.process.spawn_pipe("/bin/cat");
+piped["io"].write("hello");
+std.process.wait(piped["process"]);
+let caps = std.sys.capabilities();
+let t = std.thread.spawn_script("worker.skein", msg, {"channel": 1});
+let reply = t.channel.recv(1000);
+```

@@ -2028,6 +2028,44 @@ def run_cases():
           env=WARN_ENV,
           not_stderr="type warning")
 
+    check("sys capabilities static type",
+          "import std;\n"
+          "func check() {\n"
+          "  let caps: dict[string, any] = std.sys.capabilities();\n"
+          "  let schema: any = caps[\"schema\"];\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("sys capabilities rejects arguments",
+          "import std;\n"
+          "std.sys.capabilities(1)\n",
+          stderr="expected 0 argument(s), got 1")
+
+    check("thread spawn_script channel option",
+          "import std;\n"
+          "func check() {\n"
+          "  let msg = std.thread.Message.from({\"x\": 1});\n"
+          "  let opts = {\"channel\": 1, \"entry\": \"main\"};\n"
+          "  let t: thread = std.thread.spawn_script(\"worker.skein\", msg, opts);\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("removed thread capabilities name",
+          "import std;\n"
+          "std.thread.capabilities()\n",
+          stderr="key not found")
+
+    check("removed process status name",
+          "import std;\n"
+          "std.process.status(\"true\")\n",
+          stderr="key not found")
+
+    check("removed spawn_script_with_channel name",
+          "import std;\n"
+          "std.thread.spawn_script_with_channel(\"a\", "
+          "std.thread.Message.from({}), 1)\n",
+          stderr="key not found")
+
     check("tcp_send rejects tcp_listener",
           "import std;\n"
           "func check() {\n"

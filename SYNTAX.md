@@ -3435,7 +3435,7 @@ import std;
 std.env.get(name[, default]) / has(name) / set(name, value)
 std.env.unset(name) / all()
 std.sys.args() / script() / executable()
-std.sys.exit([code]) / is_main() / os_info()
+std.sys.exit([code]) / is_main() / os_info() / capabilities()
 
 std.fs.exists(path)                       → bool
 std.fs.listdir(path[, options]) / mkdir(path[, options])
@@ -6010,14 +6010,18 @@ std.thread.spawn_script
 std.thread.spawn_source
 std.thread.spawn_function
 std.thread.spawn_entry
-std.thread.spawn_script_with_channel
 std.thread.select
 std.thread.try_broadcast
 std.thread.broadcast
 std.thread.debug_counts
 std.thread.collect
-std.thread.capabilities
 ```
+
+`std.thread.Channel.unbounded` 是 `Channel` 的注册静态成员，等价于 `Channel(-1)`。
+`std.thread.spawn_script` 的 `options` 支持 `entry` 和 `channel`；`channel`
+取非负整数或 `-1`，替代已删除的 `std.thread.spawn_script_with_channel`。
+`std.thread.capabilities()` 已迁移到 `std.sys.capabilities()`，返回可追加的
+运行时能力快照。
 
 ### 文件
 

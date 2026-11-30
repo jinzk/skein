@@ -498,9 +498,9 @@ let got = parent.recv();
   `close_send` / `close_recv` 保留，`close()` 关闭该端点的两个方向；
 - `select` 接受 endpoint，使用 in 方向；`broadcast` 重定义为“向一组
   endpoint 的 out 方向各发一份”，不再表示多消费者共享队列；
-- `Message.handles` 携带 endpoint；`spawn_script_with_channel` 与
-  `spawn_script_with_duplex` 合并为同一路径：创建端点对，子端注入
-  `ctx.handles["channel"]`，父端通过 `thread.channel` 访问；
+- `Message.handles` 携带 endpoint；`spawn_script` 的 `options.channel` 创建
+  端点对，子端注入 `ctx.handles["channel"]`，父端通过 `thread.channel` 访问；
+  旧 `spawn_script_with_channel` / `spawn_script_with_duplex` 已删除；
 - `std.thread.pool` 与 process result channel 内部改用端点对，脚本侧
   `pool.submit` / `join` 不变；
 - 删除旧 `thread_channel` 共享队列 userdata、旧 `unbounded_channel` 等兼容

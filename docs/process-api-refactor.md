@@ -1,6 +1,6 @@
 # 进程 / 线程 / 子进程 API 重构计划
 
-状态：**实施中（阶段 1：进程侧静态类型；阶段 2 决策已定案）**。
+状态：**阶段 1 / 阶段 2 / 阶段 3 均已完成**。
 
 本计划只处理类型语义、能力分层和 API 边界，不考虑向后兼容。它借鉴
 [`network-api-refactor.md`](network-api-refactor.md) 的机制，但不照搬其命名规则。
@@ -50,17 +50,19 @@
 - 优先补齐 `std.thread.*` 手写签名、userdata → 静态类型映射、capability
   单向匹配、receiver / 字段方法类型与 `needs_static_check` / `key_contract`
   覆盖。逐步类型仍然有效：`any` 不应产生新警告。
-- 本轮保留 `Channel.unbounded()`、`std.thread.capabilities()`、
+- 线程类型层阶段保留 `Channel.unbounded()`、`std.thread.capabilities()`、
   `spawn_script_with_channel` 的公开入口不变，只在文档中标注其归属问题；
   三项破坏性清理放到阶段 2 统一处理，避免类型层和 API 删除互相干扰。
-- 文档同步范围先覆盖 `docs/stdlib.md`、`docs/tutorial.md`、`SYNTAX.md` 的
-  线程 / Channel 函数清单与返回形状；`tools/check_docs_sync.py` 的旧名检查
-  继续保留，静态覆盖改由 `tests/cases/typecheck.py` 的正负例验证。
+  阶段 2 现已完成，详见下文。
+- 文档同步覆盖 `docs/stdlib.md`、`docs/tutorial.md`、`SYNTAX.md` 的线程 /
+  Channel 函数清单与返回形状；`tools/check_docs_sync.py` 统一校验旧名、
+  核心签名与返回形状、静态类型名与 userdata 名一致性；
+  `tests/cases/typecheck.py` 的正负例继续覆盖具体类型行为。
 
 ## 本轮继续切片：进程侧静态类型
 
-线程 / Channel / worker 的类型层已完成；本轮把同一机制补到进程侧，并落地
-三项已定案的破坏性清理：
+线程 / Channel / worker 的类型层已完成；本轮把同一机制补到进程侧，并完成
+阶段 2 全部定向清理：
 
 - 具体类型补齐 `process`、`process_io`、`process_pipe`，静态类型名与运行时
   userdata 名保持一致，不修改运行时名字；
@@ -71,9 +73,12 @@
   pid / result 等按真实返回形状签名；
 - 逐步类型仍然有效：`any` 不应产生新警告；不重编号 builtin ID，保留已删除名
   的保留 ID 和诊断 case；
-- 本轮已落地：`process_io` 方案 B、`spawn_pipe` 返回 `{process, io}` dict、
-  `wait` 超时默认不杀进程；`std.process.status`、`std.thread.capabilities()`、
-  `Channel.unbounded()` 与 `spawn_script_with_channel` 仍按后续阶段处理。
+- 已落地：`process_io` 方案 B、`spawn_pipe` 返回 `{process, io}` dict、
+  `wait` 超时默认不杀进程；
+- 阶段 2 收尾已完成：删除 `std.process.status`；`std.thread.capabilities()`
+  迁移到 `std.sys.capabilities()`；`Channel.unbounded()` 正式注册为静态成员；
+  `spawn_script_with_channel` 并入 `std.thread.spawn_script` 的 `channel`
+  option 并删除旧入口。
 
 ## 目标
 
@@ -93,9 +98,8 @@
    中没有 `std.process` / `std.thread` / `std.worker` 签名；
    `src/interpreter/typecheck_types.cpp:76-95` 只映射 task/generator、网络具体类型和
    `stream_ops`，其余全部退化为 `TYPE_USERDATA`。错误只能在运行时暴露。
-2. **`std.process.status` 是冗余别名**。它与 `command_status` 映射到同一个
-   `B_command_status`（`src/interpreter/std_namespace.cpp:399-400`），而
-   `tests/cases/stdlib_builtins.py:2148` 的已删别名检查没有覆盖它。
+2. **`std.process.status` 是冗余别名（已删除）**。它与 `command_status` 映射到同一个
+   `B_command_status`（`src/interpreter/std_namespace.cpp`），已删别名检查覆盖它。
 3. **`process_io` 边界混乱**。头文件声称只借用流句柄、不 spawn/wait/kill
    （`src/builtins/process_io.h:14-22`），但 `spawn_pipe` 会 spawn
    （`process_io.cpp:598-613`），`wait` / `kill` / `pid` 又是公开委托方法
@@ -107,9 +111,8 @@
    （`src/builtins/process_spawn.cpp:1367-1377` 与
    `src/interpreter/event_loop.cpp:92-115`）。这与 `std.task.wait` 的超时语义不一致，
    文档未说明。
-5. **`std.thread.capabilities()` 放错命名空间**。它返回的是 HTTP/服务端/网络能力
-   （`src/builtins/thread_channel.cpp:2428-2469`、`docs/tutorial.md:2844-2870`），
-   不是线程能力。
+5. **`std.thread.capabilities()` 放错命名空间（已迁移）**。它返回的是 HTTP/服务端/网络能力，
+   已迁到 `std.sys.capabilities()`；`docs/tutorial.md` 同步更新。
 
 ### 中优先级
 
@@ -117,11 +120,10 @@
    envelope dict、worker `call` / `wait` → `result`、`map` → 解包后的 list、
    thread future `wait` → 裸值或运行时错误、`try_wait` → dict。部分差异有语义理由，
    但需要静态签名和统一文档来约束。
-7. `Channel.unbounded()` 仍是运行时特殊字段查找（`value_runtime.cpp:1205-1210`、
-   `thread_channel.cpp:4347-4352`），不是真正注册的静态成员；已删别名测试
-   （`stdlib_builtins.py:2149-2150`）确认 `unbounded_channel` 别名已移除。
-8. `spawn_script_with_channel` 仍然注册并文档化（`std_namespace.cpp:441`、
-   `stdlib.md:4502`），而同类旧名已删除。需要有意识地保留或改名。
+7. `Channel.unbounded()` 已改为注册式静态成员：运行时通过 builtin 成员表解析，
+   静态签名覆盖 `std.thread.Channel.unbounded`；`unbounded_channel` 别名仍保持删除。
+8. `spawn_script_with_channel` 已删除并并入 `std.thread.spawn_script` 的
+   `{"channel": capacity}` option；同类旧名保持删除。
 9. 文档漂移：`stdlib.md` 有两份进程函数列表（`4157-4168` 与 `4469-4484`）；
    `SYNTAX.md:3447-3480` 与 `5812-5843` 漏掉 `spawn_pipe` / `io` / `run_entry` /
    `spawn_entry` / `run_function` / `spawn_function` / `result`；
@@ -178,7 +180,7 @@
 
 ### 删除冗余名
 
-- 删除 `std.process.status`，保留 `std.process.command_status`。
+- 已删除 `std.process.status`，保留 `std.process.command_status`。
 - 明定 `std.process.command` 是 shell 输出助手，`run_command` 是捕获结果的接口，
   两者都保留并在文档中明确区分。
 
@@ -198,11 +200,11 @@
   返回纯 `process_io`，进程生命周期仍由传入的进程句柄管理；
 - 同步修正 `process_io.h` 注释与 `docs/stdlib.md` 中"接受 process 句柄"的描述。
 
-### `std.thread.capabilities()`
+### `std.thread.capabilities()` → `std.sys.capabilities()`
 
-迁出 `std.thread`，候选目标为 `std.sys.capabilities()` 或拆分到
-`std.http.server_capabilities()`；旧名删除。迁移时保留现有返回字段
-（`http1` / `http2` / `reuse_port` / `dispatch` 等），只改变入口。
+已迁到 `std.sys.capabilities()`，旧名删除。`std.sys.capabilities()` 是可追加的
+运行时能力快照：现有返回字段（`http1` / `http2` / `reuse_port` / `dispatch` /
+`tls` 等）原样保留，后续只追加 key，不重命名、不删除；`schema` 在结构变化时递增。
 
 ### `process.wait(timeout_ms)`
 
@@ -216,14 +218,15 @@ dict，`terminate_on_timeout` 默认 `false`：
 
 ### `Channel.unbounded()`
 
-推荐把它正式注册为 `Channel.unbounded` 静态成员并纳入文档/类型检查，
-消除 `value_runtime.cpp` 的特殊字段查找；备选是要求统一使用 `Channel(-1)`，
-此时需同步删除特殊处理和文档中的旧写法。
+已正式注册为 `Channel.unbounded` 静态成员并纳入文档/类型检查；运行时通过
+builtin 成员表解析，不再使用 `value_runtime.cpp` 中的专用分支。`Channel(-1)`
+仍等价可用。
 
 ### `spawn_script_with_channel`
 
-保留则必须在文档中与 `spawn_script` 明确区分；否则改为 `spawn_script` 的
-channel 选项并删除旧入口。两种做法都要求更新已删别名测试。
+已并入 `std.thread.spawn_script(script, message[, options])` 的
+`{"channel": capacity}` option 并删除旧入口；子端仍注入
+`ctx.handles["channel"]`，父端仍通过 `thread.channel` 访问。已删别名测试覆盖旧名。
 
 ## 静态签名覆盖
 
@@ -249,6 +252,7 @@ std.worker.map(...)                       → list
 std.thread.Channel(int)                   → (endpoint, endpoint)
 std.thread.spawn_script(...)              → thread
 std.thread.select(list[endpoint][, int])  → dict
+std.sys.capabilities()                    → dict
 ```
 
 其中 `target` 是 `process_handle | dict[string, any]`；`rss` / `children` /
@@ -285,18 +289,35 @@ envelope，不直接返回裸 `process` userdata；`spawn_entry` / `spawn_functi
 
 ### 阶段 2：定向破坏性清理
 
-本轮先落地已定案的三项：`process_io` 方案 B、`spawn_pipe` 返回
-`{process, io}` dict、`wait` 超时默认不终止子进程。其余删除与边界修正
-（删除 `status`、迁移 `capabilities()`、处理 `Channel.unbounded` 与
-`spawn_script_with_channel`）仍在后续清理中。
+阶段 2 已全部完成：
+
+- `process_io` 方案 B；
+- `spawn_pipe` 返回 `{process, io}` dict；
+- `wait` 超时默认不终止子进程；
+- 删除 `std.process.status`；
+- `std.thread.capabilities()` 迁移到 `std.sys.capabilities()`；
+- `Channel.unbounded()` 正式注册为静态成员；
+- `spawn_script_with_channel` 并入 `spawn_script` 的 `channel` option 并删除旧入口。
 
 ### 阶段 3：文档与测试
 
-- 合并 `docs/stdlib.md` 重复列表，统一 `SYNTAX.md` 函数清单；
-- 扩展 `tools/check_docs_sync.py` 或新增测试，检查签名、返回形状、
-  静态类型覆盖、已删别名和 userdata 名 ↔ 静态类型名一致性；
-- 扩展 `tests/cases/stdlib_builtins.py` 的已删别名检查；
-- 新增 `docs/migration.md` 的进程部分迁移表。
+- 合并 `docs/stdlib.md` 重复列表，统一 `SYNTAX.md` 函数清单；✅
+- 扩展 `tests/cases/stdlib_builtins.py` 的已删别名检查；✅
+- 新增 `docs/migration.md` 的进程部分迁移表。✅
+- 扩展 `tools/check_docs_sync.py`，新增五类深度检查并接入 `docs_sync_test`：✅
+  1. **已删别名**：集中声明的旧名（进程 / 线程 / Channel）不得重新出现在
+     builtin 注册表或函数清单中；保留的 legacy builtin ID 与诊断 case 不受影响；
+  2. **签名覆盖**：进程 / 线程 / `std.sys.capabilities` 的核心入口必须在
+     `src/interpreter/typecheck_builtins.cpp` 有手写签名；
+  3. **返回形状**：上述签名的 `result` 必须与集中声明的期望静态类型一致
+     （`string` / `int` / `dict` / `process` / `process_io` / `thread` /
+     `endpoint` 对 / `list[int]` / `null` 等）；
+  4. **静态类型名一致性**：`src/runtime/symbol.cpp` 的规范名与
+     `src/interpreter/static_type.cpp` 的 `TYPE_* → 字符串` 映射必须一致；
+  5. **userdata 名一致性**：进程 / 线程 / worker 等声明了静态类型的
+     `native_type` name，必须在 `src/runtime/symbol.cpp` 有对应条目，且其
+     `TYPE_*` 在 `src/interpreter/static_type.cpp` 的显示名一致；未声明静态
+     类型的 userdata（如 `ffi_*`、`*_builder`）不在本检查范围内。
 
 ### 阶段 4：保持执行模型命名
 
@@ -323,8 +344,10 @@ let again: process = raw;              // 反向不允许
 
 同时要求：
 
-- 本轮保留 `std.process.status` / `std.thread.capabilities()`，其删除属于后续
-  阶段 2 清理；
+- `std.process.status` 与 `std.thread.capabilities()` 已删除；分别使用
+  `std.process.command_status` 与 `std.sys.capabilities()`；
+- `spawn_script_with_channel` 已删除；使用 `std.thread.spawn_script` 的
+  `{"channel": capacity}` option；`Channel.unbounded()` 保持可用；
 - 全量 `ctest` 通过；
 - `git diff --check` 干净；
 - 全仓扫描旧名，仅允许迁移文档中的"旧代码"示例出现。

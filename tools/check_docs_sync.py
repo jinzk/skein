@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Keep docs/stdlib.md, SYNTAX.md, and the builtin registry in sync.
+"""Keep docs, builtin registry, and static type declarations in sync.
 
-Checks:
+Surface checks:
   1. docs/stdlib.md and SYNTAX expose the same std module list, in the same
      order.
   2. Every embedded package listed in CMakeLists.txt is documented in both
@@ -10,6 +10,14 @@ Checks:
      appears in the stdlib function list.
   4. Every stdlib function-list entry belongs to a known module and is
      actually registered.
+
+Deep checks (process/thread API refactor acceptance):
+  5. Removed public names never reappear in the registry or function list.
+  6. Core process/thread/sys entry points have hand-written static signatures.
+  7. Those signatures return the documented static types (return shapes).
+  8. symbol.cpp canonical names agree with static_type.cpp TYPE_* display names.
+  9. Typed userdata names agree across native_type, symbol.cpp, and
+     static_type.cpp.
 
 Exit status is non-zero when any check fails.
 """
@@ -24,6 +32,84 @@ SYNTAX = ROOT / "SYNTAX.md"
 CMAKE = ROOT / "CMakeLists.txt"
 PACKAGE = ROOT / "src/interpreter/package.cpp"
 STD_NAMESPACE = ROOT / "src/interpreter/std_namespace.cpp"
+TYPECHECK = ROOT / "src/interpreter/typecheck_builtins.cpp"
+SYMBOL = ROOT / "src/runtime/symbol.cpp"
+STATIC_TYPE = ROOT / "src/interpreter/static_type.cpp"
+BUILTINS_DIR = ROOT / "src" / "builtins"
+
+# Removed public names.  Legacy builtin IDs and the "was removed" diagnostic
+# cases are intentionally kept, but no name may be registered/documented again.
+REMOVED_NAMES = {
+    "process": {"status"},
+    "thread": {
+        "spawn", "spawn_with_channel", "spawn_with_duplex", "duplex",
+        "unbounded_channel", "spawn_script_with_channel",
+        "spawn_script_with_duplex", "capabilities",
+    },
+}
+
+# Core entry points with a hand-written signature and their documented static
+# return type.  Covers signature presence and return-shape drift.
+REQUIRED_SIGNATURES = {
+    "std.process.command": "string",
+    "std.process.command_status": "int",
+    "std.process.run_command": "dict",
+    "std.process.spawn_command": "dict",
+    "std.process.spawn_pipe": "dict",
+    "std.process.io": "process_io",
+    "std.process.spawn_entry": "process",
+    "std.process.spawn_function": "process",
+    "std.process.result": "any",
+    "std.process.wait": "int",
+    "std.process.kill": "null",
+    "std.process.close": "null",
+    "std.process.pid": "int",
+    "std.process.rss": "int",
+    "std.process.children": "list[int]",
+    "std.process.tree_rss": "int",
+    "std.thread.Message.from": "thread_message",
+    "std.thread.Channel": "pair[endpoint, endpoint]",
+    "std.thread.Channel.unbounded": "pair[endpoint, endpoint]",
+    "std.thread.pool": "thread_pool",
+    "std.thread.spawn_script": "thread",
+    "std.thread.spawn_source": "thread",
+    "std.thread.spawn_function": "thread",
+    "std.thread.spawn_entry": "thread",
+    "std.thread.select": "dict",
+    "std.thread.try_broadcast": "dict",
+    "std.thread.broadcast": "null",
+    "std.thread.debug_counts": "dict",
+    "std.thread.collect": "null",
+    "std.sys.capabilities": "dict",
+}
+
+# Userdata names that must have a matching static type in all three places.
+TYPED_USERDATA_NAMES = {
+    "process", "process_io", "process_pipe",
+    "thread", "thread_message", "thread_endpoint", "thread_pool",
+    "thread_future", "worker_pool", "worker_job",
+}
+
+# Normalised forms of result expressions used by typecheck_builtins.cpp.
+RESULT_TYPES = {
+    "type_builtin(TYPE_STRING)": "string",
+    "type_builtin(TYPE_INT)": "int",
+    "type_builtin(TYPE_BOOL)": "bool",
+    "type_builtin(TYPE_NULL)": "null",
+    "type_builtin(TYPE_BYTES)": "bytes",
+    "type_any()": "any",
+    "dict_any": "dict",
+    "any_list": "list[any]",
+    "int_list": "list[int]",
+    "thread_type": "thread",
+    "thread_message_type": "thread_message",
+    "thread_pool_type": "thread_pool",
+    "worker_pool_type": "worker_pool",
+    "worker_job_type": "worker_job",
+    "process_type": "process",
+    "process_io_type": "process_io",
+    "endpoint_pair": "pair[endpoint, endpoint]",
+}
 
 errors = []
 
@@ -104,6 +190,122 @@ def function_list(stdlib_text):
     return listed
 
 
+PATH_RE = re.compile(r'"(std\.[A-Za-z0-9_.]+)"')
+
+
+def signature_returns(text):
+    """Collect the first `result = ...` expression per check_builtin path.
+
+    Blocks may span several lines (multi-line conditions and ternaries), so
+    parse each complete `if (path == ...) { ... }` block as a unit.
+    """
+    returns = {}
+    start = text.find("bool check_builtin(")
+    if start < 0:
+        return returns
+    end = text.find("\n}", start)
+    if end < 0:
+        return returns
+    block_re = re.compile(
+        r'^    if \(\s*(?P<cond>.*?)\)\s*\{\n(?P<body>.*?)^    \}',
+        re.S | re.M)
+    for match in block_re.finditer(text[start:end]):
+        paths = PATH_RE.findall(match.group("cond"))
+        exprs = re.findall(r"\bresult\s*=\s*(.*?);", match.group("body"), re.S)
+        if not paths or not exprs:
+            continue
+        first = " ".join(exprs[0].split())
+        for path in paths:
+            returns.setdefault(path, first)
+    return returns
+
+
+def normalise_result(expr, path):
+    """Map a result expression to its display type for one path."""
+    expr = " ".join(expr.split())
+    ternary = re.match(
+        r'^path == "(std\.[A-Za-z0-9_.]+)" \? (.+?) : (.+)$', expr)
+    if ternary:
+        chosen = ternary.group(2) if ternary.group(1) == path else ternary.group(3)
+        return normalise_result(chosen, path)
+    return RESULT_TYPES.get(expr, "?")
+
+
+def symbol_type_entries(text):
+    """Canonical static type name -> TYPE_* enum from symbol.cpp."""
+    entries = {}
+    for _alias, canonical, kind in re.findall(
+            r'\{"([a-z0-9_]+)",\s*"([a-z0-9_]+)",\s*(TYPE_[A-Z_]+)\}', text):
+        entries.setdefault(canonical, kind)
+    return entries
+
+
+def static_type_entries(text):
+    """TYPE_* enum -> display name from static_type.cpp."""
+    return dict(re.findall(
+        r'case\s+(TYPE_[A-Z_]+):\s*return\s*"([a-z0-9_]+)";', text))
+
+
+def native_type_names():
+    """Names of native_type values declared under src/builtins."""
+    names = set()
+    pattern = re.compile(
+        r'(?:struct\s+)?native_type\s+\w+\s*=\s*\{\s*"([a-z0-9_]+)"')
+    for path in sorted(BUILTINS_DIR.rglob("*.cpp")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        names.update(pattern.findall(text))
+    return names
+
+
+def check_removed_names(registry, listed):
+    for module, functions in sorted(REMOVED_NAMES.items()):
+        for name in sorted(functions):
+            if name in registry.get(module, set()):
+                fail(f"removed builtin re-registered as std.{module}.{name}")
+            if name in listed.get(module, set()):
+                fail(f"removed name still documented as std.{module}.{name}")
+
+
+def check_signatures(typecheck_text):
+    returns = signature_returns(typecheck_text)
+    for path, expected in sorted(REQUIRED_SIGNATURES.items()):
+        if path not in returns:
+            fail(f"typecheck_builtins.cpp: missing signature for {path}")
+            continue
+        actual = normalise_result(returns[path], path)
+        if actual != expected:
+            fail(f"typecheck_builtins.cpp: {path} returns {actual}, "
+                 f"expected {expected}")
+
+
+def check_static_type_names(symbol_text, static_type_text):
+    symbols = symbol_type_entries(symbol_text)
+    display = static_type_entries(static_type_text)
+    for name, kind in sorted(symbols.items()):
+        if kind in display and display[kind] != name:
+            fail(f"static type name mismatch: symbol.cpp has {name} for "
+                 f"{kind}, static_type.cpp has {display[kind]}")
+
+
+def check_typed_userdata(symbol_text, static_type_text):
+    symbols = symbol_type_entries(symbol_text)
+    display = static_type_entries(static_type_text)
+    natives = native_type_names()
+    for name in sorted(TYPED_USERDATA_NAMES):
+        if name not in natives:
+            fail(f"userdata {name} has no native_type declaration")
+        if name not in symbols:
+            fail(f"userdata {name} has no entry in symbol.cpp")
+        elif symbols[name] not in display:
+            fail(f"static type {name} has no display name in static_type.cpp")
+        elif display[symbols[name]] != name:
+            fail(f"userdata {name} disagrees with static_type.cpp: "
+                 f"{display[symbols[name]]}")
+
+
 def main():
     stdlib_text = read(STDLIB)
     syntax_text = read(SYNTAX)
@@ -159,12 +361,20 @@ def main():
             fail(f"docs/stdlib.md documents unregistered std.{module}."
                  + f"{{{','.join(stale)}}}")
 
+    typecheck_text = read(TYPECHECK)
+    symbol_text = read(SYMBOL)
+    static_type_text = read(STATIC_TYPE)
+    check_removed_names(registry, listed)
+    check_signatures(typecheck_text)
+    check_static_type_names(symbol_text, static_type_text)
+    check_typed_userdata(symbol_text, static_type_text)
+
     if errors:
         for message in errors:
             print(f"docs sync: {message}", file=sys.stderr)
         return 1
 
-    print("docs sync: docs/stdlib.md, SYNTAX, CMake, and package registry agree")
+    print("docs sync: docs, registry, signatures, and static types agree")
     return 0
 
 

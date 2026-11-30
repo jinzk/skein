@@ -96,6 +96,48 @@ struct value_t *call_env_builtin(
     }
 }
 
+static void capabilities_set(struct dict_value_t *dict, const char *key,
+                             struct value_t *value) {
+    dict->payload->items.push_back(std::make_pair(newstrval(key), value));
+}
+
+static struct value_t *sys_capabilities_value() {
+    struct dict_value_t *caps = newdictval();
+    capabilities_set(caps, "schema", newintval(1));
+    capabilities_set(caps, "platform", newstrval(os_platform_name().c_str()));
+    capabilities_set(caps, "strategy", newstrval("auto"));
+    struct list_value_t *strategies = newlistval();
+    strategies->payload->items.push_back(newstrval("dispatch"));
+#if SKEIN_HAS_REUSE_PORT
+    strategies->payload->items.push_back(newstrval("reuse_port"));
+#endif
+    capabilities_set(caps, "strategies", (struct value_t *)strategies);
+    capabilities_set(caps, "reuse_port",
+                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+    capabilities_set(caps, "dispatch", newboolval(true));
+    capabilities_set(caps, "http1", newboolval(true));
+#if defined(SKEIN_ENABLE_HTTP2)
+    capabilities_set(caps, "http2",
+                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+#else
+    capabilities_set(caps, "http2", newboolval(false));
+#endif
+#if defined(SKEIN_ENABLE_TLS)
+    capabilities_set(caps, "tls", newboolval(true));
+#else
+    capabilities_set(caps, "tls", newboolval(false));
+#endif
+    capabilities_set(caps, "keep_alive", newboolval(true));
+    capabilities_set(caps, "stream_request_body",
+                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+    capabilities_set(caps, "stream_response",
+                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+    capabilities_set(caps, "websocket", newboolval(false));
+    capabilities_set(caps, "sse", newboolval(false));
+    capabilities_set(caps, "raw_socket", newboolval(false));
+    return (struct value_t *)caps;
+}
+
 struct value_t *call_sys_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     if (functype == B_sys_exit) {
@@ -145,6 +187,8 @@ struct value_t *call_sys_builtin(
             return newboolval(diag_current_package_name() == "main");
         case B_sys_os_info:
             return os_info_value();
+        case B_sys_capabilities:
+            return sys_capabilities_value();
         default:
             yyerror("unknown sys function");
             return NULL;

@@ -18,7 +18,20 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
+
+namespace {
+
+/* Registered members for callable builtin values (for example
+ * `std.thread.Channel.unbounded`).  Keep field resolution table-driven so new
+ * members do not need another special case in the runtime. */
+const std::unordered_map<int, std::unordered_map<std::string, int>>
+    kBuiltinMembers = {
+        {B_thread_channel, {{"unbounded", B_thread_unbounded_channel}}},
+};
+
+}  // namespace
 
 struct value_t *new_int_checked(__int128 n) {
     if (n < LLONG_MIN || n > LLONG_MAX) {
@@ -1204,9 +1217,12 @@ struct value_t *read_member_value(struct value_t *container,
         }
         int functype = ((struct builtin_value_t *)container)->functype;
         const char *name = ((struct string_value_t *)index)->value;
-        if (functype == B_thread_channel &&
-            std::strcmp(name, "unbounded") == 0)
-            return newbuiltinval(B_thread_unbounded_channel);
+        auto owner = kBuiltinMembers.find(functype);
+        if (owner != kBuiltinMembers.end()) {
+            auto member = owner->second.find(name);
+            if (member != owner->second.end())
+                return newbuiltinval(member->second);
+        }
         yyerror("builtin has no field %s", name);
         return NULL;
     }

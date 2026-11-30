@@ -671,7 +671,7 @@ def run_cases():
     )
     check(
         "std process helpers",
-        'import std;\nstd.process.status("exit 0")\n',
+        'import std;\nstd.process.command_status("exit 0")\n',
         stdout="= 0",
     )
     check(

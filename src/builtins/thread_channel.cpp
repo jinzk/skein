@@ -1551,11 +1551,6 @@ void dict_set_owned(struct value_t *dict, const char *key,
     dict_append_item(object, newstrval(key), value);
 }
 
-void dict_set(struct value_t *dict, const char *key,
-              struct value_t *value) {
-    dict_set_owned(dict, key, value);
-}
-
 struct value_t *dict_get_handle(struct value_t *dict, const char *key) {
     if (!dict || dict->type != T_dict)
         return nullptr;
@@ -2428,50 +2423,6 @@ struct value_t *thread_pool(const std::vector<struct value_t *> &args) {
         return nullptr;
     }
     return new_pool_value(std::move(pool));
-}
-
-struct value_t *thread_capabilities(
-    const std::vector<struct value_t *> &args) {
-    if (!args.empty()) {
-        yyerror("std.thread.capabilities expects no arguments");
-        return nullptr;
-    }
-    value_t *caps = (value_t *)newdictval();
-    dict_set(caps, "schema", newintval(1));
-    dict_set(caps, "platform", newstrval(os_platform_name().c_str()));
-    dict_set(caps, "strategy", newstrval("auto"));
-    value_t *strategies = (value_t *)newlistval();
-    ((list_value_t *)strategies)
-        ->payload->items.push_back(newstrval("dispatch"));
-#if SKEIN_HAS_REUSE_PORT
-    ((list_value_t *)strategies)
-        ->payload->items.push_back(newstrval("reuse_port"));
-#endif
-    dict_set(caps, "strategies", strategies);
-    dict_set(caps, "reuse_port",
-             newboolval(SKEIN_HAS_REUSE_PORT != 0));
-    dict_set(caps, "dispatch", newboolval(true));
-    dict_set(caps, "http1", newboolval(true));
-#if defined(SKEIN_ENABLE_HTTP2)
-    dict_set(caps, "http2",
-             newboolval(SKEIN_HAS_REUSE_PORT != 0));
-#else
-    dict_set(caps, "http2", newboolval(false));
-#endif
-#if defined(SKEIN_ENABLE_TLS)
-    dict_set(caps, "tls", newboolval(true));
-#else
-    dict_set(caps, "tls", newboolval(false));
-#endif
-    dict_set(caps, "keep_alive", newboolval(true));
-    dict_set(caps, "stream_request_body",
-             newboolval(SKEIN_HAS_REUSE_PORT != 0));
-    dict_set(caps, "stream_response",
-             newboolval(SKEIN_HAS_REUSE_PORT != 0));
-    dict_set(caps, "websocket", newboolval(false));
-    dict_set(caps, "sse", newboolval(false));
-    dict_set(caps, "raw_socket", newboolval(false));
-    return caps;
 }
 
 /* ------------------------------------------------------------------ */
@@ -3388,6 +3339,10 @@ void thread_entry_main(
 struct value_t *thread_spawn_function(
     const std::vector<struct value_t *> &args);
 
+struct value_t *message_with_handle(
+    const std::shared_ptr<message_state> &source, const char *name,
+    struct value_t *handle);
+
 struct value_t *thread_spawn_script(
     const std::vector<struct value_t *> &args) {
     if (args.size() < 2 || args.size() > 3 ||
@@ -3401,13 +3356,9 @@ struct value_t *thread_spawn_script(
         yyerror("std.thread.spawn_script expects a Message");
         return nullptr;
     }
-    if (!skein_vm_prepare_value_methods(message->payload) ||
-        (message->handles &&
-         !skein_vm_prepare_value_methods(message->handles))) {
-        yyerror("std.thread.spawn_script: cannot prepare custom key methods");
-        return nullptr;
-    }
     std::string entry = "main";
+    bool with_channel = false;
+    long long capacity = 0;
     if (args.size() == 3) {
         if (args[2]->type != T_dict) {
             yyerror("std.thread.spawn_script options must be a dict");
@@ -3421,11 +3372,45 @@ struct value_t *thread_spawn_script(
             }
             entry = ((string_value_t *)entry_value)->value;
         }
+        struct value_t *channel_value = dict_get_handle(args[2], "channel");
+        if (channel_value) {
+            if (channel_value->type != T_int) {
+                yyerror("std.thread.spawn_script channel must be an integer");
+                return nullptr;
+            }
+            capacity = ((int_value_t *)channel_value)->value;
+            if (capacity < -1) {
+                yyerror("std.thread.spawn_script channel capacity must be "
+                        ">= 0 or -1");
+                return nullptr;
+            }
+            with_channel = true;
+        }
+    }
+
+    endpoint_link link;
+    struct value_t *injected = nullptr;
+    std::shared_ptr<message_state> spawn_message = message;
+    if (with_channel) {
+        if (!make_endpoint_link(capacity, link))
+            return nullptr;
+        struct value_t *child_value =
+            new_endpoint_value(std::move(link.child));
+        injected = message_with_handle(message, "channel", child_value);
+        freeval(child_value);
+        if (!get_message_state(injected, spawn_message))
+            return nullptr;
+    }
+    if (!skein_vm_prepare_value_methods(spawn_message->payload) ||
+        (spawn_message->handles &&
+         !skein_vm_prepare_value_methods(spawn_message->handles))) {
+        yyerror("std.thread.spawn_script: cannot prepare custom key methods");
+        return nullptr;
     }
 
     std::shared_ptr<thread_state> state = std::make_shared<thread_state>();
     state->id = next_thread_id.fetch_add(1);
-    struct value_t *argument = dupval(args[1]);
+    struct value_t *argument = injected ? injected : dupval(args[1]);
     try {
         state->thread = std::thread(thread_entry_main, state,
                                     ((string_value_t *)args[0])->value,
@@ -3451,6 +3436,10 @@ struct value_t *thread_spawn_script(
         return nullptr;
     }
     lock.unlock();
+    if (with_channel) {
+        std::lock_guard<std::mutex> channel_lock(state->mutex);
+        state->channel = std::move(link.parent);
+    }
     return new_thread_value(std::move(state));
 }
 
@@ -3661,56 +3650,6 @@ std::shared_ptr<thread_state> thread_state_of(struct value_t *value) {
     if (userdata->meta != &kThreadType || !userdata->data)
         return nullptr;
     return std::static_pointer_cast<thread_state>(userdata->data);
-}
-
-struct value_t *thread_spawn_with_channel(
-    const std::vector<struct value_t *> &args) {
-    if (args.size() < 3 || args.size() > 4 ||
-        args[0]->type != T_string || args[1]->type != T_userdata ||
-        args[2]->type != T_int) {
-        yyerror("std.thread.spawn_script_with_channel expects script, Message, "
-                "capacity and optional options");
-        return nullptr;
-    }
-    long long capacity = ((struct int_value_t *)args[2])->value;
-    if (capacity < -1) {
-        yyerror("std.thread.spawn_script_with_channel capacity must be "
-                ">= 0 or -1");
-        return nullptr;
-    }
-    std::shared_ptr<message_state> message;
-    if (!get_message_state(args[1], message)) {
-        yyerror("std.thread.spawn_script_with_channel expects a Message");
-        return nullptr;
-    }
-
-    endpoint_link link;
-    if (!make_endpoint_link(capacity, link))
-        return nullptr;
-    struct value_t *child_value = new_endpoint_value(std::move(link.child));
-    struct value_t *injected =
-        message_with_handle(message, "channel", child_value);
-    freeval(child_value);
-
-    std::vector<struct value_t *> spawn_args;
-    spawn_args.push_back(dupval(args[0]));
-    spawn_args.push_back(injected);
-    if (args.size() == 4)
-        spawn_args.push_back(dupval(args[3]));
-    struct value_t *thread = thread_spawn(spawn_args);
-    freeval(spawn_args[0]);
-    freeval(injected);
-    if (spawn_args.size() == 3)
-        freeval(spawn_args[2]);
-    if (!thread)
-        return nullptr;
-
-    std::shared_ptr<thread_state> state = thread_state_of(thread);
-    if (state) {
-        std::lock_guard<std::mutex> lock(state->mutex);
-        state->channel = std::move(link.parent);
-    }
-    return thread;
 }
 
 std::string thread_describe(const void *) {
@@ -4416,18 +4355,22 @@ struct value_t *call_thread_channel_builtin(
             return nullptr;
         case B_thread_spawn_with_channel:
         case B_thread_spawn_script_with_channel:
-            return thread_spawn_with_channel(args);
+            yyerror("std.thread.spawn_script_with_channel was removed; use "
+                    "std.thread.spawn_script with {\"channel\": capacity}");
+            return nullptr;
         case B_thread_spawn_with_duplex:
         case B_thread_spawn_script_with_duplex:
             yyerror("std.thread.spawn_script_with_duplex was removed; use "
-                    "std.thread.spawn_script_with_channel");
+                    "std.thread.spawn_script with {\"channel\": capacity}");
             return nullptr;
         case B_thread_debug_counts:
             return thread_debug_counts(args);
         case B_thread_collect:
             return thread_collect(args);
         case B_thread_capabilities:
-            return thread_capabilities(args);
+            yyerror("std.thread.capabilities was removed; use "
+                    "std.sys.capabilities");
+            return nullptr;
         default:
             yyerror("unknown thread function");
             return nullptr;

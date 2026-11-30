@@ -4309,7 +4309,6 @@ std.fs.append_text_task
 std.fs.exists_task
 
 std.process.command
-std.process.status
 std.process.command_status
 std.process.run_command
 std.process.spawn_command
@@ -4569,6 +4568,7 @@ std.sys.executable
 std.sys.exit
 std.sys.is_main
 std.sys.os_info
+std.sys.capabilities
 
 std.crypto.sha256
 std.crypto.hmac_sha256
@@ -4650,13 +4650,11 @@ std.thread.spawn_source
 std.thread.spawn_function
 std.entry.encode
 std.thread.spawn_entry
-std.thread.spawn_script_with_channel
 std.thread.collect
 std.thread.debug_counts
 std.thread.select
 std.thread.try_broadcast
 std.thread.broadcast
-std.thread.capabilities
 ```
 
 线程 / Channel / 进程相关句柄有静态类型标注：`worker_pool`、`worker_job`、
@@ -4664,6 +4662,14 @@ std.thread.capabilities
 `process`、`process_io`、`process_pipe`。其中 `thread_endpoint` 可赋给能力类型
 `endpoint`，`thread_future` / `worker_job` 可赋给 `job`，`process` 可赋给
 `process_handle`；反向赋值不成立。`process_pipe` 同时属于 `stream`。
+
+- `std.thread.Channel.unbounded` 是 `Channel` 的注册静态成员，等价于 `Channel(-1)`；
+- `std.thread.spawn_script(script, message[, options])` 的 `options` 支持 `entry`
+  和 `channel`：`channel` 为非负整数或 `-1`，子端注入 `ctx.handles["channel"]`，
+  父端通过 `thread.channel` 访问；旧 `spawn_script_with_channel` 已删除；
+- `std.sys.capabilities()` 返回可追加的运行时能力快照，字段与旧
+  `std.thread.capabilities()` 一致；只追加 key，不重命名或删除，不替代
+  `std.sys.os_info()` 的静态平台信息。
 
 规则：
 

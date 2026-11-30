@@ -545,7 +545,10 @@ enum bifs {
     B_http_client_get_async,
     B_http_client_post_async,
     B_http_request_many,
-    B_http_request_many_async
+    B_http_request_many_async,
+    /* Appended std.sys capability snapshot.  Keep these at the end: builtin
+     * IDs are serialized as raw functype values in worker/thread transfers. */
+    B_sys_capabilities
 };
 
 #endif

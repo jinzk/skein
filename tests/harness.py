@@ -2334,9 +2334,9 @@ def check_extended_stdlib():
         )
 
         check(
-            "std.thread capabilities",
+            "std.sys capabilities",
             "import std;\n"
-            'let c = std.thread.capabilities();\n'
+            'let c = std.sys.capabilities();\n'
             'std.io.print("schema="); std.io.print(c["schema"]);\n'
             'std.io.print("platform="); std.io.print(c["platform"]);\n'
             'std.io.print("http1="); std.io.print(c["http1"]);\n'
@@ -4693,11 +4693,12 @@ def check_extended_stdlib():
                 )
             channel_worker_path = channel_worker.replace("\\", "\\\\")
             check(
-                "std.thread spawn_script_with_channel",
+                "std.thread spawn_script channel option",
                 "import std;\n"
-                f'let t = std.thread.spawn_script_with_channel('
+                f'let t = std.thread.spawn_script('
                 f'"{channel_worker_path}", '
-                f'std.thread.Message.from({{"v": 21}}), 1);\n'
+                f'std.thread.Message.from({{"v": 21}}), '
+                f'{{"channel": 1}});\n'
                 'let reply = t.channel.recv(1000);\n'
                 'std.io.print("reply="); std.io.print(reply.payload["reply"]); '
                 'std.io.print("|");\n'

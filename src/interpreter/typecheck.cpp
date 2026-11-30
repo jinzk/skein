@@ -2439,6 +2439,7 @@ struct Checker : public BuiltinContext {
              canonical.starts_with("std.thread.") ||
              canonical.starts_with("std.worker.") ||
              canonical.starts_with("std.process.") ||
+             canonical.starts_with("std.sys.") ||
              canonical == "std.entry.encode" ||
              needs_static_check(expected) ||
              (!args.empty() &&

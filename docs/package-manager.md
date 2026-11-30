@@ -149,7 +149,7 @@ skein mod prune --all
 
 ## 9. 后续计划
 
-### Milestone 1（当前）
+### Milestone 1（核心完成）
 
 - native 产物完整性（已完成）
 - `mod prune` 安全语义（已完成）

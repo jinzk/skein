@@ -1,19 +1,19 @@
 # Skein 运行时与解释器边界
 
-本文定义 Skein 的运行时、解释器、宿主模块之间的职责与依赖方向，作为后续嵌入、插件和潜在 AOT 的架构基础（JIT/AOT 是否实施待决策）。
+本文定义 Skein 的运行时、解释器、宿主模块之间的职责与依赖方向，作为后续嵌入和插件的架构基础；JIT 已落地并默认启用，AOT 与磁盘字节码缓存已确认不做。
 
 ## 1. 目标与非目标
 
 目标：
 
 - 明确运行时（值、容器、核心 builtins）与解释器（parser/eval/package）的边界；
-- 允许解释器和潜在的 AOT 生成代码共享同一套运行时（若批准）；
+- 允许解释器和 JIT 生成代码共享同一套运行时；
 - 允许可选原生模块（TLS/HTTP2/FFI/压缩等）按需链接或加载；
 - 保持当前单文件 CLI 的默认体验不变。
 
 非目标（当前阶段）：
 
-- 不实现 AOT/JIT 代码生成（待决策）；
+- 不实现 AOT 与磁盘字节码缓存（已确认不做）；
 - 不默认把 builtins 或运行时做成 `.so`；
 - 不承诺外部 ABI 的长期二进制兼容；
 - 不把全部 builtins 拆成独立插件。
@@ -164,22 +164,20 @@ typedef struct {
   runtime-only 链接检查；
 - 关闭 TLS/HTTP2/FFI/压缩后核心仍可构建。
 
-待决策：
+已确认决策：
 
-- JIT/AOT 代码生成与字节码缓存。
+- JIT 已落地并默认启用；AOT 与磁盘字节码缓存不做，不冻结字节码 ABI；
+- JIT 优化冻结：per-pc liveness / OSR / deopt 与 moving GC 均不排期。
 
 已落地：
 
 - GC root 表第一版：VM/JIT frame slots、operand stack、upvalue cell、
   defer/iterator 显式登记，cycle collector 纳入 frame roots。
 
-下一阶段：
+平台矩阵：
 
-- per-pc liveness / moving GC 准备。
-
-未开始：
-
-- FFI 的 Windows/32 位/ARM CI 与 fuzz。
+- Windows x64（MinGW/MSVC）进入正式发布门槛；
+- 32 位 / ARM 与 FFI fuzz 按需求推进。
 
 ## 7. 验收标准
 

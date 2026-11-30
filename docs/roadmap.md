@@ -31,7 +31,7 @@
 
 ## 1. 当前状态
 
-### 1.1 主线概览（2026-11-27）
+### 1.1 主线概览（2026-11-30）
 
 | 主线 | 状态 | 下一步 |
 | --- | --- | --- |
@@ -39,6 +39,7 @@
 | 包管理安全与运维（M1） | 核心完成 | macOS `flock` 验证暂缓；交叉编译按需 |
 | 包生态与信任（M3） | 按需 | 公共生态暂缓，先支持私有/本地生态；SumDB / proxy / 私有认证按私有需求推进 |
 | JIT / VM 与 GC（M4） | 优化冻结 | moving GC 与 AOT / 字节码缓存均已确认不做；已完成记录见第 3 节 |
+| 文件 / stream API 归一化（P0–P1） | 已完成 | `std.fs` 路径与错误归一化、文件型配置字段统一为 `*_path`、标准流异步能力补齐；后续 P2/P3 见 [`file-api-refactor.md`](file-api-refactor.md) |
 | 长尾能力与体验（M5） | 按需 | 旧编码、HTTP/2 CONNECT、QUIC / HTTP3（按需实现）、REPL / LSP 体验、LevelDB / RocksDB |
 | 对象抽象 / `proto` / `ref` / Channel 模型（M8） | 功能已完成 | Channel 端点对、结构化 `proto`、struct 内联方法、`_` 包私有成员，以及 `ref` / `weak` / GC / channel payload 拒绝已落地；文档同步完成，仅剩 Windows x64 MinGW/MSVC CI 发布门槛 |
 | 用户自定义泛型（M9） | 已完成 | 泛型 struct/enum/函数/proto、显式实例化、约束、默认类型参数、裸 `Box` 补全、递归、VM/JIT 擦除、`std.meta` 泛型入口和 JSON envelope 已完成；通用二进制值格式不在当前范围，按需再评估 |
@@ -51,6 +52,7 @@
 
 最近完成：
 
+- 文件 API 归一化 P0–P1：`std.fs` 新路径与错误模型、文件型配置字段 `*_path`、标准流异步能力
 - 服务 CI：PostgreSQL / MySQL / Valkey 集成服务与全量 ctest
 - RBAC / 角色、权限 middleware、W3C trace context 与访问日志 trace 字段
 - `std.cache` Redis / Valkey 客户端与共享 Session / 限流 store
@@ -1123,8 +1125,9 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
 - 不做“多消费者共享一个 Channel”语义；一对多由用户建立多条端点链路；
 - 不自动把回边降级为 `weak`；回边是否保活由字段类型显式表达；
 - `_` 前缀成员只做包私有访问控制，不做名称改写、跨包符号硬隔离或反射隐藏；
-- 暂不实现 `trait` 继承、关联类型、泛型 trait 和动态添加方法；运算符重载当前
-  仍不支持，已按 O0–O4 形成设计（见 2.9），未排期前保持现状。
+- 不实现 `trait` 继承、关联类型、泛型 trait 和动态添加方法；运算符重载 O0–O4
+  已落地（见 2.9），仍不支持 `any` 动态重载、复合赋值、下标、`++` / `--`、
+  链式比较或宏生成重载方法。
 
 包管理与生态：
 

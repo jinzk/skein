@@ -378,8 +378,8 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
   `SKEIN_GC_STRESS` 可在 VM/JIT safepoint 强制收集。
   边界审计补上了 C++ 局部值的临时根（`gc_root_scope`）：跨用户回调仍需
   访问的 builtin 累加器、以及 `call_value_args` 的 callee/实参都会登记。
-  尚未实现 per-pc liveness / moving GC，见
-  [roadmap.md](roadmap.md)；AOT、字节码序列化与磁盘缓存待决策。
+  per-pc liveness / moving GC 已确认不排期，见
+  [roadmap.md](roadmap.md)；AOT、字节码序列化与磁盘缓存同样不做。
 
 ## 7. 后续阶段
 
@@ -388,9 +388,9 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
 3. 扩展尾调用优化到 spread / method / 默认参数 / variadic；
 4. 把 VM 执行缓存、函数体/默认参数/pattern AST 全部收敛到 L2 side table
    （已完成，后续只保留签名元数据）；
-5. GC root 表第一版已落地；下一步是 per-pc liveness / moving GC 准备；
-   Handler JIT、尾调用 frame reuse、OSR/deopt 依赖这一步（见
-   [roadmap.md](roadmap.md)）；AOT、字节码序列化待决策；
+5. GC root 表第一版已落地；Handler JIT 已落地，per-pc liveness / moving GC
+   与 OSR/deopt 已确认不排期（见 [roadmap.md](roadmap.md)）；AOT、字节码
+   序列化与磁盘缓存不做；
 6. generator/task 与 VM 状态整合；
 7. unboxed slot、内联缓存、超指令、computed goto；
 8. AST 后端降级为可选参考实现。

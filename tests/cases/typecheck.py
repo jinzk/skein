@@ -1825,6 +1825,27 @@ def run_cases():
     check("removed fs file_write_bytes name",
           "import std;\nstd.fs.file_write_bytes(1, 1)\n",
           stderr="key not found")
+    check("removed std.path.AUTO name",
+          "import std.path;\npath.AUTO;\n",
+          stderr="key not found")
+    check("removed std.path.detect name",
+          "import std.path;\npath.detect(\"a/b\");\n",
+          stderr="key not found")
+    check("removed std.path.host name",
+          "import std.path;\npath.host();\n",
+          stderr="key not found")
+    check("removed std.path.join_list name",
+          "import std.path;\npath.join_list([\"a\", \"b\"], {});\n",
+          stderr="key not found")
+    check("removed fs path_join name",
+          "import std;\nstd.fs.path_join(\"a\", \"b\")\n",
+          stderr="key not found")
+    check("path.join rejects string parts",
+          "import std.path;\npath.join(\"a\", \"b\");\n",
+          stderr="list")
+    check("path.absolute requires explicit cwd",
+          "import std.path;\npath.absolute(\"x\");\n",
+          stderr="cwd is required")
     check("mkdir rejects boolean options",
           'import std;\nstd.fs.mkdir("/tmp/skein-typecheck-fs", true)\n',
           stderr="type error: expected dict[string, any], got bool")

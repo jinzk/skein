@@ -1159,14 +1159,6 @@ const TypeNode *poly_builtin(
     return make_function_type(TYPE_BUILTIN, args, optional_params, variadic);
 }
 
-const TypeNode *variadic_builtin(
-    std::initializer_list<const TypeNode *> params,
-    const TypeNode *result, const TypeNode *rest) {
-    std::vector<const TypeNode *> args(params);
-    args.push_back(result);
-    return make_function_type(TYPE_BUILTIN, args, 0, true, false, rest);
-}
-
 const TypeNode *poly_callback(
     std::initializer_list<const TypeNode *> params,
     const TypeNode *result) {
@@ -1950,14 +1942,6 @@ const TypeNode *builtin_function_type(int functype) {
                                 poly_task(type_nullable(text())), 1);
         case B_fs_mkdtemp_task:
             return poly_builtin({dict_any}, poly_task(text()), 1);
-        case B_fs_path_join:
-            return variadic_builtin({text()}, text(), text());
-        case B_fs_path_basename:
-        case B_fs_path_dirname:
-        case B_fs_path_extname:
-        case B_fs_path_abs:
-        case B_fs_path_normalize:
-            return builtin_sig({text()}, text());
         case B_fs_temp_dir:
             return poly_builtin({text()}, text(), 1);
         default:

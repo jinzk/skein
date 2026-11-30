@@ -1,12 +1,12 @@
 package path {
   import std;
 
-  // Pure lexical path manipulation.  The host filesystem is only consulted by
-  // absolute() when it needs the current directory.
+  // Pure lexical path manipulation.  HOST is the concrete style of the current
+  // OS; the input path is never inspected to guess a style.
 
-  export const AUTO = "auto";
   export const POSIX = "posix";
   export const WINDOWS = "windows";
+  export const HOST = "host";
 
   func _is_drive_prefix(text) {
     if ((text).length() < 2) {
@@ -19,60 +19,68 @@ package path {
     return int(text[1]) == 58;
   }
 
-  func _looks_windows(text) {
-    if (_is_drive_prefix(text)) {
-      return true;
-    }
-    if (std.string.starts_with(text, "\\\\")) {
-      return true;
-    }
-    if (std.string.starts_with(text, "//?/") ||
-        std.string.starts_with(text, "//./")) {
-      return true;
-    }
-    return std.string.contains(text, "\\") != 0;
-  }
-
   func _require_string(who, value, what) {
     if (std.type.kind_of(value) != "string") {
       std.error.fail!(who + " expects " + what + " string, got " + std.type.kind_of(value));
     }
   }
 
-  func _require_style(style) {
-    if (std.type.kind_of(style) != "string") {
-      std.error.fail!("path: style must be a string");
+  func _list_has(values, target) {
+    for (let item in values) {
+      if (item == target) {
+        return true;
+      }
     }
-    if (style != AUTO && style != POSIX && style != WINDOWS) {
-      std.error.fail!("path: style must be \"auto\", \"posix\" or \"windows\"");
-    }
+    return false;
   }
 
-  func _style_or_host(style) {
-    _require_style(style);
-    if (style == AUTO) {
+  func _options_dict(who, options) {
+    if (std.type.kind_of(options) != "dict") {
+      std.error.fail!(who + " options must be a dict");
+    }
+    return options;
+  }
+
+  func _check_options(who, options, allowed) {
+    let opts = _options_dict(who, options);
+    for (let key in std.dict.keys(opts)) {
+      if (!_list_has(allowed, key)) {
+        std.error.fail!(who + ": unknown option " + key);
+      }
+    }
+    return opts;
+  }
+
+  func _style_from_options(who, options) {
+    let style = HOST;
+    if (std.dict.has(options, "style")) {
+      style = options["style"];
+    }
+    if (std.type.kind_of(style) != "string" ||
+        (style != HOST && style != POSIX && style != WINDOWS)) {
+      std.error.fail!(who + ": style must be \"host\", \"posix\" or \"windows\"");
+    }
+    if (style == HOST) {
       return host();
     }
     return style;
   }
 
-  func _style_for(style, value) {
-    _require_style(style);
-    if (style == AUTO) {
-      return detect(value);
-    }
-    return style;
+  func _style_option(who, options) {
+    let opts = _check_options(who, options, ["style"]);
+    return _style_from_options(who, opts);
   }
 
-  func _style_for_pair(style, a, b) {
-    _require_style(style);
-    if (style != AUTO) {
-      return style;
+  func _cwd_from_options(who, options, style) {
+    if (!std.dict.has(options, "cwd") || options["cwd"] == null) {
+      std.error.fail!(who + ": cwd is required");
     }
-    if (_looks_windows(a) || _looks_windows(b)) {
-      return WINDOWS;
+    let cwd = options["cwd"];
+    _require_string(who, cwd, "a cwd");
+    if (!_analyze(cwd, style)["absolute"]) {
+      std.error.fail!(who + ": cwd must be an absolute path");
     }
-    return host();
+    return cwd;
   }
 
   func _sep_for(style) {
@@ -360,8 +368,33 @@ package path {
     };
   }
 
+  func _normalize_resolved(text, style) {
+    let info = _analyze(text, style);
+    return _render(
+      info["root"], _clean(info["parts"], info["rooted"]), style);
+  }
+
+  func _join_resolved(parts, style) {
+    let separator = _sep_for(style);
+    let out = "";
+    for (let part in parts) {
+      if (part == "") {
+        continue;
+      }
+      let info = _analyze(part, style);
+      if (info["root"] != "") {
+        out = part;
+      } else if (out == "") {
+        out = part;
+      } else {
+        out = out + separator + part;
+      }
+    }
+    return _normalize_resolved(out, style);
+  }
+
   func _combine_rooted(base, info, style) {
-    let base_info = _analyze(normalize(base, style), style);
+    let base_info = _analyze(_normalize_resolved(base, style), style);
     if (!base_info["absolute"]) {
       std.error.fail!("path.resolve: base must be an absolute path");
     }
@@ -370,7 +403,7 @@ package path {
   }
 
   func _combine_drive(base, info, style) {
-    let base_info = _analyze(normalize(base, style), style);
+    let base_info = _analyze(_normalize_resolved(base, style), style);
     if (!base_info["absolute"]) {
       std.error.fail!("path.resolve: base must be an absolute path");
     }
@@ -387,181 +420,36 @@ package path {
       style);
   }
 
-  export func host() {
-    let cwd = std.fs.cwd();
-    if (_is_drive_prefix(cwd) || std.string.starts_with(cwd, "\\\\")) {
-      return WINDOWS;
-    }
-    return POSIX;
-  }
-
-  export func detect(text) {
-    _require_string("path.detect", text, "a path");
-    if (_looks_windows(text)) {
-      return WINDOWS;
-    }
-    return host();
-  }
-
-  export func sep(style = AUTO) {
-    return _sep_for(_style_or_host(style));
-  }
-
-  export func delimiter(style = AUTO) {
-    if (_style_or_host(style) == WINDOWS) {
-      return ";";
-    }
-    return ":";
-  }
-
-  export func parse(text, style = AUTO) {
-    _require_string("path.parse", text, "a path");
-    let resolved = _style_for(style, text);
-    return _parse_resolved(text, resolved);
-  }
-
-  export func join_list(parts, style = AUTO) {
-    if (std.type.kind_of(parts) != "list") {
-      std.error.fail!("path.join_list expects a list of paths");
-    }
-    for (let part in parts) {
-      _require_string("path.join_list", part, "a path");
-    }
-
-    let resolved = style;
-    _require_style(resolved);
-    if (resolved == AUTO) {
-      let matched = false;
-      for (let part in parts) {
-        if (_looks_windows(part)) {
-          resolved = WINDOWS;
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) {
-        resolved = host();
-      }
-    }
-
-    let separator = _sep_for(resolved);
-    let out = "";
-    for (let part in parts) {
-      if (part == "") {
-        continue;
-      }
-      let info = _analyze(part, resolved);
-      if (info["root"] != "") {
-        out = part;
-      } else if (out == "") {
-        out = part;
-      } else {
-        out = out + separator + part;
-      }
-    }
-    return normalize(out, resolved);
-  }
-
-  export func join(...parts) {
-    let style = AUTO;
-    let values = parts;
-    let count = (parts).length();
-    if (count > 0 && std.type.kind_of(parts[count - 1]) == "dict") {
-      let options = parts[count - 1];
-      if (!std.dict.has(options, "style")) {
-        std.error.fail!("path.join options must contain a style key");
-      }
-      style = options["style"];
-      values = std.list.slice(parts, 0, count - 1);
-    }
-    return join_list(values, style);
-  }
-
-  export func normalize(text, style = AUTO) {
-    _require_string("path.normalize", text, "a path");
-    let resolved = _style_for(style, text);
-    let info = _analyze(text, resolved);
-    return _render(
-      info["root"], _clean(info["parts"], info["rooted"]), resolved);
-  }
-
-  export func is_absolute(text, style = AUTO) {
-    return parse(text, style)["absolute"];
-  }
-
-  export func is_relative(text, style = AUTO) {
-    return !parse(text, style)["absolute"];
-  }
-
-  export func resolve(base, text, style = AUTO) {
-    _require_string("path.resolve", base, "a base path");
-    _require_string("path.resolve", text, "a path");
-    let resolved = _style_for_pair(style, base, text);
-    let info = _analyze(text, resolved);
+  func _resolve_resolved(base, text, style) {
+    let info = _analyze(text, style);
     if (info["absolute"]) {
-      return normalize(text, resolved);
+      return _normalize_resolved(text, style);
     }
 
-    let base_info = _analyze(normalize(base, resolved), resolved);
+    let base_info = _analyze(_normalize_resolved(base, style), style);
     if (!base_info["absolute"]) {
       std.error.fail!("path.resolve: base must be an absolute path");
     }
     if (info["root"] != "") {
-      if (resolved != WINDOWS) {
+      if (style != WINDOWS) {
         std.error.fail!("path.resolve: unsupported rooted path");
       }
       if (info["drive"] == "") {
-        return _combine_rooted(base, info, resolved);
+        return _combine_rooted(base, info, style);
       }
       if (base_info["drive"] == "" ||
           _ascii_fold(base_info["drive"]) !=
           _ascii_fold(info["drive"])) {
         std.error.fail!("path.resolve: drive-relative path needs a matching base drive");
       }
-      return _combine_drive(base, info, resolved);
+      return _combine_drive(base, info, style);
     }
-    return join_list([base, text], resolved);
+    return _join_resolved([base, text], style);
   }
 
-  export func absolute(text, style = AUTO, cwd = null) {
-    _require_string("path.absolute", text, "a path");
-    if (cwd != null) {
-      _require_string("path.absolute", cwd, "a cwd");
-    }
-
-    let resolved = style;
-    _require_style(resolved);
-    if (resolved == AUTO) {
-      if (_looks_windows(text) || (cwd != null && _looks_windows(cwd))) {
-        resolved = WINDOWS;
-      } else {
-        resolved = host();
-      }
-    }
-
-    let info = _analyze(text, resolved);
-    if (info["absolute"]) {
-      return normalize(text, resolved);
-    }
-
-    if (cwd == null) {
-      if (resolved != host()) {
-        std.error.fail!("path.absolute: cwd is required for non-host style");
-      }
-      cwd = std.fs.cwd();
-    }
-    if (!_analyze(cwd, resolved)["absolute"]) {
-      std.error.fail!("path.absolute: cwd must be an absolute path");
-    }
-    return resolve(cwd, text, resolved);
-  }
-
-  export func relative(from, to, style = AUTO) {
-    _require_string("path.relative", from, "a path");
-    _require_string("path.relative", to, "a path");
-    let resolved = _style_for_pair(style, from, to);
-    let from_info = _parse_resolved(normalize(from, resolved), resolved);
-    let to_info = _parse_resolved(normalize(to, resolved), resolved);
+  func _relative_resolved(from, to, style) {
+    let from_info = _parse_resolved(_normalize_resolved(from, style), style);
+    let to_info = _parse_resolved(_normalize_resolved(to, style), style);
 
     if (from_info["absolute"] != to_info["absolute"]) {
       std.error.fail!("path.relative: paths must both be absolute or both be relative");
@@ -577,7 +465,7 @@ package path {
     while (common < (from_parts).length() && common < (to_parts).length()) {
       let left = from_parts[common];
       let right = to_parts[common];
-      if (resolved == WINDOWS) {
+      if (style == WINDOWS) {
         left = _ascii_fold(left);
         right = _ascii_fold(right);
       }
@@ -602,34 +490,11 @@ package path {
     if ((parts).length() == 0) {
       return ".";
     }
-    return std.string.join(parts, _sep_for(resolved));
+    return std.string.join(parts, _sep_for(style));
   }
 
-  export func basename(text, style = AUTO) {
-    return parse(text, style)["base"];
-  }
-
-  export func dirname(text, style = AUTO) {
-    let dir = parse(text, style)["dir"];
-    if (dir == "") {
-      return ".";
-    }
-    return dir;
-  }
-
-  export func extname(text, style = AUTO) {
-    return parse(text, style)["ext"];
-  }
-
-  export func stem(text, style = AUTO) {
-    return parse(text, style)["stem"];
-  }
-
-  export func with_ext(text, extension, style = AUTO) {
-    _require_string("path.with_ext", text, "a path");
-    _require_string("path.with_ext", extension, "an extension");
-    let resolved = _style_for(style, text);
-    let info = _analyze(text, resolved);
+  func _with_ext_resolved(text, extension, style) {
+    let info = _analyze(text, style);
     let parts = info["parts"];
     if ((parts).length() == 0) {
       std.error.fail!("path.with_ext: path has no file name");
@@ -654,34 +519,159 @@ package path {
       index = index + 1;
     }
     out = std.deque.push_back(out, new_base);
-    return normalize(
-      _render(info["root"], std.deque.to_list(out), resolved), resolved);
+    return _normalize_resolved(
+      _render(info["root"], std.deque.to_list(out), style), style);
   }
 
-  export func equals(a, b, style = AUTO) {
-    _require_string("path.equals", a, "a path");
-    _require_string("path.equals", b, "a path");
-    let resolved = _style_for_pair(style, a, b);
-    let left = normalize(a, resolved);
-    let right = normalize(b, resolved);
-    if (resolved == WINDOWS) {
+  func _equals_resolved(a, b, style) {
+    let left = _normalize_resolved(a, style);
+    let right = _normalize_resolved(b, style);
+    if (style == WINDOWS) {
       return _ascii_fold(left) == _ascii_fold(right);
     }
     return left == right;
   }
 
-  export func to_posix(text, style = AUTO) {
+  func host() {
+    let cwd = std.fs.cwd();
+    if (_is_drive_prefix(cwd) || std.string.starts_with(cwd, "\\\\")) {
+      return WINDOWS;
+    }
+    return POSIX;
+  }
+
+  export func style() {
+    return host();
+  }
+
+  export func sep(options = {}) {
+    let resolved = _style_option("path.sep", options);
+    return _sep_for(resolved);
+  }
+
+  export func delimiter(options = {}) {
+    let resolved = _style_option("path.delimiter", options);
+    if (resolved == WINDOWS) {
+      return ";";
+    }
+    return ":";
+  }
+
+  export func parse(text, options = {}) {
+    _require_string("path.parse", text, "a path");
+    let resolved = _style_option("path.parse", options);
+    return _parse_resolved(text, resolved);
+  }
+
+  export func join(parts, options = {}) {
+    if (std.type.kind_of(parts) != "list") {
+      std.error.fail!("path.join expects a list of paths");
+    }
+    for (let part in parts) {
+      _require_string("path.join", part, "a path");
+    }
+    let resolved = _style_option("path.join", options);
+    return _join_resolved(parts, resolved);
+  }
+
+  export func normalize(text, options = {}) {
+    _require_string("path.normalize", text, "a path");
+    let resolved = _style_option("path.normalize", options);
+    return _normalize_resolved(text, resolved);
+  }
+
+  export func is_absolute(text, options = {}) {
+    _require_string("path.is_absolute", text, "a path");
+    let resolved = _style_option("path.is_absolute", options);
+    return _analyze(text, resolved)["absolute"];
+  }
+
+  export func is_relative(text, options = {}) {
+    _require_string("path.is_relative", text, "a path");
+    let resolved = _style_option("path.is_relative", options);
+    return !_analyze(text, resolved)["absolute"];
+  }
+
+  export func resolve(base, text, options = {}) {
+    _require_string("path.resolve", base, "a base path");
+    _require_string("path.resolve", text, "a path");
+    let resolved = _style_option("path.resolve", options);
+    return _resolve_resolved(base, text, resolved);
+  }
+
+  export func absolute(text, options = {}) {
+    _require_string("path.absolute", text, "a path");
+    let opts = _check_options("path.absolute", options, ["style", "cwd"]);
+    let resolved = _style_from_options("path.absolute", opts);
+    let cwd = _cwd_from_options("path.absolute", opts, resolved);
+    let info = _analyze(text, resolved);
+    if (info["absolute"]) {
+      return _normalize_resolved(text, resolved);
+    }
+    return _resolve_resolved(cwd, text, resolved);
+  }
+
+  export func relative(from, to, options = {}) {
+    _require_string("path.relative", from, "a path");
+    _require_string("path.relative", to, "a path");
+    let resolved = _style_option("path.relative", options);
+    return _relative_resolved(from, to, resolved);
+  }
+
+  export func basename(text, options = {}) {
+    _require_string("path.basename", text, "a path");
+    let resolved = _style_option("path.basename", options);
+    return _parse_resolved(text, resolved)["base"];
+  }
+
+  export func dirname(text, options = {}) {
+    _require_string("path.dirname", text, "a path");
+    let resolved = _style_option("path.dirname", options);
+    let dir = _parse_resolved(text, resolved)["dir"];
+    if (dir == "") {
+      return ".";
+    }
+    return dir;
+  }
+
+  export func extname(text, options = {}) {
+    _require_string("path.extname", text, "a path");
+    let resolved = _style_option("path.extname", options);
+    return _parse_resolved(text, resolved)["ext"];
+  }
+
+  export func stem(text, options = {}) {
+    _require_string("path.stem", text, "a path");
+    let resolved = _style_option("path.stem", options);
+    return _parse_resolved(text, resolved)["stem"];
+  }
+
+  export func with_ext(text, extension, options = {}) {
+    _require_string("path.with_ext", text, "a path");
+    _require_string("path.with_ext", extension, "an extension");
+    let resolved = _style_option("path.with_ext", options);
+    return _with_ext_resolved(text, extension, resolved);
+  }
+
+  export func equals(a, b, options = {}) {
+    _require_string("path.equals", a, "a path");
+    _require_string("path.equals", b, "a path");
+    let resolved = _style_option("path.equals", options);
+    return _equals_resolved(a, b, resolved);
+  }
+
+  export func to_posix(text, options = {}) {
     _require_string("path.to_posix", text, "a path");
-    let resolved = _style_for(style, text);
+    let resolved = _style_option("path.to_posix", options);
     if (resolved == POSIX) {
       return text;
     }
     return std.string.replace(text, "\\", "/");
   }
 
-  export func to_windows(text, style = AUTO) {
+  export func to_windows(text, options = {}) {
     _require_string("path.to_windows", text, "a path");
-    _style_for(style, text);
+    _style_option("path.to_windows", options);
     return std.string.replace(text, "/", "\\");
   }
 }

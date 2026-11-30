@@ -6,6 +6,7 @@
 // generous absolute time budget.
 
 import std;
+import std.path;
 import .bench_common;
 
 let BENCHMARKS = [
@@ -113,8 +114,8 @@ func run({bin, repeats, check, max_ratio, only}) {
     if (selected(name, only) == false) {
       continue;
     }
-    let script = std.fs.path_join(root,
-                                  "benchmarks/" + bench["file"]);
+    let script = path.join(
+        [root, "benchmarks/" + bench["file"]], {"style": path.HOST});
     let ast = bench_common.measure(
         bin, script, {"SKEIN_VM": "0"}, repeats, false,
         name + " with SKEIN_VM=0");

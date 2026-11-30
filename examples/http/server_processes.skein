@@ -3,8 +3,11 @@
 // accounting. macOS and Windows do not support reuse_port; use
 // server_threads.skein there.
 import std;
+import std.path;
 
-let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
+let worker = path.join(
+    [path.dirname(std.sys.script(), {"style": path.HOST}), "worker.skein"],
+    {"style": path.HOST});
 let srv = std.http.server({
   "model": "processes",
   "strategy": "reuse_port",

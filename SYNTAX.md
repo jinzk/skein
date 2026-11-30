@@ -3441,12 +3441,12 @@ std.fs.remove(path[, options]) / rename(old, new[, options]) / stat(path[, optio
 std.fs.copy(src, dst[, options]) / which(name) / glob(pattern[, options])
 std.fs.mkdtemp([options])                 → string
 std.fs.cwd() / chdir(path)
-std.fs.path_join(parts...) / path_basename(path)
-std.fs.path_dirname(path) / path_extname(path)
-std.fs.path_abs(path) / path_normalize(path)
 
 std.process.run_command(command[, options]) → dict
 ```
+
+`std.path` 是内嵌 Skein 源码包，不是 C++ builtin 模块，其 API 不列入内建函数
+注册表，详见 [std.path](#stdpath)。宿主原生的 `std.fs.path_*` 已移除。
 
 解释器选项必须写在脚本路径之前；脚本路径之后的参数原样进入
 `std.sys.args()`（包括以 `-` 开头的参数）。`std.fs.exists` 返回 `bool`，
@@ -5678,45 +5678,75 @@ arena.clear(store)          -> Store
 
 ### std.path
 
+`std.path` 是纯词法路径库，不访问文件系统；它是内嵌 Skein 源码包
+（`lib/std/path.skein`），不是 C++ builtin 模块，其 API 不列入内建函数注册表。
+风格通过最后的 `options` dict 显式指定：`path.POSIX` / `path.WINDOWS` 是固定风格，
+`path.HOST` 是当前 OS 的宿主风格，不再根据输入字符串自动探测。
+
 ```text
 import std;
 import std.path;
 
-path.parse(path, style = "auto")             -> dict
-path.join(parts..., options?)                -> string
-path.join_list(parts, style = "auto")        -> string
-path.normalize(path, style = "auto")         -> string
-path.is_absolute(path, style = "auto")       -> bool
-path.is_relative(path, style = "auto")       -> bool
-path.absolute(path, style = "auto", cwd = null) -> string
-path.resolve(base, path, style = "auto")     -> string
-path.relative(from, to, style = "auto")      -> string
-path.basename(path, style = "auto")          -> string
-path.dirname(path, style = "auto")           -> string
-path.extname(path, style = "auto")           -> string
-path.stem(path, style = "auto")              -> string
-path.with_ext(path, ext, style = "auto")     -> string
-path.equals(a, b, style = "auto")            -> bool
-path.to_posix(path, style = "auto")          -> string
-path.to_windows(path, style = "auto")        -> string
-path.sep(style = "auto")                     -> "/" | "\\"
-path.delimiter(style = "auto")               -> ":" | ";"
-path.detect(path)                            -> "posix" | "windows"
-path.host()                                  -> "posix" | "windows"
+path.style()                                       // "posix" / "windows"，宿主风格
+let p = path.parse("C:/Users/alice/../notes.txt", {"style": path.WINDOWS});
+p["style"]       // "windows"
+p["root"]        // "C:\\"
+p["drive"]       // "C:"
+p["parts"]       // ["Users", "alice", "..", "notes.txt"]
+p["absolute"]    // true
+p["normalized"]  // "C:\\Users\\notes.txt"
+
+path.normalize("/a/./b/../c", {"style": path.POSIX})    // "/a/c"
+path.join(["C:/a", "b"], {"style": path.WINDOWS})       // "C:\\a\\b"
+path.relative("/a/b", "/a/c/d", {"style": path.POSIX})  // "../c/d"
+path.with_ext("a/b.txt", "md", {"style": path.POSIX})   // "a/b.md"
+path.to_posix("C:/a/b", {"style": path.WINDOWS})        // "C:/a/b"
 ```
 
-`style` 取 `"auto"`、`"posix"` 或 `"windows"`。`std.path` 是纯词法路径库，
-不访问文件系统；只有宿主风格下的 `absolute` 会读取 `std.fs.cwd()`。
-Windows 模式支持盘符、UNC、`\\?\`、drive-relative、rooted 路径和混合分隔符，
-输出统一使用 `\`。`parse` 返回 `style / input / root / drive / dir / base /
-stem / ext / parts / absolute / rooted / normalized / sep`；`parts` 保留原始
-`.` 和 `..`。
+API：
 
-`join` 遇到带根的后续片段时重置累积结果，最后一个 dict 参数可传
-`{"style": "windows"}`。`resolve` 要求 base 是绝对路径；`relative` 在根不同时
-返回规范化后的目标绝对路径。`\\?\` 只作为词法前缀处理；`equals` 在 Windows
-模式下只做 ASCII 大小写不敏感比较。真实文件 I/O 仍使用 `std.fs`，现有
-`std.fs.path_*` 保持宿主原生行为。
+```text
+path.POSIX                                  = "posix"
+path.WINDOWS                                = "windows"
+path.HOST                                   = "host"
+path.style()                                -> "posix" | "windows"
+path.sep(options = {})                      -> "/" | "\\"
+path.delimiter(options = {})                -> ":" | ";"
+path.parse(text, options = {})              -> dict
+path.join(parts, options = {})              -> string
+path.normalize(text, options = {})          -> string
+path.is_absolute(text, options = {})        -> bool
+path.is_relative(text, options = {})        -> bool
+path.resolve(base, text, options = {})      -> string
+path.absolute(text, options = {})           -> string
+path.relative(from, to, options = {})       -> string
+path.basename(text, options = {})           -> string
+path.dirname(text, options = {})            -> string
+path.extname(text, options = {})            -> string
+path.stem(text, options = {})               -> string
+path.with_ext(text, extension, options = {}) -> string
+path.equals(a, b, options = {})             -> bool
+path.to_posix(text, options = {})           -> string
+path.to_windows(text, options = {})         -> string
+```
+
+`options`：
+
+```text
+style  默认 path.HOST；可取 path.POSIX / path.WINDOWS / path.HOST
+cwd    仅供 path.absolute；必须显式提供绝对路径，不提供时报错
+```
+
+`parse` 返回 `style / input / root / drive / dir / base / stem / ext /
+parts / absolute / rooted / normalized / sep`；`parts` 保留原始 `.` 和 `..`。
+
+Windows 模式支持盘符、UNC、`\\?\`、drive-relative、rooted 路径和混合分隔符，
+输出统一使用 `\`。`join` 接收路径片段列表，遇到带根的后续片段时重置累积结果；
+`resolve` 要求 `base` 是绝对路径；`relative` 在根不同时返回规范化后的目标绝对路径。
+`absolute` 不隐式读取 `std.fs.cwd()`，必须通过 `{"cwd": std.fs.cwd()}` 显式传入。
+`\\?\` 只作为词法前缀处理；`equals` 在 Windows 模式下只做 ASCII 大小写不敏感比较。
+`std.path.AUTO` / `detect` / `join_list` 与宿主原生 `std.fs.path_*` 均已移除，
+路径字符串处理请使用本节 API；真实文件 I/O 仍使用 `std.fs`。
 
 ### 6.6 查找路径
 

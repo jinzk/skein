@@ -8,6 +8,7 @@
 //   * fib does not reach --fib-speedup (default 2.0x).
 
 import std;
+import std.path;
 import .bench_common;
 
 let BENCHMARKS = [
@@ -102,7 +103,8 @@ func run({bin, repeats, check, json, max_ratio, fib_speedup}) {
   let results = [];
   let failures = [];
   for name in BENCHMARKS {
-    let script = std.fs.path_join(root, "benchmarks/" + name + ".skein");
+    let script = path.join(
+        [root, "benchmarks/" + name + ".skein"], {"style": path.HOST});
     let vm = bench_common.measure(
         bin, script,
         {"SKEIN_VM": "1", "SKEIN_JIT": "0", "SKEIN_JIT_THRESHOLD": "1"},

@@ -561,6 +561,7 @@ def run_cases():
         check(
             "std.fs which glob and mkdtemp options",
             "import std;\n"
+            "import std.path;\n"
             f'let root = "{quoted_fs_root}";\n'
             'let exe = std.fs.which(std.sys.executable());\n'
             'let missing = std.fs.which("definitely-not-a-real-tool-xyz");\n'
@@ -579,7 +580,7 @@ def run_cases():
             'let temp = std.fs.mkdtemp({"prefix": "skein-io-"});\n'
             'std.io.println("mkdtemp=" + '
             'str(std.fs.stat(temp, {})["kind"]) + "," + str('
-            'std.string.starts_with(std.fs.path_basename(temp), '
+            'std.string.starts_with(path.basename(temp, {"style": path.HOST}), '
             '"skein-io-") == 1));\n'
             'std.io.println("mkdtemp_removed=" + str(std.fs.remove(temp, '
             '{"recursive": true, "missing_ok": true})));\n',
@@ -591,6 +592,7 @@ def run_cases():
         check(
             "std.fs task variants with timeout_ms",
             "import std;\n"
+            "import std.path;\n"
             f'let root = "{quoted_tasks_root}";\n'
             'let a = std.fs.mkdir_task(root + "/d", '
             '{"recursive": true, "timeout_ms": 1000}).wait();\n'
@@ -642,7 +644,7 @@ def run_cases():
             'std.io.println("glob_which=" + str((gl).length()) + "," + '
             'str(wh));\n'
             'std.io.println("mkdtemp=" + str(std.string.starts_with('
-            'std.fs.path_basename(td), "task-") == 1));\n'
+            'path.basename(td, {"style": path.HOST}), "task-") == 1));\n'
             'std.io.println("remove=" + str(rm1) + "," + str(rm2) + "," + '
             'str(rmtemp));\n',
             stdout_all=["mkdir=true", "writes=3,2,2,1",

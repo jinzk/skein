@@ -51,7 +51,7 @@ import std.path;
 include "_support.skein";
 
 ts_test("path parse posix", func() {
-  let p = path.parse("/a/b/../c.txt", "posix");
+  let p = path.parse("/a/b/../c.txt", {"style": "posix"});
   ts_eq(p["style"], "posix");
   ts_same(p["parts"], ["a", "b", "..", "c.txt"]);
 });

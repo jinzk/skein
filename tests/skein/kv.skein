@@ -1,16 +1,17 @@
 import std;
 import std.kv;
+import std.path;
 include "_support.skein";
 
 let temp = std.fs.mkdtemp({"prefix": "skein-kv-"});
-let path = std.fs.path_join(temp, "test.kv");
+let db_path = path.join([temp, "test.kv"], {"style": path.HOST});
 
 func kv_facade(s: kv.StoreApi) {
   return s.get("a");
 }
 
 ts_test("kv put get delete", func() {
-  let store = kv.open(path);
+  let store = kv.open(db_path);
   ts_eq(store.backend, "sqlite");
   ts_eq(store.put("a", "1"), true);
   ts_eq(std.bytes.to_string(kv_facade(store)), "1");
@@ -24,7 +25,7 @@ ts_test("kv put get delete", func() {
 });
 
 ts_test("kv binary values", func() {
-  let store = kv.open(path);
+  let store = kv.open(db_path);
   let key = std.bytes.from_hex("00ff");
   let value = std.bytes.from_hex("000a0dff");
   ts_eq(store.put(key, value), true);
@@ -34,7 +35,7 @@ ts_test("kv binary values", func() {
 });
 
 ts_test("kv scan and clear", func() {
-  let store = kv.open(path);
+  let store = kv.open(db_path);
   store.clear();
   store.put("p:1", "a");
   store.put("p:2", "b");
@@ -53,7 +54,7 @@ ts_test("kv scan and clear", func() {
 });
 
 ts_test("kv typed open options", func() {
-  let store = kv.open(path, kv.open_options("custom_kv"));
+  let store = kv.open(db_path, kv.open_options("custom_kv"));
   ts_eq(store.put("x", "y"), true);
   ts_eq(std.bytes.to_string(store.get("x")), "y");
   store.clear();
@@ -61,7 +62,7 @@ ts_test("kv typed open options", func() {
 });
 
 ts_test("kv dict open options still accepted", func() {
-  let store = kv.open(path, {"table": "custom_kv", "busy_timeout_ms": 5000});
+  let store = kv.open(db_path, {"table": "custom_kv", "busy_timeout_ms": 5000});
   ts_eq(store.put("x", "y"), true);
   ts_eq(std.bytes.to_string(store.get("x")), "y");
   store.clear();

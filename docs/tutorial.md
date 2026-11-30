@@ -2441,18 +2441,47 @@ std.fs.rename(old, new[, options])
 std.fs.stat(path[, options])        → dict
 std.fs.cwd()
 std.fs.chdir(path)
-
-std.fs.path_join(parts...)
-std.fs.path_basename(path)
-std.fs.path_dirname(path)
-std.fs.path_extname(path)
-std.fs.path_abs(path)
-std.fs.path_normalize(path)
 std.fs.mkdtemp([options])           → string
 std.fs.copy(src, dst[, options])    → int
 std.fs.which(name)                  → string | null
 std.fs.glob(pattern[, options])     → list[string]
 ```
+
+路径字符串处理使用内嵌包 `std.path`（不是 C++ builtin 模块，不列入内建函数注册表）：
+
+```text
+import std;
+import std.path;
+
+path.POSIX / path.WINDOWS / path.HOST  // 固定风格 / 当前 OS 的宿主风格
+path.style()                           → "posix" | "windows"
+path.parse(text, options = {})         → dict
+path.join(parts, options = {})         → string，parts 是路径片段列表
+path.normalize(text, options = {})     → string
+path.is_absolute(text, options = {})   → bool
+path.is_relative(text, options = {})   → bool
+path.resolve(base, text, options = {}) → string
+path.absolute(text, options = {})      → string，options.cwd 必填
+path.relative(from, to, options = {})  → string
+path.basename(text, options = {})      → string
+path.dirname(text, options = {})       → string
+path.extname(text, options = {})       → string
+path.stem(text, options = {})          → string
+path.with_ext(text, extension, options = {}) → string
+path.equals(a, b, options = {})        → bool
+path.to_posix(text, options = {})      → string
+path.to_windows(text, options = {})    → string
+path.sep(options = {})                 → "/" | "\\"
+path.delimiter(options = {})           → ":" | ";"
+```
+
+`options` 是最后的可选 dict：`style` 默认为 `path.HOST`，也可显式传
+`path.POSIX` / `path.WINDOWS`，不会根据输入字符串自动探测风格；`cwd` 仅供
+`path.absolute` 使用且必须显式提供绝对路径，例如
+`path.absolute("x", {"cwd": std.fs.cwd()})`。示例：
+`path.join(["a", "b"], {"style": path.WINDOWS})` 得到 `"a\\b"`。
+宿主原生的 `std.fs.path_*` 以及 `path.AUTO` / `path.detect` / `path.join_list`
+均已移除。
 
 - `std.fs.mkdtemp` 在系统临时目录下创建唯一目录；`options.prefix` 不能包含路径分隔符；
 - `std.fs.remove` 传 `{"recursive": true, "missing_ok": true}` 可递归删除并把不存在视为成功；

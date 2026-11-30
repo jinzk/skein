@@ -631,22 +631,29 @@ def check_extended_stdlib():
         check(
             "std fs directory and path helpers",
             "import std;\n"
+            "import std.path;\n"
             f'std.fs.mkdir("{base}/a/b", {{"recursive": true}});\n'
             f'std.fs.write_text("{base}/a/b/x.txt", "hi");\n'
             f'std.io.print(std.fs.listdir("{base}/a/b", {{}}));\n'
             f'std.io.print(std.fs.stat("{base}/a/b/x.txt", {{}})["kind"]);\n'
             f'std.io.print(std.fs.stat("{base}/a/b/x.txt", {{}})["size"]);\n'
-            f'std.io.print(std.fs.path_join("{base}", "a", "b", "x.txt"));\n'
-            f'std.io.print(std.fs.path_basename("{base}/a/b/x.txt"));\n'
-            f'std.io.print(std.fs.path_dirname("{base}/a/b/x.txt"));\n'
-            f'std.io.print(std.fs.path_extname("{base}/a/b/x.txt"));\n'
-            f'std.io.print(std.fs.path_normalize("{base}/a/../a/b/./x.txt"));\n'
+            f'std.io.print(path.join(["{base}", "a", "b", "x.txt"], '
+            f'{{"style": path.HOST}}));\n'
+            f'std.io.print(path.basename("{base}/a/b/x.txt", '
+            f'{{"style": path.HOST}}));\n'
+            f'std.io.print(path.dirname("{base}/a/b/x.txt", '
+            f'{{"style": path.HOST}}));\n'
+            f'std.io.print(path.extname("{base}/a/b/x.txt", '
+            f'{{"style": path.HOST}}));\n'
+            f'std.io.print(path.normalize("{base}/a/../a/b/./x.txt", '
+            f'{{"style": path.HOST}}));\n'
             f'std.fs.rename("{base}/a/b/x.txt", "{base}/a/b/y.txt", {{}});\n'
             f'std.io.print(std.fs.exists("{base}/a/b/y.txt"));\n'
             f'std.fs.remove("{base}/a/b/y.txt", {{}});\n'
             f'std.fs.exists("{base}/a/b/y.txt")\n',
             stdout_all=["[x.txt]", "file", "2",
-                        host_join, "x.txt", f"{tmp}/a/b",
+                        host_join, "x.txt",
+                        f"{tmp}{host_sep}a{host_sep}b",
                         ".txt", host_join, "true", "= false"],
         )
 

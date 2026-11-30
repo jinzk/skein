@@ -2136,6 +2136,7 @@ def run_cases():
     check(
         "removed compatibility aliases are gone",
         "import std;\n"
+        "import std.path;\n"
         "func count_stale(module, names) {\n"
         "  let n = 0;\n"
         "  for (let name in names) {\n"
@@ -2169,7 +2170,11 @@ def run_cases():
         '  stale = stale + count_stale(std.fs, ["read_file", "write_file", '
         '"append_file", "remove_all", "temp_dir", "read", "write", '
         '"seek", "tell", "eof", "close", "flush", '
-        '"file_read_bytes", "file_write_bytes"]);\n'
+        '"file_read_bytes", "file_write_bytes", '
+        '"path_join", "path_basename", "path_dirname", "path_extname", '
+        '"path_abs", "path_normalize"]);\n'
+        '  stale = stale + count_stale(path, ["AUTO", "detect", "host", '
+        '"join_list"]);\n'
         '  std.io.println("stale=" + str(stale));\n'
         '  std.io.println("primary=" + str(std.dict.has(std.process, "run_command")) + '
         '"," + str(std.dict.has(std.thread, "spawn_script")) + "," + '
@@ -2230,13 +2235,35 @@ def run_cases():
         'str(std.dict.has(std.fs, "glob_task")) + "," + '
         'str(std.dict.has(std.fs, "which_task")) + "," + '
         'str(std.dict.has(std.fs, "mkdtemp_task")));\n'
+        '  std.io.println("path_new=" + '
+        'str(std.dict.has(path, "style")) + "," + '
+        'str(std.dict.has(path, "sep")) + "," + '
+        'str(std.dict.has(path, "delimiter")) + "," + '
+        'str(std.dict.has(path, "parse")) + "," + '
+        'str(std.dict.has(path, "join")) + "," + '
+        'str(std.dict.has(path, "normalize")) + "," + '
+        'str(std.dict.has(path, "is_absolute")) + "," + '
+        'str(std.dict.has(path, "is_relative")) + "," + '
+        'str(std.dict.has(path, "resolve")) + "," + '
+        'str(std.dict.has(path, "absolute")) + "," + '
+        'str(std.dict.has(path, "relative")) + "," + '
+        'str(std.dict.has(path, "basename")) + "," + '
+        'str(std.dict.has(path, "dirname")) + "," + '
+        'str(std.dict.has(path, "extname")) + "," + '
+        'str(std.dict.has(path, "stem")) + "," + '
+        'str(std.dict.has(path, "with_ext")) + "," + '
+        'str(std.dict.has(path, "equals")) + "," + '
+        'str(std.dict.has(path, "to_posix")) + "," + '
+        'str(std.dict.has(path, "to_windows")));\n'
         "  let ends = std.thread.Channel.unbounded();\n"
         '  std.io.println("unbounded=" + str(ends[0].capacity));\n'
         "}\n"
         "main();\n",
         stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1\n"
         "io_new=1,1,1,1,1,1,1,1,1,1,1,1,1\n"
-        "fs_new=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1\nunbounded=-1\n",
+        "fs_new=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1\n"
+        "path_new=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1\n"
+        "unbounded=-1\n",
     )
     check(
         "std list transformations",

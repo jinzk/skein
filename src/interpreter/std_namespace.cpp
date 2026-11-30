@@ -359,12 +359,6 @@ value_t *build_namespace_impl() {
             {"glob_task", B_fs_glob_task},
             {"which_task", B_fs_which_task},
             {"mkdtemp_task", B_fs_mkdtemp_task},
-            {"path_join", B_fs_path_join},
-            {"path_basename", B_fs_path_basename},
-            {"path_dirname", B_fs_path_dirname},
-            {"path_extname", B_fs_path_extname},
-            {"path_abs", B_fs_path_abs},
-            {"path_normalize", B_fs_path_normalize},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("env"),

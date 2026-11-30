@@ -3740,14 +3740,18 @@ arena.has(s, a)        // false
 
 API：`new` / `from_list` / `add` / `get` / `set` / `remove` / `has` / `length` / `size` / `capacity` / `ids` / `values` / `clear`。槽位复用时 generation 递增，旧句柄永久失效。`from_list` 批量构造 O(n)；逐条 `add` / `set` / `remove` 每次 O(capacity)，适合中小规模。
 
-`std.path` 是纯词法的跨平台路径库，不访问文件系统；`style` 可以显式指定
-`"posix"` 或 `"windows"`，因此可以在 Linux 上完整测试 Windows 路径：
+`std.path` 是纯词法的跨平台路径库，不访问文件系统；它是内嵌 Skein 源码包
+（`lib/std/path.skein`），不是 C++ builtin 模块，因此其 API 不列入下文的
+C++ 内建函数注册表。风格通过最后的 `options` dict 显式指定：`std.path.POSIX`
+和 `std.path.WINDOWS` 是固定风格，`std.path.HOST` 是当前 OS 的宿主风格，
+不再根据输入字符串自动探测；因此可以在 Linux 上完整测试 Windows 路径：
 
 ```text
 import std;
 import std.path;
 
-let p = path.parse("C:/Users/alice/../notes.txt", "windows");
+path.style()                                       // "posix" / "windows"，宿主风格
+let p = path.parse("C:/Users/alice/../notes.txt", {"style": path.WINDOWS});
 p["style"]       // "windows"
 p["root"]        // "C:\\"
 p["drive"]       // "C:"
@@ -3757,37 +3761,45 @@ p["parts"]       // ["Users", "alice", "..", "notes.txt"]
 p["absolute"]    // true
 p["normalized"]  // "C:\\Users\\notes.txt"
 
-path.normalize("/a/./b/../c")                    // "/a/c"
-path.join("C:/a", "b", {"style": "windows"})     // "C:\\a\\b"
-path.relative("/a/b", "/a/c/d")                  // "../c/d"
-path.with_ext("a/b.txt", "md")                   // "a/b.md"
-path.to_posix("C:/a/b")                          // "C:/a/b"
+path.normalize("/a/./b/../c", {"style": path.POSIX})    // "/a/c"
+path.join(["C:/a", "b"], {"style": path.WINDOWS})       // "C:\\a\\b"
+path.relative("/a/b", "/a/c/d", {"style": path.POSIX})  // "../c/d"
+path.with_ext("a/b.txt", "md", {"style": path.POSIX})   // "a/b.md"
+path.to_posix("C:/a/b", {"style": path.WINDOWS})        // "C:/a/b"
 ```
 
 API：
 
 ```text
-path.host()                                  -> "posix" | "windows"
-path.detect(path)                            -> "posix" | "windows"
-path.sep(style = "auto")                     -> "/" | "\\"
-path.delimiter(style = "auto")               -> ":" | ";"
-path.parse(path, style = "auto")             -> dict
-path.join(parts..., options?)                -> string
-path.join_list(parts, style = "auto")        -> string
-path.normalize(path, style = "auto")         -> string
-path.is_absolute(path, style = "auto")       -> bool
-path.is_relative(path, style = "auto")       -> bool
-path.absolute(path, style = "auto", cwd = null) -> string
-path.resolve(base, path, style = "auto")     -> string
-path.relative(from, to, style = "auto")      -> string
-path.basename(path, style = "auto")          -> string
-path.dirname(path, style = "auto")           -> string
-path.extname(path, style = "auto")           -> string
-path.stem(path, style = "auto")              -> string
-path.with_ext(path, ext, style = "auto")     -> string
-path.equals(a, b, style = "auto")            -> bool
-path.to_posix(path, style = "auto")          -> string
-path.to_windows(path, style = "auto")        -> string
+std.path.POSIX                             = "posix"
+std.path.WINDOWS                           = "windows"
+std.path.HOST                              = "host"
+std.path.style()                           -> "posix" | "windows"
+std.path.sep(options = {})                 -> "/" | "\\"
+std.path.delimiter(options = {})           -> ":" | ";"
+std.path.parse(text, options = {})         -> dict
+std.path.join(parts, options = {})         -> string
+std.path.normalize(text, options = {})     -> string
+std.path.is_absolute(text, options = {})   -> bool
+std.path.is_relative(text, options = {})   -> bool
+std.path.resolve(base, text, options = {}) -> string
+std.path.absolute(text, options = {})      -> string
+std.path.relative(from, to, options = {})  -> string
+std.path.basename(text, options = {})      -> string
+std.path.dirname(text, options = {})       -> string
+std.path.extname(text, options = {})       -> string
+std.path.stem(text, options = {})          -> string
+std.path.with_ext(text, extension, options = {}) -> string
+std.path.equals(a, b, options = {})        -> bool
+std.path.to_posix(text, options = {})      -> string
+std.path.to_windows(text, options = {})    -> string
+```
+
+`options`：
+
+```text
+style  默认 std.path.HOST；可取 std.path.POSIX / std.path.WINDOWS / std.path.HOST
+cwd    仅供 std.path.absolute；默认 null，不提供时报错
 ```
 
 `parse` 返回：
@@ -3803,20 +3815,23 @@ drive-relative 的 `C:foo` 和普通相对路径为 `false`。
 
 规则：
 
-- `style = "auto"` 时，出现盘符、`\\` 前缀或反斜杠按 Windows 处理，否则使用宿主风格；
+- `style` 省略或为 `std.path.HOST` 时固定使用宿主风格，不再自动探测输入字符串；
+  显式 `std.path.POSIX` / `std.path.WINDOWS` 使用对应风格；
 - POSIX 只把 `/` 当分隔符，反斜杠是普通文件名字符；
 - Windows 输入同时接受 `/` 和 `\`，输出统一为 `\`；支持盘符、UNC、`\\?\`、`\\?\UNC\`、
   drive-relative（`C:foo`）和 rooted（`\foo`）；
 - `..` 在根处钳制；drive-relative 路径可以保留开头的 `..`；
-- `join` 遇到带根的后续片段会重置累积结果；`join` 的最后一个 dict 参数可传
-  `{"style": "windows"}`；
-- `absolute` 在宿主风格下读取 `std.fs.cwd()`；非宿主风格必须显式传 `cwd`；
+- `join` 接收路径片段列表，遇到带根的后续片段会重置累积结果；可选参数通过最后的
+  `options` dict 传入，例如 `path.join(["a", "b"], {"style": path.WINDOWS})`；
+- `absolute` 不再隐式读取 `std.fs.cwd()`，必须通过 `options.cwd` 显式传入，例如
+  `path.absolute("x", {"cwd": std.fs.cwd()})`；
 - `resolve` 要求 `base` 是绝对路径；跨盘符的 drive-relative 路径会报错；
 - `relative` 在根不同（不同盘符 / UNC / verbatim 前缀）时返回规范化后的目标绝对路径；
 - `\\?\` 只作为词法前缀处理，不会调用 Win32 长路径或 `GetFullPathName` 规范化；
 - `equals` 的 Windows 比较只做 ASCII 大小写不敏感，不做 Unicode 大小写折叠；
-- `std.path` 只做路径字符串运算；真实文件 I/O 仍由 `std.fs` 完成，现有
-  `std.fs.path_*` 是宿主原生接口，行为随平台变化。
+- `std.path` 只做路径字符串运算；真实文件 I/O 仍由 `std.fs` 完成。
+  `std.path.AUTO` / `detect` / `join_list` 与宿主原生 `std.fs.path_*` 均已移除，
+  路径字符串处理请使用本节 API。
 
 `std.list` / `std.dict` 的规范构造器为 `new`：无参数返回空容器，单参数从
 可迭代对象构造（list 复制元素，dict 接受 dict 或由长度 2 的 pair/list 组成的
@@ -4500,12 +4515,6 @@ std.fs.copy_task
 std.fs.which_task
 std.fs.glob_task
 std.fs.mkdtemp_task
-std.fs.path_join
-std.fs.path_basename
-std.fs.path_dirname
-std.fs.path_extname
-std.fs.path_abs
-std.fs.path_normalize
 
 std.process.run_command
 std.process.spawn_command
@@ -4837,7 +4846,7 @@ std.fs.mkdtemp(options = {})                   → string
 `open` 的 `mode` 只能是 `r`、`w`、`a`、`r+`、`w+`、`a+`；文件流始终是二进制，
 文本通过 `std.io.read_text` / `std.io.write_text` 显式处理。旧名 `read_file` /
 `write_file` / `append_file`、`std.fs.read` 等句柄操作、`temp_dir` 和 `remove_all`
-均已移除；`std.fs.path_*` 仍暂时保留，将在 `std.path` 专项中移除。
+均已移除；`std.fs.path_*` 也已移除，路径字符串操作请改用 `std.path.*`。
 
 `stat` 返回 `kind`（`file` / `dir` / `other`）、`size` 和 `mtime_ns`。
 `which` 未找到时返回 `null`，`glob` 无匹配时返回空列表。

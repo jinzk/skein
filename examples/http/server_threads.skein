@@ -2,8 +2,11 @@
 // reuse_port is unavailable and the dispatch strategy keeps accept/TLS/
 // keep-alive on the main event loop while requests run in worker threads.
 import std;
+import std.path;
 
-let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
+let worker = path.join(
+    [path.dirname(std.sys.script(), {"style": path.HOST}), "worker.skein"],
+    {"style": path.HOST});
 let srv = std.http.server({
   "model": "threads",
   "strategy": "dispatch",

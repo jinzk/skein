@@ -40,10 +40,6 @@ fs::path resolved_path(const std::string &text) {
     return text_path(thread_resolve_path(text));
 }
 
-std::string path_error(const std::error_code &error) {
-    return error.message();
-}
-
 struct value_t *make_string_list(const std::vector<std::string> &items) {
     struct list_value_t *result = newlistval();
     result->payload->items.reserve(items.size());
@@ -749,59 +745,6 @@ struct value_t *call_fs_extra_builtin(
                 return NULL;
             }
             return newnull();
-        }
-        case B_fs_path_join: {
-            if (args.empty()) {
-                yyerror("std.fs.path_join expects at least 1 argument");
-                return NULL;
-            }
-            fs::path result;
-            for (const struct value_t *arg : args) {
-                if (!require_string("std.fs.path_join", arg, "a path"))
-                    return NULL;
-                result /= text_path(
-                    ((struct string_value_t *)arg)->value);
-            }
-            return newstrval(path_text(result).c_str());
-        }
-        case B_fs_path_basename:
-        case B_fs_path_dirname:
-        case B_fs_path_extname:
-        case B_fs_path_abs:
-        case B_fs_path_normalize: {
-            if (args.size() != 1) {
-                yyerror("std.fs path function expects 1 argument, got %d",
-                        (int)args.size());
-                return NULL;
-            }
-            if (!require_string("std.fs path function", args[0], "a path"))
-                return NULL;
-            const fs::path path =
-                text_path(((struct string_value_t *)args[0])->value);
-            fs::path result;
-            if (functype == B_fs_path_basename) {
-                result = path.filename();
-            } else if (functype == B_fs_path_dirname) {
-                result = path.parent_path();
-                if (result.empty())
-                    result = ".";
-            } else if (functype == B_fs_path_extname) {
-                result = path.extension();
-            } else if (functype == B_fs_path_abs) {
-                std::error_code error;
-                result = fs::absolute(
-                    resolved_path(
-                        ((struct string_value_t *)args[0])->value),
-                    error);
-                if (error) {
-                    yyerror("std.fs.path_abs: %s",
-                            path_error(error).c_str());
-                    return NULL;
-                }
-            } else {
-                result = path.lexically_normal();
-            }
-            return newstrval(path_text(result).c_str());
         }
         case B_fs_copy: {
             std::string source_text;

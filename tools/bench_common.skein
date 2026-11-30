@@ -4,6 +4,7 @@
 // `bench_jit.skein` agree on timing, medians and failure reporting.
 
 import std;
+import std.path;
 
 package bench_common {
   export func median(values) {
@@ -25,10 +26,11 @@ package bench_common {
     let script_path = std.sys.script();
     let script_dir = ".";
     if (script_path != "") {
-      script_dir = std.fs.path_dirname(script_path);
+      script_dir = path.dirname(script_path, {"style": path.HOST});
     }
-    return std.fs.path_abs(std.fs.path_normalize(
-        std.fs.path_join(script_dir, "..")));
+    return path.absolute(
+        path.join([script_dir, ".."], {"style": path.HOST}),
+        {"style": path.HOST, "cwd": std.fs.cwd()});
   }
 
   export func run_timed(binary, script, env, description = "") {

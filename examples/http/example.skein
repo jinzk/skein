@@ -3,6 +3,7 @@
 // Windows/macOS -> thread pool with dispatch.
 // Protocol is a layer below the model: "auto" negotiates h2/h1 per connection.
 import std;
+import std.path;
 
 let info = std.sys.os_info();
 let use_processes = info["reuse_port"];
@@ -13,7 +14,9 @@ if (use_processes) {
   strategy = "reuse_port";
 }
 
-let worker = std.fs.path_join(std.fs.path_dirname(std.sys.script()), "worker.skein");
+let worker = path.join(
+    [path.dirname(std.sys.script(), {"style": path.HOST}), "worker.skein"],
+    {"style": path.HOST});
 let srv = std.http.server({
   "model": model,
   "strategy": strategy,

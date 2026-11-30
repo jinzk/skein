@@ -93,7 +93,7 @@ contextual keyword，不是全局保留字：`launch f()` 启动 task，`await f
 `std.error.pass!`；裸 `fail` / `recover` / `pass` 只是普通标识符。
 `on` / `error` 已按 handler-scoped contextual 处理：
 `std.log.log!(error, ...)` 是日志宏的规范路径，`: error` 走类型命名空间，`.error` 是普通字段。
-设计见 [`docs/macros_user_defined.md`](docs/macros_user_defined.md)。
+相关规则见本文“宏”章节。
 
 
 ### 1.3 注释
@@ -888,8 +888,7 @@ name!(expr, ...) { statements }
 `!` 紧跟宏名；括号内只能是表达式参数，`{}` 中最多一个尾部 block。
 宏名本身不是一等值，不能赋值或传入函数；宏调用在展开后是普通表达式，
 可用于赋值等表达式位置。用户自定义 `macro` 声明已支持：同文件声明先于使用，
-跨包用 `export macro` / `import {name!} from pkg;`，详见
-[`docs/macros_user_defined.md`](docs/macros_user_defined.md)。
+跨包用 `export macro` / `import {name!} from pkg;`，规则见本文“宏”章节。
 
 用户宏定义模板用 `#name` 引用片段；调用点的尾部 block 用 `#N` 按位置引用实参。
 `#N` 从 1 开始，只计括号内实参，没有 1–9 上限；尾部 block 自身不占编号。
@@ -923,13 +922,11 @@ capture! { statements }
 opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型位置；简单类型名可裸写，
 复合类型（如 `list[int]`、`(int) -> int`）用 `type(...)` 包装，`type[A, B]`
 可以在实参绑定阶段限制允许的类型名；
-详细规则见 [`docs/macros.md`](docs/macros.md) 与
-[`docs/macros_user_defined.md`](docs/macros_user_defined.md)。
+详细规则见本文“宏”章节。
 
 调用简写 `name!`（零参数）和 `name! x`（单个 `NAME` 参数）已实现；列表、字典、
 表达式、嵌套宏和成员链仍写括号。控制流宏 `fail!` / `recover!` / `pass!` 与任务宏
-`wait!`（规范路径 `std.task.wait!`，展开为 `#expr.wait()`）已实现，见
-[`docs/macros_user_defined.md`](docs/macros_user_defined.md)。
+`wait!`（规范路径 `std.task.wait!`，展开为 `#expr.wait()`）已实现，见本文“宏”章节。
 
 保留的默认宏绑定只有 `capture!` / `fail!` / `recover!` / `pass!` / `wait!`；
 它们是解析期便利别名，规范路径为 `std.result.capture!`、`std.error.*!`、
@@ -5895,7 +5892,7 @@ conflict        "overwrite" 或 "error"，后者对冲突叶子值报错
 
 `config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；文件不存在且 `missing_ok` 为 `true` 时监听父目录。`config()` 返回当前配置，`events()` / `events_task()` 返回包含 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error` 的事件；重载失败时保留上一次成功的 `config`。`close()` 幂等。
 
-错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`；文件层错误沿用 `fs.*`。当前只支持 JSON，TOML、YAML 尚未提供。
+错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`；文件层错误沿用 `fs.*`。当前仅内置 JSON；TOML / YAML / INI 未来按需求通过注册式 format handler 接入（YAML 仅支持受限子集）。XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 
 ### 6.6 查找路径
 

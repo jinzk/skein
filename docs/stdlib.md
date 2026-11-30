@@ -3255,7 +3255,7 @@ defaults -> JSON 文件 -> 环境变量 -> overrides
 
 | key | 适用 API | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `format` | `load` / `save` / `create` / `watch` | 从 `.json` 后缀推断 | 目前只支持 `"json"`，不做内容嗅探 |
+| `format` | `load` / `load_text` / `save` / `create` / `watch` | 从 `.json` 后缀推断；`load_text` 默认 `"json"` | 目前只支持 `"json"`；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，不做内容嗅探 |
 | `encoding` | `load` / `save` / `create` / `watch` | `null` | 传给 `std.fs` 的文本编码 |
 | `missing_ok` | `load` / `create` / `watch` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
 | `default` | `load` / `create` / `watch` | `null` | `missing_ok` 时的文件层回退 dict |
@@ -3274,7 +3274,7 @@ defaults -> JSON 文件 -> 环境变量 -> overrides
 
 `decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_task()` 返回配置事件，字段为 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
 
-错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`；文件层错误继续使用 `fs.*`。当前不提供 TOML 或 YAML，后续可按注册式 format handler 接入。
+错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`；文件层错误继续使用 `fs.*`。当前仅内置 JSON；TOML / YAML / INI 未来可按需求通过注册式 format handler 接入，YAML 仅支持明确受限子集。XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 
 `Iterable[T]` 是结构化迭代器 proto：
 
@@ -5041,8 +5041,7 @@ watcher.close()                                → bool
 `write_file` / `append_file`、`std.fs.read` 等句柄操作、`temp_dir` 和 `remove_all`
 均已移除；`std.fs.path_*` 也已移除，路径字符串操作请改用 `std.path.*`。
 
-文件 API 的归一化方案与旧名迁移表见
-[`file-api-refactor.md`](file-api-refactor.md)。
+旧名迁移见 [`migration.md`](migration.md)。
 
 `stat` 返回 `kind`（`file` / `dir` / `other`）、`size` 和 `mtime_ns`。
 `which` 未找到时返回 `null`，`glob` 无匹配时返回空列表。

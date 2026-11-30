@@ -1,6 +1,6 @@
 # 包管理设计
 
-本文记录当前包管理实现、锁与信任模型，以及后续计划。
+本文记录当前包管理实现、锁与信任模型，以及后续计划。状态：**核心完成；按需项见 [`roadmap.md`](roadmap.md)**。
 
 ## 1. 文件
 
@@ -154,7 +154,7 @@ skein mod prune --all
 - native 产物完整性（已完成）
 - `mod prune` 安全语义（已完成）
 - 锁超时与诊断（已完成）
-- Linux/macOS 并发锁测试
+- Linux 并发锁测试（已完成）；macOS `flock` 验证暂缓（见 [`roadmap.md`](roadmap.md)）
 
 ### Milestone 3（按需）
 

@@ -2,8 +2,7 @@
 
 ## `std.net` 句柄类型与 API 命名
 
-本次重构不考虑向后兼容：旧名全部删除，不保留别名。详细方案见
-[`network-api-refactor.md`](network-api-refactor.md)。
+本次重构不考虑向后兼容：旧名全部删除，不保留别名。
 
 ### 类型
 
@@ -73,8 +72,7 @@ UDP 代码相应改为 `udp_sendto` / `udp_recvfrom` 及其 `*_task` 形式。
 ## HTTP 客户端统一入口
 
 `std.http2.*` 已全部删除，不保留别名。HTTP/1.1 与 HTTP/2 客户端统一到
-`std.http.*`，通过 `options.protocol` 选择协议。详细方案见
-[`http-client-unification.md`](http-client-unification.md)。
+`std.http.*`，通过 `options.protocol` 选择协议。
 
 | 旧名 | 新名 | 说明 |
 | --- | --- | --- |
@@ -197,8 +195,7 @@ let s = std.string.format("{} + {}", 1, 2);
 
 ## 进程 / 线程 API 清理
 
-详细方案见 [`process-api-refactor.md`](process-api-refactor.md)。旧名全部删除，
-不保留别名；已删除名字的 builtin ID 和诊断 case 继续保留，不重编号。
+旧名全部删除，不保留别名；已删除名字的 builtin ID 和诊断 case 继续保留，不重编号。
 
 ### 函数与返回形状
 

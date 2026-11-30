@@ -1,5 +1,7 @@
 # env / cwd / FFI 线程安全审计
 
+> 审计记录，不是路线图状态源；当前状态以 [`roadmap.md`](roadmap.md) 为准。
+
 ## 结论
 
 - `std.env` 与 `std.fs.cwd` / `chdir` 是**线程局部覆盖层**：读取先查当前线程覆盖，

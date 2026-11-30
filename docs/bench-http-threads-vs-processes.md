@@ -1,4 +1,6 @@
-# `model: "threads"` vs `model: "processes"` 对比报告
+# `model: "threads"` vs `model: "processes"` 对比报告（历史记录）
+
+> 一次性 benchmark 报告，保留当时的日期、基线提交与机器路径，不作为当前选型依据；当前性能回归命令见 [`roadmap.md`](roadmap.md)。
 
 日期：2026-11-10  
 基线提交：`7d6de5a Add thread and HTTP benchmark regression gates`  

@@ -227,7 +227,7 @@ demo();
 - 尾部 block 中的 `#1`、`#2` 对应括号内实参，从 1 开始且没有 1–9 上限；它们不是变量绑定，不会遮蔽同名标识符；
 - 宏不是文本替换，也不是编译期任意执行；不能生成声明，也不支持 `pattern` / `operator` 片段；
 - `std.task.wait!`、`std.log.log!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` 裸写法；
-- 泛型负责类型抽象，宏负责语法抽象；详见 [docs/macros.md](docs/macros.md) 和 [docs/macros_user_defined.md](docs/macros_user_defined.md)。
+- 泛型负责类型抽象，宏负责语法抽象；规范见 [SYNTAX.md](SYNTAX.md) 的泛型与宏章节。
 
 ### 数据处理与模式匹配
 
@@ -416,29 +416,26 @@ let folded = std.unicode.casefold("Straße");
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/roadmap.md](docs/roadmap.md) | 总路线图、里程碑和待决策事项 |
+| [docs/roadmap.md](docs/roadmap.md) | 唯一状态源：主线状态、按需触发条件、已确认决策与不做事项 |
+| [docs/roadmap-history.md](docs/roadmap-history.md) | 2026-11-30 路线图归档：阶段执行记录、GC / 性能审计与历史 benchmark |
 | [docs/tutorial.md](docs/tutorial.md) | 从脚本运行、语言基础到并发、网络和标准库的教程 |
 | [SYNTAX.md](SYNTAX.md) | 词法、语法、类型、内置函数的完整参考 |
 | [docs/stdlib.md](docs/stdlib.md) | `std` 各模块的 API、参数和行为细节 |
-| [docs/network-api-refactor.md](docs/network-api-refactor.md) | `std.net` 句柄类型与 API 命名的破坏性重构方案 |
-| [docs/http-client-unification.md](docs/http-client-unification.md) | HTTP/1.1 与 HTTP/2 客户端统一入口方案 |
-| [docs/process-api-refactor.md](docs/process-api-refactor.md) | 进程 / 线程 / 子进程 API 的类型与边界重构计划 |
-| [docs/container-iter-api-plan.md](docs/container-iter-api-plan.md) | 容器与 `std.iter` API 调整计划 |
-| [docs/migration.md](docs/migration.md) | 破坏性变更迁移指南，包括 `std.net` 新名称与类型 |
-| [docs/file-api-refactor.md](docs/file-api-refactor.md) | `std` 文件操作 API 的系统性归一化方案 |
-| [docs/package-manager.md](docs/package-manager.md) | module、缓存、锁、信任模型和包管理计划 |
-| [docs/lsp.md](docs/lsp.md) | LSP 协议、配置和编辑器接入 |
-| [docs/key-semantics.md](docs/key-semantics.md) | dict / set key 的类型、哈希和相等规则 |
+| [docs/migration.md](docs/migration.md) | 破坏性变更迁移指南，包括旧名到新名的映射 |
 | [docs/building.md](docs/building.md) | 构建选项、依赖、sanitizer / TSan 和平台说明 |
 | [docs/architecture.md](docs/architecture.md) | 运行时、解释器和 builtins 的分层架构 |
 | [docs/bytecode.md](docs/bytecode.md) | 字节码 VM、指令和 AST 回退策略 |
 | [docs/ffi.md](docs/ffi.md) | FFI 契约、类型映射和示例 |
-| [examples/README.md](examples/README.md) | 各类特性用法示例，当前包含 MySQL native module / plugin ABI 示例 |
+| [docs/lsp.md](docs/lsp.md) | LSP 协议、配置和编辑器接入 |
+| [docs/key-semantics.md](docs/key-semantics.md) | dict / set key 的类型、哈希和相等规则 |
 | [docs/encoding.md](docs/encoding.md) | 源文件编码、转码和编码表 |
 | [docs/unicode.md](docs/unicode.md) | Unicode 标识符和归一化 |
 | [docs/logging.md](docs/logging.md) | `std.log` 的 API、格式和写入语义 |
-| [docs/macros.md](docs/macros.md) | 第一批内置语法宏的规则、展开和边界 |
-| [docs/macros_user_defined.md](docs/macros_user_defined.md) | 用户自定义宏的 AST 模板、hygiene 与范围提案 |
+| [docs/package-manager.md](docs/package-manager.md) | module、缓存、锁、信任模型与按需计划 |
+| [docs/thread-type-safety.md](docs/thread-type-safety.md) | 类型 / 方法缓存线程安全审计记录 |
+| [docs/env-ffi-thread-safety.md](docs/env-ffi-thread-safety.md) | env / cwd / FFI 线程安全审计记录 |
+| [docs/bench-http-threads-vs-processes.md](docs/bench-http-threads-vs-processes.md) | 一次性 benchmark 历史报告（不作为当前选型依据） |
+| [examples/README.md](examples/README.md) | 各类特性用法示例，当前包含 MySQL native module / plugin ABI 示例 |
 
 ## AI / Agent skill
 

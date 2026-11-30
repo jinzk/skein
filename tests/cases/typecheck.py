@@ -1576,10 +1576,14 @@ def run_cases():
     check("opaque userdata types",
           "import std;\n"
           "func check() {\n"
-          "  let l: listener = std.net.tcp_listen(\"127.0.0.1\", 0);\n"
+          "  let l: tcp_listener = std.net.tcp_listen(\"127.0.0.1\", 0);\n"
+          "  let cl: listener = l;\n"
           "  let addr: dict[string, any] = std.net.local_addr(l);\n"
-          "  let s: socket = std.net.tcp_connect(\n"
+          "  let s: tcp_socket = std.net.tcp_connect(\n"
           "    \"127.0.0.1\", addr[\"port\"]);\n"
+          "  let cs: socket = s;\n"
+          "  let u: udp_socket = std.net.udp_bind(\"127.0.0.1\", 0);\n"
+          "  let cu: socket = u;\n"
           "  let st: stream = std.fs.open(\"/tmp/x\", \"w\");\n"
           "  let buf: stream = std.io.buffered(st, 1024);\n"
           "  let wt: task[websocket] =\n"
@@ -1590,11 +1594,50 @@ def run_cases():
     check("opaque userdata mismatch",
           "import std;\n"
           "func check() {\n"
-          "  let l: listener = std.net.tcp_listen(\"127.0.0.1\", 0);\n"
-          "  let s: socket = std.net.accept(l);\n"
-          "  let x: listener = s;\n"
+          "  let s: socket = std.net.tcp_connect(\"127.0.0.1\", 1);\n"
+          "  let tcp: tcp_socket = s;\n"
           "}\n",
-          stderr="type error: expected listener, got socket")
+          stderr="type error: expected tcp_socket, got socket")
+
+    check("tcp_send rejects tcp_listener",
+          "import std;\n"
+          "func check() {\n"
+          "  let l = std.net.tcp_listen(\"127.0.0.1\", 0);\n"
+          "  std.net.tcp_send(l, \"x\");\n"
+          "}\n",
+          stderr="type error: expected tcp_socket, got tcp_listener")
+
+    check("tcp_send rejects udp_socket",
+          "import std;\n"
+          "func check() {\n"
+          "  let u = std.net.udp_bind(\"127.0.0.1\", 0);\n"
+          "  std.net.tcp_send(u, \"x\");\n"
+          "}\n",
+          stderr="type error: expected tcp_socket, got udp_socket")
+
+    check("udp_sendto rejects tcp_socket",
+          "import std;\n"
+          "func check() {\n"
+          "  let s = std.net.tcp_connect(\"127.0.0.1\", 1);\n"
+          "  std.net.udp_sendto(s, \"x\", \"127.0.0.1\", 1);\n"
+          "}\n",
+          stderr="type error: expected udp_socket, got tcp_socket")
+
+    check("local_addr accepts udp_socket",
+          "import std;\n"
+          "func check() {\n"
+          "  let u: udp_socket = std.net.udp_bind(\"127.0.0.1\", 0);\n"
+          "  let addr: dict[string, any] = std.net.local_addr(u);\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("write_all rejects udp_socket",
+          "import std;\n"
+          "func check() {\n"
+          "  let u = std.net.udp_bind(\"127.0.0.1\", 0);\n"
+          "  std.io.write_all(u, \"x\");\n"
+          "}\n",
+          stderr="type error: expected stream, got udp_socket")
 
     check("builtin task types",
           "import std;\n"
@@ -1602,8 +1645,8 @@ def run_cases():
           "  let t = std.http.get_task(\"http://x\");\n"
           "  let d: dict[string, any] = t.wait();\n"
           "  let c = std.net.tcp_connect_task(\"127.0.0.1\", 1);\n"
-          "  let sock: userdata = c.wait();\n"
-          "  let u = std.net.recv_task(sock, 10);\n"
+          "  let tcp: tcp_socket = c.wait();\n"
+          "  let u = std.net.tcp_recv_task(tcp, 10);\n"
           "  let b: bytes = u.wait();\n"
           "}\n",
           not_stderr="type warning")

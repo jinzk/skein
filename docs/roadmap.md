@@ -976,12 +976,11 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
 
 ## 4. 决策记录
 
-### 4.1 待决策
+### 4.1 已决定
 
-- `std.net` 句柄类型与 API 命名的破坏性重构：是否执行见
-  [`network-api-refactor.md`](network-api-refactor.md)；当前仅保存方案，不排期。
-
-### 4.2 已决定
+- `std.net` 句柄类型与 API 命名的破坏性重构已实施，方案与迁移表见
+  [`network-api-refactor.md`](network-api-refactor.md) 和
+  [`migration.md`](migration.md)。
 
 - `SKEIN_JIT` 运行时默认开启（JIT 构建）；`SKEIN_JIT=0` 保留 kill switch。
 - pair/tuple 字面量要求 `(a, b)`，可用于 let/const、函数参数和 match；

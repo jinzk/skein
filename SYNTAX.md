@@ -3707,8 +3707,8 @@ TCP 示例：
 import std;
 
 let s = std.net.tcp_connect("127.0.0.1", 8080);
-std.net.send(s, "hello");
-let data = std.net.recv(s, 4096);
+std.net.tcp_send(s, "hello");
+let data = std.net.tcp_recv(s, 4096);
 std.io.print(std.bytes.to_string(data));
 std.net.close(s);
 ```
@@ -3716,15 +3716,15 @@ std.net.close(s);
 网络函数签名：
 
 ```text
-tcp_connect(host, port[, timeout_ms[, family]])
-tcp_listen(host, port[, timeout_ms[, family]])
-accept(listener[, timeout_ms])
-send(socket, data[, timeout_ms])
-recv(socket, size[, timeout_ms])
+tcp_connect(host, port[, timeout_ms[, family]])        → tcp_socket
+tcp_listen(host, port[, timeout_ms[, family]])         → tcp_listener
+tcp_accept(listener[, timeout_ms])                     → tcp_socket
+tcp_send(tcp, data[, timeout_ms])                      → int
+tcp_recv(tcp, size[, timeout_ms])                      → bytes
 resolve(host[, timeout_ms[, family]])
-shutdown(socket[, timeout_ms])
+tcp_shutdown(tcp[, timeout_ms])                        → null
 local_addr(socket)
-peer_addr(socket)
+tcp_peer_addr(tcp)
 ```
 
 `timeout_ms = 0` 或省略表示不设置超时；正数表示一次调用的总超时时间，检查精度约 10ms。`family` 支持 `"any"`、`"ipv4"`、`"ipv6"`；`"any"` 使用解析结果中的第一个可绑定地址。
@@ -3740,20 +3740,20 @@ peer_addr(socket)
 异步网络：
 
 ```text
-tcp_connect_task(host, port[, timeout_ms[, family]]) → task
-tcp_listen_task(host, port[, timeout_ms[, family]])  → task
-accept_task(listener[, timeout_ms])                  → task
-send_task(socket, data[, timeout_ms])                → task
-recv_task(socket, size[, timeout_ms])                → task
-resolve_task(host[, timeout_ms[, family]])           → task
-shutdown_task(socket[, timeout_ms])                  → task
+tcp_connect_task(host, port[, timeout_ms[, family]]) → task[tcp_socket]
+tcp_listen_task(host, port[, timeout_ms[, family]])  → task[tcp_listener]
+tcp_accept_task(listener[, timeout_ms])              → task[tcp_socket]
+tcp_send_task(tcp, data[, timeout_ms])               → task[int]
+tcp_recv_task(tcp, size[, timeout_ms])               → task[bytes]
+resolve_task(host[, timeout_ms[, family]])           → task[list]
+tcp_shutdown_task(tcp[, timeout_ms])                 → task[null]
 ```
 
 ```text
 import std;
 
 let t = std.net.tcp_connect_task("127.0.0.1", 8080, 1000);
-let socket = std.task.wait(t);
+let tcp = std.task.wait(t);
 ```
 
 - 操作自身的 `timeout_ms` 和 `std.task.wait` 的超时是两回事；
@@ -4555,7 +4555,7 @@ std.io.close(tls);
 ```text
 import std;
 let listener = std.net.tcp_listen("127.0.0.1", 8443);
-let client = std.net.accept(listener, 5000);
+let client = std.net.tcp_accept(listener, 5000);
 let tls = std.tls.server(client, "cert.pem", "key.pem");
 let data = std.io.read(tls, 4096);
 std.io.write_all(tls, data);
@@ -4624,9 +4624,9 @@ std.tls.server_name(tls)   // 服务端收到的 SNI
 import std;
 
 func fetch(port) {
-  let socket = std.net.tcp_connect_task("127.0.0.1", port, 1000).wait();
-  let data = std.net.recv_task(socket, 4096, 1000).wait();
-  std.net.close(socket);
+  let tcp = std.net.tcp_connect_task("127.0.0.1", port, 1000).wait();
+  let data = std.net.tcp_recv_task(tcp, 4096, 1000).wait();
+  std.net.close(tcp);
   return data;
 }
 

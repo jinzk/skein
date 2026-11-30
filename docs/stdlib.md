@@ -47,8 +47,8 @@ TCP：
 import std;
 
 let s = std.net.tcp_connect("127.0.0.1", 8080);
-std.net.send(s, "hello");
-let data = std.net.recv(s, 4096);
+std.net.tcp_send(s, "hello");
+let data = std.net.tcp_recv(s, 4096);
 std.io.print(std.bytes.to_string(data));
 std.net.close(s);
 ```
@@ -56,13 +56,13 @@ std.net.close(s);
 网络函数支持可选超时和地址族：
 
 ```text
-tcp_connect(host, port[, timeout_ms[, family]])
-tcp_listen(host, port[, timeout_ms[, family[, options]]])
-accept(listener[, timeout_ms])
-send(socket, data[, timeout_ms])
-recv(socket, size[, timeout_ms])
-resolve(host[, timeout_ms[, family]])
-shutdown(socket[, timeout_ms])
+tcp_connect(host, port[, timeout_ms[, family]])        → tcp_socket
+tcp_listen(host, port[, timeout_ms[, family[, options]]]) → tcp_listener
+tcp_accept(listener[, timeout_ms])                      → tcp_socket
+tcp_send(tcp, data[, timeout_ms])                       → int
+tcp_recv(tcp, size[, timeout_ms])                       → bytes
+resolve(host[, timeout_ms[, family]])                   → list[dict]
+tcp_shutdown(tcp[, timeout_ms])                         → null
 ```
 
 `timeout_ms` 为 `0` 或省略时不设置超时；正数表示一次调用的总超时时间，检查精度约 10ms。
@@ -84,7 +84,7 @@ reuse_port  bool，默认 false
 ```text
 import std;
 std.net.local_addr(socket)
-std.net.peer_addr(socket)
+std.net.tcp_peer_addr(tcp)
 ```
 
 返回：
@@ -93,33 +93,37 @@ std.net.peer_addr(socket)
 {address: "127.0.0.1", port: 8080, family: "ipv4"}
 ```
 
-`tcp_listen("127.0.0.1", 0)` 后可以用 `local_addr` 获取实际监听端口。`tcp_listen` / `tcp_listen_task` 的 `options` 支持 `{"reuse_port": true}`（Linux/BSD）。
+`local_addr` 接受 `socket` 能力类型：`tcp_socket`、`tcp_listener` 和 `udp_socket`
+都可以查询。`tcp_peer_addr` / `tcp_shutdown` 只适用于 `tcp_socket`。
+`tcp_listen("127.0.0.1", 0)` 后可以用 `local_addr` 获取实际监听端口。
+
+`tcp_listen` / `tcp_listen_task` 的 `options` 支持 `{"reuse_port": true}`（Linux/BSD）。
 
 异步网络：
 
 ```text
 import std;
 let t = std.net.tcp_connect_task("127.0.0.1", 8080, 1000);
-let socket = std.task.wait(t);
+let tcp = std.task.wait(t);
 ```
 
 异步函数：
 
 ```text
-tcp_connect_task(host, port[, timeout_ms[, family]]) → task
-tcp_listen_task(host, port[, timeout_ms[, family[, options]]])  → task
-accept_task(listener[, timeout_ms])                  → task
-send_task(socket, data[, timeout_ms])                → task
-recv_task(socket, size[, timeout_ms])                → task
-resolve_task(host[, timeout_ms[, family]])           → task
-shutdown_task(socket[, timeout_ms])                  → task
+tcp_connect_task(host, port[, timeout_ms[, family]])       → task[tcp_socket]
+tcp_listen_task(host, port[, timeout_ms[, family[, options]]]) → task[tcp_listener]
+tcp_accept_task(listener[, timeout_ms])                    → task[tcp_socket]
+tcp_send_task(tcp, data[, timeout_ms])                     → task[int]
+tcp_recv_task(tcp, size[, timeout_ms])                     → task[bytes]
+resolve_task(host[, timeout_ms[, family]])                 → task[list[dict]]
+tcp_shutdown_task(tcp[, timeout_ms])                       → task[null]
 ```
 
-- task 完成值分别是 socket、listener、发送字节数、bytes、地址 list 或 null；
+- task 完成值分别是 `tcp_socket`、`tcp_listener`、`tcp_socket`、发送字节数、`bytes`、地址 list 或 `null`；
 - `timeout_ms` 是异步操作自身的超时，不是 `std.task.wait` 的超时；
 - `std.task.cancel(task)` 会取消底层网络操作；
 - 可以同时启动多个 task，再用 `std.task.wait_all` 等待；
-- `std.net.close` 仍是同步操作；
+- `std.net.close` 仍是同步操作，接受任意 `socket` 能力句柄；
 - `*_task` 是唯一名称；旧 `*_async` 名称已移除，文档统一使用 `*_task`。
 
 UDP（libuv 基础能力）：
@@ -128,8 +132,8 @@ UDP（libuv 基础能力）：
 import std;
 
 let udp = std.net.udp_bind("127.0.0.1", 9000);
-std.net.sendto(udp, "ping", "127.0.0.1", 9001);
-let packet = std.net.recvfrom(udp, 4096, 1000);
+std.net.udp_sendto(udp, "ping", "127.0.0.1", 9001);
+let packet = std.net.udp_recvfrom(udp, 4096, 1000);
 std.io.print(std.bytes.to_string(packet["data"]));
 std.net.close(udp);
 ```
@@ -137,38 +141,60 @@ std.net.close(udp);
 同步 API：
 
 ```text
-udp_open([family])                                  → udp_socket
-udp_bind(host, port[, timeout_ms[, family[, options]]]) → udp_socket
-sendto(socket, data, host, port[, timeout_ms[, family]]) → int
-recvfrom(socket, size[, timeout_ms])                → dict
-udp_set_broadcast(socket, bool)                     → null
-udp_set_multicast_loop(socket, bool)                → null
-udp_set_ttl(socket, ttl)                            → null
-udp_set_multicast_ttl(socket, ttl)                  → null
-udp_set_membership(socket, multicast, interface, mode) → null
+udp_open([family])                                       → udp_socket
+udp_bind(host, port[, timeout_ms[, family[, options]]])  → udp_socket
+udp_sendto(udp, data, host, port[, timeout_ms[, family]]) → int
+udp_recvfrom(udp, size[, timeout_ms])                    → dict
+udp_set_broadcast(udp, bool)                             → null
+udp_set_multicast_loop(udp, bool)                        → null
+udp_set_ttl(udp, ttl)                                    → null
+udp_set_multicast_ttl(udp, ttl)                          → null
+udp_set_membership(udp, multicast, interface, mode)      → null
 ```
 
-- `udp_open` 创建未绑定 socket，首次 `sendto` 时由系统自动绑定；`family`
+- `udp_open` 创建未绑定 socket，首次 `udp_sendto` 时由系统自动绑定；`family`
   支持 `"any"` / `"ipv4"` / `"ipv6"`。
 - `udp_bind` 的 `options` 支持 `{"reuseaddr": true}`，对应 libuv
   `UV_UDP_REUSEADDR`；libuv 没有 UDP `REUSEPORT`。
-- `recvfrom` 返回 `{data: bytes, address: string, port: int, family: string}`；
+- `udp_recvfrom` 返回 `{data: bytes, address: string, port: int, family: string}`；
   数据报在 socket 上排队，未取走的数据不会被丢弃。默认 `timeout_ms=0`
   表示无限等待。
 - `udp_set_membership` 的 `mode` 为 `"join"` 或 `"leave"`；`interface`
   传空字符串表示系统默认接口。
-- `local_addr(socket)` 同样接受 udp socket；`peer_addr` / `shutdown`
-  只适用于 TCP。
+- `udp_socket` 是独立具体类型，只有 `udp_*` API 接受它。它属于 `socket`
+  能力类型，可用 `close` / `local_addr`，但不是 `stream`，不能用 `std.io`
+  读写，也不接受 `tcp_*` API。
 
 异步 UDP：
 
 ```text
-udp_bind_task(host, port[, timeout_ms[, family[, options]]]) → task[udp_socket]
-sendto_task(socket, data, host, port[, timeout_ms[, family]]) → task[int]
-recvfrom_task(socket, size[, timeout_ms])                   → task[dict]
+udp_bind_task(host, port[, timeout_ms[, family[, options]]])   → task[udp_socket]
+udp_sendto_task(udp, data, host, port[, timeout_ms[, family]]) → task[int]
+udp_recvfrom_task(udp, size[, timeout_ms])                     → task[dict]
 ```
 
-语义与 TCP `*_task` 一致；同一 socket 同时只允许一个 `recvfrom_task`。
+语义与 TCP `*_task` 一致；同一 socket 同时只允许一个 `udp_recvfrom_task`。
+
+### `std.net` 破坏性迁移表
+
+本次重构删除所有旧名，不保留别名：
+
+| 旧名 / 旧语义 | 新名 / 新语义 |
+| --- | --- |
+| `socket` 表示 TCP 已连接 socket | `tcp_socket` |
+| `listener` 等价于 `tcp_listener` | `tcp_listener` 为具体类型，`listener` 为能力类型 |
+| `accept` / `accept_task` | `tcp_accept` / `tcp_accept_task` |
+| `send` / `send_task` | `tcp_send` / `tcp_send_task` |
+| `recv` / `recv_task` | `tcp_recv` / `tcp_recv_task` |
+| `shutdown` / `shutdown_task` | `tcp_shutdown` / `tcp_shutdown_task` |
+| `peer_addr` | `tcp_peer_addr` |
+| `sendto` / `sendto_task` | `udp_sendto` / `udp_sendto_task` |
+| `recvfrom` / `recvfrom_task` | `udp_recvfrom` / `udp_recvfrom_task` |
+| `local_addr(socket | udp_socket)` | `local_addr(socket)` 接受 `socket` 能力类型 |
+
+`close`、`local_addr`、`resolve` / `resolve_task` 名字不变。`socket` 现在是
+`tcp_socket`、`tcp_listener`、`udp_socket` 的共同能力类型；`stream` 仍只表示
+流式读写句柄，`udp_socket` 不属于 `stream`。
 
 Task：
 
@@ -1464,7 +1490,7 @@ std.io.close(tls);
 ```text
 import std;
 let listener = std.net.tcp_listen("127.0.0.1", 8443);
-let client = std.net.accept(listener, 5000);
+let client = std.net.tcp_accept(listener, 5000);
 
 let tls = std.tls.server(client, "cert.pem", "key.pem", {
   "alpn": ["h2", "http/1.1"]
@@ -1584,7 +1610,7 @@ import std;
 
 func fetch(port) {
   let socket = std.net.tcp_connect_task("127.0.0.1", port, 1000).wait();
-  let data = std.net.recv_task(socket, 4096, 1000).wait();
+  let data = std.net.tcp_recv_task(socket, 4096, 1000).wait();
   std.net.close(socket);
   return data;
 }
@@ -4172,33 +4198,33 @@ std.module.native
 
 std.net.tcp_connect
 std.net.tcp_listen
-std.net.accept
-std.net.send
-std.net.recv
+std.net.tcp_accept
+std.net.tcp_send
+std.net.tcp_recv
 std.net.close
-std.net.shutdown
+std.net.tcp_shutdown
 std.net.resolve
 std.net.local_addr
-std.net.peer_addr
+std.net.tcp_peer_addr
 std.net.tcp_connect_task
 std.net.tcp_listen_task
-std.net.accept_task
-std.net.send_task
-std.net.recv_task
+std.net.tcp_accept_task
+std.net.tcp_send_task
+std.net.tcp_recv_task
 std.net.resolve_task
-std.net.shutdown_task
+std.net.tcp_shutdown_task
 std.net.udp_open
 std.net.udp_bind
-std.net.sendto
-std.net.recvfrom
+std.net.udp_sendto
+std.net.udp_recvfrom
 std.net.udp_set_broadcast
 std.net.udp_set_multicast_loop
 std.net.udp_set_ttl
 std.net.udp_set_multicast_ttl
 std.net.udp_set_membership
 std.net.udp_bind_task
-std.net.sendto_task
-std.net.recvfrom_task
+std.net.udp_sendto_task
+std.net.udp_recvfrom_task
 
 std.http.request
 std.http.get

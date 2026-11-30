@@ -2284,6 +2284,7 @@ struct Checker : public BuiltinContext {
              canonical == "std.set.from_list" ||
              canonical == "std.dict.index_by" ||
              canonical == "std.list.new" || canonical == "std.dict.new" ||
+             canonical == "std.io.write_all" ||
              needs_static_check(expected) ||
              (!args.empty() &&
               expr_has_declared_container(args[0], env)));

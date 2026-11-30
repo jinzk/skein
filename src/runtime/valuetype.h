@@ -364,6 +364,12 @@ struct native_function_value {
     ~native_function_value();
 };
 
+/* Capability markers for opaque network handles.  Presence of one of these
+ * tables on a native_type declares that instances implement the matching
+ * static capability type; the tables carry no methods of their own. */
+struct socket_ops {};
+struct listener_ops {};
+
 struct stream_ops {
     bool (*read)(void *data, std::size_t max_bytes, long long timeout_ms,
                  std::string &out, bool &eof, std::string &error);
@@ -407,6 +413,8 @@ struct native_type {
      * userdata; `self` is a borrowed pointer valid for the call only. */
     struct value_t *(*get_field_with_self)(
         struct value_t *self, void *data, const char *name) = nullptr;
+    const struct socket_ops *socket_ops = nullptr;
+    const struct listener_ops *listener_ops = nullptr;
 };
 
 struct userdata_value_t {

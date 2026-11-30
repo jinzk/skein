@@ -83,9 +83,9 @@ const TypeNode *value_static_type(const struct value_t *value) {
                 return type_container(TYPE_GENERATOR,
                                       {type_any(), type_any()});
             if (name && std::strcmp(name, "tcp_socket") == 0)
-                return type_builtin(TYPE_SOCKET);
+                return type_builtin(TYPE_TCP_SOCKET);
             if (name && std::strcmp(name, "tcp_listener") == 0)
-                return type_builtin(TYPE_LISTENER);
+                return type_builtin(TYPE_TCP_LISTENER);
             if (name && std::strcmp(name, "udp_socket") == 0)
                 return type_builtin(TYPE_UDP_SOCKET);
             if (name && std::strcmp(name, "websocket") == 0)
@@ -216,8 +216,9 @@ MatchResult match_function_signature(const TypeNode *actual,
 bool needs_static_check(const TypeNode *type) {
     if (!type || type->kind == TYPE_ANY)
         return false;
-    if (type->kind == TYPE_SOCKET || type->kind == TYPE_LISTENER ||
+    if (type->kind == TYPE_TCP_SOCKET || type->kind == TYPE_TCP_LISTENER ||
         type->kind == TYPE_UDP_SOCKET || type->kind == TYPE_WEBSOCKET ||
+        type->kind == TYPE_SOCKET || type->kind == TYPE_LISTENER ||
         type->kind == TYPE_STREAM)
         return true;
     if (type->kind == TYPE_NAMED) {
@@ -685,10 +686,12 @@ KeyContract key_contract_inner(const TypeNode *type,
         case TYPE_USERDATA:
         case TYPE_TASK:
         case TYPE_GENERATOR:
-        case TYPE_SOCKET:
-        case TYPE_LISTENER:
+        case TYPE_TCP_SOCKET:
+        case TYPE_TCP_LISTENER:
         case TYPE_UDP_SOCKET:
         case TYPE_WEBSOCKET:
+        case TYPE_SOCKET:
+        case TYPE_LISTENER:
         case TYPE_STREAM:
         case TYPE_VOID:
         case TYPE_INVALID:
@@ -1011,9 +1014,15 @@ MatchResult match_type(const TypeNode *actual, const TypeNode *expected) {
             return MatchResult::Unknown;
         return MatchResult::Mismatch;
     }
-    if (expected->kind == TYPE_STREAM && actual->kind == TYPE_SOCKET)
+    /* Concrete handles satisfy capability types; the reverse is not true. */
+    if (expected->kind == TYPE_SOCKET &&
+        (actual->kind == TYPE_TCP_SOCKET || actual->kind == TYPE_TCP_LISTENER ||
+         actual->kind == TYPE_UDP_SOCKET || actual->kind == TYPE_LISTENER))
         return MatchResult::Ok;
-    if (expected->kind == TYPE_SOCKET && actual->kind == TYPE_LISTENER)
+    if (expected->kind == TYPE_LISTENER &&
+        actual->kind == TYPE_TCP_LISTENER)
+        return MatchResult::Ok;
+    if (expected->kind == TYPE_STREAM && actual->kind == TYPE_TCP_SOCKET)
         return MatchResult::Ok;
     if ((expected->kind == TYPE_PAIR &&
          actual->kind == TYPE_TUPLE) ||

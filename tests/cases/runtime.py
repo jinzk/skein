@@ -735,7 +735,7 @@ def run_cases():
         "import std;\n"
         'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
         "let t = std.task.sleep(10);\n"
-        "std.net.accept(listener, 50);\n"
+        "std.net.tcp_accept(listener, 50);\n"
         "std.task.done(t)\n"
         "std.net.close(listener);\n",
         stdout="= true",

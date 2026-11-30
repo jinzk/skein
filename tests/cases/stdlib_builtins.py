@@ -2151,7 +2151,10 @@ def run_cases():
         '  stale = stale + count_stale(std.io, ["read_async", "write_async"]);\n'
         "  stale = stale + count_stale(std.net, [\"tcp_connect_async\", "
         '"tcp_listen_async", "accept_async", "send_async", "recv_async", '
-        '"resolve_async", "shutdown_async"]);\n'
+        '"resolve_async", "shutdown_async", "accept", "send", "recv", '
+        '"shutdown", "peer_addr", "accept_task", "send_task", "recv_task", '
+        '"shutdown_task", "sendto", "recvfrom", "sendto_task", '
+        '"recvfrom_task"]);\n'
         "  stale = stale + count_stale(std.http, [\"request_async\", "
         '"get_async", "post_async", "accept_async", "respond_async"]);\n'
         "  stale = stale + count_stale(std.websocket, [\"connect_async\", "
@@ -2167,7 +2170,7 @@ def run_cases():
         '  std.io.println("primary=" + str(std.dict.has(std.process, "run_command")) + '
         '"," + str(std.dict.has(std.thread, "spawn_script")) + "," + '
         'str(std.dict.has(std.io, "read_task")) + "," + '
-        'str(std.dict.has(std.net, "accept_task")) + "," + '
+        'str(std.dict.has(std.net, "tcp_accept_task")) + "," + '
         'str(std.dict.has(std.http, "get_task")) + "," + '
         'str(std.dict.has(std.websocket, "connect_task")) + "," + '
         'str(std.dict.has(std.ffi, "call_task")) + "," + '

@@ -49,7 +49,10 @@ enum type_constraint_kind {
     /* Static-only pair and union types. */
     TYPE_PAIR,
     TYPE_UNION,
-    TYPE_TUPLE
+    TYPE_TUPLE,
+    /* Concrete network handles; names match runtime userdata names. */
+    TYPE_TCP_SOCKET,
+    TYPE_TCP_LISTENER
 };
 
 struct type_constraint {

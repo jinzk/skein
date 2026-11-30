@@ -162,10 +162,12 @@ const builtin_type_name kBuiltinTypeNames[] = {
     {"error", "error", TYPE_ERROR},
     {"task", "task", TYPE_TASK},
     {"generator", "generator", TYPE_GENERATOR},
-    {"socket", "socket", TYPE_SOCKET},
-    {"listener", "listener", TYPE_LISTENER},
+    {"tcp_socket", "tcp_socket", TYPE_TCP_SOCKET},
+    {"tcp_listener", "tcp_listener", TYPE_TCP_LISTENER},
     {"udp_socket", "udp_socket", TYPE_UDP_SOCKET},
     {"websocket", "websocket", TYPE_WEBSOCKET},
+    {"socket", "socket", TYPE_SOCKET},
+    {"listener", "listener", TYPE_LISTENER},
     {"stream", "stream", TYPE_STREAM},
     {"pair", "pair", TYPE_PAIR},
     {"union", "union", TYPE_UNION},
@@ -229,11 +231,13 @@ bool type_constraint_matches(const struct type_constraint *type,
         return true;
 
     const char *userdata_name = NULL;
+    const struct native_type *meta = NULL;
     if (value->type == T_userdata) {
         const struct userdata_value_t *userdata =
             (const struct userdata_value_t *)value;
-        if (userdata->meta)
-            userdata_name = userdata->meta->name;
+        meta = userdata->meta;
+        if (meta)
+            userdata_name = meta->name;
     }
 
     switch (type->kind) {
@@ -309,11 +313,10 @@ bool type_constraint_matches(const struct type_constraint *type,
             return userdata_name && std::strcmp(userdata_name, "task") == 0;
         case TYPE_GENERATOR:
             return userdata_name && std::strcmp(userdata_name, "generator") == 0;
-        case TYPE_SOCKET:
+        case TYPE_TCP_SOCKET:
             return userdata_name &&
-                   (std::strcmp(userdata_name, "tcp_socket") == 0 ||
-                    std::strcmp(userdata_name, "tcp_listener") == 0);
-        case TYPE_LISTENER:
+                   std::strcmp(userdata_name, "tcp_socket") == 0;
+        case TYPE_TCP_LISTENER:
             return userdata_name &&
                    std::strcmp(userdata_name, "tcp_listener") == 0;
         case TYPE_UDP_SOCKET:
@@ -321,6 +324,10 @@ bool type_constraint_matches(const struct type_constraint *type,
                    std::strcmp(userdata_name, "udp_socket") == 0;
         case TYPE_WEBSOCKET:
             return userdata_name && std::strcmp(userdata_name, "websocket") == 0;
+        case TYPE_SOCKET:
+            return value->type == T_userdata && meta && meta->socket_ops;
+        case TYPE_LISTENER:
+            return value->type == T_userdata && meta && meta->listener_ops;
         case TYPE_STREAM:
             return value->type == T_userdata &&
                    ((const struct userdata_value_t *)value)->meta &&
@@ -405,10 +412,12 @@ const char *type_constraint_name(const struct type_constraint *type) {
         case TYPE_ERROR: base = "error"; break;
         case TYPE_TASK: base = "task"; break;
         case TYPE_GENERATOR: base = "generator"; break;
-        case TYPE_SOCKET: base = "socket"; break;
-        case TYPE_LISTENER: base = "listener"; break;
+        case TYPE_TCP_SOCKET: base = "tcp_socket"; break;
+        case TYPE_TCP_LISTENER: base = "tcp_listener"; break;
         case TYPE_UDP_SOCKET: base = "udp_socket"; break;
         case TYPE_WEBSOCKET: base = "websocket"; break;
+        case TYPE_SOCKET: base = "socket"; break;
+        case TYPE_LISTENER: base = "listener"; break;
         case TYPE_STREAM: base = "stream"; break;
         case TYPE_PAIR: base = "pair"; break;
         case TYPE_UNION: base = "union"; break;

@@ -68,8 +68,8 @@ def run_cases():
         net_proc = run(
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", {port}, 1000, "ipv4");\n'
-            'std.net.send(s, "hello", 1000);\n'
-            "let data = std.net.recv(s, 100, 1000);\n"
+            'std.net.tcp_send(s, "hello", 1000);\n'
+            "let data = std.net.tcp_recv(s, 100, 1000);\n"
             "std.io.println(std.bytes.to_string(data));\n"
             "std.net.close(s);\n"
         )
@@ -2623,7 +2623,7 @@ def run_cases():
                     f'"cert_file": "{wild_cert}", "key_file": "{wild_key}"}}\n'
                     "];\n"
                     "for (let i = 0; i < 3; i = i + 1) {\n"
-                    "  let s = std.net.accept_task(listener, 5000).wait();\n"
+                    "  let s = std.net.tcp_accept_task(listener, 5000).wait();\n"
                     f'  let t = std.tls.server(s, "{default_cert}", '
                     f'"{default_key}", {{"certs": certs}});\n'
                     '  std.io.println("sni=" + std.tls.server_name(t));\n'
@@ -2675,7 +2675,7 @@ def run_cases():
                     'std.io.println("ready " + str(port));\n'
                     "std.io.flush(std.io.stdout);\n"
                     "for (let i = 0; i < 2; i = i + 1) {\n"
-                    "  let s = std.net.accept_task(listener, 5000).wait();\n"
+                    "  let s = std.net.tcp_accept_task(listener, 5000).wait();\n"
                     f'  let t = std.tls.server(s, "{default_cert}", '
                     f'"{default_key}");\n'
                     '  std.io.println("reused=" + str(std.tls.reused(t)));\n'
@@ -2842,7 +2842,7 @@ def run_cases():
                         "import std;\n"
                         f'let l = std.net.tcp_listen("127.0.0.1", '
                         f"{tls_server_port}, 1000);\n"
-                        "let c = std.net.accept(l, 5000);\n"
+                        "let c = std.net.tcp_accept(l, 5000);\n"
                         f'let t = std.tls.server(c, "{tls_cert}", '
                         f'"{tls_key}", '
                         '{"alpn": ["h2", "http/1.1"]});\n'
@@ -3192,7 +3192,7 @@ def run_cases():
                         f'let l = std.net.tcp_listen("127.0.0.1", '
                         f"{rotation_port}, 1000);\n"
                         "for (let i = 0; i < 3; i = i + 1) {\n"
-                        "  let c = std.net.accept(l, 5000);\n"
+                        "  let c = std.net.tcp_accept(l, 5000);\n"
                         f'  let t = std.tls.server(c, "{active_cert}", '
                         f'"{active_key}");\n'
                         "  let data = std.io.read(t, 100);\n"
@@ -3307,7 +3307,7 @@ def run_cases():
                         "import std;\n"
                         f'let l = std.net.tcp_listen("127.0.0.1", {port}, '
                         "1000);\n"
-                        "let c = std.net.accept(l, 5000);\n"
+                        "let c = std.net.tcp_accept(l, 5000);\n"
                         f'let t = std.tls.server(c, "{mtls_server_cert}", '
                         f'"{mtls_server_key}", {{"client_ca_file": '
                         f'"{ca_cert}", "client_auth": "{auth}"}});\n'
@@ -5183,9 +5183,9 @@ def run_cases():
             f'let t = std.net.tcp_connect_task('
             f'"127.0.0.1", {async_port}, 1000, "ipv4");\n'
             "let s = std.task.wait(t);\n"
-            'let st = std.net.send_task(s, "hello", 1000);\n'
+            'let st = std.net.tcp_send_task(s, "hello", 1000);\n'
             "std.task.wait(st)\n"
-            "let rt = std.net.recv_task(s, 100, 1000);\n"
+            "let rt = std.net.tcp_recv_task(s, 100, 1000);\n"
             "let data = std.task.wait(rt);\n"
             "std.io.println(std.bytes.to_string(data));\n"
             "std.net.close(s);\n"
@@ -5212,9 +5212,9 @@ def run_cases():
             server_proc.stdin.write(
                 "import std;\n"
                 f'let listener = std.net.tcp_listen("127.0.0.1", {listen_port});\n'
-                "let client = std.net.accept(listener);\n"
-                "let data = std.net.recv(client, 100);\n"
-                'std.net.send(client, std.bytes.concat('
+                "let client = std.net.tcp_accept(listener);\n"
+                "let data = std.net.tcp_recv(client, 100);\n"
+                'std.net.tcp_send(client, std.bytes.concat('
                 'std.bytes.from_string("echo:"), data));\n'
                 "std.net.close(client);\n"
                 "std.net.close(listener);\n"
@@ -5265,14 +5265,14 @@ def run_cases():
                 f'let lt = std.net.tcp_listen_task('
                 f'"127.0.0.1", {async_listen_port}, 1000, "ipv4");\n'
                 "let listener = std.task.wait(lt);\n"
-                "let at = std.net.accept_task(listener, 1000);\n"
+                "let at = std.net.tcp_accept_task(listener, 1000);\n"
                 "let client = std.task.wait(at);\n"
-                "let rt = std.net.recv_task(client, 100, 1000);\n"
+                "let rt = std.net.tcp_recv_task(client, 100, 1000);\n"
                 "let data = std.task.wait(rt);\n"
-                "let st = std.net.send_task(client, std.bytes.concat("
+                "let st = std.net.tcp_send_task(client, std.bytes.concat("
                 'std.bytes.from_string("async:"), data), 1000);\n'
                 "std.task.wait(st)\n"
-                "let ht = std.net.shutdown_task(client, 1000);\n"
+                "let ht = std.net.tcp_shutdown_task(client, 1000);\n"
                 "std.task.wait(ht)\n"
                 "std.net.close(client);\n"
                 "std.net.close(listener);\n"
@@ -5327,7 +5327,7 @@ def run_cases():
             "import std;\n"
             'let s = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
             "std.net.local_addr(s)[\"family\"]\n"
-            "std.net.accept(s, 100);\n"
+            "std.net.tcp_accept(s, 100);\n"
             "std.net.close(s);\n",
             stdout="= ipv4",
             stderr="timed out",
@@ -5336,16 +5336,16 @@ def run_cases():
             "std net async accept timeout",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let a = std.net.accept_task(listener, 50);\n"
+            "let a = std.net.tcp_accept_task(listener, 50);\n"
             "std.task.wait(a);\n"
             "std.net.close(listener);\n",
-            stderr="accept_async: timed out",
+            stderr="tcp_accept_task: timed out",
         )
         check(
             "std net async cancel",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let a = std.net.accept_task(listener, 1000);\n"
+            "let a = std.net.tcp_accept_task(listener, 1000);\n"
             "std.task.cancel(a)\n"
             "std.task.wait(a);\n"
             "std.net.close(listener);\n",
@@ -5356,16 +5356,16 @@ def run_cases():
             "std net async close pending",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let a = std.net.accept_task(listener, 1000);\n"
+            "let a = std.net.tcp_accept_task(listener, 1000);\n"
             "std.net.close(listener);\n"
             "std.task.wait(a);\n",
-            stderr="accept_async: listener closed",
+            stderr="tcp_accept_task: listener closed",
         )
         check(
             "std net async pending shutdown",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let pending = std.net.accept_task(listener, 10000);\n",
+            "let pending = std.net.tcp_accept_task(listener, 10000);\n",
         )
         check(
             "std net ipv4 family",
@@ -5379,9 +5379,9 @@ def run_cases():
             "std net listener misuse",
             "import std;\n"
             'let s = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            'std.net.send(s, "x");\n'
+            'std.net.tcp_send(s, "x");\n'
             "std.net.close(s);\n",
-            stderr="send expects a connected tcp socket",
+            stderr="type error: expected tcp_socket, got tcp_listener",
         )
         check(
             "std net double close",
@@ -5389,7 +5389,7 @@ def run_cases():
             'let s = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
             "std.net.close(s);\n"
             "std.net.close(s);\n",
-            stderr="tcp socket is closed",
+            stderr="a tcp socket or listener is closed",
         )
         check(
             "std net connect failure",
@@ -5417,7 +5417,7 @@ def run_cases():
             "std net recv timeout",
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", {silent_port}, 100);\n'
-            "std.net.recv(s, 10, 100);\n"
+            "std.net.tcp_recv(s, 10, 100);\n"
             "std.net.close(s);\n",
             stderr="timed out",
         )
@@ -5444,8 +5444,8 @@ def run_cases():
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", {close_port}, 100);\n'
             'std.net.local_addr(s)["family"]\n'
-            'std.net.peer_addr(s)["family"]\n'
-            "std.net.shutdown(s, 100);\n"
+            'std.net.tcp_peer_addr(s)["family"]\n'
+            "std.net.tcp_shutdown(s, 100);\n"
             "std.net.close(s);\n",
             stdout_all=["= ipv4", "= ipv4"],
         )
@@ -5459,9 +5459,9 @@ def run_cases():
             '"ipv4");\n'
             "let addr = std.net.local_addr(s);\n"
             'std.io.println(addr["family"]);\n'
-            'std.io.println(std.net.sendto(s, "ping", "127.0.0.1", '
+            'std.io.println(std.net.udp_sendto(s, "ping", "127.0.0.1", '
             'addr["port"], 1000, "ipv4"));\n'
-            "let packet = std.net.recvfrom(s, 100, 1000);\n"
+            "let packet = std.net.udp_recvfrom(s, 100, 1000);\n"
             'std.io.println(std.bytes.to_string(packet["data"]));\n'
             'std.io.println(packet["address"]);\n'
             'std.io.println(packet["family"]);\n'
@@ -5482,7 +5482,7 @@ def run_cases():
                 "import std;\n"
                 'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
                 'std.io.println(str(std.net.local_addr(s)["port"]));\n'
-                "let packet = std.net.recvfrom(s, 100, 3000);\n"
+                "let packet = std.net.udp_recvfrom(s, 100, 3000);\n"
                 'std.io.println(std.bytes.to_string(packet["data"]));\n'
                 "std.net.close(s);\n")
             udp_proc.stdin.close()
@@ -5506,8 +5506,8 @@ def run_cases():
             "import std;\n"
             'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
             'let port = std.net.local_addr(s)["port"];\n'
-            "let recv = std.net.recvfrom_task(s, 100, 2000);\n"
-            'std.net.sendto_task(s, "task", "127.0.0.1", port, 1000, '
+            "let recv = std.net.udp_recvfrom_task(s, 100, 2000);\n"
+            'std.net.udp_sendto_task(s, "task", "127.0.0.1", port, 1000, '
             '"ipv4").wait();\n'
             "let packet = std.task.wait(recv);\n"
             'std.io.println(std.bytes.to_string(packet["data"]));\n'
@@ -5531,7 +5531,7 @@ def run_cases():
             "std net udp_open auto bind",
             "import std;\n"
             'let s = std.net.udp_open("ipv4");\n'
-            'std.net.sendto(s, "x", "127.0.0.1", 9, 1000, "ipv4");\n'
+            'std.net.udp_sendto(s, "x", "127.0.0.1", 9, 1000, "ipv4");\n'
             'std.io.println("ok");\n'
             "std.net.close(s);\n",
             stdout="ok",
@@ -5541,7 +5541,7 @@ def run_cases():
             "std net udp recvfrom timeout",
             "import std;\n"
             'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
-            "std.net.recvfrom(s, 100, 50);\n"
+            "std.net.udp_recvfrom(s, 100, 50);\n"
             "std.net.close(s);\n",
             stderr="timed out",
         )

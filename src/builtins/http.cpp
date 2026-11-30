@@ -1012,7 +1012,7 @@ value_t *make_request(value_t *client, const http1::message &message) {
     for (const http1::header &header : message.headers)
         add_header_value(header_values, header.name, header.value);
 
-    value_t *peer = call_net(B_net_peer_addr, {dupval(client)});
+    value_t *peer = call_net(B_net_tcp_peer_addr, {dupval(client)});
     if (peer && peer->type == T_dict) {
         value_t *address = dict_get(peer, "address");
         value_t *port = dict_get(peer, "port");
@@ -1881,7 +1881,7 @@ value_t *async_connect(const std::string &host, int port,
     args.push_back(newstrval(host.c_str()));
     args.push_back(newintval(port));
     args.push_back(newintval(timeout_ms));
-    return await_task_value(call_net(B_net_tcp_connect_async, args));
+    return await_task_value(call_net(B_net_tcp_connect_task, args));
 }
 
 bool async_write(value_t *socket, const std::string &data,
@@ -2934,7 +2934,7 @@ value_t *http_accept(const std::vector<value_t *> &args) {
     std::vector<value_t *> accept_args;
     accept_args.push_back(dupval(socket));
     accept_args.push_back(newintval(timeout_ms));
-    value_t *client = call_net(B_net_accept, accept_args);
+    value_t *client = call_net(B_net_tcp_accept, accept_args);
     if (!client)
         return NULL;
 
@@ -3042,7 +3042,7 @@ value_t *http_accept_async(const std::vector<value_t *> &args) {
         accept_args.push_back(dupval(listener));
         accept_args.push_back(newintval(timeout_ms));
         value_t *client = await_task_value(
-            call_net(B_net_accept_async, accept_args));
+            call_net(B_net_tcp_accept_task, accept_args));
         if (!client) {
             freeval(listener);
             return (value_t *)NULL;
@@ -3751,7 +3751,7 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
             accept_args.push_back(dupval(socket_copy));
             accept_args.push_back(newintval(50));
             value_t *accept_task =
-                call_net(B_net_accept_async, accept_args);
+                call_net(B_net_tcp_accept_task, accept_args);
             if (!accept_task) {
                 break;
             }
@@ -6083,7 +6083,7 @@ value_t *make_reuse_handler(
             value_t *socket = dict_get(source, "socket");
             if (socket) {
                 value_t *peer =
-                    call_net(B_net_peer_addr, {dupval(socket)});
+                    call_net(B_net_tcp_peer_addr, {dupval(socket)});
                 if (peer && peer->type == T_dict) {
                     value_t *address = dict_get(peer, "address");
                     value_t *port = dict_get(peer, "port");
@@ -6374,7 +6374,7 @@ value_t *thread_dispatch(
             dict_set(payload, field, dupval(field_value));
     }
     if (socket) {
-        value_t *peer = call_net(B_net_peer_addr, {dupval(socket)});
+        value_t *peer = call_net(B_net_tcp_peer_addr, {dupval(socket)});
         if (peer && peer->type == T_dict) {
             value_t *address = dict_get(peer, "address");
             value_t *port = dict_get(peer, "port");

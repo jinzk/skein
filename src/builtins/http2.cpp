@@ -1508,7 +1508,7 @@ bool open_client_connection(
     connection->goaway = false;
 
     int connect_type =
-        async ? B_net_tcp_connect_async : B_net_tcp_connect;
+        async ? B_net_tcp_connect_task : B_net_tcp_connect;
     std::vector<value_t *> connect_args;
     connect_args.push_back(newstrval(url.host.c_str()));
     connect_args.push_back(newintval(url.port));
@@ -2884,7 +2884,7 @@ value_t *make_request(
     value_t *header_values = new_header_values_dict();
     for (const header_pair &header : request->headers)
         header_values_add(header_values, header.name, header.value);
-    value_t *peer = call_net(B_net_peer_addr, {dupval(stream)});
+    value_t *peer = call_net(B_net_tcp_peer_addr, {dupval(stream)});
     if (peer && peer->type == T_dict) {
         value_t *address = dict_get(peer, "address");
         value_t *port = dict_get(peer, "port");
@@ -3650,7 +3650,7 @@ value_t *http2_serve(const std::vector<value_t *> &args) {
             accept_args.push_back(dupval(socket));
             accept_args.push_back(newintval(50));
             value_t *accept_task =
-                call_net(B_net_accept_async, accept_args);
+                call_net(B_net_tcp_accept_task, accept_args);
             if (!accept_task)
                 break;
 

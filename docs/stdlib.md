@@ -3167,6 +3167,7 @@ job.id();
 job.done();
 
 let results = pool.map("double", [1, 2, 3, 4]);   // list[result]，按 round-robin 派发
+let timed = pool.map_timeout("double", [1, 2, 3, 4], 5000);
 
 pool.stats();        // {clients, calls, errors, reconnects, closed, healthy}
 pool.health();       // [{index, failures, open}, ...]
@@ -3178,7 +3179,7 @@ pool.close();
 
 - `call` / `submit` 按 round-robin 顺序选择客户端；
 - `call_timeout` / `call_bytes_timeout` 优先调用客户端的 timeout 方法，不存在时回退到基础接口（因此 `worker_pool` 和 `rpc.Connection` 都可用）；
-- `map(method, items[, timeout_ms])` 按 round-robin 逐项派发，每项返回 `ok(result)` 或 `err(error)`；同一 `rpc.Connection` 只有一条响应流，因此池不做并发调用。
+- `map(method, items)` / `map_timeout(method, items, timeout_ms)` 按 round-robin 逐项派发，每项返回 `ok(result)` 或 `err(error)`；同一 `rpc.Connection` 只有一条响应流，因此池不做并发调用。
 - `pool.stats()` 返回聚合计数，`healthy` 是未熔断的客户端数；
 - `close()` 尝试关闭所有支持 `close()` 的客户端；
 - 关闭后的池调用返回 `ok`/`err` 结果，不会直接抛出。

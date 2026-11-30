@@ -13,13 +13,16 @@ Surface checks:
   5. Every public export in lib/std/*.skein is mentioned in docs/stdlib.md or
      SYNTAX.md, so renamed or removed Skein package APIs cannot silently lose
      their documentation.
+  6. Public contracts (error kinds and proto/impl methods) in lib/std/*.skein
+     are mentioned in docs/stdlib.md or SYNTAX.md.
 
 Deep checks (process/thread API refactor acceptance):
-  6. Removed public names never reappear in the registry or function list.
-  7. Core process/thread/sys entry points have hand-written static signatures.
-  8. Those signatures return the documented static types (return shapes).
-  9. symbol.cpp canonical names agree with static_type.cpp TYPE_* display names.
-  10. Typed userdata names agree across native_type, symbol.cpp, and
+  7. Removed public names never reappear in the registry or function list.
+  8. Core process/thread/sys entry points have hand-written static signatures.
+  9. Those signatures return the documented static types (return shapes).
+  10. symbol.cpp canonical names agree with static_type.cpp TYPE_* display
+      names.
+  11. Typed userdata names agree across native_type, symbol.cpp, and
       static_type.cpp.
 
 Exit status is non-zero when any check fails.
@@ -188,6 +191,45 @@ def check_embedded_exports(stdlib_text, syntax_text, exports):
                 continue
             fail(f"embedded export std.{package}.{name} missing from "
                  "docs/stdlib.md and SYNTAX.md")
+
+
+def skein_contracts():
+    """Error kinds and proto/impl methods declared in lib/std/*.skein."""
+    error_kinds = set()
+    methods = set()
+    error_pattern = re.compile(
+        r'(?:_fail|std\.error\.new)\(\s*"([a-z0-9_.]+)"')
+    block_pattern = re.compile(
+        r"^\s*(?:proto|impl)\s+([A-Za-z][A-Za-z0-9_]*)[^{]*\{\n"
+        r"(?P<body>.*?)^  \}",
+        re.M | re.S,
+    )
+    method_pattern = re.compile(r"^\s*func\s+([A-Za-z][A-Za-z0-9_]*)\s*\(", re.M)
+
+    for path in sorted(STD_SOURCE_DIR.glob("*.skein")):
+        text = read(path)
+        error_kinds.update(error_pattern.findall(text))
+        for _owner, body in block_pattern.findall(text):
+            methods.update(method_pattern.findall(body))
+    return error_kinds, methods
+
+
+def check_skein_contracts(stdlib_text, syntax_text, error_kinds, methods):
+    """Require public error kinds and methods to be named in the docs."""
+    documented = stdlib_text + "\n" + syntax_text
+    for kind in sorted(error_kinds):
+        suffix = kind.rsplit(".", 1)[-1]
+        if re.search(r"\b" + re.escape(kind) + r"\b", documented):
+            continue
+        if re.search(r"\b" + re.escape(suffix) + r"\b", documented):
+            continue
+        fail(f"embedded error kind {kind} missing from docs/stdlib.md and "
+             "SYNTAX.md")
+    for method in sorted(methods):
+        if re.search(r"\b" + re.escape(method) + r"\b", documented):
+            continue
+        fail(f"embedded proto/impl method {method} missing from docs/stdlib.md "
+             "and SYNTAX.md")
 
 
 def builtin_registry(package_text):
@@ -390,6 +432,7 @@ def main():
             fail(f"embedded package {module} missing from package.cpp registry")
 
     check_embedded_exports(stdlib_text, syntax_text, embedded_exports())
+    check_skein_contracts(stdlib_text, syntax_text, *skein_contracts())
 
     for module, functions in sorted(registry.items()):
         documented = listed.get(module, set())
@@ -422,8 +465,8 @@ def main():
             print(f"docs sync: {message}", file=sys.stderr)
         return 1
 
-    print("docs sync: docs, registry, embedded exports, signatures, and "
-          "static types agree")
+    print("docs sync: docs, registry, embedded exports and contracts, "
+          "signatures, and static types agree")
     return 0
 
 

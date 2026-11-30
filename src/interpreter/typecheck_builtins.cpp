@@ -1887,6 +1887,11 @@ const TypeNode *builtin_function_type(int functype) {
             return poly_builtin({text(), text(), dict_any}, file_type(), 1);
         case B_input:
             return poly_builtin({text()}, type_nullable(text()), 1);
+        case B_console_read_line:
+            return builtin_sig({}, type_nullable(text()));
+        case B_console_write:
+        case B_console_write_line:
+            return poly_builtin({any_type()}, null_type(), 1);
 
         case B_read_bytes:
             return poly_builtin({text(), dict_any}, bytes_type(), 1);

@@ -4337,7 +4337,10 @@ std.math.radians
 
 std.console.write
 std.console.write_line
+std.console.print
+std.console.print_line
 std.console.read_line
+std.console.input
 
 std.io.read
 std.io.write
@@ -4848,24 +4851,30 @@ std.thread.broadcast
 `std.console` 是 stdout / stdin 上的辅助 API，不属于 stream 抽象：
 
 ```text
-std.console.write(value, ...)             // 写 stdout，不追加换行，返回 null
-std.console.write_line(value, ...)        // 写 stdout，追加换行，返回 null
-std.console.read_line([prompt])           // 从 stdin 读一行，返回 string 或 null
+std.console.write(value)                  // 原始输出，单个值，不追加换行
+std.console.write_line(value)             // 原始输出，单个值，追加换行
+std.console.print(value, ...)             // 格式化输出，不追加换行
+std.console.print_line(value, ...)        // 格式化输出，追加换行
+std.console.read_line()                   // 从 stdin 读一行，不打印提示词
+std.console.input([prompt])               // 打印提示词后从 stdin 读一行
 ```
 
-- `write` / `write_line` 接受单个任意值，或多参数格式串与参数，格式规则与
+- `write` / `write_line` 只接受 0 或 1 个值，按值的显示形式输出，不进行
+  `std.string.format` 格式串插值；需要格式化时使用 `print` / `print_line`；
+- `print` / `print_line` 接受单个任意值，或多参数格式串与参数，格式规则与
   `std.string.format` 一致；`format` 是纯格式化助手，只由 `std.string.format`
   提供；
+- `read_line()` 不打印提示词；`input([prompt])` 在读取前把提示词写到 stdout；
 - 裸 `print` / `println` / `input` 是默认绑定，分别等价于
-  `std.console.write` / `write_line` / `read_line`；
+  `std.console.print` / `print_line` / `input`；
 - 原 `std.io.print` / `println` / `format` / `input` 已删除，不保留兼容别名；
   builtin ID 不变，诊断文案保持原有 case。
 
-`std.console.read_line([prompt])` 从 stdin 读取一行，返回字符串（不含末尾换行）。
+`std.console.read_line()` 从 stdin 读取一行，返回字符串（不含末尾换行）。
 
 ```text
 import std;
-let name = std.console.read_line("Name: ");
+let name = std.console.input("Name: ");
 if (name == null) {
   std.console.write_line("no input");
 } else {
@@ -4873,7 +4882,8 @@ if (name == null) {
 }
 ```
 
-- `prompt` 必须是字符串，会原样输出到 stdout；
+- `std.console.read_line()` 不打印提示词；`std.console.input(prompt)` 的
+  `prompt` 必须是字符串，并会原样输出到 stdout；
 - 空行返回空字符串 `""`；
 - 读到 EOF 且没有剩余内容时返回 `null`；最后一行没有换行符时仍返回该行；
 - `\r`（CRLF）会被去掉；
@@ -4884,7 +4894,7 @@ if (name == null) {
 ```text
 import std;
 
-let parts = std.string.split(std.console.read_line("x y: "));
+let parts = std.string.split(std.console.input("x y: "));
 let x = int(parts[0]);
 let y = int(parts[1]);
 std.console.write_line(x + y);

@@ -944,6 +944,9 @@ static const char *builtin_field_name(int functype) {
         case B_range: return "range";
         case B_print: return "print";
         case B_println: return "println";
+        case B_console_write: return "write";
+        case B_console_write_line: return "write_line";
+        case B_console_read_line: return "read_line";
         case B_list: return "list";
         case B_dict: return "dict";
         case B_tuple: return "tuple";

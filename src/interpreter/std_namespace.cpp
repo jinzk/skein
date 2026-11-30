@@ -275,9 +275,12 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("console"),
         builtin_module({
-            {"write", B_print},
-            {"write_line", B_println},
-            {"read_line", B_input},
+            {"write", B_console_write},
+            {"write_line", B_console_write_line},
+            {"print", B_print},
+            {"print_line", B_println},
+            {"read_line", B_console_read_line},
+            {"input", B_input},
         })));
     value_t *io_module = (value_t *)builtin_module({
         {"read", B_io_read},

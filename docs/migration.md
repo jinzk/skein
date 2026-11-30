@@ -194,12 +194,15 @@ let r = std.http.get("https://example.com/", {
 
 | 旧名 | 新名 | 说明 |
 | --- | --- | --- |
-| `std.io.print` | `std.console.write` | 写 stdout，不追加换行 |
-| `std.io.println` | `std.console.write_line` | 写 stdout，追加换行 |
-| `std.io.input` | `std.console.read_line` | 从 stdin 读一行 |
+| `std.io.print` | `std.console.print` | 格式化写 stdout，不追加换行 |
+| `std.io.println` | `std.console.print_line` | 格式化写 stdout，追加换行 |
+| `std.io.input` | `std.console.input` | 打印提示词后从 stdin 读一行 |
 | `std.io.format` | `std.string.format` | 纯格式化助手，不再属于 `std.io` |
 
-根作用域 `print` / `println` / `input` 保留，分别等价于对应的 `std.console.*`。
+根作用域 `print` / `println` / `input` 保留，分别等价于
+`std.console.print` / `print_line` / `input`。
+`std.console.write` / `write_line` 是原始输出入口：只接受单个值，不做格式串
+插值；`std.console.read_line()` 不打印提示词。
 `std.io` 此后只提供 stream 抽象与 `stdin` / `stdout` / `stderr` 句柄。
 builtin ID（`B_print` / `B_println` / `B_format` / `B_input`）不重编号，诊断文案
 保持原有 case；本次只改注册名。
@@ -216,7 +219,7 @@ let s = std.io.format("{} + {}", 1, 2);
 
 ```text
 std.console.write("name=");
-std.console.write_line(std.console.read_line("Name: "));
+std.console.write_line(std.console.input("Name: "));
 let s = std.string.format("{} + {}", 1, 2);
 ```
 

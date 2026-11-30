@@ -553,7 +553,12 @@ enum bifs {
      * serialized as raw functype values in worker/thread transfers. */
     B_fs_watch,
     /* Appended async fiber guard.  Keep appended IDs at the end. */
-    B_task_in_fiber
+    B_task_in_fiber,
+    /* Appended std.console primitive APIs.  The legacy B_print/B_println/
+     * B_input IDs remain the convenience `print`/`println`/`input` paths. */
+    B_console_write,
+    B_console_write_line,
+    B_console_read_line
 };
 
 #endif

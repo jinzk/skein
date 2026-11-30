@@ -6152,7 +6152,7 @@ std.fs.read_bytes std.fs.write_bytes std.fs.append_bytes
 ```text
 import std;
 std.console.write("hello");
-std.console.write("x = {}", 3);
+std.console.print("x = {}", 3);
 let s = std.string.format("{:.2}", 1.234);
 let n = int("42");
 let b = std.fs.read_bytes("data.bin");

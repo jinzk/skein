@@ -1013,23 +1013,27 @@ def run_cases():
           stderr="requires an integer")
     check("format precision requires type", 'std.string.format("{:.2}", 1.5)\n',
           stderr="precision requires")
-    check("print formatting", 'std.console.write("x = {}", 3)\n', stdout="x = 3")
-    check("print raw single argument", 'std.console.write("{{}}")\n', stdout="{{}}")
-    check("print multi-arg formatting", 'std.console.write("{} + {} = {}", 1, 2, 3)\n',
+    check("print formatting", 'std.console.print("x = {}", 3)\n', stdout="x = 3")
+    check("print raw single argument", 'std.console.print("{{}}")\n', stdout="{{}}")
+    check("print multi-arg formatting", 'std.console.print("{} + {} = {}", 1, 2, 3)\n',
           stdout="1 + 2 = 3")
-    check("print extra args ignored", 'std.console.write("x", 1)\n', stdout="x")
-    check("print non-string format", 'std.console.write(1, 2)\n',
+    check("print extra args ignored", 'std.console.print("x", 1)\n', stdout="x")
+    check("print non-string format", 'std.console.print(1, 2)\n',
           stderr="first argument must be a string")
+    check("console write is raw", 'std.console.write("{{}}")\n', stdout="{{}}")
+    check("console write rejects formatting args",
+          'std.console.write("x = {}", 3)\n',
+          stderr="expects at most 1 argument")
     proc = run('std.console.write("a");\nstd.console.write("b");\n')
     assert proc.stdout == "ab", repr(proc.stdout)
     proc = run('import std;\nstd.console.write("a");\nstd.console.write("b");\n')
     assert proc.stdout == "ab", repr(proc.stdout)
-    check("println single argument", 'std.console.write_line("hello")\n', stdout="hello\n")
-    check("println formatting", 'std.console.write_line("x = {}", 3)\n', stdout="x = 3\n")
-    check("println empty", "std.console.write_line()\n", stdout="\n")
+    check("println single argument", 'std.console.print_line("hello")\n', stdout="hello\n")
+    check("println formatting", 'std.console.print_line("x = {}", 3)\n', stdout="x = 3\n")
+    check("println empty", "std.console.print_line()\n", stdout="\n")
     check("println appends one newline",
-          'std.console.write_line("a");\nstd.console.write_line("b");\n', stdout="a\nb\n")
-    check("println non-string format", "std.console.write_line(1, 2)\n",
+          'std.console.print_line("a");\nstd.console.print_line("b");\n', stdout="a\nb\n")
+    check("println non-string format", "std.console.print_line(1, 2)\n",
           stderr="first argument must be a string")
     check("console write_line via import", 'import std;\nstd.console.write_line("io")\n',
           stdout="io\n")
@@ -1138,7 +1142,7 @@ def run_cases():
 
         input_script = os.path.join(tmp, "input.skein")
         with open(input_script, "w", encoding="utf-8") as f:
-            f.write('import std;\nstd.console.write_line(std.console.read_line("? "));\n')
+            f.write('import std;\nstd.console.print_line(std.console.input("? "));\n')
         proc = subprocess.run(
             [BIN, input_script],
             input="hello\n",

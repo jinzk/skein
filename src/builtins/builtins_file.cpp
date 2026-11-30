@@ -102,6 +102,16 @@ static void erase_last_utf8_character(std::string &line) {
     line.erase(pos);
 }
 
+static struct value_t *console_line_result(std::string &line, bool at_eof) {
+    if (at_eof && line.empty())
+        return newnull();
+    if (line.find('\0') != std::string::npos) {
+        yyerror("input: line contains NUL byte");
+        return NULL;
+    }
+    return newstrval(line.c_str());
+}
+
 static bool read_console_line(const char *prompt, std::string &line,
                               bool &at_eof) {
     line.clear();
@@ -376,6 +386,14 @@ struct value_t *call_file_builtin(
                 });
             break;
         }
+        case B_console_read_line: {
+            std::string line;
+            bool at_eof = false;
+            if (!read_console_line(NULL, line, at_eof))
+                break;
+            ret = console_line_result(line, at_eof);
+            break;
+        }
         case B_input: {
             const char *prompt = NULL;
             if (!args.empty()) {
@@ -390,13 +408,7 @@ struct value_t *call_file_builtin(
             bool at_eof = false;
             if (!read_console_line(prompt, line, at_eof))
                 break;
-            if (at_eof && line.empty()) {
-                ret = newnull();
-            } else if (line.find('\0') != std::string::npos) {
-                yyerror("input: line contains NUL byte");
-            } else {
-                ret = newstrval(line.c_str());
-            }
+            ret = console_line_result(line, at_eof);
             break;
         }
         default:

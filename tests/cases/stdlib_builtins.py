@@ -3609,20 +3609,20 @@ def run_cases():
     check("command is ordinary identifier", "let command = 1;\ncommand\n",
           stdout="= 1")
     check("input reads a line", "std.console.read_line()\nhello\n", stdout="= hello")
-    check("input with prompt", 'std.console.read_line("Name: ")\nAlice\n',
+    check("input with prompt", 'std.console.input("Name: ")\nAlice\n',
           stdout_all=["Name: ", "= Alice"])
-    check("input with print", 'std.console.write(std.console.read_line("> "))\nworld\n',
+    check("input with print", 'std.console.write(std.console.input("> "))\nworld\n',
           stdout_all=["> ", "world"])
     check("input preserves spaces", "std.console.read_line()\n  hi  \n", stdout="=   hi  ")
     check("input CRLF", "std.console.read_line()\r\nhello\r\n", stdout="= hello")
     check("input backspace", "std.console.read_line()\nhello\n", stdout="= hel")
     check("input EOF is null", "std.console.read_line() == null\n", stdout="= true")
     check("input EOF print", "std.console.write(std.console.read_line())\n", stdout="null")
-    check("input prompt type", "std.console.read_line(1)\n",
+    check("input prompt type", "std.console.input(1)\n",
           stderr="type error: expected string, got int")
-    check("input arity", 'std.console.read_line("a", "b")\n',
+    check("input arity", 'std.console.input("a", "b")\n',
           stderr="function expects at most 1 argument(s), got 2")
-    check("input as value", 'let f = std.console.read_line;\nf("> ")\nvalue\n',
+    check("input as value", 'let f = std.console.input;\nf("> ")\nvalue\n',
           stdout_all=["> ", "= value"])
     check("read_text type error", "std.fs.read_text(1)\n",
           stderr="type error: expected string, got int")

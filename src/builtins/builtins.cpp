@@ -781,14 +781,36 @@ struct value_t *call_builtin_inner(int functype,
     }
 
     if (functype == B_format || functype == B_print ||
-        functype == B_println) {
-        bool is_print = functype == B_print || functype == B_println;
-        bool add_newline = functype == B_println;
-        const char *name = functype == B_format
-                               ? "format"
-                               : (functype == B_println ? "println" : "print");
+        functype == B_println || functype == B_console_write ||
+        functype == B_console_write_line) {
+        const bool is_raw_write = functype == B_console_write ||
+                                  functype == B_console_write_line;
+        const bool is_print = functype == B_print || functype == B_println ||
+                              is_raw_write;
+        const bool add_newline = functype == B_println ||
+                                 functype == B_console_write_line;
+        const char *name =
+            functype == B_format ? "format"
+            : functype == B_console_write ? "std.console.write"
+            : functype == B_console_write_line ? "std.console.write_line"
+            : functype == B_println ? "println"
+                                    : "print";
         struct value_t *ret = NULL;
-        if (functype == B_format && args.empty()) {
+        if (is_raw_write) {
+            if (args.size() > 1) {
+                yyerror("%s expects 0 or 1 argument, got %d", name,
+                        (int)args.size());
+            } else {
+                std::lock_guard<std::mutex> lock(stdio_output_mutex());
+                if (!args.empty())
+                    printvalue(args[0]);
+                if (add_newline) {
+                    std::fputc('\n', stdout);
+                    note_stdout_bytes_locked("\n", 1);
+                }
+                ret = newnull();
+            }
+        } else if (functype == B_format && args.empty()) {
             yyerror("format expects at least 1 argument");
         } else if (is_print && args.empty()) {
             if (add_newline) {
@@ -905,6 +927,12 @@ struct value_t *call_builtin_inner(int functype,
     } else if (functype == B_input) {
         if (args.size() > 1) {
             yyerror("input expects 0 or 1 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_console_read_line) {
+        if (!args.empty()) {
+            yyerror("std.console.read_line expects no arguments, got %d",
                     (int)args.size());
             return NULL;
         }
@@ -1298,7 +1326,7 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_fs_mkdtemp_async)
         return call_fs_extra_builtin(functype, args);
     if (functype == B_command || functype == B_command_status ||
-        functype == B_input)
+        functype == B_input || functype == B_console_read_line)
         return call_file_builtin(functype, args);
     if (functype >= B_split && functype <= B_substr)
         return call_text_builtin(functype, args);

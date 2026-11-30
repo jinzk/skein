@@ -289,7 +289,7 @@ count = "three";    // 错误：variable count expects int, got string
 ```
 
 - 类型在运行时的初始化和重新赋值时检查，不做隐式转换；
-- 支持 `any int float number bool string char byte bytes list dict deque heap set function builtin callable null userdata result error task generator socket listener websocket stream pair tuple union`；
+- 支持 `any int float number bool string char byte bytes list dict deque heap set function builtin callable null userdata result error task generator socket listener websocket stream file pair tuple union`；
 - 带类型标注的 `let` 可以省略初始值，使用默认值：
 
 ```text
@@ -306,7 +306,7 @@ any / null    → null
 T? / 包含 null 的 union → null
 ```
 
-- `function`、`builtin`、`userdata`、`task`、`generator`、`socket`、`listener`、`websocket`、`stream`、`pair`、`tuple`，以及不包含 `null` 的 `union` 必须提供初始值；proto 类型（包括 `Callable`）也必须提供初始值；
+- `function`、`builtin`、`userdata`、`task`、`generator`、`socket`、`listener`、`websocket`、`stream`、`file`、`pair`、`tuple`，以及不包含 `null` 的 `union` 必须提供初始值；proto 类型（包括 `Callable`）也必须提供初始值；
 - `const` 也可以带类型，例如 `const x: int = 1;`；
 - 普通类型标注只约束变量绑定，不约束容器内部元素，例如 `let a: list = [0]; a[0] = "x";` 仍允许；
 - `for` 的初始化部分也支持类型标注：`for (let i: int = 0; i < 3; i++)`。
@@ -1093,7 +1093,7 @@ apply(std.math.sqrt, 16)
 ```
 
 - 语法为 `参数名: 类型`，不写类型表示 `any`；
-- 支持 `any`、`int`、`float`、`number`、`bool`、`string`、`bytes`、`list`、`dict`、`function`、`builtin`、`null`、`userdata`、`task`、`generator`、`socket`、`listener`、`websocket`、`stream`、`pair`、`tuple`、`union`，以及 `std.traits.Callable` 等 proto；
+- 支持 `any`、`int`、`float`、`number`、`bool`、`string`、`bytes`、`list`、`dict`、`function`、`builtin`、`null`、`userdata`、`task`、`generator`、`socket`、`listener`、`websocket`、`stream`、`file`、`pair`、`tuple`、`union`，以及 `std.traits.Callable` 等 proto；
 - 调用时做运行时检查，不做隐式转换；
 - 类型错误不会进入函数体；
 - 逻辑运算和比较运算都返回 `bool`。
@@ -2037,21 +2037,22 @@ std.fs.read_text("out-utf16.txt", {"encoding": "utf-16"})     // 中
 需要多次操作同一个文件时，可以使用低层文件句柄：
 
 ```text
-std.fs.open(path, mode[, options])          → file handle
-std.io.read(handle, max_bytes[, options])   → bytes / null
-std.io.read_all(handle[, options])          → bytes
-std.io.write(handle, bytes[, options])      → int
-std.io.write_text(handle, text[, options])  → int
-std.io.read_text(handle, max_bytes[, options]) → string / null
-std.io.seek(handle, offset[, options])      → int
-std.io.tell(handle)                         → int
-std.io.eof(handle)                          → bool
-std.io.flush(handle)                        → null
-std.io.close(handle)                        → bool
+std.fs.open(path, mode, options = {})             → file
+std.io.read(handle, max_bytes, options = {})      → bytes / null
+std.io.read_all(handle, options = {})             → bytes
+std.io.write(handle, bytes, options = {})         → int
+std.io.write_text(handle, text, options = {})     → int
+std.io.read_text(handle, max_bytes, options = {}) → string / null
+std.io.seek(handle, offset, options = {})         → int
+std.io.tell(handle)                               → int
+std.io.eof(handle)                                → bool
+std.io.flush(handle)                              → null
+std.io.close(handle)                              → bool
 ```
 
 `mode` 只允许 `r`、`w`、`a`、`r+`、`w+`、`a+`，不再接受 `b` / `t` 后缀。
 文件 stream 始终按二进制处理，文本读写通过 `std.io` 的 `*_text` API 显式指定编码。
+`file` 是 `std.fs.open` 返回的具体句柄类型，可赋给 `stream`，但 `stream` 不可赋给 `file`。
 
 示例：
 
@@ -2068,7 +2069,7 @@ std.io.close(h)
 - 句柄复制会共享同一个底层文件，关闭其中一个会影响所有副本；
 - `std.io.read_all(h)` 读取剩余全部内容，`std.io.read(h, n)` 最多读取 n 字节；
 - `std.io.seek` 的 `options.whence`：`0` 文件开头、`1` 当前位置、`2` 文件末尾；
-- 关闭后继续读写会报 `file is closed`；
+- 关闭后继续读写会抛 `io.closed` 结构化错误；
 - `std.io.read_text` 解码到 NUL 字节会报错；读取原始二进制请使用 `std.io.read` / `std.io.read_all`；
 - 最终未关闭的句柄会随进程退出关闭。
 

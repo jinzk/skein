@@ -516,7 +516,6 @@ let r = std.result.capture(func() {
 | `std.path.detect(text)` | 删除；由调用方显式选择 `POSIX` / `WINDOWS` |
 | `std.path.join(a, b, c)` | `std.path.join([a, b, c])` |
 | `std.path.join_list(parts)` | `std.path.join(parts)` |
-| `std.path.f(text, style)` | `std.path.f(text, {"style": style})` |
 
 ### `std.kv`
 

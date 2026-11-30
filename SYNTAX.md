@@ -991,7 +991,7 @@ const limit: int = 10;
 
 ```text
 any int float number bool string char byte bytes
-list dict deque heap set function builtin null userdata result error task generator socket listener websocket stream pair tuple union
+list dict deque heap set function builtin null userdata result error task generator socket listener websocket stream file pair tuple union
 ```
 
 `std.traits.Callable` 是独立的 proto，不是内置类型名。
@@ -1027,7 +1027,7 @@ let d: char?;                  // 默认 null
 | `any` / `null` | `null` |
 | `T?` / 包含 `null` 的 `union` | `null` |
 
-`function`、`builtin`、`userdata`、`heap`、`task`、`generator`、`socket`、`listener`、`websocket`、`stream`、`pair`、`tuple`，以及不包含 `null` 的 `union` 没有默认值，必须提供初始值。proto 类型（包括 `Callable`）也没有默认值。
+`function`、`builtin`、`userdata`、`heap`、`task`、`generator`、`socket`、`listener`、`websocket`、`stream`、`file`、`pair`、`tuple`，以及不包含 `null` 的 `union` 没有默认值，必须提供初始值。proto 类型（包括 `Callable`）也没有默认值。
 
 已声明的 `struct` / `proto` 类型也可以用于类型标注，但没有默认值，必须提供初始值：
 
@@ -1396,6 +1396,7 @@ import std;
   handler 覆盖 task 内失败；`launch f() on error(...)` 仍只覆盖启动调用并告警。
 - 部分 `std.net` / `std.io` / `std.http` / `std.http2` / `std.websocket` 的 `*_task` builtin 返回 `task[...]`，例如 `std.http.get_task` 返回 `task[dict[string, any]]`；旧 `*_async` 名称已移除；其余未覆盖的异步 builtin 仍可能退化为 `any`；
 - 提供不可构造的静态 userdata 类型 `socket`、`listener`、`websocket`、`stream`；网络、I/O 和文件接口会返回这些类型，`socket` 可传给接受 `stream` 的接口；
+- `file` 是 `std.fs.open` 返回的具体文件句柄类型，可赋给 `stream`，但 `stream` 不可赋给 `file`；
 - `std.task.catch` 返回 `task[result[T, error]]`；`std.task.try_wait` / `std.task.try_wait_all` / `std.task.timeout` 返回 `result[...]`；`std.task.retry` 返回 task，回调结果类型暂不精化；
 - generator 函数的类型为 `(参数) -> generator[T]`，`T` 由函数体中的 `yield` 表达式合并得到：
 
@@ -2200,7 +2201,7 @@ func double(x) -> x * 2;
 
 ```text
 any int float number bool string char byte bytes
-list dict deque heap set function builtin null userdata result error task generator socket listener websocket stream pair tuple union
+list dict deque heap set function builtin null userdata result error task generator socket listener websocket stream file pair tuple union
 ```
 
 `std.traits.Callable` 是独立的 proto，不是内置类型名。

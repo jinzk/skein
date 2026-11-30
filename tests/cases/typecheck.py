@@ -1789,6 +1789,43 @@ def run_cases():
           "}\n",
           stderr="type error: expected file, got stream")
 
+    check("file read and read_text nullable types",
+          "import std;\n"
+          "func check() {\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", \"r\");\n"
+          "  let b: bytes? = std.io.read(f, 16);\n"
+          "  let s: string? = std.io.read_text(f, 16);\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("file eof and close bool types",
+          "import std;\n"
+          "func check() {\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", \"r\");\n"
+          "  let e: bool = std.io.eof(f);\n"
+          "  let c: bool = std.io.close(f);\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("file and fs task result types",
+          "import std;\n"
+          "func check() {\n"
+          "  let path = \"/tmp/x\";\n"
+          "  let f: file = std.fs.open(path, \"r\");\n"
+          "  let t1: task[bytes?] = std.io.read_task(f, 16);\n"
+          "  let t2: task[bytes] = std.fs.read_bytes_task(path, {});\n"
+          "  let t3: task[string] = std.fs.read_text_task(path, {});\n"
+          "}\n",
+          not_stderr="type error")
+
+    check("io read_task result type mismatch",
+          "import std;\n"
+          "func check() {\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", \"r\");\n"
+          "  let t: task[string] = std.io.read_task(f, 16);\n"
+          "}\n",
+          stderr="type error: expected task[string], got task[bytes?]")
+
     check("removed fs read_file name",
           'import std;\nstd.fs.read_file("x")\n',
           stderr="key not found")
@@ -1805,6 +1842,12 @@ def run_cases():
           "import std;\nstd.fs.temp_dir()\n",
           stderr="key not found")
     check("removed fs read handle name", "import std;\nstd.fs.read(1)\n",
+          stderr="key not found")
+    check("removed fs read handle on opened file",
+          'import std;\n'
+          'std.fs.write_text("/tmp/skein-typecheck-read.txt", "x");\n'
+          'let f = std.fs.open("/tmp/skein-typecheck-read.txt", "r");\n'
+          'std.fs.read(f, 16);\n',
           stderr="key not found")
     check("removed fs write handle name",
           'import std;\nstd.fs.write(1, "x")\n',

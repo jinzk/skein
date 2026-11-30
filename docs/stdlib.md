@@ -4863,6 +4863,9 @@ std.fs.mkdtemp(options = {})                   → string
 `write_file` / `append_file`、`std.fs.read` 等句柄操作、`temp_dir` 和 `remove_all`
 均已移除；`std.fs.path_*` 也已移除，路径字符串操作请改用 `std.path.*`。
 
+文件 API 的归一化方案与旧名迁移表见
+[`file-api-refactor.md`](file-api-refactor.md)。
+
 `stat` 返回 `kind`（`file` / `dir` / `other`）、`size` 和 `mtime_ns`。
 `which` 未找到时返回 `null`，`glob` 无匹配时返回空列表。
 失败抛出结构化 error，公开 `kind` 包括 `fs.not_found`、`fs.already_exists`、

@@ -17,6 +17,19 @@ def run_cases():
         check("write_text returns byte count",
               f'std.fs.write_text("{quoted}", "hello")\n',
               stdout="= 5")
+        check(
+            "file api read read_text eof close acceptance",
+            f'std.fs.write_text("{quoted}", "hello");\n'
+            f'let f: file = std.fs.open("{quoted}", "r");\n'
+            'let b: any = std.io.read(f, 16);\n'
+            'std.bytes.to_string(b);\n'
+            'std.io.seek(f, 0, {"whence": 0});\n'
+            'let s: any = std.io.read_text(f, 16);\n'
+            's;\n'
+            'std.type.kind_of(std.io.eof(f));\n'
+            'std.type.kind_of(std.io.close(f))\n',
+            stdout_all=["= hello", "= hello", "= bool", "= bool"],
+        )
         check("append_text",
               f'std.fs.write_text("{quoted}", "hello");\n'
               f'std.fs.append_text("{quoted}", " world");\n'
@@ -343,6 +356,27 @@ def run_cases():
             f'std.io.close(check)\n',
             stdout_all=["= 12", "= true", "= true", "= true", "= true"],
         )
+        copy_src = os.path.join(tmp, "copy-direction.txt")
+        quoted_copy_src = copy_src.replace("\\", "\\\\")
+        copy_dst = os.path.join(tmp, "copy-direction-dst.txt")
+        quoted_copy_dst = copy_dst.replace("\\", "\\\\")
+        check(
+            "io copy direction",
+            f'import std;\n'
+            f'std.fs.write_text("{quoted_copy_src}", "copied bytes");\n'
+            f'let src = std.fs.open("{quoted_copy_src}", "r");\n'
+            f'let dst = std.fs.open("{quoted_copy_dst}", "w");\n'
+            'let n = std.io.copy(src, dst);\n'
+            'let r = std.result.capture(func() { return '
+            'std.io.copy(dst, src); });\n'
+            'std.io.println(str(n));\n'
+            'std.error.kind(std.result.error(r));\n'
+            'std.io.close(dst);\n'
+            'std.io.close(src);\n'
+            f'std.fs.read_text("{quoted_copy_dst}")\n',
+            stdout_all=["12", "= io.error", "= true", "= true",
+                        "= copied bytes"],
+        )
         check(
             "io buffered read",
             f'import std;\n'
@@ -586,6 +620,14 @@ def run_cases():
             '{"recursive": true, "missing_ok": true})));\n',
             stdout_all=["which=true,null", "glob=true,true,true",
                         "mkdtemp=dir,true", "mkdtemp_removed=true"],
+        )
+        check(
+            "std.fs which and glob no-match exact results",
+            "import std;\n"
+            'str(std.fs.which("definitely-not-a-real-tool-xyz") == null)\n'
+            f'str(std.fs.glob("{quoted_fs_root}/search/no-match-*", '
+            '{}) == [])\n',
+            stdout_all=["= true", "= true"],
         )
         tasks_root = os.path.join(tmp, "fs-tasks")
         quoted_tasks_root = tasks_root.replace("\\", "\\\\").replace('"', '\\"')

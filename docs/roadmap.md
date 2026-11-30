@@ -985,13 +985,11 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
 - `std.net` 句柄类型与 API 命名的破坏性重构已实施，方案与迁移表见
   [`network-api-refactor.md`](network-api-refactor.md) 和
   [`migration.md`](migration.md)。
-- `std` 文件操作 API 的系统性归一化：是否执行见
-  [`file-api-refactor.md`](file-api-refactor.md)；当前仅保存方案，不排期。
+- `std` 文件操作 API 的系统性归一化：已按
+  [`file-api-refactor.md`](file-api-refactor.md) 的七个提交执行完成，方案与旧名迁移表见该文档。
   本次重构完成后，按该文档“本次重构完成后的后续计划”依次推进文件型配置字段归一化、
   标准流异步能力补齐、控制台辅助 API 归属、`std.kv` 协议补齐、文件监听 API 和
   `std.config` 独立库；其中 `std.config` 依赖文件监听能力。
-
-### 4.2 已决定
 
 - `SKEIN_JIT` 运行时默认开启（JIT 构建）；`SKEIN_JIT=0` 保留 kill switch。
 - pair/tuple 字面量要求 `(a, b)`，可用于 let/const、函数参数和 match；

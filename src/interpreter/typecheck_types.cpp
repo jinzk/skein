@@ -104,6 +104,8 @@ const TypeNode *value_static_type(const struct value_t *value) {
                 return type_builtin(TYPE_THREAD_POOL);
             if (name && std::strcmp(name, "thread_future") == 0)
                 return type_builtin(TYPE_THREAD_FUTURE);
+            if (name && std::strcmp(name, "file") == 0)
+                return type_builtin(TYPE_FILE);
             if (userdata->meta && userdata->meta->stream)
                 return type_builtin(TYPE_STREAM);
             return type_builtin(TYPE_USERDATA);
@@ -245,7 +247,7 @@ bool needs_static_check(const TypeNode *type) {
         type->kind == TYPE_THREAD_MESSAGE ||
         type->kind == TYPE_THREAD_ENDPOINT || type->kind == TYPE_THREAD_POOL ||
         type->kind == TYPE_THREAD_FUTURE || type->kind == TYPE_ENDPOINT ||
-        type->kind == TYPE_JOB)
+        type->kind == TYPE_JOB || type->kind == TYPE_FILE)
         return true;
     if (type->kind == TYPE_NAMED) {
         if (!type->args.empty())
@@ -728,6 +730,7 @@ KeyContract key_contract_inner(const TypeNode *type,
         case TYPE_THREAD_FUTURE:
         case TYPE_ENDPOINT:
         case TYPE_JOB:
+        case TYPE_FILE:
         case TYPE_VOID:
         case TYPE_INVALID:
             return KeyContract::No;
@@ -1052,12 +1055,16 @@ MatchResult match_type(const TypeNode *actual, const TypeNode *expected) {
         return MatchResult::Ok;
     if (expected->kind == TYPE_STREAM && actual->kind == TYPE_TCP_SOCKET)
         return MatchResult::Ok;
+    if (expected->kind == TYPE_STREAM && actual->kind == TYPE_FILE)
+        return MatchResult::Ok;
     if (expected->kind == TYPE_ENDPOINT &&
         actual->kind == TYPE_THREAD_ENDPOINT)
         return MatchResult::Ok;
     if (expected->kind == TYPE_JOB &&
         (actual->kind == TYPE_THREAD_FUTURE ||
          actual->kind == TYPE_WORKER_JOB))
+        return MatchResult::Ok;
+    if (expected->kind == TYPE_SOCKET && actual->kind == TYPE_LISTENER)
         return MatchResult::Ok;
     if ((expected->kind == TYPE_PAIR &&
          actual->kind == TYPE_TUPLE) ||

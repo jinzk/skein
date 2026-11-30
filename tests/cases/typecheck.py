@@ -1772,6 +1772,23 @@ def run_cases():
           "}\n",
           not_stderr="type warning")
 
+    check("file is a concrete stream handle",
+          "import std;\n"
+          "func check() {\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", \"w\");\n"
+          "  let s: stream = f;\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("stream is not a file handle",
+          "import std;\n"
+          "func check() {\n"
+          "  let s: stream =\n"
+          "    std.io.buffered(std.fs.open(\"/tmp/x\", \"w\"), 4);\n"
+          "  let f: file = s;\n"
+          "}\n",
+          stderr="type error: expected file, got stream")
+
     check("opaque userdata mismatch",
           "import std;\n"
           "func check() {\n"

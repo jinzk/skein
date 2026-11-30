@@ -95,12 +95,12 @@ def run_cases():
         check(
             "std.fs read_text type",
             'import std;\nstd.fs.read_text(1, "gbk")\n',
-            stderr="expects a string path and encoding",
+            stderr="type error: expected string, got int",
         )
         check(
             "std.fs write_text type",
             'import std;\nstd.fs.write_text("x", 1, "gbk")\n',
-            stderr="expects a string path, text and encoding",
+            stderr="type error: expected string, got int",
         )
         check(
             "std.fs read_text arity",
@@ -164,9 +164,11 @@ def run_cases():
             f'std.io.write_all(f, "hello\\nworld\\n")\n'
             f'std.io.flush(f)\n'
             f'std.fs.seek(f, 0, 0)\n'
-            f'std.bytes.to_string(std.io.read(f, 5))\n'
+            f'let first: any = std.io.read(f, 5);\n'
+            f'std.bytes.to_string(first)\n'
             f'std.fs.seek(f, 6, 0)\n'
-            f'std.bytes.to_string(std.io.read_line(f))\n'
+            f'let line: any = std.io.read_line(f);\n'
+            f'std.bytes.to_string(line)\n'
             f'std.fs.seek(f, 0, 0)\n'
             f'(std.io.read_all(f, 100)).length()\n'
             f'std.io.eof(f)\n'
@@ -208,12 +210,18 @@ def run_cases():
             f'import std;\n'
             f'let f = std.fs.open("{quoted_stream}", "rb");\n'
             f'let r = std.io.buffered(f, 4);\n'
-            f'std.bytes.hex(std.io.read(r, 2))\n'
-            f'std.bytes.hex(std.io.read(r, 2))\n'
-            f'std.bytes.hex(std.io.read(r, 2))\n'
-            f'std.bytes.hex(std.io.read(r, 2))\n'
-            f'std.bytes.hex(std.io.read(r, 2))\n'
-            f'std.bytes.hex(std.io.read(r, 2))\n'
+            f'let c0: any = std.io.read(r, 2);\n'
+            f'let c1: any = std.io.read(r, 2);\n'
+            f'let c2: any = std.io.read(r, 2);\n'
+            f'let c3: any = std.io.read(r, 2);\n'
+            f'let c4: any = std.io.read(r, 2);\n'
+            f'let c5: any = std.io.read(r, 2);\n'
+            f'std.bytes.hex(c0)\n'
+            f'std.bytes.hex(c1)\n'
+            f'std.bytes.hex(c2)\n'
+            f'std.bytes.hex(c3)\n'
+            f'std.bytes.hex(c4)\n'
+            f'std.bytes.hex(c5)\n'
             f'std.io.read(r, 2) == null\n'
             f'std.io.eof(r)\n'
             f'std.io.close(r)\n',
@@ -253,7 +261,8 @@ def run_cases():
             f'let f = std.fs.open("{quoted_stream}", "rb");\n'
             f'let b = std.io.buffered(f, 4);\n'
             f'std.io.tell(b)\n'
-            f'std.bytes.to_string(std.io.read(b, 2))\n'
+            f'let head: any = std.io.read(b, 2);\n'
+            f'std.bytes.to_string(head)\n'
             f'std.io.tell(b)\n'
             f'std.io.seek(b, 6, 0)\n'
             f'std.io.tell(b)\n'
@@ -289,16 +298,16 @@ def run_cases():
         check(
             "io stream type",
             "import std;\nstd.io.read(42, 10)\n",
-            stderr="std.io.read expects a stream",
+            stderr="type error: expected stream, got int",
         )
         check("file_read_bytes arity", "std.fs.file_read_bytes()\n",
               stderr="file_read_bytes expects 1 or 2 arguments")
         check("file_read_bytes type", "std.fs.file_read_bytes(1)\n",
-              stderr="file_read_bytes expects a file")
+              stderr="type error: expected file, got int")
         check("file_write_bytes type",
               f'let h = std.fs.open("{quoted_binary}", "wb");\n'
               f'std.fs.file_write_bytes(h, "x")\n',
-              stderr="file_write_bytes expects bytes data")
+              stderr="type error: expected bytes, got string")
 
         handle_path = os.path.join(tmp, "handle.txt")
         quoted_handle = handle_path.replace("\\", "\\\\")
@@ -366,19 +375,19 @@ def run_cases():
         check("file_read arity", "std.fs.read()\n",
               stderr="file_read expects 1 or 2 arguments")
         check("file_write arity", 'std.fs.write("x")\n',
-              stderr="file_write expects 2 arguments")
+              stderr="type error: expected file, got string")
         check("file_seek arity", "std.fs.seek(1)\n",
-              stderr="file_seek expects 2 or 3 arguments")
+              stderr="type error: expected file, got int")
         check("file_read type", "std.fs.read(1)\n",
-              stderr="file_read expects a file")
+              stderr="type error: expected file, got int")
         check("file_read size type",
               f'let h = std.fs.open("{quoted_handle}", "r");\n'
               f'std.fs.read(h, "x")\n',
-              stderr="file_read size must be a non-negative integer")
+              stderr="type error: expected int, got string")
         check("file_seek whence type",
               f'let h = std.fs.open("{quoted_handle}", "r");\n'
               f'std.fs.seek(h, 0, "x")\n',
-              stderr="file_seek whence must be an integer")
+              stderr="type error: expected int, got string")
 
     proc = run("func bad() { 1/0; }\nbad() + 1\n")
     assert "division by zero" in proc.stderr

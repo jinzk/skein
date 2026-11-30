@@ -178,6 +178,7 @@ const builtin_type_name kBuiltinTypeNames[] = {
     {"thread_future", "thread_future", TYPE_THREAD_FUTURE},
     {"endpoint", "endpoint", TYPE_ENDPOINT},
     {"job", "job", TYPE_JOB},
+    {"file", "file", TYPE_FILE},
     {"pair", "pair", TYPE_PAIR},
     {"union", "union", TYPE_UNION},
     {"tuple", "tuple", TYPE_TUPLE},
@@ -365,6 +366,9 @@ bool type_constraint_matches(const struct type_constraint *type,
             return value->type == T_userdata &&
                    ((const struct userdata_value_t *)value)->meta &&
                    ((const struct userdata_value_t *)value)->meta->stream;
+        case TYPE_FILE:
+            return value->type == T_userdata && userdata_name &&
+                   std::strcmp(userdata_name, "file") == 0;
         case TYPE_PAIR:
         case TYPE_TUPLE: {
             if (value->type != T_list)
@@ -461,6 +465,7 @@ const char *type_constraint_name(const struct type_constraint *type) {
         case TYPE_SOCKET: base = "socket"; break;
         case TYPE_LISTENER: base = "listener"; break;
         case TYPE_STREAM: base = "stream"; break;
+        case TYPE_FILE: base = "file"; break;
         case TYPE_PAIR: base = "pair"; break;
         case TYPE_UNION: base = "union"; break;
         case TYPE_TUPLE: base = "tuple"; break;

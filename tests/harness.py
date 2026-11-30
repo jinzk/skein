@@ -602,8 +602,10 @@ def check_extended_stdlib():
             f'let p = std.process.spawn_command('
             f"{skein_string(os.path.abspath(BIN))}, "
             f'{{"args": [{skein_string(spawn_child)}]}});\n'
-            'std.io.print(std.bytes.to_string(std.io.read_line(p["stdout"])));\n'
-            'std.io.print(std.bytes.to_string(std.io.read_line(p["stdout"])));\n'
+            f'let line0: any = std.io.read_line(p["stdout"]);\n'
+            f'let line1: any = std.io.read_line(p["stdout"]);\n'
+            "std.io.print(std.bytes.to_string(line0));\n"
+            "std.io.print(std.bytes.to_string(line1));\n"
             "std.process.wait(p);\n",
             stdout_all=["env=from-thread", "cwd_ok=true"],
         )
@@ -674,7 +676,8 @@ def check_extended_stdlib():
             "import std;\n"
             'let p = std.process.spawn_command("/bin/echo", {"args": ["spawn"]});\n'
             'std.io.print(std.process.pid(p) > 0);\n'
-            'std.io.print(std.bytes.to_string(std.io.read(p["stdout"], 4096)));\n'
+            'let out: any = std.io.read(p["stdout"], 4096);\n'
+            'std.io.print(std.bytes.to_string(out));\n'
             'std.io.print(std.process.wait(p));\n',
             stdout_all=["true", "spawn", "0"],
         )
@@ -684,7 +687,8 @@ def check_extended_stdlib():
             'let p = std.process.spawn_command("/bin/cat");\n'
             'std.io.write_all(p["stdin"], "abc");\n'
             'std.io.close(p["stdin"]);\n'
-            'std.io.print(std.bytes.to_string(std.io.read(p["stdout"], 4096)));\n'
+            'let out: any = std.io.read(p["stdout"], 4096);\n'
+            'std.io.print(std.bytes.to_string(out));\n'
             'std.io.print(std.process.wait(p));\n',
             stdout_all=["abc", "0"],
         )
@@ -693,8 +697,10 @@ def check_extended_stdlib():
             "import std;\n"
             'let p = std.process.spawn_command("/bin/sh", '
             '{"args": ["-c", "echo out; echo err >&2; exit 3"]});\n'
-            'std.io.print(std.bytes.to_string(std.io.read(p["stdout"], 4096)));\n'
-            'std.io.print(std.bytes.to_string(std.io.read(p["stderr"], 4096)));\n'
+            'let out: any = std.io.read(p["stdout"], 4096);\n'
+            'let err: any = std.io.read(p["stderr"], 4096);\n'
+            'std.io.print(std.bytes.to_string(out));\n'
+            'std.io.print(std.bytes.to_string(err));\n'
             'std.io.print(std.process.wait(p));\n',
             stdout_all=["out", "err", "3"],
         )
@@ -727,7 +733,8 @@ def check_extended_stdlib():
             'let p = std.process.spawn_command("/bin/echo", '
             '{"args": ["cmd"]});\n'
             'std.io.print(std.process.pid(p) > 0); std.io.print("|");\n'
-            'std.io.print(std.bytes.to_string(std.io.read(p["stdout"], 4096)));\n'
+            'let out: any = std.io.read(p["stdout"], 4096);\n'
+            'std.io.print(std.bytes.to_string(out));\n'
             'std.io.print(std.process.wait(p));\n',
             stdout="0:hi\ntrue|cmd\n0",
         )
@@ -831,7 +838,7 @@ def check_extended_stdlib():
                 "\"{\\\"ready\\\":true,\\\"version\\\":1}\\n\"));\n"
                 "std.io.flush(std.io.stdout);\n"
                 "while (true) {\n"
-                "  let line = std.io.read_line(std.io.stdin);\n"
+                "  let line: any = std.io.read_line(std.io.stdin);\n"
                 "  if (line == null) { break; }\n"
                 "  let request = std.json.parse(std.bytes.to_string(line));\n"
                 "  let result = request[\"params\"][0] + "
@@ -850,11 +857,12 @@ def check_extended_stdlib():
             "import std;\n"
             f'let p = std.process.spawn_command("{binary_path}", '
             f'{{"args": ["{worker_path}"]}});\n'
-            'std.io.print(std.bytes.to_string(std.io.read_line(p["stdout"])));\n'
+            'let ready: any = std.io.read_line(p["stdout"]);\n'
+            'std.io.print(std.bytes.to_string(ready));\n'
             'std.io.write_all(p["stdin"], std.bytes.from_string('
             '"{\\"id\\":1,\\"params\\":[2,3]}\\n"));\n'
             'std.io.flush(p["stdin"]);\n'
-            'let line = std.io.read_line(p["stdout"]);\n'
+            'let line: any = std.io.read_line(p["stdout"]);\n'
             'std.io.print(std.bytes.to_string(line));\n'
             'std.io.close(p["stdin"]);\n'
             'std.io.print(std.process.wait(p));\n',
@@ -1250,7 +1258,7 @@ def check_extended_stdlib():
                 "\"{\\\"ready\\\":true,\\\"version\\\":1}\\n\"));\n"
                 "std.io.flush(std.io.stdout);\n"
                 "while (true) {\n"
-                "  let line = std.io.read_line(std.io.stdin);\n"
+                "  let line: any = std.io.read_line(std.io.stdin);\n"
                 "  if (line == null) { break; }\n"
                 "  let request = std.json.parse(std.bytes.to_string(line));\n"
                 "  let method = request[\"method\"];\n"
@@ -1346,7 +1354,7 @@ def check_extended_stdlib():
                 "\\\"protocol\\\":\\\"hybrid\\\"}\\n\"));\n"
                 "std.io.flush(std.io.stdout);\n"
                 "while (true) {\n"
-                "  let line = std.io.read_line(std.io.stdin);\n"
+                "  let line: any = std.io.read_line(std.io.stdin);\n"
                 "  if (line == null) { break; }\n"
                 "  let request = std.json.parse(std.bytes.to_string(line));\n"
                 "  let body = std.bytes.from_string(\"\");\n"

@@ -9,7 +9,7 @@ package cache {
   // every helper.  Buffer writes replace the whole field: nested writes
   // through a ref field would not persist.
   struct _State {
-    stream: any;
+    stream: stream;
     buffer: bytes;
     read_timeout_ms: int;
     write_timeout_ms: int;
@@ -184,12 +184,12 @@ package cache {
 
   func _ensure(state, count) {
     while ((state.buffer).length() < count) {
-      let chunk = std.io.read(state.stream, 4096, state.read_timeout_ms);
+      let chunk = std.io.read(state.stream as stream, 4096, state.read_timeout_ms);
       if (chunk == null || (chunk).length() == 0) {
         state.closed = true;
         std.error.fail!("std.cache: connection closed");
       }
-      state.buffer = std.bytes.concat(state.buffer, chunk);
+      state.buffer = std.bytes.concat(state.buffer, chunk as bytes);
     }
   }
 
@@ -220,12 +220,12 @@ package cache {
     _ensure(state, 2);
     let end = _line_end(state.buffer);
     while (end < 0) {
-      let chunk = std.io.read(state.stream, 4096, state.read_timeout_ms);
+      let chunk = std.io.read(state.stream as stream, 4096, state.read_timeout_ms);
       if (chunk == null || (chunk).length() == 0) {
         state.closed = true;
         std.error.fail!("std.cache: connection closed");
       }
-      state.buffer = std.bytes.concat(state.buffer, chunk);
+      state.buffer = std.bytes.concat(state.buffer, chunk as bytes);
       end = _line_end(state.buffer);
     }
     let line = std.bytes.slice(state.buffer, 0, end);
@@ -307,7 +307,7 @@ package cache {
       payload = std.bytes.concat(payload, data);
       payload = std.bytes.concat(payload, _CRLF);
     }
-    let written = std.io.write_all(state.stream, payload,
+    let written = std.io.write_all(state.stream as stream, payload as bytes,
                                    state.write_timeout_ms);
     if (written == null || written != (payload).length()) {
       state.closed = true;
@@ -391,7 +391,7 @@ package cache {
     let close = func() {
       if (!state.closed) {
         state.closed = true;
-        std.io.close(state.stream);
+        std.io.close(state.stream as stream);
       }
       return true;
     };
@@ -496,7 +496,7 @@ package cache {
       stream = std.tls.client(stream, config["server_name"], tls_options);
     }
     let state = ref _State {
-      stream: stream,
+      stream: stream as stream,
       buffer: std.bytes.from_string(""),
       read_timeout_ms: config["read_timeout_ms"],
       write_timeout_ms: config["write_timeout_ms"],

@@ -60,6 +60,7 @@ const char *builtin_kind_name(enum type_constraint_kind kind) {
         case TYPE_THREAD_FUTURE: return "thread_future";
         case TYPE_ENDPOINT: return "endpoint";
         case TYPE_JOB: return "job";
+        case TYPE_FILE: return "file";
         case TYPE_PAIR: return "pair";
         case TYPE_UNION: return "union";
         case TYPE_TUPLE: return "tuple";

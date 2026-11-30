@@ -46,6 +46,7 @@ enum type_constraint_kind {
     TYPE_UDP_SOCKET,
     TYPE_WEBSOCKET,
     TYPE_STREAM,
+    TYPE_FILE,
     /* Static-only pair and union types. */
     TYPE_PAIR,
     TYPE_UNION,

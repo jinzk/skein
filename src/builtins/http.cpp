@@ -4154,7 +4154,7 @@ std.io.write_all(std.io.stdout, std.bytes.from_string(
 std.io.flush(std.io.stdout);
 
 while (true) {
-    let line = std.io.read_line(std.io.stdin);
+    let line: any = std.io.read_line(std.io.stdin);
     if (line == null) { break; }
     let request = std.json.parse(std.bytes.to_string(line));
     let body = std.bytes.from_string("");

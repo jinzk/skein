@@ -3476,9 +3476,9 @@ def run_cases():
     check("input EOF is null", "std.io.input() == null\n", stdout="= true")
     check("input EOF print", "std.io.print(std.io.input())\n", stdout="null")
     check("input prompt type", "std.io.input(1)\n",
-          stderr="input prompt must be a string")
+          stderr="type error: expected string, got int")
     check("input arity", 'std.io.input("a", "b")\n',
-          stderr="input expects 0 or 1 arguments")
+          stderr="function expects at most 1 argument(s), got 2")
     check("input as value", 'let f = std.io.input;\nf("> ")\nvalue\n',
           stdout_all=["> ", "= value"])
     check("read_file type error", "std.fs.read_file(1)\n",

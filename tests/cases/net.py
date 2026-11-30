@@ -103,7 +103,8 @@ def run_cases():
             f'let s = std.net.tcp_connect("127.0.0.1", {stream_port}, '
             '1000, "ipv4");\n'
             'std.io.write_all(s, "hello", 1000);\n'
-            "std.io.println(std.bytes.to_string(std.io.read(s, 100, 1000)));\n"
+            "let data: any = std.io.read(s, 100, 1000);\n"
+            "std.io.println(std.bytes.to_string(data));\n"
             "std.io.close(s);\n"
         )
         stream_thread.join(timeout=5)
@@ -2578,7 +2579,8 @@ def run_cases():
                     '"alpn": ["h2", "http/1.1"]});\n'
                     "std.io.println(std.tls.alpn(t));\n"
                     'std.io.write_all(t, "hello");\n'
-                    "std.io.println(std.bytes.to_string(std.io.read(t, 100)));\n"
+                    "let data: any = std.io.read(t, 100);\n"
+                    "std.io.println(std.bytes.to_string(data));\n"
                     "std.io.close(t);\n"
                 )
                 tls_thread.join(timeout=5)
@@ -4262,7 +4264,7 @@ def run_cases():
                 "let stream = std.http.upgrade(req);\n"
                 "let data = std.io.read(stream, 100);\n"
                 'std.io.write_all(stream, "echo:" + '
-                "std.bytes.to_string(data));\n"
+                "std.bytes.to_string(data as bytes));\n"
                 "std.io.close(stream);\n"
                 "std.http.close(s);\n"
             )
@@ -4336,14 +4338,16 @@ def run_cases():
             '{"upgrade": true, "headers": {"Upgrade": "test"}});\n'
             'std.io.println(str(a["status"]) + " " + str(a["upgraded"]));\n'
             'std.io.write_all(a["socket"], "one");\n'
-            'std.io.println(std.bytes.to_string(std.io.read(a["socket"], 100)));\n'
+            'let one: any = std.io.read(a["socket"], 100);\n'
+            'std.io.println(std.bytes.to_string(one));\n'
             'std.io.close(a["socket"]);\n'
             f'let b = std.http.get_task('
             f'"http://127.0.0.1:{upgrade_server_port}/", '
             '{"upgrade": true, "headers": {"Upgrade": "test"}}).wait();\n'
             'std.io.println(str(b["status"]) + " " + str(b["upgraded"]));\n'
             'std.io.write_all(b["socket"], "two");\n'
-            'std.io.println(std.bytes.to_string(std.io.read(b["socket"], 100)));\n'
+            'let two: any = std.io.read(b["socket"], 100);\n'
+            'std.io.println(std.bytes.to_string(two));\n'
             'std.io.close(b["socket"]);\n',
             timeout=15,
         )

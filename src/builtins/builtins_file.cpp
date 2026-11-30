@@ -93,21 +93,6 @@ static void merge_thread_env(
     }
 }
 
-bool get_file_resource(struct value_t *value,
-                              std::shared_ptr<file_resource> &file,
-                              const char *who) {
-    if (!is_file_value(value)) {
-        yyerror("%s expects a file, got %s", who, typename_of(value));
-        return false;
-    }
-    file = file_value(value);
-    if (!file) {
-        yyerror("%s expects a file", who);
-        return false;
-    }
-    return true;
-}
-
 static void erase_last_utf8_character(std::string &line) {
     if (line.empty())
         return;
@@ -289,7 +274,7 @@ struct value_t *call_file_builtin(
                                 errors, functype == B_fs_append_text);
             break;
         }
-        case B_file_exists: {
+        case B_fs_exists: {
             std::string path;
             if (!skein_fs::check_arg_count(args, 1, 1) ||
                 !skein_fs::require_string(args[0], "path", path))
@@ -297,7 +282,7 @@ struct value_t *call_file_builtin(
             ret = newboolval(platform_file_exists(thread_resolve_path(path)));
             break;
         }
-        case B_file_open: {
+        case B_fs_open: {
             std::string path;
             std::string mode;
             struct value_t *options = NULL;

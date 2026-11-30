@@ -60,8 +60,4 @@ struct value_t *call_text_builtin(
 struct value_t *call_bytes_builtin(
     int functype, const std::vector<struct value_t *> &args);
 
-bool get_file_resource(struct value_t *value,
-                       std::shared_ptr<struct file_resource> &out,
-                       const char *name);
-
 #endif

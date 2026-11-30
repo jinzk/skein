@@ -927,18 +927,6 @@ static const char *builtin_field_name(int functype) {
         case B_format: return "format";
         case B_command: return "command";
         case B_command_status: return "command_status";
-        case B_read_file: return "read_file";
-        case B_write_file: return "write_file";
-        case B_append_file: return "append_file";
-        case B_file_exists: return "file_exists";
-        case B_file_open: return "file_open";
-        case B_file_read: return "file_read";
-        case B_file_write: return "file_write";
-        case B_file_seek: return "file_seek";
-        case B_file_tell: return "file_tell";
-        case B_file_eof: return "file_eof";
-        case B_file_close: return "file_close";
-        case B_file_flush: return "file_flush";
         case B_input: return "input";
         case B_split: return "split";
         case B_trim: return "trim";
@@ -957,8 +945,6 @@ static const char *builtin_field_name(int functype) {
         case B_read_bytes: return "read_bytes";
         case B_write_bytes: return "write_bytes";
         case B_append_bytes: return "append_bytes";
-        case B_file_read_bytes: return "file_read_bytes";
-        case B_file_write_bytes: return "file_write_bytes";
         default: return NULL;
     }
 }

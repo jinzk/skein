@@ -5848,6 +5848,11 @@ config.env(prefix = "", options = {})         -> dict
 config.layers(values[, options])              -> dict
 config.merge(base, override[, options])       -> dict
 config.create(defaults = {}, options = {})    -> dict
+config.watch(path[, options])                 -> config_watcher
+config_watcher.config()                       -> dict
+config_watcher.events([timeout_ms])           -> list[dict]
+config_watcher.events_task([timeout_ms])      -> task[list[dict]]
+config_watcher.close()                        -> bool
 config.get(config, key_path[, fallback])      -> value / fallback
 config.has(config, key_path)                  -> bool
 config.set(config, key_path, value)           -> dict
@@ -5871,13 +5876,17 @@ prefix          env 读取的环境变量前缀
 separator       env 嵌套分隔符，默认 "__"；APP_DB__PORT -> db.port
 parse           env 值是否尝试 std.json 标量解析，默认 true
 lower           env key 是否转小写，默认 true
-env_prefix      create 的环境变量层前缀，null 表示禁用
-overrides       create 的最高优先级 dict
+env_prefix      create / watch 的环境变量层前缀，null 表示禁用
+overrides       create / watch 的最高优先级 dict
+defaults        watch 的文件层默认 dict
+timeout_ms      watch 的默认事件等待毫秒数，默认 5000
 deep            是否递归合并 dict，默认 true；list 整体替换
 conflict        "overwrite" 或 "error"，后者对冲突叶子值报错
 ```
 
-错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`。当前只支持 JSON，TOML、YAML 尚未提供；配置文件变化可通过 `std.fs.watch` 监听后自行重新加载。
+`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；文件不存在且 `missing_ok` 为 `true` 时监听父目录。`config()` 返回当前配置，`events()` / `events_task()` 返回包含 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error` 的事件；重载失败时保留上一次成功的 `config`。`close()` 幂等。
+
+错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`；文件层错误沿用 `fs.*`。当前只支持 JSON，TOML、YAML 尚未提供。
 
 ### 6.6 查找路径
 

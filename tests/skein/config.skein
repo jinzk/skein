@@ -143,4 +143,86 @@ ts_test("config save and task variants", func() {
   ts_true(std.task.wait(saved_task) > 0);
 });
 
+ts_test("config watch reload and close", func() {
+  let path = config_temp + "/watch.json";
+  std.fs.write_text(path, "{\"x\":1,\"nested\":{\"y\":1}}");
+  let w = config.watch(path, {
+    "defaults": {"x": 0, "fallback": true},
+    "overrides": {"tag": "watch"},
+    "timeout_ms": 2000
+  });
+  ts_same(config.get_int(w.config(), "x"), 1);
+  ts_eq(config.get_string(w.config(), "tag"), "watch");
+  ts_true(config.get_bool(w.config(), "fallback"));
+
+  std.fs.write_text(path, "{\"x\":2,\"nested\":{\"y\":1}}");
+  let events = w.events(2000);
+  ts_true((events).length() > 0);
+  ts_true(events[0]["ok"]);
+  ts_same(config.get_int(events[0]["config"], "x"), 2);
+  ts_same(config.get_int(w.config(), "x"), 2);
+  ts_true(w.close());
+  ts_true(w.close());
+});
+
+ts_test("config watch events_task", func() {
+  let path = config_temp + "/watch_task.json";
+  std.fs.write_text(path, "{\"x\":3}");
+  let w = config.watch(path, {"timeout_ms": 2000});
+  let task = w.events_task(2000);
+  std.fs.write_text(path, "{\"x\":4}");
+  let events = task.wait();
+  ts_true((events).length() > 0);
+  ts_same(config.get_int(w.config(), "x"), 4);
+  ts_true(w.close());
+});
+
+ts_test("config watch reload errors keep last config", func() {
+  let path = config_temp + "/watch_bad.json";
+  std.fs.write_text(path, "{\"x\":5}");
+  let w = config.watch(path, {"timeout_ms": 2000});
+  std.fs.write_text(path, "{bad}");
+  let events = w.events(2000);
+  ts_true((events).length() > 0);
+  ts_false(events[0]["ok"]);
+  ts_eq(std.error.kind(events[0]["error"]), "config.parse_error");
+  ts_same(config.get_int(w.config(), "x"), 5);
+
+  std.fs.write_text(path, "{\"x\":6}");
+  let recovered = w.events(2000);
+  ts_true(recovered[(recovered).length() - 1]["ok"]);
+  ts_same(config.get_int(w.config(), "x"), 6);
+  ts_true(w.close());
+});
+
+ts_test("config watch missing file creates", func() {
+  let path = config_temp + "/watch_missing.json";
+  if (std.fs.exists(path)) {
+    std.fs.remove(path, {});
+  }
+  let w = config.watch(path, {
+    "missing_ok": true,
+    "default": {"x": 0},
+    "defaults": {"fallback": true},
+    "timeout_ms": 2000
+  });
+  ts_same(config.get_int(w.config(), "x"), 0);
+  ts_true(config.get_bool(w.config(), "fallback"));
+  std.fs.write_text(path, "{\"x\":9}");
+  let events = w.events(2000);
+  ts_true((events).length() > 0);
+  ts_eq(events[0]["type"], "create");
+  ts_same(config.get_int(w.config(), "x"), 9);
+  ts_true(w.close());
+});
+
+ts_test("config watch options validation", func() {
+  ts_error(func() { return config.watch(config_file, {"bad": 1}); },
+           "unknown option");
+  ts_error(func() { return config.watch(config_file, {"timeout_ms": -1}); },
+           "non-negative");
+  ts_error(func() { return config.watch(""); }, "path");
+  ts_error(func() { return config.watch(config_temp + "/noext"); }, "format");
+});
+
 ts_finish();

@@ -1,5 +1,6 @@
 package config {
   import std;
+  import {basename, dirname, POSIX, WINDOWS} from std.path;
 
   // Layered configuration helpers.  std.config only owns configuration
   // layers; JSON parsing stays in std.json and file I/O stays in std.fs.
@@ -41,6 +42,14 @@ package config {
     if (std.type.kind_of(value) != "bool") {
       _fail("config.invalid_option", who + " expects " + what + " bool, got " +
             std.type.kind_of(value));
+    }
+    return value;
+  }
+
+  func _require_nonneg_int(who, value, what) {
+    if (std.type.kind_of(value) != "int" || value < 0) {
+      _fail("config.invalid_option", who + " expects non-negative " + what +
+            " int, got " + std.type.kind_of(value));
     }
     return value;
   }
@@ -222,8 +231,8 @@ package config {
     };
   }
 
-  func _load_sync(path, options) {
-    let settings = _read_options("std.config.load", path, options);
+  func _load_sync(who, path, options) {
+    let settings = _read_options(who, path, options);
     let read = std.result.capture(func() {
       return std.fs.read_text(path, settings["fs_options"]);
     });
@@ -287,11 +296,11 @@ package config {
   }
 
   export func load(path, options = {}) {
-    return _load_sync(path, options);
+    return _load_sync("std.config.load", path, options);
   }
 
   export func load_task(path, options = {}) {
-    return launch _load_sync(path, options);
+    return launch _load_sync("std.config.load_task", path, options);
   }
 
   export func load_text(text, options = {}) {
@@ -410,22 +419,29 @@ package config {
     return _merge_dicts(base, override, settings["deep"], settings["conflict"]);
   }
 
-  export func create(defaults = {}, options = {}) {
-    let opts = _check_options("std.config.create", options, [
+  func _build_create(who, path_override, defaults, options, extra_allowed = []) {
+    let allowed = [
       "path", "format", "encoding", "missing_ok", "default", "env_prefix",
       "env_separator", "env_parse", "env_lower", "overrides", "deep", "conflict"
-    ]);
-    _require_dict("std.config.create", defaults, "defaults");
-    let settings = _merge_options("std.config.create", {
+    ];
+    for (let key in extra_allowed) {
+      allowed = std.list.append(allowed, key);
+    }
+    let opts = _check_options(who, options, allowed);
+    _require_dict(who, defaults, "defaults");
+    let settings = _merge_options(who, {
       "deep": std.dict.get(opts, "deep", true),
       "conflict": std.dict.get(opts, "conflict", "overwrite")
     });
 
-    let path = std.dict.get(opts, "path", null);
+    let path = path_override;
+    if (path == null) {
+      path = std.dict.get(opts, "path", null);
+    }
     let file_layer = {};
     if (path != null) {
-      _require_string("std.config.create", path, "path");
-      file_layer = _load_sync(path, {
+      _require_string(who, path, "path");
+      file_layer = _load_sync(who, path, {
         "format": std.dict.get(opts, "format", null),
         "encoding": std.dict.get(opts, "encoding", null),
         "missing_ok": std.dict.get(opts, "missing_ok", false),
@@ -443,11 +459,175 @@ package config {
     }
 
     let overrides = std.dict.get(opts, "overrides", {});
-    _require_dict("std.config.create", overrides, "overrides");
+    _require_dict(who, overrides, "overrides");
     return layers([_snapshot(defaults), file_layer, env_layer, overrides], {
       "deep": settings["deep"],
       "conflict": settings["conflict"]
     });
+  }
+
+  export func create(defaults = {}, options = {}) {
+    return _build_create("std.config.create", null, defaults, options);
+  }
+
+  struct _ConfigWatcherState {
+    path: string;
+    defaults: dict;
+    options: dict;
+    watcher: any;
+    config: dict;
+  }
+
+  func _watch_reload(state) {
+    let result = std.result.capture(func() {
+      return _build_create("std.config.watch", state.path, state.defaults,
+                           state.options);
+    });
+    if (std.result.is_ok(result)) {
+      state.config = std.result.value(result);
+    }
+    return result;
+  }
+
+  func _watch_event(state, event) {
+    let result = _watch_reload(state);
+    let out = {
+      "type": event["type"],
+      "path": event["path"],
+      "is_dir": event["is_dir"],
+      "ok": std.result.is_ok(result),
+      "config": _snapshot(state.config),
+      "error": null
+    };
+    if (std.dict.has(event, "old_path")) {
+      out["old_path"] = event["old_path"];
+    }
+    if (std.result.is_err(result)) {
+      out["error"] = std.result.error(result);
+    }
+    return out;
+  }
+
+  func _collect_events_task(state, timeout_ms) {
+    let raw_task = state.watcher.events_task(timeout_ms);
+    let raw = raw_task.wait();
+    let out = [];
+    for (let event in raw) {
+      out = std.list.append(out, _watch_event(state, event));
+    }
+    return out;
+  }
+
+  export struct Watcher {
+    _events: Callable;
+    _events_task: Callable;
+    _config: Callable;
+    _close: Callable;
+  }
+
+  proto WatcherApi {
+    func config(self);
+    func events(self, timeout_ms: any);
+    func events_task(self, timeout_ms: any);
+    func close(self);
+  }
+
+  impl Watcher {
+    func config(self) {
+      return self._config();
+    }
+    func events(self, timeout_ms: any = null) {
+      return self._events(timeout_ms);
+    }
+    func events_task(self, timeout_ms: any = null) {
+      return self._events_task(timeout_ms);
+    }
+    func close(self) {
+      return self._close();
+    }
+  }
+
+  export func watch(path, options = {}) {
+    let who = "std.config.watch";
+    _require_string(who, path, "path");
+    if (path == "") {
+      _fail("config.invalid_path", who + ": path cannot be empty");
+    }
+    let opts = _check_options(who, options, [
+      "format", "encoding", "missing_ok", "default", "env_prefix",
+      "env_separator", "env_parse", "env_lower", "overrides", "deep",
+      "conflict", "defaults", "timeout_ms"
+    ]);
+    let default_timeout_ms = _require_nonneg_int(
+      who, std.dict.get(opts, "timeout_ms", 5000), "timeout_ms");
+    let defaults = _snapshot(std.dict.get(opts, "defaults", {}));
+    _require_dict(who, defaults, "defaults");
+    let create_opts = std.dict.delete(opts, "timeout_ms");
+    create_opts = std.dict.delete(create_opts, "defaults");
+
+    let initial = _build_create(who, path, defaults, create_opts);
+    let watch_path = path;
+    let fs_options = {"timeout_ms": default_timeout_ms};
+    if (!std.fs.exists(path)) {
+      let style = POSIX;
+      if (std.string.contains(path, "\\") ||
+          ((path).length() >= 2 && std.string.substr(path, 1, 1) == ":")) {
+        style = WINDOWS;
+      }
+      watch_path = dirname(path, {"style": style});
+      fs_options["filter"] = basename(path, {"style": style});
+    }
+    let started = std.result.capture(func() {
+      return std.fs.watch(watch_path, fs_options);
+    });
+    if (std.result.is_err(started)) {
+      std.error.fail!(std.result.error(started));
+    }
+    let native = std.result.value(started);
+    let state = ref _ConfigWatcherState {
+      path: path,
+      defaults: defaults,
+      options: create_opts,
+      watcher: native,
+      config: initial
+    };
+
+    let config = func() {
+      return _snapshot(state.config);
+    };
+    let events = func(timeout_ms = null) {
+      let wait = timeout_ms;
+      if (wait == null) {
+        wait = default_timeout_ms;
+      }
+      let raw = std.result.capture(func() {
+        return state.watcher.events(wait);
+      });
+      if (std.result.is_err(raw)) {
+        std.error.fail!(std.result.error(raw));
+      }
+      let out = [];
+      for (let event in std.result.value(raw)) {
+        out = std.list.append(out, _watch_event(state, event));
+      }
+      return out;
+    };
+    let events_task = func(timeout_ms = null) {
+      let wait = timeout_ms;
+      if (wait == null) {
+        wait = default_timeout_ms;
+      }
+      return launch _collect_events_task(state, wait);
+    };
+    let close = func() {
+      return state.watcher.close();
+    };
+    return Watcher {
+      _events: events,
+      _events_task: events_task,
+      _config: config,
+      _close: close
+    };
   }
 
   export func get(config, key_path, fallback = null) {

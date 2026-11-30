@@ -3224,6 +3224,11 @@ config.env(prefix = "", options = {})         -> dict
 config.layers(values[, options])              -> dict
 config.merge(base, override[, options])       -> dict
 config.create(defaults = {}, options = {})    -> dict
+config.watch(path[, options])                 -> config_watcher
+config_watcher.config()                       -> dict
+config_watcher.events([timeout_ms])           -> list[dict]
+config_watcher.events_task([timeout_ms])      -> task[list[dict]]
+config_watcher.close()                        -> bool
 config.get(config, key_path[, fallback])      -> value / fallback
 config.has(config, key_path)                  -> bool
 config.set(config, key_path, value)           -> dict
@@ -3249,23 +3254,26 @@ defaults -> JSON 文件 -> 环境变量 -> overrides
 
 | key | 适用 API | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `format` | `load` / `save` / `create` | 从 `.json` 后缀推断 | 目前只支持 `"json"`，不做内容嗅探 |
-| `encoding` | `load` / `save` / `create` | `null` | 传给 `std.fs` 的文本编码 |
-| `missing_ok` | `load` / `create` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
-| `default` | `load` / `create` | `null` | `missing_ok` 时的文件层回退 dict |
+| `format` | `load` / `save` / `create` / `watch` | 从 `.json` 后缀推断 | 目前只支持 `"json"`，不做内容嗅探 |
+| `encoding` | `load` / `save` / `create` / `watch` | `null` | 传给 `std.fs` 的文本编码 |
+| `missing_ok` | `load` / `create` / `watch` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
+| `default` | `load` / `create` / `watch` | `null` | `missing_ok` 时的文件层回退 dict |
 | `overwrite` | `save` | `true` | 为 `false` 且目标存在时报错 |
-| `timeout_ms` | `save_task` | `0` | 异步写超时 |
+| `timeout_ms` | `save_task` / `watch` | `0` / `5000` | `save_task` 的异步写超时；`watch` 的默认事件等待毫秒数 |
+| `defaults` | `watch` | `{}` | 文件层之下的默认配置 dict |
 | `prefix` | `env` | `""` | 只读取该前缀开头的环境变量 |
 | `separator` | `env` | `"__"` | 嵌套 key 分隔符；`APP_DB__PORT` 映射为 `db.port` |
 | `parse` | `env` | `true` | 对环境变量值尝试 `std.json` 标量解析，失败时保留原字符串 |
 | `lower` | `env` | `true` | 是否把环境变量 key 转成小写 |
-| `env_prefix` | `create` | `null` | 非空时启用环境变量层 |
-| `env_separator` / `env_parse` / `env_lower` | `create` | 同 `env` | 配置环境变量层 |
-| `overrides` | `create` | `{}` | 最高优先级层的 dict |
-| `deep` | `layers` / `merge` / `create` | `true` | 是否递归合并 dict；list 始终整体替换 |
-| `conflict` | `layers` / `merge` / `create` | `"overwrite"` | `"error"` 时对冲突叶子值报 `config.merge_conflict` |
+| `env_prefix` | `create` / `watch` | `null` | 非空时启用环境变量层 |
+| `env_separator` / `env_parse` / `env_lower` | `create` / `watch` | 同 `env` | 配置环境变量层 |
+| `overrides` | `create` / `watch` | `{}` | 最高优先级层的 dict |
+| `deep` | `layers` / `merge` / `create` / `watch` | `true` | 是否递归合并 dict；list 始终整体替换 |
+| `conflict` | `layers` / `merge` / `create` / `watch` | `"overwrite"` | `"error"` 时对冲突叶子值报 `config.merge_conflict` |
 
-`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`。当前不提供 TOML 或 YAML；若需要监听配置文件变化，可使用 `std.fs.watch` 后在回调式任务中自行重新加载。
+`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_task()` 返回配置事件，字段为 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
+
+错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`；文件层错误继续使用 `fs.*`。当前不提供 TOML 或 YAML，后续可按注册式 format handler 接入。
 
 `Iterable[T]` 是结构化迭代器 proto：
 

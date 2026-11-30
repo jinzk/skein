@@ -907,9 +907,15 @@ std.config.decode(value, schema) -> T
 std.config.env(prefix, options = {}) -> dict
 std.config.save(path, value, options = {}) -> int
 std.config.watch(path, options = {}) -> config_watcher
+config_watcher.config()                       -> dict
+config_watcher.events([timeout_ms])           -> list[dict]
+config_watcher.events_task([timeout_ms])      -> task[list[dict]]
+config_watcher.close()                        -> bool
 ```
 
-所有阻塞入口提供 `*_task` 版本，`options` 统一包含 `format` / `encoding` / `timeout_ms` / `overwrite` 等键。
+所有阻塞入口提供 `*_task` 版本，`options` 统一包含 `format` / `encoding` / `timeout_ms` / `overwrite` 等键。`config.watch` 复用 `create` 的层选项，并额外接受 `defaults` 与 `timeout_ms`：前者是文件层之下的默认 dict，后者是 `events()` / `events_task()` 的默认等待毫秒数。文件层之外仍按 `defaults -> JSON 文件 -> 环境变量 -> overrides` 合并；底层复用 `std.fs.watch`，不引入轮询。
+
+监听器在创建时同步加载一次配置，之后每次原生文件事件都会重新加载完整配置。`events()` 返回的配置事件包含 `type` / `path` / `is_dir`（rename 另有 `old_path`）、`ok`、`config` 和 `error`；`ok == true` 时 `config` 是重载后的完整配置且 `error == null`，失败时 `config` 保留上一次成功值、`error` 是结构化错误对象。错误 kind 沿用底层 `config.*` / `fs.*`，不重新包装。
 
 错误 `kind` 使用 `config.*` 命名空间，例如：
 
@@ -923,10 +929,10 @@ config.decode_error
 
 实现状态：JSON 子集已落地为 `lib/std/config.skein`，提供 `load` /
 `load_task` / `save` / `save_task` / `env` / `layers` / `merge` / `create` /
-`get` / `has` / `set` / `snapshot` / `decode` 与类型化读取。分层顺序为
+`watch` / `get` / `has` / `set` / `snapshot` / `decode` 与类型化读取。分层顺序为
 `defaults -> JSON 文件 -> 环境变量 -> overrides`。由于 Skein 的 dict/list 是
-值语义，`set` 返回更新后的新 dict，而不是原地修改。当前不提供 `watch`、
-TOML 和 YAML；底层 `std.fs.watch` 已落地，配置重载可作为后续增强。
+值语义，`set` 返回更新后的新 dict，而不是原地修改。`watch` 基于
+`std.fs.watch` 自动重载完整配置，当前仅待 TOML 和 YAML 格式处理器。
 
 前置依赖：
 

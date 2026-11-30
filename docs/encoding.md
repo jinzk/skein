@@ -156,16 +156,16 @@ GBK 是 GB2312 的超集，编码时可能生成 GB2312 范围外的字符。如
 import std;
 
 let s = std.encoding.decode(std.bytes.from_hex("d6d0b9fa"), "gbk");
-std.io.print(s);                                      // 中国
+std.console.write(s);                                      // 中国
 
 let b = std.encoding.encode("中国", "gbk");
-std.io.print(std.bytes.hex(b));                           // d6d0b9fa
+std.console.write(std.bytes.hex(b));                           // d6d0b9fa
 
-std.io.print(std.encoding.supports("gbk"));           // 1 / true
-std.io.print(std.encoding.supports("gb18030"));       // 1 / true
+std.console.write(std.encoding.supports("gbk"));           // 1 / true
+std.console.write(std.encoding.supports("gb18030"));       // 1 / true
 
 let e = std.encoding.decode(std.bytes.from_hex("ff"), "utf-8", "replace");
-std.io.print(e);                                      // U+FFFD
+std.console.write(e);                                      // U+FFFD
 ```
 
 ### 4.4 Base64 和 URL 工具
@@ -662,8 +662,8 @@ check(
     "gbk roundtrip",
     'import std;\n'
     'let s = std.encoding.decode(std.bytes.from_hex("d6d0b9fa"), "gbk");\n'
-    'std.io.print(s);\n'
-    'std.io.print(std.bytes.hex(std.encoding.encode(s, "gbk")));\n',
+    'std.console.write(s);\n'
+    'std.console.write(std.bytes.hex(std.encoding.encode(s, "gbk")));\n',
     stdout_all=["= 中国", "= d6d0b9fa"],
 )
 ```

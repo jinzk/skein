@@ -147,6 +147,54 @@ let r = std.http.get("https://example.com/", {
 });
 ```
 
+## 控制台辅助 API 迁移
+
+打印和输入辅助 API 从 `std.io` 迁到新增的 `std.console`，旧名全部删除，不保留兼容别名。
+
+| 旧名 | 新名 | 说明 |
+| --- | --- | --- |
+| `std.io.print` | `std.console.write` | 写 stdout，不追加换行 |
+| `std.io.println` | `std.console.write_line` | 写 stdout，追加换行 |
+| `std.io.input` | `std.console.read_line` | 从 stdin 读一行 |
+| `std.io.format` | `std.string.format` | 纯格式化助手，不再属于 `std.io` |
+
+根作用域 `print` / `println` / `input` 保留，分别等价于对应的 `std.console.*`。
+`std.io` 此后只提供 stream 抽象与 `stdin` / `stdout` / `stderr` 句柄。
+builtin ID（`B_print` / `B_println` / `B_format` / `B_input`）不重编号，诊断文案
+保持原有 case；本次只改注册名。
+
+旧代码：
+
+```text
+std.io.print("name=");
+std.io.println(std.io.input("Name: "));
+let s = std.io.format("{} + {}", 1, 2);
+```
+
+新代码：
+
+```text
+std.console.write("name=");
+std.console.write_line(std.console.read_line("Name: "));
+let s = std.string.format("{} + {}", 1, 2);
+```
+
+## `std.kv` 写操作返回语义
+
+写操作统一返回影响行数（`int`），不再混用 `bool`：
+
+| 方法 | 旧返回 | 新返回 |
+| --- | --- | --- |
+| `store.put` | `bool`（恒 `true`） | `int`（恒 `1`） |
+| `store.delete` | `bool` | `int`（`0` / `1`） |
+| `store.clear` | `int` | `int`（不变） |
+
+`std.kv` 自身的错误 `kind` 统一到 `kv.*`；底层 `std.db` 错误会包装成
+`kv.backend_error`。原先直接看到的 `fail` / `db.*` kind 不再从这里暴露。
+`StoreApi` 补齐了同步方法与 `*_task` 变体的签名，并新增 `put_task` /
+`get_task` / `delete_task` / `has_task` / `scan_task` / `count_task` /
+`clear_task` / `close_task`；调用写法和其他方法语义不变，也不新增模块函数式包装。
+
 ## 进程 / 线程 API 清理
 
 详细方案见 [`process-api-refactor.md`](process-api-refactor.md)。旧名全部删除，

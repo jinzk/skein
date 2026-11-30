@@ -1229,6 +1229,7 @@ const TypeNode *boolean() { return type_builtin(TYPE_BOOL); }
 const TypeNode *text() { return type_builtin(TYPE_STRING); }
 const TypeNode *any_type() { return type_any(); }
 const TypeNode *file_type() { return type_builtin(TYPE_FILE); }
+const TypeNode *watcher_type() { return type_builtin(TYPE_FS_WATCHER); }
 const TypeNode *stream_type() { return type_builtin(TYPE_STREAM); }
 const TypeNode *bytes_type() { return type_builtin(TYPE_BYTES); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
@@ -1628,6 +1629,8 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
         return poly_builtin({stream_type, dict_any}, stream_type, 1);
     if (path == "std.fs.open")
         return poly_builtin({text(), text(), dict_any}, file_type(), 1);
+    if (path == "std.fs.watch")
+        return poly_builtin({text(), dict_any}, watcher_type(), 1);
 
     if (path == "std.http.request_task")
         return poly_builtin({text(), text(), dict_any},
@@ -2034,6 +2037,8 @@ const TypeNode *builtin_function_type(int functype) {
                                 poly_task(type_nullable(text())), 1);
         case B_fs_mkdtemp_task:
             return poly_builtin({dict_any}, poly_task(text()), 1);
+        case B_fs_watch:
+            return poly_builtin({text(), dict_any}, watcher_type(), 1);
         default:
             return NULL;
     }

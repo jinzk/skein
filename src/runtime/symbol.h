@@ -71,7 +71,9 @@ enum type_constraint_kind {
     TYPE_PROCESS,
     TYPE_PROCESS_IO,
     TYPE_PROCESS_PIPE,
-    TYPE_PROCESS_HANDLE
+    TYPE_PROCESS_HANDLE,
+    /* Concrete file watcher handle returned by std.fs.watch. */
+    TYPE_FS_WATCHER
 };
 
 struct type_constraint {

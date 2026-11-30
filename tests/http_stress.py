@@ -37,18 +37,18 @@ def main():
             '  "workers": 2,\n'
             '  "limits": {"max_requests": 200, "max_per_connection": 10}\n'
             "});\n"
-            'std.io.println(str(srv.listener["port"]));\n'
+            'std.console.write_line(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             "srv.start();\n"
             "let served = srv.join(15000);\n"
             "srv = null;\n"
             "std.thread.collect();\n"
             "let after = std.thread.debug_counts();\n"
-            'std.io.print("served=" + str(served) + "|");\n'
-            'std.io.print("m=" + str(after["messages"] - base["messages"]) + "|");\n'
-            'std.io.print("c=" + str(after["channels"] - base["channels"]) + "|");\n'
-            'std.io.print("d=" + str(after["pairs"] - base["pairs"]) + "|");\n'
-            'std.io.print("e=" + str(after["endpoints"] - base["endpoints"]) + "|");\n'
+            'std.console.write("served=" + str(served) + "|");\n'
+            'std.console.write("m=" + str(after["messages"] - base["messages"]) + "|");\n'
+            'std.console.write("c=" + str(after["channels"] - base["channels"]) + "|");\n'
+            'std.console.write("d=" + str(after["pairs"] - base["pairs"]) + "|");\n'
+            'std.console.write("e=" + str(after["endpoints"] - base["endpoints"]) + "|");\n'
         )
         server = subprocess.Popen(
             [BIN],

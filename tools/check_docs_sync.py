@@ -40,6 +40,7 @@ BUILTINS_DIR = ROOT / "src" / "builtins"
 # Removed public names.  Legacy builtin IDs and the "was removed" diagnostic
 # cases are intentionally kept, but no name may be registered/documented again.
 REMOVED_NAMES = {
+    "io": {"print", "println", "format", "input"},
     "process": {"status"},
     "thread": {
         "spawn", "spawn_with_channel", "spawn_with_duplex", "duplex",
@@ -87,7 +88,7 @@ REQUIRED_SIGNATURES = {
 TYPED_USERDATA_NAMES = {
     "process", "process_io", "process_pipe",
     "thread", "thread_message", "thread_endpoint", "thread_pool",
-    "thread_future", "worker_pool", "worker_job",
+    "thread_future", "worker_pool", "worker_job", "watcher",
 }
 
 # Normalised forms of result expressions used by typecheck_builtins.cpp.

@@ -272,11 +272,14 @@ value_t *build_namespace_impl() {
         newstrval("tau"), newfloatval(6.28318530717958647692)));
     root->payload->items.push_back(std::make_pair(
         newstrval("math"), math_module));
+    root->payload->items.push_back(std::make_pair(
+        newstrval("console"),
+        builtin_module({
+            {"write", B_print},
+            {"write_line", B_println},
+            {"read_line", B_input},
+        })));
     value_t *io_module = (value_t *)builtin_module({
-        {"print", B_print},
-        {"println", B_println},
-        {"format", B_format},
-        {"input", B_input},
         {"read", B_io_read},
         {"write", B_io_write},
         {"write_all", B_io_write_all},
@@ -359,6 +362,7 @@ value_t *build_namespace_impl() {
             {"glob_task", B_fs_glob_task},
             {"which_task", B_fs_which_task},
             {"mkdtemp_task", B_fs_mkdtemp_task},
+            {"watch", B_fs_watch},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("env"),

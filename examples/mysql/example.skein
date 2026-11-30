@@ -13,9 +13,9 @@ let conn = mysql.connect(
   int(env("SKEIN_TEST_MYSQL_PORT", "3306")),
 );
 
-std.io.println(mysql.VERSION);
-std.io.println(conn.ping());
+std.console.write_line(mysql.VERSION);
+std.console.write_line(conn.ping());
 let result = conn.query("SELECT VERSION() AS version");
-std.io.println(result.rows());
+std.console.write_line(result.rows());
 result.close();
 conn.close();

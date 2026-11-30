@@ -75,7 +75,7 @@ def run_cases():
     )
     check(
         "diagnostic label on non-loop",
-        "x: if (1) { std.io.print(1); }\n",
+        "x: if (1) { std.console.write(1); }\n",
         stdout="1",
     )
     check(
@@ -85,10 +85,10 @@ def run_cases():
         "func middle() { inner(); }\n"
         "func outer() { middle(); }\n"
         "let value = outer() on error(e) {\n"
-        "  std.io.println(str((std.error.trace(e)).length()));\n"
-        '  std.io.println(std.error.trace(e)[0]["function"]);\n'
-        '  std.io.println(str(std.error.location(e)["line"]));\n'
-        "  std.io.println(std.error.format_trace(e));\n"
+        "  std.console.write_line(str((std.error.trace(e)).length()));\n"
+        '  std.console.write_line(std.error.trace(e)[0]["function"]);\n'
+        '  std.console.write_line(str(std.error.location(e)["line"]));\n'
+        "  std.console.write_line(std.error.format_trace(e));\n"
         "  std.error.recover!(null);\n"
         "};\n",
         stdout_all=[
@@ -104,10 +104,10 @@ def run_cases():
         'func inner() { std.string.replace("a", "", "b"); }\n'
         "func middle() { inner(); }\n"
         "middle() on error(e) {\n"
-        "  std.io.println(std.error.kind(e));\n"
-        "  std.io.println(str((std.error.trace(e)).length()));\n"
-        '  std.io.println(str(std.error.location(e)["line"]));\n'
-        "  std.io.println(std.error.format_trace(e));\n"
+        "  std.console.write_line(std.error.kind(e));\n"
+        "  std.console.write_line(str((std.error.trace(e)).length()));\n"
+        '  std.console.write_line(str(std.error.location(e)["line"]));\n'
+        "  std.console.write_line(std.error.format_trace(e));\n"
         "  std.error.recover!(null);\n"
         "};\n",
         stdout_all=[
@@ -120,23 +120,23 @@ def run_cases():
         "diagnostic user error has no trace",
         "import std;\n"
         'let e = std.error.new("custom", "boom");\n'
-        "std.io.println(str(std.error.location(e)));\n"
-        "std.io.println(str((std.error.trace(e)).length()));\n"
-        "std.io.println(std.error.format_trace(e));\n",
+        "std.console.write_line(str(std.error.location(e)));\n"
+        "std.console.write_line(str((std.error.trace(e)).length()));\n"
+        "std.console.write_line(std.error.format_trace(e));\n",
         stdout_all=["null", "0", "custom: boom"],
     )
     check(
         "diagnostic private field",
         "struct Box { _value: int; }\n"
         "let box = Box { _value: 1 };\n"
-        "std.io.println(box._value);\n",
+        "std.console.write_line(box._value);\n",
         stderr="runtime error: private member _value",
     )
     check(
         "diagnostic private method",
         "struct Box { func _secret(self) { return 1; } }\n"
         "let box = Box {};\n"
-        "std.io.println(box._secret());\n",
+        "std.console.write_line(box._secret());\n",
         stderr="runtime error: private member _secret",
     )
 
@@ -181,18 +181,18 @@ def run_cases():
                    "import std;\n"
                    "import privpkg;\n"
                    "let box = privpkg.make(3);\n"
-                   "std.io.println(privpkg.hidden_value(box));\n"
-                   "std.io.println(box.reveal());\n"
+                   "std.console.write_line(privpkg.hidden_value(box));\n"
+                   "std.console.write_line(box.reveal());\n"
                    "let outer = privpkg.make_outer();\n"
                    "let poked = privpkg.poke_outer(outer);\n"
-                   "std.io.println(privpkg.describe_outer(poked));\n")
+                   "std.console.write_line(privpkg.describe_outer(poked));\n")
         proc = run_file(ok)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["3", "3", "9"], proc.stdout
 
         for member, source in (
-            ("_value", "std.io.println(box._value);\n"),
-            ("_secret", "std.io.println(box._secret());\n"),
+            ("_value", "std.console.write_line(box._value);\n"),
+            ("_secret", "std.console.write_line(box._secret());\n"),
         ):
             bad = write("bad_" + member.lstrip("_") + ".skein",
                         "import std;\n"

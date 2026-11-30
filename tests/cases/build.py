@@ -123,7 +123,7 @@ def run_cases():
                      "import std;\n"
                      'import "' + MODULE + '/api";\n'
                      "import nativeutil;\n"
-                     "std.io.println(nativeutil.twice(21));\n")
+                     "std.console.write_line(nativeutil.twice(21));\n")
 
         # Before building there is no artifact.
         missing = run_skein([main], dict(env, SKEIN_ALLOW_NATIVE="1"),

@@ -44,7 +44,7 @@ let srv = std.http.server({
   "workers": 4,
   "limits": {"max_requests": 0}
 });
-std.io.println(str(srv.listener["port"]));
+std.console.write_line(str(srv.listener["port"]));
 srv.serve();
 ```
 

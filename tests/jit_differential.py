@@ -35,13 +35,13 @@ CASES = [
         "handlers",
         "import std;\nfunc risky(x) {\n"
         "  return (10 / x) on error(e) {\n"
-        "    std.io.print(\"handler:\" + str(e) + \";\");\n"
+        "    std.console.write(\"handler:\" + str(e) + \";\");\n"
         "    std.error.recover!(-1);\n"
         "  };\n"
         "}\n"
-        "std.io.println(str(risky(2)));\n"
-        "std.io.println(str(risky(0)));\n"
-        "std.io.println(str(risky(5)));\n",
+        "std.console.write_line(str(risky(2)));\n"
+        "std.console.write_line(str(risky(0)));\n"
+        "std.console.write_line(str(risky(5)));\n",
         expect_debug="[jit] enter risky",
     ),
     case(
@@ -54,11 +54,11 @@ CASES = [
         "func risky(x) {\n"
         "  return (10 / x) on error(e) { std.error.recover!(on + error); };\n"
         "}\n"
-        "std.io.println(str(b.on + b.error));\n"
-        "std.io.println(str(risky(2)));\n"
-        "std.io.println(str(risky(0)));\n"
+        "std.console.write_line(str(b.on + b.error));\n"
+        "std.console.write_line(str(risky(2)));\n"
+        "std.console.write_line(str(risky(0)));\n"
         "macro error(x: expr) { #x + 100; }\n"
-        "std.io.println(str(error!(1)));\n",
+        "std.console.write_line(str(error!(1)));\n",
         expect_debug="[jit] enter risky",
     ),
     case(
@@ -84,9 +84,9 @@ CASES = [
         "  std.task.sleep(1).wait();\n"
         "  return data[0] + data[1] + data[2];\n"
         "}\n"
-        "std.io.println(str(work(3)));\n"
-        "std.io.println(str(std.task.wait!(launch work(10))));\n"
-        "std.io.println(str(std.task.wait!(launch work(20))));\n",
+        "std.console.write_line(str(work(3)));\n"
+        "std.console.write_line(str(std.task.wait!(launch work(10))));\n"
+        "std.console.write_line(str(std.task.wait!(launch work(20))));\n",
         expect_debug="[jit] enter work",
     ),
     case(
@@ -98,7 +98,7 @@ CASES = [
         "}\n"
         "let i = 0;\n"
         "while (i < 40) {\n"
-        "  std.io.println(str(make(i)));\n"
+        "  std.console.write_line(str(make(i)));\n"
         "  i = i + 1;\n"
         "}\n",
         extra_env={"SKEIN_GC_STRESS": "1"},
@@ -108,18 +108,18 @@ CASES = [
         "selective-import",
         "import std;\nimport {basename} from std.path;\n"
         "func selected(path) { return basename(path); }\n"
-        'std.io.println(selected("/a/b.txt"));\n',
+        'std.console.write_line(selected("/a/b.txt"));\n',
         expect_debug="[jit] enter selected",
     ),
     case(
         "runtime-types-and-inline-caches",
         "import std;\nfunc add(a, b) { return a + b; }\n"
         "func get(c, k) { return c[k]; }\n"
-        "std.io.println(str(add(1, 2)));\n"
-        'std.io.println(str(add("a", "b")));\n'
-        "std.io.println(str(add(1.5, 2.5)));\n"
-        'std.io.println(str(get({"x": 1}, "x")));\n'
-        "std.io.println(str(get([10, 20], 1)));\n",
+        "std.console.write_line(str(add(1, 2)));\n"
+        'std.console.write_line(str(add("a", "b")));\n'
+        "std.console.write_line(str(add(1.5, 2.5)));\n"
+        'std.console.write_line(str(get({"x": 1}, "x")));\n'
+        "std.console.write_line(str(get([10, 20], 1)));\n",
         expect_debug="[jit] enter add",
     ),
     case(
@@ -133,7 +133,7 @@ CASES = [
         "  return d[i].name;\n"
         "}\n"
         "let i = 1;\n"
-        "while (i <= 2) { std.io.println(lookup(i)); i = i + 1; }\n",
+        "while (i <= 2) { std.console.write_line(lookup(i)); i = i + 1; }\n",
         expect_debug="[jit] enter lookup",
     ),
     case(
@@ -144,7 +144,7 @@ CASES = [
         "  return d[(1, 'a')] + d[(2, 'b')] + d[(3, 'c')];\n"
         "}\n"
         "let i = 0;\n"
-        "while (i < 20) { std.io.println(str(roundtrip(i))); i = i + 1; }\n",
+        "while (i < 20) { std.console.write_line(str(roundtrip(i))); i = i + 1; }\n",
         expect_debug="[jit] enter roundtrip",
     ),
     case(
@@ -157,7 +157,7 @@ CASES = [
         'd[Key { id: 2, tag: "b" }];\n'
         "}\n"
         "let i = 0;\n"
-        "while (i < 20) { std.io.println(str(roundtrip(i))); i = i + 1; }\n",
+        "while (i < 20) { std.console.write_line(str(roundtrip(i))); i = i + 1; }\n",
         expect_debug="[jit] enter roundtrip",
     ),
     case(
@@ -168,7 +168,7 @@ CASES = [
         "  return d[Key.A { id: 1 }] + d[Key.B];\n"
         "}\n"
         "let i = 0;\n"
-        "while (i < 20) { std.io.println(str(roundtrip(i))); i = i + 1; }\n",
+        "while (i < 20) { std.console.write_line(str(roundtrip(i))); i = i + 1; }\n",
     ),
     case(
         "custom-struct-hash",
@@ -184,7 +184,7 @@ CASES = [
         "d[Key { id: 2, cache: [] }];\n"
         "}\n"
         "let i = 0;\n"
-        "while (i < 20) { std.io.println(str(roundtrip(i))); i = i + 1; }\n",
+        "while (i < 20) { std.console.write_line(str(roundtrip(i))); i = i + 1; }\n",
         expect_debug="[jit] enter roundtrip",
     ),
     case(
@@ -204,7 +204,7 @@ CASES = [
         "d[Key { id: 2, cache: [i] }];\n"
         "}\n"
         "let i = 0;\n"
-        "while (i < 20) { std.io.println(str(roundtrip(i))); i = i + 1; }\n",
+        "while (i < 20) { std.console.write_line(str(roundtrip(i))); i = i + 1; }\n",
         expect_debug="[jit] enter roundtrip",
     ),
     case(
@@ -217,7 +217,7 @@ CASES = [
         "impl Num { func value(self): int { return self.n; } }\n"
         "func roundtrip(x: Doubler) { return x.double(); }\n"
         "let i = 0;\n"
-        "while (i < 20) { std.io.println(str(roundtrip(Num { n: i }))); i = i + 1; }\n",
+        "while (i < 20) { std.console.write_line(str(roundtrip(Num { n: i }))); i = i + 1; }\n",
     ),
     case(
         "inline-struct-method-dispatch",
@@ -228,7 +228,7 @@ CASES = [
         "  return c.bump() + c.twice_bumped();\n"
         "}\n"
         "let i = 0;\n"
-        "while (i < 20) { std.io.println(str(roundtrip(i))); i = i + 1; }\n",
+        "while (i < 20) { std.console.write_line(str(roundtrip(i))); i = i + 1; }\n",
         expect_debug="[jit] enter roundtrip",
     ),
     case(
@@ -246,7 +246,7 @@ CASES = [
         "}\n"
         "let i = 0;\n"
         "while (i < 20) {\n"
-        "  std.io.println(str(std.task.wait!(launch work(Num { n: i }))));\n"
+        "  std.console.write_line(str(std.task.wait!(launch work(Num { n: i }))));\n"
         "  i = i + 1;\n"
         "}\n",
     ),
@@ -254,35 +254,35 @@ CASES = [
         "globals-and-upvalues",
         "import std;\nlet g = 0;\n"
         "func bump() { g = g + 1; return g; }\n"
-        "std.io.println(str(bump()));\n"
-        "std.io.println(str(bump()));\n"
+        "std.console.write_line(str(bump()));\n"
+        "std.console.write_line(str(bump()));\n"
         "func outer(n) { return func(x) { return x + n; }; }\n"
         "let f = outer(10);\n"
-        "std.io.println(str(f(5)));\n",
+        "std.console.write_line(str(f(5)));\n",
         expect_debug="[jit] enter bump",
     ),
     case(
         "defer",
         "import std;\nfunc f(n) {\n"
-        "  defer std.io.print(\"defer;\");\n"
+        "  defer std.console.write(\"defer;\");\n"
         "  return n * 2;\n"
         "}\n"
-        "std.io.println(str(f(1)));\n"
-        "std.io.println(str(f(2)));\n",
+        "std.console.write_line(str(f(1)));\n"
+        "std.console.write_line(str(f(2)));\n",
         expect_debug="[jit] enter f",
     ),
     case(
         "generator-fallback",
         "import std;\n"
         "func gen() { yield 1; yield 2; }\n"
-        "for (let x in gen()) { std.io.println(str(x)); }\n",
+        "for (let x in gen()) { std.console.write_line(str(x)); }\n",
         expect_debug="suspendable gen",
     ),
     case(
         "pattern-params-fallback",
         "import std;\nfunc pat([a, b]) { return a + b; }\n"
-        "std.io.println(str(pat([1, 2])));\n"
-        "std.io.println(str(pat([10, 20])));\n",
+        "std.console.write_line(str(pat([1, 2])));\n"
+        "std.console.write_line(str(pat([10, 20])));\n",
     ),
     case(
         "top-level-statements",
@@ -291,10 +291,10 @@ CASES = [
         "let xs = [1, 2, 3];\n"
         "let total = 0;\n"
         "for (let x in xs) { total = total + add(x, 1); }\n"
-        "std.io.println(str(total));\n"
+        "std.console.write_line(str(total));\n"
         "let i = 0;\n"
         "while (i < 100) { total = total + add(i, 2); i = i + 1; }\n"
-        "std.io.println(str(total));\n",
+        "std.console.write_line(str(total));\n",
         expect_debug="[jit] top-level",
     ),
     case(
@@ -305,8 +305,8 @@ CASES = [
         "  while (i < n) { total = total + i; i = i + 1; }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(str(sum(1000)));\n"
-        "std.io.println(str(sum(2000)));\n",
+        "std.console.write_line(str(sum(1000)));\n"
+        "std.console.write_line(str(sum(2000)));\n",
         expect_debug="[jit] enter sum",
     ),
     case(
@@ -318,7 +318,7 @@ CASES = [
         "  while (i < n) { total = total + pick!(int, i); i = i + 1; }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(str(hot(100)));\n",
+        "std.console.write_line(str(hot(100)));\n",
         expect_debug="[jit] enter hot",
     ),
     case(
@@ -334,7 +334,7 @@ CASES = [
         "  while (i < n) { total = total + wrappers!(int); i = i + 1; }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(str(hot(100)));\n",
+        "std.console.write_line(str(hot(100)));\n",
         expect_debug="[jit] enter hot",
     ),
     case(
@@ -351,7 +351,7 @@ CASES = [
         "  }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(str(hot(100)));\n",
+        "std.console.write_line(str(hot(100)));\n",
         expect_debug="[jit] enter hot",
     ),
     case(
@@ -402,7 +402,7 @@ CASES = [
         "  }\n"
         "  return total + n;\n"
         "}\n"
-        "std.io.println(str(hot(1)));\n",
+        "std.console.write_line(str(hot(1)));\n",
         expect_debug="[jit] enter hot",
     ),
 ]

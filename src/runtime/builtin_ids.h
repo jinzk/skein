@@ -548,7 +548,10 @@ enum bifs {
     B_http_request_many_async,
     /* Appended std.sys capability snapshot.  Keep these at the end: builtin
      * IDs are serialized as raw functype values in worker/thread transfers. */
-    B_sys_capabilities
+    B_sys_capabilities,
+    /* Appended std.fs.watch API.  Keep these at the end: builtin IDs are
+     * serialized as raw functype values in worker/thread transfers. */
+    B_fs_watch
 };
 
 #endif

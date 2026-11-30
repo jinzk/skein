@@ -53,20 +53,20 @@ def run_cases():
     )
     check(
         "iteration golden output",
-        "for x in [1, 2] { std.io.println(x); }\n",
+        "for x in [1, 2] { std.console.write_line(x); }\n",
         stdout="1\n2\n",
     )
     check(
         "in is a contextual keyword",
         "let in = 7;\n"
-        "std.io.println(in);\n"
-        "for in in [1, 2] { std.io.println(in); }\n",
+        "std.console.write_line(in);\n"
+        "for in in [1, 2] { std.console.write_line(in); }\n",
         stdout="7\n1\n2\n",
     )
     check(
         "export is a contextual keyword",
         "let export = 7;\n"
-        "std.io.println(export);\n",
+        "std.console.write_line(export);\n",
         stdout="7\n",
     )
     check(
@@ -75,7 +75,7 @@ def run_cases():
         "let package = 8;\n"
         "let module = 9;\n"
         "let include = 10;\n"
-        "std.io.println(import + package + module + include);\n",
+        "std.console.write_line(import + package + module + include);\n",
         stdout="34\n",
     )
     check(
@@ -86,13 +86,13 @@ def run_cases():
     )
     check(
         "switch golden output",
-        "switch (2) { case 1 => std.io.println(\"one\"); "
-        "case 2, 3 => std.io.println(\"two or three\"); }\n",
+        "switch (2) { case 1 => std.console.write_line(\"one\"); "
+        "case 2, 3 => std.console.write_line(\"two or three\"); }\n",
         stdout="two or three",
     )
     check(
         "match golden output",
-        "std.io.println(match (2) { case 2 => \"two\"; default => \"other\"; });\n",
+        "std.console.write_line(match (2) { case 2 => \"two\"; default => \"other\"; });\n",
         stdout="two",
     )
     check(
@@ -105,31 +105,31 @@ def run_cases():
     check(
         "defaults golden output",
         "func f(a, b = a + 1) { return b; }\n"
-        "std.io.println(f(10));\n",
+        "std.console.write_line(f(10));\n",
         stdout="11",
     )
     check(
         "functions golden output",
         "func f(x) -> x * 2;\n"
-        "std.io.println(f(21));\n",
+        "std.console.write_line(f(21));\n",
         stdout="42",
     )
     check(
         "protocols golden output",
         "proto G { func d(self) { return \"g\"; } }\n"
         "struct S { x: int; }\n"
-        "std.io.println(S { x: 1 }.d());\n",
+        "std.console.write_line(S { x: 1 }.d());\n",
         stdout="g",
     )
     check(
         "protocol is ordinary identifier",
-        "let protocol = 7;\nstd.io.println(protocol);\n",
+        "let protocol = 7;\nstd.console.write_line(protocol);\n",
         stdout="7",
     )
     check(
         "headers golden output",
         "let x = true;\n"
-        "if x { std.io.println(\"yes\"); }\n",
+        "if x { std.console.write_line(\"yes\"); }\n",
         stdout="yes",
     )
 
@@ -153,7 +153,7 @@ def run_cases():
           "1;\ndo { 7; }\nprintln(\"after\");\n",
           stdout_all=["= 1", "after"])
     check("expr is an ordinary identifier",
-          "let expr = 7;\nstd.io.print(str(expr));\n",
+          "let expr = 7;\nstd.console.write(str(expr));\n",
           stdout="7")
     check("expr block syntax is invalid",
           "let expr = 7;\nexpr { 1; }\n",
@@ -178,25 +178,25 @@ def run_cases():
           "for x in [1, 2] { let y: string = x; }\n",
           stderr="variable y expects string, got int")
     check("for in without let requires block",
-          "let xs = [1, 2];\nfor x in xs std.io.println(x);\n",
+          "let xs = [1, 2];\nfor x in xs std.console.write_line(x);\n",
           stderr="syntax error")
     check("for in without let struct literal requires parens",
           "struct P { x: int = 1; }\n"
-          'for p in P { x: 1 } { std.io.println(p.x); }\n',
+          'for p in P { x: 1 } { std.console.write_line(p.x); }\n',
           stderr="syntax error")
     check("mutually recursive plain struct fields require ref",
           "struct A { b: B? = null; }\n"
           "struct B { a: A? = null; }\n",
           stderr="mutually recursive fields require ref B? or weak B?")
     check("for in without let two vars require pair or dict",
-          "for k, v in [1, 2] { std.io.println(k); }\n",
+          "for k, v in [1, 2] { std.console.write_line(k); }\n",
           stderr="two-variable for-in over list[int] requires pair/tuple elements")
     check("for in without let rejects three variables over dict",
-          'for a, b, c in ({"a": 1}) { std.io.println(a); }\n',
+          'for a, b, c in ({"a": 1}) { std.console.write_line(a); }\n',
           stderr="tuple pattern expects 3 element(s), got 2")
     check("if condition composite literal needs parens",
           'let d = {"a": 1};\n'
-          'if d == {"a": 1} { std.io.println("yes"); }\n',
+          'if d == {"a": 1} { std.console.write_line("yes"); }\n',
           stderr="syntax error")
     check("std.iter.for_each requires callable",
           "import std;\nstd.iter.for_each([1], 42)\n",
@@ -206,7 +206,7 @@ def run_cases():
           stderr="std.iter.for_each expects 2 arguments", env=OFF_ENV)
     check("std.iter.for_each rejects three callback parameters",
           "import std;\n"
-          "std.iter.for_each([1], func(a, b, c) { std.io.print(a); })\n",
+          "std.iter.for_each([1], func(a, b, c) { std.console.write(a); })\n",
           stderr="callback must accept 1 or 2 parameters")
     check("std.iter.for_each propagates callback errors",
           "import std;\n"
@@ -219,7 +219,7 @@ def run_cases():
           "func f() {\n"
           "  if (true)\n"
           "  {\n"
-          '    std.io.println("yes");\n'
+          '    std.console.write_line("yes");\n'
           "  }\n"
           "}\n"
           "f();\n",
@@ -237,7 +237,7 @@ def run_cases():
           "  if (false) {\n"
           "  }\n"
           "  else {\n"
-          '    std.io.print("y");\n'
+          '    std.console.write("y");\n'
           "  }\n"
           "}\n"
           "f();\n",
@@ -246,17 +246,17 @@ def run_cases():
           "if (false) {\n"
           "}\n"
           "else {\n"
-          '  std.io.print("z");\n'
+          '  std.console.write("z");\n'
           "}\n",
           stdout="z")
     check("top-level else if starts on the next line",
           "if (false) {\n"
           "}\n"
           "else if (true) {\n"
-          '  std.io.print("q");\n'
+          '  std.console.write("q");\n'
           "}\n"
           "else {\n"
-          '  std.io.print("r");\n'
+          '  std.console.write("r");\n'
           "}\n",
           stdout="q")
     check("block expression value",
@@ -265,8 +265,8 @@ def run_cases():
     check("block expression declaration and empty",
           "let a = do { let x = 5; };\n"
           "let b = do { };\n"
-          "std.io.print(\"a=\" + str(a));\n"
-          "std.io.print(\"b=\" + str(b));\n",
+          "std.console.write(\"a=\" + str(a));\n"
+          "std.console.write(\"b=\" + str(b));\n",
           stdout_all=["a=null", "b=null"])
     check("block expression in expression context",
           "let v = 1 + do { 3; };\nv\n",
@@ -352,19 +352,19 @@ def run_cases():
           "  };\n"
           "  total = total + v;\n"
           "}\n"
-          "std.io.print(total);\n"
-          "std.io.print(i);\n",
+          "std.console.write(total);\n"
+          "std.console.write(i);\n",
           stdout_all=["40", "4"])
     check("block expression then while",
           "let v = do { 7; };\n"
           "let i = 0;\n"
           "while (i < 2) { i = i + 1; }\n"
-          "std.io.print(v);\n"
-          "std.io.print(i);\n",
+          "std.console.write(v);\n"
+          "std.console.write(i);\n",
           stdout_all=["7", "2"])
     check("block expression followed by while statement",
-          "do { std.io.print(\"body\"); };\n"
-          "while (false) { std.io.print(\"loop\"); }\n",
+          "do { std.console.write(\"body\"); };\n"
+          "while (false) { std.console.write(\"loop\"); }\n",
           stdout="body")
     check("bare do block is a value expression",
           "do { 7; };\n",
@@ -372,7 +372,7 @@ def run_cases():
     fd, path = tempfile.mkstemp(suffix=".skein")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write('do { std.io.print("body"); }\nprintln("after");\n')
+            f.write('do { std.console.write("body"); }\nprintln("after");\n')
         proc = run_file(path)
         assert proc.returncode != 0, proc.stdout + proc.stderr
         assert "syntax error" in proc.stderr, proc.stderr
@@ -385,19 +385,19 @@ def run_cases():
           "  x = x + 10;\n"
           "  return x;\n"
           "}\n"
-          "std.io.print(str(test()));\n",
+          "std.console.write(str(test()));\n",
           stdout="11")
     check("block expression as last statement requires semicolon",
           "func test() {\n"
-          "  do { std.io.print(\"body\"); };\n"
+          "  do { std.console.write(\"body\"); };\n"
           "}\n"
           "test();\n"
-          "std.io.print(\"after\");\n",
+          "std.console.write(\"after\");\n",
           stdout_all=["body", "after"])
     check("block expression with on error requires semicolon",
           "func test() {\n"
           "  do { std.error.fail!(\"bad\"); } on error(e) { std.error.recover!(7); };\n"
-          "  std.io.print(\"after\");\n"
+          "  std.console.write(\"after\");\n"
           "}\n"
           "test();\n",
           stdout_all=["after"])
@@ -415,14 +415,14 @@ def run_cases():
     finally:
         os.unlink(path)
     check("do while allows while on the next line in scripts",
-          'do {\n  std.io.print("x");\n}\nwhile (false);\n',
+          'do {\n  std.console.write("x");\n}\nwhile (false);\n',
           stdout="x")
     check("declaration body allows brace on the next line",
           "func f()\n"
           "{\n"
           "  return 7;\n"
           "}\n"
-          "std.io.println(str(f()));\n",
+          "std.console.write_line(str(f()));\n",
           stdout="7")
     check("struct body allows brace on the next line",
           "func f() {\n"
@@ -436,7 +436,7 @@ def run_cases():
           "func f() {\n"
           "  switch (1)\n"
           "  {\n"
-          '    case 1 => std.io.print("x");\n'
+          '    case 1 => std.console.write("x");\n'
           "  }\n"
           "}\n"
           "f();\n",
@@ -445,7 +445,7 @@ def run_cases():
           "func f() {\n"
           "  for x in [1, 2]\n"
           "  {\n"
-          "    std.io.print(x);\n"
+          "    std.console.write(x);\n"
           "  }\n"
           "}\n"
           "f();\n",
@@ -458,7 +458,7 @@ def run_cases():
           "  const A = 2;\n"
           "  const B = A * 3 + 1;\n"
           "  return B;\n"
-          "}\nstd.io.println(f());\n",
+          "}\nstd.console.write_line(f());\n",
           stdout="7",
           env=dict(os.environ, SKEIN_VM="1", SKEIN_NO_CONST_PROP="1"))
     check("increment string", 'let s = "a";\ns++;\n',
@@ -479,15 +479,15 @@ def run_cases():
           "const x = 1;\nx += 1;\n",
           stderr="cannot assign to constant x")
     check("slice step zero",
-          "std.io.println([1, 2, 3][::0]);\n",
+          "std.console.write_line([1, 2, 3][::0]);\n",
           stderr="slice step cannot be zero")
     check("slice bound must be integer",
-          "std.io.println([1, 2, 3][1.0:]);\n",
+          "std.console.write_line([1, 2, 3][1.0:]);\n",
           stderr="slice start must be an integer")
     check("slice unsupported type",
-          "std.io.println(1[0:1]);\n",
+          "std.console.write_line(1[0:1]);\n",
           stderr="slice expects list, string, or bytes")
-    check("bool print", "std.io.println(true)\nstd.io.println(false)\n",
+    check("bool print", "std.console.write_line(true)\nstd.console.write_line(false)\n",
           stdout_all=["true", "false"])
 
 
@@ -495,25 +495,25 @@ def run_cases():
           "switch (1) { case 1 => let y = 2; }\ny\n",
           stderr="symbol not found y")
     check("switch float selector",
-          'switch (1.0) { case 1 => std.io.println("bad"); }\n',
+          'switch (1.0) { case 1 => std.console.write_line("bad"); }\n',
           stderr="switch does not support float")
     check("switch float case",
-          'switch (1) { case 1.0 => std.io.println("bad"); }\n',
+          'switch (1) { case 1.0 => std.console.write_line("bad"); }\n',
           stderr="switch does not support float case value")
     check("switch list case",
-          'switch (1) { case [1] => std.io.println("bad"); }\n',
+          'switch (1) { case [1] => std.console.write_line("bad"); }\n',
           stderr="switch does not support list case value")
     check("switch builtin case",
-          'switch (1) { case std.math.sqrt => std.io.println("bad"); }\n',
+          'switch (1) { case std.math.sqrt => std.console.write_line("bad"); }\n',
           stderr="switch does not support builtin case value")
     check("switch type name is not pattern",
-          'switch (1) { case int => std.io.println("bad"); }\n',
+          'switch (1) { case int => std.console.write_line("bad"); }\n',
           stderr="switch does not support builtin case value")
     check("switch case condition rejected",
-          'switch (true) { case 1 < 2 => std.io.println("bad"); }\n',
+          'switch (true) { case 1 < 2 => std.console.write_line("bad"); }\n',
           stderr="logical or comparison expressions are not allowed in case values")
     check("switch list selector",
-          'switch ([1]) { default => std.io.println("bad"); }\n',
+          'switch ([1]) { default => std.console.write_line("bad"); }\n',
           stderr="switch does not support list")
 
     check("match binding scope",
@@ -544,13 +544,13 @@ def run_cases():
           'impl S { func m(self) { return 3; } }\n'
           'proto A { func m(self) { return 1; } }\n'
           'proto B { func m(self) { return 2; } }\n'
-          'std.io.println(S {}.m());\n',
+          'std.console.write_line(S {}.m());\n',
           stdout="3")
     check("protocol default conflict resolved by inline method",
           'struct S { func m(self) { return 3; } }\n'
           'proto A { func m(self) { return 1; } }\n'
           'proto B { func m(self) { return 2; } }\n'
-          'std.io.println(S {}.m());\n',
+          'std.console.write_line(S {}.m());\n',
           stdout="3")
     check("protocol missing method still rejected",
           'proto T { func m(self); }\n'
@@ -608,24 +608,24 @@ def run_cases():
     check("std.meta.traits removed",
           'import std;\n'
           'import std.meta;\n'
-          'std.io.println(str(std.dict.has(std.meta, "traits")));\n',
+          'std.console.write_line(str(std.dict.has(std.meta, "traits")));\n',
           stdout="0")
     check("with remains ordinary identifier",
           'let with = 7;\n'
           'struct S { with: int; }\n'
           'let s = S { with: 9 };\n'
-          'std.io.println(with + s.with);\n',
+          'std.console.write_line(with + s.with);\n',
           stdout="16")
 
     check("export expression function",
           'package p { export func twice(x) -> x * 2; }\n'
-          'std.io.println(p.twice(21));\n',
+          'std.console.write_line(p.twice(21));\n',
           stdout="42")
 
 
     check("pipe apply operator removed",
           'func h(x) { return y -> x + y; }\n'
-          'std.io.println(4 |>> h(3));\n',
+          'std.console.write_line(4 |>> h(3));\n',
           stderr="syntax error")
     check("parenthesized lambda parameter must be a name",
           "let f = (1) -> 2;\n",
@@ -662,7 +662,7 @@ def run_cases():
           "  func new(x, y) { return Point { x: x, y: y }; }\n"
           "}\n"
           "let p = Point.new(3.0, 4.0);\n"
-          "std.io.println(str(p.x) + \" \" + str(p.y));\n",
+          "std.console.write_line(str(p.x) + \" \" + str(p.y));\n",
           stdout="3.0 4.0")
 
     check("inline struct constructor",
@@ -670,7 +670,7 @@ def run_cases():
           "  x: float;\n"
           "  func new(x) { return Point { x: x }; }\n"
           "}\n"
-          "std.io.println(str(Point.new(1.5).x));\n",
+          "std.console.write_line(str(Point.new(1.5).x));\n",
           stdout="1.5")
 
     check("constructor validation",
@@ -713,7 +713,7 @@ def run_cases():
           "let a: ref Point = Point.new(1.0);\n"
           "let b = a;\n"
           "b.x = 9.0;\n"
-          "std.io.println(str(a.x));\n",
+          "std.console.write_line(str(a.x));\n",
           stdout="9.0")
 
     check("struct literal implicitly wraps to ref",
@@ -721,7 +721,7 @@ def run_cases():
           "let a: ref Point = Point { x: 1.0 };\n"
           "let b = a;\n"
           "b.x = 4.0;\n"
-          "std.io.println(str(a.x));\n",
+          "std.console.write_line(str(a.x));\n",
           stdout="4.0")
 
     check("struct value requires explicit ref",
@@ -738,7 +738,7 @@ def run_cases():
           "a = Point.new(2.0);\n"
           "let b = a;\n"
           "b.x = 9.0;\n"
-          "std.io.println(str(a.x));\n",
+          "std.console.write_line(str(a.x));\n",
           stdout="9.0")
 
     check("ref field store wraps a fresh constructor",
@@ -747,7 +747,7 @@ def run_cases():
           "struct Holder { p: ref Point; }\n"
           "let h = Holder { p: Point.new(1.0) };\n"
           "h.p = Point.new(2.0);\n"
-          "std.io.println(str(h.p.x));\n",
+          "std.console.write_line(str(h.p.x));\n",
           stdout="2.0")
 
     check("ref parameter wraps a fresh constructor",
@@ -755,7 +755,7 @@ def run_cases():
           "impl Point { func new(x) { return Point { x: x }; } }\n"
           "func bump(p: ref Point) { p.x = 9.0; }\n"
           "bump(Point.new(1.0));\n"
-          "std.io.println(\"ok\");\n",
+          "std.console.write_line(\"ok\");\n",
           stdout="ok")
 
     check("explicit ref conversion copies a struct value",
@@ -763,7 +763,7 @@ def run_cases():
           "let s = Point { x: 4.0 };\n"
           "let a = ref(s);\n"
           "a.x = 5.0;\n"
-          "std.io.println(str(s.x) + \" \" + str(a.x));\n",
+          "std.console.write_line(str(s.x) + \" \" + str(a.x));\n",
           stdout="4.0 5.0")
 
     check("as ref wraps a struct value",
@@ -771,7 +771,7 @@ def run_cases():
           "let s = Point { x: 1.0 };\n"
           "let a = s as ref Point;\n"
           "a.x = 7.0;\n"
-          "std.io.println(str(a.x));\n",
+          "std.console.write_line(str(a.x));\n",
           stdout="7.0")
 
     check("P5.2 as is an identifier outside cast, alias and pattern slots",
@@ -779,26 +779,26 @@ def run_cases():
           "struct Box { as: int; }\n"
           "let as = 7;\n"
           "let b = Box { as: as };\n"
-          "std.io.println(str(b.as));\n"
-          "std.io.println(str(1 as float));\n"
-          "std.io.println(str(as));\n",
+          "std.console.write_line(str(b.as));\n"
+          "std.console.write_line(str(1 as float));\n"
+          "std.console.write_line(str(as));\n",
           stdout="7\n1\n7")
 
     check("P5.2 as can be a user macro name",
           "macro as(x: expr) { #x + 100; }\n"
-          "std.io.println(str(as!(1)));\n",
+          "std.console.write_line(str(as!(1)));\n",
           stdout="101")
 
     check("P5.2 as remains the import alias separator",
           "import std.io as io;\n"
-          "import {println as p} from std.io;\n"
+          "import {write_line as p} from std.console;\n"
           'p("alias-ok");\n',
           stdout="alias-ok")
 
     check("P5.2 as remains the pattern binding separator",
           'match ({"a": 1}) { case {a} as whole => '
-          'std.io.println(str(whole["a"] + a)); }\n'
-          "match (5) { case is int as n => std.io.println(str(n + 1)); }\n",
+          'std.console.write_line(str(whole["a"] + a)); }\n'
+          "match (5) { case is int as n => std.console.write_line(str(n + 1)); }\n",
           stdout="2\n6")
 
     check("P5.3 ref is an identifier outside ref slots",
@@ -806,8 +806,8 @@ def run_cases():
           "let ref = 7;\n"
           "struct Box { ref: int; }\n"
           "let b = Box { ref: ref };\n"
-          "std.io.println(str(ref));\n"
-          "std.io.println(str(b.ref));\n",
+          "std.console.write_line(str(ref));\n"
+          "std.console.write_line(str(b.ref));\n",
           stdout="7\n7")
 
     check("P5.3 ref conversion, literal and type prefix still work",
@@ -817,12 +817,12 @@ def run_cases():
           "a.x = 7.0;\n"
           "let b = ref Point { x: 2.0 };\n"
           "let c: ref Point = a;\n"
-          "std.io.println(str(a.x + b.x + c.x));\n",
+          "std.console.write_line(str(a.x + b.x + c.x));\n",
           stdout="16.0")
 
     check("P5.3 ref can be a user macro name",
           "macro ref(x: expr) { #x + 100; }\n"
-          "std.io.println(str(ref!(1)));\n",
+          "std.console.write_line(str(ref!(1)));\n",
           stdout="101")
 
     check("ref rejects a ref handle",
@@ -840,9 +840,9 @@ def run_cases():
           "let weak = 7;\n"
           "struct Box { weak: int; }\n"
           "let b = Box { weak: weak };\n"
-          "std.io.println(str(weak));\n"
-          "std.io.println(str(b.weak));\n"
-          "std.io.println(str(weak as float));\n",
+          "std.console.write_line(str(weak));\n"
+          "std.console.write_line(str(b.weak));\n"
+          "std.console.write_line(str(weak as float));\n",
           stdout="7\n7\n7")
 
     check("P5.4 weak type prefix still works",
@@ -850,12 +850,12 @@ def run_cases():
           "struct Node { value: int; }\n"
           "let n = ref Node { value: 1 };\n"
           "let w: weak Node = n;\n"
-          "std.io.println(str(std.ref.upgrade(w) != null));\n",
+          "std.console.write_line(str(std.ref.upgrade(w) != null));\n",
           stdout="true")
 
     check("P5.4 weak can be a user macro name",
           "macro weak(x: expr) { #x + 100; }\n"
-          "std.io.println(str(weak!(1)));\n",
+          "std.console.write_line(str(weak!(1)));\n",
           stdout="101")
 
     check("P5.5 is is an identifier outside type-test slots",
@@ -863,23 +863,23 @@ def run_cases():
           "let is = 7;\n"
           "struct Box { is: int; }\n"
           "let b = Box { is: is };\n"
-          "std.io.println(str(is));\n"
-          "std.io.println(str(b.is));\n"
-          "std.io.println(str(is is int));\n"
+          "std.console.write_line(str(is));\n"
+          "std.console.write_line(str(b.is));\n"
+          "std.console.write_line(str(is is int));\n"
           "func f(is: int) { return is + 1; }\n"
-          "std.io.println(str(f(2)));\n"
-          "std.io.println(str(is as float));\n",
+          "std.console.write_line(str(f(2)));\n"
+          "std.console.write_line(str(is as float));\n",
           stdout="7\n7\ntrue\n3\n7")
 
     check("P5.5 is operator and type pattern still work",
           "import std;\n"
-          "match (5) { case is int as n => std.io.println(str(n + 1)); }\n"
-          "std.io.println(str(5 is int));\n",
+          "match (5) { case is int as n => std.console.write_line(str(n + 1)); }\n"
+          "std.console.write_line(str(5 is int));\n",
           stdout="6\ntrue")
 
     check("P5.5 is can be a user macro name",
           "macro is(x: expr) { #x + 100; }\n"
-          "std.io.println(str(is!(1)));\n",
+          "std.console.write_line(str(is!(1)));\n",
           stdout="101")
 
     check("weak accepts a ref handle",
@@ -887,7 +887,7 @@ def run_cases():
           "struct Node { value: int; }\n"
           "let n = ref Node { value: 1 };\n"
           "let w: weak Node = n;\n"
-          "std.io.println(str(std.ref.upgrade(w) != null));\n",
+          "std.console.write_line(str(std.ref.upgrade(w) != null));\n",
           stdout="true")
 
     check("container elements do not implicitly wrap",

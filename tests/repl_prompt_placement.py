@@ -6,9 +6,9 @@ import sys
 BIN = sys.argv[1]
 
 CASES = [
-    (b'import std; std.io.print("abc");\n:quit\n', b'> abc\n> '),
-    (b'import std; std.io.println("abc");\n:quit\n', b'> abc\n> '),
-    (b'import std; std.io.print("a"); std.io.print("b");\n:quit\n',
+    (b'import std; std.console.write("abc");\n:quit\n', b'> abc\n> '),
+    (b'import std; std.console.write_line("abc");\n:quit\n', b'> abc\n> '),
+    (b'import std; std.console.write("a"); std.console.write("b");\n:quit\n',
      b'> ab\n> '),
 ]
 

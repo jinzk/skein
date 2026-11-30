@@ -37,8 +37,8 @@ def run_cases():
         "std.generator.next(g);\n"
         "let v = std.generator.next(g, "
         "std.error.new(\"cancel\", \"stop\")) on error(e) {\n"
-        "  std.io.print(std.error.kind(e));\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(0);\n"
         "};\n"
         "v\n",
@@ -53,9 +53,9 @@ def run_cases():
         "generator close",
         "import std;\n"
         "func g() {\n"
-        "  defer std.io.print(\"cleanup\");\n"
+        "  defer std.console.write(\"cleanup\");\n"
         "  yield 1;\n"
-        "  std.io.print(\"after\");\n"
+        "  std.console.write(\"after\");\n"
         "  yield 2;\n"
         "}\n"
         "let gen = g();\n"
@@ -75,13 +75,13 @@ def run_cases():
         "generator drop warning",
         "import std;\n"
         "func g() {\n"
-        "  defer std.io.print(\"cleanup\");\n"
+        "  defer std.console.write(\"cleanup\");\n"
         "  yield 1;\n"
         "}\n"
         "let gen = g();\n"
         "std.generator.next(gen);\n"
         "gen = null;\n"
-        "std.io.print(\"after drop\");\n",
+        "std.console.write(\"after drop\");\n",
         stdout="after drop",
         stderr="suspended generator dropped without close",
         code=0,
@@ -90,14 +90,14 @@ def run_cases():
         "generator close no warning",
         "import std;\n"
         "func g() {\n"
-        "  defer std.io.print(\"cleanup\");\n"
+        "  defer std.console.write(\"cleanup\");\n"
         "  yield 1;\n"
         "}\n"
         "let gen = g();\n"
         "std.generator.next(gen);\n"
         "std.generator.close(gen);\n"
         "gen = null;\n"
-        "std.io.print(\"after close\");\n",
+        "std.console.write(\"after close\");\n",
         stdout="cleanup",
         not_stderr="dropped without close",
     )
@@ -108,7 +108,7 @@ def run_cases():
         "let gen = g();\n"
         "std.generator.next(gen);\n"
         "gen = null;\n"
-        "std.io.print(\"after\");\n",
+        "std.console.write(\"after\");\n",
         stdout="after",
         not_stderr="dropped without close",
     )
@@ -116,7 +116,7 @@ def run_cases():
         "generator shutdown no warning",
         "import std;\n"
         "func g() {\n"
-        "  defer std.io.print(\"cleanup\");\n"
+        "  defer std.console.write(\"cleanup\");\n"
         "  yield 1;\n"
         "}\n"
         "let gen = g();\n"
@@ -134,8 +134,8 @@ def run_cases():
         "let gen = g();\n"
         "std.generator.next(gen);\n"
         "let v = std.generator.close(gen) on error(e) {\n"
-        "  std.io.print(std.error.kind(e));\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(false);\n"
         "};\n"
         "v\n"
@@ -152,8 +152,8 @@ def run_cases():
         "generator close before start",
         "import std;\n"
         "func never() {\n"
-        "  std.io.print(\"started\");\n"
-        "  defer std.io.print(\"never cleanup\");\n"
+        "  std.console.write(\"started\");\n"
+        "  defer std.console.write(\"never cleanup\");\n"
         "  yield 1;\n"
         "}\n"
         "let gen = never();\n"
@@ -221,8 +221,8 @@ def run_cases():
         "on error runtime",
         "import std;\n"
         "let v = (1 / 0) on error(e) {\n"
-        "  std.io.print(std.error.kind(e));\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(42);\n"
         "};\n"
         "v\n",
@@ -233,9 +233,9 @@ def run_cases():
         "import std;\n"
         "func f() { std.error.fail!(\"boom\"); }\n"
         "let v = f() on error(e) {\n"
-        "  std.io.print(std.type.kind_of(e));\n"
-        "  std.io.print(std.error.kind(e));\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(std.type.kind_of(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(7);\n"
         "};\n"
         "v\n",
@@ -277,7 +277,7 @@ def run_cases():
         "  yield 1;\n"
         "}\n"
         "let v = std.generator.next(broken()) on error(e) {\n"
-        "  std.io.print(std.error.kind(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
         "  std.error.recover!(str(e));\n"
         "};\n"
         "v\n",
@@ -350,7 +350,7 @@ def run_cases():
         "func count(n) {\n"
         "  for (let i in std.utils.range(n)) { yield i; }\n"
         "}\n"
-        "for (let x in count(3)) { std.io.print(x); }\n",
+        "for (let x in count(3)) { std.console.write(x); }\n",
         stdout_all=["0", "1", "2"],
     )
     check(
@@ -385,9 +385,9 @@ def run_cases():
         "import std;\n"
         "let r = std.result.capture(func() { return 1 / 0; });\n"
         "let e = std.result.error(r);\n"
-        'std.io.println(str(std.error.location(e)["line"]));\n'
-        "std.io.println(str((std.error.trace(e)).length()));\n"
-        "std.io.println(std.error.format_trace(e));\n",
+        'std.console.write_line(str(std.error.location(e)["line"]));\n'
+        "std.console.write_line(str((std.error.trace(e)).length()));\n"
+        "std.console.write_line(std.error.format_trace(e));\n",
         stdout_all=["2", "1", "runtime: division by zero",
                     "in <anonymous>() called from line 2"],
     )
@@ -405,9 +405,9 @@ def run_cases():
             "std.thread.Message.from({}));\n"
             "let r = t.join();\n"
             'let e = r["error"];\n'
-            'std.io.println(str(std.error.location(e)["line"]));\n'
-            "std.io.println(str((std.error.trace(e)).length()));\n"
-            "std.io.println(std.error.format_trace(e));\n",
+            'std.console.write_line(str(std.error.location(e)["line"]));\n'
+            "std.console.write_line(str((std.error.trace(e)).length()));\n"
+            "std.console.write_line(std.error.format_trace(e));\n",
             stdout_all=["2", "1", "fail: thread boom",
                         "in main() called from"],
         )
@@ -428,8 +428,8 @@ def run_cases():
             f"let t = std.thread.spawn_script({skein_string(tuple_worker)}, "
             'std.thread.Message.from({"d": d}));\n'
             "let r = t.join();\n"
-            'std.io.println(str(r["ok"]));\n'
-            'std.io.println(str(r["value"]));\n',
+            'std.console.write_line(str(r["ok"]));\n'
+            'std.console.write_line(str(r["value"]));\n',
             stdout_all=["true", "42"],
         )
         struct_worker = os.path.join(tuple_thread_tmp, "struct_worker.skein")
@@ -451,8 +451,8 @@ def run_cases():
             f"let t = std.thread.spawn_script({skein_string(struct_worker)}, "
             'std.thread.Message.from({"d": d, "k": k}));\n'
             "let r = t.join();\n"
-            'std.io.println(str(r["ok"]));\n'
-            'std.io.println(str(r["value"]));\n',
+            'std.console.write_line(str(r["ok"]));\n'
+            'std.console.write_line(str(r["value"]));\n',
             stdout_all=["true", "42"],
         )
     check(
@@ -475,8 +475,8 @@ def run_cases():
         "result on error handler",
         "import std;\n"
         "let v = std.result.err(\"boom\") on error(e) {\n"
-        "  std.io.print(std.error.kind(e));\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(7);\n"
         "};\n"
         "v\n",
@@ -487,7 +487,7 @@ def run_cases():
         "import std;\n"
         "func f() { return std.result.err(\"inner\"); }\n"
         "let v = (f() on error(e) { std.error.pass!(e); }) on error(e2) {\n"
-        "  std.io.print(\"outer \" + str(e2));\n"
+        "  std.console.write(\"outer \" + str(e2));\n"
         "  std.error.recover!(9);\n"
         "};\n"
         "v\n",
@@ -536,7 +536,7 @@ def run_cases():
         "  std.error.fail!(\"boom\");\n"
         "  1;\n"
         "} on error(e) {\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(42);\n"
         "};\n"
         "v\n",
@@ -548,7 +548,7 @@ def run_cases():
         "let v = do {\n"
         "  1 / 0;\n"
         "} on error(e) {\n"
-        "  std.io.print(std.error.kind(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
         "  std.error.recover!(-1);\n"
         "};\n"
         "v\n",
@@ -569,7 +569,7 @@ def run_cases():
         "let v = do {\n"
         "  std.result.err(\"bad\");\n"
         "} on error(e) {\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(12);\n"
         "};\n"
         "v\n",
@@ -583,8 +583,8 @@ def run_cases():
         "} on error(e) { std.error.recover!(1); };\n"
         "let b = do {\n"
         "} on error(e) { std.error.recover!(2); };\n"
-        "std.io.print(a);\n"
-        "std.io.print(b);\n",
+        "std.console.write(a);\n"
+        "std.console.write(b);\n",
         stdout_all=["null", "null"],
     )
     check(
@@ -596,7 +596,7 @@ def run_cases():
         "  } on error(e) { std.error.pass!(e); };\n"
         "}\n"
         "let v = inner() on error(e) {\n"
-        "  std.io.print(\"outer \" + str(e));\n"
+        "  std.console.write(\"outer \" + str(e));\n"
         "  std.error.recover!(8);\n"
         "};\n"
         "v\n",
@@ -628,8 +628,8 @@ def run_cases():
         "  } on error(e) { std.error.recover!(0); };\n"
         "  total = total + v;\n"
         "}\n"
-        "std.io.print(total);\n"
-        "std.io.print(i);\n",
+        "std.console.write(total);\n"
+        "std.console.write(i);\n",
         stdout_all=["40", "4"],
     )
     check(
@@ -660,20 +660,20 @@ def run_cases():
         "import std;\n"
         "func f(flag) {\n"
         "  return do {\n"
-        "    defer std.io.print(\"deferred\");\n"
+        "    defer std.console.write(\"deferred\");\n"
         "    if (flag) { std.error.fail!(\"flagged\"); }\n"
         "    1;\n"
         "  } on error(e) { std.error.recover!(2); };\n"
         "}\n"
-        "std.io.print(f(false));\n"
-        "std.io.print(f(true));\n",
+        "std.console.write(f(false));\n"
+        "std.console.write(f(true));\n",
         stdout_all=["deferred", "1", "deferred", "2"],
     )
     check(
         "block expression statement",
         "import std;\n"
         "do {\n"
-        "  std.io.print(\"x\");\n"
+        "  std.console.write(\"x\");\n"
         "};\n",
         stdout="x",
     )
@@ -691,7 +691,7 @@ def run_cases():
         "import std;\n"
         "func bad() { std.error.fail!(\"task boom\"); }\n"
         "let v = (std.task.catch(launch bad()).wait()) on error(e) {\n"
-        "  std.io.print(\"task \" + str(e));\n"
+        "  std.console.write(\"task \" + str(e));\n"
         "  std.error.recover!(3);\n"
         "};\n"
         "v\n",
@@ -745,9 +745,9 @@ def run_cases():
         "defer order",
         "import std;\n"
         "func f() {\n"
-        "  defer std.io.print(\"a\");\n"
-        "  defer std.io.print(\"b\");\n"
-        "  std.io.print(\"x\");\n"
+        "  defer std.console.write(\"a\");\n"
+        "  defer std.console.write(\"b\");\n"
+        "  std.console.write(\"x\");\n"
         "}\n"
         "f();\n",
         stdout_all=["x", "b", "a"],
@@ -756,8 +756,8 @@ def run_cases():
         "defer block scope",
         "import std;\n"
         "func f() {\n"
-        "  { defer std.io.print(\"block\"); std.io.print(\"in\"); }\n"
-        "  std.io.print(\"after\");\n"
+        "  { defer std.console.write(\"block\"); std.console.write(\"in\"); }\n"
+        "  std.console.write(\"after\");\n"
         "}\n"
         "f();\n",
         stdout_all=["in", "block", "after"],
@@ -767,7 +767,7 @@ def run_cases():
         "import std;\n"
         "let x = 100;\n"
         "func f() {\n"
-        "  defer std.io.print(str(x));\n"
+        "  defer std.console.write(str(x));\n"
         "  let x = 5;\n"
         "}\n"
         "f();\n",
@@ -778,7 +778,7 @@ def run_cases():
         "import std;\n"
         "func f() {\n"
         "  let x = 1;\n"
-        "  { defer std.io.print(str(x)); let x = 2; }\n"
+        "  { defer std.console.write(str(x)); let x = 2; }\n"
         "}\n"
         "f();\n",
         stderr="references x before its declaration",
@@ -788,7 +788,7 @@ def run_cases():
         "import std;\n"
         "func f() {\n"
         "  let x = 5;\n"
-        "  defer std.io.print(str(func() { return x; }()));\n"
+        "  defer std.console.write(str(func() { return x; }()));\n"
         "  x = 7;\n"
         "}\n"
         "f();\n",
@@ -799,8 +799,8 @@ def run_cases():
         "import std;\n"
         "func f() {\n"
         "  let x = 1;\n"
-        "  { let x = 2; defer std.io.print(str(x)); }\n"
-        "  defer std.io.print(str(x));\n"
+        "  { let x = 2; defer std.console.write(str(x)); }\n"
+        "  defer std.console.write(str(x));\n"
         "}\n"
         "f();\n",
         stdout="21",
@@ -811,13 +811,13 @@ def run_cases():
         "func boom() { std.error.fail!(\"boom\"); }\n"
         "func f() {\n"
         "  let x = 1;\n"
-        "  defer std.io.print(str(x));\n"
+        "  defer std.console.write(str(x));\n"
         "  let v = boom() on error(e) {\n"
         "    let y = 2;\n"
-        "    defer std.io.print(str(y));\n"
+        "    defer std.console.write(str(y));\n"
         "    std.error.recover!(5);\n"
         "  };\n"
-        "  std.io.print(str(v));\n"
+        "  std.console.write(str(v));\n"
         "}\n"
         "f();\n",
         stdout="251",
@@ -834,8 +834,8 @@ def run_cases():
         "    g = h;\n"
         "    std.error.recover!(y);\n"
         "  };\n"
-        "  std.io.print(str(v));\n"
-        "  std.io.print(str(g()));\n"
+        "  std.console.write(str(v));\n"
+        "  std.console.write(str(g()));\n"
         "}\n"
         "f();\n",
         stdout="44",
@@ -844,17 +844,17 @@ def run_cases():
         "defer return",
         "import std;\n"
         "func f() {\n"
-        "  defer std.io.print(\"cleanup\");\n"
+        "  defer std.console.write(\"cleanup\");\n"
         "  return 1;\n"
         "}\n"
-        "std.io.print(f());\n",
+        "std.console.write(f());\n",
         stdout_all=["cleanup", "1"],
     )
     check(
         "defer on error",
         "import std;\n"
         "func f() {\n"
-        "  defer std.io.print(\"cleanup\");\n"
+        "  defer std.console.write(\"cleanup\");\n"
         "  let x = 1 / 0;\n"
         "}\n"
         "f();\n",
@@ -865,12 +865,12 @@ def run_cases():
         "defer preserves fail payload",
         "import std;\n"
         "func f() {\n"
-        "  defer std.io.print(\"cleanup\");\n"
+        "  defer std.console.write(\"cleanup\");\n"
         "  std.error.fail!(\"boom\");\n"
         "}\n"
         "let v = f() on error(e) {\n"
-        "  std.io.print(std.error.kind(e));\n"
-        "  std.io.print(str(e));\n"
+        "  std.console.write(std.error.kind(e));\n"
+        "  std.console.write(str(e));\n"
         "  std.error.recover!(1);\n"
         "};\n"
         "v\n",
@@ -885,7 +885,7 @@ def run_cases():
         "  return 1;\n"
         "}\n"
         "let v = f() on error(e) {\n"
-        "  std.io.print(\"caught \" + str(e));\n"
+        "  std.console.write(\"caught \" + str(e));\n"
         "  std.error.recover!(2);\n"
         "};\n"
         "v\n",
@@ -900,7 +900,7 @@ def run_cases():
         "  std.error.fail!(\"main boom\");\n"
         "}\n"
         "let v = f() on error(e) {\n"
-        "  std.io.print(\"caught \" + str(e));\n"
+        "  std.console.write(\"caught \" + str(e));\n"
         "  std.error.recover!(3);\n"
         "};\n"
         "v\n",
@@ -911,17 +911,17 @@ def run_cases():
         "defer loop break",
         "import std;\n"
         "for (let i in std.utils.range(5)) {\n"
-        "  defer std.io.print(\"done \" + str(i));\n"
+        "  defer std.console.write(\"done \" + str(i));\n"
         "  if (i == 1) { break; }\n"
-        "  std.io.print(\"body \" + str(i));\n"
+        "  std.console.write(\"body \" + str(i));\n"
         "}\n",
         stdout_all=["body 0", "done 0", "done 1"],
     )
     check(
         "defer root rejected",
         "import std;\n"
-        "defer std.io.print(\"root\");\n"
-        "std.io.print(\"body\");\n",
+        "defer std.console.write(\"root\");\n"
+        "std.console.write(\"body\");\n",
         stdout="body",
         stderr="defer is only allowed inside a function or block",
     )
@@ -983,7 +983,7 @@ def run_cases():
           '  if (n < 3) { return std.result.err("boom"); }\n'
           '  return std.result.ok(n);\n'
           '}, {"attempts": 5, "delay_ms": 0});\n'
-          'std.io.print(r);\nstd.io.print(n);\n',
+          'std.console.write(r);\nstd.console.write(n);\n',
           stdout_all=["ok(3)", "3"])
     check("task retry exhausts attempts",
           'import std;\n'
@@ -992,7 +992,7 @@ def run_cases():
           '  n = n + 1;\n'
           '  return std.result.err("boom");\n'
           '}, {"attempts": 3});\n'
-          'std.io.print(n);\nstd.io.print(std.result.is_err(r));\n',
+          'std.console.write(n);\nstd.console.write(std.result.is_err(r));\n',
           stdout_all=["3", "true"])
     check("task retry filters error kinds",
           'import std;\n'
@@ -1001,7 +1001,7 @@ def run_cases():
           '  n = n + 1;\n'
           '  return std.result.err("boom");\n'
           '}, {"attempts": 5, "retry_on": "other"});\n'
-          'std.io.print(n);\nstd.io.print(std.result.is_err(r));\n',
+          'std.console.write(n);\nstd.console.write(std.result.is_err(r));\n',
           stdout_all=["1", "true"])
     check("task retry rejects bad options",
           'import std;\n'
@@ -1010,7 +1010,7 @@ def run_cases():
     check("task timeout returns result",
           'import std;\n'
           'let r = std.task.timeout(std.task.sleep(100), 1);\n'
-          'std.io.print(std.result.is_err(r));\n',
+          'std.console.write(std.result.is_err(r));\n',
           stdout="true")
     check("task rate limit",
           'import std;\n'
@@ -1019,7 +1019,7 @@ def run_cases():
           'std.task.acquire(l);\n'
           'std.task.acquire(l);\n'
           'std.task.acquire(l);\n'
-          'std.io.print(std.time.monotonic_ms() - start >= 90);\n',
+          'std.console.write(std.time.monotonic_ms() - start >= 90);\n',
           stdout="true")
     check("task bounded parallel map",
           'import std;\n'
@@ -1030,10 +1030,10 @@ def run_cases():
           '}\n'
           'let r = std.task.bounded_parallel_map(\n'
           '  [1, 2, 3], 2, func(x) { return launch work(x); });\n'
-          'std.io.print((r).length());\n'
-          'std.io.print(std.result.value(r[0]));\n'
-          'std.io.print(std.result.is_err(r[1]));\n'
-          'std.io.print(std.result.value(r[2]));\n',
+          'std.console.write((r).length());\n'
+          'std.console.write(std.result.value(r[0]));\n'
+          'std.console.write(std.result.is_err(r[1]));\n'
+          'std.console.write(std.result.value(r[2]));\n',
           stdout_all=["3", "2", "true", "6"])
     check("task bounded parallel map limit",
           'import std;\n'
@@ -1048,24 +1048,24 @@ def run_cases():
           stderr="wait expects a task, got int")
     check("wait is no longer reserved",
           'let wait = 1;\n'
-          'std.io.println(wait);\n',
+          'std.console.write_line(wait);\n',
           stdout="1")
     check("wait may name a function",
           'func wait() { return 1; }\n'
-          'std.io.println((wait)());\n',
+          'std.console.write_line((wait)());\n',
           stdout="1")
     check("bare wait is an identifier in launch",
           'import std;\n'
           'func wait() { return 1; }\n'
           'let t = launch wait();\n'
-          'std.io.println(std.task.wait!(t));\n',
+          'std.console.write_line(std.task.wait!(t));\n',
           stdout="1")
     check("member names may be keywords",
           'import std;\n'
           'func work(n) { return n + 1; }\n'
           'let t = launch work(1);\n'
-          'std.io.print(t.wait());\n'
-          'std.io.print(std.task.wait(t));\n'
-          'std.io.print(std.regex.match("a", "a"));\n'
-          'std.io.print(std.type.kind_of(std.process.wait));\n',
+          'std.console.write(t.wait());\n'
+          'std.console.write(std.task.wait(t));\n'
+          'std.console.write(std.regex.match("a", "a"));\n'
+          'std.console.write(std.type.kind_of(std.process.wait));\n',
           stdout_all=["2", "2", "true", "builtin"])

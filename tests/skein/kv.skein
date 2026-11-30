@@ -13,12 +13,12 @@ func kv_facade(s: kv.StoreApi) {
 ts_test("kv put get delete", func() {
   let store = kv.open(db_path);
   ts_eq(store.backend, "sqlite");
-  ts_eq(store.put("a", "1"), true);
+  ts_same(store.put("a", "1"), 1);
   ts_eq(std.bytes.to_string(kv_facade(store)), "1");
   ts_eq(store.has("a"), true);
-  ts_eq(store.put("a", "2"), true);
+  ts_same(store.put("a", "2"), 1);
   ts_eq(std.bytes.to_string(store.get("a")), "2");
-  ts_eq(store.delete("a"), true);
+  ts_same(store.delete("a"), 1);
   ts_eq(store.get("a"), null);
   ts_eq(store.count(), 0);
   store.close();
@@ -28,9 +28,9 @@ ts_test("kv binary values", func() {
   let store = kv.open(db_path);
   let key = std.bytes.from_hex("00ff");
   let value = std.bytes.from_hex("000a0dff");
-  ts_eq(store.put(key, value), true);
+  ts_same(store.put(key, value), 1);
   ts_eq(store.get(key), value);
-  ts_eq(store.delete(key), true);
+  ts_same(store.delete(key), 1);
   store.close();
 });
 
@@ -57,7 +57,7 @@ ts_test("kv open_options dict", func() {
   let options = kv.open_options({"table": "custom_kv"});
   ts_eq(std.dict.get(options, "table", null), "custom_kv");
   let store = kv.open(db_path, options);
-  ts_eq(store.put("x", "y"), true);
+  ts_same(store.put("x", "y"), 1);
   ts_eq(std.bytes.to_string(store.get("x")), "y");
   store.clear();
   store.close();
@@ -65,7 +65,7 @@ ts_test("kv open_options dict", func() {
 
 ts_test("kv dict open options", func() {
   let store = kv.open(db_path, {"table": "custom_kv", "busy_timeout_ms": 5000});
-  ts_eq(store.put("x", "y"), true);
+  ts_same(store.put("x", "y"), 1);
   ts_eq(std.bytes.to_string(store.get("x")), "y");
   store.clear();
   store.close();
@@ -90,6 +90,46 @@ ts_test("kv invalid options", func() {
   }, "busy_timeout_ms");
 });
 
+ts_test("kv task methods wrap sync results", func() {
+  let store = kv.open(db_path, {"table": "task_kv"});
+  store.clear();
+  ts_same(store.put_task("a", "1").wait(), 1);
+  ts_eq(std.bytes.to_string(store.get_task("a").wait()), "1");
+  ts_true(store.has_task("a").wait());
+  ts_same(store.scan_task("a", 0).wait()[0]["value"],
+          std.bytes.from_string("1"));
+  ts_same(store.count_task().wait(), 1);
+  ts_same(store.delete_task("a").wait(), 1);
+  ts_same(store.put("b", "2"), 1);
+  ts_same(store.clear_task().wait(), 1);
+  ts_true(store.close_task().wait());
+});
+
+ts_test("kv errors use kv kind", func() {
+  let store = kv.open(db_path, {"table": "error_kv"});
+  let bad_key = std.result.capture(func() { store.get(1); });
+  ts_eq(std.error.kind(std.result.error(bad_key)), "kv.invalid_key");
+  let bad_value = std.result.capture(func() { store.put("k", 1); });
+  ts_eq(std.error.kind(std.result.error(bad_value)), "kv.invalid_value");
+  let bad_prefix = std.result.capture(func() { store.scan(1, 0); });
+  ts_eq(std.error.kind(std.result.error(bad_prefix)), "kv.invalid_prefix");
+  let bad_limit = std.result.capture(func() { store.scan("", -1); });
+  ts_eq(std.error.kind(std.result.error(bad_limit)), "kv.invalid_limit");
+  store.close();
+  let bad_path = std.result.capture(func() { kv.open(""); });
+  ts_eq(std.error.kind(std.result.error(bad_path)), "kv.invalid_path");
+  let bad_lsm = std.result.capture(func() { kv.open("rocksdb://x"); });
+  ts_eq(std.error.kind(std.result.error(bad_lsm)), "kv.backend_unavailable");
+  let bad_option = std.result.capture(func() {
+    kv.open(db_path, {"nope": 1});
+  });
+  ts_eq(std.error.kind(std.result.error(bad_option)), "kv.invalid_option");
+  let bad_table = std.result.capture(func() {
+    kv.open(db_path, {"table": "bad table"});
+  });
+  ts_eq(std.error.kind(std.result.error(bad_table)), "kv.invalid_table");
+});
+
 ts_test("kv relative path uses thread cwd", func() {
   let original_cwd = std.fs.cwd();
   let relative_temp = std.fs.mkdtemp({"prefix": "skein-kv-relative-"});
@@ -97,7 +137,7 @@ ts_test("kv relative path uses thread cwd", func() {
   let absolute = path.join([relative_temp, name], {"style": path.HOST});
   std.fs.chdir(relative_temp);
   let store = kv.open(name);
-  ts_eq(store.put("r", "1"), true);
+  ts_same(store.put("r", "1"), 1);
   store.close();
   std.fs.chdir(original_cwd);
   ts_true(std.fs.exists(absolute));

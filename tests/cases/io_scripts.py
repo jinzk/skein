@@ -96,8 +96,8 @@ def run_cases():
             "import std;\n"
             f'let n = std.fs.write_text("{quoted_text}", "中国", '
             '{"encoding": "gbk"});\n'
-            'std.io.println(str(n));\n'
-            f'std.io.println(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
+            'std.console.write_line(str(n));\n'
+            f'std.console.write_line(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
             f'std.fs.read_text("{quoted_text}", {{"encoding": "gbk"}})\n',
             stdout_all=["4", "d6d0b9fa", "中国"],
         )
@@ -106,8 +106,8 @@ def run_cases():
             "import std;\n"
             f'let n = std.fs.write_text("{quoted_text}", "中", '
             '{"encoding": "utf-16"});\n'
-            'std.io.println(str(n));\n'
-            f'std.io.println(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
+            'std.console.write_line(str(n));\n'
+            f'std.console.write_line(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
             f'std.fs.read_text("{quoted_text}", {{"encoding": "utf-16"}})\n',
             stdout_all=["4", "fffe2d4e", "中"],
         )
@@ -116,7 +116,7 @@ def run_cases():
             "import std;\n"
             f'let n = std.fs.write_text("{quoted_text}", "é", '
             '{"encoding": "ascii", "errors": "replace"});\n'
-            'std.io.println(str(n));\n'
+            'std.console.write_line(str(n));\n'
             f'std.bytes.hex(std.fs.read_bytes("{quoted_text}"))\n',
             stdout_all=["1", "3f"],
         )
@@ -369,7 +369,7 @@ def run_cases():
             'let n = std.io.copy(src, dst);\n'
             'let r = std.result.capture(func() { return '
             'std.io.copy(dst, src); });\n'
-            'std.io.println(str(n));\n'
+            'std.console.write_line(str(n));\n'
             'std.error.kind(std.result.error(r));\n'
             'std.io.close(dst);\n'
             'std.io.close(src);\n'
@@ -492,11 +492,11 @@ def run_cases():
                 'import std;\n'
                 'let line: any = std.io.read_line_task(std.io.stdin, '
                 '{"timeout_ms": 1000}).wait();\n'
-                'std.io.print(std.bytes.to_string(line));\n'
-                'std.io.print("|");\n'
+                'std.console.write(std.bytes.to_string(line));\n'
+                'std.console.write("|");\n'
                 'let n = std.io.write_text_task(std.io.stderr, '
                 '"err-task\\n", {"timeout_ms": 1000}).wait();\n'
-                'std.io.print(str(n));\n'
+                'std.console.write(str(n));\n'
             )
         proc = subprocess.run(
             [BIN, stdio_script], input=b"from pipe\n", capture_output=True,
@@ -566,15 +566,15 @@ def run_cases():
             'std.fs.write_text(root + "/a/b/a.txt", "first");\n'
             'std.fs.write_text(root + "/a/b/b.bin", "second");\n'
             'let st = std.fs.stat(root + "/a/b/a.txt", {});\n'
-            'std.io.println("mkdir=" + str(first) + "," + str(second));\n'
-            'std.io.println("stat=" + st["kind"] + "," + str(st["size"]) + '
+            'std.console.write_line("mkdir=" + str(first) + "," + str(second));\n'
+            'std.console.write_line("stat=" + st["kind"] + "," + str(st["size"]) + '
             '"," + str(std.dict.has(st, "mtime_ns") == 1));\n'
-            'std.io.println("listdir=" + '
+            'std.console.write_line("listdir=" + '
             'str(std.fs.listdir(root + "/a/b", {})));\n'
-            'std.io.println("absolute=" + str('
+            'std.console.write_line("absolute=" + str('
             'std.fs.listdir(root + "/a/b", '
             '{"absolute": true, "sorted": false}).length() == 2));\n'
-            'std.io.println("dir_kind=" + '
+            'std.console.write_line("dir_kind=" + '
             'std.fs.stat(root + "/a/b", {})["kind"]);\n',
             stdout_all=["mkdir=true,false", "stat=file,5,true",
                         "listdir=[a.txt, b.bin]", "absolute=true",
@@ -616,22 +616,22 @@ def run_cases():
             'let removed = std.fs.remove(root + "/ops/c.txt", {});\n'
             'let missing = std.fs.remove(root + "/ops/c.txt", '
             '{"missing_ok": true});\n'
-            'std.io.println("copy=" + str(copied) + "," + '
+            'std.console.write_line("copy=" + str(copied) + "," + '
             'str(overwritten));\n'
-            'std.io.println("rename=" + str(renamed) + "," + '
+            'std.console.write_line("rename=" + str(renamed) + "," + '
             'str(renamed_exists));\n'
-            'std.io.println("remove=" + str(removed) + "," + '
+            'std.console.write_line("remove=" + str(removed) + "," + '
             'str(missing));\n'
             'std.fs.mkdir(root + "/tree/src/nested", {"recursive": true});\n'
             'std.fs.write_text(root + "/tree/src/one.txt", "abc");\n'
             'std.fs.write_text(root + "/tree/src/nested/two.txt", "de");\n'
             'let tree = std.fs.copy(root + "/tree/src", '
             'root + "/tree/dst", {"recursive": true});\n'
-            'std.io.println("tree=" + str(tree) + "," + str(std.fs.exists('
+            'std.console.write_line("tree=" + str(tree) + "," + str(std.fs.exists('
             'root + "/tree/dst/nested/two.txt")));\n'
             'let tree_removed = std.fs.remove(root + "/tree", '
             '{"recursive": true, "missing_ok": true});\n'
-            'std.io.println("tree_removed=" + str(tree_removed) + "," + '
+            'std.console.write_line("tree_removed=" + str(tree_removed) + "," + '
             'str(std.fs.exists(root + "/tree")));\n',
             stdout_all=["copy=7,7", "rename=null,true", "remove=true,false",
                         "tree=5,true", "tree_removed=true,false"],
@@ -643,7 +643,7 @@ def run_cases():
             f'let root = "{quoted_fs_root}";\n'
             'let exe = std.fs.which(std.sys.executable());\n'
             'let missing = std.fs.which("definitely-not-a-real-tool-xyz");\n'
-            'std.io.println("which=" + str(exe != null) + "," + '
+            'std.console.write_line("which=" + str(exe != null) + "," + '
             'str(missing));\n'
             'std.fs.mkdir(root + "/search/nested", {"recursive": true});\n'
             'std.fs.write_text(root + "/search/a.txt", "x");\n'
@@ -652,15 +652,15 @@ def run_cases():
             'let recursive = std.fs.glob(root + "/search/**/*.txt", '
             '{"recursive": true});\n'
             'let none = std.fs.glob(root + "/search/no-match-*", {});\n'
-            'std.io.println("glob=" + str((simple).length() == 1) + "," + '
+            'std.console.write_line("glob=" + str((simple).length() == 1) + "," + '
             'str((recursive).length() > 1) + "," + '
             'str((none).length() == 0));\n'
             'let temp = std.fs.mkdtemp({"prefix": "skein-io-"});\n'
-            'std.io.println("mkdtemp=" + '
+            'std.console.write_line("mkdtemp=" + '
             'str(std.fs.stat(temp, {})["kind"]) + "," + str('
             'std.string.starts_with(path.basename(temp, {"style": path.HOST}), '
             '"skein-io-") == 1));\n'
-            'std.io.println("mkdtemp_removed=" + str(std.fs.remove(temp, '
+            'std.console.write_line("mkdtemp_removed=" + str(std.fs.remove(temp, '
             '{"recursive": true, "missing_ok": true})));\n',
             stdout_all=["which=true,null", "glob=true,true,true",
                         "mkdtemp=dir,true", "mkdtemp_removed=true"],
@@ -719,19 +719,19 @@ def run_cases():
             'let rmtemp = std.fs.remove_task(td, '
             '{"recursive": true, "missing_ok": true, '
             '"timeout_ms": 1000}).wait();\n'
-            'std.io.println("mkdir=" + str(a));\n'
-            'std.io.println("writes=" + str(w) + "," + str(wb) + "," + '
+            'std.console.write_line("mkdir=" + str(a));\n'
+            'std.console.write_line("writes=" + str(w) + "," + str(wb) + "," + '
             'str(at) + "," + str(ab));\n'
-            'std.io.println("reads=" + rt + "," + rb);\n'
-            'std.io.println("exists_stat=" + str(ex) + "," + st["kind"] + '
+            'std.console.write_line("reads=" + rt + "," + rb);\n'
+            'std.console.write_line("exists_stat=" + str(ex) + "," + st["kind"] + '
             '"," + str(st["size"]));\n'
-            'std.io.println("listdir=" + str((ld).length()));\n'
-            'std.io.println("copy_rename=" + str(cp) + "," + str(rn));\n'
-            'std.io.println("glob_which=" + str((gl).length()) + "," + '
+            'std.console.write_line("listdir=" + str((ld).length()));\n'
+            'std.console.write_line("copy_rename=" + str(cp) + "," + str(rn));\n'
+            'std.console.write_line("glob_which=" + str((gl).length()) + "," + '
             'str(wh));\n'
-            'std.io.println("mkdtemp=" + str(std.string.starts_with('
+            'std.console.write_line("mkdtemp=" + str(std.string.starts_with('
             'path.basename(td, {"style": path.HOST}), "task-") == 1));\n'
-            'std.io.println("remove=" + str(rm1) + "," + str(rm2) + "," + '
+            'std.console.write_line("remove=" + str(rm1) + "," + str(rm2) + "," + '
             'str(rmtemp));\n',
             stdout_all=["mkdir=true", "writes=3,2,2,1",
                         "reads=abcde,00ff10", "exists_stat=true,file,5",
@@ -749,27 +749,27 @@ def run_cases():
             f'let root = "{quoted_fs_root}/errors";\n'
             'std.fs.mkdir(root, {"recursive": true});\n'
             'std.fs.write_text(root + "/file.txt", "x");\n'
-            'std.io.println("read_missing=" + kind(func() { return '
+            'std.console.write_line("read_missing=" + kind(func() { return '
             'std.fs.read_text(root + "/missing"); }));\n'
-            'std.io.println("write_missing_dir=" + kind(func() { return '
+            'std.console.write_line("write_missing_dir=" + kind(func() { return '
             'std.fs.write_text(root + "/missing/x", "y"); }));\n'
-            'std.io.println("read_bytes_missing=" + kind(func() { return '
+            'std.console.write_line("read_bytes_missing=" + kind(func() { return '
             'std.fs.read_bytes(root + "/missing"); }));\n'
-            'std.io.println("mkdir_not_dir=" + kind(func() { return '
+            'std.console.write_line("mkdir_not_dir=" + kind(func() { return '
             'std.fs.mkdir(root + "/file.txt", {"recursive": true}); }));\n'
-            'std.io.println("remove_missing=" + kind(func() { return '
+            'std.console.write_line("remove_missing=" + kind(func() { return '
             'std.fs.remove(root + "/missing"); }));\n'
-            'std.io.println("rename_exists=" + kind(func() { return '
+            'std.console.write_line("rename_exists=" + kind(func() { return '
             'std.fs.rename(root + "/file.txt", root + "/file.txt"); }));\n'
-            'std.io.println("copy_dir=" + kind(func() { return '
+            'std.console.write_line("copy_dir=" + kind(func() { return '
             'std.fs.copy(root, root + "/copy", {}); }));\n'
-            'std.io.println("glob_recursive=" + kind(func() { return '
+            'std.console.write_line("glob_recursive=" + kind(func() { return '
             'std.fs.glob(root + "/**/*.txt"); }));\n'
-            'std.io.println("open_mode=" + kind(func() { return '
+            'std.console.write_line("open_mode=" + kind(func() { return '
             'std.fs.open(root + "/file.txt", "rb"); }));\n'
-            'std.io.println("open_option=" + kind(func() { return '
+            'std.console.write_line("open_option=" + kind(func() { return '
             'std.fs.open(root + "/file.txt", "r", {"nope": 1}); }));\n'
-            'std.io.println("mkdtemp_prefix=" + kind(func() { return '
+            'std.console.write_line("mkdtemp_prefix=" + kind(func() { return '
             'std.fs.mkdtemp({"prefix": "a/b"}); }));\n',
             stdout_all=["read_missing=fs.not_found",
                         "write_missing_dir=fs.not_found",
@@ -782,6 +782,149 @@ def run_cases():
                         "open_mode=fs.invalid_mode",
                         "open_option=fs.invalid_option",
                         "mkdtemp_prefix=fs.invalid_path"],
+        )
+        watch_root = os.path.join(tmp, "fs-watch")
+        quoted_watch_root = watch_root.replace("\\", "\\\\").replace('"', '\\"')
+        check(
+            "std.fs.watch directory events and close",
+            "import std;\n"
+            f'let root = "{quoted_watch_root}";\n'
+            'std.fs.mkdir(root + "/sync", {"recursive": true});\n'
+            'let w = std.fs.watch(root + "/sync", {});\n'
+            'std.fs.write_text(root + "/sync/a.txt", "hello");\n'
+            'let events = w.events(2000);\n'
+            'std.console.write_line("events=" + str(events.length() > 0));\n'
+            'std.console.write_line("first=" + events[0]["type"]);\n'
+            'std.console.write_line("path=" + str(std.string.ends_with('
+            'events[0]["path"], "a.txt")));\n'
+            'std.console.write_line("close=" + str(w.close()) + "," + '
+            'str(w.close()));\n',
+            stdout_all=["events=true", "first=create", "path=1",
+                        "close=true,true"],
+        )
+        check(
+            "std.fs.watch zero timeout",
+            "import std;\n"
+            f'let root = "{quoted_watch_root}";\n'
+            'std.fs.mkdir(root + "/timeout", {"recursive": true});\n'
+            'let w = std.fs.watch(root + "/timeout", {});\n'
+            'std.console.write_line("timeout=" + '
+            'str(w.events(0).length() == 0));\n'
+            'w.close();\n',
+            stdout="timeout=true",
+        )
+        check(
+            "std.fs.watch events_task",
+            "import std;\n"
+            f'let root = "{quoted_watch_root}";\n'
+            'std.fs.mkdir(root + "/task", {"recursive": true});\n'
+            'let w = std.fs.watch(root + "/task", {});\n'
+            'let t = w.events_task(2000);\n'
+            'std.fs.write_text(root + "/task/b.txt", "hello");\n'
+            'let events = t.wait();\n'
+            'std.console.write_line("task_events=" + '
+            'str(events.length() > 0));\n'
+            'w.close();\n',
+            stdout="task_events=true",
+        )
+        check(
+            "std.fs.watch filter",
+            "import std;\n"
+            f'let root = "{quoted_watch_root}";\n'
+            'std.fs.mkdir(root + "/filter", {"recursive": true});\n'
+            'let w = std.fs.watch(root + "/filter", '
+            '{"filter": "keep*.txt"});\n'
+            'std.fs.write_text(root + "/filter/skip.log", "x");\n'
+            'std.fs.write_text(root + "/filter/keep.txt", "y");\n'
+            'let events = w.events(2000);\n'
+            'let ok = events.length() > 0;\n'
+            'for event in events {\n'
+            '  if (!std.string.ends_with(event["path"], "keep.txt")) {\n'
+            '    ok = false;\n'
+            '  }\n'
+            '}\n'
+            'std.console.write_line("filter=" + str(ok));\n'
+            'w.close();\n',
+            stdout="filter=true",
+        )
+        check(
+            "std.fs.watch recursive",
+            "import std;\n"
+            f'let root = "{quoted_watch_root}";\n'
+            'std.fs.mkdir(root + "/rec/sub", {"recursive": true});\n'
+            'let w = std.fs.watch(root + "/rec", {"recursive": true});\n'
+            'std.fs.write_text(root + "/rec/sub/deep.txt", "z");\n'
+            'let events = w.events(2000);\n'
+            'let found = false;\n'
+            'for event in events {\n'
+            '  if (std.string.ends_with(event["path"], "deep.txt")) {\n'
+            '    found = true;\n'
+            '  }\n'
+            '}\n'
+            'std.console.write_line("recursive=" + str(found));\n'
+            'w.close();\n',
+            stdout="recursive=true",
+        )
+        check(
+            "std.fs.watch file delete and rename",
+            "import std;\n"
+            f'let root = "{quoted_watch_root}";\n'
+            'std.fs.mkdir(root + "/files", {"recursive": true});\n'
+            'std.fs.write_text(root + "/files/target.txt", "x");\n'
+            'let w = std.fs.watch(root + "/files/target.txt", {});\n'
+            'std.fs.rename(root + "/files/target.txt", '
+            'root + "/files/renamed.txt", {});\n'
+            'let events = w.events(2000);\n'
+            'let renamed = false;\n'
+            'let old_path = false;\n'
+            'for event in events {\n'
+            '  if (event["type"] == "rename") {\n'
+            '    renamed = true;\n'
+            '    if (std.dict.has(event, "old_path") == 1) {\n'
+            '      old_path = true;\n'
+            '    }\n'
+            '  }\n'
+            '}\n'
+            'std.console.write_line("rename=" + str(renamed) + "," + '
+            'str(old_path));\n'
+            'w.close();\n'
+            'std.fs.write_text(root + "/files/deleted.txt", "y");\n'
+            'let d = std.fs.watch(root + "/files/deleted.txt", {});\n'
+            'std.fs.remove(root + "/files/deleted.txt", {});\n'
+            'let deleted_events = d.events(2000);\n'
+            'let deleted = false;\n'
+            'for event in deleted_events {\n'
+            '  if (event["type"] == "delete") {\n'
+            '    deleted = true;\n'
+            '  }\n'
+            '}\n'
+            'std.console.write_line("delete=" + str(deleted));\n'
+            'd.close();\n',
+            stdout_all=["rename=true,true", "delete=true"],
+        )
+        check(
+            "std.fs.watch structured error kinds",
+            "import std;\n"
+            'func kind(f) {\n'
+            '  let r = std.result.capture(f);\n'
+            '  return std.error.kind(std.result.error(r));\n'
+            '}\n'
+            f'let root = "{quoted_watch_root}";\n'
+            'std.fs.mkdir(root + "/errors", {"recursive": true});\n'
+            'std.fs.write_text(root + "/errors/file.txt", "x");\n'
+            'std.console.write_line("invalid_path=" + kind(func() { return '
+            'std.fs.watch(""); }));\n'
+            'std.console.write_line("not_found=" + kind(func() { return '
+            'std.fs.watch(root + "/errors/missing"); }));\n'
+            'std.console.write_line("invalid_option=" + kind(func() { return '
+            'std.fs.watch(root + "/errors", {"nope": 1}); }));\n'
+            'std.console.write_line("recursive_file=" + kind(func() { return '
+            'std.fs.watch(root + "/errors/file.txt", '
+            '{"recursive": true}); }));\n',
+            stdout_all=["invalid_path=fs.invalid_path",
+                        "not_found=fs.not_found",
+                        "invalid_option=fs.invalid_option",
+                        "recursive_file=fs.invalid_option"],
         )
         check(
             "std.fs open modes are strict",
@@ -797,14 +940,14 @@ def run_cases():
             '  std.io.close(f);\n'
             '  return true;\n'
             '}\n'
-            'std.io.println("modes=" + str(ok("r")) + "," + str(ok("w")) + '
+            'std.console.write_line("modes=" + str(ok("r")) + "," + str(ok("w")) + '
             '"," + str(ok("a")) + "," + str(ok("r+")) + "," + '
             'str(ok("w+")) + "," + str(ok("a+")));\n'
-            'std.io.println("bad_rb=" + kind(func() { return '
+            'std.console.write_line("bad_rb=" + kind(func() { return '
             'std.fs.open(path, "rb"); }));\n'
-            'std.io.println("bad_wb=" + kind(func() { return '
+            'std.console.write_line("bad_wb=" + kind(func() { return '
             'std.fs.open(path, "wb"); }));\n'
-            'std.io.println("bad_rt=" + kind(func() { return '
+            'std.console.write_line("bad_rt=" + kind(func() { return '
             'std.fs.open(path, "rt"); }));\n',
             stdout_all=["modes=true,true,true,true,true,true",
                         "bad_rb=fs.invalid_mode", "bad_wb=fs.invalid_mode",
@@ -822,7 +965,7 @@ def run_cases():
     assert "division by zero" in proc.stderr
     assert "maximum recursion depth" not in proc.stderr
 
-    proc = run('1/0; std.io.print("after");\n')
+    proc = run('1/0; std.console.write("after");\n')
     assert "division by zero" in proc.stderr
     assert "after" not in proc.stdout
 
@@ -870,26 +1013,45 @@ def run_cases():
           stderr="requires an integer")
     check("format precision requires type", 'std.string.format("{:.2}", 1.5)\n',
           stderr="precision requires")
-    check("print formatting", 'std.io.print("x = {}", 3)\n', stdout="x = 3")
-    check("print raw single argument", 'std.io.print("{{}}")\n', stdout="{{}}")
-    check("print multi-arg formatting", 'std.io.print("{} + {} = {}", 1, 2, 3)\n',
+    check("print formatting", 'std.console.write("x = {}", 3)\n', stdout="x = 3")
+    check("print raw single argument", 'std.console.write("{{}}")\n', stdout="{{}}")
+    check("print multi-arg formatting", 'std.console.write("{} + {} = {}", 1, 2, 3)\n',
           stdout="1 + 2 = 3")
-    check("print extra args ignored", 'std.io.print("x", 1)\n', stdout="x")
-    check("print non-string format", 'std.io.print(1, 2)\n',
+    check("print extra args ignored", 'std.console.write("x", 1)\n', stdout="x")
+    check("print non-string format", 'std.console.write(1, 2)\n',
           stderr="first argument must be a string")
-    proc = run('std.io.print("a");\nstd.io.print("b");\n')
+    proc = run('std.console.write("a");\nstd.console.write("b");\n')
     assert proc.stdout == "ab", repr(proc.stdout)
-    proc = run('import std;\nstd.io.print("a");\nstd.io.print("b");\n')
+    proc = run('import std;\nstd.console.write("a");\nstd.console.write("b");\n')
     assert proc.stdout == "ab", repr(proc.stdout)
-    check("println single argument", 'std.io.println("hello")\n', stdout="hello\n")
-    check("println formatting", 'std.io.println("x = {}", 3)\n', stdout="x = 3\n")
-    check("println empty", "std.io.println()\n", stdout="\n")
+    check("println single argument", 'std.console.write_line("hello")\n', stdout="hello\n")
+    check("println formatting", 'std.console.write_line("x = {}", 3)\n', stdout="x = 3\n")
+    check("println empty", "std.console.write_line()\n", stdout="\n")
     check("println appends one newline",
-          'std.io.println("a");\nstd.io.println("b");\n', stdout="a\nb\n")
-    check("println non-string format", "std.io.println(1, 2)\n",
+          'std.console.write_line("a");\nstd.console.write_line("b");\n', stdout="a\nb\n")
+    check("println non-string format", "std.console.write_line(1, 2)\n",
           stderr="first argument must be a string")
-    check("std.io println", 'import std;\nstd.io.println("io")\n',
+    check("console write_line via import", 'import std;\nstd.console.write_line("io")\n',
           stdout="io\n")
+    check("console write returns null", 'import std;\nstd.console.write("x") == null\n',
+          stdout="= true")
+    check("console write_line returns null",
+          'import std;\nstd.console.write_line("x") == null\n',
+          stdout_all=["x", "= true"])
+    check("console read_line from stdin",
+          'import std;\nstd.console.read_line()\nhello\n', stdout="= hello")
+    check("format stays in std.string", 'import std;\nstd.string.format("{}", 7)\n',
+          stdout="= 7")
+    check("old io print removed", 'import std;\nstd.io.print("x")\n',
+          stderr="key not found")
+    check("old io println removed", 'import std;\nstd.io.println("x")\n',
+          stderr="key not found")
+    check("old io input removed", 'import std;\nstd.io.input()\n',
+          stderr="key not found")
+    check("old io format removed", 'import std;\nstd.io.format("{}", 1)\n',
+          stderr="key not found")
+    check("console has no format", 'import std;\nstd.console.format("{}", 1)\n',
+          stderr="key not found")
     check("builtin arity", "std.math.sqrt(4,9)\n", stderr="expects 1 argument")
     check("return outside", "return 5;\n", stderr="return outside function")
     check("break outside", "break;\n", stderr="break outside loop")
@@ -899,9 +1061,9 @@ def run_cases():
           stderr="syntax error: unexpected $")
 
     # Unterminated strings must never hang or crash.
-    check("unterminated string newline", 'std.io.print("unterminated)\n',
+    check("unterminated string newline", 'std.console.write("unterminated)\n',
           stderr="unterminated string literal")
-    proc = run('std.io.print("unterminated)', timeout=5)
+    proc = run('std.console.write("unterminated)', timeout=5)
     assert "unterminated string literal" in proc.stderr
     assert "Segmentation fault" not in proc.stderr
 
@@ -934,10 +1096,10 @@ def run_cases():
               "import std;\nimport aa;\n"
               "let p = std.struct.decode({\"x\": 1, \"y\": 2}, "
               "\"aa.Point\");\n"
-              "std.io.println(p);\nstd.io.println(std.type.kind_of(p));\n"
+              "std.console.write_line(p);\nstd.console.write_line(std.type.kind_of(p));\n"
               "let q = std.struct.decode({\"x\": 3, \"y\": 4}, "
               "\"Point\");\n"
-              "std.io.println(q.x);\n")
+              "std.console.write_line(q.x);\n")
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == [
@@ -952,7 +1114,7 @@ def run_cases():
         with open(script, "w", encoding="utf-8") as f:
             f.write(
                 "#!/usr/bin/env skein\nimport std;\n"
-                'std.io.println("script");\n'
+                'std.console.write_line("script");\n'
                 "1 + 2;\n"
             )
         proc = run_file(script)
@@ -969,14 +1131,14 @@ def run_cases():
 
         bom_script = os.path.join(tmp, "bom.skein")
         with open(bom_script, "w", encoding="utf-8") as f:
-            f.write("﻿#!/usr/bin/env skein\nimport std;\nstd.io.println(\"bom\");\n")
+            f.write("﻿#!/usr/bin/env skein\nimport std;\nstd.console.write_line(\"bom\");\n")
         proc = run_file(bom_script)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout == "bom\n", repr(proc.stdout)
 
         input_script = os.path.join(tmp, "input.skein")
         with open(input_script, "w", encoding="utf-8") as f:
-            f.write('import std;\nstd.io.println(std.io.input("? "));\n')
+            f.write('import std;\nstd.console.write_line(std.console.read_line("? "));\n')
         proc = subprocess.run(
             [BIN, input_script],
             input="hello\n",
@@ -995,7 +1157,7 @@ def run_cases():
                 with open(shebang_script, "w", encoding="utf-8") as f:
                     f.write(
                         f"#!{executable}\nimport std;\n"
-                        'std.io.println("shebang");\n'
+                        'std.console.write_line("shebang");\n'
                     )
                 os.chmod(shebang_script, 0o755)
                 proc = subprocess.run(
@@ -1010,7 +1172,7 @@ def run_cases():
 
     proc = subprocess.run(
         [BIN, "-"],
-        input='import std;\nstd.io.println("stdin-script");\n',
+        input='import std;\nstd.console.write_line("stdin-script");\n',
         text=True,
         encoding="utf-8",
         capture_output=True,
@@ -1022,7 +1184,7 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         runtime_script = os.path.join(tmp, "runtime.skein")
         with open(runtime_script, "w", encoding="utf-8") as f:
-            f.write('import std;\nstd.io.println("a");\n1/0;\n')
+            f.write('import std;\nstd.console.write_line("a");\n1/0;\n')
         proc = run_file(runtime_script)
         assert proc.returncode == 1, proc.stderr
         assert "3:1: runtime error: division by zero" in proc.stderr, proc.stderr
@@ -1047,7 +1209,7 @@ def run_cases():
 
         clean_script = os.path.join(tmp, "clean.skein")
         with open(clean_script, "w", encoding="utf-8") as f:
-            f.write("import std;\nstd.io.println(\"ok\");\n")
+            f.write("import std;\nstd.console.write_line(\"ok\");\n")
         proc = run_file(clean_script)
         assert proc.returncode == 0, proc.stderr
 
@@ -1075,8 +1237,8 @@ def run_cases():
           stderr="  let x = ;\n          ^")
     check("lexical error position", "1 ` 2\n",
           stderr="1:3: lexical error: unexpected character '`' (0x60)")
-    check("unterminated string position", 'std.io.print("unterminated)\n',
-          stderr="2:14: lexical error: unterminated string literal")
+    check("unterminated string position", 'std.console.write("unterminated)\n',
+          stderr="2:19: lexical error: unterminated string literal")
     check("definition error location", "func f(a, a) {\n  return a;\n}\n",
           stderr="1:1: runtime error: duplicate parameter")
     check("break error location", "{\n  break;\n}\n",
@@ -1110,22 +1272,22 @@ def run_cases():
         app_main = write(
             "app/main.skein",
             "import std;\nimport aa.bb.cc;\n"
-            "std.io.println(cc.value);\n"
-            "std.io.println(cc.fixed);\n"
-            "std.io.println(cc.hello(\"x\"));\n"
+            "std.console.write_line(cc.value);\n"
+            "std.console.write_line(cc.fixed);\n"
+            "std.console.write_line(cc.hello(\"x\"));\n"
             "import aa.bb;\n"
-            "std.io.println(bb.name);\n"
-            "std.io.println(bb.cc.value);\n"
+            "std.console.write_line(bb.name);\n"
+            "std.console.write_line(bb.cc.value);\n"
             "import aa;\n"
-            "std.io.println(aa.root);\n"
-            "std.io.println(aa.bb.cc.value);\n"
+            "std.console.write_line(aa.root);\n"
+            "std.console.write_line(aa.bb.cc.value);\n"
             "import aa.bb.cc as c;\n"
-            "std.io.println(c.value);\n"
+            "std.console.write_line(c.value);\n"
             "import aa.bb as b;\n"
-            "std.io.println(b.cc.value);\n"
+            "std.console.write_line(b.cc.value);\n"
             "import aa as a;\n"
-            "std.io.println(a.root);\n"
-            "std.io.println(a.bb.cc.value);\n",
+            "std.console.write_line(a.root);\n"
+            "std.console.write_line(a.bb.cc.value);\n",
         )
         proc = run_file(app_main)
         assert proc.returncode == 0, proc.stderr
@@ -1161,9 +1323,9 @@ def run_cases():
             "  return state.inc();\n"
             "}\n"
             + "1;\n" * 70
-            + "std.io.println(state.inc());\n"
-            "std.io.println(again());\n"
-            "std.io.println(state.get());\n",
+            + "std.console.write_line(state.inc());\n"
+            "std.console.write_line(again());\n"
+            "std.console.write_line(state.get());\n",
         )
         proc = run_file(state_main)
         assert proc.returncode == 0, proc.stderr
@@ -1177,7 +1339,7 @@ def run_cases():
         )
         container_main = write(
             "container/main.skein",
-            "import std;\nimport aa;\nstd.io.println(aa.bb.cc.value);\n",
+            "import std;\nimport aa;\nstd.console.write_line(aa.bb.cc.value);\n",
         )
         proc = run_file(container_main)
         assert proc.returncode == 0, proc.stderr
@@ -1197,7 +1359,7 @@ def run_cases():
         write_module("search/app", "source")
         search_main = write(
             "search/app/main.skein",
-            "import std;\nimport aa;\nstd.io.println(aa.v);\n",
+            "import std;\nimport aa;\nstd.console.write_line(aa.v);\n",
         )
         write_module("search/lib1", "cli1")
         write_module("search/lib2", "cli2")
@@ -1208,7 +1370,7 @@ def run_cases():
 
         app_without_local = write(
             "search/app2/main.skein",
-            "import std;\nimport aa;\nstd.io.println(aa.v);\n",
+            "import std;\nimport aa;\nstd.console.write_line(aa.v);\n",
         )
         lib1 = os.path.join(tmp, "search/lib1")
         lib2 = os.path.join(tmp, "search/lib2")
@@ -1270,7 +1432,7 @@ def run_cases():
 
         proc = subprocess.run(
             [BIN, "-I", lib1],
-            input="import std;\nimport aa;\nstd.io.println(aa.v);\n",
+            input="import std;\nimport aa;\nstd.console.write_line(aa.v);\n",
             text=True,
             encoding="utf-8",
             capture_output=True,
@@ -1312,7 +1474,7 @@ def run_cases():
             "  export let x = 5;\n"
             "  func private() { return 9; }\n"
             "}\n"
-            "std.io.println(main.x);\n",
+            "std.console.write_line(main.x);\n",
         )
         proc = run_file(main_pkg)
         assert proc.returncode == 0, proc.stderr
@@ -1324,7 +1486,7 @@ def run_cases():
             "import std;\npackage main {\n"
             "  export let x = 7;\n"
             "}\n"
-            "std.io.println(main.x);\n",
+            "std.console.write_line(main.x);\n",
         )
         proc = run_file(main_anywhere)
         assert proc.returncode == 0, proc.stderr
@@ -1334,7 +1496,7 @@ def run_cases():
         entry_named = write(
             "entrypkg/entry/entry.skein",
             "import std;\npackage entry { export let x = 3; }\n"
-            "std.io.println(entry.x);\n",
+            "std.console.write_line(entry.x);\n",
         )
         proc = run_file(entry_named)
         assert proc.returncode == 1, proc.stderr
@@ -1343,7 +1505,7 @@ def run_cases():
         # stdin/REPL have no file package identity, so scratch names still work.
         proc = run(
             "package scratch { export let x = 3; }\n"
-            "std.io.println(scratch.x);\n"
+            "std.console.write_line(scratch.x);\n"
         )
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout == "3\n", repr(proc.stdout)
@@ -1433,7 +1595,7 @@ def run_cases():
         )
         direct_main = write(
             "direct/main.skein",
-            "import std;\nimport aa.bb.cc;\nstd.io.println(cc.value);\n",
+            "import std;\nimport aa.bb.cc;\nstd.console.write_line(cc.value);\n",
         )
         proc = run_file(direct_main)
         assert proc.returncode == 0, proc.stderr
@@ -1447,7 +1609,7 @@ def run_cases():
         )
         strict_main = write(
             "strict/main.skein",
-            "import std;\nimport aa;\nstd.io.println(aa.bb);\n",
+            "import std;\nimport aa;\nstd.console.write_line(aa.bb);\n",
         )
         proc = run_file(strict_main)
         assert proc.returncode == 1, proc.stderr
@@ -1470,8 +1632,8 @@ def run_cases():
             "unicode/main.skein",
             "import std;\nimport 包;\n"
             "import 包.子包;\n"
-            "std.io.println(包.值);\n"
-            "std.io.println(包.子包.名称);\n",
+            "std.console.write_line(包.值);\n"
+            "std.console.write_line(包.子包.名称);\n",
         )
         proc = run_file(unicode_main)
         assert proc.returncode == 0, proc.stderr
@@ -1518,30 +1680,30 @@ def run_cases():
         relative_main = write(
             "src/app/main.skein",
             "import std;\nimport @top.pkg;\n"
-            "std.io.println(pkg.value);\n"
+            "std.console.write_line(pkg.value);\n"
             "import .local;\n"
-            "std.io.println(local.value);\n"
+            "std.console.write_line(local.value);\n"
             "import ..common;\n"
-            "std.io.println(common.value);\n"
+            "std.console.write_line(common.value);\n"
             "import .local as l;\n"
-            "std.io.println(l.value);\n"
+            "std.console.write_line(l.value);\n"
             "import ..common as c;\n"
-            "std.io.println(c.value);\n"
+            "std.console.write_line(c.value);\n"
             "import @top.pkg as p;\n"
-            "std.io.println(p.value);\n"
+            "std.console.write_line(p.value);\n"
             "import {value as top_value} from @top.pkg;\n"
-            "std.io.println(top_value);\n"
+            "std.console.write_line(top_value);\n"
             "import {value as local_value} from .local;\n"
-            "std.io.println(local_value);\n"
+            "std.console.write_line(local_value);\n"
             "import {value as common_value} from ..common;\n"
-            "std.io.println(common_value);\n"
+            "std.console.write_line(common_value);\n"
             "import user;\n"
-            "std.io.println(user.run());\n"
+            "std.console.write_line(user.run());\n"
             "func later() {\n"
             "  import .local;\n"
             "  return local.value;\n"
             "}\n"
-            "std.io.println(later());\n",
+            "std.console.write_line(later());\n",
         )
         proc = subprocess.run(
             [BIN, "-I", os.path.join(root, "lib"), relative_main],
@@ -1573,7 +1735,7 @@ def run_cases():
             f.write('package local { export let value = "local"; }\n')
         fallback_main = os.path.join(nomarker, "main.skein")
         with open(fallback_main, "w", encoding="utf-8") as f:
-            f.write("import std;\nimport @local;\nstd.io.println(local.value);\n")
+            f.write("import std;\nimport @local;\nstd.console.write_line(local.value);\n")
         proc = run_file(fallback_main)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout == "local\n", repr(proc.stdout)
@@ -1626,18 +1788,18 @@ def run_cases():
             "let pkg = aa.make();\n"
             'let local: P = P { y: "ok" };\n'
             "let imported: aa.P = pkg;\n"
-            "std.io.println(pkg.get());\n"
-            "std.io.println(local.y);\n"
+            "std.console.write_line(pkg.get());\n"
+            "std.console.write_line(local.y);\n"
             "func local_get(p: P) { return p.y; }\n"
-            "std.io.println(local_get(local));\n"
-            "std.io.println(pkg is P);\n"
-            "std.io.println(local is P);\n"
-            "std.io.println(std.type.package_name(pkg) == std.type.package_name(local));\n"
-            "std.io.println(std.type.package_name(pkg));\n"
-            "std.io.println(std.type.package_name(local));\n"
-            "std.io.println(std.type.source(pkg) != \"\");\n"
-            "std.io.println(imported.x);\n"
-            "std.io.println(pkg is aa.D);\n",
+            "std.console.write_line(local_get(local));\n"
+            "std.console.write_line(pkg is P);\n"
+            "std.console.write_line(local is P);\n"
+            "std.console.write_line(std.type.package_name(pkg) == std.type.package_name(local));\n"
+            "std.console.write_line(std.type.package_name(pkg));\n"
+            "std.console.write_line(std.type.package_name(local));\n"
+            "std.console.write_line(std.type.source(pkg) != \"\");\n"
+            "std.console.write_line(imported.x);\n"
+            "std.console.write_line(pkg is aa.D);\n",
         )
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
@@ -1704,13 +1866,13 @@ def run_cases():
             "  }\n"
             "}\n"
             "let q = Q { y: 3 };\n"
-            "std.io.println(q.d());\n"
-            "std.io.println(q is lib.D);\n"
-            "std.io.println(q.take(lib.make_p(4)));\n"
+            "std.console.write_line(q.d());\n"
+            "std.console.write_line(q is lib.D);\n"
+            "std.console.write_line(q.take(lib.make_p(4)));\n"
             "let e = E.A { n: 5 };\n"
-            "std.io.println(e.d());\n"
-            "std.io.println(e is lib.D);\n"
-            "std.io.println(lib.make_c().v);\n",
+            "std.console.write_line(e.d());\n"
+            "std.console.write_line(e is lib.D);\n"
+            "std.console.write_line(lib.make_c().v);\n",
         )
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
@@ -1724,8 +1886,8 @@ def run_cases():
             "import std;\nimport lib as l;\n"
             "struct Q2 { y: int; }\n"
             "impl Q2 { func d(self) { return self.y; } }\n"
-            "std.io.println(Q2 { y: 6 }.d());\n"
-            "std.io.println(Q2 { y: 1 } is l.D);\n",
+            "std.console.write_line(Q2 { y: 6 }.d());\n"
+            "std.console.write_line(Q2 { y: 1 } is l.D);\n",
         )
         proc = run_file(alias_main)
         assert proc.returncode == 0, proc.stderr
@@ -1736,8 +1898,8 @@ def run_cases():
             "import std;\nimport lib;\n"
             "struct Q3 { y: int; }\n"
             "impl Q3 { func d(self) { return self.y; } }\n"
-            "std.io.println(Q3 { y: 8 } is lib.D);\n"
-            "std.io.println(Q3 { y: 8 }.d());\n",
+            "std.console.write_line(Q3 { y: 8 } is lib.D);\n"
+            "std.console.write_line(Q3 { y: 8 }.d());\n",
         )
         proc = run_file(adapter_main)
         assert proc.returncode == 0, proc.stderr
@@ -1782,11 +1944,11 @@ def run_cases():
             "app/main.skein",
             "import std;\nimport d;\n"
             "struct S { }\n"
-            "std.io.println(S { }.d(4));\n"
-            "std.io.println(S { }.e());\n"
+            "std.console.write_line(S { }.d(4));\n"
+            "std.console.write_line(S { }.e());\n"
             "let p = d.make();\n"
-            "std.io.println(p.d(9));\n"
-            "std.io.println(p.e());\n",
+            "std.console.write_line(p.d(9));\n"
+            "std.console.write_line(p.e());\n",
         )
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
@@ -1796,7 +1958,7 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         failfast = os.path.join(tmp, "failfast.skein")
         with open(failfast, "w", encoding="utf-8") as f:
-            f.write('import std;\nstd.io.println("before");\n1/0;\nstd.io.println("after");\n')
+            f.write('import std;\nstd.console.write_line("before");\n1/0;\nstd.console.write_line("after");\n')
         proc = run_file(failfast)
         assert proc.returncode == 1, proc.stderr
         assert "before\n" in proc.stdout, proc.stdout
@@ -1815,7 +1977,7 @@ def run_cases():
 
         uncaught = os.path.join(tmp, "uncaught.skein")
         with open(uncaught, "w", encoding="utf-8") as f:
-            f.write('import std;\nstd.io.println("before");\nstd.error.fail!("boom");\nstd.io.println("after");\n')
+            f.write('import std;\nstd.console.write_line("before");\nstd.error.fail!("boom");\nstd.console.write_line("after");\n')
         proc = run_file(uncaught)
         assert proc.returncode == 1, proc.stderr
         assert "before\n" in proc.stdout, proc.stdout
@@ -1833,7 +1995,7 @@ def run_cases():
 
         lexical_script = os.path.join(tmp, "lexical.skein")
         with open(lexical_script, "w", encoding="utf-8") as f:
-            f.write('import std;\n1 ` 2;\nstd.io.print("after");\n')
+            f.write('import std;\n1 ` 2;\nstd.console.write("after");\n')
         proc = run_file(lexical_script)
         assert proc.returncode == 1, proc.stderr
         assert "lexical error" in proc.stderr, proc.stderr

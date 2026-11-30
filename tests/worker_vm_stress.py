@@ -52,7 +52,7 @@ def run_case(tmp, name, worker_source, expected, gc_stress):
         "}\n"
         "pool.close();\n"
         "pool.join();\n"
-        "std.io.println(str(total));\n"
+        "std.console.write_line(str(total));\n"
     )
     env = os.environ.copy()
     env["SKEIN_VM"] = "1"

@@ -30,16 +30,16 @@ def run_cases():
     )
     check(
         "canonical std paths replace prelude names",
-        "std.io.println(str(([1, 2, 3]).length()));\n"
-        "std.io.println(str(std.utils.range(3)));\n"
-        "std.io.println(std.type.name(1));\n"
-        "std.io.println(std.type.kind_of(1));\n",
+        "std.console.write_line(str(([1, 2, 3]).length()));\n"
+        "std.console.write_line(str(std.utils.range(3)));\n"
+        "std.console.write_line(std.type.name(1));\n"
+        "std.console.write_line(std.type.kind_of(1));\n",
         stdout_all=["3", "[0, 1, 2]", "int"],
     )
     check(
         "selective import provides a local name",
         "import {length} from std.list;\n"
-        "import {println as out} from std.io;\n"
+        "import {write_line as out} from std.console;\n"
         "out(str(length([1, 2])));\n",
         stdout="2",
     )
@@ -55,14 +55,14 @@ def run_cases():
     )
     check(
         "std.sys.os_info reports stable platform name",
-        "import std;\nstd.io.println(std.sys.os_info()[\"name\"]);\n",
+        "import std;\nstd.console.write_line(std.sys.os_info()[\"name\"]);\n",
         stdout=expected_os_name,
     )
     check(
         "std.sys.os_info fields are strings",
         "import std;\n"
         "let i = std.sys.os_info();\n"
-        "std.io.println(str(std.type.name(i[\"name\"]) + \":\" + "
+        "std.console.write_line(str(std.type.name(i[\"name\"]) + \":\" + "
         "std.type.name(i[\"version\"]) + \":\" + "
         "std.type.name(i[\"release\"]) + \":\" + "
         "std.type.name(i[\"arch\"])));\n",
@@ -71,18 +71,18 @@ def run_cases():
     check(
         "std.sys.os_info reuse_port field is bool",
         "import std;\n"
-        "std.io.println(std.type.name(std.sys.os_info()[\"reuse_port\"]));\n",
+        "std.console.write_line(std.type.name(std.sys.os_info()[\"reuse_port\"]));\n",
         stdout="bool",
     )
 
     constructor_source = (
-        "std.io.println(str(std.list.new()));\n"
-        "std.io.println(str(std.dict.new()));\n"
-        "std.io.println(std.list.new([1, 2]));\n"
-        'std.io.println(std.list.new("ab"));\n'
-        'std.io.println(std.list.new({"a": 1, "b": 2}));\n'
-        'std.io.println(std.dict.new({"a": 1}));\n'
-        'std.io.println(std.dict.new([["a", 1], ["b", 2]]));\n'
+        "std.console.write_line(str(std.list.new()));\n"
+        "std.console.write_line(str(std.dict.new()));\n"
+        "std.console.write_line(std.list.new([1, 2]));\n"
+        'std.console.write_line(std.list.new("ab"));\n'
+        'std.console.write_line(std.list.new({"a": 1, "b": 2}));\n'
+        'std.console.write_line(std.dict.new({"a": 1}));\n'
+        'std.console.write_line(std.dict.new([["a", 1], ["b", 2]]));\n'
     )
     constructor_output = [
         "[]",
@@ -113,40 +113,40 @@ def run_cases():
     check(
         "canonical container constructors and first-class values",
         "import std;\n"
-        "std.io.println(std.list.new([1, 2]));\n"
-        'std.io.println(std.dict.new([["a", 1]]));\n'
+        "std.console.write_line(std.list.new([1, 2]));\n"
+        'std.console.write_line(std.dict.new([["a", 1]]));\n'
         "let make_list = std.list.new;\n"
-        'std.io.println(make_list("ab"));\n'
+        'std.console.write_line(make_list("ab"));\n'
         "let make_dict = std.dict.new;\n"
-        'std.io.println(make_dict({"k": 3}));\n',
+        'std.console.write_line(make_dict({"k": 3}));\n',
         stdout_all=["[1, 2]", "{a: 1}", "[a, b]", "{k: 3}"],
     )
     check(
         "local bindings named list and dict do not affect type names",
         "let list = 7;\n"
         "let dict = 8;\n"
-        "std.io.println(str(list));\n"
-        "std.io.println(str(dict));\n"
+        "std.console.write_line(str(list));\n"
+        "std.console.write_line(str(dict));\n"
         "let xs: list[int] = [1];\n"
         "let d: dict[str, int] = {\"a\": 1};\n"
-        "std.io.println(xs);\n"
-        "std.io.println(d);\n",
+        "std.console.write_line(xs);\n"
+        "std.console.write_line(d);\n",
         stdout_all=["7", "8", "[1]", "{a: 1}"],
     )
     check(
         "function declaration named list is callable",
         "func list(x): int { return x + 1; }\n"
-        "std.io.println(str(li" + "st(1)));\n",
+        "std.console.write_line(str(li" + "st(1)));\n",
         stdout="2",
     )
     check(
         "container constructor rejects extra arguments",
-        "std.io.println(std.list.new(1, 2));\n",
+        "std.console.write_line(std.list.new(1, 2));\n",
         stderr="at most 1 argument",
     )
     check(
         "dict constructor rejects invalid pairs",
-        'std.io.println(std.dict.new([1, 2]));\n',
+        'std.console.write_line(std.dict.new([1, 2]));\n',
         stderr="expects an iterable of pairs",
     )
 
@@ -1136,7 +1136,7 @@ def run_cases():
         "c.value = 9;\n"
         "c.value\n"
         "std.type.name(c)\n"
-        "std.io.print(c)\n",
+        "std.console.write(c)\n",
         stdout_all=["= 5", "= 9", "= Counter", "<Counter>"],
     )
     check(
@@ -1211,7 +1211,7 @@ def run_cases():
             "  let r = f.wait();\n"
             '  out = std.list.append(out, r["value"]["v"]);\n'
             "}\n"
-            "std.io.print(out);\n"
+            "std.console.write(out);\n"
             "pool.close();\n"
             "pool.join();\n",
             stdout="[10, 11, 12, 13, 14, 15, 16, 17]",
@@ -1853,26 +1853,26 @@ def run_cases():
     check(
         "std encoding gbk roundtrip",
         "import std;\n"
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("d6d0b9fa"), "gbk"));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode("中国", "gbk")));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("d6d0b9fa"), "gbk"));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode("中国", "gbk")));\n'
         'std.encoding.supports("gbk")\n',
         stdout_all=["中国", "d6d0b9fa", "= true"],
     )
     check(
         "std encoding gbk euro",
         "import std;\n"
-        'std.io.print(std.bytes.hex(std.encoding.encode("€", "gbk")));\n'
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("80"), "gbk"));\n',
+        'std.console.write(std.bytes.hex(std.encoding.encode("€", "gbk")));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("80"), "gbk"));\n',
         stdout_all=["80", "€"],
     )
     check(
         "std encoding gb18030 vectors",
         "import std;\n"
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("d6d0"), "gb18030"));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode("€", "gb18030")));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("d6d0"), "gb18030"));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode("€", "gb18030")));\n'
         'let s = std.encoding.decode(std.bytes.from_hex("90308130"), "gb18030");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode(s, "gb18030")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode("😀", "gb18030")));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode(s, "gb18030")));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode("😀", "gb18030")));\n'
         'std.encoding.supports("gb18030")\n',
         stdout_all=["中", "a2e3", "90308130", "9439fc36", "= true"],
     )
@@ -1885,19 +1885,19 @@ def run_cases():
     check(
         "std encoding utf16 bom",
         "import std;\n"
-        'std.io.print(std.bytes.hex(std.encoding.encode("中", "utf-16")));\n'
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("fffe2d4e"), "utf-16"));\n',
+        'std.console.write(std.bytes.hex(std.encoding.encode("中", "utf-16")));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("fffe2d4e"), "utf-16"));\n',
         stdout_all=["fffe2d4e", "中"],
     )
     check(
         "std encoding utf32",
         "import std;\n"
-        'std.io.print(std.bytes.hex(std.encoding.encode("中", "utf-32le")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode("中", "utf-32be")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode("中", "utf-32")));\n'
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("2d4e0000"), "utf-32le"));\n'
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("00004e2d"), "utf-32be"));\n'
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("fffe00002d4e0000"), '
+        'std.console.write(std.bytes.hex(std.encoding.encode("中", "utf-32le")));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode("中", "utf-32be")));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode("中", "utf-32")));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("2d4e0000"), "utf-32le"));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("00004e2d"), "utf-32be"));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("fffe00002d4e0000"), '
         '"utf-32"));\n',
         stdout_all=["2d4e0000", "00004e2d", "fffe00002d4e0000",
                     "中", "中", "中"],
@@ -1905,8 +1905,8 @@ def run_cases():
     check(
         "std encoding error modes",
         "import std;\n"
-        'std.io.print(std.encoding.decode(std.bytes.from_hex("ff"), "utf-8", "replace"));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode("é", "ascii", "replace")));\n'
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("ff"), "utf-8", "replace"));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode("é", "ascii", "replace")));\n'
         '(std.encoding.encode("é", "ascii", "ignore")).length()\n',
         stdout_all=["�", "3f", "= 0"],
     )
@@ -1934,14 +1934,14 @@ def run_cases():
         "std unicode normalization forms",
         "import std;\n"
         'let decomposed = std.encoding.decode(std.bytes.from_hex("65cc81"), "utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(decomposed, "nfc"), "utf-8")));\n'
         'let composed = std.encoding.decode(std.bytes.from_hex("c3a9"), "utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(composed, "nfd"), "utf-8")));\n'
         'let circled = std.encoding.decode(std.bytes.from_hex("e291a0"), "utf-8");\n'
-        'std.io.print(std.unicode.normalize(circled, "nfkc"));\n'
-        'std.io.print(std.unicode.normalize(circled, "nfkd"));\n'
+        'std.console.write(std.unicode.normalize(circled, "nfkc"));\n'
+        'std.console.write(std.unicode.normalize(circled, "nfkd"));\n'
         'std.unicode.version()\n',
         stdout_all=["c3a9", "65cc81", "1", "1", "= 16.0.0"],
     )
@@ -1970,19 +1970,19 @@ def run_cases():
         "std unicode compatibility",
         "import std;\n"
         'let ligature = std.encoding.decode(std.bytes.from_hex("efac81"), "utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(ligature, "nfc"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(ligature, "nfkc"), "utf-8")));\n'
         'let fullwidth = std.encoding.decode(std.bytes.from_hex("efbc91"), "utf-8");\n'
-        'std.io.print(std.unicode.normalize(fullwidth, "nfkc"));\n',
+        'std.console.write(std.unicode.normalize(fullwidth, "nfkc"));\n',
         stdout_all=["efac81", "6669", "1"],
     )
     check(
         "std unicode hangul",
         "import std;\n"
         'let jamo = std.encoding.decode(std.bytes.from_hex("e18480e185a1"), "utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(jamo, "nfc"), "utf-8")));\n',
         stdout_all=["eab080"],
     )
@@ -1990,12 +1990,12 @@ def run_cases():
         "std unicode canonical order",
         "import std;\n"
         'let angstrom = std.encoding.decode(std.bytes.from_hex("e284ab"), "utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(angstrom, "nfc"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(angstrom, "nfd"), "utf-8")));\n'
         'let marks = std.encoding.decode(std.bytes.from_hex("61cc95cc80"), "utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.normalize(marks, "nfd"), "utf-8")));\n',
         stdout_all=["c385", "41cc8a", "61cc80cc95"],
     )
@@ -2014,27 +2014,27 @@ def run_cases():
     check(
         "std string case mapping",
         "import std;\n"
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_lower("ABC"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_upper("abc"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_upper("ß"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_upper("Straße"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_upper("ﬁ"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_lower("ẞ"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_lower("İ"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_lower("ΟΣ"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_lower("ΟΣΑ"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_lower("Σ"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.string.to_lower("ΑΣ."), "utf-8")));\n'
         'std.string.to_upper("ß") == std.string.to_upper("ss")\n'
         'std.string.to_lower(std.string.to_upper("ß")) == "ss"\n'
@@ -2052,13 +2052,13 @@ def run_cases():
         'import std;\n'
         'let marked = std.encoding.decode(std.bytes.from_hex("ce91cea3cc81"), '
         '"utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode(std.string.to_lower(marked), '
+        'std.console.write(std.bytes.hex(std.encoding.encode(std.string.to_lower(marked), '
         '"utf-8")));\n'
-        "std.io.print(std.bytes.hex(std.encoding.encode(std.string.to_lower(\"Α'Σ\"), "
+        "std.console.write(std.bytes.hex(std.encoding.encode(std.string.to_lower(\"Α'Σ\"), "
         '"utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode(std.string.to_lower("Α.Σ"), '
+        'std.console.write(std.bytes.hex(std.encoding.encode(std.string.to_lower("Α.Σ"), '
         '"utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode(std.string.to_lower("ΑΣΑ"), '
+        'std.console.write(std.bytes.hex(std.encoding.encode(std.string.to_lower("ΑΣΑ"), '
         '"utf-8")));\n',
         stdout_all=["ceb1cf82cc81", "ceb127cf82", "ceb12ecf82",
                     "ceb1cf83ceb1"],
@@ -2080,13 +2080,13 @@ def run_cases():
     check(
         "std unicode casefold",
         "import std;\n"
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.casefold("Straße"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.casefold("STRASSE"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.casefold("ΟΣ"), "utf-8")));\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.casefold("ς"), "utf-8")));\n'
         'std.unicode.casefold("Straße") == std.unicode.casefold("STRASSE")\n'
         'std.unicode.casefold("ẞ") == "ss"\n'
@@ -2101,7 +2101,7 @@ def run_cases():
         "std unicode casefold leaves normalization alone",
         "import std;\n"
         'let decomposed = std.encoding.decode(std.bytes.from_hex("65cc81"), "utf-8");\n'
-        'std.io.print(std.bytes.hex(std.encoding.encode('
+        'std.console.write(std.bytes.hex(std.encoding.encode('
         'std.unicode.casefold(decomposed), "utf-8")));\n'
         'std.unicode.casefold(decomposed) == "é"\n',
         stdout_all=["65cc81", "= false"],
@@ -2177,8 +2177,8 @@ def run_cases():
         '  stale = stale + count_stale(path, ["AUTO", "detect", "host", '
         '"join_list"]);\n'
         '  if (std.dict.has(std, "http2")) { stale = stale + 1; }\n'
-        '  std.io.println("stale=" + str(stale));\n'
-        '  std.io.println("primary=" + str(std.dict.has(std.process, "run_command")) + '
+        '  std.console.write_line("stale=" + str(stale));\n'
+        '  std.console.write_line("primary=" + str(std.dict.has(std.process, "run_command")) + '
         '"," + str(std.dict.has(std.thread, "spawn_script")) + "," + '
         'str(std.dict.has(std.io, "read_task")) + "," + '
         'str(std.dict.has(std.net, "tcp_accept_task")) + "," + '
@@ -2188,7 +2188,7 @@ def run_cases():
         'str(std.dict.has(std.type, "package_name")) + "," + '
         'str(std.dict.has(std.type, "module_name")) + "," + '
         'str(std.dict.has(std.sys, "capabilities")));\n'
-        '  std.io.println("io_new=" + '
+        '  std.console.write_line("io_new=" + '
         'str(std.dict.has(std.io, "read_text")) + "," + '
         'str(std.dict.has(std.io, "read_line_text")) + "," + '
         'str(std.dict.has(std.io, "write_text")) + "," + '
@@ -2202,7 +2202,7 @@ def run_cases():
         'str(std.dict.has(std.io, "copy_task")) + "," + '
         'str(std.dict.has(std.io, "flush_task")) + "," + '
         'str(std.dict.has(std.io, "close_task")));\n'
-        '  std.io.println("fs_new=" + '
+        '  std.console.write_line("fs_new=" + '
         'str(std.dict.has(std.fs, "read_bytes")) + "," + '
         'str(std.dict.has(std.fs, "read_text")) + "," + '
         'str(std.dict.has(std.fs, "write_bytes")) + "," + '
@@ -2238,10 +2238,10 @@ def run_cases():
         'str(std.dict.has(std.fs, "glob_task")) + "," + '
         'str(std.dict.has(std.fs, "which_task")) + "," + '
         'str(std.dict.has(std.fs, "mkdtemp_task")));\n'
-        '  std.io.println("http_unified=" + '
+        '  std.console.write_line("http_unified=" + '
         'str(std.dict.has(std.http, "request_many")) + "," + '
         'str(std.dict.has(std.http, "request_many_task")));\n'
-        '  std.io.println("path_new=" + '
+        '  std.console.write_line("path_new=" + '
         'str(std.dict.has(path, "style")) + "," + '
         'str(std.dict.has(path, "sep")) + "," + '
         'str(std.dict.has(path, "delimiter")) + "," + '
@@ -2262,7 +2262,7 @@ def run_cases():
         'str(std.dict.has(path, "to_posix")) + "," + '
         'str(std.dict.has(path, "to_windows")));\n'
         "  let ends = std.thread.Channel.unbounded();\n"
-        '  std.io.println("unbounded=" + str(ends[0].capacity));\n'
+        '  std.console.write_line("unbounded=" + str(ends[0].capacity));\n'
         "}\n"
         "main();\n",
         stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1,1\n"
@@ -2348,11 +2348,11 @@ def run_cases():
         "std json parse",
         r'''import std;
     let v = std.json.parse("{\"a\": 1, \"b\": [true, null, \"x\"], \"c\": 1.5}");
-    std.io.print(v["a"]);
-    std.io.print(v["b"][0]);
-    std.io.print(v["b"][1]);
-    std.io.print(v["b"][2]);
-    std.io.print(v["c"]);
+    std.console.write(v["a"]);
+    std.console.write(v["b"][0]);
+    std.console.write(v["b"][1]);
+    std.console.write(v["b"][2]);
+    std.console.write(v["c"]);
     ''',
         stdout_all=["1", "true", "null", "x", "1.5"],
     )
@@ -2436,13 +2436,13 @@ def run_cases():
     check(
         "break",
         "let i = 0;\n"
-        "while (i < 10) { i = i + 1; if (i == 3) { break; } std.io.println(i); }\n",
+        "while (i < 10) { i = i + 1; if (i == 3) { break; } std.console.write_line(i); }\n",
         stdout="1\n2\n",
     )
     check(
         "continue",
         "let i = 0;\n"
-        "while (i < 5) { i = i + 1; if (i == 2) { continue; } std.io.println(i); }\n",
+        "while (i < 5) { i = i + 1; if (i == 2) { continue; } std.console.write_line(i); }\n",
         stdout="1\n3\n",
     )
     check(
@@ -2450,10 +2450,10 @@ def run_cases():
         "outer: for (let i in [1, 2, 3]) {\n"
         "  for (let j in [1, 2, 3]) {\n"
         "    if (i == 2 && j == 2) { break outer; }\n"
-        "    std.io.println(str(i) + \",\" + str(j));\n"
+        "    std.console.write_line(str(i) + \",\" + str(j));\n"
         "  }\n"
         "}\n"
-        'std.io.println("done");\n',
+        'std.console.write_line("done");\n',
         stdout_all=["1,1", "1,2", "1,3", "2,1", "done"],
     )
     check(
@@ -2461,24 +2461,24 @@ def run_cases():
         "outer: for (let i in [1, 2]) {\n"
         "  for (let j in [1, 2]) {\n"
         "    if (j == 1) { continue outer; }\n"
-        "    std.io.println(\"bad\");\n"
+        "    std.console.write_line(\"bad\");\n"
         "  }\n"
         "}\n"
-        'std.io.println("done");\n',
+        'std.console.write_line("done");\n',
         stdout="done\n",
     )
     check(
         "labeled break switch",
         "sw: switch (1) {\n"
         "  case 1 => { break sw; }\n"
-        '  default => std.io.println("bad");\n'
+        '  default => std.console.write_line("bad");\n'
         "}\n"
-        'std.io.println("after");\n',
+        'std.console.write_line("after");\n',
         stdout="after\n",
     )
     check(
         "label on non-loop allowed",
-        "bad: if (1) { std.io.print(1); }\n",
+        "bad: if (1) { std.console.write(1); }\n",
         stdout="1",
     )
     check(
@@ -2492,7 +2492,7 @@ def run_cases():
         "  let x = 1;\n"
         "  unused: return x;\n"
         "}\n"
-        "std.io.println(f());\n",
+        "std.console.write_line(f());\n",
         stdout="1",
         stderr="label unused is never used",
     )
@@ -2528,7 +2528,7 @@ def run_cases():
     check(
         "goto cannot cross let backward",
         "func f() {\n"
-        '  top: std.io.println("x");\n'
+        '  top: std.console.write_line("x");\n'
         "  let x = 1;\n"
         "  goto top;\n"
         "}\n"
@@ -2538,7 +2538,7 @@ def run_cases():
     check(
         "break target must be enclosing loop",
         "func f() {\n"
-        '  done: std.io.println("x");\n'
+        '  done: std.console.write_line("x");\n'
         "  break done;\n"
         "  return 1;\n"
         "}\n"
@@ -2548,7 +2548,7 @@ def run_cases():
     check(
         "vm semantic function error skips AST fallback",
         "func f() {\n"
-        '  std.io.println("executed");\n'
+        '  std.console.write_line("executed");\n'
         "  done: break done;\n"
         "}\n"
         "f();\n",
@@ -2559,7 +2559,7 @@ def run_cases():
     check(
         "vm semantic statement error skips AST fallback",
         "{\n"
-        '  std.io.println("executed");\n'
+        '  std.console.write_line("executed");\n'
         "  break missing;\n"
         "}\n",
         stderr="break target missing not found",
@@ -2610,26 +2610,26 @@ def run_cases():
 
     check("fail caught with recover",
           'func f() { std.error.fail!("boom"); }\n'
-          "f() on error(e) { std.io.print(e); std.error.recover!(0); };\n",
+          "f() on error(e) { std.console.write(e); std.error.recover!(0); };\n",
           stdout_all=["boom", "= 0"])
     check("on error handler not called on success",
           "func f() { return 1; }\n"
-          'f() on error(e) { std.io.print("bad"); std.error.recover!(0); };\n',
+          'f() on error(e) { std.console.write("bad"); std.error.recover!(0); };\n',
           stdout="= 1")
     check("pass propagates to outer handler",
           'func inner() { std.error.fail!("x"); }\n'
           "func outer() { return inner() on error(e) { std.error.pass!(e); }; }\n"
-          'outer() on error(e) { std.io.print("caught " + str(e)); std.error.recover!(7); };\n',
+          'outer() on error(e) { std.console.write("caught " + str(e)); std.error.recover!(7); };\n',
           stdout_all=["caught x", "= 7"])
     check("fail stops loop body",
           "func f() {\n"
           "  for (let i in [1, 2, 3]) {\n"
           '    if (i == 2) { std.error.fail!("loop"); }\n'
-          "    std.io.print(i);\n"
+          "    std.console.write(i);\n"
           "  }\n"
           "  return 0;\n"
           "}\n"
-          'f() on error(e) { std.io.print("E " + str(e)); std.error.recover!(9); };\n',
+          'f() on error(e) { std.console.write("E " + str(e)); std.error.recover!(9); };\n',
           stdout_all=["1", "E loop", "= 9"])
     check("recover value is expression result",
           'func f() { std.error.fail!("x"); }\n'
@@ -2645,7 +2645,7 @@ def run_cases():
           "std.error.pass!(1);\n", stderr="pass outside error handler")
     check("handler without terminal statement",
           'func f() { std.error.fail!("x"); }\n'
-          "let x = f() on error(e) { std.io.print(e); };\n",
+          "let x = f() on error(e) { std.console.write(e); };\n",
           stderr="error handler must end with recover, pass, or fail")
     check("handler return exits function",
           'func f() { std.error.fail!("x"); }\n'
@@ -2657,7 +2657,7 @@ def run_cases():
           "func g() {\n"
           "  for (let i in [1, 2, 3]) {\n"
           "    let x = f() on error(e) { break; };\n"
-          "    std.io.print(str(i));\n"
+          "    std.console.write(str(i));\n"
           "  }\n"
           "  return 9;\n"
           "}\n"
@@ -2679,9 +2679,9 @@ def run_cases():
           'func f() { std.error.fail!("x"); }\n'
           "func g() {\n"
           "  for (let i in [1]) {\n"
-          "    defer std.io.print(\"loop\");\n"
+          "    defer std.console.write(\"loop\");\n"
           "    {\n"
-          "      defer std.io.print(\"inner\");\n"
+          "      defer std.console.write(\"inner\");\n"
           "      let x = f() on error(e) { break; };\n"
           "    }\n"
           "  }\n"
@@ -2710,7 +2710,7 @@ def run_cases():
           '  func check(self) { if (self.x < 0) { std.error.fail!("negative"); } '
           "return self.x; }\n"
           "}\n"
-          'P { x: -1 }.check() on error(e) { std.io.print(e); std.error.recover!(0); };\n',
+          'P { x: -1 }.check() on error(e) { std.console.write(e); std.error.recover!(0); };\n',
           stdout_all=["negative", "= 0"])
     check("recover does not cross function boundary",
           'func bad() { std.error.recover!(1); }\n'
@@ -2805,22 +2805,22 @@ def run_cases():
           "func f(n) { return 1 + f(n + 1); }\nf(0)\n",
           stderr="maximum recursion depth")
     check("function without return yields null",
-          "func noret() { }\nstd.io.print(noret())\n", stdout="null")
+          "func noret() { }\nstd.console.write(noret())\n", stdout="null")
     check("null arithmetic", "func noret() { }\nnoret() + 1\n",
           stderr="cannot add null and int")
     check("null truthiness",
-          "func noret() { }\nif (noret()) { std.io.print(1); } else { std.io.print(2); }\n",
+          "func noret() { }\nif (noret()) { std.console.write(1); } else { std.console.write(2); }\n",
           stdout="2")
     check("null as argument",
           "func noret() { }\nfunc add(a,b) { return a+b; }\nadd(noret(), 2)\n",
           stderr="cannot add null and int")
     check("null equality", "func noret() { }\nnoret() == noret()\n",
           stdout="= true")
-    check("null literal", "std.io.print(null)\n", stdout="null")
+    check("null literal", "std.console.write(null)\n", stdout="null")
     check("null literal equality", "null == null\n", stdout="= true")
     check("null literal inequality", "null == 0\n", stdout="= false")
     check("null literal falsy",
-          "if (null) { std.io.print(1); } else { std.io.print(2); }\n", stdout="2")
+          "if (null) { std.console.write(1); } else { std.console.write(2); }\n", stdout="2")
     check("null literal arithmetic", "null + 1\n",
           stderr="cannot add null and int")
     check("null is not callable", "null()\n", stderr="cannot call null")
@@ -2888,7 +2888,7 @@ def run_cases():
     check("typed any",
           "func f(x: any) { return x; }\nf(true)\n", stdout="= true")
     check("typed null",
-          "func f(x: null) { return x; }\nstd.io.print(f(null))\n",
+          "func f(x: null) { return x; }\nstd.console.write(f(null))\n",
           stdout="null")
     check("typed null rejects int",
           "func f(x: null) { return x; }\nf(1)\n",
@@ -2942,7 +2942,7 @@ def run_cases():
           "const x: int = 1;\nx = 2;\n",
           stderr="cannot assign to constant x")
     check("typed for initializer",
-          "for (let i: int = 0; i < 2; i++) { std.io.print(i); }\n",
+          "for (let i: int = 0; i < 2; i++) { std.console.write(i); }\n",
           stdout_all=["0", "1"])
     check("typed parameter reassignment",
           'func f(x: int) { x = "bad"; }\nf(1)\n',
@@ -3004,9 +3004,9 @@ def run_cases():
           "}\n"
           "let c = Counter { n: 1 };\n"
           "let d = c.bump();\n"
-          "std.io.print(c.n);\nstd.io.print(d.n);\n"
+          "std.console.write(c.n);\nstd.console.write(d.n);\n"
           "c = c.bump();\n"
-          "std.io.print(c.n);\n",
+          "std.console.write(c.n);\n",
           stdout_all=["1", "2", "2"])
     check("struct method mutates self fields",
           "struct Box { n: int; xs: list; }\n"
@@ -3019,7 +3019,7 @@ def run_cases():
           "  }\n"
           "}\n"
           "let b = Box { n: 1, xs: [0] };\n"
-          "std.io.print(b.step());\nstd.io.print(b.n);\nstd.io.print(b.xs);\n",
+          "std.console.write(b.step());\nstd.console.write(b.n);\nstd.console.write(b.xs);\n",
           stdout_all=["4", "1", "[0]"])
     check("struct self reassignment",
           "struct A {}\n"
@@ -3084,7 +3084,7 @@ def run_cases():
           "struct Point { x: int; y: int; }\n"
           "let p = Point { x: 1, y: 2 };\n"
           "let q = Point { ...p, x: 9 };\n"
-          "std.io.print(q.x);\nstd.io.print(q.y);\nstd.io.print(p.x);\n",
+          "std.console.write(q.x);\nstd.console.write(q.y);\nstd.console.write(p.x);\n",
           stdout_all=["9", "2", "1"])
     check("struct copy-with spread first",
           "struct Point { x: int; y: int; }\n"
@@ -3104,15 +3104,15 @@ def run_cases():
           'struct Config { host: string = "localhost"; port: int = 80; }\n'
           "let a = Config {};\n"
           "let b = Config { port: 8080 };\n"
-          "std.io.print(a.host);\nstd.io.print(a.port);\n"
-          "std.io.print(b.host);\nstd.io.print(b.port);\n",
+          "std.console.write(a.host);\nstd.console.write(a.port);\n"
+          "std.console.write(b.host);\nstd.console.write(b.port);\n",
           stdout_all=["localhost", "80", "localhost", "8080"])
     check("struct field default fresh value",
           "struct S { xs: list = [0]; }\n"
           "let a = S {};\n"
           "let b = S {};\n"
           "a.xs[0] = 9;\n"
-          "std.io.print(b.xs[0]);\n",
+          "std.console.write(b.xs[0]);\n",
           stdout="0")
     check("struct field default type mismatch",
           'struct S { x: int = "bad"; }\nS {}\n',
@@ -3130,12 +3130,12 @@ def run_cases():
           stderr="field x default: default value cannot reference x")
     check("struct field default allows pattern binding shadowing",
           "struct S { x: int; y: int = match (1) { case x => x; }; }\n"
-          "std.io.print(S { x: 2 }.y);\n",
+          "std.console.write(S { x: 2 }.y);\n",
           stdout="1")
     check("struct field default allows local function shadowing",
           "struct S { x: int; f: Callable = func() { let x = 1; "
           "return x; }; }\n"
-          "std.io.print(S { x: 2 }.f());\n",
+          "std.console.write(S { x: 2 }.f());\n",
           stdout="1")
     check("struct field default nested closure cannot reference field",
           "let x = 5;\n"
@@ -3148,13 +3148,13 @@ def run_cases():
     check("struct copy-with and defaults",
           "struct S { x: int = 1; y: int = 2; }\n"
           "let q = S { ...S {}, x: 9 };\n"
-          "std.io.print(q.x);\nstd.io.print(q.y);\n",
+          "std.console.write(q.x);\nstd.console.write(q.y);\n",
           stdout_all=["9", "2"])
     check("enum field defaults",
           "enum E { A { n: int = 0; s: string = \"x\"; }; B; }\n"
-          "std.io.print(E.A {}.n);\n"
-          'std.io.print(E.A { s: "y" }.s);\n'
-          "std.io.print(E.B is E);\n",
+          "std.console.write(E.A {}.n);\n"
+          'std.console.write(E.A { s: "y" }.s);\n'
+          "std.console.write(E.B is E);\n",
           stdout_all=["0", "y", "true"])
     check("bound method value",
           "struct Point {\n"
@@ -3182,7 +3182,7 @@ def run_cases():
           "proto Drawable { func draw(self); }\n"
           "struct Point { x: int; }\n"
           "impl Point {\n"
-          "  func draw(self) { std.io.print(\"point\"); }\n"
+          "  func draw(self) { std.console.write(\"point\"); }\n"
           "}\n"
           "let p = Point { x: 1 };\n"
           "p.draw()\n"
@@ -3216,8 +3216,8 @@ def run_cases():
           "  func other(self) { return 2; }\n"
           "}\n"
           "func render(x: Drawable) { return x.draw(); }\n"
-          "std.io.println(render(Point { x: 1 }));\n"
-          "std.io.println(Point { x: 1 }.other());\n",
+          "std.console.write_line(render(Point { x: 1 }));\n"
+          "std.console.write_line(Point { x: 1 }.other());\n",
           stdout_all=["1", "2"])
     check("rpc protocols structural conformance",
           "struct Client {\n"
@@ -3241,14 +3241,14 @@ def run_cases():
           "let c = Client { base: 4 };\n"
           "let j = Job { value: 7 };\n"
           "let s = Server { n: 3 };\n"
-          "std.io.println(str(c is RpcClient));\n"
-          "std.io.println(str(j is RpcJob));\n"
-          "std.io.println(str(s is RpcServer));\n"
-          "std.io.println(str(c is RpcJob));\n"
-          "std.io.println(str(Other { x: 1 } is RpcClient));\n"
-          "std.io.println(str(c.call(\"m\", [1, 2])));\n"
-          "std.io.println(str(j.wait(0)));\n"
-          "std.io.println(str(s.serve()));\n",
+          "std.console.write_line(str(c is RpcClient));\n"
+          "std.console.write_line(str(j is RpcJob));\n"
+          "std.console.write_line(str(s is RpcServer));\n"
+          "std.console.write_line(str(c is RpcJob));\n"
+          "std.console.write_line(str(Other { x: 1 } is RpcClient));\n"
+          "std.console.write_line(str(c.call(\"m\", [1, 2])));\n"
+          "std.console.write_line(str(j.wait(0)));\n"
+          "std.console.write_line(str(s.serve()));\n",
           stdout_all=["true", "true", "true", "false", "false",
                       "6", "7", "3"])
     check("rpc protocol typed parameter",
@@ -3262,7 +3262,7 @@ def run_cases():
           "  }\n"
           "}\n"
           "func use(c: RpcClient) { return c.call(\"m\", [1, 2]); }\n"
-          "std.io.println(str(use(Client { base: 10 })));\n"
+          "std.console.write_line(str(use(Client { base: 10 })));\n"
           "struct Other { x: int; }\n"
           "use(Other { x: 1 });\n",
           stdout="12",
@@ -3274,8 +3274,8 @@ def run_cases():
           "}\n"
           "struct Num { n: int; func value(self): int { return self.n; } }\n"
           "func render(x: Doubler) { return x.double(); }\n"
-          "std.io.println(render(Num { n: 5 }));\n"
-          "std.io.println(Num { n: 5 } is Doubler);\n",
+          "std.console.write_line(render(Num { n: 5 }));\n"
+          "std.console.write_line(Num { n: 5 } is Doubler);\n",
           stdout_all=["10", "true"])
     check("protocol method repeated",
           "proto Drawable { func draw(self); func draw(self); }\n",
@@ -3287,14 +3287,14 @@ def run_cases():
           stderr="method repeated get")
     check("inline struct method",
           "struct Point { x: int; func get(self): int { return self.x; } }\n"
-          "std.io.println(Point { x: 3 }.get());\n",
+          "std.console.write_line(Point { x: 3 }.get());\n",
           stdout="3")
     check("inline and impl methods share namespace",
           "struct Point { x: int; func twice(self) -> self.x * 2; }\n"
           "impl Point { func plus(self, y) -> self.x + y; }\n"
           "let p = Point { x: 4 };\n"
-          "std.io.println(p.twice());\n"
-          "std.io.println(p.plus(3));\n",
+          "std.console.write_line(p.twice());\n"
+          "std.console.write_line(p.plus(3));\n",
           stdout_all=["8", "7"])
     check("duplicate inline method",
           "struct Point { func get(self) { return 1; } func get(self) { return 2; } }\n",
@@ -3325,15 +3325,15 @@ def run_cases():
           "    };\n"
           "  }\n"
           "}\n"
-          "std.io.print(Shape.Circle { r: 2 }.area());\n"
-          "std.io.print(Shape.Rect { w: 2, h: 3 }.area());\n",
+          "std.console.write(Shape.Circle { r: 2 }.area());\n"
+          "std.console.write(Shape.Rect { w: 2, h: 3 }.area());\n",
           stdout_all=["4", "6"])
     check("enum method value snapshot",
           "enum E { A { n: int; }; }\n"
           "impl E { func value(self) { return self.n; } }\n"
           "let e = E.A { n: 4 };\n"
           "let f = e.value;\n"
-          "std.io.print(f());\n",
+          "std.console.write(f());\n",
           stdout="4")
     check("enum protocol implementation",
           "proto Drawable { func draw(self); }\n"
@@ -3347,14 +3347,14 @@ def run_cases():
           "  }\n"
           "}\n"
           "let s: Drawable = Shape.Circle { r: 7 };\n"
-          "std.io.print(s.draw());\nstd.io.print(s is Drawable);\n",
+          "std.console.write(s.draw());\nstd.console.write(s is Drawable);\n",
           stdout_all=["7", "true"])
     check("enum protocol structural match",
           "proto D { func d(self); }\n"
           "enum E { A; }\n"
           "impl E { func d(self) { return 1; } }\n"
           "let e = E.A;\n"
-          "std.io.print(e is D);\nstd.io.print(e.d());\n",
+          "std.console.write(e is D);\nstd.console.write(e.d());\n",
           stdout_all=["true", "1"])
     check("enum protocol pattern",
           "proto D { func d(self); }\n"
@@ -3366,7 +3366,7 @@ def run_cases():
           "    default => -1;\n"
           "  };\n"
           "}\n"
-          "std.io.print(describe(E.A { n: 3 }));\n",
+          "std.console.write(describe(E.A { n: 3 }));\n",
           stdout="3")
     check("enum method field conflict",
           "enum E { A { n: int; }; B; }\n"
@@ -3383,7 +3383,7 @@ def run_cases():
           "struct Point { x: Missing; }\n", stderr="unknown type name Missing")
     check("struct switch unsupported",
           "struct Point { x: int; }\n"
-          "switch (Point { x: 1 }) { default => std.io.print(\"bad\"); }\n",
+          "switch (Point { x: 1 }) { default => std.console.write(\"bad\"); }\n",
           stderr="switch does not support Point")
 
     check("runtime kind_of",
@@ -3427,23 +3427,23 @@ def run_cases():
           'let values = [1, "x", [2], Point { x: 3 }, null];\n'
           "for (let value in values) {\n"
           '  if (std.type.kind_of(value) == "struct") {\n'
-          '    std.io.print("struct " + std.type.name(value));\n'
+          '    std.console.write("struct " + std.type.name(value));\n'
           "  } else {\n"
-          "    std.io.print(std.type.kind_of(value));\n"
+          "    std.console.write(std.type.kind_of(value));\n"
           "  }\n"
           "}\n",
           stdout_all=["int", "string", "list", "struct Point", "null"])
     check("is unknown type",
           "1 is Missing\n", stderr="unknown type name Missing")
 
-    check("explicit empty return", "func f() { return; }\nstd.io.print(f())\n",
+    check("explicit empty return", "func f() { return; }\nstd.console.write(f())\n",
           stdout="null")
-    check("print returns null", "let x = std.io.print(1);\nstd.io.print(x)\n",
+    check("print returns null", "let x = std.console.write(1);\nstd.console.write(x)\n",
           stdout_all=["1", "null"])
     check("arity error after argument evaluation",
-          "func one(a) { return a; }\none(std.io.print(1), 2)\n",
+          "func one(a) { return a; }\none(std.console.write(1), 2)\n",
           stdout="1", stderr="expects 1 argument", env=OFF_ENV)
-    check("non-callable evaluates arguments", "1(std.io.print(7))\n",
+    check("non-callable evaluates arguments", "1(std.console.write(7))\n",
           stdout="7", stderr="cannot call int")
 
     check("builtin as value", "let f = std.math.sqrt;\nf(9)\n", stdout="= 3.0")
@@ -3456,7 +3456,7 @@ def run_cases():
     check("builtin equality",
           "std.math.sqrt == std.math.sqrt\nstd.math.sqrt == std.math.abs\n",
           stdout_all=["= true", "= false"])
-    check("print as value", 'let p = std.io.print;\np("ok")\n', stdout="ok")
+    check("print as value", 'let p = std.console.write;\np("ok")\n', stdout="ok")
     check("format as value",
           'let f = std.string.format;\nf("{} + {}", 1, 2)\n',
           stdout="= 1 + 2")
@@ -3483,7 +3483,7 @@ def run_cases():
             "let timed_out = std.process.wait(p, 50) on error(e) {\n"
             "  std.error.recover!(0);\n"
             "};\n"
-            'std.io.println(str(std.process.pid(p) > 0));\n'
+            'std.console.write_line(str(std.process.pid(p) > 0));\n'
             "std.process.kill(p, 9);\n"
             "let status = std.process.wait(p);\n",
             stdout="true",
@@ -3494,9 +3494,9 @@ def run_cases():
             "import std;\n"
             'let piped = std.process.spawn_pipe("/bin/cat");\n'
             'let p = piped["io"];\n'
-            'std.io.println(str(p.write("hello\\n")));\n'
+            'std.console.write_line(str(p.write("hello\\n")));\n'
             "p.flush();\n"
-            "std.io.println(str(p.read_line(1000)));\n"
+            "std.console.write_line(str(p.read_line(1000)));\n"
             "p.close();\n"
             'std.process.kill(piped["process"], 9);\n',
             stdout_all=["6", "hello"],
@@ -3516,7 +3516,7 @@ def run_cases():
             "let timed_out = std.process.wait(p, 50) on error(e) {\n"
             "  std.error.recover!(0);\n"
             "};\n"
-            'std.io.println(str(std.process.pid(p) > 0));\n'
+            'std.console.write_line(str(std.process.pid(p) > 0));\n'
             "std.process.kill(p, 9);\n"
             "let status = std.process.wait(p);\n",
             stdout="true",
@@ -3530,7 +3530,7 @@ def run_cases():
             "on error(e) {\n"
             "  std.error.recover!(0);\n"
             "};\n"
-            'std.io.println("ok");\n',
+            'std.console.write_line("ok");\n',
             stdout="ok",
         )
         check(
@@ -3540,7 +3540,7 @@ def run_cases():
             "let io = std.process.io(proc);\n"
             'io.write("world\\n");\n'
             "io.flush();\n"
-            "std.io.println(str(io.read_line(1000)));\n"
+            "std.console.write_line(str(io.read_line(1000)));\n"
             "io.close();\n"
             "std.process.close(proc);\n",
             stdout="world\n",
@@ -3608,21 +3608,21 @@ def run_cases():
           stderr="symbol not found command")
     check("command is ordinary identifier", "let command = 1;\ncommand\n",
           stdout="= 1")
-    check("input reads a line", "std.io.input()\nhello\n", stdout="= hello")
-    check("input with prompt", 'std.io.input("Name: ")\nAlice\n',
+    check("input reads a line", "std.console.read_line()\nhello\n", stdout="= hello")
+    check("input with prompt", 'std.console.read_line("Name: ")\nAlice\n',
           stdout_all=["Name: ", "= Alice"])
-    check("input with print", 'std.io.print(std.io.input("> "))\nworld\n',
+    check("input with print", 'std.console.write(std.console.read_line("> "))\nworld\n',
           stdout_all=["> ", "world"])
-    check("input preserves spaces", "std.io.input()\n  hi  \n", stdout="=   hi  ")
-    check("input CRLF", "std.io.input()\r\nhello\r\n", stdout="= hello")
-    check("input backspace", "std.io.input()\nhello\n", stdout="= hel")
-    check("input EOF is null", "std.io.input() == null\n", stdout="= true")
-    check("input EOF print", "std.io.print(std.io.input())\n", stdout="null")
-    check("input prompt type", "std.io.input(1)\n",
+    check("input preserves spaces", "std.console.read_line()\n  hi  \n", stdout="=   hi  ")
+    check("input CRLF", "std.console.read_line()\r\nhello\r\n", stdout="= hello")
+    check("input backspace", "std.console.read_line()\nhello\n", stdout="= hel")
+    check("input EOF is null", "std.console.read_line() == null\n", stdout="= true")
+    check("input EOF print", "std.console.write(std.console.read_line())\n", stdout="null")
+    check("input prompt type", "std.console.read_line(1)\n",
           stderr="type error: expected string, got int")
-    check("input arity", 'std.io.input("a", "b")\n',
+    check("input arity", 'std.console.read_line("a", "b")\n',
           stderr="function expects at most 1 argument(s), got 2")
-    check("input as value", 'let f = std.io.input;\nf("> ")\nvalue\n',
+    check("input as value", 'let f = std.console.read_line;\nf("> ")\nvalue\n',
           stdout_all=["> ", "= value"])
     check("read_text type error", "std.fs.read_text(1)\n",
           stderr="type error: expected string, got int")
@@ -3786,28 +3786,28 @@ def run_cases():
     check("std.fn compose",
           "import std;\n"
           "let f = std.fn.compose(func(x) -> x + 1, func(x) -> x * 2);\n"
-          "std.io.print(f(5));\n"
+          "std.console.write(f(5));\n"
           "let g = std.fn.compose("
           "func(x) -> x * 10, "
           "std.fn.compose(func(x) -> x + 1, func(x) -> x * 2));\n"
-          "std.io.print(g(3));\n",
+          "std.console.write(g(3));\n",
           stdout_all=["11", "70"])
     check("std.fn pipe",
           "import std;\n"
           "let f = std.fn.pipe(func(x) -> x + 1, func(x) -> x * 2);\n"
-          "std.io.print(f(5));\n",
+          "std.console.write(f(5));\n",
           stdout="12")
     check("std.fn partial",
           "import std;\n"
           "let add = std.fn.partial(func(a, b, c) -> a + b + c, 1, 2);\n"
-          "std.io.print(add(3));\n"
-          "std.io.print(std.fn.partial(func(a, b) -> a + b)(4, 5));\n",
+          "std.console.write(add(3));\n"
+          "std.console.write(std.fn.partial(func(a, b) -> a + b)(4, 5));\n",
           stdout_all=["6", "9"])
     check("std.fn identity and always",
           "import std;\n"
-          "std.io.print(std.fn.identity(7));\n"
+          "std.console.write(std.fn.identity(7));\n"
           "let k = std.fn.always([1, 2]);\n"
-          "std.io.print(k(9, 10));\n",
+          "std.console.write(k(9, 10));\n",
           stdout_all=["7", "[1, 2]"])
     check("std.fn errors",
           "import std;\nstd.fn.compose(1, 2);\n",
@@ -3828,26 +3828,26 @@ def run_cases():
           "  std.iter.map(\n"
           "    std.iter.filter(std.utils.range(0, 10), func(x) -> x % 2 == 0),\n"
           "    func(x) -> x * x));\n"
-          "std.io.print(xs);\n"
-          "std.io.print(std.iter.collect(std.iter.take(std.utils.range(0, 100), 3)));\n"
-          "std.io.print(std.iter.collect(std.iter.drop([1, 2, 3, 4], 2)));\n"
-          "std.io.print(std.iter.collect(std.iter.enumerate([\"a\", \"b\"])));\n",
+          "std.console.write(xs);\n"
+          "std.console.write(std.iter.collect(std.iter.take(std.utils.range(0, 100), 3)));\n"
+          "std.console.write(std.iter.collect(std.iter.drop([1, 2, 3, 4], 2)));\n"
+          "std.console.write(std.iter.collect(std.iter.enumerate([\"a\", \"b\"])));\n",
           stdout_all=["[0, 4, 16, 36, 64]", "[0, 1, 2]", "[3, 4]",
                       "[[0, a], [1, b]]"])
     check("std.iter generator",
           "import std;\n"
           "func gen() { yield 1; yield 2; yield 3; }\n"
-          "std.io.print(std.iter.collect(std.iter.map(gen(), func(x) -> x * 10)));\n"
+          "std.console.write(std.iter.collect(std.iter.map(gen(), func(x) -> x * 10)));\n"
           "let out = [];\n"
           "for (let x in std.iter.filter(gen(), func(x) -> x > 1)) {\n"
           "  out = std.list.append(out, x);\n"
           "}\n"
-          "std.io.print(out);\n",
+          "std.console.write(out);\n",
           stdout_all=["[10, 20, 30]", "[2, 3]"])
     check("std.iter take closes source",
           "import std;\n"
-          "func gen() { defer std.io.print(\"closed\"); yield 1; yield 2; }\n"
-          "std.io.print(std.iter.collect(std.iter.take(gen(), 1)));\n",
+          "func gen() { defer std.console.write(\"closed\"); yield 1; yield 2; }\n"
+          "std.console.write(std.iter.collect(std.iter.take(gen(), 1)));\n",
           stdout_all=["closed", "[1]"])
     check("std.iter custom iterable",
           "import std;\n"
@@ -3859,15 +3859,15 @@ def run_cases():
           "  }\n"
           "}\n"
           "let it = Range { start: 1, end: 5 };\n"
-          "std.io.print(std.iter.collect(it));\n"
-          "std.io.print(std.iter.collect(std.iter.map(it, func(x) -> x * 2)));\n"
-          "std.io.print(std.iter.collect(std.iter.filter(it, func(x) -> x % 2 == 0)));\n"
-          "std.io.print(std.iter.collect(std.iter.take(it, 2)));\n"
-          "std.io.print(std.iter.collect(std.iter.drop(it, 2)));\n"
-          "std.io.print(std.iter.collect(std.iter.enumerate(it)));\n"
+          "std.console.write(std.iter.collect(it));\n"
+          "std.console.write(std.iter.collect(std.iter.map(it, func(x) -> x * 2)));\n"
+          "std.console.write(std.iter.collect(std.iter.filter(it, func(x) -> x % 2 == 0)));\n"
+          "std.console.write(std.iter.collect(std.iter.take(it, 2)));\n"
+          "std.console.write(std.iter.collect(std.iter.drop(it, 2)));\n"
+          "std.console.write(std.iter.collect(std.iter.enumerate(it)));\n"
           "let total = 0;\n"
           "std.iter.for_each(it, func(x) { total = total + x; });\n"
-          "std.io.print(total);\n",
+          "std.console.write(total);\n",
           stdout_all=["[1, 2, 3, 4]", "[2, 4, 6, 8]", "[2, 4]", "[1, 2]",
                       "[3, 4]", "[[0, 1], [1, 2], [2, 3], [3, 4]]", "10"],
           env=OFF_ENV)

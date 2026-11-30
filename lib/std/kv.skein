@@ -1,6 +1,45 @@
 package kv {
   import std;
 
+  func _fail(kind, message) {
+    std.error.fail!(std.error.new(kind, message));
+  }
+
+  func _db_error(what, error) {
+    _fail("kv.backend_error",
+          "std.kv " + what + ": " + std.error.message(error));
+  }
+
+  func _db_open(path, options) {
+    let result = std.result.capture(func() {
+      return std.db.open(path, options);
+    });
+    if (std.result.is_err(result)) {
+      _db_error("open", std.result.error(result));
+    }
+    return std.result.value(result);
+  }
+
+  func _db_exec(db, sql, params, what) {
+    let result = std.result.capture(func() {
+      return std.db.exec(db, sql, params);
+    });
+    if (std.result.is_err(result)) {
+      _db_error(what, std.result.error(result));
+    }
+    return std.result.value(result);
+  }
+
+  func _db_query(db, sql, params, what) {
+    let result = std.result.capture(func() {
+      return std.db.query(db, sql, params);
+    });
+    if (std.result.is_err(result)) {
+      _db_error(what, std.result.error(result));
+    }
+    return std.result.value(result);
+  }
+
   export struct Store {
     _put: Callable;
     _get: Callable;
@@ -22,6 +61,14 @@ package kv {
     func count(self);
     func clear(self);
     func close(self);
+    func put_task(self, key: any, value: any);
+    func get_task(self, key: any);
+    func delete_task(self, key: any);
+    func has_task(self, key: any);
+    func scan_task(self, prefix: any, limit: int);
+    func count_task(self);
+    func clear_task(self);
+    func close_task(self);
   }
 
   impl Store {
@@ -49,17 +96,41 @@ package kv {
     func close(self) {
       return self._close();
     }
+    func put_task(self, key: any, value: any) {
+      return launch self.put(key, value);
+    }
+    func get_task(self, key: any) {
+      return launch self.get(key);
+    }
+    func delete_task(self, key: any) {
+      return launch self.delete(key);
+    }
+    func has_task(self, key: any) {
+      return launch self.has(key);
+    }
+    func scan_task(self, prefix: any = "", limit: int = 0) {
+      return launch self.scan(prefix, limit);
+    }
+    func count_task(self) {
+      return launch self.count();
+    }
+    func clear_task(self) {
+      return launch self.clear();
+    }
+    func close_task(self) {
+      return launch self.close();
+    }
   }
 
-  func _as_bytes(value, what) {
-    let kind = std.type.kind_of(value);
-    if (kind == "bytes") {
+  func _as_bytes(value, what, kind) {
+    let value_kind = std.type.kind_of(value);
+    if (value_kind == "bytes") {
       return value;
     }
-    if (kind == "string") {
+    if (value_kind == "string") {
       return std.bytes.from_string(value);
     }
-    std.error.fail!("std.kv " + what + " must be string or bytes");
+    _fail(kind, "std.kv " + what + " must be string or bytes, got " + value_kind);
   }
 
   func _valid_table(name) {
@@ -106,38 +177,39 @@ package kv {
 
   func _make_store(db, backend, table) {
     let put = func(key, value) {
-      let k = _as_bytes(key, "key");
-      let v = _as_bytes(value, "value");
-      std.db.exec(db,
+      let k = _as_bytes(key, "key", "kv.invalid_key");
+      let v = _as_bytes(value, "value", "kv.invalid_value");
+      let result = _db_exec(db,
         "INSERT OR REPLACE INTO " + table +
-        "(key, value) VALUES (?, ?)", [k, v]);
-      return true;
+        "(key, value) VALUES (?, ?)", [k, v], "put");
+      return result["changes"];
     };
     let get = func(key) {
-      let k = _as_bytes(key, "key");
-      let rows = std.db.query(
-        db, "SELECT value FROM " + table + " WHERE key = ?", [k]);
+      let k = _as_bytes(key, "key", "kv.invalid_key");
+      let rows = _db_query(
+        db, "SELECT value FROM " + table + " WHERE key = ?", [k], "get");
       if ((rows).length() == 0) {
         return null;
       }
       return rows[0]["value"];
     };
     let remove = func(key) {
-      let k = _as_bytes(key, "key");
-      let result = std.db.exec(
-        db, "DELETE FROM " + table + " WHERE key = ?", [k]);
-      return result["changes"] > 0;
+      let k = _as_bytes(key, "key", "kv.invalid_key");
+      let result = _db_exec(
+        db, "DELETE FROM " + table + " WHERE key = ?", [k], "delete");
+      return result["changes"];
     };
     let has = func(key) {
-      let k = _as_bytes(key, "key");
-      let rows = std.db.query(
-        db, "SELECT 1 AS found FROM " + table + " WHERE key = ?", [k]);
+      let k = _as_bytes(key, "key", "kv.invalid_key");
+      let rows = _db_query(
+        db, "SELECT 1 AS found FROM " + table + " WHERE key = ?", [k], "has");
       return (rows).length() > 0;
     };
     let scan = func(prefix = "", limit = 0) {
-      let p = _as_bytes(prefix, "prefix");
+      let p = _as_bytes(prefix, "prefix", "kv.invalid_prefix");
       if (std.type.kind_of(limit) != "int" || limit < 0) {
-        std.error.fail!("std.kv scan limit must be a non-negative integer");
+        _fail("kv.invalid_limit",
+              "std.kv scan limit must be a non-negative integer");
       }
       let sql = "SELECT key, value FROM " + table;
       let params = [];
@@ -156,15 +228,15 @@ package kv {
         sql = sql + " LIMIT ?";
         params = std.list.append(params, limit);
       }
-      return std.db.query(db, sql, params);
+      return _db_query(db, sql, params, "scan");
     };
     let count = func() {
-      let rows = std.db.query(
-        db, "SELECT COUNT(*) AS n FROM " + table);
+      let rows = _db_query(
+        db, "SELECT COUNT(*) AS n FROM " + table, [], "count");
       return rows[0]["n"];
     };
     let clear = func() {
-      let result = std.db.exec(db, "DELETE FROM " + table);
+      let result = _db_exec(db, "DELETE FROM " + table, [], "clear");
       return result["changes"];
     };
     let close = func() {
@@ -195,11 +267,11 @@ package kv {
 
   func _check_options(who, options, allowed) {
     if (std.type.kind_of(options) != "dict") {
-      std.error.fail!(who + " options must be a dict");
+      _fail("kv.invalid_option", who + " options must be a dict");
     }
     for (let key in std.dict.keys(options)) {
       if (!_list_has(allowed, key)) {
-        std.error.fail!(who + ": unknown option " + key);
+        _fail("kv.invalid_option", who + ": unknown option " + key);
       }
     }
     return options;
@@ -210,13 +282,13 @@ package kv {
       who, options, ["table", "busy_timeout_ms"]);
     let table = std.dict.get(opts, "table", "skein_kv");
     if (!_valid_table(table)) {
-      std.error.fail!("std.kv table must be a valid identifier");
+      _fail("kv.invalid_table", "std.kv table must be a valid identifier");
     }
     let busy_timeout_ms = std.dict.get(opts, "busy_timeout_ms", 5000);
     if (std.type.kind_of(busy_timeout_ms) != "int" ||
         busy_timeout_ms < 0) {
-      std.error.fail!(
-        who + ": busy_timeout_ms must be a non-negative integer");
+      _fail("kv.invalid_option",
+            who + ": busy_timeout_ms must be a non-negative integer");
     }
     return {
       "table": table,
@@ -234,21 +306,24 @@ package kv {
 
   export func open(path, options = {}) {
     if (std.type.kind_of(path) != "string" || path == "") {
-      std.error.fail!("std.kv.open expects a non-empty path");
+      _fail("kv.invalid_path", "std.kv.open expects a non-empty path");
     }
     if (std.string.starts_with(path, "rocksdb://") ||
         std.string.starts_with(path, "leveldb://")) {
-      std.error.fail!("std.kv: directory LSM backend is not enabled");
+      _fail("kv.backend_unavailable",
+            "std.kv: directory LSM backend is not enabled");
     }
     if (!std.dict.has(std, "db")) {
-      std.error.fail!("std.kv requires the std.db SQLite backend");
+      _fail("kv.backend_unavailable",
+            "std.kv requires the std.db SQLite backend");
     }
     let opts = _resolve_options("std.kv.open", options);
     let table = opts["table"];
-    let db = std.db.open(path, opts);
-    std.db.exec(db,
+    let db = _db_open(path, opts);
+    _db_exec(db,
       "CREATE TABLE IF NOT EXISTS " + table +
-      " (key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID");
+      " (key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID",
+      [], "open");
     return _make_store(db, "sqlite", table);
   }
 }

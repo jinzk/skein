@@ -32,7 +32,7 @@ let srv = std.http.server({
     \"listen\": {\"host\": \"127.0.0.1\", \"port\": 0},
     \"handler\": handle
 });
-std.io.println(str(srv.listener[\"port\"]));
+std.console.write_line(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 
 srv.serve();
@@ -49,10 +49,10 @@ let srv = std.http.server({
     \"workers\": 2
 });
 srv.start();
-std.io.println(str(srv.listener[\"port\"]));
+std.console.write_line(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 let served = srv.join();
-std.io.print(\"served=\" + str(served) + \"\\n\");
+std.console.write(\"served=\" + str(served) + \"\\n\");
 """
 
 WORKER = """import std;
@@ -77,11 +77,11 @@ let srv = std.http.server({
     \"workers\": 2
 });
 srv.start();
-std.io.println(str(srv.listener[\"port\"]));
+std.console.write_line(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 std.task.sleep(1500).wait();
 let served = srv.shutdown();
-std.io.print(\"served=\" + str(served) + \"\\n\");
+std.console.write(\"served=\" + str(served) + \"\\n\");
 """
 
 DISPATCH_WORKER = """import std;

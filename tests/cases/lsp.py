@@ -292,7 +292,7 @@ def _run_windows_uri_cases():
     """Exercise UTF-8 path <-> file:// URI conversion with a non-ASCII path."""
     with tempfile.TemporaryDirectory(prefix="skein_lsp_中文_") as temporary:
         path = pathlib.Path(temporary) / "程序.skein"
-        text = "import std;\nfunc probe() { std.io.print(\"hi\"); }\n"
+        text = "import std;\nfunc probe() { std.console.write(\"hi\"); }\n"
         path.write_text(text, encoding="utf-8")
         uri = path.resolve().as_uri()
 
@@ -341,7 +341,7 @@ def run_cases():
 
             messy = (
                 "import std;\n"
-                'std.io.println("SKEIN_LSP_SIDE_EFFECT");\n'
+                'std.console.write_line("SKEIN_LSP_SIDE_EFFECT");\n'
                 'let xs:list[int]=[1,"a"];\n'
             )
             session.notify(
@@ -365,7 +365,7 @@ def run_cases():
             assert len(edits) == 1, edits
             expected = (
                 "import std;\n"
-                'std.io.println("SKEIN_LSP_SIDE_EFFECT");\n'
+                'std.console.write_line("SKEIN_LSP_SIDE_EFFECT");\n'
                 'let xs: list[int] = [1, "a"];\n'
             )
             assert edits[0]["newText"] == expected, repr(edits[0]["newText"])
@@ -434,7 +434,7 @@ def run_cases():
                 session,
                 uri,
                 6,
-                "import std;\nlet x:int=1;\nstd.io.print(x);\n",
+                "import std;\nlet x:int=1;\nstd.console.write(x);\n",
             )
             session.wait_for_diagnostics(uri)
             symbols = session.request(
@@ -445,7 +445,7 @@ def run_cases():
                 "textDocument/definition",
                 {
                     "textDocument": {"uri": uri},
-                    "position": {"line": 2, "character": 13},
+                    "position": {"line": 2, "character": 18},
                 },
             )
             assert definitions, definitions
@@ -454,7 +454,7 @@ def run_cases():
                 "textDocument/hover",
                 {
                     "textDocument": {"uri": uri},
-                    "position": {"line": 2, "character": 13},
+                    "position": {"line": 2, "character": 18},
                 },
             )
             assert "let x: int" in local_hover["contents"]["value"], local_hover
@@ -464,7 +464,7 @@ def run_cases():
                 session,
                 uri,
                 7,
-                "import std;\nlet x:int=1;\nstd.io.print(x);\n",
+                "import std;\nlet x:int=1;\nstd.console.write(x);\n",
             )
             session.wait_for_diagnostics(uri)
             did_change_edits(
@@ -473,7 +473,7 @@ def run_cases():
                 6,
                 [
                     ((1, 4), (1, 5), "value"),
-                    ((2, 13), (2, 14), "value"),
+                    ((2, 18), (2, 19), "value"),
                 ],
             )
             session.wait_for_diagnostics(uri)

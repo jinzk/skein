@@ -57,31 +57,31 @@ while (i < 2000) {
   total = total + v();
   i = i + 1;
 }
-std.io.println(\"loop \" + str(total));
+std.console.write_line(\"loop \" + str(total));
 
 // Builtin accumulators keep user values only in C++ locals while the
 // callback runs; they must be registered as GC roots.
 let mapped = std.list.map([1, 2, 3], slow_make);
 let map_total = 0;
 for (let f in mapped) { map_total = map_total + f(); }
-std.io.println(\"map \" + str(map_total));
+std.console.write_line(\"map \" + str(map_total));
 
 let kept = std.list.filter([1, 2, 3], slow_true);
-std.io.println(\"filter \" + str((kept).length()));
+std.console.write_line(\"filter \" + str((kept).length()));
 
-std.io.println(\"reduce \" + str(std.list.reduce([1, 2, 3], func(a, b) { return a + b; }, 0)));
+std.console.write_line(\"reduce \" + str(std.list.reduce([1, 2, 3], func(a, b) { return a + b; }, 0)));
 
 let uniq = std.list.unique_by([1, 1, 2, 3], slow_key);
-std.io.println(\"unique \" + str((uniq).length()));
+std.console.write_line(\"unique \" + str((uniq).length()));
 
 let sorted = std.list.sort([3, 1, 2], slow_cmp);
-std.io.println(\"sort \" + str(sorted));
+std.console.write_line(\"sort \" + str(sorted));
 
 let top = std.list.top_k([5, 4, 3], 2, slow_cmp);
-std.io.println(\"top \" + str(top));
+std.console.write_line(\"top \" + str(top));
 
 let groups = std.list.group_by([1, 2, 3], func(v) { return v % 2; });
-std.io.println(\"groups \" + str((std.dict.keys(groups)).length()));
+std.console.write_line(\"groups \" + str((std.dict.keys(groups)).length()));
 
 func stage(n) {
   let x = n;
@@ -89,13 +89,13 @@ func stage(n) {
 }
 let chain = std.fn.compose(stage(100), stage(200));
 let chained = chain(func() { return 1; })();
-std.io.println(\"compose \" + str(chained));
+std.console.write_line(\"compose \" + str(chained));
 
 let captured = std.result.capture(func() {
   let x = 9;
   return func() { return x; };
 });
-std.io.println(\"capture \" + str(std.result.value(captured)()));
+std.console.write_line(\"capture \" + str(std.result.value(captured)()));
 
 // Closure upvalue cells: closed after the creator returns, and open while
 // the creator frame is still running.
@@ -108,7 +108,7 @@ let counter = make_counter(0);
 let counter_total = 0;
 let k = 0;
 while (k < 200) { counter_total = counter_total + counter(); k = k + 1; }
-std.io.println(\"closure \" + str(counter_total));
+std.console.write_line(\"closure \" + str(counter_total));
 
 func open_cell_total() {
   let n = 0;
@@ -118,7 +118,7 @@ func open_cell_total() {
   while (i < 100) { total = total + step(); i = i + 1; }
   return total;
 }
-std.io.println(\"open \" + str(open_cell_total()));
+std.console.write_line(\"open \" + str(open_cell_total()));
 
 func make_many(start) {
   let n = start;
@@ -132,7 +132,7 @@ while (m < 200) {
   made = made + c();
   m = m + 1;
 }
-std.io.println(\"make \" + str(made));
+std.console.write_line(\"make \" + str(made));
 
 // Iterator state keeps the iterable reachable for the loop's lifetime.
 func iter_total(n) {
@@ -147,7 +147,7 @@ func iter_total(n) {
 let iter_sum = 0;
 let it = 0;
 while (it < 200) { iter_sum = iter_sum + iter_total(4); it = it + 1; }
-std.io.println(\"iter \" + str(iter_sum));
+std.console.write_line(\"iter \" + str(iter_sum));
 
 // Handlers keep the captured error and recover value alive across unwinds.
 func handler_fail(n) {
@@ -163,7 +163,7 @@ func handler_total(n) {
   }
   return total;
 }
-std.io.println(\"handler \" + str(handler_total(50)));
+std.console.write_line(\"handler \" + str(handler_total(50)));
 
 // Deferred assignments capture slots; their cells must stay rooted.
 func defer_total(n) {
@@ -175,7 +175,7 @@ func defer_total(n) {
   }
   return total;
 }
-std.io.println(\"defer \" + str(defer_total(50)));
+std.console.write_line(\"defer \" + str(defer_total(50)));
 
 // Lazy iterators and generator parameters live in C++ state until the
 // generator runs; they must be registered on the generator value.
@@ -186,7 +186,7 @@ func make_adder(n) {
 let lazy = std.iter.map([1, 2, 3], make_adder(10));
 let lazy_total = 0;
 std.iter.for_each(lazy, func(v) { lazy_total = lazy_total + v; });
-std.io.println(\"lazy \" + str(lazy_total));
+std.console.write_line(\"lazy \" + str(lazy_total));
 
 func gen_echo(v) {
   yield v;
@@ -195,12 +195,12 @@ func gen_echo(v) {
 }
 let gen = gen_echo(slow_make(5));
 let gen_first = std.generator.next(gen);
-std.io.println(\"generator \" + str(gen_first[\"value\"]()));
+std.console.write_line(\"generator \" + str(gen_first[\"value\"]()));
 std.generator.next(gen);
 // Direct AST calls collect arguments into C++ locals. A nested VM/JIT call
 // must not clear the scope of an earlier closure argument.
 let pair_total = apply_pair(make_one(1), slow_make_one(2), 0);
-std.io.println(\"pair \" + str(pair_total));
+std.console.write_line(\"pair \" + str(pair_total));
 
 // A member call frees its receiver while the JIT slot is still rooted.
 struct Holder {
@@ -209,7 +209,7 @@ struct Holder {
 }
 let holder = Holder { f: make_one(3) };
 let member_total = holder.run(make_one(4), 0, slow_key(0));
-std.io.println(\"member \" + str(member_total));
+std.console.write_line(\"member \" + str(member_total));
 
 // Native owners hold script values in C++ state.  Their visitors must keep
 // captured scopes alive, including when a detached method outlives the
@@ -262,7 +262,7 @@ println("dbquery " +
 println("dbclose " + str(pool_release(db)) + " " + str(pool_close()));
 
 let churn = slow_true(0);
-std.io.println(\"churn \" + str(churn));
+std.console.write_line(\"churn \" + str(churn));
 """
 
 EXPECTED = [

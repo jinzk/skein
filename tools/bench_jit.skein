@@ -74,7 +74,7 @@ func parse_args(argv) {
       }
       fib_speedup = float(argv[i]);
     } else if (arg == "--help" || arg == "-h") {
-      std.io.println(usage_text());
+      std.console.write_line(usage_text());
       std.sys.exit(0);
     } else {
       die("unknown argument: " + arg + "\n" + usage_text());
@@ -142,12 +142,12 @@ func run({bin, repeats, check, json, max_ratio, fib_speedup}) {
   }
 
   if (json) {
-    std.io.println(std.json.stringify(results));
+    std.console.write_line(std.json.stringify(results));
   } else {
-    std.io.println(std.string.format("{:<18} {:>8} {:>8} {:>8} {:>9}",
+    std.console.write_line(std.string.format("{:<18} {:>8} {:>8} {:>8} {:>9}",
                    "benchmark", "VM", "JIT", "ratio", "speedup"));
     for item in results {
-      std.io.println(std.string.format("{:<18} {:>8.3f} {:>8.3f} {:>8.2f} {:>8.2f}x",
+      std.console.write_line(std.string.format("{:<18} {:>8.3f} {:>8.3f} {:>8.2f} {:>8.2f}x",
                      item["benchmark"], item["vm"], item["jit"],
                      item["ratio"], item["speedup"]));
     }
@@ -161,7 +161,7 @@ func run({bin, repeats, check, json, max_ratio, fib_speedup}) {
     std.sys.exit(1);
   }
   if (check) {
-    std.io.println("JIT benchmark gate passed");
+    std.console.write_line("JIT benchmark gate passed");
   }
 }
 

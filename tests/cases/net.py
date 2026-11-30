@@ -70,7 +70,7 @@ def run_cases():
             f'let s = std.net.tcp_connect("127.0.0.1", {port}, 1000, "ipv4");\n'
             'std.net.tcp_send(s, "hello", 1000);\n'
             "let data = std.net.tcp_recv(s, 100, 1000);\n"
-            "std.io.println(std.bytes.to_string(data));\n"
+            "std.console.write_line(std.bytes.to_string(data));\n"
             "std.net.close(s);\n"
         )
         thread.join(timeout=5)
@@ -104,7 +104,7 @@ def run_cases():
             '1000, "ipv4");\n'
             'std.io.write_text(s, "hello", {"timeout_ms": 1000});\n'
             "let data: any = std.io.read(s, 100, {\"timeout_ms\": 1000});\n"
-            "std.io.println(std.bytes.to_string(data));\n"
+            "std.console.write_line(std.bytes.to_string(data));\n"
             "std.io.close(s);\n"
         )
         stream_thread.join(timeout=5)
@@ -139,7 +139,7 @@ def run_cases():
             f'{async_stream_port}, 1000, "ipv4");\n'
             'std.io.write_text_task(s, "hello", {"timeout_ms": 1000}).wait()\n'
             "let data: any = std.io.read_task(s, 100, {\"timeout_ms\": 1000}).wait();\n"
-            "std.io.println(std.bytes.to_string(data));\n"
+            "std.console.write_line(std.bytes.to_string(data));\n"
             "std.io.close(s);\n"
         )
         async_stream_thread.join(timeout=5)
@@ -192,9 +192,9 @@ def run_cases():
         http_client_proc = run(
             "import std;\n"
             f'let r = std.http.get("http://127.0.0.1:{http_test_port}/");\n'
-            'std.io.println(r["status"]);\n'
-            'std.io.println(r["headers"]["x-test"]);\n'
-            'std.io.println(std.bytes.to_string(r["body"]));\n'
+            'std.console.write_line(r["status"]);\n'
+            'std.console.write_line(r["headers"]["x-test"]);\n'
+            'std.console.write_line(std.bytes.to_string(r["body"]));\n'
         )
         http_test_thread.join(timeout=5)
         assert http_client_proc.returncode == 0, http_client_proc.stderr
@@ -237,8 +237,8 @@ def run_cases():
             "import std;\n"
             f'let a = std.http.get("http://127.0.0.1:{keepalive_port}/a");\n'
             f'let b = std.http.get("http://127.0.0.1:{keepalive_port}/b");\n'
-            'std.io.println(std.bytes.to_string(a["body"]));\n'
-            'std.io.println(std.bytes.to_string(b["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(b["body"]));\n'
         )
         keepalive_thread.join(timeout=5)
         assert keepalive_proc.returncode == 0, keepalive_proc.stderr
@@ -283,8 +283,8 @@ def run_cases():
             f'"http://127.0.0.1:{async_keepalive_port}/a").wait();\n'
             f'let b = std.http.get_task('
             f'"http://127.0.0.1:{async_keepalive_port}/b").wait();\n'
-            'std.io.println(std.bytes.to_string(a["body"]));\n'
-            'std.io.println(std.bytes.to_string(b["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(b["body"]));\n'
         )
         async_keepalive_thread.join(timeout=5)
         assert async_keepalive_proc.returncode == 0, (
@@ -328,8 +328,8 @@ def run_cases():
             "import std;\n"
             f'let a = std.http.get("http://127.0.0.1:{stale_sync_port}/a");\n'
             f'let b = std.http.get("http://127.0.0.1:{stale_sync_port}/b");\n'
-            'std.io.println(std.bytes.to_string(a["body"]));\n'
-            'std.io.println(std.bytes.to_string(b["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(b["body"]));\n'
         )
         stale_sync_thread.join(timeout=5)
         assert stale_sync_proc.returncode == 0, stale_sync_proc.stderr
@@ -353,8 +353,8 @@ def run_cases():
             f'"http://127.0.0.1:{stale_async_port}/a").wait();\n'
             f'let b = std.http.get_task('
             f'"http://127.0.0.1:{stale_async_port}/b").wait();\n'
-            'std.io.println(std.bytes.to_string(a["body"]));\n'
-            'std.io.println(std.bytes.to_string(b["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(b["body"]));\n'
         )
         stale_async_thread.join(timeout=5)
         assert stale_async_proc.returncode == 0, stale_async_proc.stderr
@@ -399,15 +399,15 @@ def run_cases():
             f'let a = std.http.get('
             f'"http://127.0.0.1:{stream_port}/a", '
             '{"on_body": func(chunk) {\n'
-            '  std.io.println("s=" + std.bytes.to_string(chunk));\n'
+            '  std.console.write_line("s=" + std.bytes.to_string(chunk));\n'
             "}});\n"
-            'std.io.println("sb=" + std.bytes.to_string(a["body"]));\n'
+            'std.console.write_line("sb=" + std.bytes.to_string(a["body"]));\n'
             f'let b = std.http.get_task('
             f'"http://127.0.0.1:{stream_port}/b", '
             '{"on_body": func(chunk) {\n'
-            '  std.io.println("a=" + std.bytes.to_string(chunk));\n'
+            '  std.console.write_line("a=" + std.bytes.to_string(chunk));\n'
             "}}).wait();\n"
-            'std.io.println("ab=" + std.bytes.to_string(b["body"]));\n',
+            'std.console.write_line("ab=" + std.bytes.to_string(b["body"]));\n',
             timeout=15,
         )
         stream_thread.join(timeout=5)
@@ -483,11 +483,11 @@ def run_cases():
             f'let a = std.http.post('
             f'"http://127.0.0.1:{request_stream_port}/a", '
             '{"protocol": "http1", "body_stream": parts()});\n'
-            'std.io.println(std.bytes.to_string(a["body"]));\n'
+            'std.console.write_line(std.bytes.to_string(a["body"]));\n'
             f'let b = std.http.post_task('
             f'"http://127.0.0.1:{request_stream_port}/b", '
             '{"protocol": "http1", "body_stream": async_parts()}).wait();\n'
-            'std.io.println(std.bytes.to_string(b["body"]));\n',
+            'std.console.write_line(std.bytes.to_string(b["body"]));\n',
             timeout=15,
         )
         request_stream_thread.join(timeout=5)
@@ -505,7 +505,7 @@ def run_cases():
             '  yield "stream";\n'
             "}\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            'std.io.println(str(s["port"]));\n'
+            'std.console.write_line(str(s["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             "let srv = std.http.server({\n"
             "  \"model\": \"fiber\",\n"
@@ -519,7 +519,7 @@ def run_cases():
             "  \"limits\": {\"max_requests\": 2}\n"
             "});\n"
             "let n = srv.serve();\n"
-            'std.io.println("served " + str(n));\n',
+            'std.console.write_line("served " + str(n));\n',
             "http serve stream",
         )
         try:
@@ -527,11 +527,11 @@ def run_cases():
                 "import std;\n"
                 f'let a = std.http.get('
                 f'"http://127.0.0.1:{serve_stream_port}/a");\n'
-                'std.io.println(a["headers"]["transfer-encoding"]);\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(a["headers"]["transfer-encoding"]);\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 f'let b = std.http.get_task('
                 f'"http://127.0.0.1:{serve_stream_port}/b").wait();\n'
-                'std.io.println(std.bytes.to_string(b["body"]));\n',
+                'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 timeout=30,
             )
             assert serve_stream_client.returncode == 0, (
@@ -553,7 +553,7 @@ def run_cases():
             '  yield "stream";\n'
             "}\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            'std.io.println(str(s["port"]));\n'
+            'std.console.write_line(str(s["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             "let req = std.http.accept(s, 5000);\n"
             "std.http.respond(req, 200, {}, parts());\n"
@@ -565,8 +565,8 @@ def run_cases():
                 "import std;\n"
                 f'let a = std.http.get('
                 f'"http://127.0.0.1:{respond_stream_port}/a");\n'
-                'std.io.println(a["headers"]["transfer-encoding"]);\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n',
+                'std.console.write_line(a["headers"]["transfer-encoding"]);\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n',
                 timeout=30,
             )
             assert respond_stream_client.returncode == 0, (
@@ -614,8 +614,8 @@ def run_cases():
             f'let t = std.http.get_task('
             f'"http://127.0.0.1:{http_async_port}/");\n'
             'let r = t.wait();\n'
-            'std.io.println(r["status"]);\n'
-            'std.io.println(std.bytes.to_string(r["body"]));\n'
+            'std.console.write_line(r["status"]);\n'
+            'std.console.write_line(std.bytes.to_string(r["body"]));\n'
         )
         http_async_thread.join(timeout=5)
         assert http_async_proc.returncode == 0, http_async_proc.stderr
@@ -639,7 +639,7 @@ def run_cases():
             http_server_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.http.listen("127.0.0.1", {http_port});\n'
-                'std.io.println("ready");\n'
+                'std.console.write_line("ready");\n'
                 "std.io.flush(std.io.stdout);\n"
                 "let req = std.http.accept(s, 10000);\n"
                 'std.http.respond(req, 200, {"X-Test": "yes"}, '
@@ -695,7 +695,7 @@ def run_cases():
             http_async_server_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.http.listen("127.0.0.1", {http_async_port});\n'
-                'std.io.println("ready");\n'
+                'std.console.write_line("ready");\n'
                 "std.io.flush(std.io.stdout);\n"
                 "let req = std.http.accept_task(s, 10000).wait();\n"
                 'std.http.respond_task(req, 200, '
@@ -739,7 +739,7 @@ def run_cases():
             "import std;\n"
             'let c = std.http.thread_capabilities('
             '{"strategy": "reuse_port"});\n'
-            'std.io.println(str(c["http2"]));\n'
+            'std.console.write_line(str(c["http2"]));\n'
         )
         http2_enabled = "= true" in http2_probe.stdout
         if http2_enabled:
@@ -778,7 +778,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 3}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_server_proc.stdin.close()
                 deadline = time.time() + 5
@@ -797,16 +797,16 @@ def run_cases():
                     "import std;\n"
                     f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_port}/hello");\n'
-                    'std.io.println(str(a["status"]) + " " + a["status_text"] '
+                    'std.console.write_line(str(a["status"]) + " " + a["status_text"] '
                     '+ " " + a["protocol"]);\n'
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
-                    'std.io.println(a["headers"]["x-path"]);\n'
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(a["headers"]["x-path"]);\n'
                     f'let b = std.http.post('
                     f'"http://127.0.0.1:{http2_port}/post", "payload");\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n'
                     'let c = std.http.get_task('
                     f'"http://127.0.0.1:{http2_port}/async").wait();\n'
-                    'std.io.println(std.bytes.to_string(c["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(c["body"]));\n',
                     timeout=15,
                 )
                 assert http2_client_proc.returncode == 0, (
@@ -896,7 +896,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 2, \"h2_max_concurrent_streams\": 4}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             flow_proc = h2_start_server(flow_server, flow_port)
             try:
@@ -906,13 +906,13 @@ def run_cases():
                     f'let up = std.http.post('
                     f'"http://127.0.0.1:{flow_port}/upload", body,\n'
                     '  {"settings": {"initial_window_size": 16384}});\n'
-                    'std.io.println("sent=" + str((body).length()));\n'
-                    'std.io.println(str(up["status"]) + ":" + '
+                    'std.console.write_line("sent=" + str((body).length()));\n'
+                    'std.console.write_line(str(up["status"]) + ":" + '
                     'std.bytes.to_string(up["body"]));\n'
                     f'let down = std.http.get('
                     f'"http://127.0.0.1:{flow_port}/download",\n'
                     '  {"settings": {"initial_window_size": 16384}});\n'
-                    'std.io.println("down=" + str((down["body"]).length()));\n',
+                    'std.console.write_line("down=" + str((down["body"]).length()));\n',
                     timeout=30,
                 )
                 assert flow_client.returncode == 0, flow_client.stderr
@@ -953,7 +953,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 1, \"h2_max_concurrent_streams\": 4, \"stream_request_body\": true}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             stream_proc = h2_start_server(stream_server, stream_port)
             try:
@@ -963,7 +963,7 @@ def run_cases():
                     f'let r = std.http.post('
                     f'"http://127.0.0.1:{stream_port}/upload", body,\n'
                     '  {"settings": {"initial_window_size": 16384}});\n'
-                    'std.io.println(str(r["status"]) + ":" + '
+                    'std.console.write_line(str(r["status"]) + ":" + '
                     'std.bytes.to_string(r["body"]));\n',
                     timeout=30,
                 )
@@ -994,7 +994,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 1, \"h2_max_concurrent_streams\": 4}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             back_proc = h2_start_server(back_server, back_port)
             try:
@@ -1010,9 +1010,9 @@ def run_cases():
                     "       chunks = chunks + 1;\n"
                     "       std.time.sleep(1);\n"
                     "   }});\n"
-                    'std.io.println("status=" + str(r["status"]));\n'
-                    'std.io.println("total=" + str(total));\n'
-                    'std.io.println("chunks=" + str(chunks));\n',
+                    'std.console.write_line("status=" + str(r["status"]));\n'
+                    'std.console.write_line("total=" + str(total));\n'
+                    'std.console.write_line("chunks=" + str(chunks));\n',
                     timeout=30,
                 )
                 assert back_client.returncode == 0, back_client.stderr
@@ -1044,7 +1044,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 16, \"h2_max_concurrent_streams\": 2}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             many_proc = h2_start_server(many_server, many_port)
             try:
@@ -1057,14 +1057,14 @@ def run_cases():
                     f"{many_items}],\n"
                     '  {"settings": {"max_concurrent_streams": 2, '
                     '"initial_window_size": 16384}});\n'
-                    'std.io.println("count=" + str((responses).length()));\n'
+                    'std.console.write_line("count=" + str((responses).length()));\n'
                     "let ok = true;\n"
                     "for (let i = 0; i < (responses).length(); i = i + 1) {\n"
                     '  if (responses[i]["status"] != 200) { ok = false; }\n'
                     '  if (std.bytes.to_string(responses[i]["body"]) != '
                     '"/r" + str(i)) { ok = false; }\n'
                     "}\n"
-                    'std.io.println("ok=" + str(ok));\n',
+                    'std.console.write_line("ok=" + str(ok));\n',
                     timeout=30,
                 )
                 assert many_client.returncode == 0, many_client.stderr
@@ -1105,7 +1105,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2, \"max_per_connection\": 1, \"idle_timeout_ms\": 0}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_goaway_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1126,8 +1126,8 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_goaway_port}/a");\n'
                     f'let b = std.http.get('
                     f'"http://127.0.0.1:{http2_goaway_port}/b");\n'
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                     timeout=15,
                 )
                 assert http2_goaway_client.returncode == 0, (
@@ -1176,7 +1176,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_stream_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1203,16 +1203,16 @@ def run_cases():
                     f'let a = std.http.post('
                     f'"http://127.0.0.1:{http2_stream_port}/a", '
                     '{"body_stream": parts(), "on_body": func(chunk) {\n'
-                    '  std.io.println("s=" + std.bytes.to_string(chunk));\n'
+                    '  std.console.write_line("s=" + std.bytes.to_string(chunk));\n'
                     "}});\n"
-                    'std.io.println("sb=" + std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line("sb=" + std.bytes.to_string(a["body"]));\n'
                     f'let b = std.http.post_task('
                     f'"http://127.0.0.1:{http2_stream_port}/b", '
                     '{"body_stream": async_parts(), '
                     '"on_body": func(chunk) {\n'
-                    '  std.io.println("a=" + std.bytes.to_string(chunk));\n'
+                    '  std.console.write_line("a=" + std.bytes.to_string(chunk));\n'
                     "}}).wait();\n"
-                    'std.io.println("ab=" + std.bytes.to_string(b["body"]));\n',
+                    'std.console.write_line("ab=" + std.bytes.to_string(b["body"]));\n',
                     timeout=15,
                 )
                 assert http2_stream_client.returncode == 0, (
@@ -1268,7 +1268,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_send_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1287,10 +1287,10 @@ def run_cases():
                     "import std;\n"
                     f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_send_port}/a");\n'
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                     f'let b = std.http.get_task('
                     f'"http://127.0.0.1:{http2_send_port}/b").wait();\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                     timeout=15,
                 )
                 assert http2_send_client.returncode == 0, (
@@ -1335,7 +1335,7 @@ def run_cases():
                     f"  \"limits\": {{\"max_requests\": {h2_cookie_requests}}}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_many_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1362,9 +1362,9 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_many_port}/c", '
                     '"method": "PUT", "body": "x"}\n'
                     "]);\n"
-                    'std.io.println(std.bytes.to_string(rs[0]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs[1]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs[2]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[0]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[1]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[2]["body"]));\n'
                     "let rs2 = std.http.request_many_task([\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_many_port}/d"}},\n'
@@ -1375,9 +1375,9 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_many_port}/f", '
                     '"method": "POST", "body": "async"}\n'
                     "]).wait();\n"
-                    'std.io.println(std.bytes.to_string(rs2[0]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs2[1]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs2[2]["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(rs2[0]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs2[1]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs2[2]["body"]));\n',
                     timeout=15,
                 )
                 assert http2_many_client.returncode == 0, (
@@ -1432,7 +1432,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_ms_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1456,17 +1456,17 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_ms_port}/a", '
                     '"method": "POST", "body_stream": p1(), '
                     '"on_body": func(c) {\n'
-                    '    std.io.println("s1=" + std.bytes.to_string(c));\n'
+                    '    std.console.write_line("s1=" + std.bytes.to_string(c));\n'
                     "  }},\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_ms_port}/b", '
                     '"method": "POST", "body_stream": p2(), '
                     '"on_body": func(c) {\n'
-                    '    std.io.println("s2=" + std.bytes.to_string(c));\n'
+                    '    std.console.write_line("s2=" + std.bytes.to_string(c));\n'
                     "  }}\n"
                     "]);\n"
-                    'std.io.println("r1=" + std.bytes.to_string(rs[0]["body"]));\n'
-                    'std.io.println("r2=" + std.bytes.to_string(rs[1]["body"]));\n',
+                    'std.console.write_line("r1=" + std.bytes.to_string(rs[0]["body"]));\n'
+                    'std.console.write_line("r2=" + std.bytes.to_string(rs[1]["body"]));\n',
                     timeout=15,
                 )
                 assert http2_ms_client.returncode == 0, (
@@ -1518,7 +1518,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2, \"h2_max_concurrent_streams\": 1}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_set_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1549,8 +1549,8 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_set_port}/b", '
                     '"method": "POST", "body_stream": big()}\n'
                     '], {"settings": {"initial_window_size": 16384}});\n'
-                    'std.io.println(std.bytes.to_string(rs[0]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs[1]["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(rs[0]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[1]["body"]));\n',
                     timeout=30,
                 )
                 assert http2_set_client.returncode == 0, (
@@ -1638,7 +1638,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 6}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_cookie_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1662,7 +1662,7 @@ def run_cases():
                     f'let b = std.http.get('
                     f'"http://127.0.0.1:{http2_cookie_port}/check", '
                     '{"cookie_jar": jar});\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n'
                     "let jar2 = {};\n"
                     f'let c = std.http.get_task('
                     f'"http://127.0.0.1:{http2_cookie_port}/set", '
@@ -1670,18 +1670,18 @@ def run_cases():
                     f'let d = std.http.get_task('
                     f'"http://127.0.0.1:{http2_cookie_port}/check", '
                     '{"cookie_jar": jar2}).wait();\n'
-                    'std.io.println(std.bytes.to_string(d["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(d["body"]));\n'
                 )
                 if h2_compression_enabled:
                     h2_cookie_source += (
                         f'let g = std.http.get('
                         f'"http://127.0.0.1:{http2_cookie_port}/gzip", '
                         '{"decompress": true});\n'
-                        'std.io.println(std.bytes.to_string(g["body"]));\n'
+                        'std.console.write_line(std.bytes.to_string(g["body"]));\n'
                         f'let h = std.http.get_task('
                         f'"http://127.0.0.1:{http2_cookie_port}/gzip", '
                         '{"decompress": true}).wait();\n'
-                        'std.io.println(std.bytes.to_string(h["body"]));\n'
+                        'std.console.write_line(std.bytes.to_string(h["body"]));\n'
                     )
                 http2_cookie_client = run(h2_cookie_source, timeout=15)
                 assert http2_cookie_client.returncode == 0, (
@@ -1746,7 +1746,7 @@ def run_cases():
                     f"  \"limits\": {{\"max_requests\": {h2_many_requests}}}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_many2_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1773,8 +1773,8 @@ def run_cases():
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_many2_port}/check"}}\n'
                     '], {"cookie_jar": jar});\n'
-                    'std.io.println(std.bytes.to_string(rs[0]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs[1]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[0]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[1]["body"]));\n'
                 )
                 if h2_compression_enabled:
                     h2_many_source += (
@@ -1784,8 +1784,8 @@ def run_cases():
                         f'  {{"url": '
                         f'"http://127.0.0.1:{http2_many2_port}/gzip"}}\n'
                         '], {"decompress": true});\n'
-                        'std.io.println(std.bytes.to_string(gs[0]["body"]));\n'
-                        'std.io.println(std.bytes.to_string(gs[1]["body"]));\n'
+                        'std.console.write_line(std.bytes.to_string(gs[0]["body"]));\n'
+                        'std.console.write_line(std.bytes.to_string(gs[1]["body"]));\n'
                     )
                 http2_many2_client = run(h2_many_source, timeout=15)
                 assert http2_many2_client.returncode == 0, (
@@ -1835,7 +1835,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2, \"max_connections\": 1}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 h2_maxconn_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1854,7 +1854,7 @@ def run_cases():
                     "import std;\n"
                     f'let a = std.http.get('
                     f'"http://127.0.0.1:{h2_maxconn_port}/a");\n'
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 )
                 started = time.time()
                 h2mc1 = subprocess.Popen(
@@ -1913,12 +1913,12 @@ def run_cases():
                     "  \"limits\": {\n"
                     "    \"max_requests\": 1,\n"
                     "    \"on_request_body\": func(chunk) {\n"
-                    "        std.io.println(\"rb=\" + std.bytes.to_string(chunk));\n"
+                    "        std.console.write_line(\"rb=\" + std.bytes.to_string(chunk));\n"
                     "    }\n"
                     "  }\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 rb2_proc.stdin.close()
                 deadline = time.time() + 5
@@ -1943,7 +1943,7 @@ def run_cases():
                     f'let a = std.http.post('
                     f'"http://127.0.0.1:{rb2_port}/a", '
                     '{"body_stream": parts()});\n'
-                    'std.io.println(std.bytes.to_string(a["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n',
                     timeout=15,
                 )
                 assert rb2_client.returncode == 0, rb2_client.stderr
@@ -1990,7 +1990,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 3}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_conc_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2016,9 +2016,9 @@ def run_cases():
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_conc_port}/c"}}\n'
                     "]);\n"
-                    'std.io.println(std.bytes.to_string(rs[0]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs[1]["body"]));\n'
-                    'std.io.println(std.bytes.to_string(rs[2]["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(rs[0]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[1]["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(rs[2]["body"]));\n',
                     timeout=15,
                 )
                 elapsed = time.time() - started
@@ -2070,7 +2070,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_mc_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2089,7 +2089,7 @@ def run_cases():
                     "import std;\n"
                     f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_mc_port}/a");\n'
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 )
                 started = time.time()
                 mc1 = subprocess.Popen(
@@ -2153,7 +2153,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 6}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_shared_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2180,9 +2180,9 @@ def run_cases():
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
                     "let c = t3.wait();\n"
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n'
-                    'std.io.println(std.bytes.to_string(c["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(c["body"]));\n'
                     f'let p1 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_shared_port}/d", "one");\n'
                     f'let p2 = std.http.post_task('
@@ -2192,9 +2192,9 @@ def run_cases():
                     "let d = p1.wait();\n"
                     "let e = p2.wait();\n"
                     "let f = p3.wait();\n"
-                    'std.io.println(std.bytes.to_string(d["body"]));\n'
-                    'std.io.println(std.bytes.to_string(e["body"]));\n'
-                    'std.io.println(std.bytes.to_string(f["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(d["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(e["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(f["body"]));\n',
                     timeout=15,
                 )
                 elapsed = time.time() - started
@@ -2253,7 +2253,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 4, \"max_per_connection\": 2}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_shared_go_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2274,16 +2274,16 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_shared_go_port}/a").wait();\n'
                     f'let b = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_go_port}/b").wait();\n'
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n'
                     f'let t1 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_go_port}/c");\n'
                     f'let t2 = std.http.get_task('
                     f'"http://127.0.0.1:{http2_shared_go_port}/d");\n'
                     "let c = t1.wait();\n"
                     "let d = t2.wait();\n"
-                    'std.io.println(std.bytes.to_string(c["body"]));\n'
-                    'std.io.println(std.bytes.to_string(d["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(c["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(d["body"]));\n',
                     timeout=15,
                 )
                 assert http2_shared_go_client.returncode == 0, (
@@ -2332,7 +2332,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2, \"max_per_connection\": 1}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_retry_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2355,8 +2355,8 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_retry_port}/b");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                     timeout=15,
                 )
                 assert http2_retry_client.returncode == 0, (
@@ -2407,7 +2407,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_drain_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2430,8 +2430,8 @@ def run_cases():
                     f'"http://127.0.0.1:{http2_drain_port}/b");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
-                    'std.io.println(std.bytes.to_string(a["body"]));\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n',
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                     timeout=15,
                 )
                 assert http2_drain_client.returncode == 0, (
@@ -2481,7 +2481,7 @@ def run_cases():
                     "  \"limits\": {\"max_requests\": 2}\n"
                     "});\n"
                     "let n = srv.serve();\n"
-                    'std.io.println("served " + str(n));\n'
+                    'std.console.write_line("served " + str(n));\n'
                 )
                 http2_ss_proc.stdin.close()
                 deadline = time.time() + 5
@@ -2503,17 +2503,17 @@ def run_cases():
                     f'let t1 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_ss_port}/a", '
                     '{"body_stream": p1(), "on_body": func(c) {\n'
-                    '  std.io.println("s1=" + std.bytes.to_string(c));\n'
+                    '  std.console.write_line("s1=" + std.bytes.to_string(c));\n'
                     "}});\n"
                     f'let t2 = std.http.post_task('
                     f'"http://127.0.0.1:{http2_ss_port}/b", '
                     '{"body_stream": p2(), "on_body": func(c) {\n'
-                    '  std.io.println("s2=" + std.bytes.to_string(c));\n'
+                    '  std.console.write_line("s2=" + std.bytes.to_string(c));\n'
                     "}});\n"
                     "let r1 = t1.wait();\n"
                     "let r2 = t2.wait();\n"
-                    'std.io.println("r1=" + std.bytes.to_string(r1["body"]));\n'
-                    'std.io.println("r2=" + std.bytes.to_string(r2["body"]));\n',
+                    'std.console.write_line("r1=" + std.bytes.to_string(r1["body"]));\n'
+                    'std.console.write_line("r2=" + std.bytes.to_string(r2["body"]));\n',
                     timeout=15,
                 )
                 assert http2_ss_client.returncode == 0, (
@@ -2619,10 +2619,10 @@ def run_cases():
                     'let t = std.tls.client(s, "localhost", '
                     f'{{"ca_path": "{tls_cert}", '
                     '"alpn": ["h2", "http/1.1"]});\n'
-                    "std.io.println(std.tls.alpn(t));\n"
+                    "std.console.write_line(std.tls.alpn(t));\n"
                     'std.io.write_text(t, "hello");\n'
                     "let data: any = std.io.read(t, 100);\n"
-                    "std.io.println(std.bytes.to_string(data));\n"
+                    "std.console.write_line(std.bytes.to_string(data));\n"
                     "std.io.close(t);\n"
                 )
                 tls_thread.join(timeout=5)
@@ -2658,7 +2658,7 @@ def run_cases():
                     "import std;\n"
                     'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
                     'let port = std.net.local_addr(listener)["port"];\n'
-                    'std.io.println("ready " + str(port));\n'
+                    'std.console.write_line("ready " + str(port));\n'
                     "std.io.flush(std.io.stdout);\n"
                     "let certs = [\n"
                     '  {"server_name": "api.example.com", '
@@ -2670,7 +2670,7 @@ def run_cases():
                     "  let s = std.net.tcp_accept_task(listener, 5000).wait();\n"
                     f'  let t = std.tls.server(s, "{default_cert}", '
                     f'"{default_key}", {{"certs": certs}});\n'
-                    '  std.io.println("sni=" + std.tls.server_name(t));\n'
+                    '  std.console.write_line("sni=" + std.tls.server_name(t));\n'
                     "  std.io.flush(std.io.stdout);\n"
                     "  std.io.close(t);\n"
                     "}\n"
@@ -2716,13 +2716,13 @@ def run_cases():
                     "import std;\n"
                     'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
                     'let port = std.net.local_addr(listener)["port"];\n'
-                    'std.io.println("ready " + str(port));\n'
+                    'std.console.write_line("ready " + str(port));\n'
                     "std.io.flush(std.io.stdout);\n"
                     "for (let i = 0; i < 2; i = i + 1) {\n"
                     "  let s = std.net.tcp_accept_task(listener, 5000).wait();\n"
                     f'  let t = std.tls.server(s, "{default_cert}", '
                     f'"{default_key}");\n'
-                    '  std.io.println("reused=" + str(std.tls.reused(t)));\n'
+                    '  std.console.write_line("reused=" + str(std.tls.reused(t)));\n'
                     "  std.io.flush(std.io.stdout);\n"
                     '  std.io.write_text(t, "x");\n'
                     "  std.io.flush(t);\n"
@@ -2795,15 +2795,15 @@ def run_cases():
                     f"{client_port}, 2000);\n"
                     'let t1 = std.tls.client(c1, "default.example.com", '
                     '{"verify": false});\n'
-                    'std.io.println("first=" + str(std.tls.reused(t1)));\n'
-                    "std.io.println((std.io.read(t1, 1)).length());\n"
+                    'std.console.write_line("first=" + str(std.tls.reused(t1)));\n'
+                    "std.console.write_line((std.io.read(t1, 1)).length());\n"
                     "std.io.close(t1);\n"
                     f'let c2 = std.net.tcp_connect("127.0.0.1", '
                     f"{client_port}, 2000);\n"
                     'let t2 = std.tls.client(c2, "default.example.com", '
                     '{"verify": false});\n'
-                    'std.io.println("second=" + str(std.tls.reused(t2)));\n'
-                    "std.io.println((std.io.read(t2, 1)).length());\n"
+                    'std.console.write_line("second=" + str(std.tls.reused(t2)));\n'
+                    "std.console.write_line((std.io.read(t2, 1)).length());\n"
                     "std.io.close(t2);\n"
                 )
                 client_thread.join(timeout=15)
@@ -2841,7 +2841,7 @@ def run_cases():
                         "  \"limits\": {\"max_requests\": 1}\n"
                         "});\n"
                         "let n = srv.serve();\n"
-                        'std.io.println("served " + str(n));\n'
+                        'std.console.write_line("served " + str(n));\n'
                     )
                     h2_tls_server_proc.stdin.close()
                     time.sleep(0.5)
@@ -2850,8 +2850,8 @@ def run_cases():
                         f'let a = std.http.get('
                         f'"https://127.0.0.1:{h2_tls_port}/secure", '
                         '{"tls": {"verify": false}});\n'
-                        'std.io.println(str(a["status"]) + " " + a["protocol"]);\n'
-                        'std.io.println(std.bytes.to_string(a["body"]));\n',
+                        'std.console.write_line(str(a["status"]) + " " + a["protocol"]);\n'
+                        'std.console.write_line(std.bytes.to_string(a["body"]));\n',
                         timeout=15,
                     )
                     assert h2_tls_client_proc.returncode == 0, (
@@ -2890,7 +2890,7 @@ def run_cases():
                         f'let t = std.tls.server(c, "{tls_cert}", '
                         f'"{tls_key}", '
                         '{"alpn": ["h2", "http/1.1"]});\n'
-                        "std.io.println(std.tls.alpn(t));\n"
+                        "std.console.write_line(std.tls.alpn(t));\n"
                         "let data = std.io.read(t, 100);\n"
                         'std.io.write_text(t, "server:" + '
                         "std.bytes.to_string(data));\n"
@@ -2960,7 +2960,7 @@ def run_cases():
                     f'{{"ca_path": "{tls_cert}"}});\n'
                     'std.io.write_text_task(t, "hello").wait();\n'
                     "let data: any = std.io.read_task(t, 100).wait();\n"
-                    "std.io.println(std.bytes.to_string(data));\n"
+                    "std.console.write_line(std.bytes.to_string(data));\n"
                     "std.io.close(t);\n"
                 )
                 tls_async_thread.join(timeout=5)
@@ -3005,8 +3005,8 @@ def run_cases():
                     "import std;\n"
                     f'let r = std.http.get("https://localhost:{https_port}/", '
                     f'{{"tls": {{"ca_path": "{tls_cert}"}}}});\n'
-                    'std.io.println(r["status"]);\n'
-                    'std.io.println(std.bytes.to_string(r["body"]));\n'
+                    'std.console.write_line(r["status"]);\n'
+                    'std.console.write_line(std.bytes.to_string(r["body"]));\n'
                 )
                 https_thread.join(timeout=5)
                 assert https_proc.returncode == 0, https_proc.stderr
@@ -3114,8 +3114,8 @@ def run_cases():
                     f'let r = std.http.get_task('
                     f'"https://localhost:{async_https_port}/", '
                     f'{{"tls": {{"ca_path": "{tls_cert}"}}}}).wait();\n'
-                    'std.io.println(r["status"]);\n'
-                    'std.io.println(std.bytes.to_string(r["body"]));\n'
+                    'std.console.write_line(r["status"]);\n'
+                    'std.console.write_line(std.bytes.to_string(r["body"]));\n'
                 )
                 async_https_thread.join(timeout=5)
                 assert async_https_proc.returncode == 0, (
@@ -3245,7 +3245,7 @@ def run_cases():
                         "  std.io.close(t);\n"
                         "}\n"
                         "std.net.close(l);\n"
-                        'std.io.println("rotation served");\n'
+                        'std.console.write_line("rotation served");\n'
                     )
                     rotation_server.stdin.close()
 
@@ -3361,7 +3361,7 @@ def run_cases():
                         "std.bytes.to_string(data));\n"
                         "std.io.close(t);\n"
                         "std.net.close(l);\n"
-                        'std.io.println("mtls served");\n'
+                        'std.console.write_line("mtls served");\n'
                     )
                     proc.stdin.close()
                     return proc, port
@@ -3473,7 +3473,7 @@ def run_cases():
                     "});\n"
                     'std.io.write_text(t, "hello");\n'
                     'let data: any = std.io.read(t, 100);\n'
-                    'std.io.println(std.bytes.to_string(data));\n'
+                    'std.console.write_line(std.bytes.to_string(data));\n'
                     "std.io.close(t);\n"
                 )
                 py_thread.join(timeout=5)
@@ -3537,8 +3537,8 @@ def run_cases():
                     f'"cert_path": "{mtls_client_cert}", '
                     f'"key_path": "{mtls_client_key}"'
                     "}});\n"
-                    'std.io.println(r["status"]);\n'
-                    'std.io.println(std.bytes.to_string(r["body"]));\n'
+                    'std.console.write_line(r["status"]);\n'
+                    'std.console.write_line(std.bytes.to_string(r["body"]));\n'
                 )
                 py_https_thread.join(timeout=5)
                 assert https_mtls_client.returncode == 0, (
@@ -3582,7 +3582,7 @@ def run_cases():
                         "  \"limits\": {\"max_requests\": 1}\n"
                         "});\n"
                         "let n = srv.serve();\n"
-                        'std.io.println("served " + str(n));\n'
+                        'std.console.write_line("served " + str(n));\n'
                     )
                     serve_mtls_proc.stdin.close()
                     deadline = time.time() + 5
@@ -3657,7 +3657,7 @@ def run_cases():
                         "  \"limits\": {\"max_requests\": 1}\n"
                         "});\n"
                         "let n = srv.serve();\n"
-                        'std.io.println("served " + str(n));\n'
+                        'std.console.write_line("served " + str(n));\n'
                     )
                     h2_mtls_server.stdin.close()
                     time.sleep(0.5)
@@ -3670,8 +3670,8 @@ def run_cases():
                         f'"cert_path": "{mtls_client_cert}", '
                         f'"key_path": "{mtls_client_key}"'
                         "}});\n"
-                        'std.io.println(str(a["status"]) + " " + a["protocol"]);\n'
-                        'std.io.println(std.bytes.to_string(a["body"]));\n',
+                        'std.console.write_line(str(a["status"]) + " " + a["protocol"]);\n'
+                        'std.console.write_line(std.bytes.to_string(a["body"]));\n',
                         timeout=15,
                     )
                     assert h2_mtls_client.returncode == 0, (
@@ -3749,10 +3749,10 @@ def run_cases():
                         "  \"workers\": 2,\n"
                         "  \"limits\": {\"max_requests\": 2}\n"
                         "});\n"
-                        'std.io.println(str(srv.listener["port"]));\n'
+                        'std.console.write_line(str(srv.listener["port"]));\n'
                         "std.io.flush(std.io.stdout);\n"
                         "srv.start();\n"
-                        'std.io.println("served=" + str(srv.join(20000)));\n'
+                        'std.console.write_line("served=" + str(srv.join(20000)));\n'
                     )
                     with open(server_script, "w", encoding="utf-8") as handle:
                         handle.write(
@@ -3851,10 +3851,10 @@ def run_cases():
                         "  \"workers\": 2,\n"
                         "  \"limits\": {\"max_requests\": 2}\n"
                         "});\n"
-                        'std.io.println(str(srv.listener["port"]));\n'
+                        'std.console.write_line(str(srv.listener["port"]));\n'
                         "std.io.flush(std.io.stdout);\n"
                         "srv.start();\n"
-                        'std.io.println("served=" + str(srv.join(20000)));\n'
+                        'std.console.write_line("served=" + str(srv.join(20000)));\n'
                     )
                     with open(server_script, "w", encoding="utf-8") as handle:
                         handle.write(
@@ -3939,15 +3939,15 @@ def run_cases():
                             "  \"workers\": 2,\n"
                             f"  \"limits\": {{\"max_requests\": {rp_requests}}}\n"
                             "});\n"
-                            'std.io.println(str(srv.listener["port"]));\n'
+                            'std.console.write_line(str(srv.listener["port"]));\n'
                             "std.io.flush(std.io.stdout);\n"
                             "srv.start();\n"
-                            'std.io.println("info=" + srv.strategy + ":" + \n'
+                            'std.console.write_line("info=" + srv.strategy + ":" + \n'
                             'str(srv.capabilities()["reuse_port"]) + ":" + \n'
                             'str(srv.capabilities()["http2"]));\n'
                             "std.io.flush(std.io.stdout);\n"
                             "let served = srv.join(30000);\n"
-                            'std.io.println("served=" + str(served));\n'
+                            'std.console.write_line("served=" + str(served));\n'
                         )
                     rp_proc = subprocess.Popen(
                         [BIN, rp_server],
@@ -3969,8 +3969,8 @@ def run_cases():
                             f'let r = std.http.get('
                             f'"https://127.0.0.1:{rp_port}/h1", '
                             '{"tls": {"verify": false}});\n'
-                            'std.io.println(r["status"]);\n'
-                            'std.io.println(std.bytes.to_string(r["body"]));\n'
+                            'std.console.write_line(r["status"]);\n'
+                            'std.console.write_line(std.bytes.to_string(r["body"]));\n'
                         )
                         assert h1.returncode == 0, h1.stderr
                         assert "200" in h1.stdout, h1.stdout
@@ -3981,9 +3981,9 @@ def run_cases():
                                 f'let a = std.http.get('
                                 f'"https://127.0.0.1:{rp_port}/h2", '
                                 '{"tls": {"verify": false}});\n'
-                                'std.io.println(str(a["status"]) + " " + '
+                                'std.console.write_line(str(a["status"]) + " " + '
                                 'a["protocol"]);\n'
-                                'std.io.println(std.bytes.to_string(a["body"]));\n',
+                                'std.console.write_line(std.bytes.to_string(a["body"]));\n',
                                 timeout=15,
                             )
                             assert h2.returncode == 0, h2.stderr
@@ -4026,7 +4026,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 2}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             serve_proc.stdin.close()
             deadline = time.time() + 5
@@ -4236,7 +4236,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 2}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             http1_mc_proc.stdin.close()
             deadline = time.time() + 5
@@ -4255,7 +4255,7 @@ def run_cases():
                 "import std;\n"
                 f'let a = std.http.get('
                 f'"http://127.0.0.1:{http1_mc_port}/a");\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
             )
             started = time.time()
             mc1 = subprocess.Popen(
@@ -4380,18 +4380,18 @@ def run_cases():
             f'let a = std.http.get('
             f'"http://127.0.0.1:{upgrade_server_port}/", '
             '{"upgrade": true, "headers": {"Upgrade": "test"}});\n'
-            'std.io.println(str(a["status"]) + " " + str(a["upgraded"]));\n'
+            'std.console.write_line(str(a["status"]) + " " + str(a["upgraded"]));\n'
             'std.io.write_text(a["socket"], "one");\n'
             'let one: any = std.io.read(a["socket"], 100);\n'
-            'std.io.println(std.bytes.to_string(one));\n'
+            'std.console.write_line(std.bytes.to_string(one));\n'
             'std.io.close(a["socket"]);\n'
             f'let b = std.http.get_task('
             f'"http://127.0.0.1:{upgrade_server_port}/", '
             '{"upgrade": true, "headers": {"Upgrade": "test"}}).wait();\n'
-            'std.io.println(str(b["status"]) + " " + str(b["upgraded"]));\n'
+            'std.console.write_line(str(b["status"]) + " " + str(b["upgraded"]));\n'
             'std.io.write_text(b["socket"], "two");\n'
             'let two: any = std.io.read(b["socket"], 100);\n'
-            'std.io.println(std.bytes.to_string(two));\n'
+            'std.console.write_line(std.bytes.to_string(two));\n'
             'std.io.close(b["socket"]);\n',
             timeout=15,
         )
@@ -4458,7 +4458,7 @@ def run_cases():
             f'"ws://127.0.0.1:{ws_client_port}/");\n'
             'std.websocket.send(ws, "hello");\n'
             "let m = std.websocket.receive(ws);\n"
-            'std.io.println(m["data"]);\n'
+            'std.console.write_line(m["data"]);\n'
             "std.websocket.close(ws);\n",
             timeout=15,
         )
@@ -4489,7 +4489,7 @@ def run_cases():
                 "let req = std.http.accept(s, 5000);\n"
                 "let ws = std.websocket.accept(req);\n"
                 "let m = std.websocket.receive(ws);\n"
-                'std.io.println("got:" + m["data"]);\n'
+                'std.console.write_line("got:" + m["data"]);\n'
                 'std.websocket.send(ws, "echo:" + m["data"]);\n'
                 "std.websocket.close(ws);\n"
                 "std.http.close(s);\n"
@@ -4592,23 +4592,23 @@ def run_cases():
                 f'let a = std.http.get('
                 f'"http://127.0.0.1:{redirect_port}/a", '
                 '{"follow_redirects": true});\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 f'let b = std.http.post('
                 f'"http://127.0.0.1:{redirect_port}/post303", "data", '
                 '{"follow_redirects": true});\n'
-                'std.io.println(std.bytes.to_string(b["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(b["body"]));\n'
                 f'let c = std.http.post('
                 f'"http://127.0.0.1:{redirect_port}/post307", "payload", '
                 '{"follow_redirects": true});\n'
-                'std.io.println(std.bytes.to_string(c["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(c["body"]));\n'
                 f'let d = std.http.get_task('
                 f'"http://127.0.0.1:{redirect_port}/a", '
                 '{"follow_redirects": true}).wait();\n'
-                'std.io.println(std.bytes.to_string(d["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(d["body"]));\n'
                 f'let e = std.http.get('
                 f'"http://127.0.0.1:{redirect_port}/dir/page", '
                 '{"follow_redirects": true});\n'
-                'std.io.println(std.bytes.to_string(e["body"]));\n',
+                'std.console.write_line(std.bytes.to_string(e["body"]));\n',
                 timeout=15,
             )
             assert redirect_client.returncode == 0, redirect_client.stderr
@@ -4676,28 +4676,28 @@ def run_cases():
                 f'"http://127.0.0.1:{cookie_port}/set", '
                 '{"cookie_jar": jar});\n'
                 "let cs = std.http.cookies(r);\n"
-                'std.io.println("count=" + str((cs).length()));\n'
-                'std.io.println("check1=" + std.bytes.to_string(std.http.get('
+                'std.console.write_line("count=" + str((cs).length()));\n'
+                'std.console.write_line("check1=" + std.bytes.to_string(std.http.get('
                 f'"http://127.0.0.1:{cookie_port}/check", '
                 '{"cookie_jar": jar})["body"]));\n'
-                'std.io.println("admin=" + std.bytes.to_string(std.http.get('
+                'std.console.write_line("admin=" + std.bytes.to_string(std.http.get('
                 f'"http://127.0.0.1:{cookie_port}/admin/check", '
                 '{"cookie_jar": jar})["body"]));\n'
                 f'let deleted = std.http.get('
                 f'"http://127.0.0.1:{cookie_port}/delete", '
                 '{"cookie_jar": jar});\n'
-                'std.io.println("check2=" + std.bytes.to_string(std.http.get('
+                'std.console.write_line("check2=" + std.bytes.to_string(std.http.get('
                 f'"http://127.0.0.1:{cookie_port}/check", '
                 '{"cookie_jar": jar})["body"]));\n'
                 "let jar2 = {};\n"
                 f'let ar = std.http.get_task('
                 f'"http://127.0.0.1:{cookie_port}/set", '
                 '{"cookie_jar": jar2}).wait();\n'
-                'std.io.println("acount=" + str((std.http.cookies(ar)).length()));\n'
+                'std.console.write_line("acount=" + str((std.http.cookies(ar)).length()));\n'
                 f'let ac = std.http.get_task('
                 f'"http://127.0.0.1:{cookie_port}/check", '
                 '{"cookie_jar": jar2}).wait();\n'
-                'std.io.println("acheck=" + std.bytes.to_string(ac["body"]));\n',
+                'std.console.write_line("acheck=" + std.bytes.to_string(ac["body"]));\n',
                 timeout=15,
             )
             assert cookie_client.returncode == 0, cookie_client.stderr
@@ -4771,28 +4771,28 @@ def run_cases():
                     f'let a = std.http.get('
                     f'"http://127.0.0.1:{compression_port}/gzip", '
                     '{"decompress": true});\n'
-                    'std.io.println(std.bytes.to_string(a["body"]) + " " + '
+                    'std.console.write_line(std.bytes.to_string(a["body"]) + " " + '
                     'str(a["decompressed"]));\n'
                     f'let b = std.http.get('
                     f'"http://127.0.0.1:{compression_port}/deflate", '
                     '{"decompress": true});\n'
-                    'std.io.println(std.bytes.to_string(b["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(b["body"]));\n'
                     f'let c = std.http.get('
                     f'"http://127.0.0.1:{compression_port}/rawdeflate", '
                     '{"decompress": true});\n'
-                    'std.io.println(std.bytes.to_string(c["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(c["body"]));\n'
                     f'let d = std.http.get('
                     f'"http://127.0.0.1:{compression_port}/br", '
                     '{"decompress": true});\n'
-                    'std.io.println(std.bytes.to_string(d["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(d["body"]));\n'
                     f'let e = std.http.get_task('
                     f'"http://127.0.0.1:{compression_port}/gzip", '
                     '{"decompress": true}).wait();\n'
-                    'std.io.println(std.bytes.to_string(e["body"]));\n'
+                    'std.console.write_line(std.bytes.to_string(e["body"]));\n'
                     f'let f = std.http.get('
                     f'"http://127.0.0.1:{compression_port}/ae", '
                     '{"decompress": true});\n'
-                    'std.io.println("ae=" + std.bytes.to_string(f["body"]));\n',
+                    'std.console.write_line("ae=" + std.bytes.to_string(f["body"]));\n',
                     timeout=15,
                 )
                 assert compression_client.returncode == 0, (
@@ -4928,7 +4928,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 2, \"max_connections\": 1}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             maxconn_proc.stdin.close()
             deadline = time.time() + 5
@@ -4947,7 +4947,7 @@ def run_cases():
                 "import std;\n"
                 f'let a = std.http.get('
                 f'"http://127.0.0.1:{maxconn_port}/a");\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
             )
             started = time.time()
             mc1 = subprocess.Popen(
@@ -5005,12 +5005,12 @@ def run_cases():
                 "  \"limits\": {\n"
                 "    \"max_requests\": 1,\n"
                 "    \"on_request_body\": func(chunk) {\n"
-                "        std.io.println(\"rb=\" + std.bytes.to_string(chunk));\n"
+                "        std.console.write_line(\"rb=\" + std.bytes.to_string(chunk));\n"
                 "    }\n"
                 "  }\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             rb1_proc.stdin.close()
             deadline = time.time() + 5
@@ -5035,7 +5035,7 @@ def run_cases():
                 f'let a = std.http.post('
                 f'"http://127.0.0.1:{rb1_port}/a", '
                 '{"body_stream": parts()});\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n',
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n',
                 timeout=15,
             )
             assert rb1_client.returncode == 0, rb1_client.stderr
@@ -5085,7 +5085,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 2, \"stream_request_body\": true}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             pull1_proc.stdin.close()
             deadline = time.time() + 5
@@ -5110,10 +5110,10 @@ def run_cases():
                 f'let a = std.http.post('
                 f'"http://127.0.0.1:{pull1_port}/a", '
                 '{"body_stream": parts()});\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 f'let b = std.http.get('
                 f'"http://127.0.0.1:{pull1_port}/b");\n'
-                'std.io.println(std.bytes.to_string(b["body"]));\n',
+                'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 timeout=15,
             )
             assert pull1_client.returncode == 0, pull1_client.stderr
@@ -5162,7 +5162,7 @@ def run_cases():
                 "  \"limits\": {\"max_requests\": 2, \"stream_request_body\": true}\n"
                 "});\n"
                 "let n = srv.serve();\n"
-                'std.io.println("served " + str(n));\n'
+                'std.console.write_line("served " + str(n));\n'
             )
             pull2_proc.stdin.close()
             deadline = time.time() + 5
@@ -5187,11 +5187,11 @@ def run_cases():
                 f'let a = std.http.post('
                 f'"http://127.0.0.1:{pull2_port}/a", '
                 '{"protocol": "http2", "body_stream": parts()});\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 f'let b = std.http.get('
                 f'"http://127.0.0.1:{pull2_port}/b", '
                 '{"protocol": "http2"});\n'
-                'std.io.println(std.bytes.to_string(b["body"]));\n',
+                'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 timeout=15,
             )
             assert pull2_client.returncode == 0, pull2_client.stderr
@@ -5236,7 +5236,7 @@ def run_cases():
             "std.task.wait(st)\n"
             "let rt = std.net.tcp_recv_task(s, 100, 1000);\n"
             "let data = std.task.wait(rt);\n"
-            "std.io.println(std.bytes.to_string(data));\n"
+            "std.console.write_line(std.bytes.to_string(data));\n"
             "std.net.close(s);\n"
         )
         async_thread.join(timeout=5)
@@ -5364,7 +5364,7 @@ def run_cases():
                 'let b = std.task.wait(std.net.tcp_listen_task('
                 '"127.0.0.1", port, 1000, "any", '
                 '{"reuse_port": true}));\n'
-                'std.io.print("same=" + str(std.net.local_addr(a)["port"] == '
+                'std.console.write("same=" + str(std.net.local_addr(a)["port"] == '
                 'std.net.local_addr(b)["port"]));\n'
                 "std.net.close(a);\n"
                 "std.net.close(b);\n",
@@ -5507,7 +5507,7 @@ def run_cases():
             'req["path"]};\n'
             "}\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            'std.io.println(str(s["port"]));\n'
+            'std.console.write_line(str(s["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             'let srv = std.http.server({\n'
             '  "model": "fiber",\n'
@@ -5526,12 +5526,12 @@ def run_cases():
                 "import std;\n"
                 f'let url = "{h1_url}";\n'
                 "let a = std.http.get(url);\n"
-                'std.io.println(a["protocol"]);\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(a["protocol"]);\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 'let b = std.http.get_task(url, '
                 '{"protocol": "http1"}).wait();\n'
-                'std.io.println(b["protocol"]);\n'
-                'std.io.println(std.bytes.to_string(b["body"]));\n',
+                'std.console.write_line(b["protocol"]);\n'
+                'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 stdout_all=[
                     "http/1.1",
                     "h1:GET:/auto",
@@ -5546,9 +5546,9 @@ def run_cases():
                 '  {"method": "POST", "url": url + "/b", "body": "x"},\n'
                 '  {"url": url + "/c"}\n'
                 '], {"protocol": "http1"}).wait();\n'
-                'std.io.println(str(rs.length()));\n'
+                'std.console.write_line(str(rs.length()));\n'
                 'for r in rs {\n'
-                '  std.io.println(r["protocol"] + " " + '
+                '  std.console.write_line(r["protocol"] + " " + '
                 'std.bytes.to_string(r["body"]));\n'
                 "}\n",
                 stdout_all=[
@@ -5569,7 +5569,7 @@ def run_cases():
             'req["path"]};\n'
             "}\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            'std.io.println(str(s["port"]));\n'
+            'std.console.write_line(str(s["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             'let srv = std.http.server({\n'
             '  "model": "fiber",\n'
@@ -5587,12 +5587,12 @@ def run_cases():
                 "import std;\n"
                 f'let url = "http://127.0.0.1:{unified_h2_port}/auto";\n'
                 "let a = std.http.get(url);\n"
-                'std.io.println(a["protocol"]);\n'
-                'std.io.println(std.bytes.to_string(a["body"]));\n'
+                'std.console.write_line(a["protocol"]);\n'
+                'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 'let b = std.http.get_task(url, '
                 '{"protocol": "http2"}).wait();\n'
-                'std.io.println(b["protocol"]);\n'
-                'std.io.println(std.bytes.to_string(b["body"]));\n',
+                'std.console.write_line(b["protocol"]);\n'
+                'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 stdout_all=["h2", "h2:GET:/auto"],
             )
         finally:
@@ -5662,11 +5662,11 @@ def run_cases():
             'let sent = std.net.udp_sendto(s, "ping", "127.0.0.1", '
             'addr["port"], 1000, "ipv4");\n'
             "let packet = std.net.udp_recvfrom(s, 100, 1000);\n"
-            'std.io.println(addr["family"]);\n'
-            'std.io.println(str(sent));\n'
-            'std.io.println(std.bytes.to_string(packet["data"]));\n'
-            'std.io.println(packet["address"]);\n'
-            'std.io.println(packet["family"]);\n'
+            'std.console.write_line(addr["family"]);\n'
+            'std.console.write_line(str(sent));\n'
+            'std.console.write_line(std.bytes.to_string(packet["data"]));\n'
+            'std.console.write_line(packet["address"]);\n'
+            'std.console.write_line(packet["family"]);\n'
             "std.net.close(s);\n",
             stdout_all=["ipv4", "4", "ping", "127.0.0.1", "ipv4"],
         )
@@ -5686,7 +5686,7 @@ def run_cases():
                 f'let s = std.net.udp_bind("127.0.0.1", {udp_port}, '
                 '0, "ipv4");\n'
                 "let packet = std.net.udp_recvfrom(s, 100, 3000);\n"
-                'std.io.println(std.bytes.to_string(packet["data"]));\n'
+                'std.console.write_line(std.bytes.to_string(packet["data"]));\n'
                 "std.net.close(s);\n")
             udp_proc.stdin.close()
             # Give the interpreter time to reach recvfrom(), then retry so a
@@ -5719,7 +5719,7 @@ def run_cases():
             f'std.net.udp_sendto_task(s, "task", "127.0.0.1", {task_port}, '
             '1000, "ipv4").wait();\n'
             "let packet = std.task.wait(recv);\n"
-            'std.io.println(std.bytes.to_string(packet["data"]));\n'
+            'std.console.write_line(std.bytes.to_string(packet["data"]));\n'
             "std.net.close(s);\n",
             stdout="task",
         )
@@ -5741,7 +5741,7 @@ def run_cases():
             "import std;\n"
             'let s = std.net.udp_open("ipv4");\n'
             'std.net.udp_sendto(s, "x", "127.0.0.1", 9, 1000, "ipv4");\n'
-            'std.io.println("ok");\n'
+            'std.console.write_line("ok");\n'
             "std.net.close(s);\n",
             stdout="ok",
         )

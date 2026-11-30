@@ -32,8 +32,8 @@ SKEIN_ALLOW_NATIVE=1 ./skein main.skein
 ```text
 import std;
 import "skein.examples/mysql" as mysql;
-std.io.println(mysql.VERSION);
-std.io.println(mysql.library_version());
+std.console.write_line(mysql.VERSION);
+std.console.write_line(mysql.library_version());
 ```
 
 第三方 module 内的 `std.native.load` 默认禁止，因此运行脚本时必须设置
@@ -147,7 +147,7 @@ Skein task。task 的结果是需要包装的 native userdata，用 `mysql.wrap_
 import std;
 let t = conn.query_task("SELECT 42 AS answer");
 let result = mysql.wrap_result(t);
-std.io.println(result.rows()[0]["answer"]);
+std.console.write_line(result.rows()[0]["answer"]);
 result.close();
 ```
 

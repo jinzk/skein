@@ -35,7 +35,7 @@ def run_lint(source, *extra, env=None):
 def run_cases():
     clean = run_lint(
         "import std;\nlet x: int = 1;\n"
-        'std.io.println("SHOULD_NOT_PRINT");\n',
+        'std.console.write_line("SHOULD_NOT_PRINT");\n',
         "--typecheck=strict",
     )
     assert clean.returncode == 0, (

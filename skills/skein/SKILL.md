@@ -26,7 +26,7 @@ skein -i                          # REPL
 
 ```skein
 func main() {
-  std.io.println("hello");
+  std.console.write_line("hello");
 }
 
 main();
@@ -88,9 +88,9 @@ import std;
 let x = 3;
 
 if x > 0 {
-  std.io.println("positive");
+  std.console.write_line("positive");
 } else {
-  std.io.println("other");
+  std.console.write_line("other");
 }
 
 while x > 0 {
@@ -100,7 +100,7 @@ while x > 0 {
 
 - 省略条件括号时，`if` / `while` / `for` / `switch` / `match` 的 body 必须是
   `{ ... }`，不能写单条语句；
-- 带括号的形式仍支持单条语句：`if (x > 0) std.io.println("positive");`；
+- 带括号的形式仍支持单条语句：`if (x > 0) std.console.write_line("positive");`；
 - 条件里的 dict、struct、函数、`match` 等复合字面量必须加括号：
   `if (d == {"a": 1}) { ... }`；
 - 条件本身以 `(` 开头时按带括号形式解析。
@@ -110,15 +110,15 @@ while x > 0 {
 ```skein
 import std;
 for x in [1, 2, 3] {
-  std.io.print(x);
+  std.console.write(x);
 }
 
 for key, value in {"a": 1, "b": 2} {
-  std.io.println(key + "=" + str(value));
+  std.console.write_line(key + "=" + str(value));
 }
 
 for let i = 0; i < 3; i = i + 1 {
-  std.io.println(str(i));
+  std.console.write_line(str(i));
 }
 ```
 
@@ -135,7 +135,7 @@ for let i = 0; i < 3; i = i + 1 {
 import std;
 
 std.iter.for_each(["a", "b"], func(i, value) {
-  std.io.println(str(i) + ":" + value);
+  std.console.write_line(str(i) + ":" + value);
 });
 ```
 
@@ -162,7 +162,7 @@ func describe(n) {
   };
 }
 
-std.io.println(describe(2));
+std.console.write_line(describe(2));
 ```
 
 - 表达式 arm 以 `;` 结尾，块 arm 不用；
@@ -186,7 +186,7 @@ impl Point {
 }
 
 let p = Point { x: 3, y: 4 };
-std.io.println(str(p.length_sq()));
+std.console.write_line(str(p.length_sq()));
 ```
 
 - 构造用 `Point { x: 1, y: 2 }`；字段有默认值时可写 `Config {}`；
@@ -203,8 +203,8 @@ std.io.println(str(p.length_sq()));
 ```skein
 import std;
 let name = "skein";
-std.io.println("hello, " + name);
-std.io.println("n=" + str(42));
+std.console.write_line("hello, " + name);
+std.console.write_line("n=" + str(42));
 ```
 
 `+` 用于数值加法、字符串/char 拼接和 list 拼接。数字、bool、list 等和
@@ -216,8 +216,8 @@ string 混合拼接时先套 `str()`，否则报 `cannot add string and int`。
 import std;
 
 let d = {"a": 1};
-std.io.println(str(std.dict.has(d, "a")));
-std.io.println(str(std.dict.get(d, "b", 0)));
+std.console.write_line(str(std.dict.has(d, "a")));
+std.console.write_line(str(std.dict.get(d, "b", 0)));
 ```
 
 `d["missing"]` 报 `runtime error: key not found`。需要默认值时用
@@ -236,11 +236,11 @@ func parse_positive(text) {
 }
 
 let n = parse_positive("0") on error(e) {
-  std.io.println("bad input: " + str(e));
+  std.console.write_line("bad input: " + str(e));
   std.error.recover!(0);
 };
 
-std.io.println(str(n));
+std.console.write_line(str(n));
 ```
 
 - `std.error.fail!(expr);` 抛出错误，`std.error.fail!();` 抛出空错误；

@@ -143,7 +143,7 @@ def native_extern_policy(tmp):
     )
     main = write(tmp, "main.skein",
                  "import std;\nimport extlib;\n"
-                 "std.io.println(extlib.sum());\n")
+                 "std.console.write_line(extlib.sum());\n")
     denied = subprocess.run([BIN, main], env=os.environ, cwd=tmp,
                             capture_output=True, text=True, encoding="utf-8",
                             errors="replace")
@@ -167,11 +167,11 @@ def run_cases():
             tmp,
             "import std;\nimport math;\n"
             "import math.helpers as h;\n"
-            "std.io.println(str(math.add(2, 3)));\n"
-            "std.io.println(str(math.sum([4, 5])));\n"
-            "std.io.println(str(math.normalize(41)));\n"
-            "std.io.println(str(math.helpers.tag()));\n"
-            "std.io.println(str(h.tag()));\n",
+            "std.console.write_line(str(math.add(2, 3)));\n"
+            "std.console.write_line(str(math.sum([4, 5])));\n"
+            "std.console.write_line(str(math.normalize(41)));\n"
+            "std.console.write_line(str(math.helpers.tag()));\n"
+            "std.console.write_line(str(h.tag()));\n",
             ["5", "10", "42", "helpers", "helpers"],
         )
         run_module_error(
@@ -186,25 +186,25 @@ def run_cases():
         )
         run_module_error(
             tmp,
-            "import std;\nimport math;\nstd.io.println(str(math.hidden));\n",
+            "import std;\nimport math;\nstd.console.write_line(str(math.hidden));\n",
             "key not found",
         )
         run_module_error(
             tmp,
-            "import std;\nimport math;\nstd.io.println(str(math.helpers.hidden_helper()));\n",
+            "import std;\nimport math;\nstd.console.write_line(str(math.helpers.hidden_helper()));\n",
             "key not found",
         )
         run_module(
             tmp,
             "import std;\nimport {add, normalize as norm} from math;\n"
-            "std.io.println(str(add(2, 3)));\n"
-            "std.io.println(str(norm(41)));\n",
+            "std.console.write_line(str(add(2, 3)));\n"
+            "std.console.write_line(str(norm(41)));\n",
             ["5", "42"],
         )
         run_module_error(
             tmp,
             "import std;\nimport {add} from math;\n"
-            "std.io.println(str(math.add(1, 2)));\n",
+            "std.console.write_line(str(math.add(1, 2)));\n",
             "symbol not found math",
         )
         run_module_error(
@@ -234,7 +234,7 @@ def run_cases():
         )
         run_module(
             tmp,
-            "import std;\nlet from = 7;\nstd.io.println(str(from));\n",
+            "import std;\nlet from = 7;\nstd.console.write_line(str(from));\n",
             ["7"],
         )
         run_module(
@@ -248,8 +248,8 @@ def run_cases():
             "let t = std.thread.spawn_entry(blob, "
             'std.thread.Message.from({"x": 41}));\n'
             "let r = t.join();\n"
-            'std.io.println(str(r["ok"]));\n'
-            'std.io.println(str(r["value"]["v"]));\n',
+            'std.console.write_line(str(r["ok"]));\n'
+            'std.console.write_line(str(r["value"]["v"]));\n',
             ["true", "42"],
         )
         run_module(
@@ -262,8 +262,8 @@ def run_cases():
             "let blob = std.entry.encode(worker);\n"
             "let r = std.process.run_entry(blob, "
             'std.thread.Message.from({"x": 41}));\n'
-            'std.io.println(str(r["ok"]));\n'
-            'std.io.println(str(r["value"]["v"]));\n',
+            'std.console.write_line(str(r["ok"]));\n'
+            'std.console.write_line(str(r["value"]["v"]));\n',
             ["true", "42"],
         )
 
@@ -272,10 +272,10 @@ def run_cases():
         run_module(
             tmp,
             "import std;\nimport math;\n"
-            "std.io.println(str(math.add(1, 2)));\n"
-            "std.io.println(str(math.sum([3, 4])));\n"
-            "std.io.println(str(math.normalize(5)));\n"
-            "std.io.println(str(math.helpers.normalize(6)));\n",
+            "std.console.write_line(str(math.add(1, 2)));\n"
+            "std.console.write_line(str(math.sum([3, 4])));\n"
+            "std.console.write_line(str(math.normalize(5)));\n"
+            "std.console.write_line(str(math.helpers.normalize(6)));\n",
             ["3", "14", "10", "12"],
         )
 
@@ -294,15 +294,15 @@ def run_cases():
             tmp,
             "import std;\nimport {Point, Color, make} from aa;\n"
             "let p: Point = make();\n"
-            "std.io.println(str(p.x));\n"
-            "std.io.println(Color.Blue);\n",
+            "std.console.write_line(str(p.x));\n"
+            "std.console.write_line(Color.Blue);\n",
             ["7", "Color.Blue"],
         )
         run_module(
             tmp,
             "import std;\nimport {Point as P, make} from aa;\n"
             "let p: P = P { x: 9 };\n"
-            "std.io.println(str(p.x));\n",
+            "std.console.write_line(str(p.x));\n",
             ["9"],
         )
         run_module_error(
@@ -499,7 +499,7 @@ def run_cases():
               'package leaf { export let v = 7; }\n')
         module_main = write(
             tmp, "app2/main.skein",
-            "import std;\nimport aa;\nstd.io.println(str(aa.v));\n")
+            "import std;\nimport aa;\nstd.console.write_line(str(aa.v));\n")
         proc = subprocess.run(
             [BIN, "-I", mods, module_main],
             text=True,
@@ -566,8 +566,8 @@ def run_cases():
             "app/main.skein",
             "import std;\n"
             "import aa.bb;\n"
-            "std.io.println(bb.describe());\n"
-            "std.io.println(\"[\" + bb.module_of() + \"]\");\n",
+            "std.console.write_line(bb.describe());\n"
+            "std.console.write_line(\"[\" + bb.module_of() + \"]\");\n",
         )
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
@@ -595,8 +595,8 @@ def run_cases():
             "app/module_main.skein",
             "import std;\n"
             "import @math;\n"
-            "std.io.println(math.describe());\n"
-            "std.io.println(math.module_of());\n",
+            "std.console.write_line(math.describe());\n"
+            "std.console.write_line(math.module_of());\n",
         )
         proc = run_file(module_main)
         assert proc.returncode == 0, proc.stderr

@@ -3237,7 +3237,7 @@ let data = std.io.read_task(p["stdout"], 4096).wait();
 
 `std.io.stdin`、`std.io.stdout`、`std.io.stderr` 也作为标准流暴露，方便子进程侧实现自己的协议。
 
-标准流是进程级共享资源；多个 worker 线程并发输出时，单次 `print` / `println` 以及 `std.io.write_all` / `std.io.flush` 调用会通过进程级锁串行化，避免一次调用内部被其他线程插入。
+标准流是进程级共享资源；多个 worker 线程并发输出时，单次 `std.console.write` / `write_line` 以及 `std.io.write_all` / `std.io.flush` 调用会通过进程级锁串行化，避免一次调用内部被其他线程插入。
 
 标准流同样支持流式 task，例如子进程侧读取请求、写回结果：
 
@@ -3247,7 +3247,7 @@ std.io.write_text_task(std.io.stdout, "ok\n").wait();
 std.io.write_text_task(std.io.stderr, "warn\n").wait();
 ```
 
-标准流是管道或重定向文件时才提供 OS 级异步；TTY 等平台不支持异步的句柄会抛 `io.async_unsupported`，不静默退化为同步 task。`std.io.close` 默认禁止关闭 stdin / stdout / stderr（抛 `io.not_closable`），底层 `FILE*` 不关闭，`print` / `println` / `std.io.input` 不受影响。
+标准流是管道或重定向文件时才提供 OS 级异步；TTY 等平台不支持异步的句柄会抛 `io.async_unsupported`，不静默退化为同步 task。`std.io.close` 默认禁止关闭 stdin / stdout / stderr（抛 `io.not_closable`），底层 `FILE*` 不关闭，`std.console.write` / `write_line` / `read_line` 不受影响。
 
 注意：
 

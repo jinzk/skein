@@ -112,6 +112,8 @@ const TypeNode *value_static_type(const struct value_t *value) {
                 return type_builtin(TYPE_PROCESS_PIPE);
             if (name && std::strcmp(name, "file") == 0)
                 return type_builtin(TYPE_FILE);
+            if (name && std::strcmp(name, "watcher") == 0)
+                return type_builtin(TYPE_FS_WATCHER);
             if (userdata->meta && userdata->meta->stream)
                 return type_builtin(TYPE_STREAM);
             return type_builtin(TYPE_USERDATA);
@@ -743,6 +745,7 @@ KeyContract key_contract_inner(const TypeNode *type,
         case TYPE_PROCESS_PIPE:
         case TYPE_PROCESS_HANDLE:
         case TYPE_FILE:
+        case TYPE_FS_WATCHER:
         case TYPE_VOID:
         case TYPE_INVALID:
             return KeyContract::No;

@@ -47,7 +47,7 @@ def run_cases():
     )
     check(
         "control golden output",
-        "for (let i = 0; i < 2; i = i + 1) { std.io.println(i); }\n",
+        "for (let i = 0; i < 2; i = i + 1) { std.console.write_line(i); }\n",
         stdout="0\n1\n",
     )
     check(
@@ -63,14 +63,14 @@ def run_cases():
     default_env["SKEIN_JIT"] = "0"
     check(
         "VM is the default backend",
-        "std.io.println(1 + 2);\n",
+        "std.console.write_line(1 + 2);\n",
         stdout="3",
         stderr="[vm]",
         env=default_env,
     )
     check(
         "VM stats report",
-        "std.io.println(1 + 2);\n",
+        "std.console.write_line(1 + 2);\n",
         stdout="3",
         stderr="[vm-stats] instructions=",
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_STATS="1",
@@ -82,7 +82,7 @@ def run_cases():
         "  if (n <= 0) { return 0; }\n"
         "  return down(n - 1);\n"
         "}\n"
-        "std.io.println(down(5000));\n",
+        "std.console.write_line(down(5000));\n",
         stdout="0",
         env=dict(os.environ, SKEIN_VM="1",
                  SKEIN_VM_MAX_DEPTH="10000"),
@@ -97,7 +97,7 @@ def run_cases():
         "  while (i < n) { total = total + p.x; i = i + 1; }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(sum(20));\n",
+        "std.console.write_line(sum(20));\n",
         stdout="40",
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="0"),
     )
@@ -110,8 +110,8 @@ def run_cases():
         "  ++g;\n"
         "  return g;\n"
         "}\n"
-        "std.io.println(f());\n"
-        "std.io.println(g);\n",
+        "std.console.write_line(f());\n"
+        "std.console.write_line(g);\n",
         stdout_all=["5", "5"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -120,11 +120,11 @@ def run_cases():
         "let x = 10;\n"
         "func f() {\n"
         "  let x = 1;\n"
-        "  if (true) { let x = 2; std.io.println(x); }\n"
+        "  if (true) { let x = 2; std.console.write_line(x); }\n"
         "  return x;\n"
         "}\n"
-        "std.io.println(f());\n"
-        "std.io.println(x);\n",
+        "std.console.write_line(f());\n"
+        "std.console.write_line(x);\n",
         stdout_all=["2", "1", "10"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -141,8 +141,8 @@ def run_cases():
         "  }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(f());\n"
-        "std.io.println(x);\n",
+        "std.console.write_line(f());\n"
+        "std.console.write_line(x);\n",
         stdout_all=["3", "100"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -151,8 +151,8 @@ def run_cases():
         "let x = 5;\n"
         "let total = 0;\n"
         "for (let x in [1, 2, 3]) { total = total + x; }\n"
-        "std.io.println(total);\n"
-        "std.io.println(x);\n",
+        "std.console.write_line(total);\n"
+        "std.console.write_line(x);\n",
         stdout_all=["6", "5"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -167,7 +167,7 @@ def run_cases():
         "  return out;\n"
         "}\n"
         "let fs = build(3);\n"
-        "std.io.println(str(fs[0]() + fs[1]() + fs[2]()));\n",
+        "std.console.write_line(str(fs[0]() + fs[1]() + fs[2]()));\n",
         stdout_all=["3"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -175,18 +175,18 @@ def run_cases():
         "index cache key and mutation",
         "let d = {\"a\": 1, \"b\": 2};\n"
         "func get(k) { return d[k]; }\n"
-        "std.io.println(get(\"a\"));\n"
-        "std.io.println(get(\"b\"));\n"
-        "std.io.println(get(\"a\"));\n"
+        "std.console.write_line(get(\"a\"));\n"
+        "std.console.write_line(get(\"b\"));\n"
+        "std.console.write_line(get(\"a\"));\n"
         "d[\"a\"] = 9;\n"
-        "std.io.println(d[\"a\"]);\n"
+        "std.console.write_line(d[\"a\"]);\n"
         "d[\"c\"] = 4;\n"
-        "std.io.println(d[\"a\"]);\n"
-        "std.io.println(d[\"c\"]);\n"
+        "std.console.write_line(d[\"a\"]);\n"
+        "std.console.write_line(d[\"c\"]);\n"
         "let e = d;\n"
         "d[\"a\"] = 7;\n"
-        "std.io.println(e[\"a\"]);\n"
-        "std.io.println(d[\"a\"]);\n",
+        "std.console.write_line(e[\"a\"]);\n"
+        "std.console.write_line(d[\"a\"]);\n",
         stdout_all=["1", "2", "1", "9", "9", "4", "9", "7"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -217,9 +217,9 @@ def run_cases():
         "  return captured[\"k\"];\n"
         "}\n"
         "let p = {\"k\": 0};\n"
-        "std.io.println(mutate(p, 3));\n"
-        "std.io.println(p[\"k\"]);\n"
-        "std.io.println(outer());\n",
+        "std.console.write_line(mutate(p, 3));\n"
+        "std.console.write_line(p[\"k\"]);\n"
+        "std.console.write_line(outer());\n",
         stdout_all=["[3, 3, 3, 3, 3]", "3", "2"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -236,7 +236,7 @@ def run_cases():
         "  }\n"
         "  return total + g;\n"
         "}\n"
-        "std.io.println(f());\n",
+        "std.console.write_line(f());\n",
         stdout="43",
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -248,15 +248,15 @@ def run_cases():
         "  if (add(1, 2) != 6) { std.error.fail!(\"bad\"); }\n"
         "  i = i + 1;\n"
         "}\n"
-        "std.io.println(add(1, 2));\n"
+        "std.console.write_line(add(1, 2));\n"
         "func make(n) { return func() { n = n + 1; return n; }; }\n"
         "let c = make(0);\n"
-        "std.io.println(c());\n"
-        "std.io.println(c());\n"
-        "func withdefer(x) { defer std.io.println(x); return x + 1; }\n"
-        "std.io.println(withdefer(4));\n"
+        "std.console.write_line(c());\n"
+        "std.console.write_line(c());\n"
+        "func withdefer(x) { defer std.console.write_line(x); return x + 1; }\n"
+        "std.console.write_line(withdefer(4));\n"
         "func rec(n) { if (n <= 0) { return 0; } return rec(n - 1) + 1; }\n"
-        "std.io.println(rec(100));\n",
+        "std.console.write_line(rec(100));\n",
         stdout_all=["6", "1", "2", "4", "5", "100"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -268,9 +268,9 @@ def run_cases():
         "  let recovered = [][0] on error(err) { std.error.recover!(5); };\n"
         "  return total + recovered;\n"
         "}\n"
-        "std.io.println(f());\n"
+        "std.console.write_line(f());\n"
         "func boom() { { let x = 1; std.error.fail!(\"x\"); } }\n"
-        "std.io.println(boom() on error(e) { std.error.recover!(7); });\n"
+        "std.console.write_line(boom() on error(e) { std.error.recover!(7); });\n"
         "func g(n) {\n"
         "  let total = 0;\n"
         "  let i = 0;\n"
@@ -280,20 +280,20 @@ def run_cases():
         "  }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(g(3));\n",
+        "std.console.write_line(g(3));\n",
         stdout_all=["11", "7", "6"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
     check(
         "constant branch folding",
         "func f(x) {\n"
-        "  if (1 < 2) { std.io.println(\"a\"); } else { std.io.println(\"b\"); }\n"
-        "  if (false) { std.io.println(\"bad\"); } else { std.io.println(\"c\"); }\n"
-        "  if (null) { std.io.println(\"bad\"); } else { std.io.println(\"d\"); }\n"
+        "  if (1 < 2) { std.console.write_line(\"a\"); } else { std.console.write_line(\"b\"); }\n"
+        "  if (false) { std.console.write_line(\"bad\"); } else { std.console.write_line(\"c\"); }\n"
+        "  if (null) { std.console.write_line(\"bad\"); } else { std.console.write_line(\"d\"); }\n"
         "  let y = true ? 1 : 2;\n"
-        "  std.io.println(y);\n"
-        "  while (false) { std.io.println(\"bad\"); }\n"
-        "  if (x) { std.io.println(\"x\"); } else { std.io.println(\"no\"); }\n"
+        "  std.console.write_line(y);\n"
+        "  while (false) { std.console.write_line(\"bad\"); }\n"
+        "  if (x) { std.console.write_line(\"x\"); } else { std.console.write_line(\"no\"); }\n"
         "}\n"
         "f(true);\n"
         "f(false);\n",
@@ -302,8 +302,8 @@ def run_cases():
     )
     check(
         "constant branch folding disabled",
-        "if (false) { std.io.println(\"bad\"); } else { std.io.println(\"ok\"); }\n"
-        "std.io.println(1 < 2);\n",
+        "if (false) { std.console.write_line(\"bad\"); } else { std.console.write_line(\"ok\"); }\n"
+        "std.console.write_line(1 < 2);\n",
         stdout_all=["ok", "true"],
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="0"),
     )
@@ -313,22 +313,22 @@ def run_cases():
         "  let a = 7;\n"
         "  let b = 3;\n"
         "  let d = 0;\n"
-        "  d = a + b; std.io.println(d);\n"
-        "  d = a - b; std.io.println(d);\n"
-        "  d = a * b; std.io.println(d);\n"
-        "  d = a / b; std.io.println(d);\n"
-        "  d = a % b; std.io.println(d);\n"
-        "  d = a & b; std.io.println(d);\n"
-        "  d = a | b; std.io.println(d);\n"
-        "  d = a ^ b; std.io.println(d);\n"
-        "  d = a << 1; std.io.println(d);\n"
-        "  d = a >> 1; std.io.println(d);\n"
+        "  d = a + b; std.console.write_line(d);\n"
+        "  d = a - b; std.console.write_line(d);\n"
+        "  d = a * b; std.console.write_line(d);\n"
+        "  d = a / b; std.console.write_line(d);\n"
+        "  d = a % b; std.console.write_line(d);\n"
+        "  d = a & b; std.console.write_line(d);\n"
+        "  d = a | b; std.console.write_line(d);\n"
+        "  d = a ^ b; std.console.write_line(d);\n"
+        "  d = a << 1; std.console.write_line(d);\n"
+        "  d = a >> 1; std.console.write_line(d);\n"
         "  let c = 0;\n"
-        "  c = c + 2; std.io.println(c);\n"
-        "  c = c * 3; std.io.println(c);\n"
+        "  c = c + 2; std.console.write_line(c);\n"
+        "  c = c * 3; std.console.write_line(c);\n"
         "  return d;\n"
         "}\n"
-        "std.io.println(calc());\n",
+        "std.console.write_line(calc());\n",
         stdout_all=["10", "4", "21", "2", "1", "3", "7", "4",
                     "14", "3", "2", "6", "3"],
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="1"),
@@ -348,7 +348,7 @@ def run_cases():
         "  c = c + 2;\n"
         "  return [d, c];\n"
         "}\n"
-        "std.io.println(calc());\n",
+        "std.console.write_line(calc());\n",
         stdout="[1, 3]",
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="0"),
     )
@@ -363,11 +363,11 @@ def run_cases():
         "}\n"
         "let m = 6;\n"
         "let n = 3;\n"
-        "std.io.println(params(1));\n"
-        "std.io.println(slots());\n"
-        "std.io.println(closure());\n"
-        "std.io.println(m ^ n);\n"
-        "std.io.println(~m);\n",
+        "std.console.write_line(params(1));\n"
+        "std.console.write_line(slots());\n"
+        "std.console.write_line(closure());\n"
+        "std.console.write_line(m ^ n);\n"
+        "std.console.write_line(~m);\n",
         stdout_all=["5", "2", "5", "5", "-7"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -391,12 +391,12 @@ def run_cases():
         "  while (i < (xs).length()) { total = total + xs[i]; i = i + 1; }\n"
         "  return total;\n"
         "}\n"
-        "std.io.println(zero());\n"
-        "std.io.println(add(1, 2, 3, 4, 5, 6, 7, 8));\n"
-        "std.io.println(add9(1, 2, 3, 4, 5, 6, 7, 8, 9));\n"
-        "std.io.println(tail(1000, 0));\n"
-        "std.io.println(dflt(1));\n"
-        "std.io.println(vadd(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));\n",
+        "std.console.write_line(zero());\n"
+        "std.console.write_line(add(1, 2, 3, 4, 5, 6, 7, 8));\n"
+        "std.console.write_line(add9(1, 2, 3, 4, 5, 6, 7, 8, 9));\n"
+        "std.console.write_line(tail(1000, 0));\n"
+        "std.console.write_line(dflt(1));\n"
+        "std.console.write_line(vadd(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));\n",
         stdout_all=["0", "36", "45", "1000", "3", "55"],
         env=dict(os.environ, SKEIN_VM="1"),
     )
@@ -411,9 +411,9 @@ def run_cases():
         "  return func() { return func() { x = x + 1; return x; }; };\n"
         "}\n"
         "let c = counter();\n"
-        "std.io.println(c());\n"
-        "std.io.println(c());\n"
-        "std.io.println(nested()()());\n",
+        "std.console.write_line(c());\n"
+        "std.console.write_line(c());\n"
+        "std.console.write_line(nested()()());\n",
         stdout_all=["1", "2", "2"],
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_TRACE="1"),
         stderr="LOAD_UPVALUE",
@@ -424,7 +424,7 @@ def run_cases():
         "  if (n <= 0) { return 0; }\n"
         "  return down(n - 1);\n"
         "}\n"
-        "std.io.println(down(500));\n",
+        "std.console.write_line(down(500));\n",
         stdout="0",
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_MAX_DEPTH="8"),
     )
@@ -438,18 +438,18 @@ def run_cases():
         "  if (n == 0) { return false; }\n"
         "  return even(n - 1);\n"
         "}\n"
-        "std.io.println(even(400));\n",
+        "std.console.write_line(even(400));\n",
         stdout="true",
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_MAX_DEPTH="8"),
     )
     check(
         "defer prevents tail frame reuse",
         "func down(n) {\n"
-        "  defer std.io.println(n);\n"
+        "  defer std.console.write_line(n);\n"
         "  if (n == 0) { return 0; }\n"
         "  return down(n - 1);\n"
         "}\n"
-        "std.io.println(down(3));\n",
+        "std.console.write_line(down(3));\n",
         stdout="0\n1\n2\n3\n0\n",
         env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_MAX_DEPTH="8"),
     )
@@ -472,7 +472,7 @@ def run_cases():
             f.write("package \u00e9 { export let value = 11; }\n")
         main_path = os.path.join(tmp, "app", "main.skein")
         with open(main_path, "w", encoding="utf-8") as f:
-            f.write("import std;\nimport é;\nstd.io.println(é.value);\n")
+            f.write("import std;\nimport é;\nstd.console.write_line(é.value);\n")
         proc = run_file(main_path)
         assert proc.returncode == 0, proc.stderr
         assert "11" in proc.stdout, proc.stdout
@@ -541,13 +541,13 @@ def run_cases():
           stderr='cannot access dict key with \'.\'')
     check("dict float keys canonically match ints",
           'let d = {1: "a", 1.0: "b", 2.5: "c", -0.0: "z"};\n'
-          'std.io.println(d[1]);\nstd.io.println(d[2.5]);\nstd.io.println(d[0.0]);\n'
-          'std.io.println((d).length());\n',
+          'std.console.write_line(d[1]);\nstd.console.write_line(d[2.5]);\nstd.console.write_line(d[0.0]);\n'
+          'std.console.write_line((d).length());\n',
           stdout_all=["b", "c", "z", "3"])
     check("dict NaN key rejected",
           'import std;\nlet n = std.math.log2(-1);\n{n: 1}\n',
           stderr="dict key must be int, float (not NaN), bool, string, char, byte, bytes, null, an immutable tuple of these, or a hashable struct/enum, got float")
-    check("print list", "std.io.print([1,2,3])\n", stdout="[1, 2, 3]")
+    check("print list", "std.console.write([1,2,3])\n", stdout="[1, 2, 3]")
     check("dict key container rejected", "let d = {{}: 1};\n",
           stderr="dict key must be int, float (not NaN), bool, string, char, byte, bytes, null, an immutable tuple of these, or a hashable struct/enum, got dict")
     check("multi-line empty package body", "package p {\n}\n", code=0)
@@ -581,8 +581,8 @@ def run_cases():
     check(
         "keep AST keeps parameter metadata",
         'func f([a], b = 1) { return a + b; }\n'
-        'std.io.println(f([2]));\n'
-        'std.io.println(f([3], 4));\n',
+        'std.console.write_line(f([2]));\n'
+        'std.console.write_line(f([3], 4));\n',
         stdout_all=["3", "7"],
         env=dict(os.environ, SKEIN_VM="1", SKEIN_KEEP_AST="1"),
     )
@@ -590,36 +590,36 @@ def run_cases():
     check("length invalid type", "(1).length()\n",
           stderr="length expects char, byte, string, bytes, list, dict, "
                  "deque, heap, or set")
-    check("for in invalid type", "for (let x in 1) { std.io.println(x); }\n",
+    check("for in invalid type", "for (let x in 1) { std.console.write_line(x); }\n",
           stderr="cannot iterate int")
     check("for in variable scope", "for (let x in [1]) { }\nx\n",
           stderr="symbol not found x")
     check("for in dict single variable yields entry pair",
           'let d: dict[string, int] = {"a": 1};\n'
-          'for e in d { std.io.println(e[0] + "=" + str(e[1])); }\n',
+          'for e in d { std.console.write_line(e[0] + "=" + str(e[1])); }\n',
           stdout="a=1\n")
     check("for in dict keys via keys",
           'let d: dict[string, int] = {"a": 1};\n'
-          'for k in d.keys() { std.io.println(k); }\n',
+          'for k in d.keys() { std.console.write_line(k); }\n',
           stdout="a\n")
     check("std.iter.elements dict yields entries",
           "import std;\n"
           'let d: dict[string, int] = {"a": 1};\n'
-          'for e in std.iter.elements(d) { std.io.println(e[0]); }\n',
+          'for e in std.iter.elements(d) { std.console.write_line(e[0]); }\n',
           stdout="a\n")
     check(
         "for in two variables requires pair or dict list",
-        "for (let i, v in [10, 20]) { std.io.println(v); }\n",
+        "for (let i, v in [10, 20]) { std.console.write_line(v); }\n",
         stderr="two-variable for-in over list[int] requires pair/tuple elements",
     )
     check(
         "for in two variables requires pair or dict string",
-        'for (let i, ch in "ab") { std.io.println(ch); }\n',
+        'for (let i, ch in "ab") { std.console.write_line(ch); }\n',
         stderr="two-variable for-in over string requires pair/tuple elements",
     )
     check(
         "for in two variables requires pair or dict bytes",
-        'for (let i, b in std.bytes.from_hex("00ff")) { std.io.println(b); }\n',
+        'for (let i, b in std.bytes.from_hex("00ff")) { std.console.write_line(b); }\n',
         stderr="two-variable for-in over bytes requires pair/tuple elements",
     )
     check("for in duplicate loop variables",
@@ -666,7 +666,7 @@ def run_cases():
     check(
         "std io helpers",
         "import std;\n"
-        'std.io.format("{} + {} = {}", 1, 2, 3)\n',
+        'std.string.format("{} + {} = {}", 1, 2, 3)\n',
         stdout="= 1 + 2 = 3",
     )
     check(
@@ -753,7 +753,7 @@ def run_cases():
         "task defer cleanup",
         "import std;\n"
         "func answer() {\n"
-        "  defer std.io.println(\"cleanup\");\n"
+        "  defer std.console.write_line(\"cleanup\");\n"
         "  return 42;\n"
         "}\n"
         "answer()\n",
@@ -763,16 +763,16 @@ def run_cases():
         "task concurrent",
         "import std;\n"
         "func work(n) {\n"
-        '  std.io.println("start " + str(n));\n'
+        '  std.console.write_line("start " + str(n));\n'
         "  std.task.sleep(50).wait();\n"
-        '  std.io.println("end " + str(n));\n'
+        '  std.console.write_line("end " + str(n));\n'
         "  return n;\n"
         "}\n"
         "let a = launch work(1);\n"
         "let b = launch work(2);\n"
         "let ra = a.wait();\n"
         "let rb = b.wait();\n"
-        "std.io.println(ra + rb);\n",
+        "std.console.write_line(ra + rb);\n",
         stdout_all=["start 1", "start 2", "end 1", "end 2", "3"],
     )
     check(

@@ -761,56 +761,121 @@ std.io.read_exact 遇到提前 EOF 抛 io.unexpected_eof
   `io.async_unsupported`（原为 `io.error`）；TTY 等不适合 `uv_fs_*` 的标准流
   由 `stdio_stream.cpp` 明确返回该错误；
 - 新增 `io.not_closable`：`stdio_close` 默认拒绝关闭 stdin / stdout / stderr，
-  底层 `FILE*` 不 `fclose`，`print` / `println` / `std.io.input` 不受影响；
+  底层 `FILE*` 不 `fclose`，`std.console.write` / `write_line` / `read_line` 不受影响；
 - 测试落在 `tests/cases/io_scripts.py`（成功、失败、超时与 close 负例）和
   `tests/harness.py`（真实 pipe 标准流）。
 
 ### 3. 控制台辅助 API 归属（P2）
 
+状态：**已完成**（2026-11-30）。
+
 目标：把打印和输入类辅助 API 与通用 stream API 分开。
 
-当前保持：`std.io.print` / `println` / `format` / `input`。
+最终归属：
 
-计划：
+- `std.console.write(value, ...)` ← 原 `std.io.print`，写 stdout，不追加换行；
+- `std.console.write_line(value, ...)` ← 原 `std.io.println`，写 stdout 并追加换行；
+- `std.console.read_line([prompt])` ← 原 `std.io.input`，从 stdin 读取一行；
+- `format` 判定为**纯格式化助手**，唯一公开入口是 `std.string.format`；原
+  `std.io.format` 镜像删除，不迁入 `std.console`，避免与字符串格式化重复；
+- 原 `std.io.print` / `println` / `format` / `input` 全部删除，不保留兼容别名；
+- 根作用域便捷绑定 `print` / `println` / `input` 保留，语义与对应的
+  `std.console.*` 一致；
+- builtin ID 不变：`B_print` / `B_println` / `B_format` / `B_input` 只更换注册名，
+  不重编号；诊断文案保持原有 case。
 
-1. 新增 `std.console` 模块；
-2. 迁入 `print` / `println` / `format` / `input`，并重新命名为更符合职责的形式，例如 `std.console.write_line` / `std.console.read_line`；
-3. 明确 `format` 是格式化助手还是流写入助手，避免与 `std.fmt` / `std.string` 重复；
-4. 原 `std.io.*` 控制台辅助 API 作为后续破坏性变更删除；
-5. 更新教程、示例和 REPL 文档。
+`std.io` 此后只保留 stream 抽象与标准流句柄（`stdin` / `stdout` / `stderr`），
+不再承担控制台辅助职责。教程、示例、REPL 文档与全量测试已同步迁移。
 
-交付物：独立模块设计文档 + 破坏性变更提交。
+交付物：本设计记录、破坏性变更实现、迁移表与测试更新。
 
 ### 4. `std.kv` 对象方法协议补齐（P2）
 
+状态：**已完成**（2026-11-30）。
+
 目标：保留 store 对象方法式调用，但让它的类型与异步边界清晰。
 
-当前保持：`store.put/get/delete/has/scan/count/clear/close` 这类方法式调用。
+最终决策：
 
-计划：
+1. `kv.StoreApi` 补齐全部同步方法与 `*_task` 变体的签名；返回语义在 API
+   文档中明确：`put` / `delete` / `clear` / `count` → `int`，`get` → `bytes?`，
+   `has` / `close` → `bool`，`scan` → `list`。key / value 仍接受 string 或
+   bytes，保持渐进类型，不把 `any` 参数收紧为新警告；
+2. 写操作统一为“影响行数”（`int`）：`put` 恒返回 `1`，`delete` 返回删除条数，
+   `clear` 返回清空条数；不再返回 `bool`；
+3. 每个阻塞方法补 `*_task` 变体：`put_task` / `get_task` / `delete_task` /
+   `has_task` / `scan_task` / `count_task` / `clear_task` / `close_task`，
+   通过 `launch` 包装同一实现，不复制业务逻辑；
+4. `std.kv` 自身错误统一为 `kv.*` kind：`invalid_key` / `invalid_value` /
+   `invalid_prefix` / `invalid_limit` / `invalid_table` / `invalid_option` /
+   `invalid_path` / `backend_unavailable` / `backend_error`。`std.db` 底层错误
+   由 `_db_exec` / `_db_query` 捕获后包装为 `kv.backend_error`，不再直接暴露；
+5. 不新增模块函数式包装 `std.kv.get(store, key)`：方法式调用已经是唯一入口，
+   额外包装会制造第二套 API。
 
-1. 在静态类型中补全 `std.kv.StoreApi` 协议的方法签名；
-2. 明确 `put/delete/clear` 返回语义，统一为“影响行数”或 `bool`，二选一并写进协议；
-3. 为阻塞方法补齐 `*_task` 变体，例如 `store.get_task` / `store.scan_task`；
-4. 统一错误 `kind` 到 `kv.*` 命名空间，避免与 `std.db` 底层错误混淆；
-5. 评估是否需要模块函数式包装 `std.kv.get(store, key)`；如决定需要，另开破坏性变更。
-
-交付物：协议类型提交 + task 补齐提交 + 文档更新。
+交付物：协议签名、task 变体、错误 kind、文档与测试更新。
 
 ### 5. 文件监听 API（P2）
 
+状态：**已定稿并完成实现，使用 OS 原生后端**。
+
 目标：提供真正的运行时文件监听能力，替代当前仅有 CLI `--watch` 的现状。
+不使用轮询作为后端；CLI `--watch` 的轮询逻辑保持原样，不复用为 std API。
 
-计划：
+API：
 
-1. 新增 `std.fs.watch(path, options = {}) -> watcher`；
-2. `watcher` 提供 `events()` 或 `read_task()`、`close()`，不引入回调负例之外的第三种事件模型；
-3. options 统一为 `recursive`、`filter`、`timeout_ms`；
-4. 平台后端分别为 inotify / FSEvents / ReadDirectoryChangesW，统一错误映射；
-5. 明确监听的是文件还是目录，以及 rename/delete 事件语义；
-6. 补充长跑稳定性测试和事件丢失处理说明。
+```text
+std.fs.watch(path, options = {}) -> watcher
+watcher.events([timeout_ms]) -> list[dict]
+watcher.events_task([timeout_ms]) -> task[list[dict]]
+watcher.close() -> bool
+```
 
-交付物：独立专项提案 + 实现提交 + 平台矩阵测试。
+- `path` 必须是非空字符串；相对路径按当前线程工作目录解析为绝对路径；
+- 监听文件与目录使用同一入口：文件监听内部改为监听其父目录并按目标文件名过滤，
+  这样 delete / rename 在所有平台都能可靠上报；
+- `events()` 阻塞直到至少有一个事件或超时，返回事件列表；超时返回空列表；
+  `timeout_ms` 省略时使用 options 的 `timeout_ms`（默认 5000）；
+- `events_task()` 是 `events()` 的异步版本：调用时立即返回 task 句柄，
+  等待在 fiber 中挂起执行，不阻塞创建 task 的线程；超时与取事件逻辑复用
+  `events()`；
+- `close()` 停止后台监听线程并释放平台句柄，重复关闭返回 `true`。
+
+options 只接受以下 key：
+
+- `recursive`：默认 `false`；仅对目录有效，监听整个子树；
+- `filter`：默认 `null`；glob 字符串，只保留匹配的相对路径；
+- `timeout_ms`：默认 `5000`；`events()` / `events_task()` 的默认等待上限。
+
+事件 dict 字段：
+
+- `type`：`create` / `modify` / `delete` / `rename` / `overflow`；
+- `path`：绝对路径（本地路径统一为 `path` 字段）；
+- `old_path`：仅 `rename` 事件提供；
+- `is_dir`：是否为目录事件。
+
+平台后端直接使用各平台内核事件源，不自行轮询：Windows 使用
+`ReadDirectoryChangesW`（`CreateFileW` 打开目录、overlapped I/O），Linux 使用
+`inotify_init1` / `inotify_add_watch`，macOS 使用 `FSEvents`（GCD 串行队列）。
+后端线程只负责把内核事件映射成统一结构，再经线程安全队列交给
+`events()` / `events_task()`。递归模式下 Windows 使用内核 subtree 监听，
+Linux 遍历子目录逐个添加 watch 并在新建子目录时补加，macOS 的 FSEvents
+本身按子树上报并过滤掉超出监听根目录的事件。文件监听统一通过父目录过滤
+实现，以支持 delete / rename。事件去重与 `overflow` 在各后端统一映射：
+内核队列溢出时只上报一条 `overflow` 事件，调用方应重新扫描目录恢复状态。
+
+错误映射：
+
+- 非字符串 / 空路径 → `fs.invalid_path`；
+- 路径不存在 → `fs.not_found`；
+- 权限不足 → `fs.permission`；
+- 未知 option / 非法类型 → `fs.invalid_option`；
+- 平台不支持或内核 API 初始化失败 → `fs.watch_unsupported`；
+- 其他运行时监听错误 → `fs.watch_error`。
+
+不新增回调式 API，也不新增 `read_task()` 别名：`events_task()` 是唯一异步入口。
+
+交付物：builtin ID 追加 + 三平台实现 + 文档 + 平台矩阵测试。
 
 ### 6. `std.config` 独立库（P3）
 
@@ -861,7 +926,7 @@ config.decode_error
 `get` / `has` / `set` / `snapshot` / `decode` 与类型化读取。分层顺序为
 `defaults -> JSON 文件 -> 环境变量 -> overrides`。由于 Skein 的 dict/list 是
 值语义，`set` 返回更新后的新 dict，而不是原地修改。当前不提供 `watch`、
-TOML 和 YAML；`watch` 仍依赖下面的 `std.fs.watch`。
+TOML 和 YAML；底层 `std.fs.watch` 已落地，配置重载可作为后续增强。
 
 前置依赖：
 
@@ -878,13 +943,13 @@ TOML 和 YAML；`watch` 仍依赖下面的 `std.fs.watch`。
 ```text
 1. 全 std 文件型配置字段归一化（已完成）
 2. 标准流异步能力补齐（已完成）
-3. 控制台辅助 API 归属
-4. std.kv 对象方法协议补齐
-5. 文件监听 API
+3. 控制台辅助 API 归属（已完成）
+4. std.kv 对象方法协议补齐（已完成）
+5. 文件监听 API（已完成）
 6. std.config 独立库
 ```
 
-其中第 1、2 项已完成；第 3、4 项可在有实际需求时排期；第 5、6 项存在依赖关系，必须先有 `std.fs.watch` 才能提供配置重载。
+第 1～5 项均已完成；第 6 项依赖 `std.fs.watch` 提供配置重载，该依赖现已就绪。
 
 ## 一句话总结
 

@@ -777,10 +777,10 @@ function builtin userdata struct null
 import std;
 for (let value in values) {
   switch (std.type.kind_of(value)) {
-    case "int" => std.io.print("int");
-    case "string" => std.io.print("string");
-    case "struct" => std.io.print("struct: " + std.type.name(value));
-    default => std.io.print(std.type.kind_of(value));
+    case "int" => std.console.write("int");
+    case "string" => std.console.write("string");
+    case "struct" => std.console.write("struct: " + std.type.name(value));
+    default => std.console.write(std.type.kind_of(value));
   }
 }
 ```
@@ -814,7 +814,7 @@ proto Drawable {
 struct Point {
   x: int;
   func draw(self) {
-    std.io.print("point");
+    std.console.write("point");
   }
 }
 
@@ -826,7 +826,7 @@ proto 默认方法：
 ```text
 import std;
 proto Drawable {
-  func draw(self) { std.io.print("default"); }
+  func draw(self) { std.console.write("default"); }
   func area(self);
 }
 
@@ -961,7 +961,7 @@ opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型
 import std;
 {
   1 + 2;
-  std.io.print("ok");
+  std.console.write("ok");
 }
 ```
 
@@ -1530,7 +1530,7 @@ x is list[int]         // 错误：generic type arguments are not allowed in 'is
 ```text
 import std;
 for (let i: int = 0; i < 3; i++) {
-  std.io.print(i);
+  std.console.write(i);
 }
 ```
 
@@ -1632,7 +1632,7 @@ do {
 ```text
 import std;
 for (let i = 0; i < 10; i = i + 1) {
-  std.io.print(i);
+  std.console.write(i);
 }
 
 for (;;) {
@@ -1641,7 +1641,7 @@ for (;;) {
 
 // 省略头部圆括号
 for let i = 0; i < 10; i = i + 1 {
-  std.io.print(i);
+  std.console.write(i);
 }
 ```
 
@@ -1656,19 +1656,19 @@ for let i = 0; i < 10; i = i + 1 {
 ```text
 import std;
 for (let x in [1, 2, 3]) {
-  std.io.print(x);
+  std.console.write(x);
 }
 
 for (let entry in {"a": 1, "b": 2}) {
-  std.io.print(entry[0] + "=" + str(entry[1]));
+  std.console.write(entry[0] + "=" + str(entry[1]));
 }
 
 for (let key in ({"a": 1, "b": 2}).keys()) {
-  std.io.print(key);
+  std.console.write(key);
 }
 
 for (let key, value in {"a": 1, "b": 2}) {
-  std.io.print(key + "=" + str(value));
+  std.console.write(key + "=" + str(value));
 }
 ```
 
@@ -1677,19 +1677,19 @@ for (let key, value in {"a": 1, "b": 2}) {
 ```text
 import std;
 for x in [1, 2, 3] {
-  std.io.print(x);
+  std.console.write(x);
 }
 
 for key, value in {"a": 1, "b": 2} {
-  std.io.print(key + "=" + str(value));
+  std.console.write(key + "=" + str(value));
 }
 
 for a, b in [(1, "x"), (2, "y")] {
-  std.io.print(str(a) + ":" + b);
+  std.console.write(str(a) + ":" + b);
 }
 
 for a, b, c in [(1, "x", true)] {
-  std.io.print(str(a) + ":" + b + ":" + str(c));
+  std.console.write(str(a) + ":" + b + ":" + str(c));
 }
 ```
 
@@ -1698,11 +1698,11 @@ for a, b, c in [(1, "x", true)] {
 ```text
 import std;
 for (a, b) in [(1, "x"), (2, "y")] {
-  std.io.print(str(a) + ":" + b);
+  std.console.write(str(a) + ":" + b);
 }
 
 for (a, b, c) in [(1, "x", true), (2, "y", false)] {
-  std.io.print(str(a) + ":" + b + ":" + str(c));
+  std.console.write(str(a) + ":" + b + ":" + str(c));
 }
 
 func triples(): list[tuple[int, string, bool]] {
@@ -1710,11 +1710,11 @@ func triples(): list[tuple[int, string, bool]] {
 }
 
 for (a, b, c) in triples() {
-  std.io.print(str(a) + ":" + b + ":" + str(c));
+  std.console.write(str(a) + ":" + b + ":" + str(c));
 }
 
 for a, b, c in triples() {
-  std.io.print(str(a) + ":" + b + ":" + str(c));
+  std.console.write(str(a) + ":" + b + ":" + str(c));
 }
 ```
 
@@ -1757,9 +1757,9 @@ for a, b, c in triples() {
 ```skein
 import std;
 
-std.iter.for_each([1, 2, 3], func(x) { std.io.print(x); });
-std.iter.for_each([10, 20], func(i, x) { std.io.println(str(i) + ":" + str(x)); });
-std.iter.for_each({"a": 1}, func(k, v) { std.io.println(k + "=" + str(v)); });
+std.iter.for_each([1, 2, 3], func(x) { std.console.write(x); });
+std.iter.for_each([10, 20], func(i, x) { std.console.write_line(str(i) + ":" + str(x)); });
+std.iter.for_each({"a": 1}, func(k, v) { std.console.write_line(k + "=" + str(v)); });
 ```
 
 - 支持 list / dict / string / bytes / set / deque / heap / generator；
@@ -1775,19 +1775,19 @@ std.iter.for_each({"a": 1}, func(k, v) { std.io.println(k + "=" + str(v)); });
 ```text
 import std;
 switch (value) {
-  case 1 => std.io.print("one");
+  case 1 => std.console.write("one");
 
   case 2, 3 => {
-    std.io.print("two or three");
+    std.console.write("two or three");
   }
 
-  default => std.io.print("other");
+  default => std.console.write("other");
 }
 
 // 省略条件圆括号
 switch value {
-  case 1 => std.io.print("one");
-  default => std.io.print("other");
+  case 1 => std.console.write("one");
+  default => std.console.write("other");
 }
 ```
 
@@ -1844,12 +1844,12 @@ switch (x) {
 ```text
 import std;
 switch (std.bytes.from_hex("00ff")) {
-  case std.bytes.from_hex("00ff") => std.io.print("bytes match");
+  case std.bytes.from_hex("00ff") => std.console.write("bytes match");
 }
 
 switch (null) {
-  case null => std.io.print("null");
-  default => std.io.print("other");
+  case null => std.console.write("null");
+  default => std.console.write("other");
 }
 ```
 
@@ -1934,7 +1934,7 @@ match (state, event) {
 
 ```text
 import std;
-std.io.print(match ({"kind": "tool", "ok": true, "data": [1, 2]}) {
+std.console.write(match ({"kind": "tool", "ok": true, "data": [1, 2]}) {
   case {kind: "tool", ok: true, data: d} => d;
   default => null;
 });
@@ -1953,7 +1953,7 @@ std.regex.match("a+", "aaa")
 import std;
 {
   let x = 1;
-  std.io.print(x);
+  std.console.write(x);
 }
 
 { ; }
@@ -1987,7 +1987,7 @@ outer: for (let i in [1, 2, 3]) {
     if (i == 2 && j == 2) {
       break outer;
     }
-    std.io.print(str(i) + "," + str(j));
+    std.console.write(str(i) + "," + str(j));
   }
 }
 ```
@@ -1998,7 +1998,7 @@ outer: for (let i in [1, 2, 3]) {
 import std;
 func f() {
   goto done;
-  std.io.print("skipped");
+  std.console.write("skipped");
   done: return 1;
 }
 ```
@@ -2038,7 +2038,7 @@ func parse_positive(text) {
 ```text
 import std;
 let n = parse_positive("0") on error(e) {
-  std.io.print("bad input: " + str(e));
+  std.console.write("bad input: " + str(e));
   std.error.recover!(0);
 };
 ```
@@ -2081,7 +2081,7 @@ func parse(s) {
 }
 
 let n = parse(input) on error(e) {
-  std.io.print(str(e));
+  std.console.write(str(e));
   std.error.recover!(0);
 };
 ```
@@ -2103,7 +2103,7 @@ let n = parse(input) on error(e) {
 import std;
 func load() {
   let n = parse_positive("-1") on error(e) {
-    std.io.print("load failed: " + str(e));
+    std.console.write("load failed: " + str(e));
     std.error.pass!(e);
   };
 
@@ -2111,7 +2111,7 @@ func load() {
 }
 
 load() on error(e) {
-  std.io.print("top: " + str(e));
+  std.console.write("top: " + str(e));
   std.error.recover!(0);
 };
 ```
@@ -2131,7 +2131,7 @@ let safe = do {
   let a = parse_positive(input);
   a * 2;
 } on error(e) {
-  std.io.print("bad: " + str(e));
+  std.console.write("bad: " + str(e));
   std.error.recover!(0);
 };
 ```
@@ -2176,7 +2176,7 @@ func typed_add(a: int, b: int) {
 }
 
 func hello() {
-  std.io.print("hello");
+  std.console.write("hello");
 }
 
 func double(x) -> x * 2;
@@ -2372,9 +2372,9 @@ let add = func(a, b) { return a + b; };
 import std;
 func trace(fn) {
   return func(...args) {
-    std.io.print("enter");
+    std.console.write("enter");
     let result = fn(...args);
-    std.io.print("exit");
+    std.console.write("exit");
     return result;
   };
 }
@@ -2551,9 +2551,9 @@ inline 结构体方法和 `impl` 方法都支持 `@expr` 装饰器：
 import std;
 func trace(fn) {
   return func(...args) {
-    std.io.print("enter");
+    std.console.write("enter");
     let result = fn(...args);
-    std.io.print("exit");
+    std.console.write("exit");
     return result;
   };
 }
@@ -2597,7 +2597,7 @@ generator 方法装饰器示例：
 import std;
 func trace(fn) {
   return func(...args) {
-    std.io.print("enter");
+    std.console.write("enter");
     return fn(...args);
   };
 }
@@ -2614,7 +2614,7 @@ impl Counter {
 }
 
 for (let x in Counter { n: 3 }.items()) {
-  std.io.print(x);
+  std.console.write(x);
 }
 // enter / 0 / 1 / 2
 ```
@@ -2692,7 +2692,7 @@ import std;
 let p: Point = Point { x: 1, y: 2 };
 
 func show(p: Point) {
-  std.io.print(p.x);
+  std.console.write(p.x);
 }
 ```
 
@@ -2732,7 +2732,7 @@ struct Point {
   x: int;
   y: int;
   func draw(self) {
-    std.io.print("point");
+    std.console.write("point");
   }
 }
 
@@ -2784,8 +2784,8 @@ let b = ref Node { value: 2 };
 a.next = b;
 b.prev = a;
 b.bump();
-std.io.print(a.next.value);        // 2
-std.io.print(b.prev?.value);       // 1
+std.console.write(a.next.value);        // 2
+std.console.write(b.prev?.value);       // 1
 ```
 
 规则：
@@ -3154,6 +3154,7 @@ std.kv（内嵌 Skein 源码包）
 std.compress
 std.math
 std.io
+std.console
 std.fs
 std.process
 std.worker
@@ -3201,8 +3202,8 @@ import std;
 std.math.sqrt(9)
 std.math.sin(0)
 std.math.min(3, 1, 2)
-std.io.print("hello")
-std.io.println("hello")
+std.console.write("hello")
+std.console.write_line("hello")
 std.io.read(stream, 4096)
 std.io.write_all(stream, data)
 std.io.read_all(stream, {"limit": 16 * 1024 * 1024})
@@ -3243,8 +3244,8 @@ std.iter.collect(std.iter.map([1, 2, 3], func(x) -> x * 2))
 std.iter.collect(std.iter.filter(std.utils.range(0, 6), func(x) -> x % 2 == 0))
 std.iter.collect(std.iter.take(std.utils.range(0, 100), 3))
 std.iter.collect(std.iter.enumerate(["a", "b"]))
-std.iter.for_each([10, 20], func(i, x) { std.io.println(str(i) + ":" + str(x)); })
-std.iter.for_each({"a": 1}, func(k, v) { std.io.println(k + "=" + str(v)); })
+std.iter.for_each([10, 20], func(i, x) { std.console.write_line(str(i) + ":" + str(x)); })
+std.iter.for_each({"a": 1}, func(k, v) { std.console.write_line(k + "=" + str(v)); })
 
 std.dict.get({"a": 1}, "b", 0)
 std.dict.keys({"a": 1, "b": 2})
@@ -3341,7 +3342,7 @@ std.encoding.supports(encoding)                 → bool
 import std;
 
 let s = std.encoding.decode(std.bytes.from_hex("d6d0b9fa"), "gbk");
-std.io.print(s);                                      // 中国
+std.console.write(s);                                      // 中国
 
 std.bytes.hex(std.encoding.encode("中国", "gbk"))  // d6d0b9fa
 std.bytes.hex(std.encoding.encode("€", "gbk"))     // 80
@@ -3442,6 +3443,10 @@ std.fs.listdir(path[, options]) / mkdir(path[, options])
 std.fs.remove(path[, options]) / rename(old, new[, options]) / stat(path[, options])
 std.fs.copy(src, dst[, options]) / which(name) / glob(pattern[, options])
 std.fs.mkdtemp([options])                 → string
+std.fs.watch(path[, options])             → watcher
+watcher.events([timeout_ms])              → list[dict]
+watcher.events_task([timeout_ms])         → task[list[dict]]
+watcher.close()                           → bool
 std.fs.cwd() / chdir(path)
 
 std.process.run_command(command[, options]) → dict
@@ -3734,7 +3739,8 @@ std.io.close_task(stream, options = {})            → task
 新增模块说明：
 
 - `std.math`：数学函数与常量；
-- `std.io`：`print`、`println`、`input`、`std.string.format` 的镜像，以及文件和 socket 通用的流式读写；`print` 不追加换行，`println` 输出后自动追加换行符；
+- `std.io`：文件、socket 与标准流的通用流式读写，导出 `stdin` / `stdout` / `stderr`；不再提供控制台辅助 API；
+- `std.console`：控制台辅助，提供 `write`（不换行）、`write_line`（追加换行）和 `read_line`（从 stdin 读一行）；格式化使用 `std.string.format`；
 - `std.fs`：整文件读写、目录与元数据操作；文件句柄 I/O 使用 `std.io`；
 - `std.process`：命令执行、`command_status` / `run_command` / `spawn_command`；
 - `std.worker`：JSON Lines 进程池；
@@ -3759,7 +3765,7 @@ import std;
 let s = std.net.tcp_connect("127.0.0.1", 8080);
 std.net.tcp_send(s, "hello");
 let data = std.net.tcp_recv(s, 4096);
-std.io.print(std.bytes.to_string(data));
+std.console.write(std.bytes.to_string(data));
 std.net.close(s);
 ```
 
@@ -4030,7 +4036,7 @@ let ws = std.websocket.connect("ws://127.0.0.1:8080/");
 std.websocket.send(ws, "hello");
 
 let msg = std.websocket.receive(ws);
-std.io.print(msg["type"] + ": " + msg["data"]);
+std.console.write(msg["type"] + ": " + msg["data"]);
 
 std.websocket.close(ws);
 ```
@@ -4182,7 +4188,7 @@ let sent = std.http.post(url, {"body_stream": parts()});
 
 let received = std.http.get(url, {
   "on_body": func(chunk) {
-    std.io.print(std.bytes.to_string(chunk));
+    std.console.write(std.bytes.to_string(chunk));
   }
 });
 ```
@@ -4225,7 +4231,7 @@ let srv = std.http.server({
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) { return {"status": 200, "body": "ok"}; },
   "limits": {"on_request_body": func(chunk) {
-    std.io.print(std.bytes.to_string(chunk));
+    std.console.write(std.bytes.to_string(chunk));
   }}
 });
 srv.start();
@@ -4403,7 +4409,7 @@ host_only
 ```text
 import std;
 let r = std.http.get(url, {"decompress": true});
-std.io.print(std.bytes.to_string(r["body"]));
+std.console.write(std.bytes.to_string(r["body"]));
 ```
 
 - `decompress` 默认 `false`；
@@ -4474,8 +4480,8 @@ let a = std.http.get("https://example.com/", {
           "cert_path": "client-cert.pem", "key_path": "client-key.pem"}
 });
 
-std.io.print(str(a["status"]) + " " + a["protocol"]);
-std.io.print(std.bytes.to_string(a["body"]));
+std.console.write(str(a["status"]) + " " + a["protocol"]);
+std.console.write(std.bytes.to_string(a["body"]));
 
 let b = std.http.post("https://example.com/echo", "payload",
                       {"protocol": "http2"});
@@ -4805,7 +4811,7 @@ std.generator.done(g)
 ```text
 import std;
 for (let x in numbers()) {
-  std.io.print(x);
+  std.console.write(x);
 }
 ```
 
@@ -4828,9 +4834,9 @@ std.generator.next(g, 10)   // {done: false, value: 11}
 ```text
 import std;
 func worker() {
-  defer std.io.print("cleanup");
+  defer std.console.write("cleanup");
   yield 1;
-  std.io.print("not reached after close");
+  std.console.write("not reached after close");
 }
 
 let g = worker();
@@ -4851,8 +4857,8 @@ func broken() {
 
 let g = broken();
 let v = std.generator.next(g) on error(e) {
-  std.io.print(std.error.kind(e));    // io
-  std.io.print(str(e));               // generator boom
+  std.console.write(std.error.kind(e));    // io
+  std.console.write(str(e));               // generator boom
   std.error.recover!(0);
 };
 ```
@@ -4873,8 +4879,8 @@ let g = worker();
 std.generator.next(g)
 
 let v = std.generator.next(g, std.error.new("cancel", "stop")) on error(e) {
-  std.io.print(std.error.kind(e));    // cancel
-  std.io.print(str(e));               // stop
+  std.console.write(std.error.kind(e));    // cancel
+  std.console.write(str(e));               // stop
   std.error.recover!(0);
 };
 ```
@@ -5083,22 +5089,22 @@ let m = fsm.define(0, func(state, event) {
 });
 
 let ctx = m.start();
-std.io.print(ctx.state);            // 0
+std.console.write(ctx.state);            // 0
 
 ctx = m.step(ctx, 1);
 ctx = m.step(ctx, 2);
-std.io.print(ctx.state);            // 3
+std.console.write(ctx.state);            // 3
 
-std.io.print(fsm.history(ctx));     // [0, 1, 3]
+std.console.write(fsm.history(ctx));     // [0, 1, 3]
 
 ctx = fsm.undo(ctx);
-std.io.print(ctx.state);            // 1
+std.console.write(ctx.state);            // 1
 
 ctx = fsm.redo(ctx);
-std.io.print(ctx.state);            // 3
+std.console.write(ctx.state);            // 3
 
 ctx = m.run(ctx, [1, 2, 3]);
-std.io.print(ctx.state);            // 9
+std.console.write(ctx.state);            // 9
 ```
 
 API：
@@ -5320,7 +5326,7 @@ import std;
 struct Point { x: int; y: int; }
 
 let p = std.struct.decode({"x": 1, "y": 2}, "Point");
-std.io.print(p);          // Point { x: 1, y: 2 }
+std.console.write(p);          // Point { x: 1, y: 2 }
 ```
 
 `options` 当前支持：
@@ -5340,8 +5346,8 @@ struct Config {
 }
 
 let c = std.struct.decode({"port": 8080}, "Config", {"defaults": true});
-std.io.print(c.host);     // localhost
-std.io.print(c.port);     // 8080
+std.console.write(c.host);     // localhost
+std.console.write(c.port);     // 8080
 ```
 
 规则：
@@ -5391,7 +5397,7 @@ r = lru.get(l, "a");       // a 变成最近使用
 l = r["lru"];
 
 r = lru.put(l, "c", 3);    // 淘汰最久未使用的 b
-std.io.print(r["evicted"]);       // {key: b, value: 2}
+std.console.write(r["evicted"]);       // {key: b, value: 2}
 ```
 
 规则：
@@ -5871,7 +5877,7 @@ deep            是否递归合并 dict，默认 true；list 整体替换
 conflict        "overwrite" 或 "error"，后者对冲突叶子值报错
 ```
 
-错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`。当前只支持 JSON，文件监听、TOML、YAML 尚未提供。
+错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`。当前只支持 JSON，TOML、YAML 尚未提供；配置文件变化可通过 `std.fs.watch` 监听后自行重新加载。
 
 ### 6.6 查找路径
 
@@ -5901,9 +5907,9 @@ POSIX 使用 `:`，Windows 使用 `;`。
 ```text
 list(...)           std.list.new(...)
 dict(...)           std.dict.new(...)
-input()             std.io.input
-print(...)          std.io.print
-println(...)        std.io.println
+input()             std.console.read_line
+print(...)          std.console.write
+println(...)        std.console.write_line
                     std.utils.range
                     std.type.kind_of    std.type.name
                     std.type.package_name
@@ -5972,14 +5978,16 @@ std.type.kind_of std.type.name std.type.package_name
 std.type.module_name std.type.source
 ```
 
-`print` 输出后不追加换行，`println` 输出后自动追加换行符；两者都返回 `null`。
+`print` 输出后不追加换行，`println` 输出后自动追加换行符；两者都返回 `null`，等价于
+`std.console.write` / `std.console.write_line`。格式化使用 `std.string.format`；
+`std.io.print` / `println` / `format` / `input` 已删除。
 
 ```text
 import std;
-std.io.print("a");
-std.io.print("b");     // 输出 ab
-std.io.println("a");
-std.io.println("b");   // 输出 a\nb\n
+std.console.write("a");
+std.console.write("b");     // 输出 ab
+std.console.write_line("a");
+std.console.write_line("b");   // 输出 a\nb\n
 ```
 
 字符串格式化使用 `std.string.format`（需要 `import std;`）。
@@ -6048,7 +6056,7 @@ import std;
 std.fs.read_text std.fs.write_text std.fs.append_text std.fs.exists
 std.fs.read_bytes std.fs.write_bytes std.fs.append_bytes std.fs.open
 std.fs.mkdir std.fs.remove std.fs.rename std.fs.copy std.fs.stat
-std.fs.listdir std.fs.glob std.fs.which std.fs.mkdtemp
+std.fs.listdir std.fs.glob std.fs.which std.fs.mkdtemp std.fs.watch
 ```
 
 ### 控制台和字符串
@@ -6077,8 +6085,8 @@ std.fs.read_bytes std.fs.write_bytes std.fs.append_bytes
 
 ```text
 import std;
-std.io.print("hello");
-std.io.print("x = {}", 3);
+std.console.write("hello");
+std.console.write("x = {}", 3);
 let s = std.string.format("{:.2}", 1.234);
 let n = int("42");
 let b = std.fs.read_bytes("data.bin");

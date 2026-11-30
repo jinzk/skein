@@ -49,7 +49,7 @@ import std;
 let s = std.net.tcp_connect("127.0.0.1", 8080);
 std.net.tcp_send(s, "hello");
 let data = std.net.tcp_recv(s, 4096);
-std.io.print(std.bytes.to_string(data));
+std.console.write(std.bytes.to_string(data));
 std.net.close(s);
 ```
 
@@ -134,7 +134,7 @@ import std;
 let udp = std.net.udp_bind("127.0.0.1", 9000);
 std.net.udp_sendto(udp, "ping", "127.0.0.1", 9001);
 let packet = std.net.udp_recvfrom(udp, 4096, 1000);
-std.io.print(std.bytes.to_string(packet["data"]));
+std.console.write(std.bytes.to_string(packet["data"]));
 std.net.close(udp);
 ```
 
@@ -297,12 +297,12 @@ import std;
 func work(n) { return n + 1; }
 
 let t = launch work(41);
-std.io.println(t.wait());     // 42
-std.io.println(t.done());     // true
+std.console.write_line(t.wait());     // 42
+std.console.write_line(t.done());     // true
 
 func fetch() { std.task.sleep(10).wait(); return "ok"; }
 let f = launch fetch();
-std.io.println(f.wait());
+std.console.write_line(f.wait());
 ```
 
 Task 方法：
@@ -542,7 +542,7 @@ let ws = std.websocket.connect("ws://127.0.0.1:8080/");
 std.websocket.send(ws, "hello");
 
 let msg = std.websocket.receive(ws);
-std.io.print(msg["type"] + ": " + msg["data"]);
+std.console.write(msg["type"] + ": " + msg["data"]);
 
 std.websocket.close(ws);
 ```
@@ -771,8 +771,8 @@ let srv = std.http.server({
   "limits": {"max_requests": 1000}
 });
 srv.start();
-std.io.print(srv.strategy);
-std.io.print(srv.capabilities()["http1"]);
+std.console.write(srv.strategy);
+std.console.write(srv.capabilities()["http1"]);
 let served = srv.join();
 ```
 
@@ -836,8 +836,8 @@ let srv = std.http.server({
   "limits": {"max_requests": 1000}
 });
 srv.start();
-std.io.print(srv.strategy);
-std.io.print(srv.capabilities()["http1"]);
+std.console.write(srv.strategy);
+std.console.write(srv.capabilities()["http1"]);
 let served = srv.join();
 ```
 
@@ -988,7 +988,7 @@ let sent = std.http.post(url, {
 
 let received = std.http.get(url, {
   "on_body": func(chunk) {
-    std.io.print("chunk: " + std.bytes.to_string(chunk));
+    std.console.write("chunk: " + std.bytes.to_string(chunk));
   }
 });
 ```
@@ -1039,7 +1039,7 @@ let srv = std.http.server({
   "handler": func(req) { return {"status": 200, "body": "ok"}; },
   "limits": {
     "on_request_body": func(chunk) {
-      std.io.print(std.bytes.to_string(chunk));
+      std.console.write(std.bytes.to_string(chunk));
     }
   }
 });
@@ -1276,7 +1276,7 @@ host_only
 ```text
 import std;
 let r = std.http.get(url, {"decompress": true});
-std.io.print(std.bytes.to_string(r["body"]));
+std.console.write(std.bytes.to_string(r["body"]));
 ```
 
 - `decompress` 默认 `false`；
@@ -1347,8 +1347,8 @@ let a = std.http.get("https://example.com/", {
           "cert_path": "client-cert.pem", "key_path": "client-key.pem"}
 });
 
-std.io.print(str(a["status"]) + " " + a["protocol"]);
-std.io.print(std.bytes.to_string(a["body"]));
+std.console.write(str(a["status"]) + " " + a["protocol"]);
+std.console.write(std.bytes.to_string(a["body"]));
 
 let b = std.http.post("https://example.com/echo", "payload",
                       {"protocol": "http2"});
@@ -1673,7 +1673,7 @@ func fetch(port) {
 }
 let same = await fetch(8080);
 let t = launch fetch(8080);
-std.io.println(t.wait());
+std.console.write_line(t.wait());
 ```
 
 生成器：
@@ -1718,7 +1718,7 @@ true
   ```text
 import std;
   for (let x in numbers()) {
-    std.io.print(x);
+    std.console.write(x);
   }
   ```
 - `std.generator.next(g[, value])` 支持向生成器发送值；第一次 `next` 的发送值会被忽略；`next/done/close` 的第一参数静态类型必须是 generator，已知非 generator 会被拒绝，`any` 值按渐进类型放行；`null` 初始化哨兵保留原有运行时错误路径；
@@ -1751,9 +1751,9 @@ std.generator.next(g, 10)   // {done: false, value: 11}
 ```text
 import std;
 func worker() {
-  defer std.io.print("cleanup");
+  defer std.console.write("cleanup");
   yield 1;
-  std.io.print("not reached after close");
+  std.console.write("not reached after close");
 }
 
 let g = worker();
@@ -1774,8 +1774,8 @@ func broken() {
 
 let g = broken();
 let v = std.generator.next(g) on error(e) {
-  std.io.print(std.error.kind(e));    // io
-  std.io.print(str(e));               // generator boom
+  std.console.write(std.error.kind(e));    // io
+  std.console.write(str(e));               // generator boom
   std.error.recover!(0);
 };
 ```
@@ -1796,8 +1796,8 @@ let g = worker();
 std.generator.next(g)
 
 let v = std.generator.next(g, std.error.new("cancel", "stop")) on error(e) {
-  std.io.print(std.error.kind(e));    // cancel
-  std.io.print(str(e));               // stop
+  std.console.write(std.error.kind(e));    // cancel
+  std.console.write(str(e));               // stop
   std.error.recover!(0);
 };
 ```
@@ -1849,8 +1849,8 @@ std.result.error(r)
 ```text
 import std;
 let v = (1 / 0) on error(e) {
-  std.io.print(std.error.kind(e));   // runtime
-  std.io.print(str(e));              // division by zero
+  std.console.write(std.error.kind(e));   // runtime
+  std.console.write(str(e));              // division by zero
   std.error.recover!(42);
 };
 ```
@@ -1865,7 +1865,7 @@ func parse(s) {
 }
 
 let n = parse(input) on error(e) {
-  std.io.print(str(e));
+  std.console.write(str(e));
   std.error.recover!(0);
 };
 ```
@@ -1909,7 +1909,7 @@ let n = do {
   let a = parse(input);
   a * 2;
 } on error(e) {
-  std.io.print(str(e));
+  std.console.write(str(e));
   std.error.recover!(0);
 };
 ```
@@ -1933,7 +1933,7 @@ let t = std.net.tcp_connect_task("127.0.0.1", 1, 1000);
 let r = std.task.catch(t).wait();
 
 if (std.result.is_err(r)) {
-  std.io.print(std.result.error(r));
+  std.console.write(std.result.error(r));
 }
 ```
 
@@ -2116,7 +2116,7 @@ std.ffi.call(lib, "memcpy", "void",
              ["buffer", "bytes", "usize"],
              [buf, data, 5]);
 
-std.io.print(std.bytes.to_string(std.ffi.buffer_bytes(buf, 5)));
+std.console.write(std.bytes.to_string(std.ffi.buffer_bytes(buf, 5)));
 std.ffi.buffer_free(buf);
 std.ffi.close(lib);
 ```
@@ -2422,7 +2422,7 @@ func point_sort(base: *Point, n: usize, cmp: Compare) retains cmp;
 import std;
 
 let name = std.native.load("./libexample.so");
-std.io.print(name);              // example.math
+std.console.write(name);              // example.math
 
 import example.math;
 example.math.add(1, 2);
@@ -2576,6 +2576,7 @@ std.kv（内嵌 Skein 源码包）
 std.compress
 std.math
 std.io
+std.console
 std.fs
 std.process
 std.worker
@@ -2625,8 +2626,8 @@ import std.fsm;
 let m = fsm.define(0, func(state, event) { return state + event; });
 let ctx = m.start();
 ctx = m.run(ctx, [1, 2, 3]);
-std.io.print(ctx.state);          // 6
-std.io.print(fsm.history(ctx));   // [0, 1, 3, 6]
+std.console.write(ctx.state);          // 6
+std.console.write(fsm.history(ctx));   // [0, 1, 3, 6]
 ctx = fsm.undo(ctx);       // state 3
 ctx = fsm.redo(ctx);       // state 6
 ```
@@ -2730,10 +2731,10 @@ import std;
 
 struct Point { x: int; y: int = 0; }
 let info = std.meta.type_info("Point");
-std.io.print(info["kind"]);                  // struct
-std.io.print(info["fields"][0]["name"]);     // x
-std.io.print(std.meta.fields(Point { x: 1 }));
-std.io.print(std.meta.has_type("int"));      // true
+std.console.write(info["kind"]);                  // struct
+std.console.write(info["fields"][0]["name"]);     // x
+std.console.write(std.meta.fields(Point { x: 1 }));
+std.console.write(std.meta.has_type("int"));      // true
 ```
 
 `std.meta.type_info(type)` 接受 struct/enum 实例、内建类型值或类型名字符串；
@@ -3264,7 +3265,7 @@ defaults -> JSON 文件 -> 环境变量 -> overrides
 | `deep` | `layers` / `merge` / `create` | `true` | 是否递归合并 dict；list 始终整体替换 |
 | `conflict` | `layers` / `merge` / `create` | `"overwrite"` | `"error"` 时对冲突叶子值报 `config.merge_conflict` |
 
-`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`。当前不提供文件监听、TOML 或 YAML；`watch` 需要等 `std.fs.watch` 落地后再单独实现。
+`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`。当前不提供 TOML 或 YAML；若需要监听配置文件变化，可使用 `std.fs.watch` 后在回调式任务中自行重新加载。
 
 `Iterable[T]` 是结构化迭代器 proto：
 
@@ -3321,7 +3322,7 @@ func collect[T Iterable](x: T) { ... }
 ```text
 import std;
 for x in (Range { start: 1, end: 4 }) {
-  std.io.print(x);
+  std.console.write(x);
 }
 ```
 
@@ -3613,21 +3614,33 @@ API：
 kv.drivers() -> list[string]
 kv.open_options(options = {}) -> dict
 kv.open(path, options = {}) -> Store
-store.put(key, value) -> bool
+store.put(key, value) -> int
 store.get(key) -> bytes / null
-store.delete(key) -> bool
+store.delete(key) -> int
 store.has(key) -> bool
 store.scan([prefix[, limit]]) -> list[{key, value}]
 store.count() -> int
 store.clear() -> int
 store.close() -> bool
+store.put_task(key, value) -> task
+store.get_task(key) -> task
+store.delete_task(key) -> task
+store.has_task(key) -> task
+store.scan_task([prefix[, limit]]) -> task
+store.count_task() -> task
+store.clear_task() -> task
+store.close_task() -> task
 store.backend -> string
 ```
 
 `Store` 的操作是满足 `kv.StoreApi` 的方法：`put` / `get` / `delete` / `has` /
-`scan` / `count` / `clear` / `close`。函数参数可标注 `s: kv.StoreApi` 做类型检查。
-原来的 callable 字段已改为方法，`scan` / `count` 仍支持默认参数；`backend` 是
-具体 `Store` 的字段，不属于 proto。`kv.open` 的返回类型不变，调用写法也不变。
+`scan` / `count` / `clear` / `close` 及对应的 `*_task` 变体。函数参数可标注
+`s: kv.StoreApi` 做类型检查。原来的 callable 字段已改为方法，`scan` / `count`
+仍支持默认参数；`backend` 是具体 `Store` 的字段，不属于 proto。`kv.open` 的
+返回类型不变，调用写法也不变。不提供 `kv.get(store, key)` 这类模块函数包装。
+
+写操作统一返回影响行数（`int`）：`put` 恒为 `1`，`delete` 为删除条数，`clear`
+为清空条数；`task` 变体返回同一结果的 `task` 句柄，用 `wait()` 取值。
 
 - key / value 支持 string 或 bytes，内部按 BLOB 存储；
 - 表结构为 `(key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`；
@@ -3636,6 +3649,10 @@ store.backend -> string
   字段为 `table`（默认 `skein_kv`）和 `busy_timeout_ms`（默认 `5000`），
   `table` 必须是合法标识符、`busy_timeout_ms` 必须是非负整数，未知 key 会报错；
 - `kv.open` 的相对路径与 `std.db.open` 一致，按当前线程的工作目录解析；
+- 错误 `kind` 统一为 `kv.*`：`invalid_key` / `invalid_value` / `invalid_prefix` /
+  `invalid_limit` / `invalid_table` / `invalid_option` / `invalid_path` /
+  `backend_unavailable` / `backend_error`；底层 `std.db` 错误会包装为
+  `kv.backend_error`，不直接暴露；
 - 当前只有 SQLite 后端；LevelDB / RocksDB 目录后端仅保留为未来能力；
 - 不等同于 `std.cache`：`std.kv` 是本地持久化，`std.cache` 是 Redis/Valkey。
 
@@ -4021,8 +4038,8 @@ std.iter.collect(std.iter.take(std.utils.range(0, 100), 3))  // [0, 1, 2]
 std.iter.collect(std.iter.drop([1, 2, 3, 4], 2))   // [3, 4]
 std.iter.collect(std.iter.enumerate(["a", "b"]))   // [[0, a], [1, b]]
 
-std.iter.for_each([10, 20], func(i, x) { std.io.println(str(i) + ":" + str(x)); })
-std.iter.for_each({"a": 1}, func(k, v) { std.io.println(k + "=" + str(v)); })
+std.iter.for_each([10, 20], func(i, x) { std.console.write_line(str(i) + ":" + str(x)); })
+std.iter.for_each({"a": 1}, func(k, v) { std.console.write_line(k + "=" + str(v)); })
 
 func gen() { yield 1; yield 2; yield 3; }
 std.iter.collect(std.iter.map(gen(), func(x) -> x * 10))
@@ -4266,10 +4283,9 @@ std.math.lcm
 std.math.degrees
 std.math.radians
 
-std.io.print
-std.io.println
-std.io.format
-std.io.input
+std.console.write
+std.console.write_line
+std.console.read_line
 
 std.io.read
 std.io.write
@@ -4619,6 +4635,7 @@ std.fs.copy
 std.fs.which
 std.fs.glob
 std.fs.mkdtemp
+std.fs.watch
 std.fs.listdir_task
 std.fs.mkdir_task
 std.fs.remove_task
@@ -4734,7 +4751,7 @@ std.thread.broadcast
 - `std.unicode.casefold` 是完整大小写折叠，`ß` / `ẞ` / `SS` 都折叠为 `ss`，`ς` 折叠为 `σ`；结果可能变长，仅用于大小写不敏感比较，不用于展示；
 - 大小写不敏感比较应先 NFC 归一化，再 `casefold`，再比较；`casefold` 本身不做归一化；
 - 数学函数统一通过 `std.math` 提供，不再保留全局数学函数别名；
-- `std.io` 提供 `print`、`println`、`format`、`input`，以及文件和 socket 通用的流式读写；`print` 不追加换行，`println` 输出后自动追加换行符；
+- `std.io` 提供文件和 socket 通用的流式读写与标准流句柄；控制台辅助已迁至 `std.console`，格式化使用 `std.string.format`；
 - `std.fs` 只提供路径式文件读写、目录操作和 `open`；打开后的 `file` 通过 `std.io` 读写；
 - `std.process` 提供命令执行和状态查询；
 - `std.process.spawn_pipe(command[, options])` 返回 `{"process": <spawn_command dict>, "io": <process_io>}`，复用子进程已有的 stdin/stdout pipe；`process` 字段含 `handle` / `stdin` / `stdout`，可直接传给 `wait` / `kill` / `pid`；
@@ -4773,17 +4790,33 @@ std.thread.broadcast
 - DNS 超时依赖 libuv 取消系统解析请求，极端情况下可能延迟返回；
 - 内置函数以 `std.*` 为规范路径；默认裸值只有 `list` / `dict` / `tuple` / `pair` / `input` / `print` / `println`。
 
-### 控制台输入
+### 控制台辅助（`std.console`）
 
-`std.io.input([prompt])` 从 stdin 读取一行，返回字符串（不含末尾换行）；裸 `input([prompt])` 是默认绑定，等价于该规范路径。
+`std.console` 是 stdout / stdin 上的辅助 API，不属于 stream 抽象：
+
+```text
+std.console.write(value, ...)             // 写 stdout，不追加换行，返回 null
+std.console.write_line(value, ...)        // 写 stdout，追加换行，返回 null
+std.console.read_line([prompt])           // 从 stdin 读一行，返回 string 或 null
+```
+
+- `write` / `write_line` 接受单个任意值，或多参数格式串与参数，格式规则与
+  `std.string.format` 一致；`format` 是纯格式化助手，只由 `std.string.format`
+  提供；
+- 裸 `print` / `println` / `input` 是默认绑定，分别等价于
+  `std.console.write` / `write_line` / `read_line`；
+- 原 `std.io.print` / `println` / `format` / `input` 已删除，不保留兼容别名；
+  builtin ID 不变，诊断文案保持原有 case。
+
+`std.console.read_line([prompt])` 从 stdin 读取一行，返回字符串（不含末尾换行）。
 
 ```text
 import std;
-let name = std.io.input("Name: ");
+let name = std.console.read_line("Name: ");
 if (name == null) {
-  std.io.println("no input");
+  std.console.write_line("no input");
 } else {
-  std.io.println("hello " + name);
+  std.console.write_line("hello " + name);
 }
 ```
 
@@ -4798,10 +4831,10 @@ if (name == null) {
 ```text
 import std;
 
-let parts = std.string.split(std.io.input("x y: "));
+let parts = std.string.split(std.console.read_line("x y: "));
 let x = int(parts[0]);
 let y = int(parts[1]);
-std.io.println(x + y);
+std.console.write_line(x + y);
 ```
 
 ### 流式读写
@@ -4841,9 +4874,9 @@ std.io.write_text_task(s, "hello", {"timeout_ms": 1000}).wait();
 
 let data = std.io.read_task(s, 4096, {"timeout_ms": 1000}).wait();
 if (data == null) {
-  std.io.print("closed");
+  std.console.write("closed");
 } else {
-  std.io.print(std.bytes.to_string(data));
+  std.console.write(std.bytes.to_string(data));
 }
 
 std.io.close(s);
@@ -4943,7 +4976,7 @@ std.io.close_task(stream, options = {})            → task
 - 文件、标准流和 socket 的异步 I/O 使用 libuv，不阻塞事件循环；
 - 同一流同时只允许一个异步操作；异步未完成时同步 read/write/seek/tell/close 会报错；
 - 标准流在 TTY 等不支持异步的平台上抛 `io.async_unsupported`，不静默退化为同步 task；
-- `close(std.io.stdin)` / `close(std.io.stdout)` / `close(std.io.stderr)` 默认禁止，抛 `io.not_closable`；底层 `FILE*` 不关闭，`print` / `println` / `std.io.input` 不受影响；
+- `close(std.io.stdin)` / `close(std.io.stdout)` / `close(std.io.stderr)` 默认禁止，抛 `io.not_closable`；底层 `FILE*` 不关闭，`std.console.write` / `write_line` / `read_line` 不受影响；
 - `write_task` 返回实际写入字节数，可能部分写入；
 - buffered 流会代理底层流的异步读写；
 - 文件、标准流和 socket 共用 `std.io`。
@@ -4970,6 +5003,10 @@ std.fs.chdir(path)                             → null
 std.fs.glob(pattern, options = {})             → list[string]
 std.fs.which(name)                             → string / null
 std.fs.mkdtemp(options = {})                   → string
+std.fs.watch(path, options = {})               → watcher
+watcher.events([timeout_ms])                   → list[dict]
+watcher.events_task([timeout_ms])              → task[list[dict]]
+watcher.close()                                → bool
 ```
 
 每个阻塞 API 都有对应的 `*_task` 版本，参数与同步版本一致，可选 `options` 支持
@@ -4991,4 +5028,16 @@ std.fs.mkdtemp(options = {})                   → string
 失败抛出结构化 error，公开 `kind` 包括 `fs.not_found`、`fs.already_exists`、
 `fs.not_dir`、`fs.is_dir`、`fs.permission`、`fs.invalid_path`、`fs.invalid_mode`
 和 `fs.invalid_option`。
+
+`std.fs.watch` 使用 OS 原生事件后端（Windows `ReadDirectoryChangesW`、Linux
+`inotify`、macOS `FSEvents`），不轮询。文件监听通过父目录过滤实现，因此
+delete / rename 也能可靠上报。`options` 只接受 `recursive`（默认 `false`）、
+`filter`（glob 字符串，默认 `null`）和 `timeout_ms`（默认 `5000`）。事件 dict
+含 `type`（`create` / `modify` / `delete` / `rename` / `overflow`）、`path`、
+可选的 `old_path`（rename）和 `is_dir`。内核队列溢出时只上报一条 `overflow`
+事件，调用方应重新扫描目录恢复状态。`events()` 最多等待 `timeout_ms`，超时
+返回空列表；`events_task()` 立即返回 task 句柄并在 fiber 中挂起等待，
+不阻塞创建线程；`close()` 停止监听线程，
+重复关闭返回 `true`。监听相关错误 `kind` 另有 `fs.watch_unsupported` 和
+`fs.watch_error`。
 

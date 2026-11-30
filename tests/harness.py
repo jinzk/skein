@@ -398,11 +398,11 @@ def check_extended_stdlib():
         'std.regex.match("a+", "aaa")\n'
         'std.regex.match("abc", "ABC", "i")\n'
         'let m = std.regex.search("(a+)(b)", "xxaaabyy");\n'
-        'std.io.print(m["text"]);\n'
-        'std.io.print(m["start"]);\n'
-        'std.io.print(m["groups"][1]);\n'
-        'std.io.print(std.regex.replace("(a+)", "xxaaabyy", "[$1]"));\n'
-        'std.io.print(std.regex.split(",", "a,b,c"));\n'
+        'std.console.write(m["text"]);\n'
+        'std.console.write(m["start"]);\n'
+        'std.console.write(m["groups"][1]);\n'
+        'std.console.write(std.regex.replace("(a+)", "xxaaabyy", "[$1]"));\n'
+        'std.console.write(std.regex.split(",", "a,b,c"));\n'
         '(std.regex.find_all("[0-9]+", "a1b22c333")).length()\n',
         stdout_all=["= true", "= true", "aaab", "2", "b",
                     "xx[aaa]byy", "[a, b, c]", "= 3"],
@@ -423,12 +423,12 @@ def check_extended_stdlib():
         '(std.regex.find_all(".", "a你b")).length()\n'
         '(std.regex.find_all("", "ab")).length()\n'
         'let u = std.regex.search("(\\\\p{L}+)", "123中文456", "u");\n'
-        'std.io.print(u["text"]);\n'
-        'std.io.print(u["start"]);\n'
-        'std.io.print(u["end"]);\n'
-        'std.io.print(u["groups"][0]);\n'
-        'std.io.print(std.regex.replace("(\\\\p{Han}+)", "a你b", "[$1]", "u"));\n'
-        'std.io.print(std.regex.split("\\\\s+", "a　b", "u"));\n'
+        'std.console.write(u["text"]);\n'
+        'std.console.write(u["start"]);\n'
+        'std.console.write(u["end"]);\n'
+        'std.console.write(u["groups"][0]);\n'
+        'std.console.write(std.regex.replace("(\\\\p{Han}+)", "a你b", "[$1]", "u"));\n'
+        'std.console.write(std.regex.split("\\\\s+", "a　b", "u"));\n'
         'let xs = std.regex.find_all("你", "a你b你c", "u");\n'
         'xs[1]["start"]\n'
         'xs[1]["end"]\n'
@@ -459,7 +459,7 @@ def check_extended_stdlib():
         '"%Y-%m-%d %H:%M:%S", true)\n'
         'std.time.now() > 0\n'
         'std.time.monotonic_ms() >= 0\n'
-        'std.io.print(std.time.sleep(0))\n',
+        'std.console.write(std.time.sleep(0))\n',
         stdout_all=["= 1970-01-01 00:00:00", "= 0", "= true", "= true",
                     "null"],
     )
@@ -475,7 +475,7 @@ def check_extended_stdlib():
         "std.random.seed(123);\n"
         'std.random.int(5, 5)\n'
         'let f = std.random.float();\n'
-        'std.io.print(f >= 0.0 && f < 1.0);\n'
+        'std.console.write(f >= 0.0 && f < 1.0);\n'
         '(std.random.bytes(8)).length()\n'
         'std.random.choice([7])\n'
         '(std.random.shuffle([1, 2, 3])).length()\n'
@@ -538,9 +538,9 @@ def check_extended_stdlib():
             'let msg = std.thread.Message.from({"x": 1});\n'
             f'let t = std.thread.spawn_script({skein_string(env_worker)}, msg);\n'
             'let r = t.join();\n'
-            'std.io.print("child_before=" + r["value"]["before"]);\n'
-            'std.io.print("|child_after=" + r["value"]["after"]);\n'
-            'std.io.print("|parent=" + std.env.get("SKEIN_THREAD_ENV"));\n',
+            'std.console.write("child_before=" + r["value"]["before"]);\n'
+            'std.console.write("|child_after=" + r["value"]["after"]);\n'
+            'std.console.write("|parent=" + std.env.get("SKEIN_THREAD_ENV"));\n',
             stdout_all=["child_before=parent", "child_after=child",
                         "parent=parent"],
         )
@@ -573,9 +573,9 @@ def check_extended_stdlib():
             f"{skein_string(cwd_child)}}});\n"
             f'let t = std.thread.spawn_script({skein_string(cwd_worker)}, msg);\n'
             'let r = t.join();\n'
-            'std.io.print("child_text=" + r["value"]["text"]);\n'
-            'std.io.print("|child_exists=" + str(r["value"]["exists"]));\n'
-            'std.io.print("|parent_same=" + str(std.fs.cwd() == before));\n',
+            'std.console.write("child_text=" + r["value"]["text"]);\n'
+            'std.console.write("|child_exists=" + str(r["value"]["exists"]));\n'
+            'std.console.write("|parent_same=" + str(std.fs.cwd() == before));\n',
             stdout_all=["child_text=child-data", "child_exists=true",
                         "parent_same=true"],
         )
@@ -584,13 +584,13 @@ def check_extended_stdlib():
         with open(spawn_child, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
-                "std.io.println(\"env=\" + (std.env.get(\"SKEIN_SPAWN_ENV\") "
+                "std.console.write_line(\"env=\" + (std.env.get(\"SKEIN_SPAWN_ENV\") "
                 "== null ? \"null\" : "
                 "std.env.get(\"SKEIN_SPAWN_ENV\")));\n"
                 "let cwd = std.string.replace(std.fs.cwd(), \"\\\\\", \"/\");\n"
                 "let want = std.string.replace("
                 "str(std.env.get(\"SKEIN_SPAWN_CWD\")), \"\\\\\", \"/\");\n"
-                "std.io.println(\"cwd_ok=\" + str(cwd == want));\n"
+                "std.console.write_line(\"cwd_ok=\" + str(cwd == want));\n"
             )
         check(
             "std process spawn thread env and cwd",
@@ -604,8 +604,8 @@ def check_extended_stdlib():
             f'{{"args": [{skein_string(spawn_child)}]}});\n'
             f'let line0: any = std.io.read_line(p["stdout"]);\n'
             f'let line1: any = std.io.read_line(p["stdout"]);\n'
-            "std.io.print(std.bytes.to_string(line0));\n"
-            "std.io.print(std.bytes.to_string(line1));\n"
+            "std.console.write(std.bytes.to_string(line0));\n"
+            "std.console.write(std.bytes.to_string(line1));\n"
             "std.process.wait(p);\n",
             stdout_all=["env=from-thread", "cwd_ok=true"],
         )
@@ -634,21 +634,21 @@ def check_extended_stdlib():
             "import std.path;\n"
             f'std.fs.mkdir("{base}/a/b", {{"recursive": true}});\n'
             f'std.fs.write_text("{base}/a/b/x.txt", "hi");\n'
-            f'std.io.print(std.fs.listdir("{base}/a/b", {{}}));\n'
-            f'std.io.print(std.fs.stat("{base}/a/b/x.txt", {{}})["kind"]);\n'
-            f'std.io.print(std.fs.stat("{base}/a/b/x.txt", {{}})["size"]);\n'
-            f'std.io.print(path.join(["{base}", "a", "b", "x.txt"], '
+            f'std.console.write(std.fs.listdir("{base}/a/b", {{}}));\n'
+            f'std.console.write(std.fs.stat("{base}/a/b/x.txt", {{}})["kind"]);\n'
+            f'std.console.write(std.fs.stat("{base}/a/b/x.txt", {{}})["size"]);\n'
+            f'std.console.write(path.join(["{base}", "a", "b", "x.txt"], '
             f'{{"style": path.HOST}}));\n'
-            f'std.io.print(path.basename("{base}/a/b/x.txt", '
+            f'std.console.write(path.basename("{base}/a/b/x.txt", '
             f'{{"style": path.HOST}}));\n'
-            f'std.io.print(path.dirname("{base}/a/b/x.txt", '
+            f'std.console.write(path.dirname("{base}/a/b/x.txt", '
             f'{{"style": path.HOST}}));\n'
-            f'std.io.print(path.extname("{base}/a/b/x.txt", '
+            f'std.console.write(path.extname("{base}/a/b/x.txt", '
             f'{{"style": path.HOST}}));\n'
-            f'std.io.print(path.normalize("{base}/a/../a/b/./x.txt", '
+            f'std.console.write(path.normalize("{base}/a/../a/b/./x.txt", '
             f'{{"style": path.HOST}}));\n'
             f'std.fs.rename("{base}/a/b/x.txt", "{base}/a/b/y.txt", {{}});\n'
-            f'std.io.print(std.fs.exists("{base}/a/b/y.txt"));\n'
+            f'std.console.write(std.fs.exists("{base}/a/b/y.txt"));\n'
             f'std.fs.remove("{base}/a/b/y.txt", {{}});\n'
             f'std.fs.exists("{base}/a/b/y.txt")\n',
             stdout_all=["[x.txt]", "file", "2",
@@ -662,19 +662,19 @@ def check_extended_stdlib():
             "std process run",
             "import std;\n"
             'let r = std.process.run_command("printf hello");\n'
-            'std.io.print(r["status"]);\n'
-            'std.io.print(std.bytes.to_string(r["stdout"]));\n'
+            'std.console.write(r["status"]);\n'
+            'std.console.write(std.bytes.to_string(r["stdout"]));\n'
             'let r2 = std.process.run_command("cat", {"stdin": "abc"});\n'
-            'std.io.print(std.bytes.to_string(r2["stdout"]));\n'
+            'std.console.write(std.bytes.to_string(r2["stdout"]));\n'
             'let r3 = std.process.run_command("pwd", {"cwd": "/tmp"});\n'
-            'std.io.print(std.bytes.to_string(r3["stdout"]));\n'
+            'std.console.write(std.bytes.to_string(r3["stdout"]));\n'
             'let r4 = std.process.run_command("printf %s \\"$FOO\\"", '
             '{"env": {"FOO": "bar"}});\n'
-            'std.io.print(std.bytes.to_string(r4["stdout"]));\n'
+            'std.console.write(std.bytes.to_string(r4["stdout"]));\n'
             'let r5 = std.process.run_command("echo out; echo err >&2; exit 3");\n'
-            'std.io.print(r5["status"]);\n'
-            'std.io.print(std.bytes.to_string(r5["stdout"]));\n'
-            'std.io.print(std.bytes.to_string(r5["stderr"]));\n',
+            'std.console.write(r5["status"]);\n'
+            'std.console.write(std.bytes.to_string(r5["stdout"]));\n'
+            'std.console.write(std.bytes.to_string(r5["stderr"]));\n',
             stdout_all=["0", "hello", "abc", "/tmp", "bar", "3", "out",
                         "err"],
         )
@@ -682,10 +682,10 @@ def check_extended_stdlib():
             "std process spawn stdout",
             "import std;\n"
             'let p = std.process.spawn_command("/bin/echo", {"args": ["spawn"]});\n'
-            'std.io.print(std.process.pid(p) > 0);\n'
+            'std.console.write(std.process.pid(p) > 0);\n'
             'let out: any = std.io.read(p["stdout"], 4096);\n'
-            'std.io.print(std.bytes.to_string(out));\n'
-            'std.io.print(std.process.wait(p));\n',
+            'std.console.write(std.bytes.to_string(out));\n'
+            'std.console.write(std.process.wait(p));\n',
             stdout_all=["true", "spawn", "0"],
         )
         check(
@@ -695,8 +695,8 @@ def check_extended_stdlib():
             'std.io.write_text(p["stdin"], "abc");\n'
             'std.io.close(p["stdin"]);\n'
             'let out: any = std.io.read(p["stdout"], 4096);\n'
-            'std.io.print(std.bytes.to_string(out));\n'
-            'std.io.print(std.process.wait(p));\n',
+            'std.console.write(std.bytes.to_string(out));\n'
+            'std.console.write(std.process.wait(p));\n',
             stdout_all=["abc", "0"],
         )
         check(
@@ -706,9 +706,9 @@ def check_extended_stdlib():
             '{"args": ["-c", "echo out; echo err >&2; exit 3"]});\n'
             'let out: any = std.io.read(p["stdout"], 4096);\n'
             'let err: any = std.io.read(p["stderr"], 4096);\n'
-            'std.io.print(std.bytes.to_string(out));\n'
-            'std.io.print(std.bytes.to_string(err));\n'
-            'std.io.print(std.process.wait(p));\n',
+            'std.console.write(std.bytes.to_string(out));\n'
+            'std.console.write(std.bytes.to_string(err));\n'
+            'std.console.write(std.process.wait(p));\n',
             stdout_all=["out", "err", "3"],
         )
         check(
@@ -716,33 +716,33 @@ def check_extended_stdlib():
             "import std;\n"
             'let p = std.process.spawn_command("/bin/echo", {"args": ["async"]});\n'
             'let data: any = std.io.read_task(p["stdout"], 4096).wait();\n'
-            'std.io.print(std.bytes.to_string(data));\n'
-            'std.io.print(std.process.wait(p));\n',
+            'std.console.write(std.bytes.to_string(data));\n'
+            'std.console.write(std.process.wait(p));\n',
             stdout_all=["async", "0"],
         )
         check(
             "std process spawn async write",
             "import std;\n"
             'let p = std.process.spawn_command("/bin/cat");\n'
-            'std.io.print(std.io.write_text_task(p["stdin"], "abc").wait());\n'
+            'std.console.write(std.io.write_text_task(p["stdin"], "abc").wait());\n'
             'std.io.close(p["stdin"]);\n'
             'let data: any = std.io.read_task(p["stdout"], 4096).wait();\n'
-            'std.io.print(std.bytes.to_string(data));\n'
-            'std.io.print(std.process.wait(p));\n',
+            'std.console.write(std.bytes.to_string(data));\n'
+            'std.console.write(std.process.wait(p));\n',
             stdout_all=["3", "abc", "0"],
         )
         check(
             "std process command names",
             "import std;\n"
             'let rc = std.process.run_command("/bin/echo hi");\n'
-            'std.io.print(rc["status"]); std.io.print(":");\n'
-            'std.io.print(std.bytes.to_string(rc["stdout"]));\n'
+            'std.console.write(rc["status"]); std.console.write(":");\n'
+            'std.console.write(std.bytes.to_string(rc["stdout"]));\n'
             'let p = std.process.spawn_command("/bin/echo", '
             '{"args": ["cmd"]});\n'
-            'std.io.print(std.process.pid(p) > 0); std.io.print("|");\n'
+            'std.console.write(std.process.pid(p) > 0); std.console.write("|");\n'
             'let out: any = std.io.read(p["stdout"], 4096);\n'
-            'std.io.print(std.bytes.to_string(out));\n'
-            'std.io.print(std.process.wait(p));\n',
+            'std.console.write(std.bytes.to_string(out));\n'
+            'std.console.write(std.process.wait(p));\n',
             stdout="0:hi\ntrue|cmd\n0",
         )
         check(
@@ -761,7 +761,7 @@ def check_extended_stdlib():
             "import std;\n"
             'let p = std.process.spawn_command("/bin/sleep", {"args": ["5"]});\n'
             'std.process.kill(p);\n'
-            'std.io.print(std.process.wait(p) > 0);\n',
+            'std.console.write(std.process.wait(p) > 0);\n',
             stdout="true",
         )
         check(
@@ -781,17 +781,17 @@ def check_extended_stdlib():
         "let blob = std.entry.encode(worker);\n"
         "let r = std.process.run_entry(blob, "
         'std.thread.Message.from({"n": 4}));\n'
-        'std.io.print(r["ok"]); std.io.print(":"); std.io.print(r["value"]["v"]); std.io.print("|");\n'
+        'std.console.write(r["ok"]); std.console.write(":"); std.console.write(r["value"]["v"]); std.console.write("|");\n'
         "let p = std.process.spawn_entry(blob, "
         'std.thread.Message.from({"n": 7}));\n'
-        "std.io.print(std.process.pid(p) > 0); std.io.print(\"|\");\n"
+        "std.console.write(std.process.pid(p) > 0); std.console.write(\"|\");\n"
         "let r2 = std.process.result(p, 10000);\n"
-        'std.io.print(r2["value"]["v"]); std.io.print("|");\n'
+        'std.console.write(r2["value"]["v"]); std.console.write("|");\n'
         "func bad(ctx) { missing_function(); }\n"
         "let bad_blob = std.entry.encode(bad);\n"
         "let r3 = std.process.run_entry(bad_blob, "
         "std.thread.Message.from({}));\n"
-        'std.io.print(r3["ok"]); std.io.print("|");\n',
+        'std.console.write(r3["ok"]); std.console.write("|");\n',
         stdout="true:5|true|8|false|",
     )
 
@@ -804,11 +804,11 @@ def check_extended_stdlib():
         "let blob = std.entry.encode(entry);\n"
         "let r = std.process.run_entry(blob, "
         'std.thread.Message.from({"n": 21}));\n'
-        'std.io.print(r["ok"]); std.io.print(":"); std.io.print(r["value"]["v"]); std.io.print("|");\n'
+        'std.console.write(r["ok"]); std.console.write(":"); std.console.write(r["value"]["v"]); std.console.write("|");\n'
         "let p = std.process.spawn_entry(blob, "
         'std.thread.Message.from({"n": 5}));\n'
         "let r2 = std.process.result(p, 10000);\n"
-        'std.io.print(r2["value"]["v"]); std.io.print("|");\n',
+        'std.console.write(r2["value"]["v"]); std.console.write("|");\n',
         stdout="true:42|10|",
     )
 
@@ -828,11 +828,11 @@ def check_extended_stdlib():
         "}\n"
         "let r = std.process.run_function(entry, "
         'std.thread.Message.from({"n": 21}));\n'
-        'std.io.print(r["value"]["v"]); std.io.print("|");\n'
+        'std.console.write(r["value"]["v"]); std.console.write("|");\n'
         "let p = std.process.spawn_function(entry, "
         'std.thread.Message.from({"n": 5}));\n'
         "let r2 = std.process.result(p, 10000);\n"
-        'std.io.print(r2["value"]["v"]); std.io.print("|");\n',
+        'std.console.write(r2["value"]["v"]); std.console.write("|");\n',
         stdout="42|10|",
     )
 
@@ -865,14 +865,14 @@ def check_extended_stdlib():
             f'let p = std.process.spawn_command("{binary_path}", '
             f'{{"args": ["{worker_path}"]}});\n'
             'let ready: any = std.io.read_line(p["stdout"]);\n'
-            'std.io.print(std.bytes.to_string(ready));\n'
+            'std.console.write(std.bytes.to_string(ready));\n'
             'std.io.write_all(p["stdin"], std.bytes.from_string('
             '"{\\"id\\":1,\\"params\\":[2,3]}\\n"));\n'
             'std.io.flush(p["stdin"]);\n'
             'let line: any = std.io.read_line(p["stdout"]);\n'
-            'std.io.print(std.bytes.to_string(line));\n'
+            'std.console.write(std.bytes.to_string(line));\n'
             'std.io.close(p["stdin"]);\n'
-            'std.io.print(std.process.wait(p));\n',
+            'std.console.write(std.process.wait(p));\n',
             stdout_all=['{"ready":true,"version":1}',
                         '{"id":1,"ok":true,"result":5}', "0"],
         )
@@ -881,8 +881,8 @@ def check_extended_stdlib():
             "import std;\n"
             f'let pool = std.worker.pool(2, "{worker_path}");\n'
             'let one = std.worker.call(pool, "add", [2, 3]);\n'
-            'std.io.print(std.result.unwrap(one));\n'
-            'std.io.print(std.worker.map(pool, "add", '
+            'std.console.write(std.result.unwrap(one));\n'
+            'std.console.write(std.worker.map(pool, "add", '
             '[[1, 2], [3, 4], [5, 6]]));\n'
             'std.worker.shutdown(pool);\n',
             stdout_all=["5", "[3, 7, 11]"],
@@ -891,13 +891,13 @@ def check_extended_stdlib():
             "std.worker method interface and rpc protos",
             "import std;\n"
             f'let pool = std.worker.pool(1, "{worker_path}");\n'
-            'std.io.print(std.result.unwrap(pool.call("add", [2, 3])));\n'
+            'std.console.write(std.result.unwrap(pool.call("add", [2, 3])));\n'
             'let job = pool.submit("add", [4, 5]);\n'
-            'std.io.print(str(pool is RpcClient));\n'
-            'std.io.print(str(job is RpcJob));\n'
-            'std.io.print(std.result.unwrap(job.wait(5000)));\n'
-            'std.io.print(std.meta.protocols(pool)[0]);\n'
-            'std.io.print(std.meta.protocols(job)[0]);\n'
+            'std.console.write(str(pool is RpcClient));\n'
+            'std.console.write(str(job is RpcJob));\n'
+            'std.console.write(std.result.unwrap(job.wait(5000)));\n'
+            'std.console.write(std.meta.protocols(pool)[0]);\n'
+            'std.console.write(std.meta.protocols(job)[0]);\n'
             'pool.shutdown();\n',
             stdout_all=["5", "true", "true", "9",
                         "std.traits.RpcClient", "std.traits.RpcJob"],
@@ -919,8 +919,8 @@ def check_extended_stdlib():
             "std.rpc serve worker loop",
             "import std;\n"
             f'let pool = std.worker.pool(1, "{rpc_worker_path}");\n'
-            'std.io.print(std.result.unwrap(pool.call("add", [2, 3])));\n'
-            'std.io.print(str(std.result.is_err(pool.call("nope", []))));\n'
+            'std.console.write(std.result.unwrap(pool.call("add", [2, 3])));\n'
+            'std.console.write(str(std.result.is_err(pool.call("nope", []))));\n'
             'pool.shutdown();\n',
             stdout_all=["5", "true"],
         )
@@ -944,8 +944,8 @@ def check_extended_stdlib():
             '{"protocol": "hybrid"});\n'
             'let reply = std.result.unwrap(pool.call_bytes('
             '"echo", ["ok"], std.bytes.from_string("payload")));\n'
-            'std.io.print(reply["value"]);\n'
-            'std.io.print(std.bytes.to_string(reply["body"]));\n'
+            'std.console.write(reply["value"]);\n'
+            'std.console.write(std.bytes.to_string(reply["body"]));\n'
             'pool.shutdown();\n',
             stdout_all=["ok", "payload"],
         )
@@ -968,9 +968,9 @@ def check_extended_stdlib():
             "import std;\n"
             "import std.rpc;\n"
             "let local = rpc.server(func(method, params) { return 0; });\n"
-            "std.io.print(str(local is RpcServer));\n"
+            "std.console.write(str(local is RpcServer));\n"
             f'let pool = std.worker.pool(1, "{rpc_object_path}");\n'
-            'std.io.print(std.result.unwrap(pool.call("mul", [6, 7])));\n'
+            'std.console.write(std.result.unwrap(pool.call("mul", [6, 7])));\n'
             'pool.shutdown();\n',
             stdout_all=["true", "42"],
         )
@@ -997,14 +997,14 @@ def check_extended_stdlib():
             "std.io.close(output);\n"
             f'let text = std.fs.read_text("{rpc_out_path}", '
             '{"encoding": "utf-8"});\n'
-            'std.io.print("n=" + str(n));\n'
-            'std.io.print("result=" + str(std.string.contains(text, '
+            'std.console.write("n=" + str(n));\n'
+            'std.console.write("result=" + str(std.string.contains(text, '
             '"\\"result\\":5")));\n'
-            'std.io.print("error=" + str(std.string.contains(text, '
+            'std.console.write("error=" + str(std.string.contains(text, '
             '"\\"ok\\":false")));\n'
-            'std.io.print("served=" + str(server.stats()["served"]));\n'
-            'std.io.print("errors=" + str(server.stats()["errors"]));\n'
-            'std.io.print("protocol=" + server.stats()["protocol"]);\n',
+            'std.console.write("served=" + str(server.stats()["served"]));\n'
+            'std.console.write("errors=" + str(server.stats()["errors"]));\n'
+            'std.console.write("protocol=" + server.stats()["protocol"]);\n',
             stdout_all=["n=2", "result=1", "error=1", "served=2",
                         "errors=1", "protocol=jsonl"],
         )
@@ -1014,24 +1014,24 @@ def check_extended_stdlib():
             "import std.rpc;\n"
             f'let conn = rpc.spawn("{binary_path}", '
             f'{{"args": ["{rpc_worker_path}"]}});\n'
-            'std.io.print("rpc=" + str(conn is RpcClient));\n'
-            'std.io.print("pid=" + str(conn.pid() > 0));\n'
-            'std.io.print("call=" + str(std.result.unwrap('
+            'std.console.write("rpc=" + str(conn is RpcClient));\n'
+            'std.console.write("pid=" + str(conn.pid() > 0));\n'
+            'std.console.write("call=" + str(std.result.unwrap('
             'conn.call("add", [2, 3]))));\n'
             'let job = conn.submit("add", [4, 5]);\n'
-            'std.io.print("jobrpc=" + str(job is RpcJob));\n'
-            'std.io.print("job=" + str(job.wait(5000)));\n'
-            'std.io.print("done=" + str(job.done()));\n'
-            'std.io.print("timeout=" + str(std.result.unwrap('
+            'std.console.write("jobrpc=" + str(job is RpcJob));\n'
+            'std.console.write("job=" + str(job.wait(5000)));\n'
+            'std.console.write("done=" + str(job.done()));\n'
+            'std.console.write("timeout=" + str(std.result.unwrap('
             'conn.call_timeout("add", [1, 1], 1000))));\n'
             'let reply = std.result.unwrap(conn.call_bytes('
             '"add", [5, 6], std.bytes.from_string("")));\n'
-            'std.io.print("bytes=" + str(reply["value"]));\n'
-            'std.io.print("calls=" + str(conn.stats()["calls"]));\n'
-            'std.io.print("errors=" + str(conn.stats()["errors"]));\n'
+            'std.console.write("bytes=" + str(reply["value"]));\n'
+            'std.console.write("calls=" + str(conn.stats()["calls"]));\n'
+            'std.console.write("errors=" + str(conn.stats()["errors"]));\n'
             "conn.close();\n"
-            'std.io.print("closed=" + str(conn.stats()["closed"]));\n'
-            'std.io.print("after=" + str(std.result.is_err('
+            'std.console.write("closed=" + str(conn.stats()["closed"]));\n'
+            'std.console.write("after=" + str(std.result.is_err('
             'conn.call("add", [1, 2]))));\n',
             stdout_all=["rpc=true", "pid=true", "call=5", "jobrpc=true",
                         "job=ok(9)", "done=true", "timeout=2", "bytes=11",
@@ -1045,10 +1045,10 @@ def check_extended_stdlib():
             f'let conn = rpc.spawn("{binary_path}", '
             f'{{"args": ["{rpc_worker_path}"]}});\n'
             'let bad = conn.call("nope", []);\n'
-            'std.io.print("err=" + str(std.result.is_err(bad)));\n'
-            'std.io.print("kind=" + std.error.kind(std.result.error(bad)));\n'
-            'std.io.print("msg=" + std.error.message(std.result.error(bad)));\n'
-            'std.io.print("errors=" + str(conn.stats()["errors"]));\n'
+            'std.console.write("err=" + str(std.result.is_err(bad)));\n'
+            'std.console.write("kind=" + std.error.kind(std.result.error(bad)));\n'
+            'std.console.write("msg=" + std.error.message(std.result.error(bad)));\n'
+            'std.console.write("errors=" + str(conn.stats()["errors"]));\n'
             "conn.close();\n",
             stdout_all=["err=true", "kind=worker",
                         "msg=unknown method nope", "errors=1"],
@@ -1063,8 +1063,8 @@ def check_extended_stdlib():
             '{"protocol": "hybrid"});\n'
             'let reply = std.result.unwrap(conn.call_bytes('
             '"echo", ["ok"], std.bytes.from_string("payload")));\n'
-            'std.io.print("value=" + reply["value"]);\n'
-            'std.io.print("body=" + std.bytes.to_string(reply["body"]));\n'
+            'std.console.write("value=" + reply["value"]);\n'
+            'std.console.write("body=" + std.bytes.to_string(reply["body"]));\n'
             "conn.close();\n",
             stdout_all=["value=ok", "body=payload"],
         )
@@ -1100,12 +1100,12 @@ def check_extended_stdlib():
             f'let conn = rpc.spawn("{binary_path}", '
             f'{{"args": ["{rpc_codec_path}"], "encode": enc, '
             f'"decode": dec}});\n'
-            'std.io.print("call=" + str(std.result.unwrap('
+            'std.console.write("call=" + str(std.result.unwrap('
             'conn.call("add", [2, 3]))));\n'
             'let bad = conn.call("nope", []);\n'
-            'std.io.print("err=" + str(std.result.is_err(bad)));\n'
-            'std.io.print("kind=" + std.error.kind(std.result.error(bad)));\n'
-            'std.io.print("errors=" + str(conn.stats()["errors"]));\n'
+            'std.console.write("err=" + str(std.result.is_err(bad)));\n'
+            'std.console.write("kind=" + std.error.kind(std.result.error(bad)));\n'
+            'std.console.write("errors=" + str(conn.stats()["errors"]));\n'
             "conn.close();\n",
             stdout_all=["call=5", "err=true", "kind=worker", "errors=1"],
         )
@@ -1117,12 +1117,12 @@ def check_extended_stdlib():
             f'{{"args": ["{rpc_worker_path}"]}});\n'
             'let a = conn.submit("add", [1, 2]);\n'
             'let b = conn.submit("add", [3, 4]);\n'
-            'std.io.print("ids=" + str(a.id() < b.id()));\n'
-            'std.io.print("b=" + str(b.wait(5000)));\n'
-            'std.io.print("a_done=" + str(a.done()));\n'
-            'std.io.print("a=" + str(a.wait(5000)));\n'
-            'std.io.print("pending=" + str(conn.stats()["pending"]));\n'
-            'std.io.print("calls=" + str(conn.stats()["calls"]));\n'
+            'std.console.write("ids=" + str(a.id() < b.id()));\n'
+            'std.console.write("b=" + str(b.wait(5000)));\n'
+            'std.console.write("a_done=" + str(a.done()));\n'
+            'std.console.write("a=" + str(a.wait(5000)));\n'
+            'std.console.write("pending=" + str(conn.stats()["pending"]));\n'
+            'std.console.write("calls=" + str(conn.stats()["calls"]));\n'
             "conn.close();\n",
             stdout_all=["ids=true", "b=ok(7)", "a_done=true", "a=ok(3)",
                         "pending=0", "calls=2"],
@@ -1136,22 +1136,22 @@ def check_extended_stdlib():
             f'let b = rpc.spawn("{binary_path}", '
             f'{{"args": ["{rpc_worker_path}"]}});\n'
             "let p = rpc.pool([a, b]);\n"
-            'std.io.print("rpc=" + str(p is RpcClient));\n'
-            'std.io.print("clients=" + str(p.stats()["clients"]));\n'
-            'std.io.print("a=" + str(std.result.unwrap('
+            'std.console.write("rpc=" + str(p is RpcClient));\n'
+            'std.console.write("clients=" + str(p.stats()["clients"]));\n'
+            'std.console.write("a=" + str(std.result.unwrap('
             'p.call("add", [1, 2]))));\n'
-            'std.io.print("b=" + str(std.result.unwrap('
+            'std.console.write("b=" + str(std.result.unwrap('
             'p.call_timeout("add", [10, 20], 5000))));\n'
-            'std.io.print("c=" + str(std.result.unwrap('
+            'std.console.write("c=" + str(std.result.unwrap('
             'p.call("add", [100, 200]))));\n'
             'let j = p.submit("add", [4, 5]);\n'
-            'std.io.print("jobrpc=" + str(j is RpcJob));\n'
-            'std.io.print("j=" + str(std.result.unwrap(j.wait(5000))));\n'
-            'std.io.print("calls=" + str(p.stats()["calls"]));\n'
+            'std.console.write("jobrpc=" + str(j is RpcJob));\n'
+            'std.console.write("j=" + str(std.result.unwrap(j.wait(5000))));\n'
+            'std.console.write("calls=" + str(p.stats()["calls"]));\n'
             "p.close();\n"
             'let after = p.call("add", [1, 1]);\n'
-            'std.io.print("closed=" + str(p.stats()["closed"]));\n'
-            'std.io.print("after=" + str(std.result.is_err(after)));\n',
+            'std.console.write("closed=" + str(p.stats()["closed"]));\n'
+            'std.console.write("after=" + str(std.result.is_err(after)));\n',
             stdout_all=["rpc=true", "clients=2", "a=3", "b=30", "c=300",
                         "jobrpc=true", "j=9", "calls=4", "closed=true",
                         "after=true"],
@@ -1183,8 +1183,8 @@ def check_extended_stdlib():
             "for r in results {\n"
             "  sum = sum + std.result.unwrap(r);\n"
             "}\n"
-            'std.io.print("sum=" + str(sum));\n'
-            'std.io.print("calls=" + str(p.stats()["calls"]));\n'
+            'std.console.write("sum=" + str(sum));\n'
+            'std.console.write("calls=" + str(p.stats()["calls"]));\n'
             "p.close();\n",
             stdout_all=["sum=20", "calls=4"],
         )
@@ -1196,13 +1196,13 @@ def check_extended_stdlib():
             f'let conn = rpc.spawn("{binary_path}", '
             f'{{"args": ["{rpc_worker_path}"]}});\n'
             "let p = rpc.pool([native, conn]);\n"
-            'std.io.print("a=" + str(std.result.unwrap('
+            'std.console.write("a=" + str(std.result.unwrap('
             'p.call("add", [1, 2]))));\n'
-            'std.io.print("b=" + str(std.result.unwrap('
+            'std.console.write("b=" + str(std.result.unwrap('
             'p.call_timeout("add", [10, 20], 5000))));\n'
             'let j = p.submit("add", [4, 5]);\n'
-            'std.io.print("j=" + str(std.result.unwrap(j.wait(5000))));\n'
-            'std.io.print("clients=" + str(p.stats()["clients"]));\n'
+            'std.console.write("j=" + str(std.result.unwrap(j.wait(5000))));\n'
+            'std.console.write("clients=" + str(p.stats()["clients"]));\n'
             "p.close();\n",
             stdout_all=["a=3", "b=30", "j=9", "clients=2"],
         )
@@ -1221,17 +1221,17 @@ def check_extended_stdlib():
             'let r2 = p.call("add", [10, 20]);\n'
             'let r3 = p.call("add", [100, 200]);\n'
             'let r4 = p.call("add", [1000, 2000]);\n'
-            'std.io.print("r1=" + str(std.result.unwrap(r1)));\n'
-            'std.io.print("r2err=" + str(std.result.is_err(r2)));\n'
-            'std.io.print("r3=" + str(std.result.unwrap(r3)));\n'
-            'std.io.print("r4err=" + str(std.result.is_err(r4)));\n'
-            'std.io.print("open=" + str(p.health()[1]["open"]));\n'
-            'std.io.print("healthy=" + str(p.stats()["healthy"]));\n'
+            'std.console.write("r1=" + str(std.result.unwrap(r1)));\n'
+            'std.console.write("r2err=" + str(std.result.is_err(r2)));\n'
+            'std.console.write("r3=" + str(std.result.unwrap(r3)));\n'
+            'std.console.write("r4err=" + str(std.result.is_err(r4)));\n'
+            'std.console.write("open=" + str(p.health()[1]["open"]));\n'
+            'std.console.write("healthy=" + str(p.stats()["healthy"]));\n'
             'let r5 = p.call("add", [3, 4]);\n'
-            'std.io.print("r5=" + str(std.result.unwrap(r5)));\n'
+            'std.console.write("r5=" + str(std.result.unwrap(r5)));\n'
             "p.reset();\n"
-            'std.io.print("reset=" + str(p.health()[1]["failures"]));\n'
-            'std.io.print("healthy2=" + str(p.stats()["healthy"]));\n'
+            'std.console.write("reset=" + str(p.health()[1]["failures"]));\n'
+            'std.console.write("healthy2=" + str(p.stats()["healthy"]));\n'
             "p.close();\n",
             stdout_all=["r1=3", "r2err=true", "r3=300", "r4err=true",
                         "open=true", "healthy=1", "r5=7", "reset=0",
@@ -1250,12 +1250,12 @@ def check_extended_stdlib():
             '{"failure_limit": 1, "cooldown_ms": 150});\n'
             'let r1 = p.call("add", [1, 2]);\n'
             'let r2 = p.call("add", [10, 20]);\n'
-            'std.io.print("open=" + str(p.health()[1]["open"]));\n'
+            'std.console.write("open=" + str(p.health()[1]["open"]));\n'
             "std.task.sleep(200).wait();\n"
-            'std.io.print("cool=" + str(p.health()[1]["open"]));\n'
+            'std.console.write("cool=" + str(p.health()[1]["open"]));\n'
             'let r3 = p.call("add", [3, 4]);\n'
-            'std.io.print("r3=" + str(std.result.unwrap(r3)));\n'
-            'std.io.print("failures=" + str(p.health()[1]["failures"]));\n'
+            'std.console.write("r3=" + str(std.result.unwrap(r3)));\n'
+            'std.console.write("failures=" + str(p.health()[1]["failures"]));\n'
             "p.close();\n",
             stdout_all=["open=true", "cool=false", "r3=7", "failures=1"],
         )
@@ -1289,15 +1289,15 @@ def check_extended_stdlib():
             "import std.rpc;\n"
             f'let c = rpc.spawn("{binary_path}", '
             f'{{"args": ["{restart_path}"]}});\n'
-            'std.io.print("before=" + str(std.result.unwrap('
+            'std.console.write("before=" + str(std.result.unwrap('
             'c.call("add", [1, 2]))));\n'
-            'std.io.print("dieerr=" + str(std.result.is_err('
+            'std.console.write("dieerr=" + str(std.result.is_err('
             'c.call("die", [1, 2]))));\n'
             "let opened = c.reconnect();\n"
-            'std.io.print("opened=" + str(std.result.is_ok(opened)));\n'
-            'std.io.print("after=" + str(std.result.unwrap('
+            'std.console.write("opened=" + str(std.result.is_ok(opened)));\n'
+            'std.console.write("after=" + str(std.result.unwrap('
             'c.call("add", [10, 20]))));\n'
-            'std.io.print("rec=" + str(c.stats()["reconnects"]));\n'
+            'std.console.write("rec=" + str(c.stats()["reconnects"]));\n'
             "c.close();\n",
             stdout_all=["before=3", "dieerr=true", "opened=true",
                         "after=30", "rec=1"],
@@ -1310,15 +1310,15 @@ def check_extended_stdlib():
             f'{{"args": ["{restart_path}"]}});\n'
             'let p = rpc.pool([c], '
             '{"failure_limit": 1, "cooldown_ms": 100000});\n'
-            'std.io.print("before=" + str(std.result.unwrap('
+            'std.console.write("before=" + str(std.result.unwrap('
             'p.call("add", [1, 2]))));\n'
-            'std.io.print("dieerr=" + str(std.result.is_err('
+            'std.console.write("dieerr=" + str(std.result.is_err('
             'p.call("die", [3, 4]))));\n'
-            'std.io.print("failures=" + str(p.health()[0]["failures"]));\n'
-            'std.io.print("after=" + str(std.result.unwrap('
+            'std.console.write("failures=" + str(p.health()[0]["failures"]));\n'
+            'std.console.write("after=" + str(std.result.unwrap('
             'p.call("add", [10, 20]))));\n'
-            'std.io.print("rec=" + str(p.stats()["reconnects"]));\n'
-            'std.io.print("healthy=" + str(p.stats()["healthy"]));\n'
+            'std.console.write("rec=" + str(p.stats()["reconnects"]));\n'
+            'std.console.write("healthy=" + str(p.stats()["healthy"]));\n'
             "p.close();\n",
             stdout_all=["before=3", "dieerr=true", "failures=0",
                         "after=30", "rec=1", "healthy=1"],
@@ -1330,12 +1330,12 @@ def check_extended_stdlib():
             'let a = std.worker.submit(pool, "add", [1, 2]);\n'
             'let b = std.worker.submit(pool, "add", [3, 4]);\n'
             'let c = std.worker.submit(pool, "add", [5, 6]);\n'
-            'std.io.print(std.result.unwrap(std.worker.wait(a)));\n'
-            'std.io.print(std.result.unwrap(std.worker.wait(b)));\n'
-            'std.io.print(std.result.unwrap(std.worker.wait(c)));\n'
+            'std.console.write(std.result.unwrap(std.worker.wait(a)));\n'
+            'std.console.write(std.result.unwrap(std.worker.wait(b)));\n'
+            'std.console.write(std.result.unwrap(std.worker.wait(c)));\n'
             'let stats = std.worker.stats(pool);\n'
-            'std.io.print(stats["workers"]);\n'
-            'std.io.print(stats["available"]);\n'
+            'std.console.write(stats["workers"]);\n'
+            'std.console.write(stats["available"]);\n'
             'std.worker.shutdown(pool);\n',
             stdout_all=["3", "7", "11", "2", "2"],
         )
@@ -1343,13 +1343,13 @@ def check_extended_stdlib():
             "std.worker crash and timeout restart",
             "import std;\n"
             f'let pool = std.worker.pool(1, "{restart_path}");\n'
-            'std.io.print(std.result.is_err('
+            'std.console.write(std.result.is_err('
             'std.worker.call(pool, "die", [1, 2])));\n'
-            'std.io.print(std.result.unwrap('
+            'std.console.write(std.result.unwrap('
             'std.worker.call(pool, "add", [2, 3])));\n'
-            'std.io.print(std.result.is_err('
+            'std.console.write(std.result.is_err('
             'std.worker.call(pool, "slow", [1, 2], 100)));\n'
-            'std.io.print(std.result.unwrap('
+            'std.console.write(std.result.unwrap('
             'std.worker.call(pool, "add", [4, 5])));\n'
             'std.worker.shutdown(pool);\n',
             stdout_all=["true", "5", "true", "9"],
@@ -1388,8 +1388,8 @@ def check_extended_stdlib():
             '{"protocol": "hybrid"});\n'
             'let reply = std.result.unwrap(std.worker.call_bytes('
             'pool, "echo", [7], std.bytes.from_string("raw-body-123")));\n'
-            'std.io.print(reply["value"]);\n'
-            'std.io.print(std.bytes.to_string(reply["body"]));\n'
+            'std.console.write(reply["value"]);\n'
+            'std.console.write(std.bytes.to_string(reply["body"]));\n'
             'std.worker.shutdown(pool);\n',
             stdout_all=["7", "raw-body-123"],
         )
@@ -1401,8 +1401,8 @@ def check_extended_stdlib():
             'let job = std.worker.submit_bytes('
             'pool, "echo", [9], std.bytes.from_string("two"));\n'
             'let reply = std.result.unwrap(std.worker.wait(job));\n'
-            'std.io.print(reply["value"]);\n'
-            'std.io.print(std.bytes.to_string(reply["body"]));\n'
+            'std.console.write(reply["value"]);\n'
+            'std.console.write(std.bytes.to_string(reply["body"]));\n'
             'std.worker.shutdown(pool);\n',
             stdout_all=["9", "two"],
         )
@@ -1433,16 +1433,16 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                "std.io.println(\"server=\" + srv.strategy + \":\" + "
+                "std.console.write_line(\"server=\" + srv.strategy + \":\" + "
                 "srv.capabilities()[\"platform\"] + \":\" + "
                 "str(srv.capabilities()[\"http1\"]));\n"
-                "std.io.println(\"ps=\" + srv.strategy + \":\" + "
+                "std.console.write_line(\"ps=\" + srv.strategy + \":\" + "
                 "str(srv.capabilities()[\"dispatch\"]) + \":\" + "
                 "str(srv.stats()[\"workers\"]));\n"
-                "std.io.println(srv.join(5000));\n"
+                "std.console.write_line(srv.join(5000));\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), serve_script],
@@ -1502,7 +1502,7 @@ def check_extended_stdlib():
             f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
             '"require": ["http2"]});\n'
             "let n = srv.start() on error(e) {\n"
-            '    std.io.print("kind=" + std.error.kind(e));\n'
+            '    std.console.write("kind=" + std.error.kind(e));\n'
             "    std.error.recover!(null);\n"
             "};\n",
             stdout="kind=http.unsupported",
@@ -1516,7 +1516,7 @@ def check_extended_stdlib():
             f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
             '"limits": {"max_requests": 0}});\n'
             "srv.start();\n"
-            'std.io.print(srv.shutdown(2000));\n',
+            'std.console.write(srv.shutdown(2000));\n',
             stdout="0",
         )
 
@@ -1554,13 +1554,13 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{slow_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 0}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
                 "std.task.wait(std.task.sleep(700));\n"
                 "let started = std.time.monotonic_ms();\n"
                 "let served = srv.shutdown(100);\n"
-                "std.io.println(\"shutdown=\" + str(served) + \":\" + "
+                "std.console.write_line(\"shutdown=\" + str(served) + \":\" + "
                 "str(std.time.monotonic_ms() - started));\n"
             )
         server = subprocess.Popen(
@@ -1621,16 +1621,16 @@ def check_extended_stdlib():
                     f"\"func\": \"handle\"}}, "
                     f"\"limits\": {{\"max_requests\": 8, "
                     f"\"max_connections\": 1}}}});\n"
-                    "std.io.println(srv.listener[\"port\"]);\n"
+                    "std.console.write_line(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
                     "srv.start();\n"
-                    "std.io.println(\"info=\" + srv.strategy + \":\" + "
+                    "std.console.write_line(\"info=\" + srv.strategy + \":\" + "
                     "str(srv.capabilities()[\"reuse_port\"]) + \":\" + "
                     "str(srv.stats()[\"workers\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
                     "let served = srv.join(30000);\n"
-                    "std.io.println(\"served=\" + str(served));\n"
-                    "std.io.println(\"served_after=\" + str(srv.served));\n"
+                    "std.console.write_line(\"served=\" + str(served));\n"
+                    "std.console.write_line(\"served_after=\" + str(srv.served));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), workers_reuse_script],
@@ -1706,13 +1706,13 @@ def check_extended_stdlib():
                     f"\"entry\": {{\"script\": \"{slow_worker_path}\", "
                     f"\"func\": \"handle\"}}, "
                     f"\"limits\": {{\"max_requests\": 0}}}});\n"
-                    "std.io.println(srv.listener[\"port\"]);\n"
+                    "std.console.write_line(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
                     "srv.start();\n"
                     "std.time.sleep(1500);\n"
                     "let started = std.time.monotonic_ms();\n"
                     "let served = srv.shutdown(100);\n"
-                    "std.io.println(\"shutdown=\" + str(served) + \":\" + "
+                    "std.console.write_line(\"shutdown=\" + str(served) + \":\" + "
                     "str(std.time.monotonic_ms() - started));\n"
                 )
             server = subprocess.Popen(
@@ -1762,7 +1762,7 @@ def check_extended_stdlib():
                 f'"entry": {{"script": "{workers_reuse_path}", "func": "handle"}}, '
                 '"limits": {"max_requests": 0}});\n'
                 "srv.start();\n"
-                'std.io.print(srv.shutdown(2000));\n',
+                'std.console.write(srv.shutdown(2000));\n',
                 stdout="0",
             )
 
@@ -1777,16 +1777,16 @@ def check_extended_stdlib():
                     f"\"workers\": 2, "
                     f"\"entry\": {{\"script\": \"{workers_reuse_path}\", "
                     f"\"func\": \"handle\"}}}});\n"
-                    "std.io.println(srv.listener[\"port\"]);\n"
+                    "std.console.write_line(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
                     "srv.start();\n"
-                    "std.io.println(\"ready\");\n"
+                    "std.console.write_line(\"ready\");\n"
                     "std.io.flush(std.io.stdout);\n"
                     "std.time.sleep(1500);\n"
                     "srv.stop();\n"
-                    "std.io.println(\"stopping=\" + str(srv.stats()[\"stopping\"]));\n"
+                    "std.console.write_line(\"stopping=\" + str(srv.stats()[\"stopping\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(srv.join()));\n"
+                    "std.console.write_line(\"served=\" + str(srv.join()));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), workers_stop_script],
@@ -1864,10 +1864,10 @@ def check_extended_stdlib():
                     f"\"stream_request_body\": true, "
                     f"\"limits\": {{\"max_requests\": 1}}}});\n"
                     "srv.start();\n"
-                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
                     "str(srv.capabilities()[\"stream_request_body\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(srv.join()));\n"
+                    "std.console.write_line(\"served=\" + str(srv.join()));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), workers_stream_script],
@@ -1938,10 +1938,10 @@ def check_extended_stdlib():
                 f"\"func\": \"handle\"}}, "
                 f"\"require\": [\"http2\"], \"on_unsupported\": \"501\", "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                "std.io.println(srv.join());\n"
+                "std.console.write_line(srv.join());\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), workers_501_script],
@@ -1984,10 +1984,10 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 2}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                "std.io.println(srv.join());\n"
+                "std.console.write_line(srv.join());\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), workers_features_script],
@@ -2052,10 +2052,10 @@ def check_extended_stdlib():
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 2, "
                 f"\"worker_timeout_ms\": 10000}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                "std.io.println(srv.join());\n"
+                "std.console.write_line(srv.join());\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), concurrent_script],
@@ -2142,15 +2142,15 @@ def check_extended_stdlib():
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
                 "srv.start();\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
-                "std.io.println(\"server=\" + srv.strategy + \":\" + "
+                "std.console.write_line(srv.listener[\"port\"]);\n"
+                "std.console.write_line(\"server=\" + srv.strategy + \":\" + "
                 "srv.capabilities()[\"platform\"] + \":\" + "
                 "str(srv.capabilities()[\"http1\"]));\n"
-                "std.io.println(\"caps=\" + str(srv.capabilities()[\"http1\"]) + "
+                "std.console.write_line(\"caps=\" + str(srv.capabilities()[\"http1\"]) + "
                 "\":\" + str(srv.capabilities()[\"http2\"]));\n"
-                "std.io.println(\"strategy=\" + srv.strategy);\n"
+                "std.console.write_line(\"strategy=\" + srv.strategy);\n"
                 "std.io.flush(std.io.stdout);\n"
-                "std.io.println(\"served=\" + str(srv.join(5000)));\n"
+                "std.console.write_line(\"served=\" + str(srv.join(5000)));\n"
             )
         server = subprocess.Popen(
             [os.path.abspath(BIN), threads_script],
@@ -2217,7 +2217,7 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{slow_threads_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 2}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
                 "srv.join();\n"
@@ -2288,7 +2288,7 @@ def check_extended_stdlib():
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 1, "
                 f"\"worker_timeout_ms\": 50}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
                 "srv.join();\n"
@@ -2337,11 +2337,11 @@ def check_extended_stdlib():
             "std.sys capabilities",
             "import std;\n"
             'let c = std.sys.capabilities();\n'
-            'std.io.print("schema="); std.io.print(c["schema"]);\n'
-            'std.io.print("platform="); std.io.print(c["platform"]);\n'
-            'std.io.print("http1="); std.io.print(c["http1"]);\n'
-            'std.io.print("websocket="); std.io.print(c["websocket"]);\n'
-            'std.io.print("strategies="); std.io.print((c["strategies"]).length());\n',
+            'std.console.write("schema="); std.console.write(c["schema"]);\n'
+            'std.console.write("platform="); std.console.write(c["platform"]);\n'
+            'std.console.write("http1="); std.console.write(c["http1"]);\n'
+            'std.console.write("websocket="); std.console.write(c["websocket"]);\n'
+            'std.console.write("strategies="); std.console.write((c["strategies"]).length());\n',
             stdout_all=["schema=1", "platform=", "http1=true",
                         "websocket=false", "strategies="],
         )
@@ -2354,7 +2354,7 @@ def check_extended_stdlib():
             '"entry": {"script": "missing.skein", "func": "handle"}, '
             '"workers": 1});\n'
             'let c = srv.capabilities();\n'
-            'std.io.print(c["strategy"] + ":" + str(c["http2"]) + ":" + '
+            'std.console.write(c["strategy"] + ":" + str(c["http2"]) + ":" + '
             'str(c["stream_request_body"]));\n',
             stdout="dispatch:false:false",
         )
@@ -2368,7 +2368,7 @@ def check_extended_stdlib():
                 '"entry": {"script": "missing.skein", "func": "handle"}, '
                 '"workers": 1, "stream_request_body": true});\n'
                 'let c = srv.capabilities();\n'
-                'std.io.print(c["strategy"] + ":" + str(c["http2"]) + ":" + '
+                'std.console.write(c["strategy"] + ":" + str(c["http2"]) + ":" + '
                 'str(c["stream_request_body"]));\n',
                 stdout="reuse_port:true:true",
             )
@@ -2408,7 +2408,7 @@ def check_extended_stdlib():
                 f"\"func\": \"handle\"}}, "
                 f"\"require\": [\"http2\"], \"on_unsupported\": \"501\", "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
                 "srv.join();\n"
@@ -2454,7 +2454,7 @@ def check_extended_stdlib():
                 f"\"func\": \"handle\"}}, "
                 f"\"require\": [\"http2\"], \"on_unsupported\": \"warn\", "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
                 "srv.join();\n"
@@ -2498,7 +2498,7 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 2}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
                 "srv.join();\n"
@@ -2563,7 +2563,7 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{stream_response_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
                 "srv.join();\n"
@@ -2635,7 +2635,7 @@ def check_extended_stdlib():
                     f"\"func\": \"handle\"}}, "
                     f"\"limits\": {{\"max_requests\": 2}}, "
                     f"\"options\": {{\"restart_limit\": 1}}}});\n"
-                    "std.io.println(srv.listener[\"port\"]);\n"
+                    "std.console.write_line(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
                     "srv.start();\n"
                     "srv.join();\n"
@@ -2702,11 +2702,11 @@ def check_extended_stdlib():
                     f"\"func\": \"handle\"}}, "
                     f"\"limits\": {{\"max_requests\": 8}}}});\n"
                     "srv.start();\n"
-                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
                     "srv.strategy + \":\" + "
                     "str(srv.capabilities()[\"reuse_port\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(srv.join(30000)));\n"
+                    "std.console.write_line(\"served=\" + str(srv.join(30000)));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), reuse_script],
@@ -2790,7 +2790,7 @@ def check_extended_stdlib():
                     f"\"func\": \"handle\"}}, "
                     f"\"limits\": {{\"max_requests\": 1}}}});\n"
                     "srv.start();\n"
-                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
                     "str(srv.capabilities()[\"stream_response\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
                     "srv.join();\n"
@@ -2858,10 +2858,10 @@ def check_extended_stdlib():
                     f"\"stream_request_body\": true, "
                     f"\"limits\": {{\"max_requests\": 1}}}});\n"
                     "srv.start();\n"
-                    "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                    "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
                     "str(srv.capabilities()[\"stream_request_body\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
-                    "std.io.println(\"served=\" + str(srv.join()));\n"
+                    "std.console.write_line(\"served=\" + str(srv.join()));\n"
                 )
             server = subprocess.Popen(
                 [os.path.abspath(BIN), stream_script],
@@ -2952,12 +2952,12 @@ def check_extended_stdlib():
                         f"\"func\": \"handle\"}}, "
                         f"\"limits\": {{\"max_connections\": 1, "
                         f"\"max_requests\": 2}}}});\n"
-                        "std.io.println(srv.listener[\"port\"]);\n"
+                        "std.console.write_line(srv.listener[\"port\"]);\n"
                         "std.io.flush(std.io.stdout);\n"
                         "srv.start();\n"
-                        'std.io.println("ready");\n'
+                        'std.console.write_line("ready");\n'
                         "std.io.flush(std.io.stdout);\n"
-                        'std.io.println("served=" + str(srv.join()));\n'
+                        'std.console.write_line("served=" + str(srv.join()));\n'
                     )
                 server = subprocess.Popen(
                     [os.path.abspath(BIN), script],
@@ -3133,10 +3133,10 @@ def check_extended_stdlib():
                 '"strategy": "auto", "protocol": "auto", '
                 '"listen": {"host": "127.0.0.1", "port": 0}, '
                 '"handler": handler, "limits": {"max_requests": 1}});\n'
-                'std.io.println(srv.listener["port"]);\n'
+                'std.console.write_line(srv.listener["port"]);\n'
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                'std.io.println("served=" + str(srv.serve()));\n',
+                'std.console.write_line("served=" + str(srv.serve()));\n',
                 False)
             run_ws_case(
                 "threads",
@@ -3148,12 +3148,12 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{ws_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                'std.io.println("ready");\n'
+                'std.console.write_line("ready");\n'
                 "std.io.flush(std.io.stdout);\n"
-                'std.io.println("served=" + str(srv.join()));\n',
+                'std.console.write_line("served=" + str(srv.join()));\n',
                 True)
             run_ws_case(
                 "workers",
@@ -3165,12 +3165,12 @@ def check_extended_stdlib():
                 f"\"entry\": {{\"script\": \"{ws_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
-                "std.io.println(srv.listener[\"port\"]);\n"
+                "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                'std.io.println("ready");\n'
+                'std.console.write_line("ready");\n'
                 "std.io.flush(std.io.stdout);\n"
-                'std.io.println("served=" + str(srv.join()));\n',
+                'std.console.write_line("served=" + str(srv.join()));\n',
                 True)
 
             h2c_worker = os.path.join(
@@ -3200,10 +3200,10 @@ def check_extended_stdlib():
                         f"\"func\": \"handle\"}}, "
                         f"\"limits\": {{\"max_requests\": 2}}}});\n"
                         "srv.start();\n"
-                        "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                        "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
                         "str(srv.capabilities()[\"http2\"]));\n"
                         "std.io.flush(std.io.stdout);\n"
-                        "std.io.println(\"served=\" + str(srv.join()));\n"
+                        "std.console.write_line(\"served=\" + str(srv.join()));\n"
                     )
                 server = subprocess.Popen(
                     [os.path.abspath(BIN), script],
@@ -3229,14 +3229,14 @@ def check_extended_stdlib():
                         f'let a = std.http.get('
                         f'"http://127.0.0.1:{port_text}/h2", '
                         '{"protocol": "http2"});\n'
-                        'std.io.println(str(a["status"]) + " " + '
+                        'std.console.write_line(str(a["status"]) + " " + '
                         'a["protocol"]);\n'
-                        'std.io.println(std.bytes.to_string(a["body"]));\n'
+                        'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                         f'let b = std.http.get('
                         f'"http://127.0.0.1:{port_text}/h1", '
                         '{"protocol": "http1"});\n'
-                        'std.io.println(str(b["status"]));\n'
-                        'std.io.println(std.bytes.to_string(b["body"]));\n',
+                        'std.console.write_line(str(b["status"]));\n'
+                        'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                         timeout=20,
                     )
                     assert client.returncode == 0, client.stderr
@@ -3282,10 +3282,10 @@ def check_extended_stdlib():
                         f"\"func\": \"handle\"}}, "
                         f"\"limits\": {{\"max_requests\": 2}}}});\n"
                         "srv.start();\n"
-                        "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                        "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
                         "str(srv.capabilities()[\"http2\"]));\n"
                         "std.io.flush(std.io.stdout);\n"
-                        "std.io.println(\"served=\" + str(srv.join()));\n"
+                        "std.console.write_line(\"served=\" + str(srv.join()));\n"
                     )
                 server = subprocess.Popen(
                     [os.path.abspath(BIN), h2_script],
@@ -3310,14 +3310,14 @@ def check_extended_stdlib():
                         f'let a = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h2", '
                         '{"protocol": "http2", "tls": {"verify": false}});\n'
-                        'std.io.println(str(a["status"]) + " " + '
+                        'std.console.write_line(str(a["status"]) + " " + '
                         'a["protocol"]);\n'
-                        'std.io.println(std.bytes.to_string(a["body"]));\n'
+                        'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                         f'let b = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h1", '
                         '{"protocol": "http1", "tls": {"verify": false}});\n'
-                        'std.io.println(str(b["status"]));\n'
-                        'std.io.println(std.bytes.to_string(b["body"]));\n',
+                        'std.console.write_line(str(b["status"]));\n'
+                        'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                         timeout=20,
                     )
                     assert client.returncode == 0, client.stderr
@@ -3348,10 +3348,10 @@ def check_extended_stdlib():
                         f"\"func\": \"handle\"}}, "
                         f"\"limits\": {{\"max_requests\": 2}}}});\n"
                         "srv.start();\n"
-                        "std.io.println(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
+                        "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
                         "str(srv.capabilities()[\"http2\"]));\n"
                         "std.io.flush(std.io.stdout);\n"
-                        "std.io.println(\"served=\" + str(srv.join()));\n"
+                        "std.console.write_line(\"served=\" + str(srv.join()));\n"
                     )
                 server = subprocess.Popen(
                     [os.path.abspath(BIN), process_h2_script],
@@ -3376,14 +3376,14 @@ def check_extended_stdlib():
                         f'let a = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h2", '
                         '{"protocol": "http2", "tls": {"verify": false}});\n'
-                        'std.io.println(str(a["status"]) + " " + '
+                        'std.console.write_line(str(a["status"]) + " " + '
                         'a["protocol"]);\n'
-                        'std.io.println(std.bytes.to_string(a["body"]));\n'
+                        'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                         f'let b = std.http.get('
                         f'"https://127.0.0.1:{port_text}/h1", '
                         '{"protocol": "http1", "tls": {"verify": false}});\n'
-                        'std.io.println(str(b["status"]));\n'
-                        'std.io.println(std.bytes.to_string(b["body"]));\n',
+                        'std.console.write_line(str(b["status"]));\n'
+                        'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                         timeout=30,
                     )
                     assert client.returncode == 0, client.stderr
@@ -3434,7 +3434,7 @@ def check_extended_stdlib():
             with open(deadlock_main, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\nimport deadlockpkg;\n"
-                    "std.io.print(deadlockpkg.value);\n"
+                    "std.console.write(deadlockpkg.value);\n"
                 )
             proc = subprocess.run(
                 [os.path.abspath(BIN), deadlock_main],
@@ -3474,7 +3474,7 @@ def check_extended_stdlib():
             with open(spawn_main, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\nimport spawnpkg;\n"
-                    "std.io.print(spawnpkg.value);\n"
+                    "std.console.write(spawnpkg.value);\n"
                 )
             proc = subprocess.run(
                 [os.path.abspath(BIN), spawn_main],
@@ -3516,7 +3516,7 @@ def check_extended_stdlib():
                     "let t = std.thread.spawn_function(w, "
                     'std.thread.Message.from({"n": 4}));\n'
                     "let r = t.join();\n"
-                    'std.io.print(r["value"]["v"]);\n'
+                    'std.console.write(r["value"]["v"]);\n'
                 )
             proc = subprocess.run(
                 [os.path.abspath(BIN), transfer_main],
@@ -3545,7 +3545,7 @@ def check_extended_stdlib():
                     "}\n"
                     'std.fs.write_bytes("thread_payload.bin", '
                     "std.entry.encode(make_worker()));\n"
-                    'std.io.print("encoded");\n'
+                    'std.console.write("encoded");\n'
                 )
             decode_path = os.path.join(deadlock_tmp, "decode_main.skein")
             with open(decode_path, "w", encoding="utf-8") as handle:
@@ -3555,7 +3555,7 @@ def check_extended_stdlib():
                     "let t = std.thread.spawn_entry(blob, "
                     'std.thread.Message.from({"n": 4}));\n'
                     "let r = t.join();\n"
-                    'std.io.print(r["value"]["v"]);\n'
+                    'std.console.write(r["value"]["v"]);\n'
                 )
             enc = subprocess.run(
                 [os.path.abspath(BIN), encode_path],
@@ -3614,7 +3614,7 @@ def check_extended_stdlib():
                     "let t = std.thread.spawn_entry(blob, "
                     'std.thread.Message.from({"n": 0}));\n'
                     "let r = t.join();\n"
-                    'std.io.print(str(r["value"]["x"]) + ":" + '
+                    'std.console.write(str(r["value"]["x"]) + ":" + '
                     'str(r["value"]["y"]) + ":" + '
                     'str(r["value"]["n"]) + ":" + '
                     'str(r["value"]["m"]));\n'
@@ -3681,7 +3681,7 @@ def check_extended_stdlib():
                     "let t = std.thread.spawn_entry(blob, "
                     "std.thread.Message.from({}));\n"
                     "let r = t.join();\n"
-                    'std.io.print(str(r["value"]["add"]) + ":" + '
+                    'std.console.write(str(r["value"]["add"]) + ":" + '
                     'str(r["value"]["add2"]) + ":" + '
                     'str(r["value"]["spread"]) + ":" + '
                     'str(r["value"]["pair"]));\n'
@@ -3764,7 +3764,7 @@ def check_extended_stdlib():
                     "let t = std.thread.spawn_entry(blob, "
                     "std.thread.Message.from({}));\n"
                     "let v = t.join()[\"value\"];\n"
-                    'std.io.print("fn=" + str(v["fn"]) + "|top=" + '
+                    'std.console.write("fn=" + str(v["fn"]) + "|top=" + '
                     'str(v["top"]) + "|size=" + str(v["size"]) + '
                     '"|nested=" + str(v["nested"]) + "|items=" + '
                     'str(v["items"]) + "|deque_top=" + '
@@ -3828,7 +3828,7 @@ def check_extended_stdlib():
                     "let t = std.thread.spawn_entry(blob, "
                     "std.thread.Message.from({}));\n"
                     "let v = t.join()[\"value\"];\n"
-                    'std.io.print(str(v["sum"]) + ":" + str(v["x"]) + ":" + '
+                    'std.console.write(str(v["sum"]) + ":" + str(v["x"]) + ":" + '
                     'str(v["y"]) + ":" + str(v["n"]));\n'
                 )
             enc = subprocess.run(
@@ -3863,7 +3863,7 @@ def check_extended_stdlib():
                 "    return func(x) { return x + n; };\n"
                 "  }\n"
                 "  let x = 42;\n"
-                '  defer std.io.print("deferred=" + str(x));\n'
+                '  defer std.console.write("deferred=" + str(x));\n'
                 "  let add = make_adder(10);\n"
                 '  return {"v": add(5)};\n'
                 "}\n"
@@ -3871,7 +3871,7 @@ def check_extended_stdlib():
                 "let t = std.thread.spawn_entry(blob, "
                 "std.thread.Message.from({}));\n"
                 'let r = t.join()["value"];\n'
-                'std.io.print("result="); std.io.print(r["v"]); std.io.print("|");\n',
+                'std.console.write("result="); std.console.write(r["v"]); std.console.write("|");\n',
                 stdout_all=["deferred=42", "result=15|"],
             )
 
@@ -3906,11 +3906,11 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "import httpservepkg;\n"
-                    "std.io.println(httpservepkg.port);\n"
+                    "std.console.write_line(httpservepkg.port);\n"
                     'let r = std.http.get("http://127.0.0.1:" + '
                     'str(httpservepkg.port) + "/x");\n'
-                    'std.io.println(r["status"]);\n'
-                    "std.io.println(httpservepkg.srv.join());\n"
+                    'std.console.write_line(r["status"]);\n'
+                    "std.console.write_line(httpservepkg.srv.join());\n"
                 )
             proc = subprocess.run(
                 [os.path.abspath(BIN), http_main],
@@ -3936,14 +3936,14 @@ def check_extended_stdlib():
             'let parent = ends[0];\n'
             'let child = ends[1];\n'
             'let msg = std.thread.Message.from({"x": 1, "items": [1, 2]});\n'
-            'std.io.print("sent="); std.io.print(parent.try_send(msg));\n'
+            'std.console.write("sent="); std.console.write(parent.try_send(msg));\n'
             'let r = child.try_recv();\n'
-            'std.io.print("x="); std.io.print(r["value"].payload["x"]);\n'
-            'std.io.print("items="); std.io.print(r["value"].payload["items"]);\n'
+            'std.console.write("x="); std.console.write(r["value"].payload["x"]);\n'
+            'std.console.write("items="); std.console.write(r["value"].payload["items"]);\n'
             'parent.close();\n'
             'let r2 = child.try_recv();\n'
-            'std.io.print("empty_ok="); std.io.print(r2["ok"]);\n'
-            'std.io.print("closed="); std.io.print(r2["closed"]);\n',
+            'std.console.write("empty_ok="); std.console.write(r2["ok"]);\n'
+            'std.console.write("closed="); std.console.write(r2["closed"]);\n',
             stdout_all=["sent=true", "x=1", "items=[1, 2]",
                         "empty_ok=false", "closed=true"],
         )
@@ -3953,10 +3953,10 @@ def check_extended_stdlib():
             'let source = {"x": 1};\n'
             'let msg = std.thread.Message.from(source);\n'
             'source["x"] = 2;\n'
-            'std.io.print("after_source="); std.io.print(msg.payload["x"]);\n'
+            'std.console.write("after_source="); std.console.write(msg.payload["x"]);\n'
             'let copy = msg.payload;\n'
             'copy["x"] = 3;\n'
-            'std.io.print("after_copy="); std.io.print(msg.payload["x"]);\n',
+            'std.console.write("after_copy="); std.console.write(msg.payload["x"]);\n',
             stdout_all=["after_source=1", "after_copy=1"],
         )
         check(
@@ -3968,11 +3968,11 @@ def check_extended_stdlib():
             '{"x": 1, "items": items, "body": body});\n'
             'items[0] = 9;\n'
             'body[0] = 65;\n'
-            'std.io.print("items="); std.io.print(msg.payload["items"][0]);\n'
-            'std.io.print("body="); std.io.print(std.bytes.to_string(msg.payload["body"]));\n'
+            'std.console.write("items="); std.console.write(msg.payload["items"][0]);\n'
+            'std.console.write("body="); std.console.write(std.bytes.to_string(msg.payload["body"]));\n'
             'let view = msg.payload;\n'
             'view["items"][0] = 7;\n'
-            'std.io.print("view="); std.io.print(msg.payload["items"][0]);\n',
+            'std.console.write("view="); std.console.write(msg.payload["items"][0]);\n',
             stdout_all=["items=1", "body=ab", "view=1"],
         )
         check(
@@ -3991,7 +3991,7 @@ def check_extended_stdlib():
             'got["value"].handles["reply"].send('
             'std.thread.Message.from({"ok": true}));\n'
             'let reply = inner_parent.try_recv();\n'
-            'std.io.print("ok="); std.io.print(reply["value"].payload["ok"]);\n',
+            'std.console.write("ok="); std.console.write(reply["value"].payload["ok"]);\n',
             stdout_all=["ok=true"],
         )
         check(
@@ -4002,8 +4002,8 @@ def check_extended_stdlib():
             'for (let i = 0; i < 5; i++) {\n'
             '  parent.send(std.thread.Message.from(i));\n'
             '}\n'
-            'std.io.print("capacity="); std.io.print(parent.capacity);\n'
-            'std.io.print("length="); std.io.print(parent.length);\n',
+            'std.console.write("capacity="); std.console.write(parent.capacity);\n'
+            'std.console.write("length="); std.console.write(parent.length);\n',
             stdout_all=["capacity=-1", "length=5"],
         )
         check(
@@ -4012,26 +4012,26 @@ def check_extended_stdlib():
             'let aends = std.thread.Channel.unbounded();\n'
             'let a = aends[0];\n'
             'let arecv = aends[1];\n'
-            'std.io.print("cap="); std.io.print(a.capacity); std.io.print("|");\n'
+            'std.console.write("cap="); std.console.write(a.capacity); std.console.write("|");\n'
             'let b = std.thread.Channel(2);\n'
-            'std.io.print("b="); std.io.print(b[0].capacity); std.io.print("|");\n'
+            'std.console.write("b="); std.console.write(b[0].capacity); std.console.write("|");\n'
             'let c = std.thread.Channel(3);\n'
-            'std.io.print("c="); std.io.print(c[0].capacity); std.io.print("|");\n'
+            'std.console.write("c="); std.console.write(c[0].capacity); std.console.write("|");\n'
             'a.send(std.thread.Message.from(1));\n'
-            'std.io.print("len="); std.io.print(a.length); std.io.print("|");\n'
-            'std.io.print("sends="); std.io.print(a.total_sends); std.io.print("|");\n'
-            'std.io.print("waiters="); std.io.print(a.waiters); std.io.print("|");\n'
+            'std.console.write("len="); std.console.write(a.length); std.console.write("|");\n'
+            'std.console.write("sends="); std.console.write(a.total_sends); std.console.write("|");\n'
+            'std.console.write("waiters="); std.console.write(a.waiters); std.console.write("|");\n'
             'let r = arecv.try_recv();\n'
-            'std.io.print("recvs="); std.io.print(arecv.total_recvs); std.io.print("|");\n'
+            'std.console.write("recvs="); std.console.write(arecv.total_recvs); std.console.write("|");\n'
             'let s = a.stats;\n'
-            'std.io.print("stats="); std.io.print(s["capacity"]); std.io.print(":"); '
-            'std.io.print(s["length"]); std.io.print("|");\n'
+            'std.console.write("stats="); std.console.write(s["capacity"]); std.console.write(":"); '
+            'std.console.write(s["length"]); std.console.write("|");\n'
             'a.close();\n'
             'let empty = arecv.try_recv();\n'
-            'std.io.print("closed="); std.io.print(empty["closed"]); std.io.print("|");\n'
+            'std.console.write("closed="); std.console.write(empty["closed"]); std.console.write("|");\n'
             'let zero = std.thread.Channel(0);\n'
-            'std.io.print("try0="); std.io.print(zero[0].try_send('
-            'std.thread.Message.from(2))); std.io.print("|");\n',
+            'std.console.write("try0="); std.console.write(zero[0].try_send('
+            'std.thread.Message.from(2))); std.console.write("|");\n',
             stdout_all=["cap=-1|", "b=2|", "c=3|", "len=1|", "sends=1|",
                         "waiters=0|", "recvs=1|", "stats=-1:0|",
                         "closed=true|", "try0=false|"],
@@ -4050,11 +4050,11 @@ def check_extended_stdlib():
             'std.thread.Message.from({"v": 7}, {"ch": parent}), '
             '{"entry": "run"});\n'
             'let msg = child.recv(5000);\n'
-            'std.io.print("got="); std.io.print(msg.payload); std.io.print("|");\n'
+            'std.console.write("got="); std.console.write(msg.payload); std.console.write("|");\n'
             'let r = t.join();\n'
-            'std.io.print("ok="); std.io.print(r["ok"]); std.io.print("|");\n'
-            'std.io.print("sends="); std.io.print(parent.total_sends); std.io.print("|");\n'
-            'std.io.print("recvs="); std.io.print(child.total_recvs); std.io.print("|");\n',
+            'std.console.write("ok="); std.console.write(r["ok"]); std.console.write("|");\n'
+            'std.console.write("sends="); std.console.write(parent.total_sends); std.console.write("|");\n'
+            'std.console.write("recvs="); std.console.write(child.total_recvs); std.console.write("|");\n',
             stdout_all=["got=7|", "ok=true|", "sends=1|", "recvs=1|"],
         )
         check(
@@ -4072,17 +4072,17 @@ def check_extended_stdlib():
             'std.thread.Message.from({"v": 1}, {"ch": parent}), '
             '{"entry": "run"});\n'
             'std.time.sleep(200);\n'
-            'std.io.print("w1="); std.io.print(parent.send_waiters); std.io.print("|");\n'
+            'std.console.write("w1="); std.console.write(parent.send_waiters); std.console.write("|");\n'
             'let t2 = std.thread.spawn_source(src, '
             'std.thread.Message.from({"v": 2}, {"ch": parent}), '
             '{"entry": "run"});\n'
             'std.time.sleep(200);\n'
-            'std.io.print("w2="); std.io.print(parent.send_waiters); std.io.print("|");\n'
-            'let a = child.recv(); std.io.print("a="); std.io.print(a.payload); std.io.print("|");\n'
-            'let b = child.recv(); std.io.print("b="); std.io.print(b.payload); std.io.print("|");\n'
-            'let c = child.recv(); std.io.print("c="); std.io.print(c.payload); std.io.print("|");\n'
-            'std.io.print("j1="); std.io.print(t1.join()["ok"]); std.io.print("|");\n'
-            'std.io.print("j2="); std.io.print(t2.join()["ok"]); std.io.print("|");\n',
+            'std.console.write("w2="); std.console.write(parent.send_waiters); std.console.write("|");\n'
+            'let a = child.recv(); std.console.write("a="); std.console.write(a.payload); std.console.write("|");\n'
+            'let b = child.recv(); std.console.write("b="); std.console.write(b.payload); std.console.write("|");\n'
+            'let c = child.recv(); std.console.write("c="); std.console.write(c.payload); std.console.write("|");\n'
+            'std.console.write("j1="); std.console.write(t1.join()["ok"]); std.console.write("|");\n'
+            'std.console.write("j2="); std.console.write(t2.join()["ok"]); std.console.write("|");\n',
             stdout_all=["w1=1|", "w2=2|", "a=0|", "b=1|", "c=2|",
                         "j1=true|", "j2=true|"],
         )
@@ -4100,10 +4100,10 @@ def check_extended_stdlib():
             'std.thread.Message.from({}, {"ch": child}), '
             '{"entry": "run"});\n'
             'std.time.sleep(200);\n'
-            'std.io.print("waiters="); std.io.print(child.recv_waiters); std.io.print("|");\n'
+            'std.console.write("waiters="); std.console.write(child.recv_waiters); std.console.write("|");\n'
             'parent.close_send();\n'
             'let r = t.join();\n'
-            'std.io.print("r="); std.io.print(r); std.io.print("|");\n',
+            'std.console.write("r="); std.console.write(r); std.console.write("|");\n',
             stdout_all=["waiters=1|", "is_null: true", "closed: true"],
         )
         check(
@@ -4118,18 +4118,18 @@ def check_extended_stdlib():
             '}\n'
             'let t = std.thread.spawn_function(worker, msg);\n'
             'let r = t.join();\n'
-            'std.io.print("spawn="); std.io.print(r["value"]["top"]); std.io.print(":"); '
-            'std.io.print(r["value"]["n"]); std.io.print("|");\n'
+            'std.console.write("spawn="); std.console.write(r["value"]["top"]); std.console.write(":"); '
+            'std.console.write(r["value"]["n"]); std.console.write("|");\n'
             'let blob = std.entry.encode(worker);\n'
             'let t2 = std.thread.spawn_entry(blob, msg);\n'
             'let r2 = t2.join();\n'
-            'std.io.print("encoded="); std.io.print(r2["value"]["top"]); std.io.print(":"); '
-            'std.io.print(r2["value"]["n"]); std.io.print("|");\n'
+            'std.console.write("encoded="); std.console.write(r2["value"]["top"]); std.console.write(":"); '
+            'std.console.write(r2["value"]["n"]); std.console.write("|");\n'
             'let ends = std.thread.Channel(1);\n'
             'ends[0].send(msg);\n'
             'let got = ends[1].recv();\n'
-            'std.io.print("channel="); '
-            'std.io.print(std.heap.peek(got.payload["heap"])); std.io.print("|");\n',
+            'std.console.write("channel="); '
+            'std.console.write(std.heap.peek(got.payload["heap"])); std.console.write("|");\n',
             stdout="spawn=1:5|encoded=1:5|channel=1|",
         )
 
@@ -4151,13 +4151,13 @@ def check_extended_stdlib():
                 'let f2 = pool.submit({"n": 5});\n'
                 'let r1 = f1.wait();\n'
                 'let r2 = f2.wait();\n'
-                'std.io.print("r1="); std.io.print(r1["ok"]); std.io.print(":"); '
-                'std.io.print(r1["value"]["n"]);\n'
-                'std.io.print("r2="); std.io.print(r2["ok"]); std.io.print(":"); '
-                'std.io.print(r2["value"]["n"]);\n'
+                'std.console.write("r1="); std.console.write(r1["ok"]); std.console.write(":"); '
+                'std.console.write(r1["value"]["n"]);\n'
+                'std.console.write("r2="); std.console.write(r2["ok"]); std.console.write(":"); '
+                'std.console.write(r2["value"]["n"]);\n'
                 'let f3 = pool.submit({"n": -1});\n'
                 'let r3 = f3.wait();\n'
-                'std.io.print("fail="); std.io.print(r3["ok"]);\n'
+                'std.console.write("fail="); std.console.write(r3["ok"]);\n'
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout_all=["r1=true:42", "r2=true:10", "fail=false"],
@@ -4181,8 +4181,8 @@ def check_extended_stdlib():
                 f'let pool = std.thread.pool(1, "{heap_worker_path}");\n'
                 'let f = pool.submit(msg);\n'
                 'let r = f.wait();\n'
-                'std.io.print("pool="); std.io.print(r["value"]["top"]); std.io.print(":"); '
-                'std.io.print(r["value"]["n"]);\n'
+                'std.console.write("pool="); std.console.write(r["value"]["top"]); std.console.write(":"); '
+                'std.console.write(r["value"]["n"]);\n'
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout="pool=1:5",
@@ -4230,7 +4230,7 @@ def check_extended_stdlib():
                 f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
                 '"limits": {"max_requests": 0}});\n'
                 "srv.start();\n"
-                'std.io.print(srv.shutdown(2000));\n',
+                'std.console.write(srv.shutdown(2000));\n',
                 stdout="0",
             )
 
@@ -4259,19 +4259,19 @@ def check_extended_stdlib():
                 f'let pool = std.thread.pool(1, "{message_worker_path}");\n'
                 'let r = pool.submit(msg.payload).wait();\n'
                 'let v = r["value"];\n'
-                'std.io.print("p="); std.io.print(v["p"].x); std.io.print(":"); '
-                'std.io.print(v["p"].text); std.io.print("|");\n'
+                'std.console.write("p="); std.console.write(v["p"].x); std.console.write(":"); '
+                'std.console.write(v["p"].text); std.console.write("|");\n'
                 'let en = match (v["e"]) { case E.B { n } => n; '
                 'default => 0; };\n'
-                'std.io.print("e="); std.io.print(en); std.io.print("|");\n'
+                'std.console.write("e="); std.console.write(en); std.console.write("|");\n'
                 'let lr = lru.get(v["l"], "a");\n'
-                'std.io.print("l="); std.io.print(lr["found"]); std.io.print(":"); '
-                'std.io.print(lr["value"]); std.io.print(":"); '
-                'std.io.print(lru.size(v["l"])); std.io.print("|");\n'
-                'std.io.print("d="); std.io.print(std.deque.size(v["d"])); std.io.print(":"); '
-                'std.io.print(std.deque.to_list(v["d"])[2]); std.io.print("|");\n'
-                'std.io.print("s="); std.io.print(std.set.size(v["s"])); std.io.print(":"); '
-                'std.io.print(std.set.has(v["s"], 8)); std.io.print("|");\n'
+                'std.console.write("l="); std.console.write(lr["found"]); std.console.write(":"); '
+                'std.console.write(lr["value"]); std.console.write(":"); '
+                'std.console.write(lru.size(v["l"])); std.console.write("|");\n'
+                'std.console.write("d="); std.console.write(std.deque.size(v["d"])); std.console.write(":"); '
+                'std.console.write(std.deque.to_list(v["d"])[2]); std.console.write("|");\n'
+                'std.console.write("s="); std.console.write(std.set.size(v["s"])); std.console.write(":"); '
+                'std.console.write(std.set.has(v["s"], 8)); std.console.write("|");\n'
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout="p=42:hi|e=5|l=true:1:2|d=3:3|s=3:true|",
@@ -4296,12 +4296,12 @@ def check_extended_stdlib():
                 'let payload = {"nested": {"items": items, '
                 '"inner": {"v": 7}}};\n'
                 'let r = pool.submit(payload).wait();\n'
-                'std.io.print("child="); '
-                'std.io.print(r["value"]["nested"]["items"][0]); std.io.print(":"); '
-                'std.io.print(r["value"]["nested"]["inner"]["v"]);\n'
-                'std.io.print("parent="); '
-                'std.io.print(payload["nested"]["items"][0]); std.io.print(":"); '
-                'std.io.print(payload["nested"]["inner"]["v"]);\n'
+                'std.console.write("child="); '
+                'std.console.write(r["value"]["nested"]["items"][0]); std.console.write(":"); '
+                'std.console.write(r["value"]["nested"]["inner"]["v"]);\n'
+                'std.console.write("parent="); '
+                'std.console.write(payload["nested"]["items"][0]); std.console.write(":"); '
+                'std.console.write(payload["nested"]["inner"]["v"]);\n'
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout_all=["child=99:42", "parent=1:7"],
@@ -4314,7 +4314,7 @@ def check_extended_stdlib():
                     "func main(ctx) {\n"
                     "    let id = ctx.payload[\"id\"];\n"
                     "    for (let i = 0; i < 100; i++) {\n"
-                    "        std.io.println(\"line:\" + str(id) + \":\" + "
+                    "        std.console.write_line(\"line:\" + str(id) + \":\" + "
                     "str(i));\n"
                     "    }\n"
                     "    return {\"id\": id};\n"
@@ -4333,7 +4333,7 @@ def check_extended_stdlib():
                 "for (let t in threads) {\n"
                 "    let r = t.join();\n"
                 "}\n"
-                'std.io.println("done");\n'
+                'std.console.write_line("done");\n'
             )
             proc = run(stdio_source, timeout=60)
             assert proc.returncode == 0, (proc.stdout, proc.stderr)
@@ -4372,10 +4372,10 @@ def check_extended_stdlib():
                 f'let t = std.thread.spawn_script("{spawn_worker_path}", msg);\n'
                 'let signal = ends[1].recv();\n'
                 'let r = t.join();\n'
-                'std.io.print("signal="); std.io.print(signal.payload["x"]);\n'
-                'std.io.print("ok="); std.io.print(r["ok"]); std.io.print(":"); '
-                'std.io.print(r["value"]["x"]);\n'
-                'std.io.print("alive="); std.io.print(t.is_alive());\n',
+                'std.console.write("signal="); std.console.write(signal.payload["x"]);\n'
+                'std.console.write("ok="); std.console.write(r["ok"]); std.console.write(":"); '
+                'std.console.write(r["value"]["x"]);\n'
+                'std.console.write("alive="); std.console.write(t.is_alive());\n',
                 stdout_all=["signal=5", "ok=true:5", "alive=false"],
             )
             check(
@@ -4387,14 +4387,14 @@ def check_extended_stdlib():
                 'let t = std.thread.spawn_source(src, '
                 'std.thread.Message.from({"n": 4}));\n'
                 'let r = t.join();\n'
-                'std.io.print("v1=" + str(r["value"]["v"]) + "|");\n'
+                'std.console.write("v1=" + str(r["value"]["v"]) + "|");\n'
                 'let src2 = "func run(ctx) {\\n'
                 '    return {\\"v\\": ctx.payload[\\"n\\"] * 3};\\n'
                 '}\\n";\n'
                 'let t2 = std.thread.spawn_source(src2, '
                 'std.thread.Message.from({"n": 5}), {"entry": "run"});\n'
                 'let r2 = t2.join();\n'
-                'std.io.print("v2=" + str(r2["value"]["v"]) + "|");\n',
+                'std.console.write("v2=" + str(r2["value"]["v"]) + "|");\n',
                 stdout_all=["v1=5|", "v2=15|"],
             )
             check(
@@ -4406,14 +4406,14 @@ def check_extended_stdlib():
                 "let t = std.thread.spawn_function(worker, "
                 'std.thread.Message.from({"n": 4}));\n'
                 "let r = t.join();\n"
-                'std.io.print("v=" + str(r["value"]["v"]) + "|");\n'
+                'std.console.write("v=" + str(r["value"]["v"]) + "|");\n'
                 "func plain(ctx) {\n"
                 '    return {"v": ctx.payload["n"]};\n'
                 "}\n"
                 "let t2 = std.thread.spawn_function(plain, "
                 'std.thread.Message.from({"n": 7}));\n'
                 "let r2 = t2.join();\n"
-                'std.io.print("f=" + str(r2["value"]["v"]) + "|");\n'
+                'std.console.write("f=" + str(r2["value"]["v"]) + "|");\n'
                 "func std_worker(ctx) {\n"
                 "    let items = std.list.append([1], "
                 'ctx.payload["n"]);\n'
@@ -4422,7 +4422,7 @@ def check_extended_stdlib():
                 "let t3 = std.thread.spawn_function(std_worker, "
                 'std.thread.Message.from({"n": 9}));\n'
                 "let r3 = t3.join();\n"
-                'std.io.print("s=" + str(r3["value"]["v"]) + "|");\n'
+                'std.console.write("s=" + str(r3["value"]["v"]) + "|");\n'
                 "let base = 10;\n"
                 'let config = {"factor": 3};\n'
                 "func glob_worker(ctx) {\n"
@@ -4438,7 +4438,7 @@ def check_extended_stdlib():
                 "let t5 = std.thread.spawn_function(dict_worker, "
                 'std.thread.Message.from({"n": 4}));\n'
                 "let r5 = t5.join();\n"
-                'std.io.print("g=" + str(r4["value"]["v"]) + ":" + '
+                'std.console.write("g=" + str(r4["value"]["v"]) + ":" + '
                 'str(r5["value"]["v"]) + "|");\n'
                 "let field_helper = func() { return 1; };\n"
                 "func shadow_worker(ctx) {\n"
@@ -4447,7 +4447,7 @@ def check_extended_stdlib():
                 "let t6 = std.thread.spawn_function(shadow_worker, "
                 'std.thread.Message.from({"field_helper": 4}));\n'
                 "let r6 = t6.join();\n"
-                'std.io.print("h=" + str(r6["value"]["v"]) + "|");\n',
+                'std.console.write("h=" + str(r6["value"]["v"]) + "|");\n',
                 stdout_all=["v=5|", "f=7|", "s=9|", "g=14:12|", "h=14|"],
             )
             check(
@@ -4464,7 +4464,7 @@ def check_extended_stdlib():
                 "let t = std.thread.spawn_function(w, "
                 'std.thread.Message.from({"n": 4}));\n'
                 "let r = t.join();\n"
-                'std.io.print("c=" + str(r["value"]["v"]) + "|");\n'
+                'std.console.write("c=" + str(r["value"]["v"]) + "|");\n'
                 "func make_data() {\n"
                 "    let data = [1, 2, 3];\n"
                 "    func worker(ctx) {\n"
@@ -4476,7 +4476,7 @@ def check_extended_stdlib():
                 "let t2 = std.thread.spawn_function(w2, "
                 'std.thread.Message.from({"n": 0}));\n'
                 "let r2 = t2.join();\n"
-                'std.io.print("d=" + str(r2["value"][1]) + "|");\n'
+                'std.console.write("d=" + str(r2["value"][1]) + "|");\n'
                 "func make_mut() {\n"
                 '    let state = {"n": 1};\n'
                 "    func worker(ctx) {\n"
@@ -4489,7 +4489,7 @@ def check_extended_stdlib():
                 "let t3 = std.thread.spawn_function(p[\"run\"], "
                 'std.thread.Message.from({"n": 0}));\n'
                 "let r3 = t3.join();\n"
-                'std.io.print("e=" + str(r3["value"]["v"]) + ":" + '
+                'std.console.write("e=" + str(r3["value"]["v"]) + ":" + '
                 'str(p["state"]["n"]) + "|");\n'
                 "let shadow_fn = func() { return 1; };\n"
                 "func make_shadow(n) {\n"
@@ -4503,7 +4503,7 @@ def check_extended_stdlib():
                 "let t4 = std.thread.spawn_function(w3, "
                 'std.thread.Message.from({"n": 0}));\n'
                 "let r4 = t4.join();\n"
-                'std.io.print("f=" + str(r4["value"]["v"]) + "|");\n',
+                'std.console.write("f=" + str(r4["value"]["v"]) + "|");\n',
                 stdout_all=["c=14|", "d=2|", "e=2:1|", "f=18|"],
             )
             check(
@@ -4526,7 +4526,7 @@ def check_extended_stdlib():
                 "let t = std.thread.spawn_function(w, "
                 'std.thread.Message.from({"n": 10}));\n'
                 "let r = t.join();\n"
-                'std.io.print("two=" + str(r["value"]["v"]) + "|");\n'
+                'std.console.write("two=" + str(r["value"]["v"]) + "|");\n'
                 "func helper(x) { return x * 2; }\n"
                 "func helper2(x) { return helper(x) + 1; }\n"
                 "func global_worker(ctx) {\n"
@@ -4535,7 +4535,7 @@ def check_extended_stdlib():
                 "let t2 = std.thread.spawn_function(global_worker, "
                 'std.thread.Message.from({"n": 5}));\n'
                 "let r2 = t2.join();\n"
-                'std.io.print("chain=" + str(r2["value"]["v"]) + "|");\n'
+                'std.console.write("chain=" + str(r2["value"]["v"]) + "|");\n'
                 "func even(n) { if (n == 0) { return true; } "
                 "return odd(n - 1); }\n"
                 "func odd(n) { if (n == 0) { return false; } "
@@ -4546,7 +4546,7 @@ def check_extended_stdlib():
                 "let t3 = std.thread.spawn_function(parity, "
                 'std.thread.Message.from({"n": 10}));\n'
                 "let r3 = t3.join();\n"
-                'std.io.print("mutual=" + str(r3["value"]["v"]) + "|");\n',
+                'std.console.write("mutual=" + str(r3["value"]["v"]) + "|");\n',
                 stdout_all=["two=223|", "chain=11|", "mutual=true|"],
             )
             check(
@@ -4566,7 +4566,7 @@ def check_extended_stdlib():
                 "let t = std.thread.spawn_entry(blob, "
                 'std.thread.Message.from({"n": 3}));\n'
                 "let r = t.join();\n"
-                'std.io.print("encoded=" + str(r["value"]["v"]) + "|");\n',
+                'std.console.write("encoded=" + str(r["value"]["v"]) + "|");\n',
                 stdout_all=["encoded=14|"],
             )
             check(
@@ -4600,7 +4600,7 @@ def check_extended_stdlib():
                 "let t = std.thread.spawn_entry(blob, "
                 'std.thread.Message.from({"n": 1}));\n'
                 "let r = t.join();\n"
-                'std.io.print("s=" + str(r["value"]["s"]) + "|d=" + '
+                'std.console.write("s=" + str(r["value"]["s"]) + "|d=" + '
                 'str(r["value"]["d"]) + "|l=" + str(r["value"]["l"]) + '
                 '"|m=" + str(r["value"]["m"]) + "|h=" + '
                 'str(r["value"]["h"]) + ":" + '
@@ -4631,7 +4631,7 @@ def check_extended_stdlib():
                 "let t = std.thread.spawn_function(plain, "
                 'std.thread.Message.from({"n": 7}));\n'
                 'let r = t.join();\n'
-                'std.io.print(r["value"]["v"]);\n',
+                'std.console.write(r["value"]["v"]);\n',
                 stdout="7",
             )
             check(
@@ -4641,7 +4641,7 @@ def check_extended_stdlib():
                 f'"fail": true}});\n'
                 f'let t = std.thread.spawn_script("{spawn_worker_path}", msg);\n'
                 'let r = t.join();\n'
-                'std.io.print("ok="); std.io.print(r["ok"]);\n',
+                'std.console.write("ok="); std.console.write(r["ok"]);\n',
                 stdout_all=["ok=false"],
             )
 
@@ -4652,17 +4652,17 @@ def check_extended_stdlib():
                 'let link = ends[0];\n'
                 'let child = ends[1];\n'
                 'link.send(std.thread.Message.from({"v": "p2c"}));\n'
-                'std.io.print("child="); std.io.print(child.recv().payload["v"]); '
-                'std.io.print("|");\n'
+                'std.console.write("child="); std.console.write(child.recv().payload["v"]); '
+                'std.console.write("|");\n'
                 'child.send(std.thread.Message.from({"v": "c2p"}));\n'
-                'std.io.print("parent="); std.io.print(link.recv().payload["v"]); '
-                'std.io.print("|");\n'
-                'std.io.print("closed="); std.io.print(link.closed); std.io.print("|");\n'
+                'std.console.write("parent="); std.console.write(link.recv().payload["v"]); '
+                'std.console.write("|");\n'
+                'std.console.write("closed="); std.console.write(link.closed); std.console.write("|");\n'
                 'link.close_send();\n'
-                'std.io.print("recv_null="); std.io.print(child.recv() == null); '
-                'std.io.print("|");\n'
+                'std.console.write("recv_null="); std.console.write(child.recv() == null); '
+                'std.console.write("|");\n'
                 'link.close_recv();\n'
-                'std.io.print("closed2="); std.io.print(link.closed); std.io.print("|");\n',
+                'std.console.write("closed2="); std.console.write(link.closed); std.console.write("|");\n',
                 stdout="child=p2c|parent=c2p|closed=false|"
                        "recv_null=true|closed2=true|",
             )
@@ -4674,8 +4674,8 @@ def check_extended_stdlib():
                 'let child = ends[1];\n'
                 'child.send(std.thread.Message.from({"v": 7}));\n'
                 'let r = std.thread.select([link], 1000);\n'
-                'std.io.print("index="); std.io.print(r["index"]); std.io.print(":");\n'
-                'std.io.print(r["value"].payload["v"]);\n',
+                'std.console.write("index="); std.console.write(r["index"]); std.console.write(":");\n'
+                'std.console.write(r["value"].payload["v"]);\n',
                 stdout="index=0:7",
             )
 
@@ -4700,10 +4700,10 @@ def check_extended_stdlib():
                 f'std.thread.Message.from({{"v": 21}}), '
                 f'{{"channel": 1}});\n'
                 'let reply = t.channel.recv(1000);\n'
-                'std.io.print("reply="); std.io.print(reply.payload["reply"]); '
-                'std.io.print("|");\n'
+                'std.console.write("reply="); std.console.write(reply.payload["reply"]); '
+                'std.console.write("|");\n'
                 'let r = t.join();\n'
-                'std.io.print("ok="); std.io.print(r["ok"]); std.io.print("|");\n',
+                'std.console.write("ok="); std.console.write(r["ok"]); std.console.write("|");\n',
                 stdout="reply=42|ok=true|",
             )
             check(
@@ -4722,15 +4722,15 @@ def check_extended_stdlib():
                 'msg = null;\n'
                 'std.thread.collect();\n'
                 'let after = std.thread.debug_counts();\n'
-                'std.io.print("m="); '
-                'std.io.print(after["messages"] - base["messages"]); '
-                'std.io.print("|");\n'
-                'std.io.print("c="); '
-                'std.io.print(after["channels"] - base["channels"]); '
-                'std.io.print("|");\n'
-                'std.io.print("g="); '
-                'std.io.print(after["collected"] > base["collected"]); '
-                'std.io.print("|");\n'
+                'std.console.write("m="); '
+                'std.console.write(after["messages"] - base["messages"]); '
+                'std.console.write("|");\n'
+                'std.console.write("c="); '
+                'std.console.write(after["channels"] - base["channels"]); '
+                'std.console.write("|");\n'
+                'std.console.write("g="); '
+                'std.console.write(after["collected"] > base["collected"]); '
+                'std.console.write("|");\n'
                 'let base2 = std.thread.debug_counts();\n'
                 'let pair2 = std.thread.Channel(1);\n'
                 'let parent2 = pair2[0];\n'
@@ -4744,18 +4744,18 @@ def check_extended_stdlib():
                 'dmsg = null;\n'
                 'std.thread.collect();\n'
                 'let after2 = std.thread.debug_counts();\n'
-                'std.io.print("dm="); '
-                'std.io.print(after2["messages"] - base2["messages"]); '
-                'std.io.print("|");\n'
-                'std.io.print("dc="); '
-                'std.io.print(after2["channels"] - base2["channels"]); '
-                'std.io.print("|");\n'
-                'std.io.print("dd="); '
-                'std.io.print(after2["pairs"] - base2["pairs"]); '
-                'std.io.print("|");\n'
-                'std.io.print("de="); '
-                'std.io.print(after2["endpoints"] - base2["endpoints"]); '
-                'std.io.print("|");\n',
+                'std.console.write("dm="); '
+                'std.console.write(after2["messages"] - base2["messages"]); '
+                'std.console.write("|");\n'
+                'std.console.write("dc="); '
+                'std.console.write(after2["channels"] - base2["channels"]); '
+                'std.console.write("|");\n'
+                'std.console.write("dd="); '
+                'std.console.write(after2["pairs"] - base2["pairs"]); '
+                'std.console.write("|");\n'
+                'std.console.write("de="); '
+                'std.console.write(after2["endpoints"] - base2["endpoints"]); '
+                'std.console.write("|");\n',
                 stdout="m=0|c=0|g=true|dm=0|dc=0|dd=0|de=0|",
             )
             auto_cycle_source = (
@@ -4776,15 +4776,15 @@ def check_extended_stdlib():
                 auto_cycle_source += f"let z{index} = {index};\n"
             auto_cycle_source += (
                 'let after = std.thread.debug_counts();\n'
-                'std.io.print("m="); '
-                'std.io.print(after["messages"] - base["messages"]); '
-                'std.io.print("|");\n'
-                'std.io.print("c="); '
-                'std.io.print(after["channels"] - base["channels"]); '
-                'std.io.print("|");\n'
-                'std.io.print("g="); '
-                'std.io.print(after["collected"] > base["collected"]); '
-                'std.io.print("|");\n'
+                'std.console.write("m="); '
+                'std.console.write(after["messages"] - base["messages"]); '
+                'std.console.write("|");\n'
+                'std.console.write("c="); '
+                'std.console.write(after["channels"] - base["channels"]); '
+                'std.console.write("|");\n'
+                'std.console.write("g="); '
+                'std.console.write(after["collected"] > base["collected"]); '
+                'std.console.write("|");\n'
             )
             check(
                 "std.thread automatic cycle collection",
@@ -4819,13 +4819,13 @@ def check_extended_stdlib():
                 '{"x": 1, "items": items, "body": body});\n'
                 f'let t = std.thread.spawn_script("{cow_worker_path}", msg);\n'
                 'let r = t.join();\n'
-                'std.io.print("child="); std.io.print(r["value"]["items"]); std.io.print(":"); '
-                'std.io.print(r["value"]["body"]); std.io.print(":"); '
-                'std.io.print(r["value"]["x"]);\n'
+                'std.console.write("child="); std.console.write(r["value"]["items"]); std.console.write(":"); '
+                'std.console.write(r["value"]["body"]); std.console.write(":"); '
+                'std.console.write(r["value"]["x"]);\n'
                 'let view = msg.payload;\n'
-                'std.io.print("parent="); std.io.print(view["items"][0]); std.io.print(":"); '
-                'std.io.print(std.bytes.to_string(view["body"])); std.io.print(":"); '
-                'std.io.print(view["x"]);\n',
+                'std.console.write("parent="); std.console.write(view["items"][0]); std.console.write(":"); '
+                'std.console.write(std.bytes.to_string(view["body"])); std.console.write(":"); '
+                'std.console.write(view["x"]);\n',
                 stdout_all=["child=99:Zb:42", "parent=1:ab:1"],
             )
             cow_result_worker = os.path.join(
@@ -4855,11 +4855,11 @@ def check_extended_stdlib():
                 'let out = r["value"]["shared"];\n'
                 'out["items"][0] = 99;\n'
                 'out["inner"]["v"] = 42;\n'
-                'std.io.print("result="); std.io.print(out["items"][0]); std.io.print(":"); '
-                'std.io.print(out["inner"]["v"]);\n'
-                'std.io.print("signal="); '
-                'std.io.print(signal.payload["shared"]["items"][0]); std.io.print(":"); '
-                'std.io.print(signal.payload["shared"]["inner"]["v"]);\n',
+                'std.console.write("result="); std.console.write(out["items"][0]); std.console.write(":"); '
+                'std.console.write(out["inner"]["v"]);\n'
+                'std.console.write("signal="); '
+                'std.console.write(signal.payload["shared"]["items"][0]); std.console.write(":"); '
+                'std.console.write(signal.payload["shared"]["inner"]["v"]);\n',
                 stdout_all=["result=99:42", "signal=1:7"],
             )
             check(
@@ -4872,15 +4872,15 @@ def check_extended_stdlib():
                 'let b = bends[1];\n'
                 'bsend.send(std.thread.Message.from({"v": "b"}));\n'
                 'let r = std.thread.select([a, b], 1000);\n'
-                'std.io.print("index="); std.io.print(r["index"]); std.io.print(":"); '
-                'std.io.print(r["value"].payload["v"]);\n'
+                'std.console.write("index="); std.console.write(r["index"]); std.console.write(":"); '
+                'std.console.write(r["value"].payload["v"]);\n'
                 'let empty = std.thread.Channel(1)[0];\n'
                 'let t = std.thread.select([empty], 10);\n'
-                'std.io.print("timeout="); std.io.print(t["timeout"]);\n'
+                'std.console.write("timeout="); std.console.write(t["timeout"]);\n'
                 'empty.close();\n'
                 'let c = std.thread.select([empty], 1000);\n'
-                'std.io.print("closed="); std.io.print(c["closed"]); std.io.print(":"); '
-                'std.io.print(c["index"]);\n',
+                'std.console.write("closed="); std.console.write(c["closed"]); std.console.write(":"); '
+                'std.console.write(c["index"]);\n',
                 stdout_all=["index=1:b", "timeout=true", "closed=true:0"],
             )
             check(
@@ -4894,8 +4894,8 @@ def check_extended_stdlib():
                 f'"fail": false}}, {{"signal": signal}});\n'
                 f'let t = std.thread.spawn_script("{spawn_worker_path}", msg);\n'
                 'let r = std.thread.select([empty, signal_wait], 1000);\n'
-                'std.io.print("index="); std.io.print(r["index"]); std.io.print(":"); '
-                'std.io.print(r["value"].payload["x"]);\n'
+                'std.console.write("index="); std.console.write(r["index"]); std.console.write(":"); '
+                'std.console.write(r["value"].payload["x"]);\n'
                 't.join();\n',
                 stdout_all=["index=1:7"],
             )
@@ -4906,11 +4906,11 @@ def check_extended_stdlib():
                 'let y = std.thread.Channel(1);\n'
                 'let sent = std.thread.try_broadcast([x[1], y[1]], '
                 'std.thread.Message.from({"v": 2}));\n'
-                'std.io.print("sent="); std.io.print(sent["sent"]);\n'
+                'std.console.write("sent="); std.console.write(sent["sent"]);\n'
                 'let rx = x[0].try_recv();\n'
                 'let ry = y[0].try_recv();\n'
-                'std.io.print("x="); std.io.print(rx["value"].payload["v"]);\n'
-                'std.io.print("y="); std.io.print(ry["value"].payload["v"]);\n',
+                'std.console.write("x="); std.console.write(rx["value"].payload["v"]);\n'
+                'std.console.write("y="); std.console.write(ry["value"].payload["v"]);\n',
                 stdout_all=["sent=[0, 1]", "x=2", "y=2"],
             )
 
@@ -4938,12 +4938,12 @@ def check_extended_stdlib():
                 f'let t = std.thread.spawn_script("{delay_worker_path}", '
                 f'std.thread.Message.from({{}}, {{"signal": ends[0]}}));\n'
                 'let task = launch wait_channel(ends[1]);\n'
-                'std.io.print("before|");\n'
+                'std.console.write("before|");\n'
                 'std.io.flush(std.io.stdout);\n'
                 'std.task.sleep(10).wait();\n'
-                'std.io.print("after|");\n'
+                'std.console.write("after|");\n'
                 'std.io.flush(std.io.stdout);\n'
-                'std.io.print("value="); std.io.print(task.wait());\n'
+                'std.console.write("value="); std.console.write(task.wait());\n'
                 't.join();\n',
                 stdout="before|after|value=9",
             )
@@ -4964,10 +4964,10 @@ def check_extended_stdlib():
                 'std.task.sleep(10).wait();\n'
                 'signal_send.send(std.thread.Message.from({"x": 11}));\n'
                 'let r = task.wait();\n'
-                'std.io.print("index="); std.io.print(r["index"]); std.io.print(":");\n'
-                'std.io.print(r["value"].payload["x"]);\n'
+                'std.console.write("index="); std.console.write(r["index"]); std.console.write(":");\n'
+                'std.console.write(r["value"].payload["x"]);\n'
                 'let timeout = wait_timeout(empty);\n'
-                'std.io.print("timeout="); std.io.print(timeout["timeout"]);\n',
+                'std.console.write("timeout="); std.console.write(timeout["timeout"]);\n',
                 stdout_all=["index=1:11", "timeout=true"],
             )
 
@@ -4987,13 +4987,13 @@ def check_extended_stdlib():
                 f'let pool = std.thread.pool(1, "{slow_worker_path}", '
                 '{"entry": "handle", "queue": 1});\n'
                 'let f = pool.submit({"n": 1});\n'
-                'std.io.print("cancel="); std.io.print(f.cancel());\n'
-                'std.io.print("cancel2="); std.io.print(f.cancel());\n'
+                'std.console.write("cancel="); std.console.write(f.cancel());\n'
+                'std.console.write("cancel2="); std.console.write(f.cancel());\n'
                 'let r = f.try_wait();\n'
-                'std.io.print("canceled="); std.io.print(r["canceled"]);\n'
+                'std.console.write("canceled="); std.console.write(r["canceled"]);\n'
                 'let s = pool.stats();\n'
-                'std.io.print("workers="); std.io.print(s["workers"]); std.io.print(":"); '
-                'std.io.print("alive="); std.io.print(s["alive"]);\n'
+                'std.console.write("workers="); std.console.write(s["workers"]); std.console.write(":"); '
+                'std.console.write("alive="); std.console.write(s["alive"]);\n'
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout_all=["cancel=true", "cancel2=false", "canceled=true",
@@ -5026,18 +5026,18 @@ def check_extended_stdlib():
                 f"{skein_string(cancel_paths[0])}}});\n"
                 f'let f2 = pool.submit({{"n": 2, "path": '
                 f"{skein_string(cancel_paths[1])}}});\n"
-                'std.io.print("cancel=" + str(f2.cancel()) + "|");\n'
+                'std.console.write("cancel=" + str(f2.cancel()) + "|");\n'
                 'let r1 = f1.wait();\n'
-                'std.io.print("r1=" + str(r1["value"]["n"]) + "|");\n'
+                'std.console.write("r1=" + str(r1["value"]["n"]) + "|");\n'
                 f'let f3 = pool.submit({{"n": 3, "path": '
                 f"{skein_string(cancel_paths[2])}}});\n"
                 'let r3 = f3.wait();\n'
-                'std.io.print("r3=" + str(r3["value"]["n"]) + "|");\n'
-                f'std.io.print("p1=" + str(std.fs.exists('
+                'std.console.write("r3=" + str(r3["value"]["n"]) + "|");\n'
+                f'std.console.write("p1=" + str(std.fs.exists('
                 f"{skein_string(cancel_paths[0])})) + \"|\");\n"
-                f'std.io.print("p2=" + str(std.fs.exists('
+                f'std.console.write("p2=" + str(std.fs.exists('
                 f"{skein_string(cancel_paths[1])})) + \"|\");\n"
-                f'std.io.print("p3=" + str(std.fs.exists('
+                f'std.console.write("p3=" + str(std.fs.exists('
                 f"{skein_string(cancel_paths[2])})) + \"|\");\n"
                 'pool.close();\n'
                 'pool.join();\n',
@@ -5061,10 +5061,10 @@ def check_extended_stdlib():
                 '{"entry": "handle", "worker_vm": true});\n'
                 'let f = pool.submit({"n": 21});\n'
                 'let r = f.wait();\n'
-                'std.io.print("ok="); std.io.print(r["ok"]); std.io.print(":"); '
-                'std.io.print(r["value"]["n"]);\n'
+                'std.console.write("ok="); std.console.write(r["ok"]); std.console.write(":"); '
+                'std.console.write(r["value"]["n"]);\n'
                 'let s = pool.stats();\n'
-                'std.io.print("alive="); std.io.print(s["alive"]);\n'
+                'std.console.write("alive="); std.console.write(s["alive"]);\n'
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout_all=["ok=true:21", "alive=2"],
@@ -5081,8 +5081,8 @@ def check_extended_stdlib():
                 "}\n"
                 f'let pool = std.thread.pool(1, "{thread_worker_path}");\n'
                 "let elapsed = run(pool);\n"
-                'std.io.print("elapsed="); std.io.print(elapsed); std.io.print("|");\n'
-                'std.io.print("under="); std.io.print(elapsed < 900); std.io.print("|");\n'
+                'std.console.write("elapsed="); std.console.write(elapsed); std.console.write("|");\n'
+                'std.console.write("under="); std.console.write(elapsed < 900); std.console.write("|");\n'
                 "pool.close();\n"
                 "pool.join();\n",
                 stdout="under=true|",
@@ -5118,17 +5118,17 @@ def check_extended_stdlib():
                     'let r1 = pool.submit({"n": 3, "crash": false}).wait();\n'
                     'let r2 = pool.submit({"n": 4, "crash": true}).wait();\n'
                     'let r3 = pool.submit({"n": 5, "crash": false}).wait();\n'
-                    'std.io.print("r1="); std.io.print(r1["ok"]); std.io.print(":"); '
-                    'std.io.print(r1["value"]["n"]);\n'
-                    'std.io.print("r2="); std.io.print(r2["ok"]); std.io.print(":"); '
-                    'std.io.print(std.error.kind(r2["error"]));\n'
-                    'std.io.print("r3="); std.io.print(r3["ok"]); std.io.print(":"); '
-                    'std.io.print(r3["value"]["n"]);\n'
+                    'std.console.write("r1="); std.console.write(r1["ok"]); std.console.write(":"); '
+                    'std.console.write(r1["value"]["n"]);\n'
+                    'std.console.write("r2="); std.console.write(r2["ok"]); std.console.write(":"); '
+                    'std.console.write(std.error.kind(r2["error"]));\n'
+                    'std.console.write("r3="); std.console.write(r3["ok"]); std.console.write(":"); '
+                    'std.console.write(r3["value"]["n"]);\n'
                     'let s = pool.stats();\n'
-                    'std.io.print("alive="); std.io.print(s["alive"]); std.io.print(":"); '
-                    'std.io.print("dead="); std.io.print(s["dead"]); std.io.print(":"); '
-                    'std.io.print("restarts="); std.io.print(s["restarts"]); std.io.print(":"); '
-                    'std.io.print("ready="); std.io.print(s["ready"]);\n'
+                    'std.console.write("alive="); std.console.write(s["alive"]); std.console.write(":"); '
+                    'std.console.write("dead="); std.console.write(s["dead"]); std.console.write(":"); '
+                    'std.console.write("restarts="); std.console.write(s["restarts"]); std.console.write(":"); '
+                    'std.console.write("ready="); std.console.write(s["ready"]);\n'
                     'pool.close();\n'
                     'pool.join();\n',
                     stdout_all=["r1=true:6", "r2=false:thread.worker_crashed",
@@ -5141,8 +5141,8 @@ def check_extended_stdlib():
                     f'let pool = std.thread.pool(1, "{crash_worker_path}", '
                     '{"entry": "main", "restart_limit": 0});\n'
                     'let r = pool.submit({"n": 4, "crash": true}).wait();\n'
-                    'std.io.print("r="); std.io.print(r["ok"]); std.io.print(":"); '
-                    'std.io.print(std.error.kind(r["error"]));\n'
+                    'std.console.write("r="); std.console.write(r["ok"]); std.console.write(":"); '
+                    'std.console.write(std.error.kind(r["error"]));\n'
                     'let f = pool.submit({"n": 5, "crash": false});\n',
                     stdout="r=false:thread.worker_crashed",
                     stderr="thread.pool_failed",
@@ -5154,12 +5154,12 @@ def check_extended_stdlib():
             "std compress roundtrips",
             "import std;\n"
             'let b = std.bytes.from_string("hello hello hello");\n'
-            'std.io.print(std.bytes.hex(std.bytes.slice(std.compress.gzip(b), 0, 2)));\n'
-            'std.io.print(std.bytes.to_string(std.compress.gunzip('
+            'std.console.write(std.bytes.hex(std.bytes.slice(std.compress.gzip(b), 0, 2)));\n'
+            'std.console.write(std.bytes.to_string(std.compress.gunzip('
             'std.compress.gzip(b))));\n'
-            'std.io.print(std.bytes.to_string(std.compress.unzlib('
+            'std.console.write(std.bytes.to_string(std.compress.unzlib('
             'std.compress.zlib(b))));\n'
-            'std.io.print(std.bytes.to_string(std.compress.inflate('
+            'std.console.write(std.bytes.to_string(std.compress.inflate('
             'std.compress.deflate(b))));\n',
             stdout_all=["1f8b", "hello hello hello", "hello hello hello",
                         "hello hello hello"],
@@ -5168,7 +5168,7 @@ def check_extended_stdlib():
 
 def check_source_encoding():
     """Verify BOM handling and --encoding for source files."""
-    script = 'import std;\nstd.io.print("你好");\n'
+    script = 'import std;\nstd.console.write("你好");\n'
     cases = [
         ("utf8", script.encode("utf-8"), ()),
         ("utf8 bom", b"\xef\xbb\xbf" + script.encode("utf-8"), ()),
@@ -5242,7 +5242,7 @@ def check_source_encoding():
                          .encode("gbk"))
         main_path = os.path.join(app, "main.skein")
         with open(main_path, "wb") as handle:
-            handle.write('import std;\nimport pkg;\nstd.io.print(pkg.value);\n'
+            handle.write('import std;\nimport pkg;\nstd.console.write(pkg.value);\n'
                          .encode("gbk"))
         proc = subprocess.run(
             [BIN, "--encoding", "gbk", main_path],

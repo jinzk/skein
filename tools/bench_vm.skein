@@ -69,7 +69,7 @@ func parse_args(argv) {
       }
       only = argv[i];
     } else if (arg == "--help" || arg == "-h") {
-      std.io.println(usage_text());
+      std.console.write_line(usage_text());
       std.sys.exit(0);
     } else {
       die("unknown argument: " + arg + "\n" + usage_text());
@@ -107,7 +107,7 @@ func run({bin, repeats, check, max_ratio, only}) {
   let root = bench_common.script_root();
 
   let failures = [];
-  std.io.println(std.string.format("{:<12} {:>8} {:>8} {:>8}",
+  std.console.write_line(std.string.format("{:<12} {:>8} {:>8} {:>8}",
                  "benchmark", "AST", "VM", "ratio"));
   for bench in BENCHMARKS {
     let name = bench["name"];
@@ -126,7 +126,7 @@ func run({bin, repeats, check, max_ratio, only}) {
     if (ast > 0.0) {
       ratio = vm / ast;
     }
-    std.io.println(std.string.format("{:<12} {:>8.3f} {:>8.3f} {:>8.2f}",
+    std.console.write_line(std.string.format("{:<12} {:>8.3f} {:>8.3f} {:>8.2f}",
                    name, ast, vm, ratio));
 
     let limit = bench["limit"];
@@ -151,7 +151,7 @@ func run({bin, repeats, check, max_ratio, only}) {
     std.sys.exit(1);
   }
   if (check) {
-    std.io.println("vm benchmark regression check passed");
+    std.console.write_line("vm benchmark regression check passed");
   }
 }
 

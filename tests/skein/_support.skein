@@ -129,16 +129,16 @@ func ts_error(thunk, fragment) {
 
 func ts_finish() {
   if (ts_only != null && ts_only != "" && ts_total == 0) {
-    std.io.print("FAIL no case matched SKEIN_TEST_CASE=" + ts_only + "\n");
+    std.console.write("FAIL no case matched SKEIN_TEST_CASE=" + ts_only + "\n");
     std.sys.exit(1);
   }
   if ((ts_failures).length() > 0) {
     for (let failure in ts_failures) {
-      std.io.print("FAIL " + failure + "\n");
+      std.console.write("FAIL " + failure + "\n");
     }
-    std.io.print("failed: " + str((ts_failures).length()) + " failure(s), " +
+    std.console.write("failed: " + str((ts_failures).length()) + " failure(s), " +
           str(ts_total) + " case(s), " + str(ts_skipped) + " skipped\n");
     std.sys.exit(1);
   }
-  std.io.print("ok: " + str(ts_total) + " case(s), " + str(ts_skipped) + " skipped\n");
+  std.console.write("ok: " + str(ts_total) + " case(s), " + str(ts_skipped) + " skipped\n");
 }

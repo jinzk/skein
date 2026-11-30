@@ -19,7 +19,7 @@ def _utf8_path_cases():
     with tempfile.TemporaryDirectory(prefix="skein_路径_") as directory:
         script = os.path.join(directory, "脚本.skein")
         with open(script, "w", encoding="utf-8") as handle:
-            handle.write('std.io.print("中文脚本");\n')
+            handle.write('std.console.write("中文脚本");\n')
         proc = run_file(script)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.strip() == "中文脚本", proc.stdout
@@ -45,7 +45,7 @@ def _utf8_path_cases():
                 'let db = std.db.open(%s);\n'
                 'std.db.exec(db, "CREATE TABLE t (v TEXT)");\n'
                 'std.db.exec(db, "INSERT INTO t VALUES (?)", ["中文"]);\n'
-                'std.io.print(std.db.query(db, "SELECT v FROM t")[0]["v"]);\n'
+                'std.console.write(std.db.query(db, "SELECT v FROM t")[0]["v"]);\n'
                 'std.db.close(db);\n' % skein_string(db_path))
             assert proc.returncode == 0, proc.stderr
             assert "中文" in proc.stdout, proc.stdout
@@ -84,9 +84,9 @@ def run_cases():
         "path golden output",
         "import std.path;\n"
         'let p = path.parse("/a/b/../c.txt", {"style": "posix"});\n'
-        'std.io.print(p["style"]);\n'
-        'std.io.print(p["parts"]);\n'
-        'std.io.print(p["normalized"]);\n',
+        'std.console.write(p["style"]);\n'
+        'std.console.write(p["parts"]);\n'
+        'std.console.write(p["normalized"]);\n',
         stdout_all=["posix", "[a, b, .., c.txt]", "/a/c.txt"],
     )
     _utf8_path_cases()

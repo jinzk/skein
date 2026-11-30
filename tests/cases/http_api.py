@@ -121,10 +121,10 @@ let srv = std.http.server({
   },
   "limits": {"max_requests": 1}
 });
-std.io.println(str(srv.listener[\"port\"]));
+std.console.write_line(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 let n = srv.serve();
-std.io.println(\"served \" + str(n));
+std.console.write_line(\"served \" + str(n));
 """
     proc, port = start_server(source, "http api context")
     try:
@@ -193,10 +193,10 @@ let srv = std.http.server({
   "handler": func(req) { return app.dispatch(req); },
   "limits": {"max_requests": 3}
 });
-std.io.println(str(srv.listener[\"port\"]));
+std.console.write_line(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 let n = srv.serve();
-std.io.println(\"served \" + str(n));
+std.console.write_line(\"served \" + str(n));
 """
     proc, port = start_server(source, "http api route")
     try:
@@ -233,10 +233,10 @@ let srv = std.http.server({
   },
   "limits": {"max_requests": 1, "handler_timeout_ms": 50}
 });
-std.io.println(str(srv.listener[\"port\"]));
+std.console.write_line(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 let n = srv.serve();
-std.io.println(\"served \" + str(n));
+std.console.write_line(\"served \" + str(n));
 """
     proc, port = start_server(source, "http api timeout")
     try:
@@ -273,10 +273,10 @@ let srv = std.http.server({
   },
   "limits": {"max_requests": 3, "handler_timeout_ms": 50}
 });
-std.io.println(str(srv.listener[\"port\"]));
+std.console.write_line(str(srv.listener[\"port\"]));
 std.io.flush(std.io.stdout);
 let n = srv.serve();
-std.io.println(\"served \" + str(n));
+std.console.write_line(\"served \" + str(n));
 """
     proc, port = start_server(source, "http2 api context")
     try:
@@ -284,15 +284,15 @@ std.io.println(\"served \" + str(n));
             "import std;\n"
             f'let a = std.http.get("http://127.0.0.1:{port}/ctx?a=1",\n'
             '  {"headers": {"Cookie": "sid=abc"}});\n'
-            'std.io.println(str(a["status"]));\n'
-            'std.io.println(str((a["set_cookie"]).length()));\n'
-            'std.io.println(std.bytes.to_string(a["body"]));\n'
+            'std.console.write_line(str(a["status"]));\n'
+            'std.console.write_line(str((a["set_cookie"]).length()));\n'
+            'std.console.write_line(std.bytes.to_string(a["body"]));\n'
             f'let b = std.http.get("http://127.0.0.1:{port}/boom");\n'
-            'std.io.println(str(b["status"]));\n'
-            'std.io.println(std.bytes.to_string(b["body"]));\n'
+            'std.console.write_line(str(b["status"]));\n'
+            'std.console.write_line(std.bytes.to_string(b["body"]));\n'
             f'let c = std.http.get("http://127.0.0.1:{port}/slow");\n'
-            'std.io.println(str(c["status"]));\n'
-            'std.io.println(std.bytes.to_string(c["body"]));\n'
+            'std.console.write_line(str(c["status"]));\n'
+            'std.console.write_line(std.bytes.to_string(c["body"]));\n'
         )
         assert client.returncode == 0, client.stderr
         lines = client.stdout.strip().splitlines()
@@ -339,7 +339,7 @@ std.io.println(\"served \" + str(n));
             '  "workers": 2,\n'
             '  "limits": {"max_requests": 1}\n'
             "});\n"
-            'std.io.println(str(srv.listener["port"]));\n'
+            'std.console.write_line(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             "srv.start();\n"
             "srv.join(20000);\n"
@@ -372,7 +372,7 @@ std.io.println(\"served \" + str(n));
             '  "workers": 1,\n'
             '  "limits": {"max_requests": 1}\n'
             "});\n"
-            'std.io.println(str(srv.listener["port"]));\n'
+            'std.console.write_line(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             "srv.start();\n"
             "srv.join(20000);\n"
@@ -408,7 +408,7 @@ std.io.println(\"served \" + str(n));
             '  },\n'
             '  "limits": {"max_requests": 1}\n'
             "});\n"
-            'std.io.println(str(srv.listener["port"]));\n'
+            'std.console.write_line(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             "srv.serve();\n"
         )
@@ -432,7 +432,7 @@ std.io.println(\"served \" + str(n));
             '  "workers": 2,\n'
             '  "limits": {"max_requests": 1}\n'
             "});\n"
-            'std.io.println(str(srv.listener["port"]));\n'
+            'std.console.write_line(str(srv.listener["port"]));\n'
             "std.io.flush(std.io.stdout);\n"
             "srv.serve();\n"
         )
@@ -453,7 +453,7 @@ std.io.println(\"served \" + str(n));
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
         "});\n"
-        'std.io.println(srv.model + " " + srv.strategy + " " + srv.protocol);\n',
+        'std.console.write_line(srv.model + " " + srv.strategy + " " + srv.protocol);\n',
         stdout="fiber reuse_port http1" if (
             sys.platform.startswith("linux") or
             sys.platform.startswith("freebsd") or
@@ -512,12 +512,12 @@ std.io.println(\"served \" + str(n));
         f'  "entry": {{"script": "{cap_worker_text}", "func": "handle"}},\n'
         '  "workers": 1\n'
         "});\n"
-        'std.io.println(srv.capabilities()["strategy"]);\n',
+        'std.console.write_line(srv.capabilities()["strategy"]);\n',
         stdout="reuse_port" if reuse_supported else "dispatch",
     )
     check(
         "std.sys.os_info reuse_port matches platform",
         "import std;\n"
-        'std.io.println(str(std.sys.os_info()["reuse_port"]));\n',
+        'std.console.write_line(str(std.sys.os_info()["reuse_port"]));\n',
         stdout="true" if reuse_supported else "false",
     )

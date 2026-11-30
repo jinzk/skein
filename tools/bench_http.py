@@ -61,12 +61,12 @@ def build_server(mode, workers, requests, strategy, worker_path):
         f'  "limits": {{"max_requests": {requests}, '
         f'"max_per_connection": 0}}\n',
         "});\n",
-        'std.io.println(str(srv.listener["port"]));\n',
+        'std.console.write_line(str(srv.listener["port"]));\n',
         "std.io.flush(std.io.stdout);\n",
         "srv.start();\n",
-        'std.io.println("ready");\n',
+        'std.console.write_line("ready");\n',
         "std.io.flush(std.io.stdout);\n",
-        'std.io.println("served=" + str(srv.join()));\n',
+        'std.console.write_line("served=" + str(srv.join()));\n',
     ])
     return "".join(lines)
 

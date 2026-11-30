@@ -18,7 +18,7 @@ let srv = std.http.server({
   "limits": {"max_requests": 1}
 });
 
-std.io.println(str(srv.listener["port"]));
+std.console.write_line(str(srv.listener["port"]));
 std.io.flush(std.io.stdout);
 
-std.io.println("served " + str(srv.serve()));
+std.console.write_line("served " + str(srv.serve()));

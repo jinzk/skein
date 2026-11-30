@@ -29,7 +29,7 @@ let srv = std.http.server({
 
 // Print the bound port before serving so callers can connect to port 0
 // without a race.
-std.io.println(str(srv.listener["port"]));
+std.console.write_line(str(srv.listener["port"]));
 std.io.flush(std.io.stdout);
 
-std.io.println("served " + str(srv.serve()));
+std.console.write_line("served " + str(srv.serve()));

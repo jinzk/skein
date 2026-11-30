@@ -39,7 +39,7 @@
 | 包管理安全与运维（M1） | 核心完成 | macOS `flock` 验证暂缓；交叉编译按需 |
 | 包生态与信任（M3） | 按需 | 公共生态暂缓，先支持私有/本地生态；SumDB / proxy / 私有认证按私有需求推进 |
 | JIT / VM 与 GC（M4） | 优化冻结 | moving GC 与 AOT / 字节码缓存均已确认不做；已完成记录见第 3 节 |
-| 文件 / stream API 归一化（P0–P1） | 已完成 | `std.fs` 路径与错误归一化、文件型配置字段统一为 `*_path`、标准流异步能力补齐；后续 P2/P3 见 [`file-api-refactor.md`](file-api-refactor.md) |
+| 文件 / stream / console / kv API 归一化（P0–P2.4） | 已完成 | `std.fs` 路径与错误归一化、文件型配置字段统一为 `*_path`、标准流异步能力补齐、控制台辅助迁至 `std.console`、`std.kv` 协议与 task 补齐；后续 P2/P3 见 [`file-api-refactor.md`](file-api-refactor.md) |
 | 长尾能力与体验（M5） | 按需 | 旧编码、HTTP/2 CONNECT、QUIC / HTTP3（按需实现）、REPL / LSP 体验、LevelDB / RocksDB |
 | 对象抽象 / `proto` / `ref` / Channel 模型（M8） | 功能已完成 | Channel 端点对、结构化 `proto`、struct 内联方法、`_` 包私有成员，以及 `ref` / `weak` / GC / channel payload 拒绝已落地；文档同步完成，仅剩 Windows x64 MinGW/MSVC CI 发布门槛 |
 | 用户自定义泛型（M9） | 已完成 | 泛型 struct/enum/函数/proto、显式实例化、约束、默认类型参数、裸 `Box` 补全、递归、VM/JIT 擦除、`std.meta` 泛型入口和 JSON envelope 已完成；通用二进制值格式不在当前范围，按需再评估 |
@@ -52,7 +52,7 @@
 
 最近完成：
 
-- 文件 API 归一化 P0–P1：`std.fs` 新路径与错误模型、文件型配置字段 `*_path`、标准流异步能力
+- 文件 API 归一化 P0–P2.3：`std.fs` 新路径与错误模型、文件型配置字段 `*_path`、标准流异步能力、控制台辅助迁至 `std.console`
 - 服务 CI：PostgreSQL / MySQL / Valkey 集成服务与全量 ctest
 - RBAC / 角色、权限 middleware、W3C trace context 与访问日志 trace 字段
 - `std.cache` Redis / Valkey 客户端与共享 Session / 限流 store
@@ -358,13 +358,13 @@ Windows x64 MinGW/MSVC CI 发布门槛。
 import std;
 proto Drawable {
   func draw(self);
-  func describe(self) { std.io.print("drawable"); }
+  func describe(self) { std.console.write("drawable"); }
 }
 
 struct Point {}
 
 impl Point {
-  func draw(self) { std.io.print("point"); }
+  func draw(self) { std.console.write("point"); }
 }
 
 func render(x: Drawable) { x.draw(); }
@@ -399,7 +399,7 @@ let b = ref Node { value: 2 };
 a.next = b;       // 强边：a -> b
 b.prev = a;       // 弱边：b -> a，不构成所有权环
 b.value = 9;
-std.io.print(a.next.value);  // 9，引用不是值快照
+std.console.write(a.next.value);  // 9，引用不是值快照
 ```
 
 规则：
@@ -993,8 +993,8 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
   [`file-api-refactor.md`](file-api-refactor.md) 的七个提交执行完成，方案与旧名迁移表见该文档。
   本次重构完成后，按该文档“本次重构完成后的后续计划”依次推进文件型配置字段归一化、
   标准流异步能力补齐、控制台辅助 API 归属、`std.kv` 协议补齐、文件监听 API 和
-  `std.config` 独立库；其中 JSON 分层配置已落地，基于 `std.fs.watch`
-  的 `watch` 重载仍需等文件监听 API 实现。
+  `std.config` 独立库；前五项均已完成，JSON 分层配置也已落地，`std.config`
+  独立库及其基于 `std.fs.watch` 的 `watch` 重载可作为后续增强。
 
 - `SKEIN_JIT` 运行时默认开启（JIT 构建）；`SKEIN_JIT=0` 保留 kill switch。
 - pair/tuple 字面量要求 `(a, b)`，可用于 let/const、函数参数和 match；

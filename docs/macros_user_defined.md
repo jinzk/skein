@@ -192,7 +192,7 @@ G3 边界在定义期执行：模板体不得生成 `struct` / `enum` / `proto` 
 ```text
 import std;
 with_value!(x, 1 + 2) {
-  std.io.println(str(x));
+  std.console.write_line(str(x));
 }
 
 call_all!(add, 1, 2, 3);
@@ -385,7 +385,7 @@ macro wrap(value: expr, body: block) {
 
 let tmp = 1;
 wrap!(2) {
-  std.io.println(str(tmp));   // 指向调用点的 tmp，而不是宏内部的 tmp
+  std.console.write_line(str(tmp));   // 指向调用点的 tmp，而不是宏内部的 tmp
 }
 ```
 

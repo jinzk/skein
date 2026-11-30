@@ -65,6 +65,7 @@ const char *builtin_kind_name(enum type_constraint_kind kind) {
         case TYPE_PROCESS_PIPE: return "process_pipe";
         case TYPE_PROCESS_HANDLE: return "process_handle";
         case TYPE_FILE: return "file";
+        case TYPE_FS_WATCHER: return "watcher";
         case TYPE_PAIR: return "pair";
         case TYPE_UNION: return "union";
         case TYPE_TUPLE: return "tuple";

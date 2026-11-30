@@ -6,6 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+find_package(Threads REQUIRED)
+
 option(SKEIN_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
 option(SKEIN_TSAN "Build with ThreadSanitizer" OFF)
 option(SKEIN_ENABLE_NIGHTLY "Register long-running nightly soak tests" OFF)
@@ -460,6 +462,7 @@ add_library(skein_builtins STATIC
   src/builtins/builders.cpp
   src/builtins/filetype.cpp
   src/builtins/fs_extra.cpp
+  src/builtins/fs_watch.cpp
   src/builtins/http.cpp
   src/builtins/http_client.cpp
   src/builtins/http1_parser.cpp
@@ -496,6 +499,7 @@ target_link_libraries(skein_builtins PUBLIC
   ${SKEIN_LIBUV_TARGET}
   ${SKEIN_PCRE2_TARGET}
   Boost::context
+  Threads::Threads
 )
 
 add_executable(${PROJECT_NAME}
@@ -867,6 +871,15 @@ endif()
 
 if(WIN32)
   target_link_libraries(skein_builtins PUBLIC ws2_32 shell32)
+endif()
+
+if(APPLE)
+  find_library(SKEIN_CORE_SERVICES_LIBRARY CoreServices REQUIRED)
+  find_library(SKEIN_CORE_FOUNDATION_LIBRARY CoreFoundation REQUIRED)
+  target_link_libraries(skein_builtins PUBLIC
+    ${SKEIN_CORE_SERVICES_LIBRARY}
+    ${SKEIN_CORE_FOUNDATION_LIBRARY}
+  )
 endif()
 
 include(CTest)

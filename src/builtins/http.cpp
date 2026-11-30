@@ -4342,10 +4342,10 @@ std::string make_reuse_port_bootstrap(
               escape_skein_string(unsupported_message) + "\"}\n";
     source += "});\n";
     source += "srv.start();\n";
-    source += "std.io.println(\"ready\");\n";
+    source += "std.console.write_line(\"ready\");\n";
     source += "std.io.flush(std.io.stdout);\n";
     source += "let served = srv.join();\n";
-    source += "std.io.println(\"served=\" + str(served));\n";
+    source += "std.console.write_line(\"served=\" + str(served));\n";
     return source;
 }
 #endif

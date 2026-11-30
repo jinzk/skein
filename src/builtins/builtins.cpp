@@ -21,6 +21,7 @@
 #include "file_lock.h"
 #include "example_binding.h"
 #include "fs_extra.h"
+#include "fs_watch.h"
 #include "generator.h"
 #include "http.h"
 #include "http2.h"
@@ -670,6 +671,8 @@ struct value_t *call_builtin(int functype,
     if ((functype >= B_fs_listdir && functype <= B_fs_glob) ||
         functype == B_fs_mkdtemp)
         return call_fs_extra_builtin(functype, args);
+    if (functype == B_fs_watch)
+        return call_fs_watch_builtin(functype, args);
     if (functype >= B_env_get && functype <= B_env_all)
         return call_env_builtin(functype, args);
     if ((functype >= B_sys_args && functype <= B_sys_os_info) ||
@@ -839,6 +842,12 @@ struct value_t *call_builtin(int functype,
     } else if (functype == B_fs_open) {
         if (args.size() < 2 || args.size() > 3) {
             yyerror("std.fs.open expects 2 or 3 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_fs_watch) {
+        if (args.empty() || args.size() > 2) {
+            yyerror("std.fs.watch expects 1 or 2 arguments, got %d",
                     (int)args.size());
             return NULL;
         }

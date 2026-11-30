@@ -1424,6 +1424,10 @@ struct Checker : public BuiltinContext {
         const TypeNode *thread_future = type_builtin(TYPE_THREAD_FUTURE);
         const TypeNode *dict_any = type_container(
             TYPE_DICT, {type_builtin(TYPE_STRING), type_any()});
+        const TypeNode *event_list =
+            type_container(TYPE_LIST, {dict_any});
+        const TypeNode *event_task =
+            type_container(TYPE_TASK, {event_list});
 
         auto callable = [](std::initializer_list<const TypeNode *> params,
                            const TypeNode *result, int optional = 0) {
@@ -1483,6 +1487,15 @@ struct Checker : public BuiltinContext {
                 if (std::strcmp(name, "try_wait") == 0)
                     return callable({}, dict_any);
                 if (std::strcmp(name, "cancel") == 0)
+                    return callable({}, boolean);
+                return NULL;
+
+            case TYPE_FS_WATCHER:
+                if (std::strcmp(name, "events") == 0)
+                    return callable({integer}, event_list, 1);
+                if (std::strcmp(name, "events_task") == 0)
+                    return callable({integer}, event_task, 1);
+                if (std::strcmp(name, "close") == 0)
                     return callable({}, boolean);
                 return NULL;
 

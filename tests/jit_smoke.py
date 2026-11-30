@@ -140,7 +140,7 @@ def main():
             "}\n"
             "let i = 0;\n"
             "while (i <= 20) {\n"
-            "  std.io.println(fib(i));\n"
+            "  std.console.write_line(fib(i));\n"
             "  i = i + 1;\n"
             "}\n",
             encoding="utf-8",
@@ -228,7 +228,7 @@ def main():
             '  total = total + "x";\n'
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(total);\n",
+            "std.console.write_line(total);\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "top-level-error", top_error)
@@ -239,7 +239,7 @@ def main():
             "  if (n <= 0) { return acc; }\n"
             "  return tail(n - 1, acc + 1);\n"
             "}\n"
-            "std.io.println(tail(1000, 0));\n",
+            "std.console.write_line(tail(1000, 0));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "tail-recursion", tail)
@@ -250,7 +250,7 @@ def main():
             "  if (n <= 0) { return acc; }\n"
             "  return tail(n - 1, acc + 1);\n"
             "}\n"
-            "std.io.println(tail(100000, 0));\n",
+            "std.console.write_line(tail(100000, 0));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "tail-deep-recursion", tail_deep)
@@ -265,7 +265,7 @@ def main():
             "  if (n == 0) { return false; }\n"
             "  return even(n - 1);\n"
             "}\n"
-            "std.io.println(even(100000));\n",
+            "std.console.write_line(even(100000));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "mutual-tail-recursion", mutual_tail)
@@ -282,7 +282,7 @@ def main():
             "  if (n <= 0) { return 0; }\n"
             "  return target(n);\n"
             "}\n"
-            "std.io.println(tail(10));\n",
+            "std.console.write_line(tail(10));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "tail-call-non-jit-target", tail_nonjit)
@@ -306,7 +306,7 @@ def main():
             "  let a = n; a++; ++a;\n"
             "  return x + y + z + a;\n"
             "}\n"
-            "std.io.println(calc(7));\n",
+            "std.console.write_line(calc(7));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "compound-and-bitops", ops)
@@ -325,9 +325,9 @@ def main():
             "  return m[0][1];\n"
             "}\n"
             "let xs = [10, 20];\n"
-            "std.io.println(calc(1, xs, 1));\n"
-            "std.io.println(xs);\n"
-            "std.io.println(nested([[1, 2], [3, 4]]));\n",
+            "std.console.write_line(calc(1, xs, 1));\n"
+            "std.console.write_line(xs);\n"
+            "std.console.write_line(nested([[1, 2], [3, 4]]));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "compound-param-index", ops_param)
@@ -355,8 +355,8 @@ def main():
             "  if (y) { return g + x + z; }\n"
             "  return 0;\n"
             "}\n"
-            "std.io.println(f(3));\n"
-            "std.io.println(g);\n",
+            "std.console.write_line(f(3));\n"
+            "std.console.write_line(g);\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "global-compound-unary", global_ops)
@@ -373,7 +373,7 @@ def main():
         pattern_error = tmp_path / "pattern_error.skein"
         pattern_error.write_text(
             "import std;\nfunc add([a, b]) { return a + b; }\n"
-            "std.io.println(add([1, 2]));\n"
+            "std.console.write_line(add([1, 2]));\n"
             "add([1]);\n",
             encoding="utf-8",
         )
@@ -382,7 +382,7 @@ def main():
         pattern_dict_error = tmp_path / "pattern_dict_error.skein"
         pattern_dict_error.write_text(
             "import std;\nfunc pair({x, y}) { return x + y; }\n"
-            'std.io.println(pair({"x": 1, "y": 2}));\n'
+            'std.console.write_line(pair({"x": 1, "y": 2}));\n'
             'pair({"x": 1});\n',
             encoding="utf-8",
         )
@@ -392,10 +392,10 @@ def main():
         suspend_gen.write_text(
             "import std;\n"
             "func work(n) { yield n + 1; }\n"
-            'std.io.println(std.generator.next(work(1))["value"]);\n'
-            'std.io.println(std.generator.next(work(2))["value"]);\n'
+            'std.console.write_line(std.generator.next(work(1))["value"]);\n'
+            'std.console.write_line(std.generator.next(work(2))["value"]);\n'
             "func gen() { yield 1; yield 2; }\n"
-            "for (let x in gen()) { std.io.println(x); }\n",
+            "for (let x in gen()) { std.console.write_line(x); }\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "suspend-generator", suspend_gen)
@@ -427,10 +427,10 @@ def main():
             "let i = 0;\n"
             "while (i < 300) {\n"
             "  let r = c();\n"
-            "  if (i == 0) { std.io.println(r); }\n"
+            "  if (i == 0) { std.console.write_line(r); }\n"
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(str(i));\n"
+            "std.console.write_line(str(i));\n"
             "func make_tail(base) {\n"
             "  func step(n) {\n"
             "    if (n <= 0) { return base; }\n"
@@ -438,7 +438,7 @@ def main():
             "  }\n"
             "  return step;\n"
             "}\n"
-            "std.io.println(str(make_tail(7)(100000)));\n",
+            "std.console.write_line(str(make_tail(7)(100000)));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "closure-upvalues", closure_ops)
@@ -472,13 +472,13 @@ def main():
             "  total = total + add(1);\n"
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(str(total));\n"
+            "std.console.write_line(str(total));\n"
             "let k = 0;\n"
             "while (k < 200) {\n"
             "  let pair = make_pair();\n"
             "  let a = pair[0]();\n"
             "  let b = pair[0]();\n"
-            "  if (k == 0) { std.io.println(str(a) + str(b) + str(pair[1]())); }\n"
+            "  if (k == 0) { std.console.write_line(str(a) + str(b) + str(pair[1]())); }\n"
             "  k = k + 1;\n"
             "}\n",
             encoding="utf-8",
@@ -505,8 +505,8 @@ def main():
             "  return total;\n"
             "}\n"
             "func flat(n) { return n + 1; }\n"
-            "std.io.println(str(count(10)));\n"
-            "std.io.println(str(flat(1)));\n",
+            "std.console.write_line(str(count(10)));\n"
+            "std.console.write_line(str(flat(1)));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "loop-first-call", loop_first, threshold="100")
@@ -625,15 +625,15 @@ def main():
             "  }\n"
             "  return total;\n"
             "}\n"
-            "std.io.println(str(sum_list(5)));\n"
-            "std.io.println(str(sum_dict()));\n"
-            "std.io.println(str(sum_text()));\n"
-            "std.io.println(str(sum_deque()));\n"
-            "std.io.println(str(sum_heap()));\n"
-            "std.io.println(str(sum_set()));\n"
-            "std.io.println(str(sum_gen(6)));\n"
-            "std.io.println(str(nested()));\n"
-            "std.io.println(str(early_exit()));\n"
+            "std.console.write_line(str(sum_list(5)));\n"
+            "std.console.write_line(str(sum_dict()));\n"
+            "std.console.write_line(str(sum_text()));\n"
+            "std.console.write_line(str(sum_deque()));\n"
+            "std.console.write_line(str(sum_heap()));\n"
+            "std.console.write_line(str(sum_set()));\n"
+            "std.console.write_line(str(sum_gen(6)));\n"
+            "std.console.write_line(str(nested()));\n"
+            "std.console.write_line(str(early_exit()));\n"
             "let i = 0;\n"
             "while (i < 200) {\n"
             "  sum_list(4);\n"
@@ -677,9 +677,9 @@ def main():
             "let i = 0;\n"
             "let last = 0;\n"
             "while (i < 200) { last = demo.bump(); i = i + 1; }\n"
-            "std.io.println(str(last));\n"
-            "std.io.println(str(demo.add(10)));\n"
-            "std.io.println(str(demo.value));\n",
+            "std.console.write_line(str(last));\n"
+            "std.console.write_line(str(demo.add(10)));\n"
+            "std.console.write_line(str(demo.value));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "name-mode", name_main)
@@ -713,12 +713,12 @@ def main():
             "  sum = sum + (r[\"body\"]).length();\n"
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(str(sum));\n"
-            "std.io.println(str(app.dispatch({\"method\": \"GET\", \"path\": \"/static\"})"
+            "std.console.write_line(str(sum));\n"
+            "std.console.write_line(str(app.dispatch({\"method\": \"GET\", \"path\": \"/static\"})"
             "[\"body\"]));\n"
-            "std.io.println(str(app.dispatch({\"method\": \"POST\", \"path\": \"/static\"})"
+            "std.console.write_line(str(app.dispatch({\"method\": \"POST\", \"path\": \"/static\"})"
             "[\"status\"]));\n"
-            "std.io.println(str(app.dispatch({\"method\": \"GET\", \"path\": \"/missing\"})"
+            "std.console.write_line(str(app.dispatch({\"method\": \"GET\", \"path\": \"/missing\"})"
             "[\"status\"]));\n",
             encoding="utf-8",
         )
@@ -754,9 +754,9 @@ def main():
             "  if (name_of(i % 3) == \"r\") { total = total + 1; }\n"
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(str(total));\n"
-            "std.io.println(str(name_of(1)));\n"
-            "std.io.println(str(pick(2)));\n",
+            "std.console.write_line(str(total));\n"
+            "std.console.write_line(str(name_of(1)));\n"
+            "std.console.write_line(str(pick(2)));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "enum-field-or-enum", enum_ops)
@@ -784,8 +784,8 @@ def main():
             "let i = 0;\n"
             "let total = 0;\n"
             "while (i < 300) { total = total + bump(\"n\"); i = i + 1; }\n"
-            "std.io.println(str(total));\n"
-            "std.io.println(str(bump(\"n\")));\n",
+            "std.console.write_line(str(total));\n"
+            "std.console.write_line(str(bump(\"n\")));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "upvalue-index-write", upvalue_index)
@@ -814,12 +814,12 @@ def main():
             "  hits = hits + v;\n"
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(str(hits));\n"
-            "std.io.println(str(maybe(0)));\n"
+            "std.console.write_line(str(hits));\n"
+            "std.console.write_line(str(maybe(0)));\n"
             "let caught = maybe(5) on error(e) {\n"
             "  std.error.recover!(std.error.message(e));\n"
             "};\n"
-            "std.io.println(caught);\n",
+            "std.console.write_line(caught);\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "fail-catch", fail_probe)
@@ -874,13 +874,13 @@ def main():
             "    std.error.recover!({\"message\": std.error.message(e)});\n"
             "  };\n"
             "}\n"
-            "std.io.println(str(nested(1)));\n"
-            "std.io.println(str(pass_outer()));\n"
-            "std.io.println(str(handler_throws()));\n"
-            "std.io.println(str(outer_catches_error()));\n"
-            "std.io.println(str(use_result(0)));\n"
-            "std.io.println(str(use_result(5)));\n"
-            "std.io.println(boxed(1)[\"message\"]);\n"
+            "std.console.write_line(str(nested(1)));\n"
+            "std.console.write_line(str(pass_outer()));\n"
+            "std.console.write_line(str(handler_throws()));\n"
+            "std.console.write_line(str(outer_catches_error()));\n"
+            "std.console.write_line(str(use_result(0)));\n"
+            "std.console.write_line(str(use_result(5)));\n"
+            "std.console.write_line(boxed(1)[\"message\"]);\n"
             "let i = 0;\n"
             "let total = 0;\n"
             "while (i < 200) {\n"
@@ -888,7 +888,7 @@ def main():
             "          handler_throws() + outer_catches_error();\n"
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(str(total));\n",
+            "std.console.write_line(str(total));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "handler-ops", handler_ops)
@@ -907,15 +907,15 @@ def main():
         defer_ops.write_text(
             "import std;\n"
             "func basic(n) {\n"
-            "  defer std.io.print(\"d1:\" + str(n) + \";\");\n"
-            "  defer std.io.print(\"d2;\");\n"
+            "  defer std.console.write(\"d1:\" + str(n) + \";\");\n"
+            "  defer std.console.write(\"d2;\");\n"
             "  return n * 2;\n"
             "}\n"
             "func block(n) {\n"
             "  let total = 0;\n"
             "  let i = 0;\n"
             "  while (i < n) {\n"
-            "    defer std.io.print(\"iter\" + str(i) + \";\");\n"
+            "    defer std.console.write(\"iter\" + str(i) + \";\");\n"
             "    total = total + i;\n"
             "    i = i + 1;\n"
             "  }\n"
@@ -923,41 +923,41 @@ def main():
             "}\n"
             "func captured() {\n"
             "  let x = 1;\n"
-            "  defer std.io.print(\"x=\" + str(x) + \";\");\n"
+            "  defer std.console.write(\"x=\" + str(x) + \";\");\n"
             "  x = 9;\n"
             "  return x;\n"
             "}\n"
             "func outer() {\n"
             "  let y = 1;\n"
             "  func inner() {\n"
-            "    defer std.io.print(\"y=\" + str(y) + \";\");\n"
+            "    defer std.console.write(\"y=\" + str(y) + \";\");\n"
             "    y = y + 1;\n"
             "    return y;\n"
             "  }\n"
             "  return inner();\n"
             "}\n"
             "func early(n) {\n"
-            "  defer std.io.print(\"early;\");\n"
+            "  defer std.console.write(\"early;\");\n"
             "  if (n > 0) { return 1; }\n"
             "  return 2;\n"
             "}\n"
             "func failing() {\n"
-            "  defer std.io.print(\"cleanup;\");\n"
+            "  defer std.console.write(\"cleanup;\");\n"
             "  std.error.fail!(\"boom\");\n"
             "}\n"
             "func caller() {\n"
             "  return failing() on error(e) {\n"
-            "    std.io.print(\"caught;\");\n"
+            "    std.console.write(\"caught;\");\n"
             "    std.error.recover!(1);\n"
             "  };\n"
             "}\n"
-            "std.io.println(str(basic(3)));\n"
-            "std.io.println(str(block(3)));\n"
-            "std.io.println(str(captured()));\n"
-            "std.io.println(str(outer()));\n"
-            "std.io.println(str(early(1)));\n"
-            "std.io.println(str(early(0)));\n"
-            "std.io.println(str(caller()));\n"
+            "std.console.write_line(str(basic(3)));\n"
+            "std.console.write_line(str(block(3)));\n"
+            "std.console.write_line(str(captured()));\n"
+            "std.console.write_line(str(outer()));\n"
+            "std.console.write_line(str(early(1)));\n"
+            "std.console.write_line(str(early(0)));\n"
+            "std.console.write_line(str(caller()));\n"
             "let i = 0;\n"
             "while (i < 100) {\n"
             "  basic(1);\n"
@@ -985,11 +985,11 @@ def main():
             "let xs = [1, 2, 3];\n"
             "let total = 0;\n"
             "for (let x in xs) { total = total + add(x, 1); }\n"
-            "std.io.println(str(total));\n"
+            "std.console.write_line(str(total));\n"
             "let i = 0;\n"
             "while (i < 200) { total = total + add(i, 2); i = i + 1; }\n"
-            "std.io.println(str(total));\n"
-            "std.io.println(str(add(xs[0], xs[2])));\n",
+            "std.console.write_line(str(total));\n"
+            "std.console.write_line(str(add(xs[0], xs[2])));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "top-level-statements", top_level)
@@ -1026,10 +1026,10 @@ def main():
             "  return x > 0;\n"
             "}\n"
             "let mapped = std.list.map([1, 2, 3], heavy);\n"
-            "std.io.println(str((mapped).length()));\n"
-            "std.io.println(str(std.list.filter([1, 2, 3], pred)));\n"
-            "std.io.println(str(std.list.sort([3, 1, 2], cmp)));\n"
-            "std.io.println(str(std.list.reduce([1, 2, 3],\n"
+            "std.console.write_line(str((mapped).length()));\n"
+            "std.console.write_line(str(std.list.filter([1, 2, 3], pred)));\n"
+            "std.console.write_line(str(std.list.sort([3, 1, 2], cmp)));\n"
+            "std.console.write_line(str(std.list.reduce([1, 2, 3],\n"
             "                            func(a, b) { return heavy(a) + b; }, 0)));\n",
             encoding="utf-8",
         )
@@ -1056,7 +1056,7 @@ def main():
             "  let r = f() on error(e) { std.error.recover!(0); };\n"
             "  i = i + 1;\n"
             "}\n"
-            "std.io.println(\"ok\");\n",
+            "std.console.write_line(\"ok\");\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "closure-const-error", closure_const)
@@ -1090,7 +1090,7 @@ def main():
             "}\n"
             "pool.close();\n"
             "pool.join();\n"
-            "std.io.println(str(total));\n",
+            "std.console.write_line(str(total));\n",
             encoding="utf-8",
         )
         ok &= compare(binary, "native-wait", native_wait)
@@ -1175,7 +1175,7 @@ def main():
             "let i = 0;\n"
             "let total = 0;\n"
             "while (i < 20) { total = ping(total); i = i + 1; }\n"
-            "std.io.println(total);\n",
+            "std.console.write_line(total);\n",
             encoding="utf-8",
         )
         default_env = dict(os.environ)

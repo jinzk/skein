@@ -20,7 +20,7 @@ let checksum = 0;
 for (let i in std.utils.range(20000)) {
   checksum = checksum + static_app.dispatch(static_req)["status"];
 }
-std.io.print("static 100 routes x20000: " +
+std.console.write("static 100 routes x20000: " +
       str(std.time.monotonic_ms() - start) + " ms (" + str(checksum) + ")");
 
 // Dynamic routes: trie lookup.
@@ -34,7 +34,7 @@ checksum = 0;
 for (let i in std.utils.range(5000)) {
   checksum = checksum + (dynamic_app.dispatch(dynamic_req)["body"]).length();
 }
-std.io.print("dynamic 100 routes x5000: " +
+std.console.write("dynamic 100 routes x5000: " +
       str(std.time.monotonic_ms() - start) + " ms (" + str(checksum) + ")");
 
 // Larger trie: dispatch cost should stay roughly flat.
@@ -43,7 +43,7 @@ let large_app = route.new();
 for (let i in std.utils.range(1000)) {
   large_app.get("/api/v1/resource" + str(i) + "/:id", _id_handler);
 }
-std.io.print("register 1000 routes: " + str(std.time.monotonic_ms() - start) + " ms");
+std.console.write("register 1000 routes: " + str(std.time.monotonic_ms() - start) + " ms");
 
 let large_req = {"method": "GET", "path": "/api/v1/resource999/42"};
 start = std.time.monotonic_ms();
@@ -51,5 +51,5 @@ checksum = 0;
 for (let i in std.utils.range(5000)) {
   checksum = checksum + (large_app.dispatch(large_req)["body"]).length();
 }
-std.io.print("dynamic 1000 routes x5000: " +
+std.console.write("dynamic 1000 routes x5000: " +
       str(std.time.monotonic_ms() - start) + " ms (" + str(checksum) + ")");

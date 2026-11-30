@@ -11,17 +11,17 @@ import harness
 MESSY = (
     "import std;\n"
     "func add(a:int,b:int):int{return a+b;}\n"
-    'if(true){std.io.println("x+y");}else{std.io.println("no");}\n'
+    'if(true){std.console.write_line("x+y");}else{std.console.write_line("no");}\n'
     "let xs:list[int]=[1,2,3];// trailing\n"
-    "std.io.print(xs);\n"
+    "std.console.write(xs);\n"
 )
 
 EXPECTED = (
     "import std;\n"
     "func add(a: int, b: int): int { return a + b; }\n"
-    'if (true) { std.io.println("x+y"); } else { std.io.println("no"); }\n'
+    'if (true) { std.console.write_line("x+y"); } else { std.console.write_line("no"); }\n'
     "let xs: list[int] = [1, 2, 3];  // trailing\n"
-    "std.io.print(xs);\n"
+    "std.console.write(xs);\n"
 )
 
 
@@ -115,18 +115,18 @@ def run_cases():
         "if (false) {\n"
         "}\n"
         "else if (true) {\n"
-        '  std.io.print("q");\n'
+        '  std.console.write("q");\n'
         "}\n"
         "else {\n"
-        '  std.io.print("r");\n'
+        '  std.console.write("r");\n'
         "}\n"
     )
     else_if_expected = (
         "if (false) {\n"
         "} else if (true) {\n"
-        '  std.io.print("q");\n'
+        '  std.console.write("q");\n'
         "} else {\n"
-        '  std.io.print("r");\n'
+        '  std.console.write("r");\n'
         "}\n"
     )
     else_if_path = write_temp(else_if_source)
@@ -139,10 +139,10 @@ def run_cases():
 
     block_while_source = (
         "do {\n"
-        '  std.io.print("x");\n'
+        '  std.console.write("x");\n'
         "};\n"
         "while (false) {\n"
-        '  std.io.print("y");\n'
+        '  std.console.write("y");\n'
         "}\n"
     )
     block_while_path = write_temp(block_while_source)
@@ -223,7 +223,7 @@ def run_cases():
         " return 7;\n"
         "}\n"
         "do {\n"
-        ' std.io.println("x");\n'
+        ' std.console.write_line("x");\n'
         "}\n"
         "while (false);\n"
     )
@@ -232,7 +232,7 @@ def run_cases():
         "  return 7;\n"
         "}\n"
         "do {\n"
-        '  std.io.println("x");\n'
+        '  std.console.write_line("x");\n'
         "} while (false);\n"
     )
     decl_path = write_temp(decl_source)
@@ -250,7 +250,7 @@ def run_cases():
         "let x:int=1; // trailing\n"
         "\n"
         "\n"
-        "std.io.print(x);\n"
+        "std.console.write(x);\n"
     )
     comment_expected = (
         "#!/usr/bin/env skein\n"
@@ -258,7 +258,7 @@ def run_cases():
         "// header\n"
         "let x: int = 1;  // trailing\n"
         "\n"
-        "std.io.print(x);\n"
+        "std.console.write(x);\n"
     )
     comment_path = write_temp(comment_source)
     try:
@@ -271,25 +271,25 @@ def run_cases():
     comment_layout_source = (
         "if (true) // note\n"
         "{\n"
-        "  std.io.println(\"x\");\n"
+        "  std.console.write_line(\"x\");\n"
         "}\n"
         "if (true) {\n"
-        "  std.io.println(\"a\");\n"
+        "  std.console.write_line(\"a\");\n"
         "} // tail\n"
         "else {\n"
-        "  std.io.println(\"b\");\n"
+        "  std.console.write_line(\"b\");\n"
         "}\n"
     )
     comment_layout_expected = (
         "if (true)  // note\n"
         "{\n"
-        "  std.io.println(\"x\");\n"
+        "  std.console.write_line(\"x\");\n"
         "}\n"
         "if (true) {\n"
-        "  std.io.println(\"a\");\n"
+        "  std.console.write_line(\"a\");\n"
         "}  // tail\n"
         "else {\n"
-        "  std.io.println(\"b\");\n"
+        "  std.console.write_line(\"b\");\n"
         "}\n"
     )
     comment_layout_path = write_temp(comment_layout_source)
@@ -355,8 +355,8 @@ def run_cases():
     finally:
         os.unlink(invalid_path)
 
-    crlf_source = "let x:int=1;\nstd.io.print(x);\n"
-    crlf_expected = "let x: int = 1;\r\nstd.io.print(x);\r\n"
+    crlf_source = "let x:int=1;\nstd.console.write(x);\n"
+    crlf_expected = "let x: int = 1;\r\nstd.console.write(x);\r\n"
     crlf_path = write_temp(crlf_source, newline="\r\n")
     try:
         result = run_fmt(crlf_path)
@@ -364,7 +364,7 @@ def run_cases():
         assert result.stdout == crlf_expected.encode("utf-8"), repr(result.stdout)
 
         formatted_path = write_temp(
-            "let x: int = 1;\nstd.io.print(x);\n", newline="\r\n"
+            "let x: int = 1;\nstd.console.write(x);\n", newline="\r\n"
         )
         try:
             check = run_fmt("--check", formatted_path)
@@ -456,7 +456,7 @@ def run_cases():
         "let b=2;\n"
         "fail! b;\n"
         "let t=launch f();\n"
-        "std.io.println(str(wait! t));\n"
+        "std.console.write_line(str(wait! t));\n"
         "let v=await f();\n"
     )
     macro_expected = (
@@ -468,7 +468,7 @@ def run_cases():
         "let b = 2;\n"
         "fail! b;\n"
         "let t = launch f();\n"
-        "std.io.println(str(wait! t));\n"
+        "std.console.write_line(str(wait! t));\n"
         "let v = await f();\n"
     )
     macro_path = write_temp(macro_source)
@@ -500,7 +500,7 @@ def run_cases():
         "macro lit(x:expr[literal]){return #x;}\n"
         "macro cst(x:expr[const]){return #x;}\n"
         "macro number(T:type[int,float]){let v:#T=0;return v;}\n"
-        "std.io.println(str(twice!(3)));\n"
+        "std.console.write_line(str(twice!(3)));\n"
     )
     user_macro_expected = (
         "macro twice(x: expr) { return #x * 2; }\n"
@@ -513,7 +513,7 @@ def run_cases():
         "macro lit(x: expr[literal]) { return #x; }\n"
         "macro cst(x: expr[const]) { return #x; }\n"
         "macro number(T: type[int, float]) { let v: #T = 0; return v; }\n"
-        "std.io.println(str(twice!(3)));\n"
+        "std.console.write_line(str(twice!(3)));\n"
     )
     user_macro_path = write_temp(user_macro_source)
     try:

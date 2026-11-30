@@ -121,7 +121,7 @@ def thread_driver_source(worker, rounds, workers, jobs):
         "}\n"
         f"for (let i = 0; i < {rounds}; i = i + 1) {{\n"
         "  let value = soak_round(i);\n"
-        f'  std.io.print("{ROUND_PREFIX}"); std.io.print(i); std.io.print(" "); std.io.println(value);\n'
+        f'  std.console.write("{ROUND_PREFIX}"); std.console.write(i); std.console.write(" "); std.console.write_line(value);\n'
         "  std.io.flush(std.io.stdout);\n"
         "}\n"
     )
@@ -140,11 +140,11 @@ def http_driver_source(worker, workers, total_requests):
         f'  "workers": {workers},\n'
         f'  "limits": {{"max_requests": {total_requests}}}\n'
         "});\n"
-        'std.io.println(str(srv.listener["port"]));\n'
+        'std.console.write_line(str(srv.listener["port"]));\n'
         "std.io.flush(std.io.stdout);\n"
         "srv.start();\n"
         "let served = srv.join();\n"
-        f'std.io.print("{SERVED_PREFIX}"); std.io.println(served);\n'
+        f'std.console.write("{SERVED_PREFIX}"); std.console.write_line(served);\n'
     )
 
 

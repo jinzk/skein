@@ -183,6 +183,7 @@ const builtin_type_name kBuiltinTypeNames[] = {
     {"process_pipe", "process_pipe", TYPE_PROCESS_PIPE},
     {"process_handle", "process_handle", TYPE_PROCESS_HANDLE},
     {"file", "file", TYPE_FILE},
+    {"watcher", "watcher", TYPE_FS_WATCHER},
     {"pair", "pair", TYPE_PAIR},
     {"union", "union", TYPE_UNION},
     {"tuple", "tuple", TYPE_TUPLE},
@@ -384,6 +385,9 @@ bool type_constraint_matches(const struct type_constraint *type,
         case TYPE_FILE:
             return value->type == T_userdata && userdata_name &&
                    std::strcmp(userdata_name, "file") == 0;
+        case TYPE_FS_WATCHER:
+            return value->type == T_userdata && userdata_name &&
+                   std::strcmp(userdata_name, "watcher") == 0;
         case TYPE_PAIR:
         case TYPE_TUPLE: {
             if (value->type != T_list)
@@ -485,6 +489,7 @@ const char *type_constraint_name(const struct type_constraint *type) {
         case TYPE_LISTENER: base = "listener"; break;
         case TYPE_STREAM: base = "stream"; break;
         case TYPE_FILE: base = "file"; break;
+        case TYPE_FS_WATCHER: base = "watcher"; break;
         case TYPE_PAIR: base = "pair"; break;
         case TYPE_UNION: base = "union"; break;
         case TYPE_TUPLE: base = "tuple"; break;

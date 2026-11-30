@@ -21,7 +21,7 @@ CASES = [
 let d = std.deque.new();
 let i = 0;
 while (i < {n}) { d = std.deque.push_back(d, i); i = i + 1; }
-std.io.print(std.deque.size(d));
+std.console.write(std.deque.size(d));
 """,
     },
     {
@@ -33,7 +33,7 @@ std.io.print(std.deque.size(d));
 let h = std.heap.new(func(a, b) { return a < b; });
 let i = 0;
 while (i < {n}) { h = std.heap.push(h, i); i = i + 1; }
-std.io.print(std.heap.size(h));
+std.console.write(std.heap.size(h));
 """,
     },
     {
@@ -45,7 +45,7 @@ std.io.print(std.heap.size(h));
 let xs = [];
 let i = 0;
 while (i < {n}) { xs = std.list.append(xs, i); i = i + 1; }
-std.io.print((xs).length());
+std.console.write((xs).length());
 """,
     },
     {
@@ -57,7 +57,7 @@ std.io.print((xs).length());
 let d = {};
 let i = 0;
 while (i < {n}) { d[i] = i; i = i + 1; }
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -71,7 +71,7 @@ let i = 0;
 while (i < {n}) { d[i] = i; i = i + 1; }
 let s = 0; i = 0;
 while (i < 4 * {n}) { s = s + d[i % {n}]; i = i + 1; }
-std.io.print(s);
+std.console.write(s);
 """,
     },
     {
@@ -85,7 +85,7 @@ let i = 0;
 while (i < {n}) { d[i] = i; i = i + 1; }
 i = 0;
 while (i < {n}) { d = std.dict.delete(d, i); i = i + 1; }
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -97,7 +97,7 @@ std.io.print((d).length());
 let s = std.set.new();
 let i = 0;
 while (i < {n}) { s = std.set.add(s, i); i = i + 1; }
-std.io.print(std.set.size(s));
+std.console.write(std.set.size(s));
 """,
     },
     {
@@ -109,7 +109,7 @@ std.io.print(std.set.size(s));
 let d = {};
 let i = 0;
 while (i < {n}) { d[(i, i + 1)] = i; i = i + 1; }
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -123,7 +123,7 @@ let i = 0;
 while (i < {n}) { d[(i, i + 1)] = i; i = i + 1; }
 let s = 0; i = 0;
 while (i < 4 * {n}) { s = s + d[(i % {n}, i % {n} + 1)]; i = i + 1; }
-std.io.print(s);
+std.console.write(s);
 """,
     },
     {
@@ -136,7 +136,7 @@ struct Key { id: int; tag: string; }
 let d = {};
 let i = 0;
 while (i < {n}) { d[Key { id: i, tag: \"x\" }] = i; i = i + 1; }
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -149,7 +149,7 @@ enum Key { Item { id: int; }; }
 let d = {};
 let i = 0;
 while (i < {n}) { d[Key.Item { id: i }] = i; i = i + 1; }
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -165,7 +165,7 @@ impl Key {
 let d = {};
 let i = 0;
 while (i < {n}) { d[Key { id: i, cache: [] }] = i; i = i + 1; }
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -177,7 +177,7 @@ std.io.print((d).length());
 let s = std.set.new();
 let i = 0;
 while (i < {n}) { s = std.set.add(s, (i, i + 1)); i = i + 1; }
-std.io.print(std.set.size(s));
+std.console.write(std.set.size(s));
 """,
     },
     {
@@ -194,7 +194,7 @@ impl User {
 let d = {};
 let i = 0;
 while (i < {n}) { d[User { id: i, cache: [] }] = i; i = i + 1; }
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -216,7 +216,7 @@ while (i < 4 * {n}) {
   s = s + d[User { id: i % {n}, cache: [i] }];
   i = i + 1;
 }
-std.io.print(s);
+std.console.write(s);
 """,
     },
     {
@@ -230,7 +230,7 @@ let users = std.list.map(std.utils.range({n}), func(i) {
   return User { id: i, cache: [] };
 });
 let d = std.dict.index_by(users, func(u) { return u.id; });
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -244,7 +244,7 @@ let users = std.list.map(std.utils.range({n}), func(i) {
   return User { id: i % 1000, cache: [] };
 });
 let d = std.dict.index_by(users, func(u) { return u.id; });
-std.io.print((d).length());
+std.console.write((d).length());
 """,
     },
     {
@@ -254,7 +254,7 @@ std.io.print((d).length());
         "imports": ("std", "std.set"),
         "src": """
 let s = std.set.from_list(std.utils.range({n}));
-std.io.print(std.set.size(s));
+std.console.write(std.set.size(s));
 """,
     },
     {
@@ -267,7 +267,7 @@ let edges = std.deque.new();
 let i = 1;
 while (i < {n}) { edges = std.deque.push_back(edges, [i, i + 1]); i = i + 1; }
 let g = graph.from_edges({n}, std.deque.to_list(edges));
-std.io.print((graph.bfs(g, 1)).length());
+std.console.write((graph.bfs(g, 1)).length());
 """,
     },
     {
@@ -279,7 +279,7 @@ std.io.print((graph.bfs(g, 1)).length());
 let g = graph.new();
 let i = 0;
 while (i < {n}) { let r = graph.add_node(g, i); g = r[\"graph\"]; i = i + 1; }
-std.io.print(graph.node_count(g));
+std.console.write(graph.node_count(g));
 """,
     },
     {
@@ -289,7 +289,7 @@ std.io.print(graph.node_count(g));
         "imports": ("std", "std.arena"),
         "src": """
 let s = arena.from_list(std.utils.range({n}));
-std.io.print(arena.size(s));
+std.console.write(arena.size(s));
 """,
     },
     {
@@ -301,7 +301,7 @@ std.io.print(arena.size(s));
 let s = arena.new();
 let i = 0;
 while (i < {n}) { let r = arena.add(s, i); s = r[\"arena\"]; i = i + 1; }
-std.io.print(arena.size(s));
+std.console.write(arena.size(s));
 """,
     },
     {
@@ -312,7 +312,7 @@ std.io.print(arena.size(s));
         "src": """
 let m = fsm.define(0, func(state, event) { return state + 1; });
 let ctx = m.run(m.start(), std.utils.range({n}));
-std.io.print(ctx.state);
+std.console.write(ctx.state);
 """,
     },
     {
@@ -324,7 +324,7 @@ std.io.print(ctx.state);
 let l = lru.new({n});
 let i = 0;
 while (i < {n}) { let r = lru.put(l, i, i); l = r[\"lru\"]; i = i + 1; }
-std.io.print(lru.size(l));
+std.console.write(lru.size(l));
 """,
     },
     {
@@ -339,7 +339,7 @@ while (i < 64) { let r = lru.put(l, i, i); l = r[\"lru\"]; i = i + 1; }
 i = 0;
 let sum = 0;
 while (i < {n}) { let r = lru.get(l, i % 64); l = r[\"lru\"]; sum = sum + r[\"value\"]; i = i + 1; }
-std.io.print(sum);
+std.console.write(sum);
 """,
     },
     {
@@ -349,7 +349,7 @@ std.io.print(sum);
         "imports": ("std",),
         "src": """
 let xs = std.utils.range({n});
-std.io.print((std.list.unique(xs)).length());
+std.console.write((std.list.unique(xs)).length());
 """,
     },
     {
@@ -359,7 +359,7 @@ std.io.print((std.list.unique(xs)).length());
         "imports": ("std",),
         "src": """
 let xs = std.utils.range({n});
-std.io.print((std.list.top_k(xs, 100)).length());
+std.console.write((std.list.top_k(xs, 100)).length());
 """,
     },
     {
@@ -370,7 +370,7 @@ std.io.print((std.list.top_k(xs, 100)).length());
         "src": """
 let a = {}; let b = {}; let i = 0;
 while (i < {n}) { a[i] = i; b[i] = i; i = i + 1; }
-std.io.print(a == b);
+std.console.write(a == b);
 """,
     },
 ]
@@ -408,7 +408,7 @@ def measure(binary, source, repeat, timeout):
 
 
 def baseline_source(imports):
-    return "".join(f"import {name};\n" for name in imports) + "std.io.print(1);\n"
+    return "".join(f"import {name};\n" for name in imports) + "std.console.write(1);\n"
 
 
 def main():

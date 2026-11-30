@@ -18,7 +18,7 @@ def run_cases():
         'func boom() { std.error.fail!("must not run"); }\n'
         'std.log.set_level("error");\n'
         'std.log.log!(info, "hidden", {"x": boom()});\n'
-        'std.io.println("guard-ok");\n'
+        'std.console.write_line("guard-ok");\n'
     )
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.splitlines() == ["guard-ok"], proc.stdout
@@ -36,7 +36,7 @@ def run_cases():
         'std.log.set_level("error");\n'
         'std.log.log!(error, "bad", {"x": 1});\n'
         'let v = std.log.log!(info, "guarded");\n'
-        'std.io.println(str(v));\n'
+        'std.console.write_line(str(v));\n'
     )
     assert proc.returncode == 0, proc.stderr
     assert " ERROR bad x=1" in proc.stderr, proc.stderr
@@ -55,7 +55,7 @@ def run_cases():
         "import std;\n"
         'let lg = std.log.new({"output": "stdout", "level": "trace"});\n'
         'func get_logger() {\n'
-        '  std.io.println("get");\n'
+        '  std.console.write_line("get");\n'
         '  return lg;\n'
         '}\n'
         'std.log.log_to!(get_logger(), debug, "once");\n'
@@ -66,7 +66,7 @@ def run_cases():
 
     check(
         "macro unary not preserved",
-        'import std;\nstd.io.println(str(!(1 == 2)));\n',
+        'import std;\nstd.console.write_line(str(!(1 == 2)));\n',
         stdout="true",
     )
     check(
@@ -92,7 +92,7 @@ def run_cases():
     )
     check(
         "macro mixed invocation rejects block",
-        'import std;\nstd.log.log!(info, "x") { std.io.println(1); };\n',
+        'import std;\nstd.log.log!(info, "x") { std.console.write_line(1); };\n',
         stderr="does not accept a block",
     )
     check(
@@ -123,7 +123,7 @@ def run_cases():
         'import std;\n'
         'std.log.set_level("error");\n'
         'std.log.log!(error, "bad");\n'
-        'std.io.println("log-ok");\n',
+        'std.console.write_line("log-ok");\n',
         stdout="log-ok",
         stderr=" ERROR bad",
     )
@@ -139,17 +139,17 @@ def run_cases():
         "canonical capture and control macros",
         'import std;\n'
         'let r = std.result.capture! { std.error.fail!("bad"); };\n'
-        'std.io.println(str(std.result.is_err(r)));\n',
+        'std.console.write_line(str(std.result.is_err(r)));\n',
         stdout="true",
     )
     check(
         "zero-argument and single-name macro shorthand",
         'import std;\n'
         'let r = capture! { fail!; };\n'
-        'std.io.println(str(std.result.is_err(r)));\n'
+        'std.console.write_line(str(std.result.is_err(r)));\n'
         'let msg = "boom";\n'
         'let s = capture! { fail! msg; };\n'
-        'std.io.println(str(std.result.is_err(s)));\n',
+        'std.console.write_line(str(std.result.is_err(s)));\n',
         stdout_all=["true", "true"],
     )
     check(
@@ -159,8 +159,8 @@ def run_cases():
         'let seven = 7;\n'
         'let a = boom() on error(e) { recover! seven; };\n'
         'let b = boom() on error(e) { std.error.recover!(7); };\n'
-        'std.io.println(str(a));\n'
-        'std.io.println(str(b));\n',
+        'std.console.write_line(str(a));\n'
+        'std.console.write_line(str(b));\n',
         stdout_all=["7", "7"],
     )
     check(
@@ -168,10 +168,10 @@ def run_cases():
         'func f(): int { return 42; }\n'
         'let t = launch f();\n'
         'let u = launch f();\n'
-        'std.io.println(str(wait!(t)));\n'
-        'std.io.println(str(wait! u));\n'
+        'std.console.write_line(str(wait!(t)));\n'
+        'std.console.write_line(str(wait! u));\n'
         'let v = launch f();\n'
-        'std.io.println(str(std.task.wait!(v)));\n',
+        'std.console.write_line(str(std.task.wait!(v)));\n',
         stdout_all=["42", "42", "42"],
     )
     check(
@@ -181,7 +181,7 @@ def run_cases():
     )
     check(
         "control macro rejects block",
-        'import std;\nfail! { std.io.println(1); };\n',
+        'import std;\nfail! { std.console.write_line(1); };\n',
         stderr="does not accept a block",
     )
     check(
@@ -200,7 +200,7 @@ def run_cases():
         "user macro expr fragment",
         'macro twice(x: expr) { return #x * 2; }\n'
         'func test(): int { return twice!(1 + 2); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="6",
     )
     check(
@@ -211,7 +211,7 @@ def run_cases():
         '  let g = keep!(identity[int]);\n'
         '  return g(7);\n'
         '}\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
@@ -223,9 +223,9 @@ def run_cases():
         '}\n'
         'func test(): int {\n'
         '  let outer = 100;\n'
-        '  return set_name!(v, 1 + 2) { std.io.println(str(outer)); };\n'
+        '  return set_name!(v, 1 + 2) { std.console.write_line(str(outer)); };\n'
         '}\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="100\n3",
     )
     check(
@@ -235,7 +235,7 @@ def run_cases():
         '  return #a ## _count;\n'
         '}\n'
         'func test(): int { return make!(user); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
@@ -245,7 +245,7 @@ def run_cases():
         '  return #a ## #b;\n'
         '}\n'
         'func test(): int { return make!(user, count); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="9",
     )
     check(
@@ -380,7 +380,7 @@ def run_cases():
         'struct user_code { value: int; }\n'
         'macro check(n: ident, v: expr) { return #v is #n ## _code; }\n'
         'func test(): bool { return check!(user, 11); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="false",
     )
     check(
@@ -406,7 +406,7 @@ def run_cases():
         'func add3(a: int, b: int, c: int): int { return a + b + c; }\n'
         'macro call_all(f: expr, args: expr...) { return #f(#args...); }\n'
         'func test(): int { return call_all!(add3, 1, 2, 3); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="6",
     )
     check(
@@ -453,7 +453,7 @@ def run_cases():
         'macro inc(x: expr) { #x + 1; }\n'
         'macro twice(x: expr) { inc!(#x) * 2; }\n'
         'func test(): int { return twice!(5); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="12",
     )
     check(
@@ -465,9 +465,9 @@ def run_cases():
         '}\n'
         'func test(): int {\n'
         '  let tmp = 100;\n'
-        '  return wrap!(2) { std.io.println(str(tmp)); };\n'
+        '  return wrap!(2) { std.console.write_line(str(tmp)); };\n'
         '}\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="100\n2",
     )
     check(
@@ -589,8 +589,8 @@ def run_cases():
         '  std.log.log!(info, "canonical");\n'
         '  return 7;\n'
         '}\n'
-        'std.io.println(str(bare()));\n'
-        'std.io.println(str(canonical()));\n',
+        'std.console.write_line(str(bare()));\n'
+        'std.console.write_line(str(canonical()));\n',
         stdout="101\n7",
         stderr=" INFO  canonical",
     )
@@ -604,8 +604,8 @@ def run_cases():
         '  std.log.log!(error, "canonical");\n'
         '  return 7;\n'
         '}\n'
-        'std.io.println(str(bare()));\n'
-        'std.io.println(str(canonical()));\n',
+        'std.console.write_line(str(bare()));\n'
+        'std.console.write_line(str(canonical()));\n',
         stdout="101\n7",
         stderr=" ERROR canonical",
     )
@@ -617,8 +617,8 @@ def run_cases():
         'let error = 2;\n'
         'let b = Box { on: on, error: error };\n'
         'func f() { std.error.fail!("x"); }\n'
-        'std.io.println(str(b.on + b.error));\n'
-        'std.io.println(str(f() on error(e) { std.error.recover!(on + error); }));\n',
+        'std.console.write_line(str(b.on + b.error));\n'
+        'std.console.write_line(str(f() on error(e) { std.error.recover!(on + error); }));\n',
         stdout="3\n3",
     )
     check(
@@ -648,14 +648,14 @@ def run_cases():
         "user macro type fragment annotation",
         'macro make(T: type, v: expr) { let x: #T = #v; return x; }\n'
         'func test(): int { return make!(int, 7); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
         "user macro type fragment cast",
         'macro cast_it(T: type, v: expr) { let x = #v as #T; return x; }\n'
         'func test(): int { return cast_it!(int, 7); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
@@ -664,14 +664,14 @@ def run_cases():
         'struct D { func draw(self) { } }\n'
         'macro is_p(P: type, v: expr) { return #v is #P; }\n'
         'func test(): bool { let d = D { }; return is_p!(Drawable, d); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="true",
     )
     check(
         "user macro type fragment nullable",
         "macro nullable(T: type, v: expr) { let x: #T? = #v; return x == null; }\n"
         "func test(): bool { return nullable!(int, 7); }\n"
-        "std.io.println(str(test()));\n",
+        "std.console.write_line(str(test()));\n",
         stdout="false",
     )
     check(
@@ -682,7 +682,7 @@ def run_cases():
         "  return 1;\n"
         "}\n"
         "func test(): int { return wrappers!(int); }\n"
-        "std.io.println(str(test()));\n",
+        "std.console.write_line(str(test()));\n",
         stdout="1",
     )
     check(
@@ -692,14 +692,14 @@ def run_cases():
         "  return f(7);\n"
         "}\n"
         "func test(): int { return mkfn!(int); }\n"
-        "std.io.println(str(test()));\n",
+        "std.console.write_line(str(test()));\n",
         stdout="7",
     )
     check(
         "user macro type fragment explicit generic type",
         'macro make(T: type, v: expr) { let x = #v as #T; return x; }\n'
         'func test(): list[int] { return make!(type(list[int]), [1, 2, 3]); }\n'
-        'std.io.println(str(test()[1]));\n',
+        'std.console.write_line(str(test()[1]));\n',
         stdout="2",
     )
     check(
@@ -708,7 +708,7 @@ def run_cases():
         'func test(): (int) -> int {\n'
         '  return make!(type((int) -> int), func(x: int): int -> x * 2);\n'
         '}\n'
-        'std.io.println(str(test()(5)));\n',
+        'std.console.write_line(str(test()(5)));\n',
         stdout="10",
     )
     check(
@@ -716,55 +716,55 @@ def run_cases():
         'macro inner(T: type) { let x = 1 as #T; return x; }\n'
         'macro outer(T: type) { return inner!(type(#T)); }\n'
         'func test(): int { return outer!(int); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="1",
     )
     check(
         "user macro type fragment must be a type name",
         'macro bad(T: type) { return 1; }\n'
         'func test(): int { return bad!(1 + 2); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="type fragment expects a type name",
     )
     check(
         "user macro type fragment cannot be a value",
         'macro bad(T: type) { let x = #T; return 1; }\n'
         'func test(): int { return bad!(int); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="type fragment cannot be used as a value or name",
     )
     check(
         "user macro expr fragment cannot be a type",
         'macro bad(T: expr, v: expr) { let x: #T = #v; return x; }\n'
         'func test(): int { return bad!(int, 7); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="macro fragment cannot be used here",
     )
     check(
         "user macro type argument requires a type fragment",
         'macro bad(v: expr) { return #v; }\n'
         'func test(): int { return bad!(type(int)); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="type argument requires a type fragment",
     )
     check(
         "user macro type argument rejects expression syntax",
         'macro bad(T: type) { let x = 1 as #T; return x; }\n'
         'func test(): int { return bad!(type(1 + 2)); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="syntax error",
     )
     check(
         "builtin macro rejects type argument",
         'std.log.log!(info, type(int));\n'
-        'std.io.println("ok");\n',
+        'std.console.write_line("ok");\n',
         stderr="type argument requires a type fragment",
     )
     check(
         "user macro type fragment rejects variadic",
         'macro bad(T: type...) { return 1; }\n'
         'func test(): int { return bad!(int); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="only expr parameters support '...'",
     )
     check(
@@ -775,21 +775,21 @@ def run_cases():
         '  return x.value;\n'
         '}\n'
         'func test(): int { return make!(int, 7); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
         "user macro cannot generate declarations",
         'macro bad() { func f() { return 1; } return f(); }\n'
         'func test(): int { return bad!(); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="macro template cannot generate declarations",
     )
     check(
         "user macro cannot generate struct declarations",
         'macro bad() { struct S { x: int; } return 1; }\n'
         'func test(): int { return bad!(); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="macro template cannot generate declarations",
     )
     check(
@@ -797,14 +797,14 @@ def run_cases():
         'proto P { func f(self); }\n'
         'macro bad() { impl P { } return 1; }\n'
         'func test(): int { return bad!(); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="macro template cannot generate declarations",
     )
     check(
         "user macro cannot generate generic declarations",
         'macro bad() { func f[T any]() { return 1; } return 1; }\n'
         'func test(): int { return bad!(); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="macro template cannot generate generic syntax",
     )
     check(
@@ -812,7 +812,7 @@ def run_cases():
         'func id[T any](x: T) { return x; }\n'
         'macro call(v: expr) { return id[int](#v); }\n'
         'func test(): int { return call!(7); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
@@ -820,7 +820,7 @@ def run_cases():
         'func id[T any](x: T) { return x; }\n'
         'macro get() { let g = id[int]; return g(7); }\n'
         'func test(): int { return get!(); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
@@ -944,7 +944,7 @@ def run_cases():
         'struct Box[T any] { value: T; }\n'
         'macro bad(T: expr) { let b = Box[#T] { value: 1 }; return 1; }\n'
         'func test(): int { return bad!(int); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="macro fragment cannot be used here",
     )
     check(
@@ -952,21 +952,21 @@ def run_cases():
         'struct Box[T any] { value: T; }\n'
         'macro bad(T: type) { let b = Box[#Z] { value: 1 }; return 1; }\n'
         'func test(): int { return bad!(int); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="unknown macro placeholder",
     )
     check(
         "user macro type fragment cannot reach introspection",
         'macro bad(T: type) { let k = std.type.kind_of(#T); return 1; }\n'
         'func test(): int { return bad!(int); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stderr="type fragment cannot be used as a value or name",
     )
     check(
         "user macro allows anonymous function expressions",
         'macro mk() { let f = func(x) { return x; }; return f(7); }\n'
         'func test(): int { return mk!(); }\n'
-        'std.io.println(str(test()));\n',
+        'std.console.write_line(str(test()));\n',
         stdout="7",
     )
     check(
@@ -982,14 +982,14 @@ def run_cases():
     check(
         "recursive user macro",
         'macro bad(x: expr) { return bad!(#x); }\n'
-        'std.io.println(str(bad!(1)));\n',
+        'std.console.write_line(str(bad!(1)));\n',
         stderr="recursive user macro calls are not allowed",
     )
     check(
         "mutually recursive user macros",
         'macro a(x: expr) { return b!(#x); }\n'
         'macro b(x: expr) { return a!(#x); }\n'
-        'std.io.println(str(a!(1)));\n',
+        'std.console.write_line(str(a!(1)));\n',
         stderr="recursive user macro calls are not allowed",
     )
     check(
@@ -1003,7 +1003,7 @@ def run_cases():
     check(
         "user macro wrong arity",
         'macro one(x: expr) { return #x; }\n'
-        'std.io.println(str(one!(1, 2)));\n',
+        'std.console.write_line(str(one!(1, 2)));\n',
         stderr="macro expects a different number of arguments",
     )
     check(
@@ -1015,15 +1015,15 @@ def run_cases():
     check(
         "user macro zero arguments",
         'macro forty_two() { 42; }\n'
-        'std.io.println(str(forty_two!()));\n'
-        'std.io.println(str(forty_two!));\n',
+        'std.console.write_line(str(forty_two!()));\n'
+        'std.console.write_line(str(forty_two!));\n',
         stdout="42\n42",
     )
     check(
         "user macro shorthand single name",
         'macro plus_one(x: expr) { #x + 1; }\n'
         'let x = 5;\n'
-        'std.io.println(str(plus_one! x));\n',
+        'std.console.write_line(str(plus_one! x));\n',
         stdout="6",
     )
 
@@ -1036,25 +1036,25 @@ def run_cases():
         'let s = "twice!(21)";\n'
         '// twice!(99)\n'
         'let twice = 7;\n'
-        'std.io.println(s);\n'
-        'std.io.println(str(twice));\n',
+        'std.console.write_line(s);\n'
+        'std.console.write_line(str(twice));\n',
         stdout="twice!(21)\n7",
     )
     check(
         "G5 unused macro is neither executed nor typechecked",
         'macro side() {\n'
         '  let x: int = "not checked before expansion";\n'
-        '  std.io.println("TEMPLATE RAN");\n'
+        '  std.console.write_line("TEMPLATE RAN");\n'
         '  return x;\n'
         '}\n'
-        'std.io.println("DONE");\n',
+        'std.console.write_line("DONE");\n',
         stdout="DONE",
     )
     check(
         "G5 macro is not a first-class value",
         'macro twice(x: expr) { return #x * 2; }\n'
         'let f = twice;\n'
-        'std.io.println(str(f(2)));\n',
+        'std.console.write_line(str(f(2)));\n',
         stderr="symbol not found twice",
     )
     check(
@@ -1142,7 +1142,7 @@ def run_cases():
             return run_file(write("main.skein", source))
 
         write("util.skein",
-              'import std;\nstd.io.println("UTIL RAN");\n'
+              'import std;\nstd.console.write_line("UTIL RAN");\n'
               'package util {\n'
               '  export func twice() { return 7; }\n'
               '  export macro twice(x: expr) { #x * 2; }\n'
@@ -1158,14 +1158,14 @@ def run_cases():
         proc = run_main(
             'import std;\nimport {twice, twice! as t} from util;\n'
             'func test(): int { return t!(21) + twice(); }\n'
-            'std.io.println(str(test()));\n')
+            'std.console.write_line(str(test()));\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["UTIL RAN", "49"], proc.stdout
 
         proc = run_main(
             'import std;\nimport {triple!} from util;\n'
             'func test(): int { return triple!(7); }\n'
-            'std.io.println(str(test()));\n')
+            'std.console.write_line(str(test()));\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["21"], proc.stdout
 
@@ -1175,7 +1175,7 @@ def run_cases():
             '  let tmp = 100;\n'
             '  return wrap2!(1 + 2) { tmp = 999; };\n'
             '}\n'
-            'std.io.println(str(test()));\n')
+            'std.console.write_line(str(test()));\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["3"], proc.stdout
 
@@ -1197,8 +1197,8 @@ def run_cases():
               'macro is_p(P: type, v: expr) { return #v is #P; }\n'
               'func test(): bool { return is_p!(lib.D, lib.make()); }\n'
               'func test_typed(): int { return typed!(); }\n'
-              'std.io.println(str(test()));\n'
-              'std.io.println(str(test_typed()));\n')
+              'std.console.write_line(str(test()));\n'
+              'std.console.write_line(str(test_typed()));\n')
         proc = run_file(os.path.join(tmp, "typed_main.skein"))
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["true", "7"], proc.stdout
@@ -1215,11 +1215,11 @@ def run_cases():
         proc = run_main(
             'import std;\nimport {six!} from chain;\n'
             'func test(): int { return six!(7); }\n'
-            'std.io.println(str(test()));\n')
+            'std.console.write_line(str(test()));\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["42"], proc.stdout
 
-        proc = run_main('import std;\nimport {missing!} from util;\nstd.io.println(1);\n')
+        proc = run_main('import std;\nimport {missing!} from util;\nstd.console.write_line(1);\n')
         assert proc.returncode != 0, proc.stdout
         assert "macro not exported by package: missing" in proc.stderr, \
             proc.stderr
@@ -1234,7 +1234,7 @@ def run_cases():
               '  import {am!} from a;\n'
               '  export macro bm(x: expr) { am!(#x); }\n'
               '}\n')
-        proc = run_main('import std;\nimport {am!} from a;\nstd.io.println(1);\n')
+        proc = run_main('import std;\nimport {am!} from a;\nstd.console.write_line(1);\n')
         assert proc.returncode != 0, proc.stdout
         assert "cyclic macro import" in proc.stderr, proc.stderr
 
@@ -1248,7 +1248,7 @@ def run_cases():
               '  import {am!} from a2;\n'
               '  export macro bm(x: expr) { am!(#x); }\n'
               '}\n')
-        proc = run_main('import std;\nimport {am!} from a2;\nstd.io.println(1);\n')
+        proc = run_main('import std;\nimport {am!} from a2;\nstd.console.write_line(1);\n')
         assert proc.returncode != 0, proc.stdout
         assert "cyclic macro import" in proc.stderr, proc.stderr
 
@@ -1256,12 +1256,12 @@ def run_cases():
             'import std;\nimport {twice!} from util;\n'
             'macro twice(x: expr) { #x * 3; }\n'
             'func test(): int { return twice!(7); }\n'
-            'std.io.println(str(test()));\n')
+            'std.console.write_line(str(test()));\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["21"], proc.stdout
 
         proc = run_main(
-            'import std;\nimport {twice!, twice! as twice} from util;\nstd.io.println(1);\n')
+            'import std;\nimport {twice!, twice! as twice} from util;\nstd.console.write_line(1);\n')
         assert proc.returncode != 0, proc.stdout
         assert "duplicate import alias" in proc.stderr, proc.stderr
 
@@ -1273,7 +1273,7 @@ def run_cases():
             'import std;\n'
             'std.log.set_level("error");\n'
             'import {info!} from shadow;\n'
-            'std.io.println(str(info!(1)));\n'
+            'std.console.write_line(str(info!(1)));\n'
             'std.log.log!(info, "bad");\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["2"], proc.stdout

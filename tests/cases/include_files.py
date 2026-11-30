@@ -37,9 +37,9 @@ def run_cases():
                      "import pkg;\n"
                      'include "shared/helpers.skein";\n'
                      'include "shared/helpers.skein";\n'
-                     'std.io.println(greet("main"));\n'
-                     "std.io.println(str(header_value));\n"
-                     "std.io.println(pkg.inside());\n")
+                     'std.console.write_line(greet("main"));\n'
+                     "std.console.write_line(str(header_value));\n"
+                     "std.console.write_line(pkg.inside());\n")
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == [
@@ -70,15 +70,15 @@ def run_cases():
                      "import std;\n"
                      "import pkg;\n"
                      'include "shared/main_types.skein";\n'
-                     "std.io.println(describe_main());\n"
-                     "std.io.println(pkg.info());\n")
+                     "std.console.write_line(describe_main());\n"
+                     "std.console.write_line(pkg.info());\n")
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["main|", "pkg|"], proc.stdout
 
     # Package/module declarations and executable statements are rejected.
     with tempfile.TemporaryDirectory() as tmp:
-        write(tmp, "bad_exec.skein", 'import std;\nstd.io.println("nope");\n')
+        write(tmp, "bad_exec.skein", 'import std;\nstd.console.write_line("nope");\n')
         main = write(tmp, "main_exec.skein",
                      'include "bad_exec.skein";\n')
         proc = run_file(main)
@@ -97,7 +97,7 @@ def run_cases():
         write(tmp, "ok.skein", "func ok() { return 1; }\n")
         main = write(tmp, "main_func.skein",
                      'import std;\nfunc outer() {\n  include "ok.skein";\n  return 1;\n}\n'
-                     "std.io.println(str(outer()));\n")
+                     "std.console.write_line(str(outer()));\n")
         proc = run_file(main)
         assert proc.returncode == 1, proc.stdout
         assert "include is only allowed at declaration level" in proc.stderr, (
@@ -123,7 +123,7 @@ def run_cases():
         write(tmp, "shared/value.skein", "let shared_value = 9;\n")
         main = write(tmp, "app/main.skein",
                      'import std;\ninclude "../shared/value.skein";\n'
-                     "std.io.println(str(shared_value));\n")
+                     "std.console.write_line(str(shared_value));\n")
         proc = run_file(main)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout == "9\n", repr(proc.stdout)

@@ -15,6 +15,13 @@ package mysql {
   std.native.load(plugin_path);
   import skein.mysql as native;
 
+  func _require_fiber(who) {
+    if (!std.task.in_fiber()) {
+      std.error.fail!(std.error.new(
+          "async.requires_fiber", who + " must be launched"));
+    }
+  }
+
   export let VERSION = native.VERSION;
 
   export struct Result {
@@ -48,8 +55,9 @@ package mysql {
       return Result { handle: native.query(self.handle, sql) };
     }
 
-    func query_task(self, sql: string) {
-      return native.query_task(self.handle, sql);
+    func query_async(self, sql: string) {
+      _require_fiber("mysql.Connection.query_async");
+      return native.query_async(self.handle, sql);
     }
 
     func execute(self, sql: string) {

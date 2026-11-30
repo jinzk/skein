@@ -1767,8 +1767,8 @@ def run_cases():
           "  let cu: socket = u;\n"
           "  let st: stream = std.fs.open(\"/tmp/x\", \"w\");\n"
           "  let buf: stream = std.io.buffered(st, {\"size\": 1024});\n"
-          "  let wt: task[websocket] =\n"
-          "    std.websocket.connect_task(\"ws://x\");\n"
+          "  let wt: websocket =\n"
+          "    std.websocket.connect_async(\"ws://x\");\n"
           "}\n",
           not_stderr="type warning")
 
@@ -1807,14 +1807,14 @@ def run_cases():
           "}\n",
           not_stderr="type warning")
 
-    check("file and fs task result types",
+    check("file and fs async value result types",
           "import std;\n"
           "func check() {\n"
           "  let path = \"/tmp/x\";\n"
           "  let f: file = std.fs.open(path, \"r\");\n"
-          "  let t1: task[bytes?] = std.io.read_task(f, 16);\n"
-          "  let t2: task[bytes] = std.fs.read_bytes_task(path, {});\n"
-          "  let t3: task[string] = std.fs.read_text_task(path, {});\n"
+          "  let t1: bytes? = std.io.read_async(f, 16);\n"
+          "  let t2: bytes = std.fs.read_bytes_async(path, {});\n"
+          "  let t3: string = std.fs.read_text_async(path, {});\n"
           "}\n",
           not_stderr="type error")
 
@@ -1824,7 +1824,7 @@ def run_cases():
           "  let w: watcher = std.fs.watch(\"/tmp\", {});\n"
           "  let one_arg: watcher = std.fs.watch(\"/tmp\");\n"
           "  let e: list[dict[string, any]] = w.events(10);\n"
-          "  let t: task[list[dict[string, any]]] = w.events_task(10);\n"
+          "  let t: list[dict[string, any]] = w.events_async(10);\n"
           "  let c: bool = w.close();\n"
           "}\n",
           not_stderr="type warning")
@@ -1834,7 +1834,7 @@ def run_cases():
           "func check() {\n"
           "  let w: any = std.fs.watch(\"/tmp\", {});\n"
           "  w.events(10);\n"
-          "  w.events_task(10);\n"
+          "  w.events_async(10);\n"
           "  w.close();\n"
           "}\n",
           not_stderr="type warning")
@@ -1862,13 +1862,13 @@ def run_cases():
           "}\n",
           stderr="type error: expected int, got string")
 
-    check("io read_task result type mismatch",
+    check("io read_async result type mismatch",
           "import std;\n"
           "func check() {\n"
           "  let f: file = std.fs.open(\"/tmp/x\", \"r\");\n"
-          "  let t: task[string] = std.io.read_task(f, 16);\n"
+          "  let t: file = std.io.read_async(f, 16);\n"
           "}\n",
-          stderr="type error: expected task[string], got task[bytes?]")
+          stderr="type error: expected file, got bytes?")
 
     check("removed fs read_file name",
           'import std;\nstd.fs.read_file("x")\n',
@@ -2150,25 +2150,30 @@ def run_cases():
           "}\n",
           stderr="type error: expected stream, got udp_socket")
 
-    check("builtin task types",
+    check("builtin async value types",
           "import std;\n"
           "func check() {\n"
-          "  let t = std.http.get_task(\"http://x\");\n"
-          "  let d: dict[string, any] = t.wait();\n"
-          "  let c = std.net.tcp_connect_task(\"127.0.0.1\", 1);\n"
-          "  let tcp: tcp_socket = c.wait();\n"
-          "  let u = std.net.tcp_recv_task(tcp, 10);\n"
-          "  let b: bytes = u.wait();\n"
+          "  let d: dict[string, any] = std.http.get_async(\"http://x\");\n"
+          "  let tcp: tcp_socket = std.net.tcp_connect_async(\"127.0.0.1\", 1);\n"
+          "  let b: bytes = std.net.tcp_recv_async(tcp, 10);\n"
           "}\n",
           not_stderr="type warning")
 
-    check("builtin task mismatch",
+    check("direct async launch and await types",
           "import std;\n"
           "func check() {\n"
-          "  let t: task[int] = std.http.get_task(\"http://x\");\n"
+          "  let t: task[string] = launch std.fs.read_text_async(\"/tmp/x\");\n"
+          "  let s: string = await std.fs.read_text_async(\"/tmp/x\");\n"
           "}\n",
-          stderr="type error: expected task[int], "
-                 "got task[dict[string, any]]")
+          not_stderr="type error")
+
+    check("builtin async value mismatch",
+          "import std;\n"
+          "func check() {\n"
+          "  let t: file = std.http.get_async(\"http://x\");\n"
+          "}\n",
+          stderr="type error: expected file, "
+                 "got dict[string, any]")
 
     check("task control builtins",
           "import std;\n"

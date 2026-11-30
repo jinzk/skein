@@ -539,7 +539,7 @@ struct Handler {
 - `std.iter.map/filter` 会检查回调签名；`std.fn.compose/pipe` 只接受两个函数并推导完整组合类型，更多函数请嵌套组合；
 - `task[T]` 可用于变量、参数和返回类型；`launch f()` 推导为 `task[T]`；
 - task 方法有静态类型：`t.wait() -> T`、`t.try_wait() -> result[T, error]`、`t.detach() -> task[T]`；`task[T]` 采用 invariant；
-- 部分 `std.net` / `std.io` / `std.http` / `std.websocket` 的 `*_task` builtin 返回 `task[...]`，例如 `std.http.get_task` 返回 `task[dict[string, any]]`；其余未覆盖的异步 builtin 仍可能退化为 `any`；
+- 部分 `std.net` / `std.io` / `std.fs` / `std.http` / `std.websocket` / `std.ffi` 的接口提供 `*_async` 版本；它们是普通函数，返回同步版本的值类型，必须通过 `launch` / `await` 调用，在 fiber 外调用抛 `async.requires_fiber`；其余未覆盖的异步 builtin 仍可能退化为 `any`；
 - 提供不可构造的静态 userdata 类型 `socket`、`listener`、`websocket`、`stream`；网络、I/O 和文件接口会返回这些类型，`socket` 可传给接受 `stream` 的接口；
 - `std.task.catch` 返回 `task[result[T, error]]`；`std.task.try_wait` / `std.task.try_wait_all` / `std.task.timeout` 返回 `result[...]`；
 - generator 函数的类型为 `(参数) -> generator[T]`，`T` 由函数体中的 `yield` 表达式合并得到；发送值类型可以写成 `generator[T, S]`；
@@ -1554,7 +1554,7 @@ struct Client { host: string; }
 
 impl Client {
   func get(self, path: string) {
-    return std.http.get_task(self.host + path).wait();
+    return await std.http.get_async(self.host + path);
   }
 }
 
@@ -2989,7 +2989,7 @@ std.process.run_command(command[, options]) → dict
 
 `std.env` 的读写是线程局部覆盖层：读取先查当前线程覆盖，再回退到进程环境；`set` / `unset` 不修改进程环境。新线程在启动时继承创建线程的环境快照；`std.process.spawn_command` / `std.process.run_command` / `std.process.command` 会把当前线程的环境覆盖应用到子进程。
 
-线程局部 env/cwd、FFI 回调的 owner 线程约束和 `ffi.call_task` 的环境可见性限制见
+线程局部 env/cwd、FFI 回调的 owner 线程约束和 `ffi.call_async` 的环境可见性限制见
 [env-ffi-thread-safety.md](env-ffi-thread-safety.md)。
 
 `std.sys` 暴露脚本调用信息：
@@ -3232,7 +3232,7 @@ print(std.process.wait(p));
 task 形式：
 
 ```text
-let data = std.io.read_task(p["stdout"], 4096).wait();
+let data = await std.io.read_async(p["stdout"], 4096);
 ```
 
 `std.io.stdin`、`std.io.stdout`、`std.io.stderr` 也作为标准流暴露，方便子进程侧实现自己的协议。
@@ -3242,9 +3242,9 @@ let data = std.io.read_task(p["stdout"], 4096).wait();
 标准流同样支持流式 task，例如子进程侧读取请求、写回结果：
 
 ```text
-let line = std.io.read_line_task(std.io.stdin, {"timeout_ms": 1000}).wait();
-std.io.write_text_task(std.io.stdout, "ok\n").wait();
-std.io.write_text_task(std.io.stderr, "warn\n").wait();
+let line = await std.io.read_line_async(std.io.stdin, {"timeout_ms": 1000});
+await std.io.write_text_async(std.io.stdout, "ok\n");
+await std.io.write_text_async(std.io.stderr, "warn\n");
 ```
 
 标准流是管道或重定向文件时才提供 OS 级异步；TTY 等平台不支持异步的句柄会抛 `io.async_unsupported`，不静默退化为同步 task。`std.io.close` 默认禁止关闭 stdin / stdout / stderr（抛 `io.not_closable`），底层 `FILE*` 不关闭，`std.console.write` / `write_line` / `read_line` 不受影响。

@@ -5,6 +5,12 @@ package kv {
     std.error.fail!(std.error.new(kind, message));
   }
 
+  func _require_fiber(who) {
+    if (!std.task.in_fiber()) {
+      _fail("async.requires_fiber", who + " must be launched");
+    }
+  }
+
   func _db_error(what, error) {
     _fail("kv.backend_error",
           "std.kv " + what + ": " + std.error.message(error));
@@ -61,14 +67,14 @@ package kv {
     func count(self);
     func clear(self);
     func close(self);
-    func put_task(self, key: any, value: any);
-    func get_task(self, key: any);
-    func delete_task(self, key: any);
-    func has_task(self, key: any);
-    func scan_task(self, prefix: any, limit: int);
-    func count_task(self);
-    func clear_task(self);
-    func close_task(self);
+    func put_async(self, key: any, value: any);
+    func get_async(self, key: any);
+    func delete_async(self, key: any);
+    func has_async(self, key: any);
+    func scan_async(self, prefix: any, limit: int);
+    func count_async(self);
+    func clear_async(self);
+    func close_async(self);
   }
 
   impl Store {
@@ -96,29 +102,37 @@ package kv {
     func close(self) {
       return self._close();
     }
-    func put_task(self, key: any, value: any) {
-      return launch self.put(key, value);
+    func put_async(self, key: any, value: any) {
+      _require_fiber("std.kv.Store.put_async");
+      return self.put(key, value);
     }
-    func get_task(self, key: any) {
-      return launch self.get(key);
+    func get_async(self, key: any) {
+      _require_fiber("std.kv.Store.get_async");
+      return self.get(key);
     }
-    func delete_task(self, key: any) {
-      return launch self.delete(key);
+    func delete_async(self, key: any) {
+      _require_fiber("std.kv.Store.delete_async");
+      return self.delete(key);
     }
-    func has_task(self, key: any) {
-      return launch self.has(key);
+    func has_async(self, key: any) {
+      _require_fiber("std.kv.Store.has_async");
+      return self.has(key);
     }
-    func scan_task(self, prefix: any = "", limit: int = 0) {
-      return launch self.scan(prefix, limit);
+    func scan_async(self, prefix: any = "", limit: int = 0) {
+      _require_fiber("std.kv.Store.scan_async");
+      return self.scan(prefix, limit);
     }
-    func count_task(self) {
-      return launch self.count();
+    func count_async(self) {
+      _require_fiber("std.kv.Store.count_async");
+      return self.count();
     }
-    func clear_task(self) {
-      return launch self.clear();
+    func clear_async(self) {
+      _require_fiber("std.kv.Store.clear_async");
+      return self.clear();
     }
-    func close_task(self) {
-      return launch self.close();
+    func close_async(self) {
+      _require_fiber("std.kv.Store.close_async");
+      return self.close();
     }
   }
 

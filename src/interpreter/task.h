@@ -27,6 +27,9 @@ void task_fail(const task_ptr &task, const std::string &error);
 /* Take ownership of `error`, which should be an error value. */
 void task_fail_error(const task_ptr &task, struct value_t *error);
 task_state_code task_get_state(const task_ptr &task);
+/* Guards and value-return adapter used by the script-visible *_async APIs. */
+bool async_require_fiber(const char *name);
+struct value_t *async_await_task_value(struct value_t *task_value);
 struct value_t *task_copy_result(const task_ptr &task);
 const std::string &task_error_message(const task_ptr &task);
 /* Return a copy of the structured error, or synthesize one from the message. */

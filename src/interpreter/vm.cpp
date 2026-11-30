@@ -2847,6 +2847,13 @@ public:
                     free_args(args, argc);
                     return OpResult::Abort;
                 }
+                if (ins.flags & 4) {
+                    std::vector<value_t *> owned(args, args + argc);
+                    value_t *result = skein_vm_call_value_args_raw(
+                        callee, std::move(owned));
+                    freeval(callee);
+                    return finish_call_result(result, control_out);
+                }
                 if (ins.flags & 1) {
                     std::vector<value_t *> owned(args, args + argc);
                     value_t *result = fiber_launch_host(

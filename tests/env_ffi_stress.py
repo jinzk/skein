@@ -6,7 +6,7 @@ Runs:
   * a spawned script that must inherit the parent's env/cwd snapshot;
   * a child process started from a pool worker, which must see that
     worker's env/cwd overrides;
-  * concurrent ffi.call_task calls with callbacks from pool workers.
+  * concurrent ffi.call_async calls with callbacks from pool workers.
 
 The pool size and job count scale through SKEIN_STRESS_ROUNDS so the same
 test can back both the regular gate and the nightly soak.
@@ -232,7 +232,7 @@ def ffi_concurrency(tmp):
             "  let lib = std.ffi.open(payload[\"shim\"]);\n"
             "  let Cmp = std.ffi.signature(\"i32\", [\"i32\", \"i32\"]);\n"
             "  let cb = std.ffi.callback(Cmp, func(a, b) { return a - b; });\n"
-            "  let value = std.ffi.call_task(lib, \"shim_apply_cmp\", \"i32\", "
+            "  let value = await std.ffi.call_async(lib, \"shim_apply_cmp\", \"i32\", "
             "[Cmp, \"i32\", \"i32\"], [cb, 9, 4]);\n"
             "  std.ffi.close(lib);\n"
             "  return {\"value\": value};\n"

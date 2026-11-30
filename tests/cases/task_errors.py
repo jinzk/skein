@@ -945,22 +945,22 @@ def run_cases():
     check(
         "std net resolve async",
         "import std;\n"
-        'let t = std.net.resolve_task("localhost", 1000, "ipv4");\n'
+        'let t = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
         "(std.task.wait(t)).length() > 0\n",
         stdout="= true",
     )
     check(
         "std net resolve task",
         "import std;\n"
-        'let t = std.net.resolve_task("localhost", 1000, "ipv4");\n'
+        'let t = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
         "(std.task.wait(t)).length() > 0\n",
         stdout="= true",
     )
     check(
         "std net concurrent resolve async",
         "import std;\n"
-        'let a = std.net.resolve_task("localhost", 1000, "ipv4");\n'
-        'let b = std.net.resolve_task("localhost", 1000, "ipv4");\n'
+        'let a = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
+        'let b = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
         "let values = std.task.wait_all([a, b]);\n"
         "(values).length() == 2 && (values[0]).length() > 0 && (values[1]).length() > 0\n",
         stdout="= true",
@@ -968,7 +968,7 @@ def run_cases():
     check(
         "std net async resolve cancel",
         "import std;\n"
-        'let t = std.net.resolve_task("localhost", 5000);\n'
+        'let t = launch std.net.resolve_async("localhost", 5000);\n'
         "std.task.cancel(t)\n"
         "std.task.wait(t);\n",
         stdout="= true",

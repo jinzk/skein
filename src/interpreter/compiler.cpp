@@ -3609,6 +3609,15 @@ struct Compiler {
         collect_chain(call->args, args);
         call_cleanup.push_back(0);
 
+        /* Bit 4 marks a compiler-resolved raw async builtin call.  It must not
+         * also carry the launch bit: the builtin itself returns the inner
+         * task, so no outer fiber is started. */
+        const uint8_t call_flags =
+            call->raw_async ? 4
+                            : static_cast<uint8_t>(
+                                  (call->launch ? 1 : 0) |
+                                  (call->awaited ? 2 : 0));
+
         bool has_spread = false;
         for (ast *arg : args) {
             if (arg && arg->nodetype == 'x') {
@@ -3673,8 +3682,7 @@ struct Compiler {
                 ++call_cleanup.back();
             }
             if (!ok) return;
-            emit(tail ? Op::TailCall : Op::Call,
-                 (call->launch ? 1 : 0) | (call->awaited ? 2 : 0),
+            emit(tail ? Op::TailCall : Op::Call, call_flags,
                  static_cast<uint16_t>(args.size()),
                  static_cast<uint32_t>(args.size()), loc_of(node));
             call_cleanup.pop_back();
@@ -3697,9 +3705,7 @@ struct Compiler {
             ++call_cleanup.back();
         }
         uint32_t descriptor = add_call_desc(std::move(spread));
-        emit(Op::CallSpread,
-             (call->launch ? 1 : 0) | (call->awaited ? 2 : 0),
-             0, descriptor, loc_of(node));
+        emit(Op::CallSpread, call_flags, 0, descriptor, loc_of(node));
         call_cleanup.pop_back();
         if (tail || (!tail && return_value))
             emit(Op::Return, 0, 0, 0, loc_of(node));

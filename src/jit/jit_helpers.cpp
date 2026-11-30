@@ -2427,6 +2427,25 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke(value_t *callee, value_t **a
     return result;
 }
 
+extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_raw(
+    value_t *callee, value_t **args, uint32_t argc, int line, int column) {
+    diag_set_location(line, column);
+    skein::jit::invoke_fn fn = skein::jit::raw_invoke();
+    if (!fn) {
+        for (uint32_t i = 0; i < argc; ++i)
+            freeval(args[i]);
+        freeval(callee);
+        yyerror("JIT raw async call target is not installed");
+        return nullptr;
+    }
+    value_t *result = fn(callee, args, argc);
+    if (g_interrupted) {
+        freeval(result);
+        return nullptr;
+    }
+    return result;
+}
+
 extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method_cached(
     value_t *receiver, const char *name, value_t **args, uint32_t argc,
     skein::bc::MethodCallCacheEntry *cache,

@@ -531,6 +531,10 @@ bool fiber_in_fiber() {
     return current_fiber != nullptr;
 }
 
+task_ptr fiber_current_task() {
+    return current_fiber ? current_fiber->task : nullptr;
+}
+
 task_ptr fiber_start_async(std::function<value_t *()> body,
                            const task_ptr &parent, bool observed) {
     ensure_fiber_gc_roots();

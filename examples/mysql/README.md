@@ -88,7 +88,7 @@ mysql.as_float(value)                -> float | null
 mysql.as_bool(value)                 -> bool | null
 
 client.Connection.query(sql)        -> client.Result
-client.Connection.query_task(sql)   -> task[userdata]
+client.Connection.query_async(sql)   -> userdata
 client.Connection.execute(sql)      -> null
 client.Connection.ping()            -> true
 client.Connection.close()           -> null
@@ -139,13 +139,13 @@ let active = mysql.as_bool(row["active"]); // bool | null
 
 ## 异步查询（ABI v2）
 
-`query_task` 使用 `skein_api.call_task` 在 worker 线程执行 SQL，返回标准
+`query_async` 使用 `skein_api.call_task` 在 worker 线程执行 SQL，返回标准
 Skein task。task 的结果是需要包装的 native userdata，用 `mysql.wrap_result`
 转成 `client.Result`：
 
 ```text
 import std;
-let t = conn.query_task("SELECT 42 AS answer");
+let t = await conn.query_async("SELECT 42 AS answer");
 let result = mysql.wrap_result(t);
 std.console.write_line(result.rows()[0]["answer"]);
 result.close();
@@ -175,7 +175,7 @@ ctest --test-dir build -R mysql_plugin_test --output-on-failure
 
 ## 当前范围与限制
 
-- 异步只覆盖 `query_task`；`execute_task`、prepared statement 的异步版本尚未提供；
+- 异步只覆盖 `query_async`；`execute_async`、prepared statement 的异步版本尚未提供；
 - 不支持 prepared statement、事务封装、连接池、unix socket；
 - `Connection` 是 copy-on-write struct，但里面的 userdata 是共享句柄：
   复制出来的多个 `Connection` 指向同一个 MySQL 连接；

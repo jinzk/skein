@@ -9,6 +9,12 @@ package config {
     std.error.fail!(std.error.new(kind, message));
   }
 
+  func _require_fiber(who) {
+    if (!std.task.in_fiber()) {
+      _fail("async.requires_fiber", who + " must be launched");
+    }
+  }
+
   func _list_has(values, target) {
     for (let item in values) {
       if (item == target) {
@@ -299,8 +305,9 @@ package config {
     return _load_sync("std.config.load", path, options);
   }
 
-  export func load_task(path, options = {}) {
-    return launch _load_sync("std.config.load_task", path, options);
+  export func load_async(path, options = {}) {
+    _require_fiber("std.config.load_async");
+    return _load_sync("std.config.load_async", path, options);
   }
 
   export func load_text(text, options = {}) {
@@ -334,27 +341,28 @@ package config {
     return std.fs.write_text(path, _encode_json(value), fs_options);
   }
 
-  export func save_task(path, value, options = {}) {
-    let opts = _check_options("std.config.save_task", options,
+  export func save_async(path, value, options = {}) {
+    _require_fiber("std.config.save_async");
+    let opts = _check_options("std.config.save_async", options,
                               ["format", "encoding", "overwrite", "timeout_ms"]);
-    _format_for_path("std.config.save_task", path,
+    _format_for_path("std.config.save_async", path,
                      std.dict.get(opts, "format", null));
-    _require_dict("std.config.save_task", value, "value");
-    let overwrite = _require_bool("std.config.save_task",
+    _require_dict("std.config.save_async", value, "value");
+    let overwrite = _require_bool("std.config.save_async",
                                   std.dict.get(opts, "overwrite", true),
                                   "overwrite");
     if (!overwrite && std.fs.exists(path)) {
-      _fail("config.invalid_option", "std.config.save_task: " + path + " exists");
+      _fail("config.invalid_option", "std.config.save_async: " + path + " exists");
     }
     let fs_options = {};
     if (std.dict.has(opts, "encoding") && opts["encoding"] != null) {
-      fs_options["encoding"] = _require_string("std.config.save_task",
+      fs_options["encoding"] = _require_string("std.config.save_async",
                                                opts["encoding"], "encoding");
     }
     if (std.dict.has(opts, "timeout_ms")) {
       fs_options["timeout_ms"] = opts["timeout_ms"];
     }
-    return std.fs.write_text_task(path, _encode_json(value), fs_options);
+    return std.fs.write_text_async(path, _encode_json(value), fs_options);
   }
 
   export func env(prefix = "", options = {}) {
@@ -508,9 +516,8 @@ package config {
     return out;
   }
 
-  func _collect_events_task(state, timeout_ms) {
-    let raw_task = state.watcher.events_task(timeout_ms);
-    let raw = raw_task.wait();
+  func _collect_events_async(state, timeout_ms) {
+    let raw = state.watcher.events_async(timeout_ms);
     let out = [];
     for (let event in raw) {
       out = std.list.append(out, _watch_event(state, event));
@@ -520,7 +527,7 @@ package config {
 
   export struct Watcher {
     _events: Callable;
-    _events_task: Callable;
+    _events_async: Callable;
     _config: Callable;
     _close: Callable;
   }
@@ -528,7 +535,7 @@ package config {
   proto WatcherApi {
     func config(self);
     func events(self, timeout_ms: any);
-    func events_task(self, timeout_ms: any);
+    func events_async(self, timeout_ms: any);
     func close(self);
   }
 
@@ -539,8 +546,8 @@ package config {
     func events(self, timeout_ms: any = null) {
       return self._events(timeout_ms);
     }
-    func events_task(self, timeout_ms: any = null) {
-      return self._events_task(timeout_ms);
+    func events_async(self, timeout_ms: any = null) {
+      return self._events_async(timeout_ms);
     }
     func close(self) {
       return self._close();
@@ -612,19 +619,19 @@ package config {
       }
       return out;
     };
-    let events_task = func(timeout_ms = null) {
+    let events_async = func(timeout_ms = null) {
       let wait = timeout_ms;
       if (wait == null) {
         wait = default_timeout_ms;
       }
-      return launch _collect_events_task(state, wait);
+      return _collect_events_async(state, wait);
     };
     let close = func() {
       return state.watcher.close();
     };
     return Watcher {
       _events: events,
-      _events_task: events_task,
+      _events_async: events_async,
       _config: config,
       _close: close
     };

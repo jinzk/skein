@@ -47,7 +47,32 @@ STD_SOURCE_DIR = ROOT / "lib" / "std"
 # Removed public names.  Legacy builtin IDs and the "was removed" diagnostic
 # cases are intentionally kept, but no name may be registered/documented again.
 REMOVED_NAMES = {
-    "io": {"print", "println", "format", "input"},
+    "io": {
+        "print", "println", "format", "input",
+        "read_task", "read_exact_task", "read_all_task", "read_line_task",
+        "read_text_task", "read_line_text_task", "write_task",
+        "write_all_task", "write_text_task", "copy_task", "flush_task",
+        "close_task",
+    },
+    "fs": {
+        "read_bytes_task", "read_text_task", "write_bytes_task",
+        "write_text_task", "append_bytes_task", "append_text_task",
+        "exists_task", "stat_task", "listdir_task", "mkdir_task",
+        "remove_task", "rename_task", "copy_task", "glob_task", "which_task",
+        "mkdtemp_task",
+    },
+    "net": {
+        "tcp_connect_task", "tcp_listen_task", "tcp_accept_task",
+        "tcp_send_task", "tcp_recv_task", "resolve_task",
+        "tcp_shutdown_task", "udp_bind_task", "udp_sendto_task",
+        "udp_recvfrom_task",
+    },
+    "ffi": {"call_task"},
+    "http": {
+        "request_task", "get_task", "post_task", "request_many_task",
+        "accept_task", "respond_task",
+    },
+    "websocket": {"connect_task", "send_task", "receive_task"},
     "process": {"status"},
     "thread": {
         "spawn", "spawn_with_channel", "spawn_with_duplex", "duplex",

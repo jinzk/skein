@@ -77,6 +77,11 @@ static struct value_t *runtime_call_builtin(
     return call_builtin(functype, args);
 }
 
+static struct value_t *runtime_call_builtin_raw(
+    int functype, const std::vector<struct value_t *> &args) {
+    return call_builtin_raw(functype, args);
+}
+
 static void print_usage(const char *program) {
     std::fprintf(stderr,
                  "usage: %s [-i] [--vm|--no-vm] [--vm-stats] [--log-level trace|debug|info|warn|error] [--debug] [-I dir] "
@@ -132,6 +137,7 @@ int main(int argc, char **argv) {
 
     struct skein_context runtime_hooks = {runtime_call,
                                           runtime_call_builtin,
+                                          runtime_call_builtin_raw,
                                           runtime_error_report};
     skein::native_async::install(&runtime_hooks);
     skein_context_set(&runtime_hooks);

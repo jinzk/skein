@@ -738,7 +738,11 @@ struct Checker : public BuiltinContext {
             const TypeNode *result = type_any();
             if (!check_call(expr, expected, env, result) || error_)
                 return false;
-            if (((struct ufncall *)expr)->launch && result) {
+            struct ufncall *call = (struct ufncall *)expr;
+            if (call->raw_async) {
+                if (result && result->kind != TYPE_TASK)
+                    result = type_container(TYPE_TASK, {result});
+            } else if (call->launch && result) {
                 if (result->kind == TYPE_TASK) {
                     char message[512];
                     std::snprintf(
@@ -1426,9 +1430,6 @@ struct Checker : public BuiltinContext {
             TYPE_DICT, {type_builtin(TYPE_STRING), type_any()});
         const TypeNode *event_list =
             type_container(TYPE_LIST, {dict_any});
-        const TypeNode *event_task =
-            type_container(TYPE_TASK, {event_list});
-
         auto callable = [](std::initializer_list<const TypeNode *> params,
                            const TypeNode *result, int optional = 0) {
             std::vector<const TypeNode *> args(params);
@@ -1493,8 +1494,8 @@ struct Checker : public BuiltinContext {
             case TYPE_FS_WATCHER:
                 if (std::strcmp(name, "events") == 0)
                     return callable({integer}, event_list, 1);
-                if (std::strcmp(name, "events_task") == 0)
-                    return callable({integer}, event_task, 1);
+                if (std::strcmp(name, "events_async") == 0)
+                    return callable({integer}, event_list, 1);
                 if (std::strcmp(name, "close") == 0)
                     return callable({}, boolean);
                 return NULL;
@@ -2291,6 +2292,28 @@ struct Checker : public BuiltinContext {
                 spread = true;
                 break;
             }
+        }
+
+        /*
+         * Direct `await std.*_async(...)` / `launch std.*_async(...)` can use
+         * the builtin's internal task-returning entry instead of creating an
+         * outer fiber.  Keep this restricted to statically resolved builtins:
+         * wrappers, first-class function values and postfix chains still need
+         * a real fiber.  FFI is excluded because its implementation returns a
+         * plain value rather than a task.
+         */
+        call->raw_async = 0;
+        if (!spread && call->launch && !path.empty() &&
+            path.size() >= 6 &&
+            path.compare(path.size() - 6, 6, "_async") == 0 &&
+            path != "std.ffi.call_async" &&
+            canonical != "std.ffi.call_async") {
+            std::string root = path_root(path);
+            struct value_t *callee_value = NULL;
+            if (!env.lookup(root) && !functions.contains(root) &&
+                resolve_namespace_value(path, callee_value) && callee_value &&
+                callee_value->type == T_builtin)
+                call->raw_async = 1;
         }
 
         /*
@@ -4277,6 +4300,7 @@ struct Checker : public BuiltinContext {
         call->launch = 0;
         call->awaited = 0;
         call->wait_sugar = 0;
+        call->raw_async = 0;
         call->nodetype = 'C';
         const TypeNode *result = type_any();
         if (!check_call(expr, type_any(), env, result))
@@ -5134,7 +5158,11 @@ struct Checker : public BuiltinContext {
             case 'C': {
                 const TypeNode *result = type_any();
                 check_call(expr, type_any(), env, result);
-                if (((struct ufncall *)expr)->launch && result) {
+                struct ufncall *call = (struct ufncall *)expr;
+                if (call->raw_async) {
+                    if (result && result->kind != TYPE_TASK)
+                        result = type_container(TYPE_TASK, {result});
+                } else if (call->launch && result) {
                     if (result->kind == TYPE_TASK) {
                         char message[512];
                         std::snprintf(

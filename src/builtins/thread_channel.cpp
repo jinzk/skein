@@ -1667,6 +1667,11 @@ struct value_t *pool_worker_call_builtin(
     return call_builtin(functype, args);
 }
 
+struct value_t *pool_worker_call_builtin_raw(
+    int functype, const std::vector<struct value_t *> &args) {
+    return call_builtin_raw(functype, args);
+}
+
 bool callable_value(struct value_t *value) {
     if (!value)
         return false;
@@ -3224,6 +3229,7 @@ void thread_entry_main(
     struct skein_context hooks = {
         pool_worker_call,
         pool_worker_call_builtin,
+        pool_worker_call_builtin_raw,
         runtime_error_report,
 #ifdef SKEIN_ENABLE_FFI
         ffi::background_drain,
@@ -4146,6 +4152,7 @@ bool thread_worker_begin(bool worker_vm, std::string &error) {
     (void)error;
     worker_runtime_hooks.call = pool_worker_call;
     worker_runtime_hooks.call_builtin = pool_worker_call_builtin;
+    worker_runtime_hooks.call_builtin_raw = pool_worker_call_builtin_raw;
     worker_runtime_hooks.error = runtime_error_report;
 #ifdef SKEIN_ENABLE_FFI
     worker_runtime_hooks.drain_background = ffi::background_drain;

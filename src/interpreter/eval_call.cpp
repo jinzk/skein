@@ -584,8 +584,30 @@ static struct value_t *invoke_value(
     return invoke_function_body(def, args);
 }
 
-struct value_t *call_value_args(
-    struct value_t *callee, std::vector<struct value_t *> args) {
+static struct value_t *invoke_value_raw(
+    struct value_t *callee, std::vector<struct value_t *> &args) {
+    if (callee && callee->type == T_builtin) {
+        struct skein_context *ctx = skein_context_current();
+        struct value_t *ret = NULL;
+        if (!ctx || !ctx->call_builtin_raw) {
+            yyerror("runtime is not initialized");
+        } else {
+            try {
+                ret = ctx->call_builtin_raw(
+                    ((struct builtin_value_t *)callee)->functype, args);
+            } catch (...) {
+                free_args(args);
+                throw;
+            }
+        }
+        free_args(args);
+        return ret;
+    }
+    return invoke_value(callee, args);
+}
+
+static struct value_t *call_value_args_impl(
+    struct value_t *callee, std::vector<struct value_t *> args, bool raw) {
     if (!callee) {
         free_args(args);
         return NULL;
@@ -606,12 +628,29 @@ struct value_t *call_value_args(
     roots.add_all(args);
     call_depth_guard depth_guard;
     try {
-        return invoke_value(callee, args);
+        struct value_t *result =
+            raw ? invoke_value_raw(callee, args) : invoke_value(callee, args);
+        if (raw && result && is_task_value(result)) {
+            task_ptr task;
+            if (get_task_value(result, task))
+                task_add_child(fiber_current_task(), task);
+        }
+        return result;
     } catch (...) {
         roots.reset();
         free_args(args);
         throw;
     }
+}
+
+struct value_t *call_value_args(
+    struct value_t *callee, std::vector<struct value_t *> args) {
+    return call_value_args_impl(callee, std::move(args), false);
+}
+
+struct value_t *call_value_args_raw(
+    struct value_t *callee, std::vector<struct value_t *> args) {
+    return call_value_args_impl(callee, std::move(args), true);
 }
 
 
@@ -678,6 +717,30 @@ struct value_t *launch_value(struct value_t *callee, struct ast *args_ast,
         throw;
     }
     return fiber_launch_value(callee, std::move(args), observed);
+}
+
+struct value_t *raw_async_value(struct value_t *callee, struct ast *args_ast) {
+    if (!callee)
+        return NULL;
+
+    gc_root_scope roots(active_scope_context());
+    roots.add(callee);
+
+    std::vector<struct value_t *> args;
+    roots.add_vector(&args);
+    struct value_t *control = NULL;
+    try {
+        if (!collect_args(args_ast, args, control)) {
+            roots.add(control);
+            free_args(args);
+            return control;
+        }
+        roots.add_all(args);
+    } catch (...) {
+        free_args(args);
+        throw;
+    }
+    return call_value_args_raw(callee, std::move(args));
 }
 
 struct value_t *call_builtin_method_value(struct value_t *receiver,

@@ -1412,6 +1412,10 @@ import std;
   `std.task.wait!(t)`。`std.task.wait!` 不接受超时参数；需要超时请写
   `t.wait(ms)` 或 `std.task.wait(t, ms)`。`launch await f()` 会被拒绝。
 
+  `*_async` 接口是普通函数，返回同步版本的值类型；`await std.net.tcp_recv_async(tcp, 4096)`
+  等价于 `std.task.wait!(launch std.net.tcp_recv_async(tcp, 4096))`：新 fiber 内挂起，
+  结果直接是值而不是 task。fiber 外直接调用会抛 `async.requires_fiber`。
+
   `launch` / `await` 在表达式起始位置识别：语句开头，`=`、`return`、
   `yield`、`(`、`[`、`{`、`,`、`:` 和二元运算符之后。`wait` 只是普通标识符；
   `.` 之后仍可按普通名字解析，也可以声明同名变量（调用时用 `(await)(...)`
@@ -1428,7 +1432,7 @@ import std;
   `await (f().xxx)`；先 await 再取字段写 `(await f()).xxx`。
   `await f() on error(e) { ... }` 与 `std.task.wait!(launch f()) on error(...)` 等价，
   handler 覆盖 task 内失败；`launch f() on error(...)` 仍只覆盖启动调用并告警。
-- 部分 `std.net` / `std.io` / `std.http` / `std.websocket` 的 `*_task` builtin 返回 `task[...]`，例如 `std.http.get_task` 返回 `task[dict[string, any]]`；旧 `*_async` 名称已移除；其余未覆盖的异步 builtin 仍可能退化为 `any`；
+- `std.net` / `std.io` / `std.fs` / `std.http` / `std.websocket` / `std.ffi` 的部分接口提供 `*_async` 版本；它们是普通函数，直接返回同步版本的值类型（例如 `std.http.get_async` 返回 `dict[string, any]`），必须通过 `launch` / `await` 调用并在 fiber 内挂起当前 fiber，在 fiber 外调用抛 `async.requires_fiber`；旧 `*_task` 名称已删除；其余未覆盖的异步 builtin 仍可能退化为 `any`；
 - 提供不可构造的静态 userdata 类型 `socket`、`listener`、`websocket`、`stream`；网络、I/O 和文件接口会返回这些类型，`socket` 可传给接受 `stream` 的接口；
 - `file` 是 `std.fs.open` 返回的具体文件句柄类型，可赋给 `stream`，但 `stream` 不可赋给 `file`；
 - `std.task.catch` 返回 `task[result[T, error]]`；`std.task.try_wait` / `std.task.try_wait_all` / `std.task.timeout` 返回 `result[...]`；`std.task.retry` 返回 task，回调结果类型暂不精化；
@@ -2718,7 +2722,7 @@ struct Client {
 
 impl Client {
   func get(self, path: string) {
-    return std.http.get_task(self.host + path).wait();
+    return await std.http.get_async(self.host + path);
   }
 }
 
@@ -3497,7 +3501,7 @@ std.fs.copy(src, dst[, options]) / which(name) / glob(pattern[, options])
 std.fs.mkdtemp([options])                 → string
 std.fs.watch(path[, options])             → watcher
 watcher.events([timeout_ms])              → list[dict]
-watcher.events_task([timeout_ms])         → task[list[dict]]
+watcher.events_async([timeout_ms])        → list[dict]
 watcher.close()                           → bool
 std.fs.cwd() / chdir(path)
 
@@ -3680,34 +3684,34 @@ let rest = std.io.read_all(f, {"limit": 16 * 1024 * 1024});
 std.io.eof(f)
 ```
 
-socket task 流：
+socket 异步流：
 
 ```text
 import std;
 let s = std.net.tcp_connect("127.0.0.1", 8080);
 
-std.io.write_text_task(s, "hello", {"timeout_ms": 1000}).wait();
-let data = std.io.read_task(s, 4096, {"timeout_ms": 1000}).wait();
+await std.io.write_text_async(s, "hello", {"timeout_ms": 1000});
+let data = await std.io.read_async(s, 4096, {"timeout_ms": 1000});
 std.io.close(s);
 ```
 
-文件 task 流：
+文件异步流：
 
 ```text
 import std;
 let f = std.fs.open("data.bin", "r");
-let first = std.io.read_task(f, 4096).wait();
-let rest = std.io.read_task(f, 4096).wait();
+let first = await std.io.read_async(f, 4096);
+let rest = await std.io.read_async(f, 4096);
 std.io.close(f)
 ```
 
-标准流 task：
+标准流异步：
 
 ```text
 import std;
-let line = std.io.read_line_task(std.io.stdin, {"timeout_ms": 1000}).wait();
-std.io.write_text_task(std.io.stdout, "ok\n").wait();
-std.io.write_text_task(std.io.stderr, "warn\n").wait();
+let line = await std.io.read_line_async(std.io.stdin, {"timeout_ms": 1000});
+await std.io.write_text_async(std.io.stdout, "ok\n");
+await std.io.write_text_async(std.io.stderr, "warn\n");
 ```
 
 带编码的文本文件：
@@ -3752,18 +3756,18 @@ std.io.seek(stream, offset, options = {})          → int
 std.io.tell(stream)                                → int
 std.io.copy(src, dst, options = {})                → int
 std.io.buffered(stream, options = {})              → stream
-std.io.read_task(stream, max_bytes, options = {})  → task
-std.io.read_exact_task(stream, size, options = {}) → task
-std.io.read_all_task(stream, options = {})         → task
-std.io.read_line_task(stream, options = {})        → task
-std.io.read_text_task(stream, max_bytes, options = {}) → task
-std.io.read_line_text_task(stream, options = {})   → task
-std.io.write_task(stream, data, options = {})      → task
-std.io.write_all_task(stream, data, options = {})  → task
-std.io.write_text_task(stream, text, options = {}) → task
-std.io.copy_task(src, dst, options = {})           → task
-std.io.flush_task(stream, options = {})            → task
-std.io.close_task(stream, options = {})            → task
+std.io.read_async(stream, max_bytes, options = {})  → bytes / null
+std.io.read_exact_async(stream, size, options = {}) → bytes
+std.io.read_all_async(stream, options = {})         → bytes
+std.io.read_line_async(stream, options = {})        → bytes / null
+std.io.read_text_async(stream, max_bytes, options = {}) → string / null
+std.io.read_line_text_async(stream, options = {})   → string / null
+std.io.write_async(stream, data, options = {})      → int
+std.io.write_all_async(stream, data, options = {})  → int
+std.io.write_text_async(stream, text, options = {}) → int
+std.io.copy_async(src, dst, options = {})           → int
+std.io.flush_async(stream, options = {})            → null
+std.io.close_async(stream, options = {})            → bool
 ```
 
 可选 `options`：`timeout_ms`、`limit`、`size`、`whence`、`encoding`、`errors`。
@@ -3771,19 +3775,19 @@ std.io.close_task(stream, options = {})            → task
 规则：
 
 - EOF 返回 `null`；
-- `write` / `write_all` / `write_task` / `write_all_task` 的 `data` 必须是 `bytes`，文本使用 `write_text` / `write_text_task`；
+- `write` / `write_all` / `write_async` / `write_all_async` 的 `data` 必须是 `bytes`，文本使用 `write_text` / `write_text_async`；
 - `read_exact` 不足抛 `io.unexpected_eof`，编码错误抛 `encoding.error`；
 - `read_all` 默认上限 16 MiB；
 - `close` 幂等，返回是否实际关闭；
 - `seek` / `tell` 只适用于可 seek 的流；
 - `copy` 源在前、目标在后；
 - `buffered` 同时提供读缓冲和写缓冲，`close` 会先 flush；
-- 每个阻塞读/写/复制/flush/close API 都有对应的 `*_task` 版本；
+- 每个阻塞读/写/复制/flush/close API 都有对应的 `*_async` 版本；
 - 文件、标准流和 socket 的异步 I/O 使用 libuv 线程池；
-- 标准流 task 在 TTY 等不支持异步的平台上抛 `io.async_unsupported`，不静默退化为同步 task；
+- 标准流 `*_async` 在 TTY 等不支持异步的平台上抛 `io.async_unsupported`，不静默退化为同步调用；
 - `close(std.io.stdin)` / `close(std.io.stdout)` / `close(std.io.stderr)` 默认禁止，抛 `io.not_closable`；
 - 同一流同时只允许一个异步操作；异步未完成时同步操作会报错；
-- `write_task` 可能部分写入，返回实际写入字节数；
+- `write_async` 可能部分写入，返回实际写入字节数；
 - buffered 流会代理底层流的异步读写；
 - 文件、标准流和 socket 共用 `std.io`；
 - 文件句柄的定位使用 `std.io.seek` / `std.io.tell`。
@@ -3843,30 +3847,29 @@ tcp_peer_addr(tcp)
 {address: "127.0.0.1", port: 8080, family: "ipv4"}
 ```
 
-`std.net` 同时提供同步接口和 task 形式的异步接口；libuv 事件循环只在内部运行，不会作为对象暴露给脚本。
+`std.net` 同时提供同步接口和 `*_async` 异步接口；libuv 事件循环只在内部运行，不会作为对象暴露给脚本。
 
 异步网络：
 
 ```text
-tcp_connect_task(host, port[, timeout_ms[, family]]) → task[tcp_socket]
-tcp_listen_task(host, port[, timeout_ms[, family]])  → task[tcp_listener]
-tcp_accept_task(listener[, timeout_ms])              → task[tcp_socket]
-tcp_send_task(tcp, data[, timeout_ms])               → task[int]
-tcp_recv_task(tcp, size[, timeout_ms])               → task[bytes]
-resolve_task(host[, timeout_ms[, family]])           → task[list]
-tcp_shutdown_task(tcp[, timeout_ms])                 → task[null]
+tcp_connect_async(host, port[, timeout_ms[, family]]) → tcp_socket
+tcp_listen_async(host, port[, timeout_ms[, family]])  → tcp_listener
+tcp_accept_async(listener[, timeout_ms])              → tcp_socket
+tcp_send_async(tcp, data[, timeout_ms])               → int
+tcp_recv_async(tcp, size[, timeout_ms])               → bytes
+resolve_async(host[, timeout_ms[, family]])           → list
+tcp_shutdown_async(tcp[, timeout_ms])                 → null
 ```
 
 ```text
 import std;
 
-let t = std.net.tcp_connect_task("127.0.0.1", 8080, 1000);
-let tcp = std.task.wait(t);
+let tcp = await std.net.tcp_connect_async("127.0.0.1", 8080, 1000);
 ```
 
-- 操作自身的 `timeout_ms` 和 `std.task.wait` 的超时是两回事；
-- `std.task.cancel` 会取消底层网络操作；
-- 多个 task 可以用 `std.task.wait_all` 并发等待；
+- 操作自身的 `timeout_ms` 和等待 `launch` task 的超时是两回事；
+- `launch std.net.*_async(...)` 得到的 task 可 `cancel`，会取消底层网络操作；
+- 多个 `launch` task 可以用 `std.task.wait_all` 并发等待；
 - `std.net.close` 仍然同步。
 
 Task 示例：
@@ -3887,6 +3890,7 @@ Task 函数：
 ```text
 sleep(ms)                  → task
 yield()                    → task
+in_fiber()                 → bool
 scope(fn)                  → value
 std.task.wait!(task[, timeout_ms])   → result
 wait_all(tasks[, timeout_ms]) → list
@@ -3908,7 +3912,7 @@ bounded_parallel_map(items, limit, fn) → list[result]
 
 task 是协作式调度的：只有运行事件循环时才会推进，例如 `wait`、`wait_all` 或同步网络调用期间。
 
-目前 task 覆盖原生定时器、`launch` 启动的函数和 `std.net.*_task` 异步 I/O。
+目前 task 覆盖原生定时器、`launch` 启动的函数和 `std.net.*_async` 异步 I/O。
 
 可靠性工具：
 
@@ -3974,14 +3978,14 @@ let r = std.http.post("http://127.0.0.1:8080/items", "hello", {
 let d = std.http.request("DELETE", "http://127.0.0.1:8080/items/1");
 ```
 
-task-returning 客户端：
+async 客户端：
 
 ```text
 import std;
-let r = std.http.get_task("http://127.0.0.1:8080/api").wait();
-let p = std.http.post_task("http://127.0.0.1:8080/items", "hello").wait();
-let d = std.http.request_task(
-    "DELETE", "http://127.0.0.1:8080/items/1").wait();
+let r = await std.http.get_async("http://127.0.0.1:8080/api");
+let p = await std.http.post_async("http://127.0.0.1:8080/items", "hello");
+let d = await std.http.request_async(
+    "DELETE", "http://127.0.0.1:8080/items/1");
 ```
 
 HTTPS 同步客户端：
@@ -4017,14 +4021,14 @@ std.http.respond(req, 200, {
 std.http.close(s);
 ```
 
-task-returning 服务端：
+async 服务端：
 
 ```text
 import std;
 let s = std.http.listen("127.0.0.1", 8080);
-let req = std.http.accept_task(s, 5000).wait();
-std.http.respond_task(req, 200, {"Content-Type": "text/plain"},
-                      "hello " + req["path"]).wait();
+let req = await std.http.accept_async(s, 5000);
+await std.http.respond_async(req, 200, {"Content-Type": "text/plain"},
+                             "hello " + req["path"]);
 std.http.close(s);
 ```
 
@@ -4069,12 +4073,12 @@ WebSocket：
 ```text
 import std;
 std.websocket.connect(url[, options])          → ws
-std.websocket.connect_task(url[, options])    → task
+std.websocket.connect_async(url[, options])    → ws
 std.websocket.accept(request)                  → ws
 std.websocket.send(ws, data[, timeout_ms])     → bool
-std.websocket.send_task(ws, data[, timeout_ms]) → task
+std.websocket.send_async(ws, data[, timeout_ms]) → bool
 std.websocket.receive(ws[, timeout_ms])        → message
-std.websocket.receive_task(ws[, timeout_ms])  → task
+std.websocket.receive_async(ws[, timeout_ms])  → message
 std.websocket.ping(ws[, data])                 → bool
 std.websocket.close(ws[, code[, reason]])      → bool
 ```
@@ -4206,18 +4210,18 @@ import std;
 std.http.request(method, url[, options])
 std.http.get(url[, options])
 std.http.post(url[, body][, options])
-std.http.request_task(method, url[, options])
-std.http.get_task(url[, options])
-std.http.post_task(url[, body][, options])
+std.http.request_async(method, url[, options])
+std.http.get_async(url[, options])
+std.http.post_async(url[, body][, options])
 std.http.request_many(requests[, options])
-std.http.request_many_task(requests[, options])
+std.http.request_many_async(requests[, options])
 std.http.server(config) → HttpServer
 std.http.listen(host, port[, timeout_ms])
 std.http.listen_tls(host, port, cert_path, key_path[, timeout_ms[, options]])
 std.http.accept(server[, timeout_ms])
-std.http.accept_task(server[, timeout_ms])
+std.http.accept_async(server[, timeout_ms])
 std.http.respond(request, status[, headers[, body]])
-std.http.respond_task(request, status[, headers[, body]])
+std.http.respond_async(request, status[, headers[, body]])
 std.http.upgrade(request[, headers])
 std.http.cookies(response)
 std.http.read_body(request)
@@ -4502,7 +4506,7 @@ s["max_connections"] = 100;
 
 - 超过限制时请求失败或连接关闭；
 - `max_connections = 0` 表示不限制；
-- `std.http.accept` / `accept_task` 也使用 server dict 中的限制；
+- `std.http.accept` / `accept_async` 也使用 server dict 中的限制；
 - HTTP/2 的 `max_header_bytes` 映射为 `settings.max_header_list_size`；
   `max_headers` 保留给 HTTP/1.1；
 - `settings` 和 `max_connections` 仅在 `protocol: "http2"` 下有效。
@@ -4514,11 +4518,11 @@ import std;
 std.http.request(method, url[, options])          → response
 std.http.get(url[, options])                      → response
 std.http.post(url[, body[, options]])             → response
-std.http.request_task(method, url[, options])     → task
-std.http.get_task(url[, options])                 → task
-std.http.post_task(url[, body[, options]])        → task
+std.http.request_async(method, url[, options])     → dict
+std.http.get_async(url[, options])                 → dict
+std.http.post_async(url[, body[, options]])        → dict
 std.http.request_many(requests[, options])        → list
-std.http.request_many_task(requests[, options])   → task
+std.http.request_many_async(requests[, options])   → list[dict]
 std.http.close(handle)
 ```
 
@@ -4537,7 +4541,7 @@ std.console.write(std.bytes.to_string(a["body"]));
 
 let b = std.http.post("https://example.com/echo", "payload",
                       {"protocol": "http2"});
-let c = std.http.get_task("https://example.com/async").wait();
+let c = await std.http.get_async("https://example.com/async");
 ```
 
 批量并发请求：
@@ -4550,10 +4554,10 @@ let responses = std.http.request_many([
   {"url": "https://example.com/c", "method": "PUT", "body": "x"}
 ], {"protocol": "http2"});
 
-let responses2 = std.http.request_many_task([
+let responses2 = await std.http.request_many_async([
   {"url": "https://example.com/d"},
   {"url": "https://example.com/e", "method": "DELETE"}
-]).wait();
+]);
 ```
 
 - 返回列表顺序与输入顺序一致；
@@ -4613,7 +4617,7 @@ srv.start();
 - `limits.handler_timeout_ms` 默认 0；超时的 task handler 会返回 504 JSON；
 - 同步和 task-returning 客户端分别按协议复用对应连接池；
 - HTTP/2 的 task 请求可以共享同一连接并并发执行；
-- HTTP/2 的 `request_many` / `request_many_task` 在单连接上并发提交多个 stream；
+- HTTP/2 的 `request_many` / `request_many_async` 在单连接上并发提交多个 stream；
 - 收到 GOAWAY 或共享连接失败时，task 幂等请求会换新连接重试一次；
 - 使用 `body_stream` / `on_body` 的请求不自动重试。
 
@@ -4759,7 +4763,7 @@ std.tls.server_name(tls)   // 服务端收到的 SNI
 
 - 默认校验证书和主机名；
 - TLS 流实现 `std.io` 接口；
-- TLS 流支持 `std.io.read_task` / `write_task`；
+- TLS 流支持 `std.io.read_async` / `write_async`；
 - TLS 握手在包装时同步完成；
 - 服务端 ALPN 会按服务端列表选择第一个客户端也支持的协议；
 
@@ -4769,8 +4773,8 @@ std.tls.server_name(tls)   // 服务端收到的 SNI
 import std;
 
 func fetch(port) {
-  let tcp = std.net.tcp_connect_task("127.0.0.1", port, 1000).wait();
-  let data = std.net.tcp_recv_task(tcp, 4096, 1000).wait();
+  let tcp = await std.net.tcp_connect_async("127.0.0.1", port, 1000);
+  let data = await std.net.tcp_recv_async(tcp, 4096, 1000);
   std.net.close(tcp);
   return data;
 }
@@ -4810,7 +4814,7 @@ import std;
 // async func old_fetch(port) { return await ...; }
 
 func fetch(port) {
-  let socket = std.net.tcp_connect_task("127.0.0.1", port, 1000).wait();
+  let socket = await std.net.tcp_connect_async("127.0.0.1", port, 1000);
   return socket;
 }
 
@@ -4956,7 +4960,7 @@ task 错误恢复：
 
 ```text
 import std;
-let t = std.net.tcp_connect_task("127.0.0.1", 1, 1000);
+let t = launch std.net.tcp_connect_async("127.0.0.1", 1, 1000);
 let r = std.task.catch(t).wait();
 std.result.is_err(r)
 ```
@@ -5112,12 +5116,13 @@ std.ffi.buffer_free
   `aligned` / `vector_size` / `mode` 等影响布局的属性；
 - 变参函数通过 `std.ffi.call_variadic` 显式传入变参类型；
 - `stdcall` / `fastcall` 通过 manifest 的 `calling_convention` 指定；
-- `ffi.call_task` 不可取消、没有超时，当前 fiber 会等到 C 返回；可能挂死的调用应放到外部进程；
-- 旧名 `ffi.call_async` 已移除；请使用 `call_task`；
+- `ffi.call_async` 不可取消、没有超时，必须在 fiber 内调用（`await`），当前 fiber 会挂起直到 C 返回；
+  可能挂死的调用应放到外部进程；
+- 旧名 `ffi.call_task` 已删除；`*_async` 是必须通过 `launch` / `await` 调用的普通函数；
 - 网络和 FFI 错误是运行时错误，可以通过 `on error` 或 `std.result.capture` 捕获；
 - Ctrl-C 或超时中断时，`accept` / `recv` 保留 socket，`connect` / `send` 关闭当前 socket；
 - `std.net` 暂不支持 TLS、HTTP；
-- `std.net.*_task` 的 `timeout_ms` 是操作自身超时，`std.task.wait` 的超时是等待超时；
+- `std.net.*_async` 的 `timeout_ms` 是操作自身超时，等待 `launch` task 的超时是等待超时；
 - 普通函数可以挂起和恢复；可用 `launch` 把函数作为独立 task 启动；
 - `std.task.wait` / `wait_all` 超时不会自动取消 task，需要显式 `cancel`；
 - `std.result.capture` 捕获同步 `fail` 和运行时错误；task 使用 `std.task.catch`；
@@ -5892,10 +5897,10 @@ API：
 
 ```text
 config.load(path[, options])                  -> dict
-config.load_task(path[, options])             -> task
+config.load_async(path[, options])             -> dict
 config.load_text(text[, options])             -> dict
 config.save(path, value[, options])           -> int
-config.save_task(path, value[, options])      -> task
+config.save_async(path, value[, options])      -> int
 config.env(prefix = "", options = {})         -> dict
 config.layers(values[, options])              -> dict
 config.merge(base, override[, options])       -> dict
@@ -5903,7 +5908,7 @@ config.create(defaults = {}, options = {})    -> dict
 config.watch(path[, options])                 -> config_watcher
 config_watcher.config()                       -> dict
 config_watcher.events([timeout_ms])           -> list[dict]
-config_watcher.events_task([timeout_ms])      -> task[list[dict]]
+config_watcher.events_async([timeout_ms])     -> list[dict]
 config_watcher.close()                        -> bool
 config.get(config, key_path[, fallback])      -> value / fallback
 config.has(config, key_path)                  -> bool
@@ -5923,7 +5928,7 @@ encoding        文本编码，传给 std.fs
 missing_ok      文件不存在时是否回退到 default / defaults
 default         load 的缺失文件回退 dict
 overwrite       save 目标已存在时是否允许覆盖，默认 true
-timeout_ms      save_task 的异步超时
+timeout_ms      save_async 的异步超时
 prefix          env 读取的环境变量前缀
 separator       env 嵌套分隔符，默认 "__"；APP_DB__PORT -> db.port
 parse           env 值是否尝试 std.json 标量解析，默认 true
@@ -5936,7 +5941,7 @@ deep            是否递归合并 dict，默认 true；list 整体替换
 conflict        "overwrite" 或 "error"，后者对冲突叶子值报错
 ```
 
-`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；文件不存在且 `missing_ok` 为 `true` 时监听父目录。`config()` 返回当前配置，`events()` / `events_task()` 返回包含 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error` 的事件；重载失败时保留上一次成功的 `config`。`close()` 幂等。
+`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；文件不存在且 `missing_ok` 为 `true` 时监听父目录。`config()` 返回当前配置，`events()` / `events_async()` 返回包含 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error` 的事件；重载失败时保留上一次成功的 `config`。`close()` 幂等。
 
 错误 `kind` 使用 `config.*` 命名空间，例如 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.decode_error`、`config.invalid_path`、`config.invalid_option`；文件层错误沿用 `fs.*`。当前仅内置 JSON；TOML / YAML / INI 未来按需求通过注册式 format handler 接入（YAML 仅支持受限子集）。XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 

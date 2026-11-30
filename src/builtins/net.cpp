@@ -497,7 +497,7 @@ void on_connection(uv_stream_t *server, int status) {
             listener->pending_accept->done = true;
         } else {
             fail_async_accept(
-                listener, std::string("tcp_accept_task: ") +
+                listener, std::string("tcp_accept_async: ") +
                               uv_strerror(status));
         }
         return;
@@ -510,7 +510,7 @@ void on_connection(uv_stream_t *server, int status) {
             listener->pending_accept->status = UV_ENOMEM;
             listener->pending_accept->done = true;
         } else {
-            fail_async_accept(listener, "tcp_accept_task: out of memory");
+            fail_async_accept(listener, "tcp_accept_async: out of memory");
         }
         return;
     }
@@ -523,7 +523,7 @@ void on_connection(uv_stream_t *server, int status) {
             listener->pending_accept->status = rc;
             listener->pending_accept->done = true;
         } else {
-            fail_async_accept(listener, std::string("tcp_accept_task: ") +
+            fail_async_accept(listener, std::string("tcp_accept_async: ") +
                                             uv_strerror(rc));
         }
         return;
@@ -598,7 +598,7 @@ void on_read(uv_stream_t *stream, ssize_t nread, const uv_buf_t *) {
 
     socket->pending_async_read = NULL;
     if (socket->read_status < 0) {
-        async_fail(op, std::string("tcp_recv_task: ") +
+        async_fail(op, std::string("tcp_recv_async: ") +
                            uv_strerror(socket->read_status));
     } else if (op->stream_mode && socket->read_eof &&
                socket->read_result.empty()) {
@@ -1104,7 +1104,7 @@ void close_net_socket(net_socket *socket) {
         std::move(socket->pending_async_accepts);
     socket->pending_async_accepts.clear();
     for (size_t i = 0; i < accepts.size(); ++i) {
-        async_fail(accepts[i], "tcp_accept_task: listener closed");
+        async_fail(accepts[i], "tcp_accept_async: listener closed");
     }
     recv_async_op *read_op = socket->pending_async_read;
     socket->pending_async_read = NULL;
@@ -1112,7 +1112,7 @@ void close_net_socket(net_socket *socket) {
         if (socket->handle)
             uv_read_stop((uv_stream_t *)socket->handle);
         socket->reading = false;
-        async_fail(read_op, "tcp_recv_task: socket closed");
+        async_fail(read_op, "tcp_recv_async: socket closed");
     }
     socket->listening = false;
     socket->reading = false;
@@ -1557,7 +1557,7 @@ void on_udp_recv(uv_udp_t *handle, ssize_t nread, const uv_buf_t *buf,
         if (result)
             async_complete(op, result);
         else
-            async_fail(op, "udp_recvfrom_task: unsupported address family");
+            async_fail(op, "udp_recvfrom_async: unsupported address family");
         return;
     }
     udp->pending.push_back(std::move(datagram));
@@ -1627,7 +1627,7 @@ value_t *net_udp_recvfrom(const std::vector<value_t *> &args) {
 
 value_t *net_udp_recvfrom_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.net.udp_recvfrom_task expects 2 or 3 arguments");
+        yyerror("std.net.udp_recvfrom_async expects 2 or 3 arguments");
         return NULL;
     }
     std::shared_ptr<udp_socket_obj> udp = get_udp_socket(args[0]);
@@ -1635,7 +1635,7 @@ value_t *net_udp_recvfrom_async(const std::vector<value_t *> &args) {
         return NULL;
     if (args[1]->type != T_int ||
         ((struct int_value_t *)args[1])->value < 0) {
-        yyerror("udp_recvfrom_task size must be a non-negative integer");
+        yyerror("udp_recvfrom_async size must be a non-negative integer");
         return NULL;
     }
     size_t requested = (size_t)((struct int_value_t *)args[1])->value;
@@ -1649,14 +1649,14 @@ value_t *net_udp_recvfrom_async(const std::vector<value_t *> &args) {
         udp->pending.pop_front();
         value_t *result = udp_datagram_value(datagram);
         return result ? udp_completed_task(result) : udp_failed_task(
-            "udp_recvfrom_task: unsupported address family");
+            "udp_recvfrom_async: unsupported address family");
     }
     if (udp->async_waiter) {
-        yyerror("udp_recvfrom_task: a receive is already pending on this socket");
+        yyerror("udp_recvfrom_async: a receive is already pending on this socket");
         return NULL;
     }
     udp->recv_requested = requested;
-    if (!udp_start_receiving(udp.get(), requested, "udp_recvfrom_task"))
+    if (!udp_start_receiving(udp.get(), requested, "udp_recvfrom_async"))
         return NULL;
     if (g_interrupted)
         return NULL;
@@ -1664,10 +1664,10 @@ value_t *net_udp_recvfrom_async(const std::vector<value_t *> &args) {
     udp_recv_async_op *op = new udp_recv_async_op;
     task_ptr task;
     std::string timeout_error =
-        async_timeout_error("udp_recvfrom_task", timeout_ms);
+        async_timeout_error("udp_recvfrom_async", timeout_ms);
     if (!prepare_async(op, task, timeout_ms, timeout_error)) {
         delete op;
-        yyerror("udp_recvfrom_task: cannot initialize event loop");
+        yyerror("udp_recvfrom_async: cannot initialize event loop");
         return NULL;
     }
     op->udp = udp;
@@ -1839,7 +1839,7 @@ void on_udp_send_async(uv_udp_send_t *request, int status) {
         return;
     }
     if (status < 0) {
-        async_fail(op, std::string("udp_sendto_task: ") + uv_strerror(status));
+        async_fail(op, std::string("udp_sendto_async: ") + uv_strerror(status));
         return;
     }
     async_complete(op, newintval((long long)status));
@@ -1847,7 +1847,7 @@ void on_udp_send_async(uv_udp_send_t *request, int status) {
 
 void start_udp_send_async(udp_send_async_op *op) {
     if (!op->current) {
-        async_fail(op, "udp_sendto_task: no usable address");
+        async_fail(op, "udp_sendto_async: no usable address");
         return;
     }
     op->send_request.data = op;
@@ -1873,7 +1873,7 @@ void on_udp_send_resolve(uv_getaddrinfo_t *request, int status,
     if (status < 0) {
         if (addresses)
             uv_freeaddrinfo(addresses);
-        async_fail(op, std::string("udp_sendto_task: ") + uv_strerror(status));
+        async_fail(op, std::string("udp_sendto_async: ") + uv_strerror(status));
         return;
     }
     op->addresses = addresses;
@@ -1884,7 +1884,7 @@ void on_udp_send_resolve(uv_getaddrinfo_t *request, int status,
 
 value_t *net_udp_sendto_async(const std::vector<value_t *> &args) {
     if (args.size() < 4 || args.size() > 6) {
-        yyerror("std.net.udp_sendto_task expects 4 to 6 arguments");
+        yyerror("std.net.udp_sendto_async expects 4 to 6 arguments");
         return NULL;
     }
     std::shared_ptr<udp_socket_obj> udp;
@@ -1893,7 +1893,7 @@ value_t *net_udp_sendto_async(const std::vector<value_t *> &args) {
     long long timeout_ms = 0;
     int family = AF_UNSPEC;
     if (!get_udp_send_args(args, udp, data, port, timeout_ms, family,
-                           "udp_sendto_task"))
+                           "udp_sendto_async"))
         return NULL;
     if (g_interrupted)
         return NULL;
@@ -1907,10 +1907,10 @@ value_t *net_udp_sendto_async(const std::vector<value_t *> &args) {
     op->data = std::move(data);
     task_ptr task;
     std::string timeout_error =
-        async_timeout_error("udp_sendto_task", timeout_ms);
+        async_timeout_error("udp_sendto_async", timeout_ms);
     if (!prepare_async(op, task, timeout_ms, timeout_error)) {
         delete op;
-        yyerror("udp_sendto_task: cannot initialize event loop");
+        yyerror("udp_sendto_async: cannot initialize event loop");
         return NULL;
     }
     op->callback_after_cancel = true;
@@ -1927,7 +1927,7 @@ value_t *net_udp_sendto_async(const std::vector<value_t *> &args) {
                             on_udp_send_resolve, host, service_string(port).c_str(),
                             &hints);
     if (rc < 0)
-        async_fail(op, std::string("udp_sendto_task: ") + uv_strerror(rc));
+        async_fail(op, std::string("udp_sendto_async: ") + uv_strerror(rc));
     return new_task_value(std::move(task));
 }
 
@@ -1948,7 +1948,7 @@ void on_udp_bind_resolve(uv_getaddrinfo_t *request, int status,
     if (status < 0) {
         if (addresses)
             uv_freeaddrinfo(addresses);
-        async_fail(op, std::string("udp_bind_task: ") + uv_strerror(status));
+        async_fail(op, std::string("udp_bind_async: ") + uv_strerror(status));
         return;
     }
     unsigned int flags = op->reuseaddr ? UV_UDP_REUSEADDR : 0;
@@ -1971,17 +1971,17 @@ void on_udp_bind_resolve(uv_getaddrinfo_t *request, int status,
         udp->close();
     }
     uv_freeaddrinfo(addresses);
-    async_fail(op, std::string("udp_bind_task: ") +
+    async_fail(op, std::string("udp_bind_async: ") +
                        uv_strerror(last_status ? last_status : UV_EINVAL));
 }
 
 value_t *net_udp_bind_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 5) {
-        yyerror("std.net.udp_bind_task expects 2 to 5 arguments");
+        yyerror("std.net.udp_bind_async expects 2 to 5 arguments");
         return NULL;
     }
     if (args[0]->type != T_string) {
-        yyerror("udp_bind_task host must be a string");
+        yyerror("udp_bind_async host must be a string");
         return NULL;
     }
     int port = 0;
@@ -2008,10 +2008,10 @@ value_t *net_udp_bind_async(const std::vector<value_t *> &args) {
     op->reuseaddr = reuseaddr;
     task_ptr task;
     std::string timeout_error =
-        async_timeout_error("udp_bind_task", timeout_ms);
+        async_timeout_error("udp_bind_async", timeout_ms);
     if (!prepare_async(op, task, timeout_ms, timeout_error)) {
         delete op;
-        yyerror("udp_bind_task: cannot initialize event loop");
+        yyerror("udp_bind_async: cannot initialize event loop");
         return NULL;
     }
     op->callback_after_cancel = true;
@@ -2026,7 +2026,7 @@ value_t *net_udp_bind_async(const std::vector<value_t *> &args) {
                             on_udp_bind_resolve, host[0] ? host : NULL,
                             service.c_str(), &hints);
     if (rc < 0)
-        async_fail(op, std::string("udp_bind_task: ") + uv_strerror(rc));
+        async_fail(op, std::string("udp_bind_async: ") + uv_strerror(rc));
     return new_task_value(std::move(task));
 }
 
@@ -2178,7 +2178,7 @@ void on_resolve_async(uv_getaddrinfo_t *request, int status,
 
 value_t *net_resolve_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 3) {
-        yyerror("std.net.resolve_task expects 1 to 3 arguments");
+        yyerror("std.net.resolve_async expects 1 to 3 arguments");
         return NULL;
     }
     if (args[0]->type != T_string) {
@@ -2314,7 +2314,7 @@ void on_connect_async_resolve(uv_getaddrinfo_t *request, int status,
 
 value_t *net_tcp_connect_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 4) {
-        yyerror("std.net.tcp_connect_task expects 2 to 4 arguments");
+        yyerror("std.net.tcp_connect_async expects 2 to 4 arguments");
         return NULL;
     }
     if (args[0]->type != T_string) {
@@ -2431,7 +2431,7 @@ void on_listen_async_resolve(uv_getaddrinfo_t *request, int status,
 
 value_t *net_tcp_listen_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 5) {
-        yyerror("std.net.tcp_listen_task expects 2 to 5 arguments");
+        yyerror("std.net.tcp_listen_async expects 2 to 5 arguments");
         return NULL;
     }
     if (args[0]->type != T_string) {
@@ -2514,14 +2514,14 @@ value_t *net_tcp_listen_async(const std::vector<value_t *> &args) {
 
 value_t *net_accept_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2) {
-        yyerror("std.net.tcp_accept_task expects 1 or 2 arguments");
+        yyerror("std.net.tcp_accept_async expects 1 or 2 arguments");
         return NULL;
     }
     std::shared_ptr<net_socket> listener;
     if (!get_tcp_listener(args[0], listener))
         return NULL;
     if (!listener->listening) {
-        yyerror("tcp_accept_task expects a listening tcp socket");
+        yyerror("tcp_accept_async expects a listening tcp socket");
         return NULL;
     }
     long long timeout_ms = 0;
@@ -2540,10 +2540,10 @@ value_t *net_accept_async(const std::vector<value_t *> &args) {
     accept_async_op *op = new accept_async_op;
     task_ptr task;
     std::string timeout_error =
-        async_timeout_error("tcp_accept_task", timeout_ms);
+        async_timeout_error("tcp_accept_async", timeout_ms);
     if (!prepare_async(op, task, timeout_ms, timeout_error)) {
         delete op;
-        yyerror("tcp_accept_task: cannot initialize event loop");
+        yyerror("tcp_accept_async: cannot initialize event loop");
         return NULL;
     }
     op->listener = listener;
@@ -2568,7 +2568,7 @@ void on_send_async(uv_write_t *request, int status) {
         return;
     }
     if (status < 0) {
-        async_fail(op, std::string("tcp_send_task: ") + uv_strerror(status));
+        async_fail(op, std::string("tcp_send_async: ") + uv_strerror(status));
         return;
     }
     async_complete(op, newintval((long long)op->data.size()));
@@ -2582,7 +2582,7 @@ value_t *net_send_async_task(std::shared_ptr<net_socket> socket,
         return NULL;
     }
     if (socket->listening) {
-        error = "tcp_send_task expects a connected tcp socket";
+        error = "tcp_send_async expects a connected tcp socket";
         return NULL;
     }
     if (data.empty())
@@ -2591,17 +2591,17 @@ value_t *net_send_async_task(std::shared_ptr<net_socket> socket,
         return NULL;
     if (data.size() >
         (size_t)std::numeric_limits<unsigned int>::max()) {
-        error = "tcp_send_task data is too large";
+        error = "tcp_send_async data is too large";
         return NULL;
     }
 
     send_async_op *op = new send_async_op;
     task_ptr task;
     std::string timeout_error =
-        async_timeout_error("tcp_send_task", timeout_ms);
+        async_timeout_error("tcp_send_async", timeout_ms);
     if (!prepare_async(op, task, timeout_ms, timeout_error)) {
         delete op;
-        error = "tcp_send_task: cannot initialize event loop";
+        error = "tcp_send_async: cannot initialize event loop";
         return NULL;
     }
     op->socket = socket;
@@ -2618,20 +2618,20 @@ value_t *net_send_async_task(std::shared_ptr<net_socket> socket,
     int rc = uv_write(&op->request, (uv_stream_t *)socket->handle,
                       &buffer, 1, on_send_async);
     if (rc < 0)
-        async_fail(op, std::string("tcp_send_task: ") + uv_strerror(rc));
+        async_fail(op, std::string("tcp_send_async: ") + uv_strerror(rc));
     return new_task_value(std::move(task));
 }
 
 value_t *net_send_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.net.tcp_send_task expects 2 or 3 arguments");
+        yyerror("std.net.tcp_send_async expects 2 or 3 arguments");
         return NULL;
     }
     std::shared_ptr<net_socket> socket;
     if (!get_tcp_socket(args[0], socket))
         return NULL;
     if (socket->listening) {
-        yyerror("tcp_send_task expects a connected tcp socket");
+        yyerror("tcp_send_async expects a connected tcp socket");
         return NULL;
     }
     long long timeout_ms = 0;
@@ -2644,7 +2644,7 @@ value_t *net_send_async(const std::vector<value_t *> &args) {
     } else if (args[1]->type == T_bytes) {
         data = ((struct bytes_value_t *)args[1])->value;
     } else {
-        yyerror("tcp_send_task data must be string or bytes");
+        yyerror("tcp_send_async data must be string or bytes");
         return NULL;
     }
 
@@ -2664,13 +2664,13 @@ value_t *net_recv_async_task(std::shared_ptr<net_socket> socket,
         return NULL;
     }
     if (socket->listening) {
-        error = "tcp_recv_task expects a connected tcp socket";
+        error = "tcp_recv_async expects a connected tcp socket";
         return NULL;
     }
     if (requested == 0)
         return completed_task(newbytesval(std::string()));
     if (requested > (std::size_t)std::numeric_limits<int>::max()) {
-        error = "tcp_recv_task size is too large";
+        error = "tcp_recv_async size is too large";
         return NULL;
     }
     if (socket->read_eof) {
@@ -2679,11 +2679,11 @@ value_t *net_recv_async_task(std::shared_ptr<net_socket> socket,
         return completed_task(newbytesval(std::string()));
     }
     if (socket->read_failed) {
-        return failed_task(std::string("tcp_recv_task: ") +
+        return failed_task(std::string("tcp_recv_async: ") +
                            uv_strerror(socket->read_error));
     }
     if (socket->reading || socket->pending_async_read) {
-        error = "tcp_recv_task: another read is already pending";
+        error = "tcp_recv_async: another read is already pending";
         return NULL;
     }
     if (g_interrupted)
@@ -2692,10 +2692,10 @@ value_t *net_recv_async_task(std::shared_ptr<net_socket> socket,
     recv_async_op *op = new recv_async_op;
     task_ptr task;
     std::string timeout_error =
-        async_timeout_error("tcp_recv_task", timeout_ms);
+        async_timeout_error("tcp_recv_async", timeout_ms);
     if (!prepare_async(op, task, timeout_ms, timeout_error)) {
         delete op;
-        error = "tcp_recv_task: cannot initialize event loop";
+        error = "tcp_recv_async: cannot initialize event loop";
         return NULL;
     }
     op->socket = socket;
@@ -2718,21 +2718,21 @@ value_t *net_recv_async_task(std::shared_ptr<net_socket> socket,
     if (rc < 0) {
         socket->pending_async_read = NULL;
         socket->reading = false;
-        async_fail(op, std::string("tcp_recv_task: ") + uv_strerror(rc));
+        async_fail(op, std::string("tcp_recv_async: ") + uv_strerror(rc));
     }
     return new_task_value(std::move(task));
 }
 
 value_t *net_recv_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.net.tcp_recv_task expects 2 or 3 arguments");
+        yyerror("std.net.tcp_recv_async expects 2 or 3 arguments");
         return NULL;
     }
     std::shared_ptr<net_socket> socket;
     if (!get_tcp_socket(args[0], socket))
         return NULL;
     if (socket->listening) {
-        yyerror("tcp_recv_task expects a connected tcp socket");
+        yyerror("tcp_recv_async expects a connected tcp socket");
         return NULL;
     }
     long long timeout_ms = 0;
@@ -2740,7 +2740,7 @@ value_t *net_recv_async(const std::vector<value_t *> &args) {
         return NULL;
     if (args[1]->type != T_int ||
         ((struct int_value_t *)args[1])->value < 0) {
-        yyerror("tcp_recv_task size must be a non-negative integer");
+        yyerror("tcp_recv_async size must be a non-negative integer");
         return NULL;
     }
     long long requested = ((struct int_value_t *)args[1])->value;
@@ -2786,7 +2786,7 @@ void on_shutdown_async(uv_shutdown_t *request, int status) {
         return;
     }
     if (status < 0) {
-        async_fail(op, std::string("tcp_shutdown_task: ") +
+        async_fail(op, std::string("tcp_shutdown_async: ") +
                           uv_strerror(status));
         return;
     }
@@ -2795,14 +2795,14 @@ void on_shutdown_async(uv_shutdown_t *request, int status) {
 
 value_t *net_shutdown_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2) {
-        yyerror("std.net.tcp_shutdown_task expects 1 or 2 arguments");
+        yyerror("std.net.tcp_shutdown_async expects 1 or 2 arguments");
         return NULL;
     }
     std::shared_ptr<net_socket> socket;
     if (!get_tcp_socket(args[0], socket))
         return NULL;
     if (socket->listening) {
-        yyerror("tcp_shutdown_task expects a connected tcp socket");
+        yyerror("tcp_shutdown_async expects a connected tcp socket");
         return NULL;
     }
     long long timeout_ms = 0;
@@ -2814,10 +2814,10 @@ value_t *net_shutdown_async(const std::vector<value_t *> &args) {
     shutdown_async_op *op = new shutdown_async_op;
     task_ptr task;
     std::string timeout_error =
-        async_timeout_error("tcp_shutdown_task", timeout_ms);
+        async_timeout_error("tcp_shutdown_async", timeout_ms);
     if (!prepare_async(op, task, timeout_ms, timeout_error)) {
         delete op;
-        yyerror("tcp_shutdown_task: cannot initialize event loop");
+        yyerror("tcp_shutdown_async: cannot initialize event loop");
         return NULL;
     }
     op->socket = socket;
@@ -2831,7 +2831,7 @@ value_t *net_shutdown_async(const std::vector<value_t *> &args) {
     int rc = uv_shutdown(&op->request, (uv_stream_t *)socket->handle,
                          on_shutdown_async);
     if (rc < 0)
-        async_fail(op, std::string("tcp_shutdown_task: ") +
+        async_fail(op, std::string("tcp_shutdown_async: ") +
                           uv_strerror(rc));
     return new_task_value(std::move(task));
 }
@@ -2979,19 +2979,19 @@ struct value_t *call_net_builtin(
             return net_address(args, false);
         case B_net_tcp_peer_addr:
             return net_address(args, true);
-        case B_net_tcp_connect_task:
+        case B_net_tcp_connect_async:
             return net_tcp_connect_async(args);
-        case B_net_tcp_listen_task:
+        case B_net_tcp_listen_async:
             return net_tcp_listen_async(args);
-        case B_net_tcp_accept_task:
+        case B_net_tcp_accept_async:
             return net_accept_async(args);
-        case B_net_tcp_send_task:
+        case B_net_tcp_send_async:
             return net_send_async(args);
-        case B_net_tcp_recv_task:
+        case B_net_tcp_recv_async:
             return net_recv_async(args);
-        case B_net_resolve_task:
+        case B_net_resolve_async:
             return net_resolve_async(args);
-        case B_net_tcp_shutdown_task:
+        case B_net_tcp_shutdown_async:
             return net_shutdown_async(args);
         case B_net_udp_open:
             return net_udp_open(args);
@@ -3011,11 +3011,11 @@ struct value_t *call_net_builtin(
             return net_udp_set_ttl(args, true);
         case B_net_udp_set_membership:
             return net_udp_set_membership(args);
-        case B_net_udp_bind_task:
+        case B_net_udp_bind_async:
             return net_udp_bind_async(args);
-        case B_net_udp_sendto_task:
+        case B_net_udp_sendto_async:
             return net_udp_sendto_async(args);
-        case B_net_udp_recvfrom_task:
+        case B_net_udp_recvfrom_async:
             return net_udp_recvfrom_async(args);
         default:
             yyerror("unknown network function");

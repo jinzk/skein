@@ -805,7 +805,7 @@ struct value_t *call_fs_extra_builtin(
                 return NULL;
             return fs_do_mkdtemp(prefix);
         }
-        case B_fs_stat_task: {
+        case B_fs_stat_async: {
             std::string text;
             bool follow_symlinks = true;
             long long timeout_ms = 0;
@@ -813,12 +813,12 @@ struct value_t *call_fs_extra_builtin(
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "path", text) ||
                 !skein_fs::get_options_arg(args, 1, options,
-                                           "std.fs.stat_task") ||
+                                           "std.fs.stat_async") ||
                 !skein_fs::option_bool(options, "follow_symlinks", true,
-                                       follow_symlinks, "std.fs.stat_task") ||
+                                       follow_symlinks, "std.fs.stat_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.stat_task") ||
-                !skein_fs::validate_options(options, "std.fs.stat_task",
+                                          "std.fs.stat_async") ||
+                !skein_fs::validate_options(options, "std.fs.stat_async",
                                             {"follow_symlinks", "timeout_ms"}))
                 return NULL;
             const fs::path path = resolved_path(text);
@@ -827,7 +827,7 @@ struct value_t *call_fs_extra_builtin(
                     return fs_do_stat(path, follow_symlinks);
                 });
         }
-        case B_fs_listdir_task: {
+        case B_fs_listdir_async: {
             std::string text;
             bool absolute = false;
             bool sorted = true;
@@ -836,15 +836,15 @@ struct value_t *call_fs_extra_builtin(
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "path", text) ||
                 !skein_fs::get_options_arg(args, 1, options,
-                                           "std.fs.listdir_task") ||
+                                           "std.fs.listdir_async") ||
                 !skein_fs::option_bool(options, "absolute", false, absolute,
-                                       "std.fs.listdir_task") ||
+                                       "std.fs.listdir_async") ||
                 !skein_fs::option_bool(options, "sorted", true, sorted,
-                                       "std.fs.listdir_task") ||
+                                       "std.fs.listdir_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.listdir_task") ||
+                                          "std.fs.listdir_async") ||
                 !skein_fs::validate_options(
-                    options, "std.fs.listdir_task",
+                    options, "std.fs.listdir_async",
                     {"absolute", "sorted", "timeout_ms"}))
                 return NULL;
             const fs::path directory = resolved_path(text);
@@ -853,7 +853,7 @@ struct value_t *call_fs_extra_builtin(
                     return fs_do_listdir(directory, absolute, sorted);
                 });
         }
-        case B_fs_mkdir_task: {
+        case B_fs_mkdir_async: {
             std::string text;
             bool recursive = false;
             bool exist_ok = true;
@@ -862,15 +862,15 @@ struct value_t *call_fs_extra_builtin(
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "path", text) ||
                 !skein_fs::get_options_arg(args, 1, options,
-                                           "std.fs.mkdir_task") ||
+                                           "std.fs.mkdir_async") ||
                 !skein_fs::option_bool(options, "recursive", false, recursive,
-                                       "std.fs.mkdir_task") ||
+                                       "std.fs.mkdir_async") ||
                 !skein_fs::option_bool(options, "exist_ok", true, exist_ok,
-                                       "std.fs.mkdir_task") ||
+                                       "std.fs.mkdir_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.mkdir_task") ||
+                                          "std.fs.mkdir_async") ||
                 !skein_fs::validate_options(
-                    options, "std.fs.mkdir_task",
+                    options, "std.fs.mkdir_async",
                     {"recursive", "exist_ok", "timeout_ms"}))
                 return NULL;
             const fs::path path = resolved_path(text);
@@ -879,7 +879,7 @@ struct value_t *call_fs_extra_builtin(
                     return fs_do_mkdir(path, recursive, exist_ok);
                 });
         }
-        case B_fs_remove_task: {
+        case B_fs_remove_async: {
             std::string text;
             bool recursive = false;
             bool missing_ok = false;
@@ -888,15 +888,15 @@ struct value_t *call_fs_extra_builtin(
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "path", text) ||
                 !skein_fs::get_options_arg(args, 1, options,
-                                           "std.fs.remove_task") ||
+                                           "std.fs.remove_async") ||
                 !skein_fs::option_bool(options, "recursive", false, recursive,
-                                       "std.fs.remove_task") ||
+                                       "std.fs.remove_async") ||
                 !skein_fs::option_bool(options, "missing_ok", false,
-                                       missing_ok, "std.fs.remove_task") ||
+                                       missing_ok, "std.fs.remove_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.remove_task") ||
+                                          "std.fs.remove_async") ||
                 !skein_fs::validate_options(
-                    options, "std.fs.remove_task",
+                    options, "std.fs.remove_async",
                     {"recursive", "missing_ok", "timeout_ms"}))
                 return NULL;
             const fs::path path = resolved_path(text);
@@ -905,7 +905,7 @@ struct value_t *call_fs_extra_builtin(
                     return fs_do_remove(path, recursive, missing_ok);
                 });
         }
-        case B_fs_rename_task: {
+        case B_fs_rename_async: {
             std::string source_text;
             std::string target_text;
             bool overwrite = false;
@@ -917,12 +917,12 @@ struct value_t *call_fs_extra_builtin(
                 !skein_fs::require_string(args[1], "target path",
                                           target_text) ||
                 !skein_fs::get_options_arg(args, 2, options,
-                                           "std.fs.rename_task") ||
+                                           "std.fs.rename_async") ||
                 !skein_fs::option_bool(options, "overwrite", false, overwrite,
-                                       "std.fs.rename_task") ||
+                                       "std.fs.rename_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.rename_task") ||
-                !skein_fs::validate_options(options, "std.fs.rename_task",
+                                          "std.fs.rename_async") ||
+                !skein_fs::validate_options(options, "std.fs.rename_async",
                                             {"overwrite", "timeout_ms"}))
                 return NULL;
             const fs::path source = resolved_path(source_text);
@@ -932,7 +932,7 @@ struct value_t *call_fs_extra_builtin(
                     return fs_do_rename(source, target, overwrite);
                 });
         }
-        case B_fs_copy_task: {
+        case B_fs_copy_async: {
             std::string source_text;
             std::string target_text;
             bool recursive = false;
@@ -945,15 +945,15 @@ struct value_t *call_fs_extra_builtin(
                 !skein_fs::require_string(args[1], "target path",
                                           target_text) ||
                 !skein_fs::get_options_arg(args, 2, options,
-                                           "std.fs.copy_task") ||
+                                           "std.fs.copy_async") ||
                 !skein_fs::option_bool(options, "recursive", false, recursive,
-                                       "std.fs.copy_task") ||
+                                       "std.fs.copy_async") ||
                 !skein_fs::option_bool(options, "overwrite", false, overwrite,
-                                       "std.fs.copy_task") ||
+                                       "std.fs.copy_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.copy_task") ||
+                                          "std.fs.copy_async") ||
                 !skein_fs::validate_options(
-                    options, "std.fs.copy_task",
+                    options, "std.fs.copy_async",
                     {"recursive", "overwrite", "timeout_ms"}))
                 return NULL;
             const fs::path source = resolved_path(source_text);
@@ -963,7 +963,7 @@ struct value_t *call_fs_extra_builtin(
                     return fs_do_copy(source, target, recursive, overwrite);
                 });
         }
-        case B_fs_glob_task: {
+        case B_fs_glob_async: {
             std::string text;
             bool recursive = false;
             long long timeout_ms = 0;
@@ -971,12 +971,12 @@ struct value_t *call_fs_extra_builtin(
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "pattern", text) ||
                 !skein_fs::get_options_arg(args, 1, options,
-                                           "std.fs.glob_task") ||
+                                           "std.fs.glob_async") ||
                 !skein_fs::option_bool(options, "recursive", false, recursive,
-                                       "std.fs.glob_task") ||
+                                       "std.fs.glob_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.glob_task") ||
-                !skein_fs::validate_options(options, "std.fs.glob_task",
+                                          "std.fs.glob_async") ||
+                !skein_fs::validate_options(options, "std.fs.glob_async",
                                             {"recursive", "timeout_ms"}))
                 return NULL;
             const fs::path pattern = resolved_path(text);
@@ -985,34 +985,34 @@ struct value_t *call_fs_extra_builtin(
                     return fs_do_glob(pattern, recursive);
                 });
         }
-        case B_fs_which_task: {
+        case B_fs_which_async: {
             std::string name;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "name", name) ||
                 !skein_fs::get_options_arg(args, 1, options,
-                                           "std.fs.which_task") ||
+                                           "std.fs.which_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.which_task") ||
-                !skein_fs::validate_options(options, "std.fs.which_task",
+                                          "std.fs.which_async") ||
+                !skein_fs::validate_options(options, "std.fs.which_async",
                                             {"timeout_ms"}))
                 return NULL;
             return skein_fs::spawn_task(
                 [name]() -> struct value_t * { return fs_do_which(name); });
         }
-        case B_fs_mkdtemp_task: {
+        case B_fs_mkdtemp_async: {
             std::string prefix = "skein-";
             long long timeout_ms = 0;
             struct value_t *options = NULL;
             if (!skein_fs::check_arg_count(args, 0, 1) ||
                 !skein_fs::get_options_arg(args, 0, options,
-                                           "std.fs.mkdtemp_task") ||
+                                           "std.fs.mkdtemp_async") ||
                 !skein_fs::option_string(options, "prefix", "skein-", prefix,
-                                         "std.fs.mkdtemp_task") ||
+                                         "std.fs.mkdtemp_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.mkdtemp_task") ||
-                !skein_fs::validate_options(options, "std.fs.mkdtemp_task",
+                                          "std.fs.mkdtemp_async") ||
+                !skein_fs::validate_options(options, "std.fs.mkdtemp_async",
                                             {"prefix", "timeout_ms"}))
                 return NULL;
             if (!normalize_prefix(prefix, prefix))

@@ -313,14 +313,14 @@ struct value_t *call_file_builtin(
                 ret = new_file_value(file, resolved);
             break;
         }
-        case B_fs_read_text_task: {
+        case B_fs_read_text_async: {
             std::string path;
             std::string encoding;
             std::string errors;
             long long timeout_ms = 0;
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "path", path) ||
-                !parse_text_options(args, 1, "std.fs.read_text_task", true,
+                !parse_text_options(args, 1, "std.fs.read_text_async", true,
                                     encoding, errors, timeout_ms))
                 break;
             const std::string resolved = thread_resolve_path(path);
@@ -330,11 +330,11 @@ struct value_t *call_file_builtin(
                 });
             break;
         }
-        case B_fs_write_text_task:
-        case B_fs_append_text_task: {
-            const char *who = functype == B_fs_write_text_task
-                                  ? "std.fs.write_text_task"
-                                  : "std.fs.append_text_task";
+        case B_fs_write_text_async:
+        case B_fs_append_text_async: {
+            const char *who = functype == B_fs_write_text_async
+                                  ? "std.fs.write_text_async"
+                                  : "std.fs.append_text_async";
             std::string path;
             std::string text;
             std::string encoding;
@@ -347,7 +347,7 @@ struct value_t *call_file_builtin(
                                     timeout_ms))
                 break;
             const std::string resolved = thread_resolve_path(path);
-            const bool append = functype == B_fs_append_text_task;
+            const bool append = functype == B_fs_append_text_async;
             ret = skein_fs::spawn_task(
                 [resolved, text, encoding, errors,
                  append]() -> struct value_t * {
@@ -356,17 +356,17 @@ struct value_t *call_file_builtin(
                 });
             break;
         }
-        case B_fs_exists_task: {
+        case B_fs_exists_async: {
             std::string path;
             struct value_t *options = NULL;
             long long timeout_ms = 0;
             if (!skein_fs::check_arg_count(args, 1, 2) ||
                 !skein_fs::require_string(args[0], "path", path) ||
                 !skein_fs::get_options_arg(args, 1, options,
-                                           "std.fs.exists_task") ||
+                                           "std.fs.exists_async") ||
                 !skein_fs::timeout_option(options, timeout_ms,
-                                          "std.fs.exists_task") ||
-                !skein_fs::validate_options(options, "std.fs.exists_task",
+                                          "std.fs.exists_async") ||
+                !skein_fs::validate_options(options, "std.fs.exists_async",
                                             {"timeout_ms"}))
                 break;
             const std::string resolved = thread_resolve_path(path);

@@ -172,6 +172,8 @@ SKEIN_JIT_SYSV int skein_jit_bind_patterns(function_def *def, value_t **values,
                             uint32_t argc);
 SKEIN_JIT_SYSV value_t *skein_jit_invoke(value_t *callee, value_t **args, uint32_t argc,
                           int line, int column);
+SKEIN_JIT_SYSV value_t *skein_jit_invoke_raw(value_t *callee, value_t **args,
+                             uint32_t argc, int line, int column);
 /*
  * Fast-path resolver used by generated CALL sites.  Returns the native entry
  * of an already-compiled callee, or null when the generic invoke path must be
@@ -351,6 +353,7 @@ struct JitCode {
 namespace {
 
 invoke_fn g_invoke = nullptr;
+invoke_fn g_raw_invoke = nullptr;
 invoke_fn g_tail_invoke = nullptr;
 construct_fn g_build_struct = nullptr;
 bind_frame_fn g_bind_frame = nullptr;
@@ -371,6 +374,8 @@ import_fn g_import = nullptr;
 
 void set_invoke(invoke_fn fn) { g_invoke = fn; }
 invoke_fn invoke() { return g_invoke; }
+void set_raw_invoke(invoke_fn fn) { g_raw_invoke = fn; }
+invoke_fn raw_invoke() { return g_raw_invoke; }
 void set_tail_invoke(invoke_fn fn) { g_tail_invoke = fn; }
 invoke_fn tail_invoke() { return g_tail_invoke; }
 void set_construct(construct_fn fn) { g_build_struct = fn; }
@@ -2265,6 +2270,28 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
             case skein::bc::Op::Call: {
                 const int argc = static_cast<int>(ins.b);
                 const int callee_depth = depth - argc - 1;
+                if (ins.flags & 4) {
+                    /* Compiler-recognized direct async builtin: consume the
+                     * callee/args and return the underlying task value. */
+                    a.mov(asmjit::x86::rdi,
+                          asmjit::x86::qword_ptr(asmjit::x86::rbp,
+                                                 stack_off(callee_depth)));
+                    a.lea(asmjit::x86::rsi,
+                          asmjit::x86::ptr(asmjit::x86::rbp,
+                                           stack_off(depth - argc)));
+                    a.mov(asmjit::x86::edx, asmjit::imm(argc));
+                    a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
+                    a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
+                    call_addr(fn_address(&skein_jit_invoke_raw));
+                    for (int i = callee_depth; i < depth; ++i)
+                        clear_slot(i);
+                    a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
+                                                 stack_off(callee_depth)),
+                          asmjit::x86::rax);
+                    a.test(asmjit::x86::rax, asmjit::x86::rax);
+                    a.jz(abort_label);
+                    break;
+                }
                 const asmjit::Label slow_call = a.new_label();
                 const asmjit::Label call_done = a.new_label();
 

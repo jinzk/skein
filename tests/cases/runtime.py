@@ -779,7 +779,7 @@ def run_cases():
         "task net",
         "import std;\n"
         "func resolve_one() {\n"
-        '  return std.net.resolve_task("localhost", 1000, "ipv4").wait();\n'
+        '  return await std.net.resolve_async("localhost", 1000, "ipv4");\n'
         "}\n"
         "(resolve_one()).length() > 0\n",
         stdout="= true",

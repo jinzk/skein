@@ -1454,6 +1454,8 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
                             poly_task(type_builtin(TYPE_NULL)));
     if (path == "std.task.yield")
         return poly_builtin({}, poly_task(type_builtin(TYPE_NULL)));
+    if (path == "std.task.in_fiber")
+        return builtin_sig({}, bool_type);
 
     const TypeNode *error_type = type_builtin(TYPE_ERROR);
     const TypeNode *result_t =
@@ -1505,30 +1507,30 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
     const TypeNode *null_type = type_builtin(TYPE_NULL);
     const TypeNode *dict_any = poly_dict(text(), any_type());
 
-    if (path == "std.net.tcp_connect_task")
+    if (path == "std.net.tcp_connect_async")
         return poly_builtin(
             {text(), integer_type, integer_type, text()},
-            poly_task(tcp_socket_type), 2);
-    if (path == "std.net.tcp_listen_task")
+            tcp_socket_type, 2);
+    if (path == "std.net.tcp_listen_async")
         return poly_builtin(
             {text(), integer_type, integer_type, text(), dict_any},
-            poly_task(tcp_listener_type), 2);
-    if (path == "std.net.tcp_accept_task")
+            tcp_listener_type, 2);
+    if (path == "std.net.tcp_accept_async")
         return poly_builtin({listener_type, integer_type},
-                            poly_task(tcp_socket_type), 1);
-    if (path == "std.net.tcp_send_task")
+                            tcp_socket_type, 1);
+    if (path == "std.net.tcp_send_async")
         return poly_builtin({tcp_socket_type, any_type(), integer_type},
-                            poly_task(integer_type), 1);
-    if (path == "std.net.tcp_recv_task")
+                            integer_type, 1);
+    if (path == "std.net.tcp_recv_async")
         return poly_builtin(
             {tcp_socket_type, integer_type, integer_type},
-            poly_task(bytes_type), 1);
-    if (path == "std.net.resolve_task")
+            bytes_type, 1);
+    if (path == "std.net.resolve_async")
         return poly_builtin({text(), integer_type, text()},
-                            poly_task(poly_list(dict_any)), 2);
-    if (path == "std.net.tcp_shutdown_task")
+                            poly_list(dict_any), 2);
+    if (path == "std.net.tcp_shutdown_async")
         return poly_builtin({tcp_socket_type, integer_type},
-                            poly_task(null_type), 1);
+                            null_type, 1);
 
     if (path == "std.net.tcp_connect")
         return poly_builtin(
@@ -1561,24 +1563,24 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
         return poly_builtin({text(), integer_type, integer_type, text(),
                              dict_any},
                             udp_socket_type, 3);
-    if (path == "std.net.udp_bind_task")
+    if (path == "std.net.udp_bind_async")
         return poly_builtin({text(), integer_type, integer_type, text(),
                              dict_any},
-                            poly_task(udp_socket_type), 3);
+                            udp_socket_type, 3);
     if (path == "std.net.udp_sendto")
         return poly_builtin({udp_socket_type, any_type(), text(),
                              integer_type, integer_type, text()},
                             integer_type, 2);
-    if (path == "std.net.udp_sendto_task")
+    if (path == "std.net.udp_sendto_async")
         return poly_builtin({udp_socket_type, any_type(), text(),
                              integer_type, integer_type, text()},
-                            poly_task(integer_type), 2);
+                            integer_type, 2);
     if (path == "std.net.udp_recvfrom")
         return poly_builtin({udp_socket_type, integer_type, integer_type},
                             udp_datagram, 1);
-    if (path == "std.net.udp_recvfrom_task")
+    if (path == "std.net.udp_recvfrom_async")
         return poly_builtin({udp_socket_type, integer_type, integer_type},
-                            poly_task(udp_datagram), 1);
+                            udp_datagram, 1);
     if (path == "std.net.udp_set_broadcast" ||
         path == "std.net.udp_set_multicast_loop")
         return poly_builtin({udp_socket_type, bool_type}, null_type);
@@ -1589,42 +1591,42 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
         return poly_builtin({udp_socket_type, text(), text(), text()},
                             null_type);
 
-    if (path == "std.io.read_task")
+    if (path == "std.io.read_async")
         return poly_builtin({stream_type, integer_type, dict_any},
-                            poly_task(type_nullable(bytes_type)), 1);
-    if (path == "std.io.read_exact_task")
+                            type_nullable(bytes_type), 1);
+    if (path == "std.io.read_exact_async")
         return poly_builtin({stream_type, integer_type, dict_any},
-                            poly_task(bytes_type), 1);
-    if (path == "std.io.read_all_task")
+                            bytes_type, 1);
+    if (path == "std.io.read_all_async")
         return poly_builtin({stream_type, dict_any},
-                            poly_task(bytes_type), 1);
-    if (path == "std.io.read_line_task")
+                            bytes_type, 1);
+    if (path == "std.io.read_line_async")
         return poly_builtin({stream_type, dict_any},
-                            poly_task(type_nullable(bytes_type)), 1);
-    if (path == "std.io.read_text_task")
+                            type_nullable(bytes_type), 1);
+    if (path == "std.io.read_text_async")
         return poly_builtin({stream_type, integer_type, dict_any},
-                            poly_task(type_nullable(text())), 1);
-    if (path == "std.io.read_line_text_task")
+                            type_nullable(text()), 1);
+    if (path == "std.io.read_line_text_async")
         return poly_builtin({stream_type, dict_any},
-                            poly_task(type_nullable(text())), 1);
-    if (path == "std.io.write_task")
+                            type_nullable(text()), 1);
+    if (path == "std.io.write_async")
         return poly_builtin({stream_type, bytes_type, dict_any},
-                            poly_task(integer_type), 1);
-    if (path == "std.io.write_all_task")
+                            integer_type, 1);
+    if (path == "std.io.write_all_async")
         return poly_builtin({stream_type, bytes_type, dict_any},
-                            poly_task(integer_type), 1);
-    if (path == "std.io.write_text_task")
+                            integer_type, 1);
+    if (path == "std.io.write_text_async")
         return poly_builtin({stream_type, text(), dict_any},
-                            poly_task(integer_type), 1);
-    if (path == "std.io.copy_task")
+                            integer_type, 1);
+    if (path == "std.io.copy_async")
         return poly_builtin({stream_type, stream_type, dict_any},
-                            poly_task(integer_type), 1);
-    if (path == "std.io.flush_task")
+                            integer_type, 1);
+    if (path == "std.io.flush_async")
         return poly_builtin({stream_type, dict_any},
-                            poly_task(null_type), 1);
-    if (path == "std.io.close_task")
+                            null_type, 1);
+    if (path == "std.io.close_async")
         return poly_builtin({stream_type, dict_any},
-                            poly_task(bool_type), 1);
+                            bool_type, 1);
     if (path == "std.io.buffered")
         return poly_builtin({stream_type, dict_any}, stream_type, 1);
     if (path == "std.fs.open")
@@ -1632,30 +1634,30 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
     if (path == "std.fs.watch")
         return poly_builtin({text(), dict_any}, watcher_type(), 1);
 
-    if (path == "std.http.request_task")
+    if (path == "std.http.request_async")
         return poly_builtin({text(), text(), dict_any},
-                            poly_task(dict_any), 1);
-    if (path == "std.http.get_task")
-        return poly_builtin({text(), dict_any}, poly_task(dict_any), 1);
-    if (path == "std.http.post_task")
+                            dict_any, 1);
+    if (path == "std.http.get_async")
+        return poly_builtin({text(), dict_any}, dict_any, 1);
+    if (path == "std.http.post_async")
         return poly_builtin({text(), any_type(), dict_any},
-                            poly_task(dict_any), 2);
-    if (path == "std.http.request_many_task")
+                            dict_any, 2);
+    if (path == "std.http.request_many_async")
         return poly_builtin({poly_list(any_type()), dict_any},
-                            poly_task(poly_list(dict_any)), 1);
-    if (path == "std.http.accept_task")
+                            poly_list(dict_any), 1);
+    if (path == "std.http.accept_async")
         return poly_builtin({dict_any, integer_type},
-                            poly_task(dict_any), 1);
+                            dict_any, 1);
 
-    if (path == "std.websocket.connect_task")
+    if (path == "std.websocket.connect_async")
         return poly_builtin({text(), dict_any},
-                            poly_task(websocket_type), 1);
-    if (path == "std.websocket.send_task")
+                            websocket_type, 1);
+    if (path == "std.websocket.send_async")
         return poly_builtin({websocket_type, any_type(), integer_type},
-                            poly_task(bool_type), 1);
-    if (path == "std.websocket.receive_task")
+                            bool_type, 1);
+    if (path == "std.websocket.receive_async")
         return poly_builtin({websocket_type, integer_type},
-                            poly_task(dict_any), 1);
+                            dict_any, 1);
 
     if (path == "std.dict.new")
         return poly_builtin({any_type()}, dict_kv, 1);
@@ -1899,21 +1901,21 @@ const TypeNode *builtin_function_type(int functype) {
         case B_fs_append_text:
             return poly_builtin({text(), text(), dict_any}, integer(), 1);
 
-        case B_fs_read_bytes_task:
+        case B_fs_read_bytes_async:
             return poly_builtin({text(), dict_any},
-                                poly_task(bytes_type()), 1);
-        case B_fs_read_text_task:
-            return poly_builtin({text(), dict_any}, poly_task(text()), 1);
-        case B_fs_write_bytes_task:
-        case B_fs_append_bytes_task:
+                                bytes_type(), 1);
+        case B_fs_read_text_async:
+            return poly_builtin({text(), dict_any}, text(), 1);
+        case B_fs_write_bytes_async:
+        case B_fs_append_bytes_async:
             return poly_builtin({text(), bytes_type(), dict_any},
-                                poly_task(integer()), 1);
-        case B_fs_write_text_task:
-        case B_fs_append_text_task:
+                                integer(), 1);
+        case B_fs_write_text_async:
+        case B_fs_append_text_async:
             return poly_builtin({text(), text(), dict_any},
-                                poly_task(integer()), 1);
-        case B_fs_exists_task:
-            return poly_builtin({text(), dict_any}, poly_task(boolean()), 1);
+                                integer(), 1);
+        case B_fs_exists_async:
+            return poly_builtin({text(), dict_any}, boolean(), 1);
 
         case B_io_read:
             return poly_builtin({stream_type(), integer(), dict_any},
@@ -1959,40 +1961,40 @@ const TypeNode *builtin_function_type(int functype) {
             return poly_builtin({stream_type(), dict_any}, stream_type(), 1);
         case B_io_read_async:
             return poly_builtin({stream_type(), integer(), dict_any},
-                                poly_task(type_nullable(bytes_type())), 1);
-        case B_io_read_exact_task:
+                                type_nullable(bytes_type()), 1);
+        case B_io_read_exact_async:
             return poly_builtin({stream_type(), integer(), dict_any},
-                                poly_task(bytes_type()), 1);
-        case B_io_read_all_task:
+                                bytes_type(), 1);
+        case B_io_read_all_async:
             return poly_builtin({stream_type(), dict_any},
-                                poly_task(bytes_type()), 1);
-        case B_io_read_line_task:
+                                bytes_type(), 1);
+        case B_io_read_line_async:
             return poly_builtin({stream_type(), dict_any},
-                                poly_task(type_nullable(bytes_type())), 1);
-        case B_io_read_text_task:
+                                type_nullable(bytes_type()), 1);
+        case B_io_read_text_async:
             return poly_builtin({stream_type(), integer(), dict_any},
-                                poly_task(type_nullable(text())), 1);
-        case B_io_read_line_text_task:
+                                type_nullable(text()), 1);
+        case B_io_read_line_text_async:
             return poly_builtin({stream_type(), dict_any},
-                                poly_task(type_nullable(text())), 1);
+                                type_nullable(text()), 1);
         case B_io_write_async:
             return poly_builtin({stream_type(), bytes_type(), dict_any},
-                                poly_task(integer()), 1);
-        case B_io_write_all_task:
+                                integer(), 1);
+        case B_io_write_all_async:
             return poly_builtin({stream_type(), bytes_type(), dict_any},
-                                poly_task(integer()), 1);
-        case B_io_write_text_task:
+                                integer(), 1);
+        case B_io_write_text_async:
             return poly_builtin({stream_type(), text(), dict_any},
-                                poly_task(integer()), 1);
-        case B_io_copy_task:
+                                integer(), 1);
+        case B_io_copy_async:
             return poly_builtin({stream_type(), stream_type(), dict_any},
-                                poly_task(integer()), 1);
-        case B_io_flush_task:
+                                integer(), 1);
+        case B_io_flush_async:
             return poly_builtin({stream_type(), dict_any},
-                                poly_task(null_type()), 1);
-        case B_io_close_task:
+                                null_type(), 1);
+        case B_io_close_async:
             return poly_builtin({stream_type(), dict_any},
-                                poly_task(boolean()), 1);
+                                boolean(), 1);
 
         case B_fs_listdir:
         case B_fs_glob:
@@ -2015,28 +2017,28 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({text()}, type_nullable(text()));
         case B_fs_mkdtemp:
             return poly_builtin({dict_any}, text(), 1);
-        case B_fs_stat_task:
+        case B_fs_stat_async:
             return poly_builtin(
                 {text(), dict_any},
-                poly_task(poly_dict(text(), any_type())), 1);
-        case B_fs_listdir_task:
-        case B_fs_glob_task:
+                poly_dict(text(), any_type()), 1);
+        case B_fs_listdir_async:
+        case B_fs_glob_async:
             return poly_builtin({text(), dict_any},
-                                poly_task(poly_list(text())), 1);
-        case B_fs_mkdir_task:
-        case B_fs_remove_task:
-            return poly_builtin({text(), dict_any}, poly_task(boolean()), 1);
-        case B_fs_rename_task:
+                                poly_list(text()), 1);
+        case B_fs_mkdir_async:
+        case B_fs_remove_async:
+            return poly_builtin({text(), dict_any}, boolean(), 1);
+        case B_fs_rename_async:
             return poly_builtin({text(), text(), dict_any},
-                                poly_task(null_type()), 1);
-        case B_fs_copy_task:
+                                null_type(), 1);
+        case B_fs_copy_async:
             return poly_builtin({text(), text(), dict_any},
-                                poly_task(integer()), 1);
-        case B_fs_which_task:
+                                integer(), 1);
+        case B_fs_which_async:
             return poly_builtin({text(), dict_any},
-                                poly_task(type_nullable(text())), 1);
-        case B_fs_mkdtemp_task:
-            return poly_builtin({dict_any}, poly_task(text()), 1);
+                                type_nullable(text()), 1);
+        case B_fs_mkdtemp_async:
+            return poly_builtin({dict_any}, text(), 1);
         case B_fs_watch:
             return poly_builtin({text(), dict_any}, watcher_type(), 1);
         default:

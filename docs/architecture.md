@@ -86,6 +86,8 @@ struct skein_context {
     value_t *(*call)(value_t *callee, std::vector<value_t *> args);
     value_t *(*call_builtin)(int functype,
                              const std::vector<value_t *> &args);
+    value_t *(*call_builtin_raw)(int functype,
+                                 const std::vector<value_t *> &args);
 };
 
 skein_context *skein_context_current();
@@ -93,7 +95,9 @@ void skein_context_set(skein_context *ctx);
 ```
 
 - `call`：调用用户函数/闭包；由 interpreter 或潜在 AOT dispatcher 提供。
-- `call_builtin`：按 builtin id 调用 builtins；由 L3 提供。
+- `call_builtin`：按 builtin id 调用 builtins；由 L3 提供，负责公开异步 API 的 fiber guard 与 await。
+- `call_builtin_raw`：仅供编译器识别的直接 `std.*_async` fast path 使用，直接返回底层 task，
+  不额外创建 outer fiber；脚本层不可见。
 - context 每线程一个；L1 不持有可变的进程全局状态。
 
 ### 5.2 错误
@@ -141,7 +145,7 @@ typedef struct {
 - 静态库拆分：`skein_platform` / `skein_runtime` / `skein_bytecode` / `skein_value_runtime` / `skein_vm` / `skein_interpreter` / `skein_builtins` / `skein`；
 - 源码按层落到 `src/platform` / `src/runtime` / `src/interpreter` / `src/builtins` / `src/app`，include 目录按层收敛；
 - `builtins.cpp` 按内置域拆为 `builtins_*.cpp`，`eval.cpp` 拆出 `eval_control/ops/call/assign`；
-- `skein_context` 的 `call` / `call_builtin` / `error` hook；
+- `skein_context` 的 `call` / `call_builtin` / `call_builtin_raw` / `error` hook；
 - `builtin_ids.h`、`runtime_state.*`、`runtime_error.*`、`value_ops.*`；
 - FFI Beta：类型/布局/marshal/回调/manifest/bindgen/原生模块，见 `docs/ffi.md`；
 - `tools/check_boundaries.py` 与 CTest `boundary_check_test`；

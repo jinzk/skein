@@ -4,6 +4,49 @@
 
 本次重构不考虑向后兼容：旧名全部删除，不保留别名。
 
+## 异步接口统一为 `*_async`
+
+`*_task` 名称全部删除，异步接口改名为 `*_async`，并且是**普通函数**：返回同步版本
+的值类型，而不是 `task[...]`。必须通过 `launch` / `await` 调用；当前不在 fiber 内
+时抛 `async.requires_fiber`。
+
+| 旧名 | 新名 | 返回值 |
+| --- | --- | --- |
+| `std.io.read_task` / `write_task` / `read_text_task` / `write_text_task` 等 | `std.io.read_async` / `write_async` / `read_text_async` / `write_text_async` 等 | 同步版本的值 |
+| `std.fs.read_text_task` / `write_text_task` / `stat_task` 等 | `std.fs.read_text_async` / `write_text_async` / `stat_async` 等 | 同步版本的值 |
+| `std.net.tcp_connect_task` / `tcp_recv_task` / `resolve_task` 等 | `std.net.tcp_connect_async` / `tcp_recv_async` / `resolve_async` 等 | 同步版本的值 |
+| `std.http.get_task` / `post_task` / `request_many_task` 等 | `std.http.get_async` / `post_async` / `request_many_async` 等 | 响应 dict / 列表 |
+| `std.websocket.connect_task` / `send_task` / `receive_task` | `std.websocket.connect_async` / `send_async` / `receive_async` | `ws` / `bool` / 消息 dict |
+| `std.ffi.call_task` | `std.ffi.call_async` | C 调用返回值 |
+| `std.config.load_task` / `save_task` / `Watcher.events_task` | `std.config.load_async` / `save_async` / `Watcher.events_async` | `dict` / `int` / 事件列表 |
+| `std.kv.Store.*_task` | `std.kv.Store.*_async` | 同步方法的值 |
+
+旧代码：
+
+```text
+let n = std.io.write_text_task(stream, "hello").wait();
+let data = std.http.get_task(url).wait();
+let t = std.net.tcp_connect_task(host, port);
+let tcp = t.wait();
+```
+
+新代码：
+
+```text
+let n = await std.io.write_text_async(stream, "hello");
+let data = await std.http.get_async(url);
+let tcp = await std.net.tcp_connect_async(host, port);
+```
+
+需要 task 句柄时显式 `launch`：
+
+```text
+let t = launch std.http.get_async(url);
+let r = await std.http.get_async(url);  // 等价：std.task.wait!(launch std.http.get_async(url))
+```
+
+原生模块 ABI 的 `skein_api.call_task` 字段不在本次改名范围内。
+
 ### 类型
 
 | 旧语义 | 新类型 | 说明 |
@@ -31,16 +74,16 @@ let again: tcp_socket = handle;    // 静态错误
 
 | 旧名 | 新名 |
 | --- | --- |
-| `accept` / `accept_task` | `tcp_accept` / `tcp_accept_task` |
-| `send` / `send_task` | `tcp_send` / `tcp_send_task` |
-| `recv` / `recv_task` | `tcp_recv` / `tcp_recv_task` |
-| `shutdown` / `shutdown_task` | `tcp_shutdown` / `tcp_shutdown_task` |
+| `accept` / `accept_task` | `tcp_accept` / `tcp_accept_async` |
+| `send` / `send_task` | `tcp_send` / `tcp_send_async` |
+| `recv` / `recv_task` | `tcp_recv` / `tcp_recv_async` |
+| `shutdown` / `shutdown_task` | `tcp_shutdown` / `tcp_shutdown_async` |
 | `peer_addr` | `tcp_peer_addr` |
-| `sendto` / `sendto_task` | `udp_sendto` / `udp_sendto_task` |
-| `recvfrom` / `recvfrom_task` | `udp_recvfrom` / `udp_recvfrom_task` |
+| `sendto` / `sendto_task` | `udp_sendto` / `udp_sendto_async` |
+| `recvfrom` / `recvfrom_task` | `udp_recvfrom` / `udp_recvfrom_async` |
 
-`close`、`local_addr`、`resolve`、`resolve_task` 名字保持不变，但 `socket`
-参数现在表示能力类型，而不是 TCP 已连接 socket。`local_addr` 不再需要
+`close`、`local_addr`、`resolve` 名字保持不变；`resolve_task` 改名为
+`resolve_async`。`socket` 参数现在表示能力类型，而不是 TCP 已连接 socket。`local_addr` 不再需要
 `socket | udp_socket` 联合类型。
 
 ### 迁移示例
@@ -67,7 +110,7 @@ std.net.tcp_shutdown(tcp);
 std.net.close(tcp);
 ```
 
-UDP 代码相应改为 `udp_sendto` / `udp_recvfrom` 及其 `*_task` 形式。
+UDP 代码相应改为 `udp_sendto` / `udp_recvfrom` 及其 `*_async` 形式。
 
 ## HTTP 客户端统一入口
 
@@ -79,11 +122,11 @@ UDP 代码相应改为 `udp_sendto` / `udp_recvfrom` 及其 `*_task` 形式。
 | `std.http2.request` | `std.http.request` | 增加 `options.protocol: "http2"` |
 | `std.http2.get` | `std.http.get` | 增加 `options.protocol: "http2"` |
 | `std.http2.post` | `std.http.post` | 增加 `options.protocol: "http2"` |
-| `std.http2.request_task` | `std.http.request_task` | 增加 `options.protocol: "http2"` |
-| `std.http2.get_task` | `std.http.get_task` | 增加 `options.protocol: "http2"` |
-| `std.http2.post_task` | `std.http.post_task` | 增加 `options.protocol: "http2"` |
+| `std.http2.request_task` | `std.http.request_async` | 增加 `options.protocol: "http2"` |
+| `std.http2.get_task` | `std.http.get_async` | 增加 `options.protocol: "http2"` |
+| `std.http2.post_task` | `std.http.post_async` | 增加 `options.protocol: "http2"` |
 | `std.http2.request_many` | `std.http.request_many` | 增加 `options.protocol: "http2"` |
-| `std.http2.request_many_task` | `std.http.request_many_task` | 增加 `options.protocol: "http2"` |
+| `std.http2.request_many_task` | `std.http.request_many_async` | 增加 `options.protocol: "http2"` |
 | `std.http2.close` | `std.http.close` | 语义不变 |
 
 `std.http.get(url)` 默认使用 `protocol: "auto"`：HTTPS 通过 ALPN 协商
@@ -189,9 +232,9 @@ let s = std.string.format("{} + {}", 1, 2);
 
 `std.kv` 自身的错误 `kind` 统一到 `kv.*`；底层 `std.db` 错误会包装成
 `kv.backend_error`。原先直接看到的 `fail` / `db.*` kind 不再从这里暴露。
-`StoreApi` 补齐了同步方法与 `*_task` 变体的签名，并新增 `put_task` /
-`get_task` / `delete_task` / `has_task` / `scan_task` / `count_task` /
-`clear_task` / `close_task`；调用写法和其他方法语义不变，也不新增模块函数式包装。
+`StoreApi` 补齐了同步方法与 `*_async` 变体的签名，并新增 `put_async` /
+`get_async` / `delete_async` / `has_async` / `scan_async` / `count_async` /
+`clear_async` / `close_async`；调用写法和其他方法语义不变，也不新增模块函数式包装。
 
 ## 进程 / 线程 API 清理
 

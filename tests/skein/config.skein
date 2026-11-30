@@ -137,9 +137,9 @@ ts_test("config save and task variants", func() {
   ts_error(func() { return config.save(saved, cfg, {"overwrite": false}); },
            "exists");
 
-  let loaded = config.load_task(saved);
+  let loaded = launch config.load_async(saved);
   ts_eq(std.task.wait(loaded), cfg);
-  let saved_task = config.save_task(config_temp + "/saved2.json", cfg);
+  let saved_task = launch config.save_async(config_temp + "/saved2.json", cfg);
   ts_true(std.task.wait(saved_task) > 0);
 });
 
@@ -165,11 +165,11 @@ ts_test("config watch reload and close", func() {
   ts_true(w.close());
 });
 
-ts_test("config watch events_task", func() {
+ts_test("config watch events_async", func() {
   let path = config_temp + "/watch_task.json";
   std.fs.write_text(path, "{\"x\":3}");
   let w = config.watch(path, {"timeout_ms": 2000});
-  let task = w.events_task(2000);
+  let task = launch w.events_async(2000);
   std.fs.write_text(path, "{\"x\":4}");
   let events = task.wait();
   ts_true((events).length() > 0);

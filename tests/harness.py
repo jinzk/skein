@@ -715,7 +715,7 @@ def check_extended_stdlib():
             "std process spawn async",
             "import std;\n"
             'let p = std.process.spawn_command("/bin/echo", {"args": ["async"]});\n'
-            'let data: any = std.io.read_task(p["stdout"], 4096).wait();\n'
+            'let data: any = await std.io.read_async(p["stdout"], 4096);\n'
             'std.console.write(std.bytes.to_string(data));\n'
             'std.console.write(std.process.wait(p));\n',
             stdout_all=["async", "0"],
@@ -724,9 +724,9 @@ def check_extended_stdlib():
             "std process spawn async write",
             "import std;\n"
             'let p = std.process.spawn_command("/bin/cat");\n'
-            'std.console.write(std.io.write_text_task(p["stdin"], "abc").wait());\n'
+            'std.console.write(await std.io.write_text_async(p["stdin"], "abc"));\n'
             'std.io.close(p["stdin"]);\n'
-            'let data: any = std.io.read_task(p["stdout"], 4096).wait();\n'
+            'let data: any = await std.io.read_async(p["stdout"], 4096);\n'
             'std.console.write(std.bytes.to_string(data));\n'
             'std.console.write(std.process.wait(p));\n',
             stdout_all=["3", "abc", "0"],

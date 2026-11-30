@@ -323,6 +323,7 @@ struct ast *newarith(int nodetype, struct ast *l, struct ast *r) {
     a->launch = 0;
     a->awaited = 0;
     a->wait_sugar = 0;
+    a->raw_async = 0;
     ((struct ast *)a)->l = l;
     ((struct ast *)a)->r = r;
     return (struct ast *)a;
@@ -344,6 +345,7 @@ struct ast *newcmp(int cmptype, struct ast *l, struct ast *r) {
     a->launch = 0;
     a->awaited = 0;
     a->wait_sugar = 0;
+    a->raw_async = 0;
     ((struct ast *)a)->l = l;
     ((struct ast *)a)->r = r;
     return (struct ast *)a;
@@ -363,6 +365,7 @@ struct ast *newcall(struct ast *callee, struct ast *l) {
     a->launch = 0;
     a->awaited = 0;
     a->wait_sugar = 0;
+    a->raw_async = 0;
     return (struct ast *)a;
 }
 

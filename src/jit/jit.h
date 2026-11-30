@@ -142,6 +142,8 @@ using bind_frame_fn = int (*)(function_def *def, value_t **values,
 
 void set_invoke(invoke_fn fn);
 invoke_fn invoke();
+void set_raw_invoke(invoke_fn fn);
+invoke_fn raw_invoke();
 void set_tail_invoke(invoke_fn fn);
 invoke_fn tail_invoke();
 void set_construct(construct_fn fn);

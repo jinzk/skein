@@ -1515,7 +1515,7 @@ bool open_client_connection(
     connection->goaway = false;
 
     int connect_type =
-        async ? B_net_tcp_connect_task : B_net_tcp_connect;
+        async ? B_net_tcp_connect_async : B_net_tcp_connect;
     std::vector<value_t *> connect_args;
     connect_args.push_back(newstrval(url.host.c_str()));
     connect_args.push_back(newintval(url.port));
@@ -2592,7 +2592,7 @@ value_t *http2_post(const std::vector<value_t *> &args) {
 value_t *http2_request_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3 || args[0]->type != T_string ||
         args[1]->type != T_string) {
-        yyerror("std.http.request_task expects method, URL, and optional "
+        yyerror("std.http.request_async expects method, URL, and optional "
                 "options");
         return NULL;
     }
@@ -2618,7 +2618,7 @@ value_t *http2_request_async(const std::vector<value_t *> &args) {
 
 value_t *http2_get_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2 || args[0]->type != T_string) {
-        yyerror("std.http.get_task expects URL and optional options");
+        yyerror("std.http.get_async expects URL and optional options");
         return NULL;
     }
     value_t *options = args.size() == 2 ? args[1] : NULL;
@@ -2642,7 +2642,7 @@ value_t *http2_get_async(const std::vector<value_t *> &args) {
 
 value_t *http2_post_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 3 || args[0]->type != T_string) {
-        yyerror("std.http.post_task expects URL, optional body, and "
+        yyerror("std.http.post_async expects URL, optional body, and "
                 "options");
         return NULL;
     }
@@ -2695,7 +2695,7 @@ value_t *http2_request_many(const std::vector<value_t *> &args) {
 
 value_t *http2_request_many_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2 || args[0]->type != T_list) {
-        yyerror("std.http.request_many_task expects a request list and "
+        yyerror("std.http.request_many_async expects a request list and "
                 "optional options");
         return NULL;
     }
@@ -3660,14 +3660,14 @@ http2_serve(const std::vector<value_t *> &args) {
             std::vector<value_t *> accept_args;
             accept_args.push_back(dupval(socket));
             accept_args.push_back(newintval(50));
-            value_t *accept_task =
-                call_net(B_net_tcp_accept_task, accept_args);
-            if (!accept_task)
+            value_t *accept_async =
+                call_net(B_net_tcp_accept_async, accept_args);
+            if (!accept_async)
                 break;
 
             eval_capture_snapshot snapshot;
             eval_capture_begin(snapshot);
-            value_t *client = await_task_value(accept_task);
+            value_t *client = await_task_value(accept_async);
             eval_capture_result captured = eval_capture_end(snapshot);
             if (!client) {
                 bool timed_out = false;

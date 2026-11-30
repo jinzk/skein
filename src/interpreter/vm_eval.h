@@ -48,6 +48,8 @@ struct value_t *take_eval_control(enum eval_control_kind kind);
 
 struct value_t *skein_vm_call_value_args(
     struct value_t *callee, std::vector<struct value_t *> args);
+struct value_t *skein_vm_call_value_args_raw(
+    struct value_t *callee, std::vector<struct value_t *> args);
 /*
  * Try a JIT call from the generic evaluator path.  Returns true when the JIT
  * consumed `args`; `*out` then holds the result.  On false, args are untouched.

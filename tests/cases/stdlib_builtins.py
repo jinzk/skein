@@ -1046,36 +1046,36 @@ def run_cases():
             stderr="cross-thread callbacks must return void",
         )
         check(
-            "std ffi call_task",
+            "std ffi call_async",
             "import std;\n"
             f"let lib = std.ffi.open({shim});\n"
-            'std.ffi.call_task(lib, "shim_i32", "i32", ["i32"], [21])\n'
+            'await std.ffi.call_async(lib, "shim_i32", "i32", ["i32"], [21])\n'
             "std.ffi.close(lib);\n",
             stdout="= 21",
         )
         check(
-            "std ffi call_task blocking callback",
+            "std ffi call_async blocking callback",
             "import std;\n"
             f"let lib = std.ffi.open({shim});\n"
             'let Cmp = std.ffi.signature("i32", ["i32", "i32"]);\n'
             "let cb = std.ffi.callback(Cmp, func(a, b) { return a - b; });\n"
-            'std.ffi.call_task(lib, "shim_apply_cmp", "i32", '
+            'await std.ffi.call_async(lib, "shim_apply_cmp", "i32", '
             '[Cmp, "i32", "i32"], [cb, 9, 4])\n'
             "std.ffi.close(lib);\n",
             stdout="= 5",
         )
         check(
-            "std ffi call_task callback error",
+            "std ffi call_async callback error",
             "import std;\n"
             f"let lib = std.ffi.open({shim});\n"
             'let Cmp = std.ffi.signature("i32", ["i32", "i32"]);\n'
             "let cb = std.ffi.callback(Cmp, func(a, b) { return 1 / 0; });\n"
-            'std.ffi.call_task(lib, "shim_apply_cmp", "i32", '
+            'await std.ffi.call_async(lib, "shim_apply_cmp", "i32", '
             '[Cmp, "i32", "i32"], [cb, 1, 2])\n',
             stderr="division by zero",
         )
         check(
-            "std ffi call_task nested ffi.call",
+            "std ffi call_async nested ffi.call",
             "import std;\n"
             f"let lib = std.ffi.open({shim});\n"
             'let Cmp = std.ffi.signature("i32", ["i32", "i32"]);\n'
@@ -1084,7 +1084,7 @@ def run_cases():
             '  return std.ffi.call(lib, "shim_apply_cmp", "i32", '
             '[Cmp, "i32", "i32"], [inner, a, b]);\n'
             "});\n"
-            'std.ffi.call_task(lib, "shim_apply_cmp", "i32", '
+            'await std.ffi.call_async(lib, "shim_apply_cmp", "i32", '
             '[Cmp, "i32", "i32"], [outer, 9, 4])\n',
             stdout="= 5",
         )
@@ -2150,18 +2150,18 @@ def run_cases():
         "  stale = stale + count_stale(std.thread, [\"spawn\", "
         '"spawn_with_channel", "spawn_with_duplex", "unbounded_channel", '
         '"spawn_script_with_channel", "capabilities"]);\n'
-        '  stale = stale + count_stale(std.io, ["read_async", "write_async"]);\n'
-        "  stale = stale + count_stale(std.net, [\"tcp_connect_async\", "
-        '"tcp_listen_async", "accept_async", "send_async", "recv_async", '
-        '"resolve_async", "shutdown_async", "accept", "send", "recv", '
+        '  stale = stale + count_stale(std.io, ["read_task", "write_task"]);\n'
+        "  stale = stale + count_stale(std.net, [\"tcp_connect_task\", "
+        '"tcp_listen_task", "accept_task", "send_task", "recv_task", '
+        '"resolve_task", "shutdown_task", "accept", "send", "recv", '
         '"shutdown", "peer_addr", "accept_task", "send_task", "recv_task", '
         '"shutdown_task", "sendto", "recvfrom", "sendto_task", '
         '"recvfrom_task"]);\n'
-        "  stale = stale + count_stale(std.http, [\"request_async\", "
-        '"get_async", "post_async", "accept_async", "respond_async"]);\n'
-        "  stale = stale + count_stale(std.websocket, [\"connect_async\", "
-        '"send_async", "receive_async"]);\n'
-        '  stale = stale + count_stale(std.ffi, ["call_async"]);\n'
+        "  stale = stale + count_stale(std.http, [\"request_task\", "
+        '"get_task", "post_task", "accept_task", "respond_task"]);\n'
+        "  stale = stale + count_stale(std.websocket, [\"connect_task\", "
+        '"send_task", "receive_task"]);\n'
+        '  stale = stale + count_stale(std.ffi, ["call_task"]);\n'
         '  stale = stale + count_stale(std.type, ["module"]);\n'
         '  stale = stale + count_stale(std.utils, ["len", "iter!"]);\n'
         '  stale = stale + count_stale(std.list, ["len"]);\n'
@@ -2180,11 +2180,11 @@ def run_cases():
         '  std.console.write_line("stale=" + str(stale));\n'
         '  std.console.write_line("primary=" + str(std.dict.has(std.process, "run_command")) + '
         '"," + str(std.dict.has(std.thread, "spawn_script")) + "," + '
-        'str(std.dict.has(std.io, "read_task")) + "," + '
-        'str(std.dict.has(std.net, "tcp_accept_task")) + "," + '
-        'str(std.dict.has(std.http, "get_task")) + "," + '
-        'str(std.dict.has(std.websocket, "connect_task")) + "," + '
-        'str(std.dict.has(std.ffi, "call_task")) + "," + '
+        'str(std.dict.has(std.io, "read_async")) + "," + '
+        'str(std.dict.has(std.net, "tcp_accept_async")) + "," + '
+        'str(std.dict.has(std.http, "get_async")) + "," + '
+        'str(std.dict.has(std.websocket, "connect_async")) + "," + '
+        'str(std.dict.has(std.ffi, "call_async")) + "," + '
         'str(std.dict.has(std.type, "package_name")) + "," + '
         'str(std.dict.has(std.type, "module_name")) + "," + '
         'str(std.dict.has(std.sys, "capabilities")));\n'
@@ -2192,16 +2192,16 @@ def run_cases():
         'str(std.dict.has(std.io, "read_text")) + "," + '
         'str(std.dict.has(std.io, "read_line_text")) + "," + '
         'str(std.dict.has(std.io, "write_text")) + "," + '
-        'str(std.dict.has(std.io, "read_exact_task")) + "," + '
-        'str(std.dict.has(std.io, "read_all_task")) + "," + '
-        'str(std.dict.has(std.io, "read_line_task")) + "," + '
-        'str(std.dict.has(std.io, "read_text_task")) + "," + '
-        'str(std.dict.has(std.io, "read_line_text_task")) + "," + '
-        'str(std.dict.has(std.io, "write_all_task")) + "," + '
-        'str(std.dict.has(std.io, "write_text_task")) + "," + '
-        'str(std.dict.has(std.io, "copy_task")) + "," + '
-        'str(std.dict.has(std.io, "flush_task")) + "," + '
-        'str(std.dict.has(std.io, "close_task")));\n'
+        'str(std.dict.has(std.io, "read_exact_async")) + "," + '
+        'str(std.dict.has(std.io, "read_all_async")) + "," + '
+        'str(std.dict.has(std.io, "read_line_async")) + "," + '
+        'str(std.dict.has(std.io, "read_text_async")) + "," + '
+        'str(std.dict.has(std.io, "read_line_text_async")) + "," + '
+        'str(std.dict.has(std.io, "write_all_async")) + "," + '
+        'str(std.dict.has(std.io, "write_text_async")) + "," + '
+        'str(std.dict.has(std.io, "copy_async")) + "," + '
+        'str(std.dict.has(std.io, "flush_async")) + "," + '
+        'str(std.dict.has(std.io, "close_async")));\n'
         '  std.console.write_line("fs_new=" + '
         'str(std.dict.has(std.fs, "read_bytes")) + "," + '
         'str(std.dict.has(std.fs, "read_text")) + "," + '
@@ -2222,25 +2222,25 @@ def run_cases():
         'str(std.dict.has(std.fs, "which")) + "," + '
         'str(std.dict.has(std.fs, "glob")) + "," + '
         'str(std.dict.has(std.fs, "mkdtemp")) + "," + '
-        'str(std.dict.has(std.fs, "read_bytes_task")) + "," + '
-        'str(std.dict.has(std.fs, "read_text_task")) + "," + '
-        'str(std.dict.has(std.fs, "write_bytes_task")) + "," + '
-        'str(std.dict.has(std.fs, "write_text_task")) + "," + '
-        'str(std.dict.has(std.fs, "append_bytes_task")) + "," + '
-        'str(std.dict.has(std.fs, "append_text_task")) + "," + '
-        'str(std.dict.has(std.fs, "exists_task")) + "," + '
-        'str(std.dict.has(std.fs, "stat_task")) + "," + '
-        'str(std.dict.has(std.fs, "listdir_task")) + "," + '
-        'str(std.dict.has(std.fs, "mkdir_task")) + "," + '
-        'str(std.dict.has(std.fs, "remove_task")) + "," + '
-        'str(std.dict.has(std.fs, "rename_task")) + "," + '
-        'str(std.dict.has(std.fs, "copy_task")) + "," + '
-        'str(std.dict.has(std.fs, "glob_task")) + "," + '
-        'str(std.dict.has(std.fs, "which_task")) + "," + '
-        'str(std.dict.has(std.fs, "mkdtemp_task")));\n'
+        'str(std.dict.has(std.fs, "read_bytes_async")) + "," + '
+        'str(std.dict.has(std.fs, "read_text_async")) + "," + '
+        'str(std.dict.has(std.fs, "write_bytes_async")) + "," + '
+        'str(std.dict.has(std.fs, "write_text_async")) + "," + '
+        'str(std.dict.has(std.fs, "append_bytes_async")) + "," + '
+        'str(std.dict.has(std.fs, "append_text_async")) + "," + '
+        'str(std.dict.has(std.fs, "exists_async")) + "," + '
+        'str(std.dict.has(std.fs, "stat_async")) + "," + '
+        'str(std.dict.has(std.fs, "listdir_async")) + "," + '
+        'str(std.dict.has(std.fs, "mkdir_async")) + "," + '
+        'str(std.dict.has(std.fs, "remove_async")) + "," + '
+        'str(std.dict.has(std.fs, "rename_async")) + "," + '
+        'str(std.dict.has(std.fs, "copy_async")) + "," + '
+        'str(std.dict.has(std.fs, "glob_async")) + "," + '
+        'str(std.dict.has(std.fs, "which_async")) + "," + '
+        'str(std.dict.has(std.fs, "mkdtemp_async")));\n'
         '  std.console.write_line("http_unified=" + '
         'str(std.dict.has(std.http, "request_many")) + "," + '
-        'str(std.dict.has(std.http, "request_many_task")));\n'
+        'str(std.dict.has(std.http, "request_many_async")));\n'
         '  std.console.write_line("path_new=" + '
         'str(std.dict.has(path, "style")) + "," + '
         'str(std.dict.has(path, "sep")) + "," + '

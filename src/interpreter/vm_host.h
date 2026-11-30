@@ -40,6 +40,8 @@ struct vm_host {
 
 
     decltype(&skein_vm_call_value_args) fn_skein_vm_call_value_args = nullptr;
+    decltype(&skein_vm_call_value_args_raw)
+        fn_skein_vm_call_value_args_raw = nullptr;
     decltype(&skein_vm_prepare_function_body)
         fn_skein_vm_prepare_function_body = nullptr;
 

@@ -601,8 +601,8 @@ static struct value_t *dict_new_from_value(struct value_t *arg) {
 
 } // namespace
 
-struct value_t *call_builtin(int functype,
-                             const std::vector<struct value_t *> &args) {
+struct value_t *call_builtin_inner(int functype,
+                                   const std::vector<struct value_t *> &args) {
     if (functype == B_slice)
         return call_slice_builtin(args);
     if (functype >= B_ref_set && functype <= B_ref_wrap)
@@ -629,13 +629,15 @@ struct value_t *call_builtin(int functype,
         return module_dir_builtin(args);
     if (functype == B_module_native)
         return module_native_builtin(args);
-    if (functype >= B_net_tcp_connect && functype <= B_net_udp_recvfrom_task)
+    if (functype >= B_net_tcp_connect && functype <= B_net_udp_recvfrom_async)
         return call_net_builtin(functype, args);
 #ifdef SKEIN_ENABLE_FFI
     if (functype >= B_ffi_open && functype <= B_ffi_declare)
         return call_ffi_builtin(functype, args);
 #endif
     if (functype >= B_task_sleep && functype <= B_task_bounded_parallel_map)
+        return call_task_builtin(functype, args);
+    if (functype == B_task_in_fiber)
         return call_task_builtin(functype, args);
     if (functype >= B_generator_next && functype <= B_generator_close)
         return call_generator_builtin(functype, args);
@@ -651,7 +653,7 @@ struct value_t *call_builtin(int functype,
         return call_builder_builtin(functype, args);
     if (functype >= B_io_read && functype <= B_io_write_async)
         return call_io_builtin(functype, args);
-    if (functype >= B_io_read_text && functype <= B_io_close_task)
+    if (functype >= B_io_read_text && functype <= B_io_close_async)
         return call_io_builtin(functype, args);
     if (functype >= B_json_parse && functype <= B_json_stringify)
         return call_json_builtin(functype, args);
@@ -851,52 +853,52 @@ struct value_t *call_builtin(int functype,
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_read_text || functype == B_fs_read_text_task) {
+    } else if (functype == B_read_text || functype == B_fs_read_text_async) {
         if (args.size() < 1 || args.size() > 2) {
-            const char *name = functype == B_fs_read_text_task
-                                   ? "std.fs.read_text_task"
+            const char *name = functype == B_fs_read_text_async
+                                   ? "std.fs.read_text_async"
                                    : "std.fs.read_text";
             yyerror("%s expects 1 or 2 arguments, got %d", name,
                     (int)args.size());
             return NULL;
         }
     } else if (functype == B_write_text || functype == B_fs_append_text ||
-               functype == B_fs_write_text_task ||
-               functype == B_fs_append_text_task) {
+               functype == B_fs_write_text_async ||
+               functype == B_fs_append_text_async) {
         if (args.size() < 2 || args.size() > 3) {
             const char *name =
                 functype == B_fs_append_text ? "std.fs.append_text"
-                : functype == B_fs_write_text_task ? "std.fs.write_text_task"
-                : functype == B_fs_append_text_task
-                    ? "std.fs.append_text_task"
+                : functype == B_fs_write_text_async ? "std.fs.write_text_async"
+                : functype == B_fs_append_text_async
+                    ? "std.fs.append_text_async"
                     : "std.fs.write_text";
             yyerror("%s expects 2 or 3 arguments, got %d", name,
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_fs_stat_task || functype == B_fs_listdir_task ||
-               functype == B_fs_glob_task || functype == B_fs_mkdir_task ||
-               functype == B_fs_remove_task || functype == B_fs_which_task) {
+    } else if (functype == B_fs_stat_async || functype == B_fs_listdir_async ||
+               functype == B_fs_glob_async || functype == B_fs_mkdir_async ||
+               functype == B_fs_remove_async || functype == B_fs_which_async) {
         if (args.size() < 1 || args.size() > 2) {
             yyerror("std.fs task expects 1 or 2 arguments, got %d",
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_fs_rename_task || functype == B_fs_copy_task) {
+    } else if (functype == B_fs_rename_async || functype == B_fs_copy_async) {
         if (args.size() < 2 || args.size() > 3) {
             yyerror("std.fs task expects 2 or 3 arguments, got %d",
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_fs_exists_task) {
+    } else if (functype == B_fs_exists_async) {
         if (args.size() < 1 || args.size() > 2) {
-            yyerror("std.fs.exists_task expects 1 or 2 arguments, got %d",
+            yyerror("std.fs.exists_async expects 1 or 2 arguments, got %d",
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_fs_mkdtemp_task) {
+    } else if (functype == B_fs_mkdtemp_async) {
         if (args.size() > 1) {
-            yyerror("std.fs.mkdtemp_task expects 0 or 1 arguments, got %d",
+            yyerror("std.fs.mkdtemp_async expects 0 or 1 arguments, got %d",
                     (int)args.size());
             return NULL;
         }
@@ -931,25 +933,25 @@ struct value_t *call_builtin(int functype,
             yyerror("%s expects 2 arguments, got %d", name, (int)args.size());
             return NULL;
         }
-    } else if (functype == B_read_bytes || functype == B_fs_read_bytes_task) {
+    } else if (functype == B_read_bytes || functype == B_fs_read_bytes_async) {
         if (args.size() < 1 || args.size() > 2) {
-            const char *name = functype == B_fs_read_bytes_task
-                                   ? "std.fs.read_bytes_task"
+            const char *name = functype == B_fs_read_bytes_async
+                                   ? "std.fs.read_bytes_async"
                                    : "std.fs.read_bytes";
             yyerror("%s expects 1 or 2 arguments, got %d", name,
                     (int)args.size());
             return NULL;
         }
     } else if (functype == B_write_bytes || functype == B_append_bytes ||
-               functype == B_fs_write_bytes_task ||
-               functype == B_fs_append_bytes_task) {
+               functype == B_fs_write_bytes_async ||
+               functype == B_fs_append_bytes_async) {
         if (args.size() < 2 || args.size() > 3) {
             const char *name =
                 functype == B_append_bytes ? "std.fs.append_bytes"
-                : functype == B_fs_write_bytes_task
-                    ? "std.fs.write_bytes_task"
-                : functype == B_fs_append_bytes_task
-                    ? "std.fs.append_bytes_task"
+                : functype == B_fs_write_bytes_async
+                    ? "std.fs.write_bytes_async"
+                : functype == B_fs_append_bytes_async
+                    ? "std.fs.append_bytes_async"
                     : "std.fs.write_bytes";
             yyerror("%s expects 2 or 3 arguments, got %d", name,
                     (int)args.size());
@@ -1280,20 +1282,20 @@ struct value_t *call_builtin(int functype,
     /* Retained std.fs IDs and appended std.fs tasks. */
     if (functype == B_read_text || functype == B_write_text ||
         functype == B_fs_append_text || functype == B_fs_exists ||
-        functype == B_fs_open || functype == B_fs_read_text_task ||
-        functype == B_fs_write_text_task ||
-        functype == B_fs_append_text_task || functype == B_fs_exists_task)
+        functype == B_fs_open || functype == B_fs_read_text_async ||
+        functype == B_fs_write_text_async ||
+        functype == B_fs_append_text_async || functype == B_fs_exists_async)
         return call_file_builtin(functype, args);
     if (functype == B_read_bytes || functype == B_write_bytes ||
-        functype == B_append_bytes || functype == B_fs_read_bytes_task ||
-        functype == B_fs_write_bytes_task ||
-        functype == B_fs_append_bytes_task)
+        functype == B_append_bytes || functype == B_fs_read_bytes_async ||
+        functype == B_fs_write_bytes_async ||
+        functype == B_fs_append_bytes_async)
         return call_bytes_builtin(functype, args);
-    if (functype == B_fs_stat_task || functype == B_fs_listdir_task ||
-        functype == B_fs_mkdir_task || functype == B_fs_remove_task ||
-        functype == B_fs_rename_task || functype == B_fs_copy_task ||
-        functype == B_fs_glob_task || functype == B_fs_which_task ||
-        functype == B_fs_mkdtemp_task)
+    if (functype == B_fs_stat_async || functype == B_fs_listdir_async ||
+        functype == B_fs_mkdir_async || functype == B_fs_remove_async ||
+        functype == B_fs_rename_async || functype == B_fs_copy_async ||
+        functype == B_fs_glob_async || functype == B_fs_which_async ||
+        functype == B_fs_mkdtemp_async)
         return call_fs_extra_builtin(functype, args);
     if (functype == B_command || functype == B_command_status ||
         functype == B_input)
@@ -1418,4 +1420,83 @@ struct value_t *call_builtin(int functype,
             break;
     }
     return ret;
+}
+
+namespace {
+
+const char *async_api_name(int functype) {
+    switch (functype) {
+        case B_io_read_async: return "std.io.read_async";
+        case B_io_read_exact_async: return "std.io.read_exact_async";
+        case B_io_read_all_async: return "std.io.read_all_async";
+        case B_io_read_line_async: return "std.io.read_line_async";
+        case B_io_read_text_async: return "std.io.read_text_async";
+        case B_io_read_line_text_async: return "std.io.read_line_text_async";
+        case B_io_write_async: return "std.io.write_async";
+        case B_io_write_all_async: return "std.io.write_all_async";
+        case B_io_write_text_async: return "std.io.write_text_async";
+        case B_io_copy_async: return "std.io.copy_async";
+        case B_io_flush_async: return "std.io.flush_async";
+        case B_io_close_async: return "std.io.close_async";
+
+        case B_fs_read_bytes_async: return "std.fs.read_bytes_async";
+        case B_fs_read_text_async: return "std.fs.read_text_async";
+        case B_fs_write_bytes_async: return "std.fs.write_bytes_async";
+        case B_fs_write_text_async: return "std.fs.write_text_async";
+        case B_fs_append_bytes_async: return "std.fs.append_bytes_async";
+        case B_fs_append_text_async: return "std.fs.append_text_async";
+        case B_fs_exists_async: return "std.fs.exists_async";
+        case B_fs_stat_async: return "std.fs.stat_async";
+        case B_fs_listdir_async: return "std.fs.listdir_async";
+        case B_fs_mkdir_async: return "std.fs.mkdir_async";
+        case B_fs_remove_async: return "std.fs.remove_async";
+        case B_fs_rename_async: return "std.fs.rename_async";
+        case B_fs_copy_async: return "std.fs.copy_async";
+        case B_fs_glob_async: return "std.fs.glob_async";
+        case B_fs_which_async: return "std.fs.which_async";
+        case B_fs_mkdtemp_async: return "std.fs.mkdtemp_async";
+
+        case B_net_tcp_connect_async: return "std.net.tcp_connect_async";
+        case B_net_tcp_listen_async: return "std.net.tcp_listen_async";
+        case B_net_tcp_accept_async: return "std.net.tcp_accept_async";
+        case B_net_tcp_send_async: return "std.net.tcp_send_async";
+        case B_net_tcp_recv_async: return "std.net.tcp_recv_async";
+        case B_net_resolve_async: return "std.net.resolve_async";
+        case B_net_tcp_shutdown_async: return "std.net.tcp_shutdown_async";
+        case B_net_udp_bind_async: return "std.net.udp_bind_async";
+        case B_net_udp_sendto_async: return "std.net.udp_sendto_async";
+        case B_net_udp_recvfrom_async: return "std.net.udp_recvfrom_async";
+
+        case B_ffi_call_async: return "std.ffi.call_async";
+
+        case B_http_client_request_async: return "std.http.request_async";
+        case B_http_client_get_async: return "std.http.get_async";
+        case B_http_client_post_async: return "std.http.post_async";
+        case B_http_request_many_async: return "std.http.request_many_async";
+        case B_http_accept_async: return "std.http.accept_async";
+        case B_http_respond_async: return "std.http.respond_async";
+
+        case B_ws_connect_async: return "std.websocket.connect_async";
+        case B_ws_send_async: return "std.websocket.send_async";
+        case B_ws_receive_async: return "std.websocket.receive_async";
+
+        default:
+            return nullptr;
+    }
+}
+
+}  // namespace
+
+struct value_t *call_builtin(int functype,
+                             const std::vector<struct value_t *> &args) {
+    const char *name = async_api_name(functype);
+    if (name && !async_require_fiber(name))
+        return NULL;
+    struct value_t *result = call_builtin_inner(functype, args);
+    return name ? async_await_task_value(result) : result;
+}
+
+struct value_t *call_builtin_raw(
+    int functype, const std::vector<struct value_t *> &args) {
+    return call_builtin_inner(functype, args);
 }

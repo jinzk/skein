@@ -1120,25 +1120,18 @@ value_t *watcher_get_field_with_self(value_t *self, void *data,
             return collect_events(state, timeout_ms);
         });
     }
-    if (std::strcmp(name, "events_task") == 0) {
+    if (std::strcmp(name, "events_async") == 0) {
         return method([keepalive](const std::vector<value_t *> &args) {
             long long timeout_ms = 0;
             if (!watcher_timeout_arg(args, keepalive->default_timeout_ms(),
                                      timeout_ms))
                 return (value_t *)nullptr;
-            task_ptr task = fiber_start_async([keepalive, timeout_ms]() {
-                if (timeout_ms > 0)
-                    fiber_wait_for(
-                        [keepalive] { return keepalive->has_events(); },
-                        timeout_ms);
-                return collect_events(keepalive.get(), 0);
-            });
-            if (!task) {
-                skein_fs::raise_error("fs.watch_error",
-                                      "cannot start watcher events task");
+            if (!async_require_fiber("std.fs.watch.events_async"))
                 return (value_t *)nullptr;
-            }
-            return new_task_value(std::move(task));
+            if (timeout_ms > 0)
+                fiber_wait_for([keepalive] { return keepalive->has_events(); },
+                               timeout_ms);
+            return collect_events(keepalive.get(), 0);
         });
     }
     if (std::strcmp(name, "close") == 0) {

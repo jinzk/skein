@@ -604,24 +604,24 @@ void async_query_work(void *data) {
         return;
     MYSQL *raw = job->conn->mysql;
     if (!raw) {
-        job->error = "query_task: connection is closed";
+        job->error = "query_async: connection is closed";
         return;
     }
     if (mysql_real_query(raw, job->sql.data(),
                          static_cast<unsigned long>(job->sql.size())) != 0) {
-        job->error = connection_error(job->conn, "query_task");
+        job->error = connection_error(job->conn, "query_async");
         return;
     }
     if (mysql_field_count(raw) == 0) {
         MYSQL_RES *unused = mysql_store_result(raw);
         if (unused)
             mysql_free_result(unused);
-        job->error = "query_task: statement returned no result set";
+        job->error = "query_async: statement returned no result set";
         return;
     }
     job->mysql_result = mysql_store_result(raw);
     if (!job->mysql_result)
-        job->error = connection_error(job->conn, "query_task");
+        job->error = connection_error(job->conn, "query_async");
 }
 
 skein_value *async_query_finish(skein_context *ctx, void *data) {
@@ -662,27 +662,27 @@ void async_query_destroy(void *data) {
     delete job;
 }
 
-skein_status query_task(skein_context *ctx, const skein_value *const *args,
+skein_status query_async(skein_context *ctx, const skein_value *const *args,
                         size_t argc, skein_value **result) {
     if (!has_async_api())
         return fail(ctx, "native async API is unavailable");
     if (argc != 2)
-        return fail(ctx, "query_task expects 2 arguments");
+        return fail(ctx, "query_async expects 2 arguments");
     connection *conn = nullptr;
     std::string sql;
     if (!get_connection(args[0], &conn))
-        return fail(ctx, "query_task expects a MysqlConnection");
+        return fail(ctx, "query_async expects a MysqlConnection");
     if (!get_string(args[1], "sql", &sql))
-        return fail(ctx, "query_task expects a string SQL statement");
+        return fail(ctx, "query_async expects a string SQL statement");
     {
         std::lock_guard<std::mutex> lock(conn->mutex);
         if (!conn->mysql)
-            return fail_connection(ctx, conn, "query_task");
+            return fail_connection(ctx, conn, "query_async");
     }
 
     skein_value *connection_ref = g_api->dup_value(ctx, args[0]);
     if (!connection_ref)
-        return fail(ctx, "query_task: cannot retain connection reference");
+        return fail(ctx, "query_async: cannot retain connection reference");
 
     async_query_job *job = new async_query_job();
     job->conn = conn;
@@ -720,7 +720,7 @@ const skein_function functions[] = {
     {"escape_string", escape_string},
     {"execute", execute},
     {"query", query},
-    {"query_task", query_task},
+    {"query_async", query_async},
     {"fetch_all", fetch_all},
     {"row_count", row_count},
     {"field_names", field_names},

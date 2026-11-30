@@ -337,6 +337,41 @@ value_t *task_sleep(const std::vector<value_t *> &args) {
     return make_task_value(value);
 }
 
+value_t *task_in_fiber(const std::vector<value_t *> &args) {
+    if (!args.empty()) {
+        yyerror("std.task.in_fiber expects no arguments");
+        return NULL;
+    }
+    return newboolval(fiber_in_fiber());
+}
+
+bool async_require_fiber(const char *name) {
+    if (fiber_in_fiber())
+        return true;
+    if (!g_interrupted) {
+        std::string message = name ? name : "async interface";
+        message += ": async interface must be launched";
+        eval_raise(newerrorval("async.requires_fiber", message));
+    }
+    return false;
+}
+
+value_t *async_await_task_value(value_t *value) {
+    if (!value)
+        return NULL;
+    if (!is_task_value(value))
+        return value;
+    task_ptr task;
+    if (!get_task_value(value, task)) {
+        freeval(value);
+        return NULL;
+    }
+    task_mark_observed(task);
+    value_t *result = fiber_await_task(task);
+    freeval(value);
+    return result;
+}
+
 value_t *task_yield(const std::vector<value_t *> &args) {
     if (!args.empty()) {
         yyerror("std.task.yield expects no arguments");
@@ -1262,6 +1297,8 @@ struct value_t *call_task_builtin(
             return task_acquire(args);
         case B_task_bounded_parallel_map:
             return task_bounded_parallel_map(args);
+        case B_task_in_fiber:
+            return task_in_fiber(args);
         default:
             yyerror("unknown task function");
             return NULL;

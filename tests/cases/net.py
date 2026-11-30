@@ -137,8 +137,8 @@ def run_cases():
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", '
             f'{async_stream_port}, 1000, "ipv4");\n'
-            'std.io.write_text_task(s, "hello", {"timeout_ms": 1000}).wait()\n'
-            "let data: any = std.io.read_task(s, 100, {\"timeout_ms\": 1000}).wait();\n"
+            'await std.io.write_text_async(s, "hello", {"timeout_ms": 1000})\n'
+            "let data: any = await std.io.read_async(s, 100, {\"timeout_ms\": 1000});\n"
             "std.console.write_line(std.bytes.to_string(data));\n"
             "std.io.close(s);\n"
         )
@@ -154,8 +154,8 @@ def run_cases():
             'import std;\n'
             f'let f = std.fs.open("{test_file}", "r");\n'
             'let b = std.io.buffered(f, {"size": 4});\n'
-            '(std.io.read_task(b, 2).wait()).length() == 2\n'
-            '(std.io.read_task(b, 100).wait()).length() > 0\n'
+            '(await std.io.read_async(b, 2)).length() == 2\n'
+            '(await std.io.read_async(b, 100)).length() > 0\n'
             'std.io.close(b)\n',
             stdout_all=["= true", "= true", "= true"],
         )
@@ -279,10 +279,10 @@ def run_cases():
         async_keepalive_thread.start()
         async_keepalive_proc = run(
             "import std;\n"
-            f'let a = std.http.get_task('
-            f'"http://127.0.0.1:{async_keepalive_port}/a").wait();\n'
-            f'let b = std.http.get_task('
-            f'"http://127.0.0.1:{async_keepalive_port}/b").wait();\n'
+            f'let a = await std.http.get_async('
+            f'"http://127.0.0.1:{async_keepalive_port}/a");\n'
+            f'let b = await std.http.get_async('
+            f'"http://127.0.0.1:{async_keepalive_port}/b");\n'
             'std.console.write_line(std.bytes.to_string(a["body"]));\n'
             'std.console.write_line(std.bytes.to_string(b["body"]));\n'
         )
@@ -349,10 +349,10 @@ def run_cases():
         stale_async_thread.start()
         stale_async_proc = run(
             "import std;\n"
-            f'let a = std.http.get_task('
-            f'"http://127.0.0.1:{stale_async_port}/a").wait();\n'
-            f'let b = std.http.get_task('
-            f'"http://127.0.0.1:{stale_async_port}/b").wait();\n'
+            f'let a = await std.http.get_async('
+            f'"http://127.0.0.1:{stale_async_port}/a");\n'
+            f'let b = await std.http.get_async('
+            f'"http://127.0.0.1:{stale_async_port}/b");\n'
             'std.console.write_line(std.bytes.to_string(a["body"]));\n'
             'std.console.write_line(std.bytes.to_string(b["body"]));\n'
         )
@@ -402,11 +402,11 @@ def run_cases():
             '  std.console.write_line("s=" + std.bytes.to_string(chunk));\n'
             "}});\n"
             'std.console.write_line("sb=" + std.bytes.to_string(a["body"]));\n'
-            f'let b = std.http.get_task('
+            f'let b = await std.http.get_async('
             f'"http://127.0.0.1:{stream_port}/b", '
             '{"on_body": func(chunk) {\n'
             '  std.console.write_line("a=" + std.bytes.to_string(chunk));\n'
-            "}}).wait();\n"
+            "}});\n"
             'std.console.write_line("ab=" + std.bytes.to_string(b["body"]));\n',
             timeout=15,
         )
@@ -484,9 +484,9 @@ def run_cases():
             f'"http://127.0.0.1:{request_stream_port}/a", '
             '{"protocol": "http1", "body_stream": parts()});\n'
             'std.console.write_line(std.bytes.to_string(a["body"]));\n'
-            f'let b = std.http.post_task('
+            f'let b = await std.http.post_async('
             f'"http://127.0.0.1:{request_stream_port}/b", '
-            '{"protocol": "http1", "body_stream": async_parts()}).wait();\n'
+            '{"protocol": "http1", "body_stream": async_parts()});\n'
             'std.console.write_line(std.bytes.to_string(b["body"]));\n',
             timeout=15,
         )
@@ -529,8 +529,8 @@ def run_cases():
                 f'"http://127.0.0.1:{serve_stream_port}/a");\n'
                 'std.console.write_line(a["headers"]["transfer-encoding"]);\n'
                 'std.console.write_line(std.bytes.to_string(a["body"]));\n'
-                f'let b = std.http.get_task('
-                f'"http://127.0.0.1:{serve_stream_port}/b").wait();\n'
+                f'let b = await std.http.get_async('
+                f'"http://127.0.0.1:{serve_stream_port}/b");\n'
                 'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 timeout=30,
             )
@@ -611,7 +611,7 @@ def run_cases():
         http_async_thread.start()
         http_async_proc = run(
             "import std;\n"
-            f'let t = std.http.get_task('
+            f'let t = launch std.http.get_async('
             f'"http://127.0.0.1:{http_async_port}/");\n'
             'let r = t.wait();\n'
             'std.console.write_line(r["status"]);\n'
@@ -697,9 +697,9 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {http_async_port});\n'
                 'std.console.write_line("ready");\n'
                 "std.io.flush(std.io.stdout);\n"
-                "let req = std.http.accept_task(s, 10000).wait();\n"
-                'std.http.respond_task(req, 200, '
-                '{"X-Async": "yes"}, "async " + req["path"]).wait();\n'
+                "let req = await std.http.accept_async(s, 10000);\n"
+                'await std.http.respond_async(req, 200, '
+                '{"X-Async": "yes"}, "async " + req["path"]);\n'
                 "std.http.close(s);\n"
             )
             http_async_server_proc.stdin.close()
@@ -804,8 +804,8 @@ def run_cases():
                     f'let b = std.http.post('
                     f'"http://127.0.0.1:{http2_port}/post", "payload");\n'
                     'std.console.write_line(std.bytes.to_string(b["body"]));\n'
-                    'let c = std.http.get_task('
-                    f'"http://127.0.0.1:{http2_port}/async").wait();\n'
+                    'let c = await std.http.get_async('
+                    f'"http://127.0.0.1:{http2_port}/async");\n'
                     'std.console.write_line(std.bytes.to_string(c["body"]));\n',
                     timeout=15,
                 )
@@ -1206,12 +1206,12 @@ def run_cases():
                     '  std.console.write_line("s=" + std.bytes.to_string(chunk));\n'
                     "}});\n"
                     'std.console.write_line("sb=" + std.bytes.to_string(a["body"]));\n'
-                    f'let b = std.http.post_task('
+                    f'let b = await std.http.post_async('
                     f'"http://127.0.0.1:{http2_stream_port}/b", '
                     '{"body_stream": async_parts(), '
                     '"on_body": func(chunk) {\n'
                     '  std.console.write_line("a=" + std.bytes.to_string(chunk));\n'
-                    "}}).wait();\n"
+                    "}});\n"
                     'std.console.write_line("ab=" + std.bytes.to_string(b["body"]));\n',
                     timeout=15,
                 )
@@ -1288,8 +1288,8 @@ def run_cases():
                     f'let a = std.http.get('
                     f'"http://127.0.0.1:{http2_send_port}/a");\n'
                     'std.console.write_line(std.bytes.to_string(a["body"]));\n'
-                    f'let b = std.http.get_task('
-                    f'"http://127.0.0.1:{http2_send_port}/b").wait();\n'
+                    f'let b = await std.http.get_async('
+                    f'"http://127.0.0.1:{http2_send_port}/b");\n'
                     'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                     timeout=15,
                 )
@@ -1365,7 +1365,7 @@ def run_cases():
                     'std.console.write_line(std.bytes.to_string(rs[0]["body"]));\n'
                     'std.console.write_line(std.bytes.to_string(rs[1]["body"]));\n'
                     'std.console.write_line(std.bytes.to_string(rs[2]["body"]));\n'
-                    "let rs2 = std.http.request_many_task([\n"
+                    "let rs2 = await std.http.request_many_async([\n"
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_many_port}/d"}},\n'
                     f'  {{"url": '
@@ -1374,7 +1374,7 @@ def run_cases():
                     f'  {{"url": '
                     f'"http://127.0.0.1:{http2_many_port}/f", '
                     '"method": "POST", "body": "async"}\n'
-                    "]).wait();\n"
+                    "]);\n"
                     'std.console.write_line(std.bytes.to_string(rs2[0]["body"]));\n'
                     'std.console.write_line(std.bytes.to_string(rs2[1]["body"]));\n'
                     'std.console.write_line(std.bytes.to_string(rs2[2]["body"]));\n',
@@ -1664,12 +1664,12 @@ def run_cases():
                     '{"cookie_jar": jar});\n'
                     'std.console.write_line(std.bytes.to_string(b["body"]));\n'
                     "let jar2 = {};\n"
-                    f'let c = std.http.get_task('
+                    f'let c = await std.http.get_async('
                     f'"http://127.0.0.1:{http2_cookie_port}/set", '
-                    '{"cookie_jar": jar2}).wait();\n'
-                    f'let d = std.http.get_task('
+                    '{"cookie_jar": jar2});\n'
+                    f'let d = await std.http.get_async('
                     f'"http://127.0.0.1:{http2_cookie_port}/check", '
-                    '{"cookie_jar": jar2}).wait();\n'
+                    '{"cookie_jar": jar2});\n'
                     'std.console.write_line(std.bytes.to_string(d["body"]));\n'
                 )
                 if h2_compression_enabled:
@@ -1678,9 +1678,9 @@ def run_cases():
                         f'"http://127.0.0.1:{http2_cookie_port}/gzip", '
                         '{"decompress": true});\n'
                         'std.console.write_line(std.bytes.to_string(g["body"]));\n'
-                        f'let h = std.http.get_task('
+                        f'let h = await std.http.get_async('
                         f'"http://127.0.0.1:{http2_cookie_port}/gzip", '
-                        '{"decompress": true}).wait();\n'
+                        '{"decompress": true});\n'
                         'std.console.write_line(std.bytes.to_string(h["body"]));\n'
                     )
                 http2_cookie_client = run(h2_cookie_source, timeout=15)
@@ -2171,11 +2171,11 @@ def run_cases():
                 started = time.time()
                 http2_shared_client = run(
                     "import std;\n"
-                    f'let t1 = std.http.get_task('
+                    f'let t1 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_shared_port}/a");\n'
-                    f'let t2 = std.http.get_task('
+                    f'let t2 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_shared_port}/b");\n'
-                    f'let t3 = std.http.get_task('
+                    f'let t3 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_shared_port}/c");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
@@ -2183,11 +2183,11 @@ def run_cases():
                     'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                     'std.console.write_line(std.bytes.to_string(b["body"]));\n'
                     'std.console.write_line(std.bytes.to_string(c["body"]));\n'
-                    f'let p1 = std.http.post_task('
+                    f'let p1 = launch std.http.post_async('
                     f'"http://127.0.0.1:{http2_shared_port}/d", "one");\n'
-                    f'let p2 = std.http.post_task('
+                    f'let p2 = launch std.http.post_async('
                     f'"http://127.0.0.1:{http2_shared_port}/e", "two");\n'
-                    f'let p3 = std.http.post_task('
+                    f'let p3 = launch std.http.post_async('
                     f'"http://127.0.0.1:{http2_shared_port}/f", "three");\n'
                     "let d = p1.wait();\n"
                     "let e = p2.wait();\n"
@@ -2204,7 +2204,7 @@ def run_cases():
                 assert len(shared_lines) == 6, http2_shared_client.stdout
                 shared_cids = [line.split()[0] for line in shared_lines]
                 assert len(set(shared_cids)) == 1, (
-                    "get_task/post_task did not share one connection: "
+                    "get_async/post_async did not share one connection: "
                     + http2_shared_client.stdout)
                 assert "GET /a" in shared_lines[0], http2_shared_client.stdout
                 assert "GET /b" in shared_lines[1], http2_shared_client.stdout
@@ -2270,15 +2270,15 @@ def run_cases():
                 assert ready, "http2 shared goaway server did not listen"
                 http2_shared_go_client = run(
                     "import std;\n"
-                    f'let a = std.http.get_task('
-                    f'"http://127.0.0.1:{http2_shared_go_port}/a").wait();\n'
-                    f'let b = std.http.get_task('
-                    f'"http://127.0.0.1:{http2_shared_go_port}/b").wait();\n'
+                    f'let a = await std.http.get_async('
+                    f'"http://127.0.0.1:{http2_shared_go_port}/a");\n'
+                    f'let b = await std.http.get_async('
+                    f'"http://127.0.0.1:{http2_shared_go_port}/b");\n'
                     'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                     'std.console.write_line(std.bytes.to_string(b["body"]));\n'
-                    f'let t1 = std.http.get_task('
+                    f'let t1 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_shared_go_port}/c");\n'
-                    f'let t2 = std.http.get_task('
+                    f'let t2 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_shared_go_port}/d");\n'
                     "let c = t1.wait();\n"
                     "let d = t2.wait();\n"
@@ -2294,7 +2294,7 @@ def run_cases():
                 assert go_cids[0] == go_cids[1], http2_shared_go_client.stdout
                 assert go_cids[2] == go_cids[3], http2_shared_go_client.stdout
                 assert go_cids[0] != go_cids[2], (
-                    "get_task reused a GOAWAY connection: "
+                    "get_async reused a GOAWAY connection: "
                     + http2_shared_go_client.stdout)
                 http2_shared_go_proc.wait(timeout=10)
                 go_output = http2_shared_go_proc.stdout.read()
@@ -2349,9 +2349,9 @@ def run_cases():
                 assert ready, "http2 retry server did not listen"
                 http2_retry_client = run(
                     "import std;\n"
-                    f'let t1 = std.http.get_task('
+                    f'let t1 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_retry_port}/a");\n'
-                    f'let t2 = std.http.get_task('
+                    f'let t2 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_retry_port}/b");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
@@ -2424,9 +2424,9 @@ def run_cases():
                 assert ready, "http2 drain server did not listen"
                 http2_drain_client = run(
                     "import std;\n"
-                    f'let t1 = std.http.get_task('
+                    f'let t1 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_drain_port}/a");\n'
-                    f'let t2 = std.http.get_task('
+                    f'let t2 = launch std.http.get_async('
                     f'"http://127.0.0.1:{http2_drain_port}/b");\n'
                     "let a = t1.wait();\n"
                     "let b = t2.wait();\n"
@@ -2500,12 +2500,12 @@ def run_cases():
                     "import std;\n"
                     "func p1() { yield \"hello\"; }\n"
                     "func p2() { yield \"world\"; }\n"
-                    f'let t1 = std.http.post_task('
+                    f'let t1 = std.http.post_async('
                     f'"http://127.0.0.1:{http2_ss_port}/a", '
                     '{"body_stream": p1(), "on_body": func(c) {\n'
                     '  std.console.write_line("s1=" + std.bytes.to_string(c));\n'
                     "}});\n"
-                    f'let t2 = std.http.post_task('
+                    f'let t2 = std.http.post_async('
                     f'"http://127.0.0.1:{http2_ss_port}/b", '
                     '{"body_stream": p2(), "on_body": func(c) {\n'
                     '  std.console.write_line("s2=" + std.bytes.to_string(c));\n'
@@ -2667,7 +2667,7 @@ def run_cases():
                     f'"cert_path": "{wild_cert}", "key_path": "{wild_key}"}}\n'
                     "];\n"
                     "for (let i = 0; i < 3; i = i + 1) {\n"
-                    "  let s = std.net.tcp_accept_task(listener, 5000).wait();\n"
+                    "  let s = await std.net.tcp_accept_async(listener, 5000);\n"
                     f'  let t = std.tls.server(s, "{default_cert}", '
                     f'"{default_key}", {{"certs": certs}});\n'
                     '  std.console.write_line("sni=" + std.tls.server_name(t));\n'
@@ -2719,7 +2719,7 @@ def run_cases():
                     'std.console.write_line("ready " + str(port));\n'
                     "std.io.flush(std.io.stdout);\n"
                     "for (let i = 0; i < 2; i = i + 1) {\n"
-                    "  let s = std.net.tcp_accept_task(listener, 5000).wait();\n"
+                    "  let s = await std.net.tcp_accept_async(listener, 5000);\n"
                     f'  let t = std.tls.server(s, "{default_cert}", '
                     f'"{default_key}");\n'
                     '  std.console.write_line("reused=" + str(std.tls.reused(t)));\n'
@@ -2958,8 +2958,8 @@ def run_cases():
                     f'{tls_async_port}, 1000);\n'
                     'let t = std.tls.client(s, "localhost", '
                     f'{{"ca_path": "{tls_cert}"}});\n'
-                    'std.io.write_text_task(t, "hello").wait();\n'
-                    "let data: any = std.io.read_task(t, 100).wait();\n"
+                    'await std.io.write_text_async(t, "hello");\n'
+                    "let data: any = await std.io.read_async(t, 100);\n"
                     "std.console.write_line(std.bytes.to_string(data));\n"
                     "std.io.close(t);\n"
                 )
@@ -3111,9 +3111,9 @@ def run_cases():
                 async_https_thread.start()
                 async_https_proc = run(
                     "import std;\n"
-                    f'let r = std.http.get_task('
+                    f'let r = await std.http.get_async('
                     f'"https://localhost:{async_https_port}/", '
-                    f'{{"tls": {{"ca_path": "{tls_cert}"}}}}).wait();\n'
+                    f'{{"tls": {{"ca_path": "{tls_cert}"}}}});\n'
                     'std.console.write_line(r["status"]);\n'
                     'std.console.write_line(std.bytes.to_string(r["body"]));\n'
                 )
@@ -3144,10 +3144,10 @@ def run_cases():
                         f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{async_https_server_port}, "{tls_cert}", '
                         f'"{tls_key}");\n'
-                        "let req = std.http.accept_task(s, 10000).wait();\n"
-                        'std.http.respond_task(req, 200, '
+                        "let req = await std.http.accept_async(s, 10000);\n"
+                        'await std.http.respond_async(req, 200, '
                         '{"X-Async": "yes"}, "async secure " + '
-                        'req["path"]).wait();\n'
+                        'req["path"]);\n'
                         "std.http.close(s);\n"
                     )
                     async_https_skein.stdin.close()
@@ -4385,9 +4385,9 @@ def run_cases():
             'let one: any = std.io.read(a["socket"], 100);\n'
             'std.console.write_line(std.bytes.to_string(one));\n'
             'std.io.close(a["socket"]);\n'
-            f'let b = std.http.get_task('
+            f'let b = await std.http.get_async('
             f'"http://127.0.0.1:{upgrade_server_port}/", '
-            '{"upgrade": true, "headers": {"Upgrade": "test"}}).wait();\n'
+            '{"upgrade": true, "headers": {"Upgrade": "test"}});\n'
             'std.console.write_line(str(b["status"]) + " " + str(b["upgraded"]));\n'
             'std.io.write_text(b["socket"], "two");\n'
             'let two: any = std.io.read(b["socket"], 100);\n'
@@ -4601,9 +4601,9 @@ def run_cases():
                 f'"http://127.0.0.1:{redirect_port}/post307", "payload", '
                 '{"follow_redirects": true});\n'
                 'std.console.write_line(std.bytes.to_string(c["body"]));\n'
-                f'let d = std.http.get_task('
+                f'let d = await std.http.get_async('
                 f'"http://127.0.0.1:{redirect_port}/a", '
-                '{"follow_redirects": true}).wait();\n'
+                '{"follow_redirects": true});\n'
                 'std.console.write_line(std.bytes.to_string(d["body"]));\n'
                 f'let e = std.http.get('
                 f'"http://127.0.0.1:{redirect_port}/dir/page", '
@@ -4690,13 +4690,13 @@ def run_cases():
                 f'"http://127.0.0.1:{cookie_port}/check", '
                 '{"cookie_jar": jar})["body"]));\n'
                 "let jar2 = {};\n"
-                f'let ar = std.http.get_task('
+                f'let ar = await std.http.get_async('
                 f'"http://127.0.0.1:{cookie_port}/set", '
-                '{"cookie_jar": jar2}).wait();\n'
+                '{"cookie_jar": jar2});\n'
                 'std.console.write_line("acount=" + str((std.http.cookies(ar)).length()));\n'
-                f'let ac = std.http.get_task('
+                f'let ac = await std.http.get_async('
                 f'"http://127.0.0.1:{cookie_port}/check", '
-                '{"cookie_jar": jar2}).wait();\n'
+                '{"cookie_jar": jar2});\n'
                 'std.console.write_line("acheck=" + std.bytes.to_string(ac["body"]));\n',
                 timeout=15,
             )
@@ -4785,9 +4785,9 @@ def run_cases():
                     f'"http://127.0.0.1:{compression_port}/br", '
                     '{"decompress": true});\n'
                     'std.console.write_line(std.bytes.to_string(d["body"]));\n'
-                    f'let e = std.http.get_task('
+                    f'let e = await std.http.get_async('
                     f'"http://127.0.0.1:{compression_port}/gzip", '
-                    '{"decompress": true}).wait();\n'
+                    '{"decompress": true});\n'
                     'std.console.write_line(std.bytes.to_string(e["body"]));\n'
                     f'let f = std.http.get('
                     f'"http://127.0.0.1:{compression_port}/ae", '
@@ -5229,12 +5229,12 @@ def run_cases():
         async_thread.start()
         async_proc = run(
             "import std;\n"
-            f'let t = std.net.tcp_connect_task('
+            f'let t = launch std.net.tcp_connect_async('
             f'"127.0.0.1", {async_port}, 1000, "ipv4");\n'
             "let s = std.task.wait(t);\n"
-            'let st = std.net.tcp_send_task(s, "hello", 1000);\n'
+            'let st = launch std.net.tcp_send_async(s, "hello", 1000);\n'
             "std.task.wait(st)\n"
-            "let rt = std.net.tcp_recv_task(s, 100, 1000);\n"
+            "let rt = launch std.net.tcp_recv_async(s, 100, 1000);\n"
             "let data = std.task.wait(rt);\n"
             "std.console.write_line(std.bytes.to_string(data));\n"
             "std.net.close(s);\n"
@@ -5311,17 +5311,17 @@ def run_cases():
         try:
             async_server_proc.stdin.write(
                 "import std;\n"
-                f'let lt = std.net.tcp_listen_task('
+                f'let lt = launch std.net.tcp_listen_async('
                 f'"127.0.0.1", {async_listen_port}, 1000, "ipv4");\n'
                 "let listener = std.task.wait(lt);\n"
-                "let at = std.net.tcp_accept_task(listener, 1000);\n"
+                "let at = launch std.net.tcp_accept_async(listener, 1000);\n"
                 "let client = std.task.wait(at);\n"
-                "let rt = std.net.tcp_recv_task(client, 100, 1000);\n"
+                "let rt = launch std.net.tcp_recv_async(client, 100, 1000);\n"
                 "let data = std.task.wait(rt);\n"
-                "let st = std.net.tcp_send_task(client, std.bytes.concat("
+                "let st = launch std.net.tcp_send_async(client, std.bytes.concat("
                 'std.bytes.from_string("async:"), data), 1000);\n'
                 "std.task.wait(st)\n"
-                "let ht = std.net.tcp_shutdown_task(client, 1000);\n"
+                "let ht = launch std.net.tcp_shutdown_async(client, 1000);\n"
                 "std.task.wait(ht)\n"
                 "std.net.close(client);\n"
                 "std.net.close(listener);\n"
@@ -5356,12 +5356,12 @@ def run_cases():
 
         if sys.platform.startswith("linux"):
             check(
-                "std net tcp_listen_task reuse_port",
+                "std net tcp_listen_async reuse_port",
                 "import std;\n"
-                'let a = std.task.wait(std.net.tcp_listen_task('
+                'let a = std.task.wait(launch std.net.tcp_listen_async('
                 '"127.0.0.1", 0, 1000, "any", {"reuse_port": true}));\n'
                 'let port = std.net.local_addr(a)["port"];\n'
-                'let b = std.task.wait(std.net.tcp_listen_task('
+                'let b = std.task.wait(launch std.net.tcp_listen_async('
                 '"127.0.0.1", port, 1000, "any", '
                 '{"reuse_port": true}));\n'
                 'std.console.write("same=" + str(std.net.local_addr(a)["port"] == '
@@ -5385,16 +5385,16 @@ def run_cases():
             "std net async accept timeout",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let a = std.net.tcp_accept_task(listener, 50);\n"
+            "let a = launch std.net.tcp_accept_async(listener, 50);\n"
             "std.task.wait(a);\n"
             "std.net.close(listener);\n",
-            stderr="tcp_accept_task: timed out",
+            stderr="tcp_accept_async: timed out",
         )
         check(
             "std net async cancel",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let a = std.net.tcp_accept_task(listener, 1000);\n"
+            "let a = launch std.net.tcp_accept_async(listener, 1000);\n"
             "std.task.cancel(a)\n"
             "std.task.wait(a);\n"
             "std.net.close(listener);\n",
@@ -5405,16 +5405,16 @@ def run_cases():
             "std net async close pending",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let a = std.net.tcp_accept_task(listener, 1000);\n"
+            "let a = launch std.net.tcp_accept_async(listener, 1000);\n"
             "std.net.close(listener);\n"
             "std.task.wait(a);\n",
-            stderr="tcp_accept_task: listener closed",
+            stderr="tcp_accept_async: listener closed",
         )
         check(
             "std net async pending shutdown",
             "import std;\n"
             'let listener = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "let pending = std.net.tcp_accept_task(listener, 10000);\n",
+            "let pending = launch std.net.tcp_accept_async(listener, 10000);\n",
         )
         check(
             "std net ipv4 family",
@@ -5528,8 +5528,8 @@ def run_cases():
                 "let a = std.http.get(url);\n"
                 'std.console.write_line(a["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(a["body"]));\n'
-                'let b = std.http.get_task(url, '
-                '{"protocol": "http1"}).wait();\n'
+                'let b = await std.http.get_async(url, '
+                '{"protocol": "http1"});\n'
                 'std.console.write_line(b["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 stdout_all=[
@@ -5541,11 +5541,11 @@ def run_cases():
                 "std http request_many task",
                 "import std;\n"
                 f'let url = "http://127.0.0.1:{unified_h1_port}";\n'
-                "let rs = std.http.request_many_task([\n"
+                "let rs = await std.http.request_many_async([\n"
                 '  {"url": url + "/a"},\n'
                 '  {"method": "POST", "url": url + "/b", "body": "x"},\n'
                 '  {"url": url + "/c"}\n'
-                '], {"protocol": "http1"}).wait();\n'
+                '], {"protocol": "http1"});\n'
                 'std.console.write_line(str(rs.length()));\n'
                 'for r in rs {\n'
                 '  std.console.write_line(r["protocol"] + " " + '
@@ -5589,8 +5589,8 @@ def run_cases():
                 "let a = std.http.get(url);\n"
                 'std.console.write_line(a["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(a["body"]));\n'
-                'let b = std.http.get_task(url, '
-                '{"protocol": "http2"}).wait();\n'
+                'let b = await std.http.get_async(url, '
+                '{"protocol": "http2"});\n'
                 'std.console.write_line(b["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 stdout_all=["h2", "h2:GET:/auto"],
@@ -5715,9 +5715,9 @@ def run_cases():
             "import std;\n"
             f'let s = std.net.udp_bind("127.0.0.1", {task_port}, '
             '0, "ipv4");\n'
-            "let recv = std.net.udp_recvfrom_task(s, 100, 2000);\n"
-            f'std.net.udp_sendto_task(s, "task", "127.0.0.1", {task_port}, '
-            '1000, "ipv4").wait();\n'
+            "let recv = launch std.net.udp_recvfrom_async(s, 100, 2000);\n"
+            f'await std.net.udp_sendto_async(s, "task", "127.0.0.1", {task_port}, '
+            '1000, "ipv4");\n'
             "let packet = std.task.wait(recv);\n"
             'std.console.write_line(std.bytes.to_string(packet["data"]));\n'
             "std.net.close(s);\n",

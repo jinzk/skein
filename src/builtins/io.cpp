@@ -1177,11 +1177,11 @@ value_t *io_copy(const std::vector<value_t *> &args) {
 
 value_t *io_read_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.io.read_task expects 2 or 3 arguments");
+        yyerror("std.io.read_async expects 2 or 3 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.read_task"))
+    if (!get_stream(args[0], stream, "std.io.read_async"))
         return NULL;
     if (!stream.ops->read_async) {
         raise_io_error("io.async_unsupported",
@@ -1189,30 +1189,30 @@ value_t *io_read_async(const std::vector<value_t *> &args) {
         return NULL;
     }
     std::size_t max_bytes = 0;
-    if (!get_size(args[1], max_bytes, false, "std.io.read_task"))
+    if (!get_size(args[1], max_bytes, false, "std.io.read_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 2, options, "std.io.read_task"))
+    if (!get_options_arg(args, 2, options, "std.io.read_async"))
         return NULL;
     long long timeout_ms = 0;
-    if (!timeout_option(options, timeout_ms, "std.io.read_task"))
+    if (!timeout_option(options, timeout_ms, "std.io.read_async"))
         return NULL;
 
     std::string error;
     value_t *task = stream.ops->read_async(stream.data, stream.owner,
                                            max_bytes, timeout_ms, error);
     if (!task && !error.empty())
-        report_stream_error("std.io.read_task", error);
+        report_stream_error("std.io.read_async", error);
     return task;
 }
 
 value_t *io_write_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.io.write_task expects 2 or 3 arguments");
+        yyerror("std.io.write_async expects 2 or 3 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.write_task"))
+    if (!get_stream(args[0], stream, "std.io.write_async"))
         return NULL;
     if (!stream.ops->write_async) {
         raise_io_error("io.async_unsupported",
@@ -1220,39 +1220,39 @@ value_t *io_write_async(const std::vector<value_t *> &args) {
         return NULL;
     }
     std::string data;
-    if (!get_bytes(args[1], data, "std.io.write_task"))
+    if (!get_bytes(args[1], data, "std.io.write_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 2, options, "std.io.write_task"))
+    if (!get_options_arg(args, 2, options, "std.io.write_async"))
         return NULL;
     long long timeout_ms = 0;
-    if (!timeout_option(options, timeout_ms, "std.io.write_task"))
+    if (!timeout_option(options, timeout_ms, "std.io.write_async"))
         return NULL;
 
     std::string error;
     value_t *task = stream.ops->write_async(stream.data, stream.owner, data,
                                             timeout_ms, error);
     if (!task && !error.empty())
-        report_stream_error("std.io.write_task", error);
+        report_stream_error("std.io.write_async", error);
     return task;
 }
 
 value_t *io_read_exact_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.io.read_exact_task expects 2 or 3 arguments");
+        yyerror("std.io.read_exact_async expects 2 or 3 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.read_exact_task"))
+    if (!get_stream(args[0], stream, "std.io.read_exact_async"))
         return NULL;
     std::size_t wanted = 0;
-    if (!get_size(args[1], wanted, true, "std.io.read_exact_task"))
+    if (!get_size(args[1], wanted, true, "std.io.read_exact_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 2, options, "std.io.read_exact_task"))
+    if (!get_options_arg(args, 2, options, "std.io.read_exact_async"))
         return NULL;
     long long timeout_ms = 0;
-    if (!timeout_option(options, timeout_ms, "std.io.read_exact_task"))
+    if (!timeout_option(options, timeout_ms, "std.io.read_exact_async"))
         return NULL;
     return spawn_io_task([stream, wanted, timeout_ms]() -> value_t * {
         return do_read_exact(stream, wanted, timeout_ms);
@@ -1261,20 +1261,20 @@ value_t *io_read_exact_async(const std::vector<value_t *> &args) {
 
 value_t *io_read_all_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2) {
-        yyerror("std.io.read_all_task expects 1 or 2 arguments");
+        yyerror("std.io.read_all_async expects 1 or 2 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.read_all_task"))
+    if (!get_stream(args[0], stream, "std.io.read_all_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 1, options, "std.io.read_all_task"))
+    if (!get_options_arg(args, 1, options, "std.io.read_all_async"))
         return NULL;
     std::size_t limit = 0;
     long long timeout_ms = 0;
     if (!size_option(options, "limit", 16 * 1024 * 1024, false, limit,
-                     "std.io.read_all_task") ||
-        !timeout_option(options, timeout_ms, "std.io.read_all_task"))
+                     "std.io.read_all_async") ||
+        !timeout_option(options, timeout_ms, "std.io.read_all_async"))
         return NULL;
     return spawn_io_task([stream, limit, timeout_ms]() -> value_t * {
         return do_read_all(stream, limit, timeout_ms);
@@ -1283,20 +1283,20 @@ value_t *io_read_all_async(const std::vector<value_t *> &args) {
 
 value_t *io_read_line_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2) {
-        yyerror("std.io.read_line_task expects 1 or 2 arguments");
+        yyerror("std.io.read_line_async expects 1 or 2 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.read_line_task"))
+    if (!get_stream(args[0], stream, "std.io.read_line_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 1, options, "std.io.read_line_task"))
+    if (!get_options_arg(args, 1, options, "std.io.read_line_async"))
         return NULL;
     std::size_t limit = 0;
     long long timeout_ms = 0;
     if (!size_option(options, "limit", 4096, false, limit,
-                     "std.io.read_line_task") ||
-        !timeout_option(options, timeout_ms, "std.io.read_line_task"))
+                     "std.io.read_line_async") ||
+        !timeout_option(options, timeout_ms, "std.io.read_line_async"))
         return NULL;
     return spawn_io_task([stream, limit, timeout_ms]() -> value_t * {
         return do_read_line(stream, limit, timeout_ms);
@@ -1305,26 +1305,26 @@ value_t *io_read_line_async(const std::vector<value_t *> &args) {
 
 value_t *io_read_text_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.io.read_text_task expects 2 or 3 arguments");
+        yyerror("std.io.read_text_async expects 2 or 3 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.read_text_task"))
+    if (!get_stream(args[0], stream, "std.io.read_text_async"))
         return NULL;
     std::size_t max_bytes = 0;
-    if (!get_size(args[1], max_bytes, false, "std.io.read_text_task"))
+    if (!get_size(args[1], max_bytes, false, "std.io.read_text_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 2, options, "std.io.read_text_task"))
+    if (!get_options_arg(args, 2, options, "std.io.read_text_async"))
         return NULL;
     long long timeout_ms = 0;
     std::string encoding = "utf-8";
     std::string errors = "strict";
-    if (!timeout_option(options, timeout_ms, "std.io.read_text_task") ||
+    if (!timeout_option(options, timeout_ms, "std.io.read_text_async") ||
         !option_string(options, "encoding", encoding, encoding,
-                       "std.io.read_text_task") ||
+                       "std.io.read_text_async") ||
         !option_string(options, "errors", errors, errors,
-                       "std.io.read_text_task"))
+                       "std.io.read_text_async"))
         return NULL;
     return spawn_io_task(
         [stream, max_bytes, timeout_ms, encoding, errors]() -> value_t * {
@@ -1335,26 +1335,26 @@ value_t *io_read_text_async(const std::vector<value_t *> &args) {
 
 value_t *io_read_line_text_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2) {
-        yyerror("std.io.read_line_text_task expects 1 or 2 arguments");
+        yyerror("std.io.read_line_text_async expects 1 or 2 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.read_line_text_task"))
+    if (!get_stream(args[0], stream, "std.io.read_line_text_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 1, options, "std.io.read_line_text_task"))
+    if (!get_options_arg(args, 1, options, "std.io.read_line_text_async"))
         return NULL;
     std::size_t limit = 0;
     long long timeout_ms = 0;
     std::string encoding = "utf-8";
     std::string errors = "strict";
     if (!size_option(options, "limit", 4096, false, limit,
-                     "std.io.read_line_text_task") ||
-        !timeout_option(options, timeout_ms, "std.io.read_line_text_task") ||
+                     "std.io.read_line_text_async") ||
+        !timeout_option(options, timeout_ms, "std.io.read_line_text_async") ||
         !option_string(options, "encoding", encoding, encoding,
-                       "std.io.read_line_text_task") ||
+                       "std.io.read_line_text_async") ||
         !option_string(options, "errors", errors, errors,
-                       "std.io.read_line_text_task"))
+                       "std.io.read_line_text_async"))
         return NULL;
     return spawn_io_task(
         [stream, limit, timeout_ms, encoding, errors]() -> value_t * {
@@ -1365,20 +1365,20 @@ value_t *io_read_line_text_async(const std::vector<value_t *> &args) {
 
 value_t *io_write_all_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.io.write_all_task expects 2 or 3 arguments");
+        yyerror("std.io.write_all_async expects 2 or 3 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.write_all_task"))
+    if (!get_stream(args[0], stream, "std.io.write_all_async"))
         return NULL;
     std::string data;
-    if (!get_bytes(args[1], data, "std.io.write_all_task"))
+    if (!get_bytes(args[1], data, "std.io.write_all_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 2, options, "std.io.write_all_task"))
+    if (!get_options_arg(args, 2, options, "std.io.write_all_async"))
         return NULL;
     long long timeout_ms = 0;
-    if (!timeout_option(options, timeout_ms, "std.io.write_all_task"))
+    if (!timeout_option(options, timeout_ms, "std.io.write_all_async"))
         return NULL;
     return spawn_io_task([stream, data, timeout_ms]() -> value_t * {
         return do_write_all(stream, data, timeout_ms);
@@ -1387,26 +1387,26 @@ value_t *io_write_all_async(const std::vector<value_t *> &args) {
 
 value_t *io_write_text_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.io.write_text_task expects 2 or 3 arguments");
+        yyerror("std.io.write_text_async expects 2 or 3 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.write_text_task"))
+    if (!get_stream(args[0], stream, "std.io.write_text_async"))
         return NULL;
     std::string text;
-    if (!get_text(args[1], text, "std.io.write_text_task"))
+    if (!get_text(args[1], text, "std.io.write_text_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 2, options, "std.io.write_text_task"))
+    if (!get_options_arg(args, 2, options, "std.io.write_text_async"))
         return NULL;
     long long timeout_ms = 0;
     std::string encoding = "utf-8";
     std::string errors = "strict";
-    if (!timeout_option(options, timeout_ms, "std.io.write_text_task") ||
+    if (!timeout_option(options, timeout_ms, "std.io.write_text_async") ||
         !option_string(options, "encoding", encoding, encoding,
-                       "std.io.write_text_task") ||
+                       "std.io.write_text_async") ||
         !option_string(options, "errors", errors, errors,
-                       "std.io.write_text_task"))
+                       "std.io.write_text_async"))
         return NULL;
     return spawn_io_task(
         [stream, text, timeout_ms, encoding, errors]() -> value_t * {
@@ -1416,22 +1416,22 @@ value_t *io_write_text_async(const std::vector<value_t *> &args) {
 
 value_t *io_copy_async(const std::vector<value_t *> &args) {
     if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.io.copy_task expects 2 or 3 arguments");
+        yyerror("std.io.copy_async expects 2 or 3 arguments");
         return NULL;
     }
     stream_view source;
     stream_view destination;
-    if (!get_stream(args[0], source, "std.io.copy_task source"))
+    if (!get_stream(args[0], source, "std.io.copy_async source"))
         return NULL;
-    if (!get_stream(args[1], destination, "std.io.copy_task destination"))
+    if (!get_stream(args[1], destination, "std.io.copy_async destination"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 2, options, "std.io.copy_task"))
+    if (!get_options_arg(args, 2, options, "std.io.copy_async"))
         return NULL;
     std::size_t limit = 0;
     long long timeout_ms = 0;
-    if (!size_option(options, "limit", 0, true, limit, "std.io.copy_task") ||
-        !timeout_option(options, timeout_ms, "std.io.copy_task"))
+    if (!size_option(options, "limit", 0, true, limit, "std.io.copy_async") ||
+        !timeout_option(options, timeout_ms, "std.io.copy_async"))
         return NULL;
     return spawn_io_task(
         [source, destination, limit, timeout_ms]() -> value_t * {
@@ -1441,34 +1441,34 @@ value_t *io_copy_async(const std::vector<value_t *> &args) {
 
 value_t *io_flush_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2) {
-        yyerror("std.io.flush_task expects 1 or 2 arguments");
+        yyerror("std.io.flush_async expects 1 or 2 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.flush_task"))
+    if (!get_stream(args[0], stream, "std.io.flush_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 1, options, "std.io.flush_task"))
+    if (!get_options_arg(args, 1, options, "std.io.flush_async"))
         return NULL;
     long long timeout_ms = 0;
-    if (!timeout_option(options, timeout_ms, "std.io.flush_task"))
+    if (!timeout_option(options, timeout_ms, "std.io.flush_async"))
         return NULL;
     return spawn_io_task([stream]() -> value_t * { return do_flush(stream); });
 }
 
 value_t *io_close_async(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2) {
-        yyerror("std.io.close_task expects 1 or 2 arguments");
+        yyerror("std.io.close_async expects 1 or 2 arguments");
         return NULL;
     }
     stream_view stream;
-    if (!get_stream(args[0], stream, "std.io.close_task"))
+    if (!get_stream(args[0], stream, "std.io.close_async"))
         return NULL;
     value_t *options = NULL;
-    if (!get_options_arg(args, 1, options, "std.io.close_task"))
+    if (!get_options_arg(args, 1, options, "std.io.close_async"))
         return NULL;
     long long timeout_ms = 0;
-    if (!timeout_option(options, timeout_ms, "std.io.close_task"))
+    if (!timeout_option(options, timeout_ms, "std.io.close_async"))
         return NULL;
     return spawn_io_task([stream]() -> value_t * { return do_close(stream); });
 }
@@ -1525,7 +1525,7 @@ void on_stdio_read_async(uv_fs_t *request) {
         skein_async::async_complete(op, newnull());
         return;
     }
-    std::string error = std::string("read_task: ") + uv_strerror((int)result);
+    std::string error = std::string("read_async: ") + uv_strerror((int)result);
     finish_stdio_async(op);
     skein_async::async_fail(op, error);
 }
@@ -1549,7 +1549,7 @@ void on_stdio_write_async(uv_fs_t *request) {
         skein_async::async_complete(op, newintval((long long)result));
         return;
     }
-    std::string error = std::string("write_task: ") + uv_strerror((int)result);
+    std::string error = std::string("write_async: ") + uv_strerror((int)result);
     finish_stdio_async(op);
     skein_async::async_fail(op, error);
 }
@@ -1572,7 +1572,7 @@ value_t *stdio_read_async(void *data, const std::shared_ptr<void> &owner,
     }
     if (max_bytes == 0 ||
         max_bytes > (std::size_t)std::numeric_limits<unsigned int>::max()) {
-        error = "read_task size is too large";
+        error = "read_async size is too large";
         return NULL;
     }
 
@@ -1580,9 +1580,9 @@ value_t *stdio_read_async(void *data, const std::shared_ptr<void> &owner,
     task_ptr task;
     if (!skein_async::prepare_async(
             op, task, timeout_ms,
-            skein_async::async_timeout_error("read_task", timeout_ms))) {
+            skein_async::async_timeout_error("read_async", timeout_ms))) {
         delete op;
-        error = "read_task: cannot initialize event loop";
+        error = "read_async: cannot initialize event loop";
         return NULL;
     }
     op->owner = owner;
@@ -1605,7 +1605,7 @@ value_t *stdio_read_async(void *data, const std::shared_ptr<void> &owner,
     if (rc < 0) {
         resource->async_pending = false;
         skein_async::async_fail(op,
-                                std::string("read_task: ") + uv_strerror(rc));
+                                std::string("read_async: ") + uv_strerror(rc));
     }
     return new_task_value(std::move(task));
 }
@@ -1633,7 +1633,7 @@ value_t *stdio_write_async(void *data, const std::shared_ptr<void> &owner,
     }
     if (bytes.size() >
         (std::size_t)std::numeric_limits<unsigned int>::max()) {
-        error = "write_task data is too large";
+        error = "write_async data is too large";
         return NULL;
     }
 
@@ -1641,9 +1641,9 @@ value_t *stdio_write_async(void *data, const std::shared_ptr<void> &owner,
     task_ptr task;
     if (!skein_async::prepare_async(
             op, task, timeout_ms,
-            skein_async::async_timeout_error("write_task", timeout_ms))) {
+            skein_async::async_timeout_error("write_async", timeout_ms))) {
         delete op;
-        error = "write_task: cannot initialize event loop";
+        error = "write_async: cannot initialize event loop";
         return NULL;
     }
     op->owner = owner;
@@ -1666,7 +1666,7 @@ value_t *stdio_write_async(void *data, const std::shared_ptr<void> &owner,
     if (rc < 0) {
         resource->async_pending = false;
         skein_async::async_fail(op,
-                                std::string("write_task: ") + uv_strerror(rc));
+                                std::string("write_async: ") + uv_strerror(rc));
     }
     return new_task_value(std::move(task));
 }
@@ -1720,27 +1720,27 @@ struct value_t *call_io_builtin(
             return io_buffered(args);
         case B_io_read_async:
             return io_read_async(args);
-        case B_io_read_exact_task:
+        case B_io_read_exact_async:
             return io_read_exact_async(args);
-        case B_io_read_all_task:
+        case B_io_read_all_async:
             return io_read_all_async(args);
-        case B_io_read_line_task:
+        case B_io_read_line_async:
             return io_read_line_async(args);
-        case B_io_read_text_task:
+        case B_io_read_text_async:
             return io_read_text_async(args);
-        case B_io_read_line_text_task:
+        case B_io_read_line_text_async:
             return io_read_line_text_async(args);
         case B_io_write_async:
             return io_write_async(args);
-        case B_io_write_all_task:
+        case B_io_write_all_async:
             return io_write_all_async(args);
-        case B_io_write_text_task:
+        case B_io_write_text_async:
             return io_write_text_async(args);
-        case B_io_copy_task:
+        case B_io_copy_async:
             return io_copy_async(args);
-        case B_io_flush_task:
+        case B_io_flush_async:
             return io_flush_async(args);
-        case B_io_close_task:
+        case B_io_close_async:
             return io_close_async(args);
         default:
             yyerror("unknown io function");

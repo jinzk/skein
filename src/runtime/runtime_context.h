@@ -16,6 +16,10 @@ struct skein_context {
                             std::vector<struct value_t *> args);
     struct value_t *(*call_builtin)(
         int functype, const std::vector<struct value_t *> &args);
+    /* Internal raw async entry used by compiler-recognized direct builtin
+     * calls; bypasses the public fiber guard/await wrapper. */
+    struct value_t *(*call_builtin_raw)(
+        int functype, const std::vector<struct value_t *> &args) = nullptr;
     void (*error)(const char *message);
     /* Optional background work (for example queued FFI callbacks) drained
      * while the interpreter pumps the event loop. */

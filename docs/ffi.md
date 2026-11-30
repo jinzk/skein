@@ -81,15 +81,16 @@ ABI 校验：
 
 ## 4. 异步契约
 
-`std.ffi.call_task`：
+`std.ffi.call_async`：
 
-- 在 worker 线程执行 C 调用；
-- 当前 fiber 阻塞，事件循环继续运行；
+- 普通函数，返回 C 调用的返回值；必须通过 `launch` / `await` 调用；
+- 在 worker 线程执行 C 调用，当前 fiber 挂起，事件循环继续运行；
+- fiber 外调用抛 `async.requires_fiber`；
 - **不可取消，也没有超时**；
 - 每次调用创建一个 worker 线程，不适合高频短调用；
 - 可能永久阻塞或不受信任的 C 调用应放到外部进程。
 
-旧名 `ffi.call_async` 已移除；请使用 `call_task`。
+旧名 `ffi.call_task` 已删除；原生模块 ABI 字段 `skein_api.call_task` 不受影响。
 
 同步 `ffi.call` 回调仍要求同线程、同 fiber、活动调用范围内。
 
@@ -144,7 +145,7 @@ opaque 类型的函数、变量和 struct 会被跳过并记录 warning。它适
   用 `skein build` 显式编译，详见 `docs/tutorial.md`；
 - `examples/mysql` 是用真实 MySQL C client 验证上述 ABI 的示例插件，
   也演示源码形式 native module 的 `skein get` / `skein build` 流程、
-  ABI v2 异步 `query_task` 和 ABI v3 `new_string_len` 的安全文本传输，见
+  ABI v2 异步 `query_async` 和 ABI v3 `new_string_len` 的安全文本传输，见
   [`examples/mysql/README.md`](../examples/mysql/README.md)。
 
 ## 7. 稳定性策略
@@ -231,7 +232,7 @@ task 完成队列被 drain，因此 worker "先投递再返回" 能保证回调�
 - 回调固定使用默认 ABI；
 - `returns_owned` 不支持带额外参数的 free；
 - `consumes` 后 alias/view 的安全性由调用者保证；
-- `ffi.call_task` 不可取消、无超时；
+- `ffi.call_async` 不可取消、无超时；
 - `ffi.errno` 在顶层语句之间可能被解释器内部 I/O 重置；
 - 没有 manifest/bindgen fuzz（对 manifest/头文件等 FFI 输入的模糊测试）；
 - 没有自动 sidecar manifest 查找。

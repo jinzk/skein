@@ -12,6 +12,7 @@ using generator_ptr = std::shared_ptr<generator>;
 
 bool fiber_available();
 bool fiber_in_fiber();
+task_ptr fiber_current_task();
 task_ptr fiber_start_async(std::function<value_t *()> body,
                            const task_ptr &parent = nullptr,
                            bool observed = false);

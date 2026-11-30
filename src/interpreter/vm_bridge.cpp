@@ -983,6 +983,14 @@ value_t *skein_vm_jit_invoke(value_t *callee, value_t **args, uint32_t argc) {
     return result;
 }
 
+value_t *skein_vm_jit_invoke_raw(value_t *callee, value_t **args,
+                                 uint32_t argc) {
+    std::vector<value_t *> fallback(args, args + argc);
+    value_t *result = skein_vm_call_value_args_raw(callee, std::move(fallback));
+    freeval(callee);
+    return result;
+}
+
 bool skein_vm_try_jit_call(value_t *callee, value_t **args, uint32_t argc,
                            value_t **out) {
     return skein_vm_try_jit_call_impl(callee, args, argc, out, false);
@@ -1189,12 +1197,15 @@ static void ensure_vm_host() {
         host.fn_package_is_loading = &package_is_loading;
         host.fn_package_publish = &package_publish;
         host.fn_skein_vm_call_value_args = &skein_vm_call_value_args;
+        host.fn_skein_vm_call_value_args_raw =
+            &skein_vm_call_value_args_raw;
         host.fn_skein_vm_prepare_function_body =
             &skein_vm_prepare_function_body;
 #ifdef SKEIN_ENABLE_JIT
         host.fn_skein_vm_try_jit_call = &skein_vm_try_jit_call;
         host.fn_skein_vm_jit_invoke = &skein_vm_jit_invoke;
         skein::jit::set_invoke(&skein_vm_jit_invoke);
+        skein::jit::set_raw_invoke(&skein_vm_jit_invoke_raw);
         skein::jit::set_direct(&jit_resolve_direct_target);
         skein::jit::set_tail_invoke(&skein_vm_jit_tail_invoke);
         skein::jit::set_invoke_method_cached(
@@ -1215,6 +1226,11 @@ static void ensure_vm_host() {
 struct value_t *skein_vm_call_value_args(
     struct value_t *callee, std::vector<struct value_t *> args) {
     return call_value_args(callee, std::move(args));
+}
+
+struct value_t *skein_vm_call_value_args_raw(
+    struct value_t *callee, std::vector<struct value_t *> args) {
+    return call_value_args_raw(callee, std::move(args));
 }
 
 skein::bc::ProtoPtr skein_vm_prepare_function_body(

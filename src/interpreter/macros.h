@@ -8,8 +8,10 @@
  */
 struct ast;
 
-struct ast *expand_builtin_macro(struct ast *callee, struct ast *args,
-                                 struct ast *block, int line, int column,
-                                 bool is_generator);
+/* `receiver` is non-NULL only for postfix calls.  Built-in macros do not yet
+ * define postfix semantics, so they reject a receiver at expansion time. */
+struct ast *expand_builtin_macro(struct ast *receiver, struct ast *callee,
+                                 struct ast *args, struct ast *block,
+                                 int line, int column, bool is_generator);
 
 #endif

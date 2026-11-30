@@ -295,6 +295,7 @@ static bool expression_start_token(int tok) {
 static bool expression_end_token(int tok) {
     switch (tok) {
         case SKEIN_TOK_NAME:
+        case SKEIN_TOK_POSTFIX_MACRO_NAME:
         case SKEIN_TOK_BUILTIN:
         case SKEIN_TOK_INT:
         case SKEIN_TOK_FLOAT:
@@ -780,6 +781,23 @@ static bool block_follow_continues_expression(int tok, block_expr_kind kind) {
  * the lookahead wrapper below. */
 static void yyunput(int c, char *buf_ptr);
 
+/* Push one already-scanned lookahead token back into the flex buffer.  The
+ * scanner state has been restored to just before that token, so unput() in
+ * reverse order makes the next raw scan reproduce it exactly. */
+static void push_back_lookahead_text(const char *text, int length) {
+    if (!text || length <= 0)
+        return;
+    for (int i = 0; i < length; ++i)
+        if (text[i] == '\n' && yylineno > 1)
+            --yylineno;
+    diag_scan_rewind(text, length);
+    for (int i = length - 1; i >= 0; --i) {
+        unsigned char c = (unsigned char)text[i];
+        if (c != 0)
+            unput(c);
+    }
+}
+
 int skein_yylex_raw(void);
 
 /* Parser-facing scanner: inject the separator required by `scope: line ';'`
@@ -796,28 +814,46 @@ int yylex(void) {
     block_expr_kind kind = pending_block_expr;
     pending_block_expr = block_expr_kind::None;
     lexer_state_snapshot before = capture_lexer_state();
+
     token_lookahead = true;
     int follow = skein_yylex_raw();
+    const char *follow_start = follow != 0 ? yytext : NULL;
+    bool postfix_follow = false;
+    if ((follow == SKEIN_TOK_NAME ||
+         follow == SKEIN_TOK_POSTFIX_MACRO_NAME) &&
+        kind == block_expr_kind::MacroCall &&
+        yylval.str && user_macro_is_postfix(yylval.str)) {
+        /* `} catch!(...)`: only a declared postfix macro may continue the
+         * preceding macro-call block without an inserted separator.  Look one
+         * token further so a plain `catch` expression is not mistaken for a
+         * postfix call. */
+        int follow2 = skein_yylex_raw();
+        postfix_follow = follow2 == SKEIN_TOK_MACRO_BANG;
+    }
+    /* Push back the whole lookahead span, including whitespace and the
+     * optional second token.  Pushing back token texts separately would lose
+     * the `!` in `} catch!(...)`.  The closing brace itself has already been
+     * returned to the parser and must not be scanned a second time. */
+    std::string lookahead_text;
+    if (follow_start) {
+        const char *last_end = yytext + yyleng;
+        lookahead_text.assign(follow_start,
+                              (size_t)(last_end - follow_start));
+    }
     token_lookahead = false;
-
-    /* Classify against the state right after the block expression closed. */
     restore_lexer_state(before);
-    bool need_semicolon =
+
+    /* Classify against the state right after the block expression closed.
+     * The brace stack must be restored first: scanning the lookahead token may
+     * have popped the enclosing brace that determines whether `}` continues
+     * the expression. */
+    const bool need_semicolon =
+        !postfix_follow &&
         !block_follow_continues_expression(follow, kind) &&
         (kind == block_expr_kind::MacroCall || g_interactive);
-    if (follow != 0) {
-        /* Push the lookahead token back character by character.  `yyless`
-         * needs scanner locals, so use flex's generated unput() here. */
-        for (int i = 0; i < yyleng; ++i)
-            if (yytext[i] == '\n')
-                --yylineno;
-        diag_scan_rewind(yytext, yyleng);
-        for (int i = yyleng - 1; i >= 0; --i) {
-            unsigned char c = (unsigned char)yytext[i];
-            if (c != 0)
-                unput(c);
-        }
-    }
+    if (!lookahead_text.empty())
+        push_back_lookahead_text(lookahead_text.c_str(),
+                                 (int)lookahead_text.size());
     if (need_semicolon)
         unput(';');
 
@@ -1691,7 +1727,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
   * distinct preserves unary `!` precedence and leaves `!=` untouched.
   */
 "!" {
-    if (last_token == SKEIN_TOK_NAME &&
+    if ((last_token == SKEIN_TOK_NAME ||
+         last_token == SKEIN_TOK_POSTFIX_MACRO_NAME) &&
         last_token_line == g_token_line &&
         last_token_end_column == yylloc.first_column)
         YYRET(SKEIN_TOK_MACRO_BANG);
@@ -2155,6 +2192,13 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     }
     YYRET(SKEIN_TOK_MACRO);
 }
+ /* `postfix` is a contextual macro modifier.  The trailing context makes it a
+  * keyword only directly before `macro`; otherwise it remains an ordinary
+  * identifier through the generic NAME rule. */
+"postfix"/[ \t]*"macro" {
+    MEMBER_NAME_AFTER_DOT();
+    YYRET(SKEIN_TOK_POSTFIX_KW);
+}
 "yield" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_YIELD); }
 "launch"/"!" { MACRO_CALLEE_NAME(); }
 "launch"/[ \t]*{TASK_KEYWORD_NEXT} {
@@ -2344,6 +2388,20 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     }
     YYRET(SKEIN_TOK_PROTOCOL);
 }
+ /* A user-defined macro name immediately followed by `!` in an expression-end
+  * position is a postfix-callee token.  The parser/expander then diagnoses
+  * prefix macros used postfix instead of leaving a generic syntax error. */
+{ASCII_NAME}/"!" {
+    int tok = contextual_name_token();
+    if (tok == 0)
+        return 0;
+    if (tok == SKEIN_TOK_NAME && yylval.str &&
+        expression_end_token(last_token) &&
+        user_macro_is_defined(yylval.str))
+        YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
+    YYRET(tok);
+}
+
 {ASCII_NAME} {
     int tok = make_name_token(yytext, yyleng);
     if (tok == 0)
@@ -2351,6 +2409,21 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     note_contextual_declaration_name(yytext, yyleng);
     note_contextual_in_name(yytext, yyleng);
     note_for_name_token();
+    YYRET(tok);
+}
+
+{UNICODE_NAME}/"!" {
+    unicode_ident::scan_result scanned =
+        unicode_ident::scan_identifier(yytext, (size_t)yyleng);
+    if (!scanned.valid)
+        return 0;
+    int tok = contextual_name_token();
+    if (tok == 0)
+        return 0;
+    if (tok == SKEIN_TOK_NAME && yylval.str &&
+        expression_end_token(last_token) &&
+        user_macro_is_defined(yylval.str))
+        YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
     YYRET(tok);
 }
 

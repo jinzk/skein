@@ -1004,9 +1004,21 @@ struct ast *clone_pair(const struct ast *node, expansion_state &state,
 
 struct ast *clone_control(const struct control_stmt *node,
                           expansion_state &state) {
-    struct control_stmt *copy = copy_node(node);
-    copy->value = clone_node(node->value, state, clone_context::expr);
-    return (struct ast *)copy;
+    /* Some control-shaped nodes (`M`, `!`, `~`) are originally full `ast`
+     * nodes whose child is `l`; traversals may still read `r`.  Always clone
+     * them as a full `ast` so the result is safe for every AST walker. */
+    struct ast *copy =
+        (struct ast *)ast_node_alloc(sizeof(struct ast));
+    if (!copy) {
+        yyerror("out of space");
+        std::exit(0);
+    }
+    copy->nodetype = node->nodetype;
+    copy->line = node->line;
+    copy->column = node->column;
+    copy->l = clone_node(node->value, state, clone_context::expr);
+    copy->r = NULL;
+    return copy;
 }
 
 struct ast *clone_node(const struct ast *node, expansion_state &state,
@@ -1261,6 +1273,12 @@ struct ast *clone_node(const struct ast *node, expansion_state &state,
         case 'b':
         case 'w':
         case 'n':
+        /* Built-in `fail!` / `recover!` / `pass!` macros expand to these
+         * control-flow nodes.  They must be cloneable when a call-site block
+         * containing them is spliced into another macro template. */
+        case 'u':
+        case 'v':
+        case 'p':
             return clone_control((const struct control_stmt *)node, state);
         case 'G': {
             const struct index_node *source =
@@ -1597,6 +1615,7 @@ struct ast *clone_node(const struct ast *node, expansion_state &state,
                     state.failed = true;
                 }
                 return new_user_macro_call(
+                    clone_node(source->receiver, state, clone_context::expr),
                     clone_node(source->callee, state, clone_context::expr),
                     clone_call_args(source->args, state),
                     clone_node(source->block, state, clone_context::stmt),
@@ -1610,6 +1629,7 @@ struct ast *clone_node(const struct ast *node, expansion_state &state,
             nested_state.block_clone = false;
             nested_state.preserve_arg_placeholders = true;
             struct ast *deferred = new_user_macro_call(
+                clone_node(source->receiver, state, clone_context::expr),
                 clone_node(source->callee, state, clone_context::expr),
                 clone_call_args(source->args, state),
                 clone_node(source->block, nested_state, clone_context::stmt),
@@ -1765,6 +1785,7 @@ void collect_macro_calls(const struct ast *node,
         std::string name;
         if (macro_callee_path(call->callee, &name))
             out.push_back(name);
+        collect_macro_calls(call->receiver, out);
         collect_macro_calls(call->callee, out);
         collect_macro_calls(call->args, out);
         collect_macro_calls(call->block, out);
@@ -2045,9 +2066,9 @@ void free_param_values(std::unordered_map<std::string, param_value> &values) {
     values.clear();
 }
 
-struct ast *expand_macro_impl(struct ast *callee, struct ast *args,
-                              struct ast *block, int line, int column,
-                              bool generator);
+struct ast *expand_macro_impl(struct ast *receiver, struct ast *callee,
+                              struct ast *args, struct ast *block,
+                              int line, int column, bool generator);
 
 bool constraint_contains(const user_macro_param &param,
                          const std::string &value) {
@@ -2172,8 +2193,9 @@ bool type_constraints_accept(const user_macro_param &param,
     return name && constraint_contains(param, name);
 }
 
-struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
-                              struct ast *block, int line, int column) {
+struct ast *expand_user_macro(macro_entry *entry, struct ast *receiver,
+                              struct ast *args, struct ast *block,
+                              int line, int column) {
     const user_macro_template &macro = entry->body;
     related_scope related(&macro);
     expansion_state state;
@@ -2184,6 +2206,16 @@ struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
     /* Call-site fragments keep their own names, so clone them without the
      * template's hygiene renaming state. */
     expansion_state fragment_state = fragment_state_for(state);
+
+    if (receiver) {
+        param_value value;
+        value.kind = user_macro_param_kind::expr;
+        value.expr = clone_node(receiver, fragment_state,
+                                clone_context::expr);
+        state.values["recv"] = std::move(value);
+        treefree(receiver);
+        receiver = NULL;
+    }
 
     std::vector<struct ast *> arg_values;
     collect_args(args, arg_values);
@@ -2388,11 +2420,12 @@ struct ast *expand_user_macro(macro_entry *entry, struct ast *args,
     return result;
 }
 
-struct ast *expand_macro_impl(struct ast *callee, struct ast *args,
-                              struct ast *block, int line, int column,
-                              bool generator) {
+struct ast *expand_macro_impl(struct ast *receiver, struct ast *callee,
+                              struct ast *args, struct ast *block,
+                              int line, int column, bool generator) {
     if (g_expansion_depth > 64) {
         yyerror("macro expansion nesting is too deep");
+        treefree(receiver);
         treefree(callee);
         treefree(args);
         treefree(block);
@@ -2403,15 +2436,32 @@ struct ast *expand_macro_impl(struct ast *callee, struct ast *args,
     if (macro_callee_path(callee, &name)) {
         macro_entry *entry = find_macro(name.c_str());
         if (entry) {
-            struct ast *result = expand_user_macro(entry, args, block,
-                                                   line, column);
+            if (receiver && !entry->body.postfix) {
+                yyerror("macro %s is not a postfix macro", name.c_str());
+                treefree(receiver);
+                treefree(callee);
+                treefree(args);
+                treefree(block);
+                --g_expansion_depth;
+                return NULL;
+            }
+            if (!receiver && entry->body.postfix) {
+                yyerror("postfix macro %s requires a receiver", name.c_str());
+                treefree(callee);
+                treefree(args);
+                treefree(block);
+                --g_expansion_depth;
+                return NULL;
+            }
+            struct ast *result = expand_user_macro(entry, receiver, args,
+                                                   block, line, column);
             treefree(callee);
             --g_expansion_depth;
             return result;
         }
     }
-    struct ast *result = expand_builtin_macro(callee, args, block, line,
-                                              column, generator);
+    struct ast *result = expand_builtin_macro(receiver, callee, args, block,
+                                              line, column, generator);
     --g_expansion_depth;
     return result;
 }
@@ -2459,7 +2509,8 @@ std::vector<user_macro_info> user_macros_snapshot() {
                 params += ", ";
             params += macro_param_signature(param);
         }
-        info.signature = "macro " + info.name + "(" + params + ")";
+        info.signature = std::string(entry.body.postfix ? "postfix macro " : "macro ") +
+                         info.name + "(" + params + ")";
         result.push_back(std::move(info));
     }
     return result;
@@ -2468,6 +2519,7 @@ std::vector<user_macro_info> user_macros_snapshot() {
 void user_macros_reset() {
     g_macros.clear();
     user_macros_install_builtin_log();
+    user_macros_install_builtin_try_catch();
 }
 
 void user_macros_push() {
@@ -2506,6 +2558,15 @@ bool user_macros_in_placeholder_context() {
 bool user_macro_callee_is_defined(struct ast *callee) {
     std::string name;
     return macro_callee_path(callee, &name) && find_macro(name.c_str()) != NULL;
+}
+
+bool user_macro_is_defined(const char *name) {
+    return find_macro(name) != NULL;
+}
+
+bool user_macro_is_postfix(const char *name) {
+    macro_entry *entry = find_macro(name);
+    return entry && entry->body.postfix;
 }
 
 void user_macros_set_export_key(const char *key) {
@@ -2571,7 +2632,7 @@ bool user_macro_import_exported(const char *key, const char *name,
 
 bool user_macro_define(const char *name,
                        const std::vector<user_macro_param> &params,
-                       struct ast *body, int line, int column) {
+                       struct ast *body, int line, int column, bool postfix) {
     if (!name || !*name) {
         report_at(line, column, "macro name must be an identifier");
         treefree(body);
@@ -2591,12 +2652,20 @@ bool user_macro_define(const char *name,
     macro.body = body;
     macro.line = line;
     macro.column = column;
+    macro.postfix = postfix;
 
     std::unordered_set<std::string> seen;
     for (std::size_t i = 0; i < params.size(); ++i) {
         const user_macro_param &param = params[i];
         if (!seen.insert(param.name).second) {
             report_at(param.line, param.column, "duplicate macro parameter",
+                      param.name.c_str());
+            treefree(body);
+            return false;
+        }
+        if (param.name == "recv") {
+            report_at(param.line, param.column,
+                      "macro parameter 'recv' is reserved for postfix receivers",
                       param.name.c_str());
             treefree(body);
             return false;
@@ -2652,6 +2721,14 @@ bool user_macro_define(const char *name,
     validation.macro = &macro;
     validation.validate_only = true;
     validation.template_body = true;
+    if (macro.postfix) {
+        /* `#recv` is implicit, so definition-time validation needs a dummy
+         * expression binding just like declared fragments do. */
+        param_value receiver;
+        receiver.kind = user_macro_param_kind::expr;
+        receiver.expr = newnullast();
+        validation.values["recv"] = std::move(receiver);
+    }
     for (const auto &param : params) {
         param_value value;
         value.kind = param.kind;
@@ -2840,14 +2917,66 @@ void user_macros_install_builtin_log() {
     install_log_macro("std.log.log_to", log_to_params, newscope(sequence));
 }
 
+void user_macros_install_builtin_try_catch() {
+    /* `try! { ... }` is a small wrapper around a `do` block.  Keeping it as a
+     * user-level template means the block is parsed with the normal macro
+     * deferral rules, so control macros such as `fail!` can appear inside it. */
+    std::vector<user_macro_param> try_params(1);
+    try_params[0].kind = user_macro_param_kind::block;
+    try_params[0].name = "body";
+    install_log_macro("try", try_params,
+                      newscope(param_ref(USER_MACRO_PARAM_PREFIX, "body")));
+
+    /* `expr catch!(e) { ... }` attaches an `on error` handler to the receiver.
+     * The receiver is the expression to protect, not an explicit argument. */
+    std::vector<user_macro_param> catch_params(2);
+    catch_params[0].kind = user_macro_param_kind::ident;
+    catch_params[0].name = "e";
+    catch_params[1].kind = user_macro_param_kind::block;
+    catch_params[1].name = "body";
+    struct ast *receiver = param_ref(USER_MACRO_PARAM_PREFIX, "recv");
+    const std::string name_text = std::string(USER_MACRO_PARAM_PREFIX) + "e";
+    struct ast *body = param_ref(USER_MACRO_PARAM_PREFIX, "body");
+    struct ast *handler =
+        newonerror(receiver, dup_builtin_text(name_text.c_str()),
+                   newscope(body));
+    const std::string saved_export = user_macros_export_key();
+    user_macros_set_export_key(nullptr);
+    user_macro_define("catch", catch_params, handler, 0, 0, true);
+    user_macros_set_export_key(saved_export.c_str());
+}
+
+static struct ast *expand_macro_common(struct ast *receiver,
+                                       struct ast *callee, struct ast *args,
+                                       struct ast *block, int line, int column,
+                                       bool generator) {
+    if (g_template_mode || g_defer_block_calls > 0) {
+        return new_user_macro_call(receiver, callee, args, block, line,
+                                   column, generator);
+    }
+    return expand_macro_impl(receiver, callee, args, block, line, column,
+                             generator);
+}
+
 struct ast *expand_macro(struct ast *callee, struct ast *args,
                          struct ast *block, int line, int column,
                          bool generator) {
-    if (g_template_mode || g_defer_block_calls > 0) {
-        return new_user_macro_call(callee, args, block, line, column,
-                                   generator);
+    return expand_macro_common(NULL, callee, args, block, line, column,
+                               generator);
+}
+
+struct ast *expand_postfix_macro(struct ast *receiver, struct ast *callee,
+                                 struct ast *args, struct ast *block,
+                                 int line, int column, bool generator) {
+    if (!receiver) {
+        yyerror("postfix macro call requires a receiver");
+        treefree(callee);
+        treefree(args);
+        treefree(block);
+        return NULL;
     }
-    return expand_macro_impl(callee, args, block, line, column, generator);
+    return expand_macro_common(receiver, callee, args, block, line, column,
+                               generator);
 }
 
 struct ast *expand_deferred_macro(struct ast *call) {
@@ -2855,8 +2984,8 @@ struct ast *expand_deferred_macro(struct ast *call) {
         return call;
     struct user_macro_call_node *node = (struct user_macro_call_node *)call;
     ++g_expansion_depth;
-    struct ast *result = expand_macro_impl(node->callee, node->args,
-                                           node->block, node->line,
+    struct ast *result = expand_macro_impl(node->receiver, node->callee,
+                                           node->args, node->block, node->line,
                                            node->column, node->generator != 0);
     --g_expansion_depth;
     ast_node_free(node);

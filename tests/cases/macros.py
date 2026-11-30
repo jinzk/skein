@@ -1153,6 +1153,7 @@ def run_cases():
               '    #body\n'
               '    return tmp;\n'
               '  }\n'
+              '  export postfix macro inc() { (#recv) + 1; }\n'
               '}\n')
 
         proc = run_main(
@@ -1168,6 +1169,12 @@ def run_cases():
             'std.console.write_line(str(test()));\n')
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["21"], proc.stdout
+
+        proc = run_main(
+            'import std;\nimport {inc!} from util;\n'
+            'std.console.write_line(str(4 inc!()));\n')
+        assert proc.returncode == 0, proc.stderr
+        assert proc.stdout.splitlines() == ["5"], proc.stdout
 
         proc = run_main(
             'import std;\nimport {wrap2!} from util;\n'
@@ -1288,3 +1295,116 @@ def run_cases():
             capture_output=True, text=True, encoding="utf-8", timeout=30)
         assert proc.returncode == 0, proc.stderr
         assert "UTIL RAN" not in proc.stdout + proc.stderr, proc.stderr
+
+    check(
+        "postfix macro receiver and named arguments",
+        'import std;\n'
+        'postfix macro add(x: expr) { (#recv) + #x; }\n'
+        'std.console.write_line(str(4 add!(3)));\n',
+        stdout="7",
+    )
+    check(
+        "postfix macro receiver is separate from numbered arguments",
+        'import std;\n'
+        'postfix macro with_block(x: expr, body: block) { #body }\n'
+        'let r = 4 with_block!(3) { #1 + 0; };\n'
+        'std.console.write_line(str(r));\n',
+        stdout="3",
+    )
+    check(
+        "postfix macro chaining",
+        'import std;\n'
+        'postfix macro inc() { (#recv) + 1; }\n'
+        'std.console.write_line(str(1 inc!() inc!() inc!()));\n',
+        stdout="4",
+    )
+    check(
+        "postfix macro binds at primary precedence",
+        'import std;\n'
+        'postfix macro neg() { -(#recv); }\n'
+        'std.console.write_line(str(1 + 2 neg!()));\n',
+        stdout="-1",
+    )
+    check(
+        "postfix macro receiver evaluates once per fragment use",
+        'import std;\n'
+        'func tick(): int {\n'
+        '  std.console.write_line("tick");\n'
+        '  return 2;\n'
+        '}\n'
+        'postfix macro once() { (#recv) + 0; }\n'
+        'postfix macro twice() { (#recv) + (#recv); }\n'
+        'std.console.write_line(str(tick() once!()));\n'
+        'std.console.write_line(str(tick() twice!()));\n',
+        stdout="tick\n2\ntick\ntick\n4",
+    )
+    check(
+        "export postfix macro declaration",
+        'import std;\n'
+        'export postfix macro twice() { (#recv) + (#recv); }\n'
+        'std.console.write_line(str(4 twice!()));\n',
+        stdout="8",
+    )
+    check(
+        "prefix macro used as postfix is diagnosed",
+        'import std;\n'
+        'macro plain(x: expr) { #x + 1; }\n'
+        'std.console.write_line(str(1 plain!()));\n',
+        stderr="macro plain is not a postfix macro",
+    )
+    check(
+        "postfix macro used as prefix is diagnosed",
+        'import std;\n'
+        'postfix macro recv_only() { (#recv); }\n'
+        'recv_only!();\n',
+        stderr="postfix macro recv_only requires a receiver",
+    )
+    check(
+        "reserved recv parameter is diagnosed",
+        'import std;\n'
+        'postfix macro bad(recv: expr) { #recv; }\n',
+        stderr="macro parameter 'recv' is reserved for postfix receivers",
+    )
+
+    check(
+        "try macro returns plain success value",
+        'import std;\n'
+        'let r = try! { 5; } catch!(e) { recover!(7); };\n'
+        'std.console.write_line(str(r));\n',
+        stdout="5",
+        not_stderr="result",
+    )
+    check(
+        "try catch captures fail macro",
+        'import std;\n'
+        'let r = try! { std.error.fail!("boom"); } '
+        'catch!(e) {\n'
+        '  std.console.write_line("caught:" + str(e));\n'
+        '  recover!(7);\n'
+        '};\n'
+        'std.console.write_line(str(r));\n',
+        stdout_all=["caught:boom", "7"],
+    )
+    check(
+        "try catch captures result.err",
+        'import std;\n'
+        'let r = try! { std.result.err("bad"); } '
+        'catch!(e) {\n'
+        '  std.console.write_line("caught:" + str(e));\n'
+        '  recover!(7);\n'
+        '};\n'
+        'std.console.write_line(str(r));\n',
+        stdout_all=["caught:bad", "7"],
+    )
+    check(
+        "try catch captures runtime error",
+        'import std;\n'
+        'func boom(): int { std.error.fail!(123); return 1; }\n'
+        'let r = try! { boom(); } '
+        'catch!(e) {\n'
+        '  std.console.write_line("caught:" + str(e));\n'
+        '  recover!(7);\n'
+        '};\n'
+        'std.console.write_line(str(r));\n',
+        stdout_all=["caught:123", "7"],
+    )

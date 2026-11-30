@@ -206,6 +206,7 @@ static std::vector<struct user_macro_param> g_macro_params;
 static char *g_macro_name = NULL;
 static int g_macro_decl_line = 0;
 static int g_macro_decl_column = 0;
+static bool g_macro_is_postfix = false;
 
 /* `name: fragment[a, b]` is parsed as a small linked list so `%union` stays a
  * plain C union.  Values are moved into user_macro_param by add_macro_param. */
@@ -247,11 +248,13 @@ bool macro_param_is_block(const char *name) {
     return false;
 }
 
-static void begin_macro_decl(char *name, int line, int column) {
+static void begin_macro_decl(char *name, int line, int column,
+                             bool postfix = false) {
     g_macro_params.clear();
     g_macro_name = name;
     g_macro_decl_line = line;
     g_macro_decl_column = column;
+    g_macro_is_postfix = postfix;
 }
 
 static void add_macro_param(char *name, char *fragment,
@@ -323,13 +326,15 @@ static void finish_macro_decl(struct ast *body) {
     user_macros_set_template_mode(false);
     if (g_macro_name) {
         user_macro_define(g_macro_name, g_macro_params, body,
-                          g_macro_decl_line, g_macro_decl_column);
+                          g_macro_decl_line, g_macro_decl_column,
+                          g_macro_is_postfix);
         std::free(g_macro_name);
         g_macro_name = NULL;
     } else {
         treefree(body);
     }
     g_macro_params.clear();
+    g_macro_is_postfix = false;
 }
 
 thread_local std::vector<bool> g_call_block_defer_stack;
@@ -353,6 +358,12 @@ static void end_macro_call_block() {
         user_macros_set_defer_block_calls(false);
 }
 
+/* A postfix callee is a plain NAME token followed by `!`; turn it into the
+ * callee AST node used by the shared macro-call helpers. */
+static struct ast *new_postfix_callee(char *name) {
+    return newref(name);
+}
+
 /* A syntax error discards the whole statement, including any half-parsed
  * declaration.  Drop parser-side pending state so a corrected declaration can
  * be entered immediately afterwards. */
@@ -365,6 +376,7 @@ static void parser_abort_pending_construct() {
         g_macro_name = NULL;
     }
     g_macro_params.clear();
+    g_macro_is_postfix = false;
     func_yield_counts.clear();
     block_contexts.clear();
     g_include_function_depth = 0;
@@ -1638,6 +1650,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %token AWAIT "await"
 %token STRUCT "struct" IMPL "impl" PROTOCOL "proto" ENUM "enum"
 %token MACRO "macro"
+%token POSTFIX_KW "postfix"
 %token TYPE_MARK PROTO_MARK
 %token TYPE_ARG_MARK "macro type argument"
 %token TYPE_ARG_LPAREN "macro type argument ("
@@ -1651,6 +1664,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %token <str> LABEL "label"
 %token COLONCOLON "::"
 %token MACRO_BANG "macro invocation bang"
+%token <str> POSTFIX_MACRO_NAME "postfix macro callee"
 %token <str> MACRO_ARG_EXPAND "macro argument expansion"
 %token <str> MACRO_BLOCK_STMT "macro block fragment statement"
 %token PLUS_ASSIGN "+=" MINUS_ASSIGN "-=" MUL_ASSIGN "*=" DIV_ASSIGN "/="
@@ -1690,6 +1704,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %precedence UMINUS NOT BITNOT
 %right INC DEC
 %precedence PRIMARY
+%precedence POSTFIX_MACRO_NAME
 %precedence '['
 %precedence '.' QUESTION_DOT
 %precedence '('
@@ -1698,7 +1713,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %precedence ELSE
 %precedence MACRO_BANG
 
-%type <a> exp value stmt list scope non_empty_scope do_block lambda_block explist arg macro_explist macro_arg top_expression top_statement line valuelist pairlist
+%type <a> exp value stmt list scope non_empty_scope do_block lambda_block explist arg macro_explist macro_arg postfix_callee top_expression top_statement line valuelist pairlist
 %type <a> slice_bound
 %type <str> on_error_name
 %type <a> forinit forcond forend for_pattern_names for_pattern_names_3
@@ -1800,12 +1815,17 @@ macro_decl_start: MACRO NAME {
       }
     ;
 
-export_macro_decl_start: export_kw MACRO NAME {
+macro_decl_head: macro_decl_start
+    | export_kw MACRO NAME {
         begin_macro_decl($3, @3.first_line, @3.first_column);
       }
+    | POSTFIX_KW MACRO NAME {
+        begin_macro_decl($3, @3.first_line, @3.first_column, true);
+      }
+    | export_kw POSTFIX_KW MACRO NAME {
+        begin_macro_decl($4, @4.first_line, @4.first_column, true);
+      }
     ;
-
-macro_decl_head: macro_decl_start | export_macro_decl_start ;
 
 macro_decl: macro_decl_head '(' macro_params ')' '{' macro_template_start macro_template_end EMPTY_BLOCK_CLOSE {
         $$ = NULL;
@@ -1814,6 +1834,11 @@ macro_decl: macro_decl_head '(' macro_params ')' '{' macro_template_start macro_
     | macro_decl_head '(' macro_params ')' '{' macro_template_start list macro_template_end '}' {
         $$ = NULL;
         finish_macro_decl($7);
+      }
+    ;
+
+postfix_callee: POSTFIX_MACRO_NAME {
+        $$ = new_postfix_callee($1);
       }
     ;
 
@@ -2903,6 +2928,46 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
     | exp MACRO_BANG NAME %prec PRIMARY {
         $$ = expand_macro($1, newref($3), NULL,
                                   @2.first_line, @2.first_column, false);
+      }
+    /* Postfix user macros: `expr name!(...) { ... }`.  The NAME is the macro
+     * callee and `$1` is its implicit `#recv` expression. */
+    | exp postfix_callee MACRO_BANG '(' macro_explist ')' %prec PRIMARY {
+        $$ = expand_postfix_macro($1, $2, $5, NULL,
+                                  @3.first_line, @3.first_column, false);
+      }
+    | exp postfix_callee MACRO_BANG '(' macro_explist ')' '{' { begin_macro_call_block($2); } EMPTY_BLOCK_CLOSE %prec PRIMARY {
+        bool generator = finish_function();
+        end_macro_call_block();
+        $$ = expand_postfix_macro($1, $2, $5, newscope(NULL),
+                                  @3.first_line, @3.first_column, generator);
+      }
+    | exp postfix_callee MACRO_BANG '(' macro_explist ')' '{' { begin_macro_call_block($2); } list '}' %prec PRIMARY {
+        bool generator = finish_function();
+        end_macro_call_block();
+        $$ = expand_postfix_macro($1, $2, $5, newscope($9),
+                                  @3.first_line, @3.first_column, generator);
+      }
+    | exp postfix_callee MACRO_BANG '{' { begin_macro_call_block($2); } EMPTY_BLOCK_CLOSE %prec PRIMARY {
+        bool generator = finish_function();
+        end_macro_call_block();
+        $$ = expand_postfix_macro($1, $2, NULL, newscope(NULL),
+                                  @3.first_line, @3.first_column, generator);
+      }
+    | exp postfix_callee MACRO_BANG '{' { begin_macro_call_block($2); } list '}' %prec PRIMARY {
+        bool generator = finish_function();
+        end_macro_call_block();
+        $$ = expand_postfix_macro($1, $2, NULL, newscope($6),
+                                  @3.first_line, @3.first_column, generator);
+      }
+    | exp postfix_callee MACRO_BANG %prec PRIMARY {
+        $$ = expand_postfix_macro($1, $2, NULL, NULL,
+                                  @3.first_line, @3.first_column, false);
+      }
+    | exp postfix_callee MACRO_BANG NAME %prec PRIMARY {
+        struct ast *arg = newref($4);
+        std::free($4);
+        $$ = expand_postfix_macro($1, $2, arg, NULL,
+                                  @3.first_line, @3.first_column, false);
       }
     | exp '[' exp ',' explist ']'         {
         $$ = new_index_with_generic_args(

@@ -221,6 +221,7 @@ const char *keyword_detail(const std::string &word) {
         {"func", "function"},         {"struct", "struct type"},
         {"enum", "enum type"},        {"proto", "proto"},
         {"impl", "implementation"},   {"macro", "AST macro declaration"},
+        {"postfix", "postfix macro modifier"},
         {"extern", "external declaration"},
         {"package", "package"},       {"module", "module"},
         {"import", "import"},         {"include", "include"},
@@ -254,7 +255,7 @@ int symbol_kind_for_keyword(const std::string &keyword) {
     if (keyword == "struct" || keyword == "impl") return 5; // Class
     if (keyword == "enum") return 10;       // Enum
     if (keyword == "proto") return 11;         // Interface
-    if (keyword == "macro") return 12;         // Function
+    if (keyword == "macro" || keyword == "postfix") return 12; // Function
     if (keyword == "package" || keyword == "module") return 3; // Namespace
     return 12;
 }
@@ -262,7 +263,7 @@ int symbol_kind_for_keyword(const std::string &keyword) {
 std::vector<doc_symbol> scan_document_symbols(const std::string &text) {
     static const std::vector<std::string> keywords = {
         "func", "struct", "enum", "proto", "impl", "let", "const",
-        "package", "module", "extern", "macro",
+        "package", "module", "extern", "macro", "postfix",
     };
     std::vector<doc_symbol> symbols;
     std::size_t pos = 0;

@@ -58,12 +58,18 @@ struct user_macro_template {
     struct ast *body = NULL;
     int line = 0;
     int column = 0;
+    /* A postfix macro is called after an expression.  Its template may bind
+     * that expression with the implicit `#recv` fragment. */
+    bool postfix = false;
 };
 
 void user_macros_reset();
 /* Reinstalls the built-in `std.log.log!` / `std.log.log_to!` templates.
  * Called by reset so every parse starts with the logging macros available. */
 void user_macros_install_builtin_log();
+/* Reinstalls the built-in `try!` / `catch!` templates used for expression-level
+ * error handling. */
+void user_macros_install_builtin_try_catch();
 void user_macros_push();
 void user_macros_pop();
 void user_macros_set_template_mode(bool enabled);
@@ -71,6 +77,11 @@ void user_macros_set_defer_block_calls(bool enabled);
 bool user_macro_arg_placeholder(const char *name, std::string *digits);
 bool user_macros_in_placeholder_context();
 bool user_macro_callee_is_defined(struct ast *callee);
+/* True when `name` resolves to a user-defined macro, regardless of whether it
+ * was declared as prefix-only or postfix. */
+bool user_macro_is_defined(const char *name);
+/* True when `name` resolves to a macro declared with `postfix macro`. */
+bool user_macro_is_postfix(const char *name);
 
 /* Cross-package macro exports.  The export key is the canonical source path
  * of the package being parsed; it is set only for the nested parse that reads
@@ -89,7 +100,8 @@ bool macro_param_is_block(const char *name);
 
 bool user_macro_define(const char *name,
                        const std::vector<user_macro_param> &params,
-                       struct ast *body, int line, int column);
+                       struct ast *body, int line, int column,
+                       bool postfix = false);
 
 /* Read-only view of user macros visible on the current thread, for check-only
  * tools such as LSP completion and hover. */
@@ -107,6 +119,11 @@ std::vector<user_macro_info> user_macros_snapshot();
 struct ast *expand_macro(struct ast *callee, struct ast *args,
                          struct ast *block, int line, int column,
                          bool generator);
+/* `receiver` is the expression on the left of a postfix macro call.  It is
+ * bound to `#recv` in the macro template and is not an ordinary argument. */
+struct ast *expand_postfix_macro(struct ast *receiver, struct ast *callee,
+                                 struct ast *args, struct ast *block,
+                                 int line, int column, bool generator);
 struct ast *expand_deferred_macro(struct ast *call);
 
 #endif

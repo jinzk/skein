@@ -194,18 +194,28 @@ struct ast *wait_macro(struct ast *args, struct ast *block,
 
 } // namespace
 
-struct ast *expand_builtin_macro(struct ast *callee, struct ast *args,
-                                 struct ast *block, int line, int column,
-                                 bool is_generator) {
+struct ast *expand_builtin_macro(struct ast *receiver, struct ast *callee,
+                                 struct ast *args, struct ast *block,
+                                 int line, int column, bool is_generator) {
     std::string name;
     if (!macro_path(callee, name)) {
         yyerror("macro name must be an identifier or dotted path");
+        treefree(receiver);
         treefree(callee);
         treefree(args);
         treefree(block);
         return NULL;
     }
     name = default_macro_path(name);
+
+    if (receiver) {
+        yyerror("macro %s does not accept a postfix receiver", name.c_str());
+        treefree(receiver);
+        treefree(callee);
+        treefree(args);
+        treefree(block);
+        return NULL;
+    }
 
     std::vector<struct ast *> checked_args;
     collect_args(args, checked_args);
@@ -287,7 +297,8 @@ struct ast *expand_builtin_macro(struct ast *callee, struct ast *args,
      * bound yet.  Keep the call as a deferred node instead of reporting a
      * false unknown-macro diagnostic. */
     if (!g_resolve_imported_macros)
-        return new_user_macro_call(newref(copy_text(name.c_str())), args,
+        return new_user_macro_call(NULL,
+                                   newref(copy_text(name.c_str())), args,
                                    block, line, column, is_generator);
     return fail_expansion(name.c_str(),
                           "is not a known built-in or user-defined macro", NULL,

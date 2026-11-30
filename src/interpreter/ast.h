@@ -108,6 +108,9 @@ struct user_macro_call_node {
     int nodetype;
     int line;
     int column;
+    /* Non-NULL only for postfix macro calls; it is the expression to which the
+     * callee macro is applied and is bound to `#recv` in the template. */
+    struct ast *receiver;
     struct ast *callee;
     struct ast *args;
     struct ast *block;
@@ -800,9 +803,9 @@ struct ast *newindex(struct ast *container, struct ast *index,
                      int start_line, int start_column, int end_line,
                      int end_column, bool generic_candidate = false,
                      bool generic_function_value = false);
-struct ast *new_user_macro_call(struct ast *callee, struct ast *args,
-                                struct ast *block, int line, int column,
-                                bool generator);
+struct ast *new_user_macro_call(struct ast *receiver, struct ast *callee,
+                                struct ast *args, struct ast *block,
+                                int line, int column, bool generator);
 struct ast *new_macro_type_arg(struct type_constraint *type, int line,
                                int column);
 struct type_constraint *macro_type_arg_take(struct ast *node);

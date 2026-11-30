@@ -212,18 +212,24 @@ macro trace(label: expr, body: block) {
   println(str(#label) + ": done");
 }
 
+postfix macro twice_postfix() {
+  (#recv) + (#recv);
+}
+
 func demo() {
   println(str(twice!(3 + 4)));
   println(str(typed!(int, 21)));
   trace!("work") {
     println(str(#1) + ": running");
   };
+  println(str(4 twice_postfix!()));
 }
 
 demo();
 ```
 
 - 片段支持 `expr`、`ident`、`expr...`、`block` 和 `type`；复合类型写作 `type(list[int])`；`ident` 片段可用 `#n ## suffix` 拼接标识符、用 `#(n)` 字符串化；`ident[fast, safe]`、`expr[lvalue]` / `expr[const]` / `expr[literal]` 和 `type[int, float]` 可在实参绑定阶段声明调用点约束；
+- `postfix macro name(...)` 定义后缀宏，`expr name!(...)` 调用；接收者在模板中用 `#recv` 引用，按 `PRIMARY` 优先级绑定且可链式调用；`#recv` 不参与 `#1` / `#2` 编号；
 - 尾部 block 中的 `#1`、`#2` 对应括号内实参，从 1 开始且没有 1–9 上限；它们不是变量绑定，不会遮蔽同名标识符；
 - 宏不是文本替换，也不是编译期任意执行；不能生成声明，也不支持 `pattern` / `operator` 片段；
 - `std.task.wait!`、`std.log.log!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` 裸写法；
@@ -329,9 +335,18 @@ let n = parse_positive("0") on error(e) {
   print("bad input: " + str(e));
   std.error.recover!(0);
 };
+
+// try! / catch! 是同一套 on error 语义的后缀宏写法：
+let m = try! {
+  parse_positive("-1");
+} catch!(e) {
+  print("bad input: " + str(e));
+  std.error.recover!(0);
+};
 ```
 
 - 捕获 `fail`、运行时错误和 `result.err`；`result.ok(v)` 直接解包为 `v`；
+- `try!` 不包装 `result`，成功值直接返回；需要 result 值时用 `capture! { ... }`；
 - `e` 是 `error` 值，可用 `str(e)` / `std.error.message(e)` / `std.error.kind(e)` 检查；
 - `on error()` 可以不绑定错误值；handler 以 `recover`、`pass` 或 `fail` 结束；
 - task 内的错误在观察点抛出：`std.task.wait!(t) on error(e) { ... }`、`std.task.wait!(launch f()) on error(e) { ... }`；

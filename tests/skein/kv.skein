@@ -2,7 +2,7 @@ import std;
 import std.kv;
 include "_support.skein";
 
-let temp = std.fs.temp_dir("skein-kv-");
+let temp = std.fs.mkdtemp({"prefix": "skein-kv-"});
 let path = std.fs.path_join(temp, "test.kv");
 
 func kv_facade(s: kv.StoreApi) {
@@ -68,5 +68,5 @@ ts_test("kv dict open options still accepted", func() {
   store.close();
 });
 
-std.fs.remove_all(temp);
+std.fs.remove(temp, {"recursive": true, "missing_ok": true});
 ts_finish();

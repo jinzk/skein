@@ -1965,10 +1965,10 @@ print(std.string.format("hello {}", name));
 ### 文件读写
 
 ```text
-std.fs.read_file(path)          → 文件全部内容
-std.fs.write_file(path, text)   → null，覆盖写入
-std.fs.append_file(path, text)  → null，追加写入
-std.fs.exists(path)             → 1 / 0
+std.fs.read_text(path[, options])         → string
+std.fs.write_text(path, text[, options])  → int，覆盖写入
+std.fs.append_text(path, text[, options]) → int，追加写入
+std.fs.exists(path)                       → bool
 ```
 
 以上函数通过默认可见的 `std.fs` 使用，无需显式 `import std;`。
@@ -1977,23 +1977,23 @@ std.fs.exists(path)             → 1 / 0
 
 ```text
 
-std.fs.write_file("out.txt", "hello\n");
-std.fs.append_file("out.txt", "world\n");
-print(std.fs.read_file("out.txt"));
+std.fs.write_text("out.txt", "hello\n");
+std.fs.append_text("out.txt", "world\n");
+print(std.fs.read_text("out.txt"));
 
 std.fs.exists("out.txt")
 ```
 
 规则：
 
-- `std.fs.read_file` 读取整个文件并返回字符串；空文件返回空字符串；
-- `std.fs.write_file` 创建或截断文件；
-- `std.fs.append_file` 创建或追加；
+- `std.fs.read_text` 读取整个文件并返回字符串；空文件返回空字符串；
+- `std.fs.write_text` 创建或截断文件，`std.fs.append_text` 创建或追加；
+- 写入函数返回实际写入的字节数；
 - 文件以二进制模式打开，不会自动转换 CRLF，也不会去掉末尾换行；
-- 读写内容按 UTF-8 文本处理；
-- `std.fs.read_file` 遇到 NUL 字节会报错，避免内部 C 字符串截断；读取二进制请使用 `std.fs.read_bytes`；
+- 默认按 UTF-8 读写文本，可用 `options` 指定其它编码；
+- `std.fs.read_text` 遇到 NUL 字节会报错，避免内部 C 字符串截断；读取二进制请使用 `std.fs.read_bytes`；
 - 不会自动创建父目录；
-- 文件操作失败时报告 `read_file: ...` / `write_file: ...` / `append_file: ...`；
+- 文件操作失败时返回带有 `fs.*` / `encoding.error` 等 kind 的结构化错误；
 - Windows/MinGW 下文件路径会转换为 UTF-16 后使用 `_wfopen`。
 
 #### 带编码的文本文件
@@ -2001,70 +2001,75 @@ std.fs.exists("out.txt")
 需要在 UTF-8 之外的文本编码之间读写时，使用：
 
 ```text
-std.fs.read_text(path, encoding[, errors])       → string
-std.fs.write_text(path, text, encoding[, errors]) → null
+std.fs.read_text(path, options = {})        → string
+std.fs.write_text(path, text, options = {})  → int
+std.fs.append_text(path, text, options = {}) → int
 ```
 
-`encoding` 使用 `std.encoding` 支持的编码名，`errors` 支持 `strict`（默认）、
-`replace`、`ignore`。
+`options` 的 `encoding` 使用 `std.encoding` 支持的编码名，`errors` 支持 `strict`（默认）、
+`replace`、`ignore`。写入函数返回实际写入的字节数。
 
 示例：
 
 ```text
 
-std.fs.write_text("out-gbk.txt", "中国", "gbk");
-std.fs.read_text("out-gbk.txt", "gbk")          // 中国
+std.fs.write_text("out-gbk.txt", "中国", {"encoding": "gbk"});
+std.fs.read_text("out-gbk.txt", {"encoding": "gbk"})          // 中国
 
-std.fs.write_text("out-utf16.txt", "中", "utf-16");
-std.fs.read_text("out-utf16.txt", "utf-16")     // 中
+std.fs.write_text("out-utf16.txt", "中", {"encoding": "utf-16"});
+std.fs.read_text("out-utf16.txt", {"encoding": "utf-16"})     // 中
 ```
 
 规则：
 
 - `read_text` 先读取字节，再按指定编码解码为 UTF-8 `string`；
-- `write_text` 先把 `string` 编码成字节，再覆盖写入文件；
+- `write_text` / `append_text` 先把 `string` 编码成字节，再写入文件；
 - `errors = "replace"` 时，解码用 `U+FFFD` 替换，编码用 `?` 替换；
 - `errors = "ignore"` 时跳过非法序列或不可表示字符；
 - 解码结果包含 `U+0000` 时报错；
 - `utf-16` / `utf-32` 会按 BOM 规则处理；显式字节序版本不自动剥离 BOM；
 - `utf-8` 不自动剥离 UTF-8 BOM，BOM 会作为 `U+FEFF` 保留；
-- `std.fs.read_file` / `std.fs.write_file` / `std.fs.read` / `std.fs.write` 仍然只按 UTF-8 字节处理；
-- 文件句柄 API 不携带编码，需要其它编码时使用 `std.fs.read_bytes` / `std.fs.write_bytes` 或 `std.fs.read_text` / `write_text`。
+- 整文件文本 API 默认按 UTF-8 处理；
+- 文件句柄 API 不携带编码，需要其它编码时使用 `std.io.read_text` / `std.io.write_text` 的 options。
 
 #### 文件句柄
 
 需要多次操作同一个文件时，可以使用低层文件句柄：
 
 ```text
-std.fs.open(path, mode)              → file handle
-std.fs.read(handle[, n])             → string
-std.fs.write(handle, text)           → null
-std.fs.seek(handle, offset[, whence]) → null
-std.fs.tell(handle)                  → int
-std.fs.eof(handle)                   → 1 / 0
-std.fs.close(handle)                 → null
-std.fs.flush(handle)                 → null
+std.fs.open(path, mode[, options])          → file handle
+std.io.read(handle, max_bytes[, options])   → bytes / null
+std.io.read_all(handle[, options])          → bytes
+std.io.write(handle, bytes[, options])      → int
+std.io.write_text(handle, text[, options])  → int
+std.io.read_text(handle, max_bytes[, options]) → string / null
+std.io.seek(handle, offset[, options])      → int
+std.io.tell(handle)                         → int
+std.io.eof(handle)                          → bool
+std.io.flush(handle)                        → null
+std.io.close(handle)                        → bool
 ```
 
-`mode` 支持 `r`、`w`、`a`、`r+`、`w+`、`a+`，也接受带 `b`/`t` 的写法；内部统一按二进制模式打开。
+`mode` 只允许 `r`、`w`、`a`、`r+`、`w+`、`a+`，不再接受 `b` / `t` 后缀。
+文件 stream 始终按二进制处理，文本读写通过 `std.io` 的 `*_text` API 显式指定编码。
 
 示例：
 
 ```text
 
 let h = std.fs.open("data.txt", "w+");
-std.fs.write(h, "hello world");
-std.fs.seek(h, 0);
-std.fs.read(h, 5)
-std.fs.close(h)
+std.io.write_text(h, "hello world");
+std.io.seek(h, 0, {"whence": 0});
+std.io.read_text(h, 5)
+std.io.close(h)
 ```
 
 - 文件句柄是不可打印底层指针的资源对象，打印显示为 `<file: path>`；
 - 句柄复制会共享同一个底层文件，关闭其中一个会影响所有副本；
-- `std.fs.read(h)` 读取剩余全部内容，`std.fs.read(h, n)` 最多读取 n 字节；`n = 0` 等价于读取全部；
-- `std.fs.seek` 的 `whence`：`0` 文件开头、`1` 当前位置、`2` 文件末尾；
+- `std.io.read_all(h)` 读取剩余全部内容，`std.io.read(h, n)` 最多读取 n 字节；
+- `std.io.seek` 的 `options.whence`：`0` 文件开头、`1` 当前位置、`2` 文件末尾；
 - 关闭后继续读写会报 `file is closed`；
-- `std.fs.read` 读取到 NUL 字节会报错；读取二进制请使用 `std.fs.file_read_bytes`；
+- `std.io.read_text` 解码到 NUL 字节会报错；读取原始二进制请使用 `std.io.read` / `std.io.read_all`；
 - 最终未关闭的句柄会随进程退出关闭。
 
 
@@ -2077,9 +2082,9 @@ std.fs.close(h)
 func open_file(path) {
   let h = std.fs.open(path, "r");
 
-  func read(n) { return std.fs.read(h, n); }
-  func seek(n) { return std.fs.seek(h, n); }
-  func close() { return std.fs.close(h); }
+  func read(n) { return std.io.read(h, n); }
+  func seek(n) { return std.io.seek(h, n, {"whence": 0}); }
+  func close() { return std.io.close(h); }
 
   return {"read": read, "seek": seek, "close": close};
 }
@@ -2146,11 +2151,12 @@ std.bytes.hex(bytes)               → 十六进制字符串
 std.bytes.from_hex(text)            → bytes
 std.bytes.to_int(bytes, size, byteorder[, offset[, signed]]) → int
 std.bytes.from_int(value, size, byteorder) → bytes
-std.fs.read_bytes(path)            → bytes
-std.fs.write_bytes(path, bytes)    → null，覆盖写入
-std.fs.append_bytes(path, bytes)   → null，追加写入
-std.fs.file_read_bytes(handle[, n]) → bytes
-std.fs.file_write_bytes(handle, bytes) → null
+std.fs.read_bytes(path[, options])         → bytes
+std.fs.write_bytes(path, bytes[, options])  → int，覆盖写入
+std.fs.append_bytes(path, bytes[, options]) → int，追加写入
+std.io.read(handle, max_bytes[, options])   → bytes / null
+std.io.read_all(handle[, options])          → bytes
+std.io.write(handle, bytes[, options])      → int
 bytes[index]                       → 0..255
 bytes[index] = 0..255
 ```
@@ -2187,7 +2193,7 @@ std.bytes.hex(std.bytes.from_int(-1, 2, "little"))
 
 - `bytes` 可以保存任意字节，包括 `0x00`，长度由字节数决定；
 - 直接打印 `bytes` 时显示为 `<bytes: N>`，不会把原始二进制写到终端；需要查看内容时使用 `std.bytes.hex`；
-- `std.bytes.length`、`std.bytes.get`、`std.bytes.slice`、索引和 `std.fs.seek` 都使用**字节下标**，不是 UTF-8 码点；
+- `std.bytes.length`、`std.bytes.get`、`std.bytes.slice`、索引和 `std.io.seek` 都使用**字节下标**，不是 UTF-8 码点；
 - 索引读取返回 `0..255` 的整数，索引赋值只接受 `0..255`；
 - `std.bytes.slice` 的 `start` / `length` 不能为负数，越界会截断；
 - `std.bytes.from_hex` 只接受偶数个十六进制数字，大小写均可；
@@ -2197,8 +2203,8 @@ std.bytes.hex(std.bytes.from_int(-1, 2, "little"))
 - `std.bytes.from_int` 的 `size` 为 1..8；值可以落在有符号下限到无符号上限之间，按低 `size` 字节编码；
 - 负数写入使用二补码，例如 `std.bytes.from_int(-1, 2, "little")` 得到 `ff ff`；
 - `std.bytes.to_string` 要求内容是合法 UTF-8 且不含 NUL，否则报错；
-- `std.fs.read_bytes` / `std.fs.write_bytes` / `std.fs.append_bytes` 不做文本 NUL 检查；
-- `std.fs.file_read_bytes(h)` 读取剩余全部内容，`std.fs.file_read_bytes(h, n)` 最多读取 n 字节；
+- `std.fs.read_bytes` / `std.fs.write_bytes` / `std.fs.append_bytes` 不做文本 NUL 检查，写入函数返回实际写入的字节数；
+- `std.io.read_all(h)` 读取剩余全部内容，`std.io.read(h, n)` 最多读取 n 字节；
 - `bytes` 是值类型，赋值和复制都会复制内容。
 
 #### 编码转换
@@ -2427,11 +2433,12 @@ std.crypto.hmac_sha256(key, data)  → 小写 hex
 
 
 ```text
-std.fs.listdir(path)              → list[string]
-std.fs.mkdir(path[, recursive])
-std.fs.remove(path)
-std.fs.rename(old, new)
-std.fs.stat(path)                 → dict
+std.fs.exists(path)                 → bool
+std.fs.listdir(path[, options])     → list[string]
+std.fs.mkdir(path[, options])       → bool
+std.fs.remove(path[, options])      → bool
+std.fs.rename(old, new[, options])
+std.fs.stat(path[, options])        → dict
 std.fs.cwd()
 std.fs.chdir(path)
 
@@ -2441,21 +2448,21 @@ std.fs.path_dirname(path)
 std.fs.path_extname(path)
 std.fs.path_abs(path)
 std.fs.path_normalize(path)
-std.fs.temp_dir([prefix])         → string
-std.fs.remove_all(path)
-std.fs.copy(src, dst)
-std.fs.which(name)                → string
-std.fs.glob(pattern)              → list[string]
+std.fs.mkdtemp([options])           → string
+std.fs.copy(src, dst[, options])    → int
+std.fs.which(name)                  → string | null
+std.fs.glob(pattern[, options])     → list[string]
 ```
 
-- `std.fs.temp_dir` 在系统临时目录下创建唯一目录；`prefix` 不能包含路径分隔符；
-- `std.fs.remove_all` 递归删除，路径不存在时视为成功；
-- `std.fs.copy` 支持文件或目录：目录目标不能已存在；文件目标已有内容时覆盖；
+- `std.fs.mkdtemp` 在系统临时目录下创建唯一目录；`options.prefix` 不能包含路径分隔符；
+- `std.fs.remove` 传 `{"recursive": true, "missing_ok": true}` 可递归删除并把不存在视为成功；
+- `std.fs.copy` 返回复制的字节数；目录复制需要 `{"recursive": true}`，文件目标是否覆盖由 `overwrite` 控制；
   如果目标是目录，则复制到 `dst/src_name`；
 - `std.fs.which` 按当前线程的 `PATH` 查找可执行文件，Windows 会尝试 `PATHEXT`；
-  找不到返回空字符串；
-- `std.fs.glob` 只支持最后一段路径中的 `*` / `?`，返回排序后的绝对路径；
-  `std.fs.mkdir(path, true)` 可递归创建目录。
+  找不到返回 `null`；
+- `std.fs.glob` 默认只支持最后一段路径中的 `*` / `?`，返回排序后的绝对路径；
+  传 `{"recursive": true}` 时支持 `**`；
+- `std.fs.mkdir` 传 `{"recursive": true}` 可递归创建目录；布尔位置参数无效。
 
 `std.fs.cwd` / `std.fs.chdir` 是线程局部工作目录：相对路径的 `std.fs` 操作、`std.fs.open` / 文件读写、`std.process.spawn_command` / `std.process.run_command` / `std.process.command` 默认使用当前线程的工作目录；不会改变进程级 OS cwd。新线程在启动时继承创建线程的工作目录。
 
@@ -2470,7 +2477,7 @@ std.compress.inflate(bytes)       → bytes
 `std.fs.stat` 返回：
 
 ```text
-{"type": "file" / "dir" / "other", "size": int, "mtime": int}
+{"kind": "file" / "dir" / "other", "size": int, "mtime_ns": int}
 ```
 
 压缩函数需要构建时启用 zlib；未启用时调用会报告 `zlib support is disabled`。
@@ -2478,21 +2485,21 @@ std.compress.inflate(bytes)       → bytes
 二进制文件读写：
 
 ```text
-let h = std.fs.open("data.bin", "r+b");
-std.fs.seek(h, 8);
-std.fs.file_write_bytes(h, std.bytes.from_hex("00ff"));
-std.fs.seek(h, 0);
-std.bytes.hex(std.fs.file_read_bytes(h, 16))
-std.fs.close(h)
+let h = std.fs.open("data.bin", "r+");
+std.io.seek(h, 8, {"whence": 0});
+std.io.write_all(h, std.bytes.from_hex("00ff"));
+std.io.seek(h, 0, {"whence": 0});
+std.bytes.hex(std.io.read_all(h, {"limit": 16}))
+std.io.close(h)
 ```
 
 读取固定宽度整数：
 
 ```text
-let h = std.fs.open("data.bin", "rb");
-let magic = std.bytes.to_int(std.fs.file_read_bytes(h, 4), 4, "big");
-let length = std.bytes.to_int(std.fs.file_read_bytes(h, 4), 4, "little");
-std.fs.close(h);
+let h = std.fs.open("data.bin", "r");
+let magic = std.bytes.to_int(std.io.read_exact(h, 4), 4, "big");
+let length = std.bytes.to_int(std.io.read_exact(h, 4), 4, "little");
+std.io.close(h);
 ```
 
 

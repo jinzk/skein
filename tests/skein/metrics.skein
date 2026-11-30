@@ -75,7 +75,7 @@ ts_test("health routes", func() {
 });
 
 ts_test("access log", func() {
-  let path = std.fs.temp_dir() + "/skein_access_" +
+  let path = std.fs.mkdtemp({}) + "/skein_access_" +
              std.random.uuid() + ".log";
   let logger = std.log.new({
     "format": "json", "output": "file", "path": path, "append": false
@@ -91,7 +91,7 @@ ts_test("access log", func() {
   middleware["before"](req);
   middleware["after"](req, {"status": 200, "headers": {}, "body": "hello"});
   logger.flush();
-  let text = std.fs.read_file(path);
+  let text = std.fs.read_text(path);
   ts_eq(std.string.contains(text, "\"request_id\":\"req-1\""), 1);
   ts_eq(std.string.contains(text, "\"method\":\"GET\""), 1);
   ts_eq(std.string.contains(text, "\"path\":\"/api/users\""), 1);

@@ -531,7 +531,27 @@ enum bifs {
     B_io_write_text_task,
     B_io_copy_task,
     B_io_flush_task,
-    B_io_close_task
+    B_io_close_task,
+    /* Appended std.fs builtins.  Keep these at the end: builtin IDs are
+     * serialized as raw functype values in worker/thread transfers. */
+    B_fs_append_text,
+    B_fs_mkdtemp,
+    B_fs_read_bytes_task,
+    B_fs_read_text_task,
+    B_fs_write_bytes_task,
+    B_fs_write_text_task,
+    B_fs_append_bytes_task,
+    B_fs_append_text_task,
+    B_fs_exists_task,
+    B_fs_stat_task,
+    B_fs_listdir_task,
+    B_fs_mkdir_task,
+    B_fs_remove_task,
+    B_fs_rename_task,
+    B_fs_copy_task,
+    B_fs_glob_task,
+    B_fs_which_task,
+    B_fs_mkdtemp_task
 };
 
 #endif

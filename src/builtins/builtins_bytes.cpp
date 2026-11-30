@@ -1,4 +1,5 @@
 #include "builtins_internal.h"
+#include "fs_api.h"
 #include "runtime_state.h"
 
 static bool is_valid_utf8(const std::string &data) {
@@ -74,6 +75,34 @@ static bool parse_byteorder(const char *text, bool &little) {
         return true;
     }
     return false;
+}
+
+static bool parse_bytes_options(const std::vector<struct value_t *> &args,
+                                std::size_t index, const char *who, bool task,
+                                long long &timeout_ms) {
+    struct value_t *options = NULL;
+    timeout_ms = 0;
+    if (!skein_fs::get_options_arg(args, index, options, who))
+        return false;
+    if (task && !skein_fs::timeout_option(options, timeout_ms, who))
+        return false;
+    if (task)
+        return skein_fs::validate_options(options, who, {"timeout_ms"});
+    return skein_fs::validate_options(options, who, {});
+}
+
+static struct value_t *do_read_bytes(const std::string &resolved_path) {
+    std::string data;
+    if (!skein_fs::read_file_data(resolved_path, data))
+        return NULL;
+    return newbytesval(std::move(data));
+}
+
+static struct value_t *do_write_bytes(const std::string &resolved_path,
+                                      const std::string &data, bool append) {
+    if (!skein_fs::write_file_data(resolved_path, data, append))
+        return NULL;
+    return newintval((long long)data.size());
 }
 
 struct value_t *call_bytes_builtin(
@@ -357,79 +386,67 @@ struct value_t *call_bytes_builtin(
             break;
         }
         case B_read_bytes: {
-            if (arg->type != T_string) {
-                yyerror("read_bytes expects a string path, got %s",
-                        typename_of(arg));
+            std::string path;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 1, 2) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !parse_bytes_options(args, 1, "std.fs.read_bytes", false,
+                                     timeout_ms))
                 break;
-            }
-            std::string data;
-            std::string error;
-            if (!platform_read_file(
-                    thread_resolve_path(
-                        ((struct string_value_t *)arg)->value),
-                    data, error))
-                yyerror("read_bytes: %s", error.c_str());
-            else
-                ret = newbytesval(std::move(data));
+            ret = do_read_bytes(thread_resolve_path(path));
             break;
         }
         case B_write_bytes:
         case B_append_bytes: {
-            const char *name =
-                functype == B_write_bytes ? "write_bytes" : "append_bytes";
-            if (args[0]->type != T_string || args[1]->type != T_bytes) {
-                yyerror("%s expects a string path and bytes, got %s and %s",
-                        name, typename_of(args[0]), typename_of(args[1]));
-                break;
-            }
-            std::string error;
-            if (!platform_write_file(
-                    thread_resolve_path(
-                        ((struct string_value_t *)args[0])->value),
-                    ((struct bytes_value_t *)args[1])->value,
-                    functype == B_append_bytes, error))
-                yyerror("%s: %s", name, error.c_str());
-            else
-                ret = newnull();
-            break;
-        }
-        case B_file_read_bytes: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_read_bytes"))
-                break;
-            size_t limit = 0;
-            if (args.size() == 2) {
-                if (args[1]->type != T_int ||
-                    ((struct int_value_t *)args[1])->value < 0) {
-                    yyerror("file_read_bytes size must be a non-negative integer");
-                    break;
-                }
-                limit = (size_t)((struct int_value_t *)args[1])->value;
-            }
+            const char *who = functype == B_write_bytes
+                                  ? "std.fs.write_bytes"
+                                  : "std.fs.append_bytes";
+            std::string path;
             std::string data;
-            std::string error;
-            if (!platform_file_read(file->file, limit, data, error))
-                yyerror("file_read_bytes: %s", error.c_str());
-            else
-                ret = newbytesval(std::move(data));
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 2, 3) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !skein_fs::require_bytes(args[1], data) ||
+                !parse_bytes_options(args, 2, who, false, timeout_ms))
+                break;
+            ret = do_write_bytes(thread_resolve_path(path), data,
+                                 functype == B_append_bytes);
             break;
         }
-        case B_file_write_bytes: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_write_bytes"))
+        case B_fs_read_bytes_task: {
+            std::string path;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 1, 2) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !parse_bytes_options(args, 1, "std.fs.read_bytes_task", true,
+                                     timeout_ms))
                 break;
-            if (args[1]->type != T_bytes) {
-                yyerror("file_write_bytes expects bytes data, got %s",
-                        typename_of(args[1]));
+            const std::string resolved = thread_resolve_path(path);
+            ret = skein_fs::spawn_task(
+                [resolved]() -> struct value_t * {
+                    return do_read_bytes(resolved);
+                });
+            break;
+        }
+        case B_fs_write_bytes_task:
+        case B_fs_append_bytes_task: {
+            const char *who = functype == B_fs_write_bytes_task
+                                  ? "std.fs.write_bytes_task"
+                                  : "std.fs.append_bytes_task";
+            std::string path;
+            std::string data;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 2, 3) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !skein_fs::require_bytes(args[1], data) ||
+                !parse_bytes_options(args, 2, who, true, timeout_ms))
                 break;
-            }
-            std::string error;
-            if (!platform_file_write(
-                    file->file, ((struct bytes_value_t *)args[1])->value,
-                    error))
-                yyerror("file_write_bytes: %s", error.c_str());
-            else
-                ret = newnull();
+            const std::string resolved = thread_resolve_path(path);
+            const bool append = functype == B_fs_append_bytes_task;
+            ret = skein_fs::spawn_task(
+                [resolved, data, append]() -> struct value_t * {
+                    return do_write_bytes(resolved, data, append);
+                });
             break;
         }
         default:

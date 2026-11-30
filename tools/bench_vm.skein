@@ -100,7 +100,7 @@ func selected(name, only) {
 }
 
 func run({bin, repeats, check, max_ratio, only}) {
-  if (std.fs.exists(bin) == 0) {
+  if (std.fs.exists(bin) == false) {
     die("missing binary: " + bin);
   }
   let root = bench_common.script_root();

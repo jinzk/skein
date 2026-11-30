@@ -1,4 +1,5 @@
 #include "builtins_internal.h"
+#include "fs_api.h"
 #include "runtime_state.h"
 
 static bool collect_command_env(
@@ -153,6 +154,62 @@ static bool read_console_line(const char *prompt, std::string &line,
     }
 }
 
+static bool parse_text_options(const std::vector<struct value_t *> &args,
+                               std::size_t index, const char *who, bool task,
+                               std::string &encoding, std::string &errors,
+                               long long &timeout_ms) {
+    struct value_t *options = NULL;
+    timeout_ms = 0;
+    if (!skein_fs::get_options_arg(args, index, options, who) ||
+        !skein_fs::option_string(options, "encoding", "utf-8", encoding, who) ||
+        !skein_fs::option_string(options, "errors", "strict", errors, who))
+        return false;
+    if (task && !skein_fs::timeout_option(options, timeout_ms, who))
+        return false;
+    if (task) {
+        return skein_fs::validate_options(
+            options, who, {"encoding", "errors", "timeout_ms"});
+    }
+    return skein_fs::validate_options(options, who, {"encoding", "errors"});
+}
+
+static struct value_t *do_read_text(const std::string &resolved_path,
+                                    const std::string &encoding,
+                                    const std::string &errors) {
+    std::string data;
+    if (!skein_fs::read_file_data(resolved_path, data))
+        return NULL;
+    std::string text;
+    std::string error;
+    if (!decode_text(data, encoding, errors, text, error)) {
+        skein_fs::raise_error("encoding.error",
+                              error.empty() ? "text decoding failed" : error);
+        return NULL;
+    }
+    return newstrval(text.c_str());
+}
+
+static struct value_t *do_write_text(const std::string &resolved_path,
+                                     const std::string &text,
+                                     const std::string &encoding,
+                                     const std::string &errors, bool append) {
+    std::string data;
+    std::string error;
+    if (!encode_text(text, encoding, errors, data, error)) {
+        skein_fs::raise_error("encoding.error",
+                              error.empty() ? "text encoding failed" : error);
+        return NULL;
+    }
+    if (!skein_fs::write_file_data(resolved_path, data, append))
+        return NULL;
+    return newintval((long long)data.size());
+}
+
+static bool valid_file_mode(const std::string &mode) {
+    return mode == "r" || mode == "w" || mode == "a" || mode == "r+" ||
+           mode == "w+" || mode == "a+";
+}
+
 
 struct value_t *call_file_builtin(
     int functype, const std::vector<struct value_t *> &args) {
@@ -200,267 +257,132 @@ struct value_t *call_file_builtin(
             break;
         }
         case B_read_text: {
-            if (args[0]->type != T_string || args[1]->type != T_string) {
-                yyerror("std.fs.read_text expects a string path and "
-                        "encoding, got %s and %s",
-                        typename_of(args[0]), typename_of(args[1]));
+            std::string path;
+            std::string encoding;
+            std::string errors;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 1, 2) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !parse_text_options(args, 1, "std.fs.read_text", false,
+                                    encoding, errors, timeout_ms))
                 break;
-            }
-            std::string errors = "strict";
-            if (args.size() == 3) {
-                if (args[2]->type != T_string) {
-                    yyerror("std.fs.read_text expects an errors string, got %s",
-                            typename_of(args[2]));
-                    break;
-                }
-                errors = ((struct string_value_t *)args[2])->value;
-            }
-            std::string data;
-            std::string error;
-            const std::string path = thread_resolve_path(
-                ((struct string_value_t *)args[0])->value);
-            if (!platform_read_file(path, data, error)) {
-                yyerror("std.fs.read_text: %s", error.c_str());
-                break;
-            }
+            ret = do_read_text(thread_resolve_path(path), encoding, errors);
+            break;
+        }
+        case B_write_text:
+        case B_fs_append_text: {
+            const char *who = functype == B_write_text
+                                  ? "std.fs.write_text"
+                                  : "std.fs.append_text";
+            std::string path;
             std::string text;
-            if (!decode_text(
-                    data, ((struct string_value_t *)args[1])->value, errors,
-                    text, error)) {
-                yyerror("std.fs.read_text: %s", error.c_str());
+            std::string encoding;
+            std::string errors;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 2, 3) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !skein_fs::require_string(args[1], "text", text) ||
+                !parse_text_options(args, 2, who, false, encoding, errors,
+                                    timeout_ms))
                 break;
-            }
-            ret = newstrval(text.c_str());
+            ret = do_write_text(thread_resolve_path(path), text, encoding,
+                                errors, functype == B_fs_append_text);
             break;
         }
-        case B_write_text: {
-            if (args[0]->type != T_string || args[1]->type != T_string ||
-                args[2]->type != T_string) {
-                yyerror("std.fs.write_text expects a string path, text and "
-                        "encoding, got %s, %s and %s",
-                        typename_of(args[0]), typename_of(args[1]),
-                        typename_of(args[2]));
+        case B_file_exists: {
+            std::string path;
+            if (!skein_fs::check_arg_count(args, 1, 1) ||
+                !skein_fs::require_string(args[0], "path", path))
                 break;
-            }
-            std::string errors = "strict";
-            if (args.size() == 4) {
-                if (args[3]->type != T_string) {
-                    yyerror("std.fs.write_text expects an errors string, got %s",
-                            typename_of(args[3]));
-                    break;
-                }
-                errors = ((struct string_value_t *)args[3])->value;
-            }
-            std::string data;
-            std::string error;
-            if (!encode_text(
-                    ((struct string_value_t *)args[1])->value,
-                    ((struct string_value_t *)args[2])->value, errors, data,
-                    error)) {
-                yyerror("std.fs.write_text: %s", error.c_str());
-                break;
-            }
-            if (!platform_write_file(
-                    thread_resolve_path(
-                        ((struct string_value_t *)args[0])->value),
-                    data, false, error)) {
-                yyerror("std.fs.write_text: %s", error.c_str());
-                break;
-            }
-            ret = newnull();
+            ret = newboolval(platform_file_exists(thread_resolve_path(path)));
             break;
         }
-        case B_read_file: {
-            if (arg->type != T_string) {
-                yyerror("read_file expects a string path, got %s",
-                        typename_of(arg));
-            } else {
-                std::string data;
-                std::string error;
-                if (!platform_read_file(
-                        thread_resolve_path(
-                            ((struct string_value_t *)arg)->value),
-                        data, error))
-                    yyerror("read_file: %s", error.c_str());
-                else if (data.find('\0') != std::string::npos)
-                    yyerror("read_file: file contains NUL byte");
-                else
-                    ret = newstrval(data.c_str());
-            }
-            break;
-        }
-        case B_write_file:
-        case B_append_file: {
-            const char *name =
-                functype == B_write_file ? "write_file" : "append_file";
-            if (args[0]->type != T_string || args[1]->type != T_string) {
-                yyerror("%s expects a string path and data, got %s and %s",
-                        name, typename_of(args[0]), typename_of(args[1]));
-            } else {
-                std::string error;
-                if (!platform_write_file(
-                        thread_resolve_path(
-                            ((struct string_value_t *)args[0])->value),
-                        ((struct string_value_t *)args[1])->value,
-                        functype == B_append_file, error))
-                    yyerror("%s: %s", name, error.c_str());
-                else
-                    ret = newnull();
-            }
-            break;
-        }
-        case B_file_exists:
-            if (arg->type != T_string) {
-                yyerror("file_exists expects a string path, got %s",
-                        typename_of(arg));
-            } else {
-                ret = newintval(platform_file_exists(
-                                    thread_resolve_path(
-                                        ((struct string_value_t *)arg)
-                                            ->value))
-                                    ? 1
-                                    : 0);
-            }
-            break;
         case B_file_open: {
-            if (args[0]->type != T_string || args[1]->type != T_string) {
-                yyerror("file_open expects a string path and mode, got %s and %s",
-                        typename_of(args[0]), typename_of(args[1]));
+            std::string path;
+            std::string mode;
+            struct value_t *options = NULL;
+            if (!skein_fs::check_arg_count(args, 2, 3) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !skein_fs::require_string(args[1], "mode", mode) ||
+                !skein_fs::get_options_arg(args, 2, options, "std.fs.open") ||
+                !skein_fs::validate_options(options, "std.fs.open", {}))
+                break;
+            if (!valid_file_mode(mode)) {
+                skein_fs::raise_error(
+                    "fs.invalid_mode",
+                    "mode must be one of r, w, a, r+, w+, a+");
                 break;
             }
-            std::string mode_error;
-            std::string mode = normalize_file_mode(
-                ((struct string_value_t *)args[1])->value, mode_error);
-            if (mode.empty()) {
-                yyerror("file_open: %s", mode_error.c_str());
-                break;
-            }
+            const std::string resolved = thread_resolve_path(path);
             std::string error;
-            std::string path = thread_resolve_path(
-                ((struct string_value_t *)args[0])->value);
-            platform_file_ptr file = platform_file_open(path, mode, error);
+            platform_file_ptr file = platform_file_open(resolved, mode, error);
             if (!file)
-                yyerror("file_open: %s", error.c_str());
+                skein_fs::report_message_error(error, "cannot open file");
             else
-                ret = new_file_value(file, path);
+                ret = new_file_value(file, resolved);
             break;
         }
-        case B_file_read: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_read"))
+        case B_fs_read_text_task: {
+            std::string path;
+            std::string encoding;
+            std::string errors;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 1, 2) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !parse_text_options(args, 1, "std.fs.read_text_task", true,
+                                    encoding, errors, timeout_ms))
                 break;
-            size_t limit = 0;
-            if (args.size() == 2) {
-                if (args[1]->type != T_int ||
-                    ((struct int_value_t *)args[1])->value < 0) {
-                    yyerror("file_read size must be a non-negative integer");
-                    break;
-                }
-                limit = (size_t)((struct int_value_t *)args[1])->value;
-            }
-            std::string data;
-            std::string error;
-            if (!platform_file_read(file->file, limit, data, error)) {
-                yyerror("file_read: %s", error.c_str());
-            } else if (data.find('\0') != std::string::npos) {
-                yyerror("file_read: file contains NUL byte");
-            } else {
-                ret = newstrval(data.c_str());
-            }
+            const std::string resolved = thread_resolve_path(path);
+            ret = skein_fs::spawn_task(
+                [resolved, encoding, errors]() -> struct value_t * {
+                    return do_read_text(resolved, encoding, errors);
+                });
             break;
         }
-        case B_file_write: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_write"))
+        case B_fs_write_text_task:
+        case B_fs_append_text_task: {
+            const char *who = functype == B_fs_write_text_task
+                                  ? "std.fs.write_text_task"
+                                  : "std.fs.append_text_task";
+            std::string path;
+            std::string text;
+            std::string encoding;
+            std::string errors;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 2, 3) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !skein_fs::require_string(args[1], "text", text) ||
+                !parse_text_options(args, 2, who, true, encoding, errors,
+                                    timeout_ms))
                 break;
-            if (args[1]->type != T_string) {
-                yyerror("file_write expects string data, got %s",
-                        typename_of(args[1]));
-                break;
-            }
-            std::string error;
-            if (!platform_file_write(
-                    file->file,
-                    ((struct string_value_t *)args[1])->value, error))
-                yyerror("file_write: %s", error.c_str());
-            else
-                ret = newnull();
+            const std::string resolved = thread_resolve_path(path);
+            const bool append = functype == B_fs_append_text_task;
+            ret = skein_fs::spawn_task(
+                [resolved, text, encoding, errors,
+                 append]() -> struct value_t * {
+                    return do_write_text(resolved, text, encoding, errors,
+                                         append);
+                });
             break;
         }
-        case B_file_seek: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_seek"))
+        case B_fs_exists_task: {
+            std::string path;
+            struct value_t *options = NULL;
+            long long timeout_ms = 0;
+            if (!skein_fs::check_arg_count(args, 1, 2) ||
+                !skein_fs::require_string(args[0], "path", path) ||
+                !skein_fs::get_options_arg(args, 1, options,
+                                           "std.fs.exists_task") ||
+                !skein_fs::timeout_option(options, timeout_ms,
+                                          "std.fs.exists_task") ||
+                !skein_fs::validate_options(options, "std.fs.exists_task",
+                                            {"timeout_ms"}))
                 break;
-            if (args[1]->type != T_int) {
-                yyerror("file_seek offset must be an integer");
-                break;
-            }
-            int whence = 0;
-            if (args.size() == 3) {
-                if (args[2]->type != T_int) {
-                    yyerror("file_seek whence must be an integer");
-                    break;
-                }
-                long long value = ((struct int_value_t *)args[2])->value;
-                if (value < 0 || value > 2) {
-                    yyerror("file_seek whence must be 0, 1, or 2");
-                    break;
-                }
-                whence = (int)value;
-            }
-            std::string error;
-            if (!platform_file_seek(
-                    file->file,
-                    ((struct int_value_t *)args[1])->value, whence, error))
-                yyerror("file_seek: %s", error.c_str());
-            else
-                ret = newnull();
-            break;
-        }
-        case B_file_tell: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_tell"))
-                break;
-            std::string error;
-            long long position = platform_file_tell(file->file, error);
-            if (position < 0)
-                yyerror("file_tell: %s", error.c_str());
-            else
-                ret = newintval(position);
-            break;
-        }
-        case B_file_eof: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_eof"))
-                break;
-            if (!platform_file_is_open(file->file)) {
-                yyerror("file_eof: file is closed");
-                break;
-            }
-            ret = newintval(platform_file_eof(file->file) ? 1 : 0);
-            break;
-        }
-        case B_file_close: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_close"))
-                break;
-            std::string error;
-            platform_file_close(file->file, error);
-            if (!error.empty())
-                yyerror("file_close: %s", error.c_str());
-            else
-                ret = newnull();
-            break;
-        }
-        case B_file_flush: {
-            std::shared_ptr<file_resource> file;
-            if (!get_file_resource(arg, file, "file_flush"))
-                break;
-            std::string error;
-            if (!platform_file_flush(file->file, error))
-                yyerror("file_flush: %s", error.c_str());
-            else
-                ret = newnull();
+            const std::string resolved = thread_resolve_path(path);
+            ret = skein_fs::spawn_task(
+                [resolved]() -> struct value_t * {
+                    return newboolval(platform_file_exists(resolved));
+                });
             break;
         }
         case B_input: {

@@ -152,7 +152,7 @@ def run_cases():
         check(
             "io buffered async",
             'import std;\n'
-            f'let f = std.fs.open("{test_file}", "rb");\n'
+            f'let f = std.fs.open("{test_file}", "r");\n'
             'let b = std.io.buffered(f, {"size": 4});\n'
             '(std.io.read_task(b, 2).wait()).length() == 2\n'
             '(std.io.read_task(b, 100).wait()).length() > 0\n'

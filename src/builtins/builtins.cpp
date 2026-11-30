@@ -667,7 +667,8 @@ struct value_t *call_builtin(int functype,
         return call_time_builtin(functype, args);
     if (functype >= B_random_seed && functype <= B_random_uuid)
         return call_random_builtin(functype, args);
-    if (functype >= B_fs_listdir && functype <= B_fs_glob)
+    if ((functype >= B_fs_listdir && functype <= B_fs_glob) ||
+        functype == B_fs_mkdtemp)
         return call_fs_extra_builtin(functype, args);
     if (functype >= B_env_get && functype <= B_env_all)
         return call_env_builtin(functype, args);
@@ -838,10 +839,15 @@ struct value_t *call_builtin(int functype,
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_file_open || functype == B_file_write) {
+    } else if (functype == B_file_write) {
         if (args.size() != 2) {
-            yyerror("%s expects 2 arguments, got %d",
-                    functype == B_file_open ? "file_open" : "file_write",
+            yyerror("file_write expects 2 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_file_open) {
+        if (args.size() < 2 || args.size() > 3) {
+            yyerror("std.fs.open expects 2 or 3 arguments, got %d",
                     (int)args.size());
             return NULL;
         }
@@ -851,21 +857,58 @@ struct value_t *call_builtin(int functype,
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_read_text) {
-        if (args.size() < 2 || args.size() > 3) {
-            yyerror("std.fs.read_text expects 2 or 3 arguments, got %d",
+    } else if (functype == B_read_text || functype == B_fs_read_text_task) {
+        if (args.size() < 1 || args.size() > 2) {
+            const char *name = functype == B_fs_read_text_task
+                                   ? "std.fs.read_text_task"
+                                   : "std.fs.read_text";
+            yyerror("%s expects 1 or 2 arguments, got %d", name,
                     (int)args.size());
             return NULL;
         }
-    } else if (functype == B_write_text) {
-        if (args.size() < 3 || args.size() > 4) {
-            yyerror("std.fs.write_text expects 3 or 4 arguments, got %d",
+    } else if (functype == B_write_text || functype == B_fs_append_text ||
+               functype == B_fs_write_text_task ||
+               functype == B_fs_append_text_task) {
+        if (args.size() < 2 || args.size() > 3) {
+            const char *name =
+                functype == B_fs_append_text ? "std.fs.append_text"
+                : functype == B_fs_write_text_task ? "std.fs.write_text_task"
+                : functype == B_fs_append_text_task
+                    ? "std.fs.append_text_task"
+                    : "std.fs.write_text";
+            yyerror("%s expects 2 or 3 arguments, got %d", name,
                     (int)args.size());
             return NULL;
         }
     } else if (functype == B_file_seek) {
         if (args.size() < 2 || args.size() > 3) {
             yyerror("file_seek expects 2 or 3 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_fs_stat_task || functype == B_fs_listdir_task ||
+               functype == B_fs_glob_task || functype == B_fs_mkdir_task ||
+               functype == B_fs_remove_task || functype == B_fs_which_task) {
+        if (args.size() < 1 || args.size() > 2) {
+            yyerror("std.fs task expects 1 or 2 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_fs_rename_task || functype == B_fs_copy_task) {
+        if (args.size() < 2 || args.size() > 3) {
+            yyerror("std.fs task expects 2 or 3 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_fs_exists_task) {
+        if (args.size() < 1 || args.size() > 2) {
+            yyerror("std.fs.exists_task expects 1 or 2 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_fs_mkdtemp_task) {
+        if (args.size() > 1) {
+            yyerror("std.fs.mkdtemp_task expects 0 or 1 arguments, got %d",
                     (int)args.size());
             return NULL;
         }
@@ -894,16 +937,37 @@ struct value_t *call_builtin(int functype,
             return NULL;
         }
     } else if (functype == B_bytes_get || functype == B_bytes_concat ||
-               functype == B_write_bytes || functype == B_append_bytes ||
                functype == B_file_write_bytes) {
         if (args.size() != 2) {
             const char *name =
                 functype == B_bytes_get ? "bytes_get" :
                 functype == B_bytes_concat ? "bytes_concat" :
-                functype == B_write_bytes ? "write_bytes" :
-                functype == B_append_bytes ? "append_bytes" :
                 "file_write_bytes";
             yyerror("%s expects 2 arguments, got %d", name, (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_read_bytes || functype == B_fs_read_bytes_task) {
+        if (args.size() < 1 || args.size() > 2) {
+            const char *name = functype == B_fs_read_bytes_task
+                                   ? "std.fs.read_bytes_task"
+                                   : "std.fs.read_bytes";
+            yyerror("%s expects 1 or 2 arguments, got %d", name,
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_write_bytes || functype == B_append_bytes ||
+               functype == B_fs_write_bytes_task ||
+               functype == B_fs_append_bytes_task) {
+        if (args.size() < 2 || args.size() > 3) {
+            const char *name =
+                functype == B_append_bytes ? "std.fs.append_bytes"
+                : functype == B_fs_write_bytes_task
+                    ? "std.fs.write_bytes_task"
+                : functype == B_fs_append_bytes_task
+                    ? "std.fs.append_bytes_task"
+                    : "std.fs.write_bytes";
+            yyerror("%s expects 2 or 3 arguments, got %d", name,
+                    (int)args.size());
             return NULL;
         }
     } else if (functype == B_bytes_slice) {
@@ -1234,6 +1298,25 @@ struct value_t *call_builtin(int functype,
         return call_convert_builtin(functype, args);
     if (functype == B_type_package || functype == B_type_module_name)
         return call_convert_builtin(functype, args);
+    /* Retained std.fs IDs and appended std.fs tasks.  The broad legacy
+     * ranges below remain dispatchable for retired builtin IDs only. */
+    if (functype == B_read_text || functype == B_write_text ||
+        functype == B_fs_append_text || functype == B_file_exists ||
+        functype == B_file_open || functype == B_fs_read_text_task ||
+        functype == B_fs_write_text_task ||
+        functype == B_fs_append_text_task || functype == B_fs_exists_task)
+        return call_file_builtin(functype, args);
+    if (functype == B_read_bytes || functype == B_write_bytes ||
+        functype == B_append_bytes || functype == B_fs_read_bytes_task ||
+        functype == B_fs_write_bytes_task ||
+        functype == B_fs_append_bytes_task)
+        return call_bytes_builtin(functype, args);
+    if (functype == B_fs_stat_task || functype == B_fs_listdir_task ||
+        functype == B_fs_mkdir_task || functype == B_fs_remove_task ||
+        functype == B_fs_rename_task || functype == B_fs_copy_task ||
+        functype == B_fs_glob_task || functype == B_fs_which_task ||
+        functype == B_fs_mkdtemp_task)
+        return call_fs_extra_builtin(functype, args);
     if ((functype >= B_command && functype <= B_input) ||
         (functype >= B_read_text && functype <= B_write_text))
         return call_file_builtin(functype, args);

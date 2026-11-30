@@ -2166,6 +2166,10 @@ def run_cases():
         '  stale = stale + count_stale(std.dict, ["len"]);\n'
         '  stale = stale + count_stale(std.string, ["len"]);\n'
         '  stale = stale + count_stale(std.bytes, ["len"]);\n'
+        '  stale = stale + count_stale(std.fs, ["read_file", "write_file", '
+        '"append_file", "remove_all", "temp_dir", "read", "write", '
+        '"seek", "tell", "eof", "close", "flush", '
+        '"file_read_bytes", "file_write_bytes"]);\n'
         '  std.io.println("stale=" + str(stale));\n'
         '  std.io.println("primary=" + str(std.dict.has(std.process, "run_command")) + '
         '"," + str(std.dict.has(std.thread, "spawn_script")) + "," + '
@@ -2190,12 +2194,49 @@ def run_cases():
         'str(std.dict.has(std.io, "copy_task")) + "," + '
         'str(std.dict.has(std.io, "flush_task")) + "," + '
         'str(std.dict.has(std.io, "close_task")));\n'
+        '  std.io.println("fs_new=" + '
+        'str(std.dict.has(std.fs, "read_bytes")) + "," + '
+        'str(std.dict.has(std.fs, "read_text")) + "," + '
+        'str(std.dict.has(std.fs, "write_bytes")) + "," + '
+        'str(std.dict.has(std.fs, "write_text")) + "," + '
+        'str(std.dict.has(std.fs, "append_bytes")) + "," + '
+        'str(std.dict.has(std.fs, "append_text")) + "," + '
+        'str(std.dict.has(std.fs, "exists")) + "," + '
+        'str(std.dict.has(std.fs, "open")) + "," + '
+        'str(std.dict.has(std.fs, "listdir")) + "," + '
+        'str(std.dict.has(std.fs, "mkdir")) + "," + '
+        'str(std.dict.has(std.fs, "remove")) + "," + '
+        'str(std.dict.has(std.fs, "rename")) + "," + '
+        'str(std.dict.has(std.fs, "stat")) + "," + '
+        'str(std.dict.has(std.fs, "cwd")) + "," + '
+        'str(std.dict.has(std.fs, "chdir")) + "," + '
+        'str(std.dict.has(std.fs, "copy")) + "," + '
+        'str(std.dict.has(std.fs, "which")) + "," + '
+        'str(std.dict.has(std.fs, "glob")) + "," + '
+        'str(std.dict.has(std.fs, "mkdtemp")) + "," + '
+        'str(std.dict.has(std.fs, "read_bytes_task")) + "," + '
+        'str(std.dict.has(std.fs, "read_text_task")) + "," + '
+        'str(std.dict.has(std.fs, "write_bytes_task")) + "," + '
+        'str(std.dict.has(std.fs, "write_text_task")) + "," + '
+        'str(std.dict.has(std.fs, "append_bytes_task")) + "," + '
+        'str(std.dict.has(std.fs, "append_text_task")) + "," + '
+        'str(std.dict.has(std.fs, "exists_task")) + "," + '
+        'str(std.dict.has(std.fs, "stat_task")) + "," + '
+        'str(std.dict.has(std.fs, "listdir_task")) + "," + '
+        'str(std.dict.has(std.fs, "mkdir_task")) + "," + '
+        'str(std.dict.has(std.fs, "remove_task")) + "," + '
+        'str(std.dict.has(std.fs, "rename_task")) + "," + '
+        'str(std.dict.has(std.fs, "copy_task")) + "," + '
+        'str(std.dict.has(std.fs, "glob_task")) + "," + '
+        'str(std.dict.has(std.fs, "which_task")) + "," + '
+        'str(std.dict.has(std.fs, "mkdtemp_task")));\n'
         "  let ends = std.thread.Channel.unbounded();\n"
         '  std.io.println("unbounded=" + str(ends[0].capacity));\n'
         "}\n"
         "main();\n",
         stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1\n"
-        "io_new=1,1,1,1,1,1,1,1,1,1,1,1,1\nunbounded=-1\n",
+        "io_new=1,1,1,1,1,1,1,1,1,1,1,1,1\n"
+        "fs_new=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1\nunbounded=-1\n",
     )
     check(
         "std list transformations",
@@ -3496,14 +3537,14 @@ def run_cases():
           stderr="function expects at most 1 argument(s), got 2")
     check("input as value", 'let f = std.io.input;\nf("> ")\nvalue\n',
           stdout_all=["> ", "= value"])
-    check("read_file type error", "std.fs.read_file(1)\n",
+    check("read_text type error", "std.fs.read_text(1)\n",
           stderr="type error: expected string, got int")
-    check("write_file type error", 'std.fs.write_file("x", 1)\n',
+    check("write_text type error", 'std.fs.write_text("x", 1)\n',
           stderr="type error: expected string, got int")
-    check("write_file arity error", 'std.fs.write_file("x")\n',
-          stderr="write_file expects 2 arguments")
-    check("append_file arity error", 'std.fs.append_file("x")\n',
-          stderr="append_file expects 2 arguments")
+    check("write_text arity error", 'std.fs.write_text("x")\n',
+          stderr="write_text expects 2 or 3 arguments, got 1")
+    check("append_text arity error", 'std.fs.append_text("x")\n',
+          stderr="append_text expects 2 or 3 arguments, got 1")
     check("file_exists type error", "std.fs.exists(1)\n",
           stderr="type error: expected string, got int")
     check("bytes_from_string display", 'std.bytes.from_string("abc")\n',

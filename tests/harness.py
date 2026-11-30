@@ -561,7 +561,7 @@ def check_extended_stdlib():
                 "    return {\"cwd\": std.fs.cwd(), "
                 "\"exists\": std.fs.exists(\"marker.txt\"), "
                 "\"text\": std.fs.read_text(\"marker.txt\", "
-                "\"utf-8\")};\n"
+                "{\"encoding\": \"utf-8\"})};\n"
                 "}\n"
             )
         check(
@@ -576,7 +576,7 @@ def check_extended_stdlib():
             'std.io.print("child_text=" + r["value"]["text"]);\n'
             'std.io.print("|child_exists=" + str(r["value"]["exists"]));\n'
             'std.io.print("|parent_same=" + str(std.fs.cwd() == before));\n',
-            stdout_all=["child_text=child-data", "child_exists=1",
+            stdout_all=["child_text=child-data", "child_exists=true",
                         "parent_same=true"],
         )
 
@@ -631,23 +631,23 @@ def check_extended_stdlib():
         check(
             "std fs directory and path helpers",
             "import std;\n"
-            f'std.fs.mkdir("{base}/a/b", true);\n'
-            f'std.fs.write_file("{base}/a/b/x.txt", "hi");\n'
-            f'std.io.print(std.fs.listdir("{base}/a/b"));\n'
-            f'std.io.print(std.fs.stat("{base}/a/b/x.txt")["type"]);\n'
-            f'std.io.print(std.fs.stat("{base}/a/b/x.txt")["size"]);\n'
+            f'std.fs.mkdir("{base}/a/b", {{"recursive": true}});\n'
+            f'std.fs.write_text("{base}/a/b/x.txt", "hi");\n'
+            f'std.io.print(std.fs.listdir("{base}/a/b", {{}}));\n'
+            f'std.io.print(std.fs.stat("{base}/a/b/x.txt", {{}})["kind"]);\n'
+            f'std.io.print(std.fs.stat("{base}/a/b/x.txt", {{}})["size"]);\n'
             f'std.io.print(std.fs.path_join("{base}", "a", "b", "x.txt"));\n'
             f'std.io.print(std.fs.path_basename("{base}/a/b/x.txt"));\n'
             f'std.io.print(std.fs.path_dirname("{base}/a/b/x.txt"));\n'
             f'std.io.print(std.fs.path_extname("{base}/a/b/x.txt"));\n'
             f'std.io.print(std.fs.path_normalize("{base}/a/../a/b/./x.txt"));\n'
-            f'std.fs.rename("{base}/a/b/x.txt", "{base}/a/b/y.txt");\n'
+            f'std.fs.rename("{base}/a/b/x.txt", "{base}/a/b/y.txt", {{}});\n'
             f'std.io.print(std.fs.exists("{base}/a/b/y.txt"));\n'
-            f'std.fs.remove("{base}/a/b/y.txt");\n'
+            f'std.fs.remove("{base}/a/b/y.txt", {{}});\n'
             f'std.fs.exists("{base}/a/b/y.txt")\n',
             stdout_all=["[x.txt]", "file", "2",
                         host_join, "x.txt", f"{tmp}/a/b",
-                        ".txt", host_join, "1", "= 0"],
+                        ".txt", host_join, "true", "= false"],
         )
 
     if sys.platform != "win32":
@@ -977,9 +977,9 @@ def check_extended_stdlib():
             "import std.rpc;\n"
             f'std.fs.write_text("{rpc_in_path}", '
             '"{\\"id\\":1,\\"method\\":\\"add\\",\\"params\\":[2,3]}\\n'
-            '{\\"id\\":2,\\"method\\":\\"nope\\",\\"params\\":[]}\\n", "utf-8");\n'
-            f'let input = std.fs.open("{rpc_in_path}", "rb");\n'
-            f'let output = std.fs.open("{rpc_out_path}", "w+b");\n'
+            '{\\"id\\":2,\\"method\\":\\"nope\\",\\"params\\":[]}\\n", {"encoding": "utf-8"});\n'
+            f'let input = std.fs.open("{rpc_in_path}", "r");\n'
+            f'let output = std.fs.open("{rpc_out_path}", "w+");\n'
             "let server = rpc.server(func(method, params) {\n"
             '  if (method == "add") { return params[0] + params[1]; }\n'
             '  std.error.fail!("unknown method " + method);\n'
@@ -988,7 +988,8 @@ def check_extended_stdlib():
             "std.io.flush(output);\n"
             "std.io.close(input);\n"
             "std.io.close(output);\n"
-            f'let text = std.fs.read_text("{rpc_out_path}", "utf-8");\n'
+            f'let text = std.fs.read_text("{rpc_out_path}", '
+            '{"encoding": "utf-8"});\n'
             'std.io.print("n=" + str(n));\n'
             'std.io.print("result=" + str(std.string.contains(text, '
             '"\\"result\\":5")));\n'
@@ -4995,7 +4996,7 @@ def check_extended_stdlib():
                     "func handle(payload) {\n"
                     "    std.time.sleep(300);\n"
                     "    std.fs.write_text(payload[\"path\"], "
-                    "str(payload[\"n\"]), \"utf-8\");\n"
+                    "str(payload[\"n\"]), {\"encoding\": \"utf-8\"});\n"
                     "    return {\"n\": payload[\"n\"]};\n"
                     "}\n"
                 )
@@ -5030,7 +5031,7 @@ def check_extended_stdlib():
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout_all=["cancel=true|", "r1=1|", "r3=3|",
-                            "p1=1|", "p2=0|", "p3=1|"],
+                            "p1=true|", "p2=false|", "p3=true|"],
             )
             check(
                 "std.thread pool submit timeout",

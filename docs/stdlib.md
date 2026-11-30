@@ -18,7 +18,7 @@ std.json.stringify({"a": 1})
 std.string.join(["a", "b"], ",")
 std.bytes.hex(std.bytes.from_hex("00ff"))
 std.math.sqrt(9)
-std.fs.read_file("data.txt")
+std.fs.read_text("data.txt")
 std.process.command_status("true")
 std.type.name(1)
 std.net.resolve("localhost")
@@ -2045,8 +2045,8 @@ defer：
 ```text
 import std;
 func work() {
-  let h = std.fs.open("x");
-  defer std.fs.close(h);
+  let h = std.fs.open("x", "r");
+  defer std.io.close(h);
 
   ...
 }
@@ -3009,8 +3009,8 @@ options:
 
 ```text
 import std;
-let input = std.fs.open("requests.jsonl", "rb");
-let output = std.fs.open("responses.jsonl", "w+b");
+let input = std.fs.open("requests.jsonl", "r");
+let output = std.fs.open("responses.jsonl", "w+");
 
 let server = rpc.server(handler, {
   "input": input,
@@ -4171,25 +4171,21 @@ std.io.stdin
 std.io.stdout
 std.io.stderr
 
-std.fs.read_file
-std.fs.write_file
-std.fs.append_file
+std.fs.read_bytes
 std.fs.read_text
+std.fs.write_bytes
 std.fs.write_text
+std.fs.append_bytes
+std.fs.append_text
 std.fs.exists
 std.fs.open
-std.fs.read
-std.fs.write
-std.fs.seek
-std.fs.tell
-std.fs.eof
-std.fs.close
-std.fs.flush
-std.fs.read_bytes
-std.fs.write_bytes
-std.fs.append_bytes
-std.fs.file_read_bytes
-std.fs.file_write_bytes
+std.fs.read_bytes_task
+std.fs.read_text_task
+std.fs.write_bytes_task
+std.fs.write_text_task
+std.fs.append_bytes_task
+std.fs.append_text_task
+std.fs.exists_task
 
 std.process.command
 std.process.status
@@ -4491,17 +4487,25 @@ std.fs.rename
 std.fs.stat
 std.fs.cwd
 std.fs.chdir
+std.fs.copy
+std.fs.which
+std.fs.glob
+std.fs.mkdtemp
+std.fs.listdir_task
+std.fs.mkdir_task
+std.fs.remove_task
+std.fs.rename_task
+std.fs.stat_task
+std.fs.copy_task
+std.fs.which_task
+std.fs.glob_task
+std.fs.mkdtemp_task
 std.fs.path_join
 std.fs.path_basename
 std.fs.path_dirname
 std.fs.path_extname
 std.fs.path_abs
 std.fs.path_normalize
-std.fs.temp_dir
-std.fs.remove_all
-std.fs.copy
-std.fs.which
-std.fs.glob
 
 std.process.run_command
 std.process.spawn_command
@@ -4602,7 +4606,7 @@ std.thread.capabilities
 - 大小写不敏感比较应先 NFC 归一化，再 `casefold`，再比较；`casefold` 本身不做归一化；
 - 数学函数统一通过 `std.math` 提供，不再保留全局数学函数别名；
 - `std.io` 提供 `print`、`println`、`format`、`input`，以及文件和 socket 通用的流式读写；`print` 不追加换行，`println` 输出后自动追加换行符；
-- `std.fs` 提供文件读写和文件句柄操作；
+- `std.fs` 只提供路径式文件读写、目录操作和 `open`；打开后的 `file` 通过 `std.io` 读写；
 - `std.process` 提供命令执行和状态查询；
 - `std.process.spawn_pipe(command[, options])` 返回 `process_io`，复用子进程已有的 stdin/stdout pipe；`std.process.io(process)` 可包装已有进程句柄；
 - `process_io` 提供 `write(bytes|string)` / `flush()` / `read_line([timeout_ms])` / `read_exact(size[, timeout_ms])` / `close()` / `wait([timeout_ms])` / `kill([signal])` / `pid` / `process`；`spawn_pipe` 返回的对象拥有进程，`io(process)` 只借用进程，进程生命周期仍由原句柄管理；
@@ -4677,7 +4681,7 @@ std.io.println(x + y);
 ```text
 import std;
 
-let f = std.fs.open("data.bin", "rb");
+let f = std.fs.open("data.bin", "r");
 defer std.io.close(f);
 
 std.io.readable(f)        // true
@@ -4718,7 +4722,7 @@ std.io.close(s);
 
 ```text
 import std;
-let f = std.fs.open("data.bin", "rb");
+let f = std.fs.open("data.bin", "r");
 
 let first = std.io.read_task(f, 4096).wait();
 let rest = std.io.read_task(f, 4096).wait();
@@ -4728,7 +4732,7 @@ std.io.close(f);
 
 ```text
 import std;
-let f = std.fs.open("out.bin", "w+b");
+let f = std.fs.open("out.bin", "w+");
 
 let n = std.io.write_task(f, std.bytes.from_string("hello")).wait();
 std.io.close(f);
@@ -4799,4 +4803,45 @@ std.io.close_task(stream, options = {})            → task
 - `write_task` 返回实际写入字节数，可能部分写入；
 - buffered 流会代理底层流的异步读写；
 - 文件和 socket 共用 `std.io`。
+
+### 文件系统路径 API
+
+```text
+std.fs.read_bytes(path, options = {})          → bytes
+std.fs.read_text(path, options = {})           → string
+std.fs.write_bytes(path, data, options = {})   → int
+std.fs.write_text(path, text, options = {})    → int
+std.fs.append_bytes(path, data, options = {})  → int
+std.fs.append_text(path, text, options = {})   → int
+std.fs.exists(path)                            → bool
+std.fs.open(path, mode, options = {})          → file
+std.fs.listdir(path, options = {})             → list[string]
+std.fs.stat(path, options = {})                → dict
+std.fs.mkdir(path, options = {})               → bool
+std.fs.remove(path, options = {})              → bool
+std.fs.rename(src, dst, options = {})          → null
+std.fs.copy(src, dst, options = {})            → int
+std.fs.cwd()                                   → string
+std.fs.chdir(path)                             → null
+std.fs.glob(pattern, options = {})             → list[string]
+std.fs.which(name)                             → string / null
+std.fs.mkdtemp(options = {})                   → string
+```
+
+每个阻塞 API 都有对应的 `*_task` 版本，参数与同步版本一致，可选 `options` 支持
+`timeout_ms`。`options` 还包含 `encoding` / `errors`（文本读写）、`follow_symlinks`
+（`stat`）、`absolute` / `sorted`（`listdir`）、`recursive` / `exist_ok`（`mkdir`）、
+`recursive` / `missing_ok`（`remove`）、`overwrite`（`rename` / `copy`）、
+`recursive`（`copy` / `glob`）和 `prefix`（`mkdtemp`）。
+
+`open` 的 `mode` 只能是 `r`、`w`、`a`、`r+`、`w+`、`a+`；文件流始终是二进制，
+文本通过 `std.io.read_text` / `std.io.write_text` 显式处理。旧名 `read_file` /
+`write_file` / `append_file`、`std.fs.read` 等句柄操作、`temp_dir` 和 `remove_all`
+均已移除；`std.fs.path_*` 仍暂时保留，将在 `std.path` 专项中移除。
+
+`stat` 返回 `kind`（`file` / `dir` / `other`）、`size` 和 `mtime_ns`。
+`which` 未找到时返回 `null`，`glob` 无匹配时返回空列表。
+失败抛出结构化 error，公开 `kind` 包括 `fs.not_found`、`fs.already_exists`、
+`fs.not_dir`、`fs.is_dir`、`fs.permission`、`fs.invalid_path`、`fs.invalid_mode`
+和 `fs.invalid_option`。
 

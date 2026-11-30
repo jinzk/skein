@@ -21,7 +21,7 @@ def write_text(path, text):
 def script(version):
     return (
         "import std;\n"
-        f'std.fs.write_text("run.txt", "{version}", "utf-8");\n'
+        f'std.fs.write_text("run.txt", "{version}", {{"encoding": "utf-8"}});\n'
         "while (true) {\n"
         "  std.time.sleep(50);\n"
         "}\n"

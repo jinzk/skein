@@ -3204,9 +3204,9 @@ std.io.println("hello")
 std.io.read(stream, 4096)
 std.io.write_all(stream, data)
 std.io.read_all(stream, {"limit": 16 * 1024 * 1024})
-std.fs.read_file("data.txt")
-std.fs.read_text("data.txt", "gbk")
-std.fs.write_text("data.txt", "中国", "gbk")
+std.fs.read_text("data.txt")
+std.fs.read_text("data.txt", {"encoding": "gbk"})
+std.fs.write_text("data.txt", "中国", {"encoding": "gbk"})
 std.regex.replace("[0-9]+", "a1b2", "#")
 std.time.format(0, "%Y-%m-%d", true)
 std.random.uuid()
@@ -3435,10 +3435,11 @@ std.env.unset(name) / all()
 std.sys.args() / script() / executable()
 std.sys.exit([code]) / is_main() / os_info()
 
-std.fs.listdir(path) / mkdir(path[, recursive])
-std.fs.remove(path) / remove_all(path) / rename(old, new) / stat(path)
-std.fs.copy(src, dst) / which(name) / glob(pattern)
-std.fs.temp_dir([prefix])
+std.fs.exists(path)                       → bool
+std.fs.listdir(path[, options]) / mkdir(path[, options])
+std.fs.remove(path[, options]) / rename(old, new[, options]) / stat(path[, options])
+std.fs.copy(src, dst[, options]) / which(name) / glob(pattern[, options])
+std.fs.mkdtemp([options])                 → string
 std.fs.cwd() / chdir(path)
 std.fs.path_join(parts...) / path_basename(path)
 std.fs.path_dirname(path) / path_extname(path)
@@ -3448,8 +3449,12 @@ std.process.run_command(command[, options]) → dict
 ```
 
 解释器选项必须写在脚本路径之前；脚本路径之后的参数原样进入
-`std.sys.args()`（包括以 `-` 开头的参数）。`std.fs.which` 找不到时返回空字符串；
-`std.fs.glob` 只支持最后一段路径中的 `*` / `?`。
+`std.sys.args()`（包括以 `-` 开头的参数）。`std.fs.exists` 返回 `bool`，
+`std.fs.which` 找不到时返回 `null`；`std.fs.glob` 默认只支持最后一段路径中的
+`*` / `?`，传 `{"recursive": true}` 支持 `**`。`mkdir` 的选项支持 `recursive`
+和 `exist_ok`，`remove` 支持 `recursive` 和 `missing_ok`，`rename` 支持
+`overwrite`，`copy` 支持 `recursive` 和 `overwrite`，`listdir` 支持 `absolute`
+和 `sorted`，`stat` 返回 `kind` / `size` / `mtime_ns`。
 `std.sys.exit(code)` 立即停止脚本并以 `code`（0–255）退出，适合命令行工具。
 `std.sys.is_main()` 在入口 main 包（含 stdin/REPL）中返回 `true`，在被 import
 的包中返回 `false`；用于 `if (std.sys.is_main()) { ... }` 形式的工具入口。
@@ -3591,7 +3596,7 @@ std.http.respond(req, 200, {"Content-Type": "application/json"},
 ```text
 import std;
 
-let f = std.fs.open("data.bin", "rb");
+let f = std.fs.open("data.bin", "r");
 defer std.io.close(f);
 
 std.io.readable(f)
@@ -3618,7 +3623,7 @@ std.io.close(s);
 
 ```text
 import std;
-let f = std.fs.open("data.bin", "rb");
+let f = std.fs.open("data.bin", "r");
 let first = std.io.read_task(f, 4096).wait();
 let rest = std.io.read_task(f, 4096).wait();
 std.io.close(f)
@@ -3628,18 +3633,19 @@ std.io.close(f)
 
 ```text
 import std;
-std.fs.read_text(path, encoding[, errors])       → string
-std.fs.write_text(path, text, encoding[, errors]) → null
+std.fs.read_text(path, options = {})        → string
+std.fs.write_text(path, text, options = {})  → int
+std.fs.append_text(path, text, options = {}) → int
 ```
 
-`encoding` 使用 `std.encoding` 支持的编码名；`errors` 支持 `strict`、`replace`、
-`ignore`。例如：
+`options` 的 `encoding` 使用 `std.encoding` 支持的编码名；`errors` 支持
+`strict`、`replace`、`ignore`。写入函数返回实际写入的字节数。例如：
 
 ```text
 import std;
 
-std.fs.write_text("data-gbk.txt", "中国", "gbk");
-std.fs.read_text("data-gbk.txt", "gbk")          // 中国
+std.fs.write_text("data-gbk.txt", "中国", {"encoding": "gbk"});
+std.fs.read_text("data-gbk.txt", {"encoding": "gbk"})  // 中国
 ```
 
 流函数：
@@ -3697,13 +3703,13 @@ std.io.close_task(stream, options = {})            → task
 - `write_task` 可能部分写入，返回实际写入字节数；
 - buffered 流会代理底层流的异步读写；
 - 文件和 socket 共用 `std.io`；
-- 文件仍使用 `std.fs.seek` / `std.fs.tell`。
+- 文件句柄的定位使用 `std.io.seek` / `std.io.tell`。
 
 新增模块说明：
 
 - `std.math`：数学函数与常量；
 - `std.io`：`print`、`println`、`input`、`std.string.format` 的镜像，以及文件和 socket 通用的流式读写；`print` 不追加换行，`println` 输出后自动追加换行符；
-- `std.fs`：文件读写和文件句柄操作；
+- `std.fs`：整文件读写、目录与元数据操作；文件句柄 I/O 使用 `std.io`；
 - `std.process`：命令执行、`command_status` / `run_command` / `spawn_command`；
 - `std.worker`：JSON Lines 进程池；
 - `std.json`：JSON 解析与序列化，object 映射为 `dict`；
@@ -4872,8 +4878,8 @@ defer：
 ```text
 import std;
 func work() {
-  let h = std.fs.open("x");
-  defer std.fs.close(h);
+  let h = std.fs.open("x", "w");
+  defer std.io.close(h);
   ...
 }
 ```
@@ -5880,9 +5886,10 @@ std.thread.capabilities
 
 ```text
 import std;
-std.fs.read_file std.fs.write_file std.fs.append_file std.fs.exists
-std.fs.open std.fs.read std.fs.write
-std.fs.seek std.fs.tell std.fs.eof std.fs.close std.fs.flush
+std.fs.read_text std.fs.write_text std.fs.append_text std.fs.exists
+std.fs.read_bytes std.fs.write_bytes std.fs.append_bytes std.fs.open
+std.fs.mkdir std.fs.remove std.fs.rename std.fs.copy std.fs.stat
+std.fs.listdir std.fs.glob std.fs.which std.fs.mkdtemp
 ```
 
 ### 控制台和字符串
@@ -5905,7 +5912,6 @@ std.bytes.length std.bytes.get std.bytes.slice std.bytes.concat
 std.bytes.hex std.bytes.from_hex
 std.bytes.to_int std.bytes.from_int
 std.fs.read_bytes std.fs.write_bytes std.fs.append_bytes
-std.fs.file_read_bytes std.fs.file_write_bytes
 ```
 
 ### 常用示例
@@ -5917,7 +5923,7 @@ std.io.print("x = {}", 3);
 let s = std.string.format("{:.2}", 1.234);
 let n = int("42");
 let b = std.fs.read_bytes("data.bin");
-let h = std.fs.open("data.bin", "rb");
+let h = std.fs.open("data.bin", "r");
 ```
 
 ### range

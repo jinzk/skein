@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Filesystem helpers: temp_dir, remove_all, copy, which and glob."""
+"""Filesystem helpers: mkdtemp, remove, copy, which and glob."""
 
 import os
 import subprocess
@@ -19,30 +19,34 @@ def main():
         source = (
             "import std;\n"
             f'let root = "{root}";\n'
-            "std.fs.mkdir(root, true);\n"
-            'let base = std.fs.temp_dir("skein-fs-");\n'
-            'std.io.println("temp_dir=" + str(std.fs.stat(base)["type"] == "dir"));\n'
-            'std.fs.mkdir(std.fs.path_join(base, "a/b/c"), true);\n'
-            'std.fs.write_text(std.fs.path_join(base, "a/b/c/one.txt"), "one", "utf-8");\n'
-            'std.fs.write_text(std.fs.path_join(base, "root.txt"), "root", "utf-8");\n'
-            'let files = std.fs.glob(std.fs.path_join(base, "*.txt"));\n'
+            'std.fs.mkdir(root, {"recursive": true});\n'
+            'let base = std.fs.mkdtemp({"prefix": "skein-fs-"});\n'
+            'std.io.println("mkdtemp=" + str(std.fs.stat(base, {})["kind"] == "dir"));\n'
+            'std.fs.mkdir(std.fs.path_join(base, "a/b/c"), '
+            '{"recursive": true});\n'
+            'std.fs.write_text(std.fs.path_join(base, "a/b/c/one.txt"), '
+            '"one", {"encoding": "utf-8"});\n'
+            'std.fs.write_text(std.fs.path_join(base, "root.txt"), '
+            '"root", {"encoding": "utf-8"});\n'
+            'let files = std.fs.glob(std.fs.path_join(base, "*.txt"), {});\n'
             'std.io.println("glob=" + str((files).length()));\n'
             'std.fs.copy(std.fs.path_join(base, "root.txt"), '
-            'std.fs.path_join(base, "copy.txt"));\n'
+            'std.fs.path_join(base, "copy.txt"), {});\n'
             'std.io.println("copy=" + str(std.fs.exists('
-            'std.fs.path_join(base, "copy.txt")) == 1));\n'
-            'std.fs.copy(base, std.fs.path_join(root, "tree"));\n'
+            'std.fs.path_join(base, "copy.txt"))));\n'
+            'std.fs.copy(base, std.fs.path_join(root, "tree"), '
+            '{"recursive": true});\n'
             'std.io.println("tree=" + str(std.fs.exists('
-            'std.fs.path_join(root, "tree/root.txt")) == 1));\n'
+            'std.fs.path_join(root, "tree/root.txt"))));\n'
             'std.io.println("which_abs=" + str(std.fs.which(std.sys.executable()) '
-            '!= ""));\n'
-            f'std.io.println("which_name=" + str(std.fs.which("{name}") != ""));\n'
+            '!= null));\n'
+            f'std.io.println("which_name=" + str(std.fs.which("{name}") != null));\n'
             'std.io.println("which_missing=" + str(std.fs.which('
-            '"definitely-not-a-real-tool-xyz") == ""));\n'
-            "std.fs.remove_all(base);\n"
-            "std.fs.remove_all(base);\n"
-            'std.io.println("removed=" + str(std.fs.exists(base) == 0));\n'
-            "std.fs.remove_all(root);\n"
+            '"definitely-not-a-real-tool-xyz") == null));\n'
+            'std.fs.remove(base, {"recursive": true, "missing_ok": true});\n'
+            'std.io.println("removed=" + str(std.fs.remove(base, '
+            '{"recursive": true, "missing_ok": true}) == false));\n'
+            'std.fs.remove(root, {"recursive": true, "missing_ok": true});\n'
         )
         proc = subprocess.run(
             [BIN],
@@ -56,7 +60,7 @@ def main():
         if proc.returncode != 0:
             sys.stderr.write(proc.stdout + proc.stderr)
             return 1
-        expected = ["temp_dir=true", "glob=1", "copy=true", "tree=true",
+        expected = ["mkdtemp=true", "glob=1", "copy=true", "tree=true",
                     "which_abs=true", "which_name=true",
                     "which_missing=true", "removed=true"]
         missing = [line for line in expected if line not in proc.stdout]

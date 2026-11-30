@@ -1789,6 +1789,49 @@ def run_cases():
           "}\n",
           stderr="type error: expected file, got stream")
 
+    check("removed fs read_file name",
+          'import std;\nstd.fs.read_file("x")\n',
+          stderr="key not found")
+    check("removed fs write_file name",
+          'import std;\nstd.fs.write_file("x", "y")\n',
+          stderr="key not found")
+    check("removed fs append_file name",
+          'import std;\nstd.fs.append_file("x", "y")\n',
+          stderr="key not found")
+    check("removed fs remove_all name",
+          'import std;\nstd.fs.remove_all("x")\n',
+          stderr="key not found")
+    check("removed fs temp_dir name",
+          "import std;\nstd.fs.temp_dir()\n",
+          stderr="key not found")
+    check("removed fs read handle name", "import std;\nstd.fs.read(1)\n",
+          stderr="key not found")
+    check("removed fs write handle name",
+          'import std;\nstd.fs.write(1, "x")\n',
+          stderr="key not found")
+    check("removed fs seek handle name", "import std;\nstd.fs.seek(1, 0)\n",
+          stderr="key not found")
+    check("removed fs tell handle name", "import std;\nstd.fs.tell(1)\n",
+          stderr="key not found")
+    check("removed fs eof handle name", "import std;\nstd.fs.eof(1)\n",
+          stderr="key not found")
+    check("removed fs close handle name", "import std;\nstd.fs.close(1)\n",
+          stderr="key not found")
+    check("removed fs flush handle name", "import std;\nstd.fs.flush(1)\n",
+          stderr="key not found")
+    check("removed fs file_read_bytes name",
+          "import std;\nstd.fs.file_read_bytes(1)\n",
+          stderr="key not found")
+    check("removed fs file_write_bytes name",
+          "import std;\nstd.fs.file_write_bytes(1, 1)\n",
+          stderr="key not found")
+    check("mkdir rejects boolean options",
+          'import std;\nstd.fs.mkdir("/tmp/skein-typecheck-fs", true)\n',
+          stderr="type error: expected dict[string, any], got bool")
+    check("exists is not an integer",
+          'import std;\nstd.fs.exists("/tmp/skein-typecheck-fs") + 1\n',
+          stderr="cannot add bool and int")
+
     check("opaque userdata mismatch",
           "import std;\n"
           "func check() {\n"

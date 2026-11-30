@@ -10,38 +10,68 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "io.txt")
         quoted = path.replace("\\", "\\\\").replace('"', '\\"')
-        check("write and read file",
-              f'std.fs.write_file("{quoted}", "hello");\nstd.fs.read_file("{quoted}")\n',
+        check("write_text and read_text",
+              f'std.fs.write_text("{quoted}", "hello");\n'
+              f'std.fs.read_text("{quoted}")\n',
               stdout="= hello")
-        check("append file",
-              f'std.fs.append_file("{quoted}", " world");\nstd.fs.read_file("{quoted}")\n',
+        check("write_text returns byte count",
+              f'std.fs.write_text("{quoted}", "hello")\n',
+              stdout="= 5")
+        check("append_text",
+              f'std.fs.write_text("{quoted}", "hello");\n'
+              f'std.fs.append_text("{quoted}", " world");\n'
+              f'std.fs.read_text("{quoted}")\n',
               stdout="= hello world")
-        check("write file truncates",
-              f'std.fs.write_file("{quoted}", "reset");\nstd.fs.read_file("{quoted}")\n',
+        check("append_text returns byte count",
+              f'std.fs.write_text("{quoted}", "hello");\n'
+              f'std.fs.append_text("{quoted}", " world")\n',
+              stdout="= 6")
+        check("write_text truncates",
+              f'std.fs.write_text("{quoted}", "reset");\n'
+              f'std.fs.read_text("{quoted}")\n',
               stdout="= reset")
-        check("file exists", f'std.fs.exists("{quoted}")\n', stdout="= 1")
+        check("file exists", f'std.fs.exists("{quoted}")\n', stdout="= true")
         check("file does not exist",
-              f'std.fs.exists("{quoted}.missing")\n', stdout="= 0")
-        check("read missing file", f'std.fs.read_file("{quoted}.missing")\n',
-              stderr="read_file:")
+              f'std.fs.exists("{quoted}.missing")\n', stdout="= false")
+        check("exists is bool",
+              f'std.fs.exists("{quoted}") == true\n', stdout="= true")
+        check("read_text missing error kind",
+              "import std;\n"
+              "let r = std.result.capture(func() { return "
+              f'std.fs.read_text("{quoted}.missing"); }});\n'
+              'std.error.kind(std.result.error(r))\n',
+              stdout="= fs.not_found")
         missing_dir = os.path.join(tmp, "missing", "file.txt")
         quoted_missing = missing_dir.replace("\\", "\\\\")
-        check("write missing directory",
-              f'std.fs.write_file("{quoted_missing}", "x")\n',
-              stderr="write_file:")
+        check("write_text missing directory error kind",
+              "import std;\n"
+              "let r = std.result.capture(func() { return "
+              f'std.fs.write_text("{quoted_missing}", "x"); }});\n'
+              'std.error.kind(std.result.error(r))\n',
+              stdout="= fs.not_found")
 
         empty = os.path.join(tmp, "empty.txt")
         quoted_empty = empty.replace("\\", "\\\\")
         check("empty file",
-              f'std.fs.write_file("{quoted_empty}", "");\nstd.fs.read_file("{quoted_empty}")\n',
+              f'std.fs.write_text("{quoted_empty}", "");\n'
+              f'std.fs.read_text("{quoted_empty}")\n',
               stdout="= ")
+        check("empty write returns zero",
+              f'std.fs.write_text("{quoted_empty}", "")\n',
+              stdout="= 0")
 
         nul_file = os.path.join(tmp, "nul.bin")
         with open(nul_file, "wb") as f:
             f.write(b"a\0b")
         quoted_nul = nul_file.replace("\\", "\\\\")
-        check("read file with NUL", f'std.fs.read_file("{quoted_nul}")\n',
-              stderr="contains NUL byte")
+        check("read_text rejects NUL",
+              "import std;\n"
+              "let r = std.result.capture(func() { return "
+              f'std.fs.read_text("{quoted_nul}"); }});\n'
+              'std.error.kind(std.result.error(r));\n'
+              'std.error.message(std.result.error(r))\n',
+              stdout_all=["= encoding.error",
+                          "= decoded text contains NUL"])
         check("read_bytes keeps NUL",
               f'std.bytes.hex(std.fs.read_bytes("{quoted_nul}"))\n',
               stdout="= 610062")
@@ -49,105 +79,147 @@ def run_cases():
         text_path = os.path.join(tmp, "text-encoding.txt")
         quoted_text = text_path.replace("\\", "\\\\").replace('"', '\\"')
         check(
-            "std.fs read_text/write_text gbk",
+            "std.fs read_text/write_text gbk options",
             "import std;\n"
-            f'std.fs.write_text("{quoted_text}", "中国", "gbk");\n'
-            f'std.io.print(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
-            f'std.io.print(std.fs.read_text("{quoted_text}", "gbk"));\n',
-            stdout_all=["d6d0b9fa", "中国"],
+            f'let n = std.fs.write_text("{quoted_text}", "中国", '
+            '{"encoding": "gbk"});\n'
+            'std.io.println(str(n));\n'
+            f'std.io.println(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
+            f'std.fs.read_text("{quoted_text}", {{"encoding": "gbk"}})\n',
+            stdout_all=["4", "d6d0b9fa", "中国"],
         )
         check(
-            "std.fs read_text/write_text utf16",
+            "std.fs read_text/write_text utf16 options",
             "import std;\n"
-            f'std.fs.write_text("{quoted_text}", "中", "utf-16");\n'
-            f'std.io.print(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
-            f'std.io.print(std.fs.read_text("{quoted_text}", "utf-16"));\n',
-            stdout_all=["fffe2d4e", "中"],
+            f'let n = std.fs.write_text("{quoted_text}", "中", '
+            '{"encoding": "utf-16"});\n'
+            'std.io.println(str(n));\n'
+            f'std.io.println(std.bytes.hex(std.fs.read_bytes("{quoted_text}")));\n'
+            f'std.fs.read_text("{quoted_text}", {{"encoding": "utf-16"}})\n',
+            stdout_all=["4", "fffe2d4e", "中"],
         )
         check(
-            "std.fs write_text errors replace",
+            "std.fs write_text errors replace option",
             "import std;\n"
-            f'std.fs.write_text("{quoted_text}", "é", "ascii", "replace");\n'
+            f'let n = std.fs.write_text("{quoted_text}", "é", '
+            '{"encoding": "ascii", "errors": "replace"});\n'
+            'std.io.println(str(n));\n'
             f'std.bytes.hex(std.fs.read_bytes("{quoted_text}"))\n',
-            stdout="= 3f",
+            stdout_all=["1", "3f"],
         )
         invalid_text = os.path.join(tmp, "invalid-text.bin")
         with open(invalid_text, "wb") as f:
             f.write(b"\xff")
         quoted_invalid_text = invalid_text.replace("\\", "\\\\")
         check(
-            "std.fs read_text strict",
-            f'import std;\nstd.fs.read_text("{quoted_invalid_text}", "gbk")\n',
-            stderr="invalid gbk",
+            "std.fs read_text strict option",
+            "import std;\n"
+            "let r = std.result.capture(func() { return "
+            f'std.fs.read_text("{quoted_invalid_text}", '
+            '{"encoding": "gbk"}); });\n'
+            'std.error.kind(std.result.error(r));\n'
+            'std.error.message(std.result.error(r))\n',
+            stdout_all=["= encoding.error", "= invalid gbk"],
         )
         check(
-            "std.fs read_text replace",
-            f'import std;\nstd.fs.read_text("{quoted_invalid_text}", '
-            '"gbk", "replace")\n',
-            stdout="= �",
+            "std.fs read_text replace option",
+            'import std;\n'
+            f'std.fs.read_text("{quoted_invalid_text}", '
+            '{"encoding": "gbk", "errors": "replace"})\n',
+            stdout="= \ufffd",
         )
         check(
-            "std.fs read_text ignore",
-            f'import std;\n(std.fs.read_text("{quoted_invalid_text}", '
-            '"gbk", "ignore")).length()\n',
+            "std.fs read_text ignore option",
+            'import std;\n'
+            f'(std.fs.read_text("{quoted_invalid_text}", '
+            '{"encoding": "gbk", "errors": "ignore"})).length()\n',
             stdout="= 0",
         )
         check(
+            "std.fs text defaults to utf-8",
+            'import std;\n'
+            f'std.fs.write_text("{quoted_text}", "plain");\n'
+            f'std.fs.read_text("{quoted_text}", {{}})\n',
+            stdout="= plain",
+        )
+        check(
             "std.fs read_text type",
-            'import std;\nstd.fs.read_text(1, "gbk")\n',
+            'import std;\nstd.fs.read_text(1, {"encoding": "gbk"})\n',
             stderr="type error: expected string, got int",
         )
         check(
             "std.fs write_text type",
-            'import std;\nstd.fs.write_text("x", 1, "gbk")\n',
+            'import std;\nstd.fs.write_text("x", 1, {"encoding": "gbk"})\n',
             stderr="type error: expected string, got int",
         )
         check(
             "std.fs read_text arity",
-            'import std;\nstd.fs.read_text("x")\n',
-            stderr="expects 2 or 3 arguments",
+            'import std;\nstd.fs.read_text("x", {}, {})\n',
+            stderr="expects at most 2 argument(s), got 3",
         )
         check(
             "std.fs write_text arity",
-            'import std;\nstd.fs.write_text("x", "y")\n',
-            stderr="expects 3 or 4 arguments",
+            'import std;\nstd.fs.write_text("x", "y", {}, {})\n',
+            stderr="expects at most 3 argument(s), got 4",
+        )
+        check(
+            "std.fs text option validation",
+            "import std;\n"
+            "let r = std.result.capture(func() { return "
+            f'std.fs.write_text("{quoted_text}", "x", {{"nope": 1}}); }});\n'
+            'std.error.kind(std.result.error(r));\n'
+            'std.error.message(std.result.error(r))\n',
+            stdout_all=["= fs.invalid_option", "= unknown option nope"],
         )
         binary_file = os.path.join(tmp, "binary.bin")
         quoted_binary = binary_file.replace("\\", "\\\\")
-        check("write and read bytes",
-              f'std.fs.write_bytes("{quoted_binary}", std.bytes.from_hex("00ff10"));\n'
-              f'std.bytes.hex(std.fs.read_bytes("{quoted_binary}"))\n',
+        check("write_bytes and read_bytes",
+              f'std.fs.write_bytes("{quoted_binary}", '
+              'std.bytes.from_hex("00ff10"))\n',
+              stdout="= 3")
+        check("read_bytes options",
+              f'std.bytes.hex(std.fs.read_bytes("{quoted_binary}", {{}}))\n',
               stdout="= 00ff10")
-        check("append bytes",
-              f'std.fs.append_bytes("{quoted_binary}", std.bytes.from_hex("20"));\n'
+        check("append_bytes",
+              f'std.fs.append_bytes("{quoted_binary}", '
+              'std.bytes.from_hex("20"))\n',
+              stdout="= 1")
+        check("append_bytes keeps data",
               f'std.bytes.hex(std.fs.read_bytes("{quoted_binary}"))\n',
               stdout="= 00ff1020")
-        check("read missing bytes",
-              f'std.fs.read_bytes("{quoted_binary}.missing")\n',
-              stderr="read_bytes:")
+        check("read_bytes missing error kind",
+              "import std;\n"
+              "let r = std.result.capture(func() { return "
+              f'std.fs.read_bytes("{quoted_binary}.missing"); }});\n'
+              'std.error.kind(std.result.error(r))\n',
+              stdout="= fs.not_found")
+        check("write_bytes type",
+              'import std;\nstd.fs.write_bytes("x", "text")\n',
+              stderr="type error: expected bytes, got string")
         check(
             "file handle binary seek/write",
-            f'let h = std.fs.open("{quoted_binary}", "w+b");\n'
-            f'std.fs.file_write_bytes(h, std.bytes.from_hex("01020304"));\n'
-            f'std.fs.seek(h, 1);\n'
-            f'std.fs.file_write_bytes(h, std.bytes.from_hex("ff"));\n'
-            f'std.fs.close(h);\n'
+            f'let h = std.fs.open("{quoted_binary}", "w+");\n'
+            'std.io.write(h, std.bytes.from_hex("01020304"));\n'
+            'std.io.seek(h, 1, {"whence": 0});\n'
+            'std.io.write(h, std.bytes.from_hex("ff"));\n'
+            'std.io.close(h);\n'
             f'std.bytes.hex(std.fs.read_bytes("{quoted_binary}"))\n',
-            stdout="= 01ff0304",
+            stdout_all=["= 4", "= 1", "= 1", "= true", "= 01ff0304"],
         )
         check(
             "file handle read bytes",
-            f'let h = std.fs.open("{quoted_binary}", "rb");\n'
-            f'std.bytes.hex(std.fs.file_read_bytes(h, 2));\n'
-            f'std.fs.tell(h);\n'
-            f'std.bytes.hex(std.fs.file_read_bytes(h));\n'
-            f'std.fs.close(h);\n',
-            stdout_all=["= 01ff", "= 2", "= 0304"],
+            f'let h = std.fs.open("{quoted_binary}", "r");\n'
+            'let chunk: any = std.io.read(h, 2);\n'
+            'std.bytes.hex(chunk);\n'
+            'std.io.tell(h);\n'
+            'std.bytes.hex(std.io.read_all(h, {"limit": 100}));\n'
+            'std.io.close(h);\n',
+            stdout_all=["= 01ff", "= 2", "= 0304", "= true"],
         )
         check(
             "file handle read bytes keeps NUL",
-            f'let h = std.fs.open("{quoted_nul}", "rb");\n'
-            f'std.bytes.hex(std.fs.file_read_bytes(h))\n',
+            f'let h = std.fs.open("{quoted_nul}", "r");\n'
+            'std.bytes.hex(std.io.read_all(h, {"limit": 100}))\n',
             stdout="= 610062",
         )
         stream_path = os.path.join(tmp, "stream.bin")
@@ -159,22 +231,22 @@ def run_cases():
         check(
             "io file stream",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "w+b");\n'
+            f'let f = std.fs.open("{quoted_stream}", "w+");\n'
             f'std.io.readable(f)\n'
             f'std.io.writable(f)\n'
             f'std.io.seekable(f)\n'
             f'std.io.write_text(f, "hello\\nworld\\n")\n'
             f'std.io.flush(f)\n'
-            f'std.fs.seek(f, 0, 0)\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
             f'let first: any = std.io.read(f, 5);\n'
             f'std.bytes.to_string(first)\n'
-            f'std.fs.seek(f, 6, 0)\n'
+            f'std.io.seek(f, 6, {{"whence": 0}})\n'
             f'let line: any = std.io.read_line(f);\n'
             f'std.bytes.to_string(line)\n'
-            f'std.fs.seek(f, 0, 0)\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
             f'(std.io.read_all(f, {{"limit": 100}})).length()\n'
             f'std.io.eof(f)\n'
-            f'std.fs.seek(f, 0, 0)\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
             f'std.bytes.to_string(std.io.read_exact(f, 5))\n'
             f'std.io.close(f)\n'
             f'std.io.close(f)\n',
@@ -187,7 +259,7 @@ def run_cases():
         check(
             "io text api",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_text_stream}", "w+b");\n'
+            f'let f = std.fs.open("{quoted_text_stream}", "w+");\n'
             f'std.io.write_text(f, "hello\\n", {{"encoding": "utf-8"}})\n'
             f'std.io.flush(f)\n'
             f'std.io.seek(f, 0, {{"whence": 0}})\n'
@@ -200,7 +272,7 @@ def run_cases():
         check(
             "io task variants",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream_copy}", "w+b");\n'
+            f'let f = std.fs.open("{quoted_stream_copy}", "w+");\n'
             f'std.io.write_text_task(f, "hello\\n").wait()\n'
             f'std.io.flush_task(f).wait()\n'
             f'std.io.seek(f, 0, {{"whence": 0}})\n'
@@ -213,7 +285,7 @@ def run_cases():
         check(
             "io composite task api",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_text_stream}", "w+b");\n'
+            f'let f = std.fs.open("{quoted_text_stream}", "w+");\n'
             f'std.io.write_all_task(f, std.bytes.from_string('
             f'"hello\\nworld\\n")).wait()\n'
             f'std.io.flush_task(f).wait()\n'
@@ -225,12 +297,12 @@ def run_cases():
             f'let line: any = std.io.read_line_task(f).wait();\n'
             f'std.bytes.to_string(line)\n'
             f'std.io.close_task(f).wait()\n'
-            f'let src = std.fs.open("{quoted_text_stream}", "rb");\n'
-            f'let dst = std.fs.open("{quoted_stream_copy}", "w+b");\n'
+            f'let src = std.fs.open("{quoted_text_stream}", "r");\n'
+            f'let dst = std.fs.open("{quoted_stream_copy}", "w+");\n'
             f'std.io.copy_task(src, dst).wait()\n'
             f'std.io.close_task(dst).wait()\n'
             f'std.io.close_task(src).wait()\n'
-            f'let check = std.fs.open("{quoted_stream_copy}", "rb");\n'
+            f'let check = std.fs.open("{quoted_stream_copy}", "r");\n'
             f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}}))\n'
             f'std.io.close(check)\n',
             stdout_all=[
@@ -241,7 +313,7 @@ def run_cases():
         check(
             "io structured error kind",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_text_stream}", "rb");\n'
+            f'let f = std.fs.open("{quoted_text_stream}", "r");\n'
             f'let r = std.result.capture(func() {{ '
             f'return std.io.read_exact(f, 100); }});\n'
             f'std.error.kind(std.result.error(r))\n'
@@ -251,7 +323,7 @@ def run_cases():
         check(
             "io file eof read",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "rb");\n'
+            f'let f = std.fs.open("{quoted_stream}", "r");\n'
             f'(std.io.read(f, 100)).length()\n'
             f'std.io.eof(f)\n'
             f'std.io.read(f, 100) == null\n'
@@ -261,12 +333,12 @@ def run_cases():
         check(
             "io copy",
             f'import std;\n'
-            f'let src = std.fs.open("{quoted_stream}", "rb");\n'
-            f'let dst = std.fs.open("{quoted_stream_copy}", "w+b");\n'
+            f'let src = std.fs.open("{quoted_stream}", "r");\n'
+            f'let dst = std.fs.open("{quoted_stream_copy}", "w+");\n'
             f'std.io.copy(src, dst)\n'
             f'std.io.close(dst)\n'
             f'std.io.close(src)\n'
-            f'let check = std.fs.open("{quoted_stream_copy}", "rb");\n'
+            f'let check = std.fs.open("{quoted_stream_copy}", "r");\n'
             f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}})) == "hello\\nworld\\n"\n'
             f'std.io.close(check)\n',
             stdout_all=["= 12", "= true", "= true", "= true", "= true"],
@@ -274,7 +346,7 @@ def run_cases():
         check(
             "io buffered read",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "rb");\n'
+            f'let f = std.fs.open("{quoted_stream}", "r");\n'
             f'let r = std.io.buffered(f, {{"size": 4}});\n'
             f'let c0: any = std.io.read(r, 2);\n'
             f'let c1: any = std.io.read(r, 2);\n'
@@ -299,11 +371,11 @@ def run_cases():
         check(
             "io buffered write close flush",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream_copy}", "w+b");\n'
+            f'let f = std.fs.open("{quoted_stream_copy}", "w+");\n'
             f'let w = std.io.buffered(f, {{"size": 4}});\n'
             f'std.io.write_text(w, "buffered data")\n'
             f'std.io.close(w)\n'
-            f'let check = std.fs.open("{quoted_stream_copy}", "rb");\n'
+            f'let check = std.fs.open("{quoted_stream_copy}", "r");\n'
             f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}}))\n'
             f'std.io.close(check)\n',
             stdout_all=["= 13", "= true", "= buffered data", "= true"],
@@ -311,7 +383,7 @@ def run_cases():
         check(
             "io seek tell",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "rb");\n'
+            f'let f = std.fs.open("{quoted_stream}", "r");\n'
             f'std.io.tell(f)\n'
             f'std.io.seek(f, 6, {{"whence": 0}})\n'
             f'std.io.tell(f)\n'
@@ -324,7 +396,7 @@ def run_cases():
         check(
             "io buffered seek tell",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "rb");\n'
+            f'let f = std.fs.open("{quoted_stream}", "r");\n'
             f'let b = std.io.buffered(f, {{"size": 4}});\n'
             f'std.io.tell(b)\n'
             f'let head: any = std.io.read(b, 2);\n'
@@ -339,10 +411,10 @@ def run_cases():
         check(
             "io file async",
             f'import std;\n'
-            f'let w = std.fs.open("{quoted_stream_copy}", "w+b");\n'
+            f'let w = std.fs.open("{quoted_stream_copy}", "w+");\n'
             f'std.io.write_text_task(w, "file async data").wait()\n'
             f'std.io.close(w)\n'
-            f'let r = std.fs.open("{quoted_stream_copy}", "rb");\n'
+            f'let r = std.fs.open("{quoted_stream_copy}", "r");\n'
             f'let first: any = std.io.read_task(r, 4).wait();\n'
             f'std.bytes.to_string(first)\n'
             f'(std.io.read_task(r, 100).wait()).length()\n'
@@ -357,7 +429,7 @@ def run_cases():
         check(
             "io file async pending",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "rb");\n'
+            f'let f = std.fs.open("{quoted_stream}", "r");\n'
             f'let t = std.io.read_task(f, 4);\n'
             f'std.io.read(f, 1)\n',
             stderr="pending async operation",
@@ -367,94 +439,289 @@ def run_cases():
             "import std;\nstd.io.read(42, 10)\n",
             stderr="type error: expected stream, got int",
         )
-        check("file_read_bytes arity", "std.fs.file_read_bytes()\n",
-              stderr="file_read_bytes expects 1 or 2 arguments")
-        check("file_read_bytes type", "std.fs.file_read_bytes(1)\n",
-              stderr="type error: expected file, got int")
-        check("file_write_bytes type",
-              f'let h = std.fs.open("{quoted_binary}", "wb");\n'
-              f'std.fs.file_write_bytes(h, "x")\n',
-              stderr="type error: expected bytes, got string")
-
         handle_path = os.path.join(tmp, "handle.txt")
         quoted_handle = handle_path.replace("\\", "\\\\")
         check(
-            "file handle write/seek/read/tell",
+            "file handle seek from end via std.io",
             f'let h = std.fs.open("{quoted_handle}", "w+");\n'
-            f'std.fs.write(h, "hello world");\n'
-            f'std.fs.seek(h, 0);\n'
-            f'std.fs.read(h, 5);\n'
-            f'std.fs.tell(h);\n'
-            f'std.fs.close(h);\n',
-            stdout_all=["= hello", "= 5"],
+            'std.io.write_text(h, "hello");\n'
+            'std.io.seek(h, -1, {"whence": 2});\n'
+            'std.io.read_text(h, 1)\n',
+            stdout="= o",
         )
         check(
-            "file handle read all and eof",
+            "file handle close invalidates copies via std.io",
             f'let h = std.fs.open("{quoted_handle}", "r");\n'
-            f'std.fs.read(h);\n'
-            f'std.fs.eof(h);\n'
-            f'std.fs.close(h);\n',
-            stdout_all=["= hello world", "= 1"],
-        )
-        check(
-            "file handle seek from end",
-            f'let h = std.fs.open("{quoted_handle}", "r");\n'
-            f'std.fs.seek(h, -1, 2);\n'
-            f'std.fs.read(h, 1)\n',
-            stdout="= d",
-        )
-        check(
-            "file handle NUL",
-            f'let h = std.fs.open("{quoted_nul}", "r");\n'
-            f'std.fs.read(h)\n',
-            stderr="contains NUL byte",
-        )
-        check(
-            "file handle close and copy",
-            f'let h = std.fs.open("{quoted_handle}", "r");\n'
-            f'let g = h;\n'
-            f'std.fs.close(h);\n'
-            f'std.fs.read(g, 1)\n',
+            "let g = h;\n"
+            "std.io.close(h);\n"
+            "std.io.read(g, 1)\n",
             stderr="file is closed",
         )
         check(
-            "file handle factory",
-            f'func open_file(path, mode) {{\n'
-            f'  let h = std.fs.open(path, mode);\n'
-            f'  func read(n) {{ return std.fs.read(h, n); }}\n'
-            f'  func write(s) {{ return std.fs.write(h, s); }}\n'
-            f'  func seek(n) {{ return std.fs.seek(h, n); }}\n'
-            f'  func close() {{ return std.fs.close(h); }}\n'
-            f'  return {{"read": read, "write": write, '
-            f'"seek": seek, "close": close}};\n'
-            f'}}\n'
+            "file handle factory via std.io",
+            "func open_file(path, mode) {\n"
+            "  let h = std.fs.open(path, mode);\n"
+            "  func write(s) { return std.io.write_text(h, s); }\n"
+            '  func seek(n) { return std.io.seek(h, n, {"whence": 0}); }\n'
+            "  func read(n) { return std.io.read_text(h, n); }\n"
+            "  func close() { return std.io.close(h); }\n"
+            '  return {"write": write, "seek": seek, "read": read, '
+            '"close": close};\n'
+            "}\n"
             f'let f = open_file("{quoted_handle}", "w+");\n'
-            f'f["write"]("abcdef");\n'
-            f'f["seek"](0);\n'
-            f'f["read"](3);\n'
-            f'f["close"]();\n',
+            'f["write"]("abcdef");\n'
+            "f[\"seek\"](0);\n"
+            "f[\"read\"](3);\n"
+            "f[\"close\"]()\n",
             stdout="= abc",
         )
-        check("file_open invalid mode", 'std.fs.open("x", "bad")\n',
-              stderr="invalid file mode")
-        check("file_open arity", 'std.fs.open("x")\n',
-              stderr="file_open expects 2 arguments")
-        check("file_read arity", "std.fs.read()\n",
-              stderr="file_read expects 1 or 2 arguments")
-        check("file_write arity", 'std.fs.write("x")\n',
-              stderr="type error: expected file, got string")
-        check("file_seek arity", "std.fs.seek(1)\n",
-              stderr="type error: expected file, got int")
-        check("file_read type", "std.fs.read(1)\n",
-              stderr="type error: expected file, got int")
-        check("file_read size type",
-              f'let h = std.fs.open("{quoted_handle}", "r");\n'
-              f'std.fs.read(h, "x")\n',
-              stderr="type error: expected int, got string")
-        check("file_seek whence type",
-              f'let h = std.fs.open("{quoted_handle}", "r");\n'
-              f'std.fs.seek(h, 0, "x")\n',
-              stderr="type error: expected int, got string")
+        check("std.fs open arity", 'std.fs.open("x")\n',
+              stderr="std.fs.open expects 2 or 3 arguments, got 1")
+        fs_root = os.path.join(tmp, "fs-api")
+        quoted_fs_root = fs_root.replace("\\", "\\\\").replace('"', '\\"')
+        check(
+            "std.fs mkdir stat and listdir options",
+            "import std;\n"
+            f'let root = "{quoted_fs_root}";\n'
+            'let first = std.fs.mkdir(root + "/a/b", {"recursive": true});\n'
+            'let second = std.fs.mkdir(root + "/a/b", {"recursive": true});\n'
+            'std.fs.write_text(root + "/a/b/a.txt", "first");\n'
+            'std.fs.write_text(root + "/a/b/b.bin", "second");\n'
+            'let st = std.fs.stat(root + "/a/b/a.txt", {});\n'
+            'std.io.println("mkdir=" + str(first) + "," + str(second));\n'
+            'std.io.println("stat=" + st["kind"] + "," + str(st["size"]) + '
+            '"," + str(std.dict.has(st, "mtime_ns") == 1));\n'
+            'std.io.println("listdir=" + '
+            'str(std.fs.listdir(root + "/a/b", {})));\n'
+            'std.io.println("absolute=" + str('
+            'std.fs.listdir(root + "/a/b", '
+            '{"absolute": true, "sorted": false}).length() == 2));\n'
+            'std.io.println("dir_kind=" + '
+            'std.fs.stat(root + "/a/b", {})["kind"]);\n',
+            stdout_all=["mkdir=true,false", "stat=file,5,true",
+                        "listdir=[a.txt, b.bin]", "absolute=true",
+                        "dir_kind=dir"],
+        )
+        check(
+            "std.fs mkdir exist_ok false",
+            "import std;\n"
+            f'let root = "{quoted_fs_root}";\n'
+            'std.fs.mkdir(root + "/exist-ok", {"recursive": true});\n'
+            'let r = std.result.capture(func() { return '
+            'std.fs.mkdir(root + "/exist-ok", {"exist_ok": false}); });\n'
+            'std.error.kind(std.result.error(r))\n',
+            stdout="= fs.already_exists",
+        )
+        check(
+            "std.fs remove directory requires recursive",
+            "import std;\n"
+            f'let root = "{quoted_fs_root}";\n'
+            'std.fs.mkdir(root + "/plain-dir");\n'
+            'let r = std.result.capture(func() { return '
+            'std.fs.remove(root + "/plain-dir", {}); });\n'
+            'std.error.kind(std.result.error(r))\n',
+            stdout="= fs.is_dir",
+        )
+        check(
+            "std.fs copy rename and remove options",
+            "import std;\n"
+            f'let root = "{quoted_fs_root}";\n'
+            'std.fs.mkdir(root + "/ops", {"recursive": true});\n'
+            'std.fs.write_text(root + "/ops/a.txt", "copy me");\n'
+            'let copied = std.fs.copy(root + "/ops/a.txt", '
+            'root + "/ops/b.txt", {});\n'
+            'let overwritten = std.fs.copy(root + "/ops/a.txt", '
+            'root + "/ops/b.txt", {"overwrite": true});\n'
+            'let renamed = std.fs.rename(root + "/ops/b.txt", '
+            'root + "/ops/c.txt", {});\n'
+            'let renamed_exists = std.fs.exists(root + "/ops/c.txt");\n'
+            'let removed = std.fs.remove(root + "/ops/c.txt", {});\n'
+            'let missing = std.fs.remove(root + "/ops/c.txt", '
+            '{"missing_ok": true});\n'
+            'std.io.println("copy=" + str(copied) + "," + '
+            'str(overwritten));\n'
+            'std.io.println("rename=" + str(renamed) + "," + '
+            'str(renamed_exists));\n'
+            'std.io.println("remove=" + str(removed) + "," + '
+            'str(missing));\n'
+            'std.fs.mkdir(root + "/tree/src/nested", {"recursive": true});\n'
+            'std.fs.write_text(root + "/tree/src/one.txt", "abc");\n'
+            'std.fs.write_text(root + "/tree/src/nested/two.txt", "de");\n'
+            'let tree = std.fs.copy(root + "/tree/src", '
+            'root + "/tree/dst", {"recursive": true});\n'
+            'std.io.println("tree=" + str(tree) + "," + str(std.fs.exists('
+            'root + "/tree/dst/nested/two.txt")));\n'
+            'let tree_removed = std.fs.remove(root + "/tree", '
+            '{"recursive": true, "missing_ok": true});\n'
+            'std.io.println("tree_removed=" + str(tree_removed) + "," + '
+            'str(std.fs.exists(root + "/tree")));\n',
+            stdout_all=["copy=7,7", "rename=null,true", "remove=true,false",
+                        "tree=5,true", "tree_removed=true,false"],
+        )
+        check(
+            "std.fs which glob and mkdtemp options",
+            "import std;\n"
+            f'let root = "{quoted_fs_root}";\n'
+            'let exe = std.fs.which(std.sys.executable());\n'
+            'let missing = std.fs.which("definitely-not-a-real-tool-xyz");\n'
+            'std.io.println("which=" + str(exe != null) + "," + '
+            'str(missing));\n'
+            'std.fs.mkdir(root + "/search/nested", {"recursive": true});\n'
+            'std.fs.write_text(root + "/search/a.txt", "x");\n'
+            'std.fs.write_text(root + "/search/nested/b.txt", "y");\n'
+            'let simple = std.fs.glob(root + "/search/*.txt", {});\n'
+            'let recursive = std.fs.glob(root + "/search/**/*.txt", '
+            '{"recursive": true});\n'
+            'let none = std.fs.glob(root + "/search/no-match-*", {});\n'
+            'std.io.println("glob=" + str((simple).length() == 1) + "," + '
+            'str((recursive).length() > 1) + "," + '
+            'str((none).length() == 0));\n'
+            'let temp = std.fs.mkdtemp({"prefix": "skein-io-"});\n'
+            'std.io.println("mkdtemp=" + '
+            'str(std.fs.stat(temp, {})["kind"]) + "," + str('
+            'std.string.starts_with(std.fs.path_basename(temp), '
+            '"skein-io-") == 1));\n'
+            'std.io.println("mkdtemp_removed=" + str(std.fs.remove(temp, '
+            '{"recursive": true, "missing_ok": true})));\n',
+            stdout_all=["which=true,null", "glob=true,true,true",
+                        "mkdtemp=dir,true", "mkdtemp_removed=true"],
+        )
+        tasks_root = os.path.join(tmp, "fs-tasks")
+        quoted_tasks_root = tasks_root.replace("\\", "\\\\").replace('"', '\\"')
+        check(
+            "std.fs task variants with timeout_ms",
+            "import std;\n"
+            f'let root = "{quoted_tasks_root}";\n'
+            'let a = std.fs.mkdir_task(root + "/d", '
+            '{"recursive": true, "timeout_ms": 1000}).wait();\n'
+            'let w = std.fs.write_text_task(root + "/d/a.txt", "abc", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let wb = std.fs.write_bytes_task(root + "/d/b.bin", '
+            'std.bytes.from_hex("00ff"), {"timeout_ms": 1000}).wait();\n'
+            'let at = std.fs.append_text_task(root + "/d/a.txt", "de", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let ab = std.fs.append_bytes_task(root + "/d/b.bin", '
+            'std.bytes.from_hex("10"), {"timeout_ms": 1000}).wait();\n'
+            'let rt = std.fs.read_text_task(root + "/d/a.txt", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let rb = std.bytes.hex(std.fs.read_bytes_task(root + "/d/b.bin", '
+            '{"timeout_ms": 1000}).wait());\n'
+            'let ex = std.fs.exists_task(root + "/d/a.txt", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let st = std.fs.stat_task(root + "/d/a.txt", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let ld = std.fs.listdir_task(root + "/d", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let cp = std.fs.copy_task(root + "/d/a.txt", '
+            'root + "/d/c.txt", {"overwrite": true, '
+            '"timeout_ms": 1000}).wait();\n'
+            'let rn = std.fs.rename_task(root + "/d/c.txt", '
+            'root + "/d/e.txt", {"timeout_ms": 1000}).wait();\n'
+            'let gl = std.fs.glob_task(root + "/d/*.txt", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let wh = std.fs.which_task("definitely-not-a-real-tool-xyz", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let td = std.fs.mkdtemp_task({"prefix": "task-", '
+            '"timeout_ms": 1000}).wait();\n'
+            'let rm1 = std.fs.remove_task(root + "/d/e.txt", '
+            '{"timeout_ms": 1000}).wait();\n'
+            'let rm2 = std.fs.remove_task(root + "/d", '
+            '{"recursive": true, "missing_ok": true, '
+            '"timeout_ms": 1000}).wait();\n'
+            'let rmtemp = std.fs.remove_task(td, '
+            '{"recursive": true, "missing_ok": true, '
+            '"timeout_ms": 1000}).wait();\n'
+            'std.io.println("mkdir=" + str(a));\n'
+            'std.io.println("writes=" + str(w) + "," + str(wb) + "," + '
+            'str(at) + "," + str(ab));\n'
+            'std.io.println("reads=" + rt + "," + rb);\n'
+            'std.io.println("exists_stat=" + str(ex) + "," + st["kind"] + '
+            '"," + str(st["size"]));\n'
+            'std.io.println("listdir=" + str((ld).length()));\n'
+            'std.io.println("copy_rename=" + str(cp) + "," + str(rn));\n'
+            'std.io.println("glob_which=" + str((gl).length()) + "," + '
+            'str(wh));\n'
+            'std.io.println("mkdtemp=" + str(std.string.starts_with('
+            'std.fs.path_basename(td), "task-") == 1));\n'
+            'std.io.println("remove=" + str(rm1) + "," + str(rm2) + "," + '
+            'str(rmtemp));\n',
+            stdout_all=["mkdir=true", "writes=3,2,2,1",
+                        "reads=abcde,00ff10", "exists_stat=true,file,5",
+                        "listdir=2", "copy_rename=5,null",
+                        "glob_which=2,null", "mkdtemp=true",
+                        "remove=true,true,true"],
+        )
+        check(
+            "std.fs structured error kinds",
+            "import std;\n"
+            'func kind(f) {\n'
+            '  let r = std.result.capture(f);\n'
+            '  return std.error.kind(std.result.error(r));\n'
+            '}\n'
+            f'let root = "{quoted_fs_root}/errors";\n'
+            'std.fs.mkdir(root, {"recursive": true});\n'
+            'std.fs.write_text(root + "/file.txt", "x");\n'
+            'std.io.println("read_missing=" + kind(func() { return '
+            'std.fs.read_text(root + "/missing"); }));\n'
+            'std.io.println("write_missing_dir=" + kind(func() { return '
+            'std.fs.write_text(root + "/missing/x", "y"); }));\n'
+            'std.io.println("read_bytes_missing=" + kind(func() { return '
+            'std.fs.read_bytes(root + "/missing"); }));\n'
+            'std.io.println("mkdir_not_dir=" + kind(func() { return '
+            'std.fs.mkdir(root + "/file.txt", {"recursive": true}); }));\n'
+            'std.io.println("remove_missing=" + kind(func() { return '
+            'std.fs.remove(root + "/missing"); }));\n'
+            'std.io.println("rename_exists=" + kind(func() { return '
+            'std.fs.rename(root + "/file.txt", root + "/file.txt"); }));\n'
+            'std.io.println("copy_dir=" + kind(func() { return '
+            'std.fs.copy(root, root + "/copy", {}); }));\n'
+            'std.io.println("glob_recursive=" + kind(func() { return '
+            'std.fs.glob(root + "/**/*.txt"); }));\n'
+            'std.io.println("open_mode=" + kind(func() { return '
+            'std.fs.open(root + "/file.txt", "rb"); }));\n'
+            'std.io.println("open_option=" + kind(func() { return '
+            'std.fs.open(root + "/file.txt", "r", {"nope": 1}); }));\n'
+            'std.io.println("mkdtemp_prefix=" + kind(func() { return '
+            'std.fs.mkdtemp({"prefix": "a/b"}); }));\n',
+            stdout_all=["read_missing=fs.not_found",
+                        "write_missing_dir=fs.not_found",
+                        "read_bytes_missing=fs.not_found",
+                        "mkdir_not_dir=fs.not_dir",
+                        "remove_missing=fs.not_found",
+                        "rename_exists=fs.already_exists",
+                        "copy_dir=fs.is_dir",
+                        "glob_recursive=fs.invalid_option",
+                        "open_mode=fs.invalid_mode",
+                        "open_option=fs.invalid_option",
+                        "mkdtemp_prefix=fs.invalid_path"],
+        )
+        check(
+            "std.fs open modes are strict",
+            "import std;\n"
+            'func kind(f) {\n'
+            '  let r = std.result.capture(f);\n'
+            '  return std.error.kind(std.result.error(r));\n'
+            '}\n'
+            f'let path = "{quoted_fs_root}/modes.txt";\n'
+            'std.fs.write_text(path, "x");\n'
+            'func ok(mode) {\n'
+            '  let f = std.fs.open(path, mode);\n'
+            '  std.io.close(f);\n'
+            '  return true;\n'
+            '}\n'
+            'std.io.println("modes=" + str(ok("r")) + "," + str(ok("w")) + '
+            '"," + str(ok("a")) + "," + str(ok("r+")) + "," + '
+            'str(ok("w+")) + "," + str(ok("a+")));\n'
+            'std.io.println("bad_rb=" + kind(func() { return '
+            'std.fs.open(path, "rb"); }));\n'
+            'std.io.println("bad_wb=" + kind(func() { return '
+            'std.fs.open(path, "wb"); }));\n'
+            'std.io.println("bad_rt=" + kind(func() { return '
+            'std.fs.open(path, "rt"); }));\n',
+            stdout_all=["modes=true,true,true,true,true,true",
+                        "bad_rb=fs.invalid_mode", "bad_wb=fs.invalid_mode",
+                        "bad_rt=fs.invalid_mode"],
+        )
 
     proc = run("func bad() { 1/0; }\nbad() + 1\n")
     assert "division by zero" in proc.stderr

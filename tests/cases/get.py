@@ -887,7 +887,7 @@ def run_cases():
             "holder.skein",
             'import std;\n'
             'import "example.test/util/json";\n'
-            f'std.fs.write_text("{ready_skein}", "ready", "utf-8");\n'
+            f'std.fs.write_text("{ready_skein}", "ready", {{"encoding": "utf-8"}});\n'
             "std.time.sleep(1200);\n"
             "std.io.println(json.answer());\n",
         )

@@ -1510,7 +1510,7 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
     if (path == "std.io.buffered")
         return poly_builtin({stream_type, dict_any}, stream_type, 1);
     if (path == "std.fs.open")
-        return poly_builtin({text(), text()}, file_type());
+        return poly_builtin({text(), text(), dict_any}, file_type(), 1);
 
     if (path == "std.http.request_task")
         return poly_builtin({text(), text(), dict_any},
@@ -1776,7 +1776,7 @@ const TypeNode *builtin_function_type(int functype) {
         case B_file_exists:
             return builtin_sig({text()}, boolean());
         case B_file_open:
-            return builtin_sig({text(), text()}, file_type());
+            return poly_builtin({text(), text(), dict_any}, file_type(), 1);
         case B_file_read:
             return poly_builtin({file_type(), integer()}, text(), 1);
         case B_file_write:
@@ -1795,20 +1795,37 @@ const TypeNode *builtin_function_type(int functype) {
             return poly_builtin({text()}, type_nullable(text()), 1);
 
         case B_read_bytes:
-            return builtin_sig({text()}, bytes_type());
+            return poly_builtin({text(), dict_any}, bytes_type(), 1);
         case B_write_bytes:
         case B_append_bytes:
-            return builtin_sig({text(), bytes_type()}, null_type());
+            return poly_builtin({text(), bytes_type(), dict_any},
+                                integer(), 1);
         case B_file_read_bytes:
             return poly_builtin({file_type(), integer()}, bytes_type(), 1);
         case B_file_write_bytes:
             return builtin_sig({file_type(), bytes_type()}, null_type());
 
         case B_read_text:
-            return poly_builtin({text(), text(), text()}, text(), 1);
+            return poly_builtin({text(), dict_any}, text(), 1);
         case B_write_text:
-            return poly_builtin({text(), text(), text(), text()},
-                                null_type(), 1);
+        case B_fs_append_text:
+            return poly_builtin({text(), text(), dict_any}, integer(), 1);
+
+        case B_fs_read_bytes_task:
+            return poly_builtin({text(), dict_any},
+                                poly_task(bytes_type()), 1);
+        case B_fs_read_text_task:
+            return poly_builtin({text(), dict_any}, poly_task(text()), 1);
+        case B_fs_write_bytes_task:
+        case B_fs_append_bytes_task:
+            return poly_builtin({text(), bytes_type(), dict_any},
+                                poly_task(integer()), 1);
+        case B_fs_write_text_task:
+        case B_fs_append_text_task:
+            return poly_builtin({text(), text(), dict_any},
+                                poly_task(integer()), 1);
+        case B_fs_exists_task:
+            return poly_builtin({text(), dict_any}, poly_task(boolean()), 1);
 
         case B_io_read:
             return poly_builtin({stream_type(), integer(), dict_any},
@@ -1891,20 +1908,48 @@ const TypeNode *builtin_function_type(int functype) {
 
         case B_fs_listdir:
         case B_fs_glob:
-            return builtin_sig({text()}, poly_list(text()));
+            return poly_builtin({text(), dict_any}, poly_list(text()), 1);
         case B_fs_mkdir:
-            return poly_builtin({text(), boolean()}, null_type(), 1);
         case B_fs_remove:
+            return poly_builtin({text(), dict_any}, boolean(), 1);
+        case B_fs_rename:
+            return poly_builtin({text(), text(), dict_any}, null_type(), 1);
+        case B_fs_copy:
+            return poly_builtin({text(), text(), dict_any}, integer(), 1);
+        case B_fs_stat:
+            return poly_builtin({text(), dict_any},
+                                poly_dict(text(), any_type()), 1);
+        case B_fs_cwd:
+            return builtin_sig({}, text());
         case B_fs_chdir:
         case B_fs_remove_all:
             return builtin_sig({text()}, null_type());
-        case B_fs_rename:
-        case B_fs_copy:
-            return builtin_sig({text(), text()}, null_type());
-        case B_fs_stat:
-            return builtin_sig({text()}, poly_dict(text(), any_type()));
-        case B_fs_cwd:
-            return builtin_sig({}, text());
+        case B_fs_which:
+            return builtin_sig({text()}, type_nullable(text()));
+        case B_fs_mkdtemp:
+            return poly_builtin({dict_any}, text(), 1);
+        case B_fs_stat_task:
+            return poly_builtin(
+                {text(), dict_any},
+                poly_task(poly_dict(text(), any_type())), 1);
+        case B_fs_listdir_task:
+        case B_fs_glob_task:
+            return poly_builtin({text(), dict_any},
+                                poly_task(poly_list(text())), 1);
+        case B_fs_mkdir_task:
+        case B_fs_remove_task:
+            return poly_builtin({text(), dict_any}, poly_task(boolean()), 1);
+        case B_fs_rename_task:
+            return poly_builtin({text(), text(), dict_any},
+                                poly_task(null_type()), 1);
+        case B_fs_copy_task:
+            return poly_builtin({text(), text(), dict_any},
+                                poly_task(integer()), 1);
+        case B_fs_which_task:
+            return poly_builtin({text(), dict_any},
+                                poly_task(type_nullable(text())), 1);
+        case B_fs_mkdtemp_task:
+            return poly_builtin({dict_any}, poly_task(text()), 1);
         case B_fs_path_join:
             return variadic_builtin({text()}, text(), text());
         case B_fs_path_basename:
@@ -1912,7 +1957,6 @@ const TypeNode *builtin_function_type(int functype) {
         case B_fs_path_extname:
         case B_fs_path_abs:
         case B_fs_path_normalize:
-        case B_fs_which:
             return builtin_sig({text()}, text());
         case B_fs_temp_dir:
             return poly_builtin({text()}, text(), 1);

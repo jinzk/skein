@@ -494,7 +494,7 @@ let r = std.http.get(url, {
 });
 
 if (r["upgraded"]) {
-  std.io.write_all(r["socket"], "hello");
+  std.io.write_text(r["socket"], "hello");
   std.bytes.to_string(std.io.read(r["socket"], 4096));
   std.io.close(r["socket"]);
 }
@@ -507,7 +507,7 @@ import std;
 let req = std.http.accept(s, 5000);
 let stream = std.http.upgrade(req, {"X-Test": "yes"});
 
-std.io.write_all(stream, "hello");
+std.io.write_text(stream, "hello");
 std.bytes.to_string(std.io.read(stream, 4096));
 std.io.close(stream);
 ```
@@ -1480,7 +1480,7 @@ let tls = std.tls.client(socket, "example.com", {
   "alpn": ["h2", "http/1.1"]
 });
 
-std.io.write_all(tls, "hello");
+std.io.write_text(tls, "hello");
 std.bytes.to_string(std.io.read(tls, 4096));
 std.io.close(tls);
 ```
@@ -4138,6 +4138,7 @@ std.io.input
 std.io.read
 std.io.write
 std.io.write_all
+std.io.write_text
 std.io.flush
 std.io.close
 std.io.eof
@@ -4149,10 +4150,22 @@ std.io.tell
 std.io.read_exact
 std.io.read_all
 std.io.read_line
+std.io.read_text
+std.io.read_line_text
 std.io.copy
 std.io.buffered
 std.io.read_task
+std.io.read_exact_task
+std.io.read_all_task
+std.io.read_line_task
+std.io.read_text_task
+std.io.read_line_text_task
 std.io.write_task
+std.io.write_all_task
+std.io.write_text_task
+std.io.copy_task
+std.io.flush_task
+std.io.close_task
 
 std.io.stdin
 std.io.stdout
@@ -4672,13 +4685,13 @@ std.io.writable(f)        // false
 std.io.seekable(f)        // true
 
 let first = std.io.read(f, 4096);     // bytes，EOF 时是 null
-let rest = std.io.read_all(f, 16 * 1024 * 1024);
+let rest = std.io.read_all(f, {"limit": 16 * 1024 * 1024});
 std.io.eof(f)
 
-std.io.seek(f, 0, 0)
+std.io.seek(f, 0, {"whence": 0});
 std.io.tell(f)
 
-let buffered = std.io.buffered(f, 8192);
+let buffered = std.io.buffered(f, {"size": 8192});
 std.bytes.to_string(std.io.read(buffered, 4096))
 std.io.close(buffered)
 ```
@@ -4689,9 +4702,9 @@ socket 异步流：
 import std;
 let s = std.net.tcp_connect("127.0.0.1", 8080);
 
-std.io.write_task(s, "hello", 1000).wait();
+std.io.write_text_task(s, "hello", {"timeout_ms": 1000}).wait();
 
-let data = std.io.read_task(s, 4096, 1000).wait();
+let data = std.io.read_task(s, 4096, {"timeout_ms": 1000}).wait();
 if (data == null) {
   std.io.print("closed");
 } else {
@@ -4723,39 +4736,67 @@ std.io.close(f);
 
 ```text
 import std;
-std.io.read(stream, max_bytes[, timeout_ms])  → bytes / null
-std.io.write(stream, data[, timeout_ms])      → int
-std.io.write_all(stream, data[, timeout_ms])  → int
+std.io.read(stream, max_bytes, options = {})       → bytes / null
+std.io.read_exact(stream, size, options = {})      → bytes
+std.io.read_all(stream, options = {})              → bytes
+std.io.read_line(stream, options = {})             → bytes / null
+std.io.read_text(stream, max_bytes, options = {})  → string / null
+std.io.read_line_text(stream, options = {})        → string / null
+std.io.write(stream, data, options = {})           → int
+std.io.write_all(stream, data, options = {})       → int
+std.io.write_text(stream, text, options = {})      → int
 std.io.flush(stream)
-std.io.close(stream)                          → bool
-std.io.eof(stream)                            → bool
-std.io.readable(stream)                       → bool
-std.io.writable(stream)                       → bool
-std.io.seekable(stream)                       → bool
-std.io.seek(stream, offset[, whence])         → int
-std.io.tell(stream)                           → int
-std.io.read_exact(stream, n[, timeout_ms])    → bytes
-std.io.read_all(stream[, limit])              → bytes
-std.io.read_line(stream[, limit])             → bytes
-std.io.copy(dst, src[, limit])                → int
-std.io.buffered(stream[, size])               → stream
-std.io.read_task(stream, max[, timeout_ms])  → task
-std.io.write_task(stream, data[, timeout_ms]) → task
+std.io.close(stream)                               → bool
+std.io.eof(stream)                                 → bool
+std.io.readable(stream)                            → bool
+std.io.writable(stream)                            → bool
+std.io.seekable(stream)                            → bool
+std.io.seek(stream, offset, options = {})          → int
+std.io.tell(stream)                                → int
+std.io.copy(src, dst, options = {})                → int
+std.io.buffered(stream, options = {})              → stream
+std.io.read_task(stream, max_bytes, options = {})  → task
+std.io.read_exact_task(stream, size, options = {}) → task
+std.io.read_all_task(stream, options = {})         → task
+std.io.read_line_task(stream, options = {})        → task
+std.io.read_text_task(stream, max_bytes, options = {}) → task
+std.io.read_line_text_task(stream, options = {})   → task
+std.io.write_task(stream, data, options = {})      → task
+std.io.write_all_task(stream, data, options = {})  → task
+std.io.write_text_task(stream, text, options = {}) → task
+std.io.copy_task(src, dst, options = {})           → task
+std.io.flush_task(stream, options = {})            → task
+std.io.close_task(stream, options = {})            → task
 ```
+
+可选 `options`：
+
+| key | 默认值 | 含义 |
+| --- | --- | --- |
+| `timeout_ms` | `0` | 超时（毫秒） |
+| `limit` | `16 MiB` / `4096` | `read_all` / `read_line` 上限；`copy` 为 `0`（不限） |
+| `encoding` | `"utf-8"` | 文本读编码 |
+| `errors` | `"strict"` | 编码错误策略 |
+| `whence` | `0` | `seek` 基准位置 |
+| `size` | `8192` | `buffered` 缓冲区大小 |
 
 规则：
 
 - `read` 最多读取 `max_bytes`；
 - EOF 返回 `null`，不是空 `bytes`；
-- `write` 返回实际写入字节数，`write_all` 循环写满；
+- `write` / `write_all` / `write_task` / `write_all_task` 的 `data` 必须是 `bytes`；文本使用 `write_text` / `write_text_task`；
+- `write` 返回实际写入字节数，`write_all` 循环写满，写不满抛 `io.short_write`；
+- `read_exact` 不足抛 `io.unexpected_eof`；编码错误抛 `encoding.error`；
 - `close` 幂等，返回是否实际关闭；
 - `read_all` 默认上限 16 MiB；
 - `seek` / `tell` 只适用于可 seek 的流；
+- `copy` 统一为源在前、目标在后；
 - `buffered` 包装读缓冲和写缓冲，`close` 会先 flush；
+- 每个阻塞读/写/复制/flush/close API 都有对应的 `*_task` 版本，接受同样的 `options`；
 - `read_task` / `write_task` 返回 task，socket 和文件都支持；
 - 文件异步 I/O 使用 libuv 线程池，不阻塞事件循环；
 - 同一文件同时只允许一个异步操作；异步未完成时同步 read/write/seek/tell/close 会报错；
 - `write_task` 返回实际写入字节数，可能部分写入；
 - buffered 流会代理底层流的异步读写；
-- 文件和 socket 共用 `std.io`，文件仍可用 `std.fs.seek` / `std.fs.tell`。
+- 文件和 socket 共用 `std.io`。
 

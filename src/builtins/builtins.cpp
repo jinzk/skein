@@ -650,6 +650,8 @@ struct value_t *call_builtin(int functype,
         return call_builder_builtin(functype, args);
     if (functype >= B_io_read && functype <= B_io_write_async)
         return call_io_builtin(functype, args);
+    if (functype >= B_io_read_text && functype <= B_io_close_task)
+        return call_io_builtin(functype, args);
     if (functype >= B_json_parse && functype <= B_json_stringify)
         return call_json_builtin(functype, args);
     if (functype >= B_encoding_decode && functype <= B_encoding_supports)

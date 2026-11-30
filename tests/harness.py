@@ -685,7 +685,7 @@ def check_extended_stdlib():
             "std process spawn stdin",
             "import std;\n"
             'let p = std.process.spawn_command("/bin/cat");\n'
-            'std.io.write_all(p["stdin"], "abc");\n'
+            'std.io.write_text(p["stdin"], "abc");\n'
             'std.io.close(p["stdin"]);\n'
             'let out: any = std.io.read(p["stdout"], 4096);\n'
             'std.io.print(std.bytes.to_string(out));\n'
@@ -708,7 +708,7 @@ def check_extended_stdlib():
             "std process spawn async",
             "import std;\n"
             'let p = std.process.spawn_command("/bin/echo", {"args": ["async"]});\n'
-            'let data = std.io.read_task(p["stdout"], 4096).wait();\n'
+            'let data: any = std.io.read_task(p["stdout"], 4096).wait();\n'
             'std.io.print(std.bytes.to_string(data));\n'
             'std.io.print(std.process.wait(p));\n',
             stdout_all=["async", "0"],
@@ -717,9 +717,9 @@ def check_extended_stdlib():
             "std process spawn async write",
             "import std;\n"
             'let p = std.process.spawn_command("/bin/cat");\n'
-            'std.io.print(std.io.write_task(p["stdin"], "abc").wait());\n'
+            'std.io.print(std.io.write_text_task(p["stdin"], "abc").wait());\n'
             'std.io.close(p["stdin"]);\n'
-            'let data = std.io.read_task(p["stdout"], 4096).wait();\n'
+            'let data: any = std.io.read_task(p["stdout"], 4096).wait();\n'
             'std.io.print(std.bytes.to_string(data));\n'
             'std.io.print(std.process.wait(p));\n',
             stdout_all=["3", "abc", "0"],
@@ -760,7 +760,7 @@ def check_extended_stdlib():
         check(
             "std io standard streams",
             "import std;\n"
-            'std.io.write_all(std.io.stdout, "hello\\n");\n'
+            'std.io.write_text(std.io.stdout, "hello\\n");\n'
             'std.io.flush(std.io.stdout);\n',
             stdout="hello",
         )

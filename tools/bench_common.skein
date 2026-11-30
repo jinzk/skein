@@ -48,8 +48,8 @@ package bench_common {
         what = script;
       }
       std.io.flush(std.io.stdout);
-      std.io.write_all(std.io.stderr, what + " failed with status "
-                       + str(status) + "\n");
+      std.io.write_text(std.io.stderr, what + " failed with status "
+                        + str(status) + "\n");
       std.sys.exit(1);
     }
     return elapsed;

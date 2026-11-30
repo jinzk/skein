@@ -2176,11 +2176,26 @@ def run_cases():
         'str(std.dict.has(std.ffi, "call_task")) + "," + '
         'str(std.dict.has(std.type, "package_name")) + "," + '
         'str(std.dict.has(std.type, "module_name")));\n'
+        '  std.io.println("io_new=" + '
+        'str(std.dict.has(std.io, "read_text")) + "," + '
+        'str(std.dict.has(std.io, "read_line_text")) + "," + '
+        'str(std.dict.has(std.io, "write_text")) + "," + '
+        'str(std.dict.has(std.io, "read_exact_task")) + "," + '
+        'str(std.dict.has(std.io, "read_all_task")) + "," + '
+        'str(std.dict.has(std.io, "read_line_task")) + "," + '
+        'str(std.dict.has(std.io, "read_text_task")) + "," + '
+        'str(std.dict.has(std.io, "read_line_text_task")) + "," + '
+        'str(std.dict.has(std.io, "write_all_task")) + "," + '
+        'str(std.dict.has(std.io, "write_text_task")) + "," + '
+        'str(std.dict.has(std.io, "copy_task")) + "," + '
+        'str(std.dict.has(std.io, "flush_task")) + "," + '
+        'str(std.dict.has(std.io, "close_task")));\n'
         "  let ends = std.thread.Channel.unbounded();\n"
         '  std.io.println("unbounded=" + str(ends[0].capacity));\n'
         "}\n"
         "main();\n",
-        stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1\nunbounded=-1\n",
+        stdout="stale=0\nprimary=1,1,1,1,1,1,1,1,1\n"
+        "io_new=1,1,1,1,1,1,1,1,1,1,1,1,1\nunbounded=-1\n",
     )
     check(
         "std list transformations",

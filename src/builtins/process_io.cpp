@@ -1,4 +1,5 @@
 #include "process_io.h"
+#include "io_options.h"
 
 #include "ast.h"
 #include "builtin_ids.h"
@@ -85,14 +86,11 @@ value_t *read_async_chunk(value_t *stream, long long max_bytes,
                           long long timeout_ms, std::string &error,
                           const char *timeout_message) {
     value_t *size = newintval(max_bytes);
-    value_t *timeout = timeout_ms > 0 ? newintval(timeout_ms) : nullptr;
-    std::vector<value_t *> args{stream, size};
-    if (timeout)
-        args.push_back(timeout);
+    value_t *options = io_timeout_options(timeout_ms);
+    std::vector<value_t *> args{stream, size, options};
     value_t *task = call_io(B_io_read_async, args);
     freeval(size);
-    if (timeout)
-        freeval(timeout);
+    freeval(options);
     if (!task) {
         error = "cannot start process pipe read";
         return nullptr;

@@ -102,8 +102,8 @@ def run_cases():
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", {stream_port}, '
             '1000, "ipv4");\n'
-            'std.io.write_all(s, "hello", 1000);\n'
-            "let data: any = std.io.read(s, 100, 1000);\n"
+            'std.io.write_text(s, "hello", {"timeout_ms": 1000});\n'
+            "let data: any = std.io.read(s, 100, {\"timeout_ms\": 1000});\n"
             "std.io.println(std.bytes.to_string(data));\n"
             "std.io.close(s);\n"
         )
@@ -137,8 +137,8 @@ def run_cases():
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", '
             f'{async_stream_port}, 1000, "ipv4");\n'
-            'std.io.write_task(s, "hello", 1000).wait()\n'
-            "let data = std.io.read_task(s, 100, 1000).wait();\n"
+            'std.io.write_text_task(s, "hello", {"timeout_ms": 1000}).wait()\n'
+            "let data: any = std.io.read_task(s, 100, {\"timeout_ms\": 1000}).wait();\n"
             "std.io.println(std.bytes.to_string(data));\n"
             "std.io.close(s);\n"
         )
@@ -153,7 +153,7 @@ def run_cases():
             "io buffered async",
             'import std;\n'
             f'let f = std.fs.open("{test_file}", "rb");\n'
-            'let b = std.io.buffered(f, 4);\n'
+            'let b = std.io.buffered(f, {"size": 4});\n'
             '(std.io.read_task(b, 2).wait()).length() == 2\n'
             '(std.io.read_task(b, 100).wait()).length() > 0\n'
             'std.io.close(b)\n',
@@ -2578,7 +2578,7 @@ def run_cases():
                     f'{{"ca_file": "{tls_cert}", '
                     '"alpn": ["h2", "http/1.1"]});\n'
                     "std.io.println(std.tls.alpn(t));\n"
-                    'std.io.write_all(t, "hello");\n'
+                    'std.io.write_text(t, "hello");\n'
                     "let data: any = std.io.read(t, 100);\n"
                     "std.io.println(std.bytes.to_string(data));\n"
                     "std.io.close(t);\n"
@@ -2682,7 +2682,7 @@ def run_cases():
                     f'"{default_key}");\n'
                     '  std.io.println("reused=" + str(std.tls.reused(t)));\n'
                     "  std.io.flush(std.io.stdout);\n"
-                    '  std.io.write(t, "x");\n'
+                    '  std.io.write_text(t, "x");\n'
                     "  std.io.flush(t);\n"
                     "  std.io.close(t);\n"
                     "}\n"
@@ -2850,7 +2850,7 @@ def run_cases():
                         '{"alpn": ["h2", "http/1.1"]});\n'
                         "std.io.println(std.tls.alpn(t));\n"
                         "let data = std.io.read(t, 100);\n"
-                        'std.io.write_all(t, "server:" + '
+                        'std.io.write_text(t, "server:" + '
                         "std.bytes.to_string(data));\n"
                         "std.io.close(t);\n"
                         "std.net.close(l);\n"
@@ -2916,8 +2916,9 @@ def run_cases():
                     f'{tls_async_port}, 1000);\n'
                     'let t = std.tls.client(s, "localhost", '
                     f'{{"ca_file": "{tls_cert}"}});\n'
-                    'std.io.write_task(t, "hello").wait();\n'
-                    "std.io.println(std.bytes.to_string(std.io.read_task(t, 100).wait()));\n"
+                    'std.io.write_text_task(t, "hello").wait();\n'
+                    "let data: any = std.io.read_task(t, 100).wait();\n"
+                    "std.io.println(std.bytes.to_string(data));\n"
                     "std.io.close(t);\n"
                 )
                 tls_async_thread.join(timeout=5)
@@ -3198,7 +3199,7 @@ def run_cases():
                         f'  let t = std.tls.server(c, "{active_cert}", '
                         f'"{active_key}");\n'
                         "  let data = std.io.read(t, 100);\n"
-                        "  std.io.write_all(t, std.bytes.to_string(data));\n"
+                        "  std.io.write_text(t, std.bytes.to_string(data));\n"
                         "  std.io.close(t);\n"
                         "}\n"
                         "std.net.close(l);\n"
@@ -3314,7 +3315,7 @@ def run_cases():
                         f'"{mtls_server_key}", {{"client_ca_file": '
                         f'"{ca_cert}", "client_auth": "{auth}"}});\n'
                         "let data = std.io.read(t, 100);\n"
-                        'std.io.write_all(t, "mtls:" + '
+                        'std.io.write_text(t, "mtls:" + '
                         "std.bytes.to_string(data));\n"
                         "std.io.close(t);\n"
                         "std.net.close(l);\n"
@@ -3428,8 +3429,9 @@ def run_cases():
                     f'  "cert_file": "{mtls_client_cert}",\n'
                     f'  "key_file": "{mtls_client_key}"\n'
                     "});\n"
-                    'std.io.write_all(t, "hello");\n'
-                    'std.io.println(std.bytes.to_string(std.io.read(t, 100)));\n'
+                    'std.io.write_text(t, "hello");\n'
+                    'let data: any = std.io.read(t, 100);\n'
+                    'std.io.println(std.bytes.to_string(data));\n'
                     "std.io.close(t);\n"
                 )
                 py_thread.join(timeout=5)
@@ -4263,7 +4265,7 @@ def run_cases():
                 "let req = std.http.accept(s, 5000);\n"
                 "let stream = std.http.upgrade(req);\n"
                 "let data = std.io.read(stream, 100);\n"
-                'std.io.write_all(stream, "echo:" + '
+                'std.io.write_text(stream, "echo:" + '
                 "std.bytes.to_string(data as bytes));\n"
                 "std.io.close(stream);\n"
                 "std.http.close(s);\n"
@@ -4337,7 +4339,7 @@ def run_cases():
             f'"http://127.0.0.1:{upgrade_server_port}/", '
             '{"upgrade": true, "headers": {"Upgrade": "test"}});\n'
             'std.io.println(str(a["status"]) + " " + str(a["upgraded"]));\n'
-            'std.io.write_all(a["socket"], "one");\n'
+            'std.io.write_text(a["socket"], "one");\n'
             'let one: any = std.io.read(a["socket"], 100);\n'
             'std.io.println(std.bytes.to_string(one));\n'
             'std.io.close(a["socket"]);\n'
@@ -4345,7 +4347,7 @@ def run_cases():
             f'"http://127.0.0.1:{upgrade_server_port}/", '
             '{"upgrade": true, "headers": {"Upgrade": "test"}}).wait();\n'
             'std.io.println(str(b["status"]) + " " + str(b["upgraded"]));\n'
-            'std.io.write_all(b["socket"], "two");\n'
+            'std.io.write_text(b["socket"], "two");\n'
             'let two: any = std.io.read(b["socket"], 100);\n'
             'std.io.println(std.bytes.to_string(two));\n'
             'std.io.close(b["socket"]);\n',

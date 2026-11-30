@@ -1,4 +1,5 @@
 #include "process_spawn.h"
+#include "io_options.h"
 
 #include "ast.h"
 #include "async_support.h"
@@ -974,7 +975,8 @@ value_t *spawn_entry_process(const value_t *entry, const value_t *message,
         return nullptr;
     }
     std::vector<value_t *> write_args{dupval(stdin_pipe),
-                                     newbytesval(request), newintval(0)};
+                                     newbytesval(request),
+                                     io_timeout_options(0)};
     value_t *written = call_io_builtin(B_io_write_all, write_args);
     free_value_list(write_args);
     if (!written) {
@@ -998,7 +1000,7 @@ value_t *read_process_encoded_result(value_t *process, long long timeout_ms) {
     if (!stdout_pipe)
         return newerrorval("process", "process has no stdout pipe");
     std::vector<value_t *> read_args{dupval(stdout_pipe),
-                                     newintval(64 * 1024 * 1024)};
+                                     io_limit_options(64 * 1024 * 1024)};
     value_t *data = call_io_builtin(B_io_read_all, read_args);
     free_value_list(read_args);
     std::vector<value_t *> wait_args{dupval(process)};

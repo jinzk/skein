@@ -1,4 +1,5 @@
 ﻿#include "http.h"
+#include "io_options.h"
 
 #include "net_internal.h"
 #include "text_internal.h"
@@ -551,7 +552,7 @@ bool read_message(value_t *socket, bool request, long long timeout_ms,
         std::vector<value_t *> args;
         args.push_back(dupval(socket));
         args.push_back(newintval(8192));
-        args.push_back(newintval(timeout_ms));
+        args.push_back(io_timeout_options(timeout_ms));
         value_t *chunk = NULL;
         if (timed_out) {
             eval_capture_snapshot snapshot;
@@ -1064,7 +1065,7 @@ bool read_pull_body_chunk(http1_pull_body *body) {
     std::vector<value_t *> args;
     args.push_back(dupval(body->stream));
     args.push_back(newintval(8192));
-    args.push_back(newintval(body->timeout_ms));
+    args.push_back(io_timeout_options(body->timeout_ms));
     value_t *chunk =
         await_task_value(call_io(B_io_read_async, args));
     if (!chunk)
@@ -1147,7 +1148,7 @@ bool read_request_headers_async(
         std::vector<value_t *> args;
         args.push_back(dupval(socket));
         args.push_back(newintval(8192));
-        args.push_back(newintval(timeout_ms));
+        args.push_back(io_timeout_options(timeout_ms));
         value_t *chunk =
             await_task_value(call_io(B_io_read_async, args));
         if (!chunk)
@@ -1295,7 +1296,7 @@ bool write_stream_data(value_t *stream, const std::string &data,
     std::vector<value_t *> args;
     args.push_back(dupval(stream));
     args.push_back(newbytesval(data));
-    args.push_back(newintval(timeout_ms));
+    args.push_back(io_timeout_options(timeout_ms));
     value_t *written = call_io(B_io_write_all, args);
     if (!written)
         return false;
@@ -1715,7 +1716,7 @@ value_t *do_request_once(const std::string &method,
         std::vector<value_t *> write_args;
         write_args.push_back(dupval(stream));
         write_args.push_back(newbytesval(request));
-        write_args.push_back(newintval(timeout_ms));
+        write_args.push_back(io_timeout_options(timeout_ms));
         value_t *written = call_io(B_io_write_all, write_args);
         bool ok = written != NULL;
         if (written)
@@ -1795,7 +1796,7 @@ value_t *do_request_once(const std::string &method,
         std::vector<value_t *> write_args;
         write_args.push_back(dupval(stream));
         write_args.push_back(newbytesval(request));
-        write_args.push_back(newintval(timeout_ms));
+        write_args.push_back(io_timeout_options(timeout_ms));
         value_t *written = call_io(B_io_write_all, write_args);
         bool ok = written != NULL;
         if (written)
@@ -1889,7 +1890,7 @@ bool async_write(value_t *socket, const std::string &data,
     std::vector<value_t *> args;
     args.push_back(dupval(socket));
     args.push_back(newbytesval(data));
-    args.push_back(newintval(timeout_ms));
+    args.push_back(io_timeout_options(timeout_ms));
     value_t *result =
         await_task_value(call_io(B_io_write_async, args));
     if (!result)
@@ -1941,7 +1942,7 @@ bool read_message_async(value_t *socket, bool request,
         std::vector<value_t *> args;
         args.push_back(dupval(socket));
         args.push_back(newintval(8192));
-        args.push_back(newintval(timeout_ms));
+        args.push_back(io_timeout_options(timeout_ms));
         value_t *chunk =
             await_task_value(call_io(B_io_read_async, args));
         if (!chunk)
@@ -3143,7 +3144,7 @@ value_t *http_respond(const std::vector<value_t *> &args) {
     std::vector<value_t *> write_args;
     write_args.push_back(dupval(socket));
     write_args.push_back(newbytesval(response));
-    write_args.push_back(newintval(0));
+    write_args.push_back(io_timeout_options(0));
     value_t *written = call_io(B_io_write_all, write_args);
     if (!written) {
         close_socket(socket);
@@ -7275,7 +7276,7 @@ value_t *http_upgrade(const std::vector<value_t *> &args) {
     std::vector<value_t *> write_args;
     write_args.push_back(dupval(socket));
     write_args.push_back(newbytesval(response));
-    write_args.push_back(newintval(0));
+    write_args.push_back(io_timeout_options(0));
     value_t *written = call_io(B_io_write_all, write_args);
     if (!written)
         return NULL;

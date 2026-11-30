@@ -3177,7 +3177,7 @@ stderr "pipe"（默认）或 "inherit"
 
 let p = std.process.spawn_command("/bin/cat");
 
-std.io.write_all(p["stdin"], "hello");
+std.io.write_text(p["stdin"], "hello");
 std.io.close(p["stdin"]);
 
 print(std.bytes.to_string(std.io.read(p["stdout"], 4096)));

@@ -1,4 +1,5 @@
 #include "http2.h"
+#include "io_options.h"
 
 #include "net_internal.h"
 #include "text_internal.h"
@@ -796,7 +797,7 @@ bool h2_write(h2_connection *connection, const std::string &data) {
         std::vector<value_t *> args;
         args.push_back(dupval(connection->stream));
         args.push_back(newbytesval(data));
-        args.push_back(newintval(connection->timeout_ms));
+        args.push_back(io_timeout_options(connection->timeout_ms));
         value_t *written = call_io(B_io_write_all, args);
         if (!written)
             return false;
@@ -806,7 +807,7 @@ bool h2_write(h2_connection *connection, const std::string &data) {
     std::vector<value_t *> args;
     args.push_back(dupval(connection->stream));
     args.push_back(newbytesval(data));
-    args.push_back(newintval(connection->timeout_ms));
+    args.push_back(io_timeout_options(connection->timeout_ms));
     value_t *task = call_io(B_io_write_async, args);
     value_t *written = await_task_value(task);
     if (!written)
@@ -819,7 +820,7 @@ value_t *h2_read(h2_connection *connection) {
     std::vector<value_t *> args;
     args.push_back(dupval(connection->stream));
     args.push_back(newintval(8192));
-    args.push_back(newintval(connection->timeout_ms));
+    args.push_back(io_timeout_options(connection->timeout_ms));
     if (!connection->async)
         return call_io(B_io_read, args);
     return await_task_value(call_io(B_io_read_async, args));

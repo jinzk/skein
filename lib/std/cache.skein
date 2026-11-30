@@ -184,7 +184,8 @@ package cache {
 
   func _ensure(state, count) {
     while ((state.buffer).length() < count) {
-      let chunk = std.io.read(state.stream as stream, 4096, state.read_timeout_ms);
+      let chunk = std.io.read(state.stream as stream, 4096,
+                              {"timeout_ms": state.read_timeout_ms});
       if (chunk == null || (chunk).length() == 0) {
         state.closed = true;
         std.error.fail!("std.cache: connection closed");
@@ -220,7 +221,8 @@ package cache {
     _ensure(state, 2);
     let end = _line_end(state.buffer);
     while (end < 0) {
-      let chunk = std.io.read(state.stream as stream, 4096, state.read_timeout_ms);
+      let chunk = std.io.read(state.stream as stream, 4096,
+                              {"timeout_ms": state.read_timeout_ms});
       if (chunk == null || (chunk).length() == 0) {
         state.closed = true;
         std.error.fail!("std.cache: connection closed");
@@ -307,8 +309,9 @@ package cache {
       payload = std.bytes.concat(payload, data);
       payload = std.bytes.concat(payload, _CRLF);
     }
-    let written = std.io.write_all(state.stream as stream, payload as bytes,
-                                   state.write_timeout_ms);
+    let written = std.io.write_all(
+      state.stream as stream, payload as bytes,
+      {"timeout_ms": state.write_timeout_ms});
     if (written == null || written != (payload).length()) {
       state.closed = true;
       std.error.fail!("std.cache: failed to write command");

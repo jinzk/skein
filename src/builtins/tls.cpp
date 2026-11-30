@@ -1,4 +1,5 @@
 #include "tls.h"
+#include "io_options.h"
 
 #include "ast.h"
 #include "diagnostics.h"
@@ -585,7 +586,7 @@ tls_read_fn async_reader(value_t *source) {
         std::vector<value_t *> args;
         args.push_back(dupval(source));
         args.push_back(newintval(16384));
-        args.push_back(newintval(timeout));
+        args.push_back(io_timeout_options(timeout));
         value_t *task_value = call_io(B_io_read_async, args);
         if (!task_value) {
             if (error.empty())
@@ -623,7 +624,7 @@ tls_write_fn async_writer(value_t *source) {
             std::vector<value_t *> args;
             args.push_back(dupval(source));
             args.push_back(newbytesval(data.substr(written)));
-            args.push_back(newintval(timeout));
+            args.push_back(io_timeout_options(timeout));
             value_t *task_value = call_io(B_io_write_async, args);
             if (!task_value) {
                 if (error.empty())

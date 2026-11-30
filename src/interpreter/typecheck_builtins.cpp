@@ -1108,10 +1108,6 @@ const TypeNode *stream_type() { return type_builtin(TYPE_STREAM); }
 const TypeNode *bytes_type() { return type_builtin(TYPE_BYTES); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
-const TypeNode *bytes_or_text() {
-    return type_container(TYPE_UNION, {bytes_type(), text()});
-}
-
 const TypeNode *poly_var(const char *name) { return type_variable(name); }
 
 const TypeNode *poly_list(const TypeNode *element) {
@@ -1476,15 +1472,43 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
                             null_type);
 
     if (path == "std.io.read_task")
-        return poly_builtin({stream_type, integer_type, integer_type},
+        return poly_builtin({stream_type, integer_type, dict_any},
+                            poly_task(type_nullable(bytes_type)), 1);
+    if (path == "std.io.read_exact_task")
+        return poly_builtin({stream_type, integer_type, dict_any},
                             poly_task(bytes_type), 1);
+    if (path == "std.io.read_all_task")
+        return poly_builtin({stream_type, dict_any},
+                            poly_task(bytes_type), 1);
+    if (path == "std.io.read_line_task")
+        return poly_builtin({stream_type, dict_any},
+                            poly_task(type_nullable(bytes_type)), 1);
+    if (path == "std.io.read_text_task")
+        return poly_builtin({stream_type, integer_type, dict_any},
+                            poly_task(type_nullable(text())), 1);
+    if (path == "std.io.read_line_text_task")
+        return poly_builtin({stream_type, dict_any},
+                            poly_task(type_nullable(text())), 1);
     if (path == "std.io.write_task")
-        return poly_builtin(
-            {stream_type, type_container(TYPE_UNION, {bytes_type, text()}),
-             integer_type},
-            poly_task(integer_type), 1);
+        return poly_builtin({stream_type, bytes_type, dict_any},
+                            poly_task(integer_type), 1);
+    if (path == "std.io.write_all_task")
+        return poly_builtin({stream_type, bytes_type, dict_any},
+                            poly_task(integer_type), 1);
+    if (path == "std.io.write_text_task")
+        return poly_builtin({stream_type, text(), dict_any},
+                            poly_task(integer_type), 1);
+    if (path == "std.io.copy_task")
+        return poly_builtin({stream_type, stream_type, dict_any},
+                            poly_task(integer_type), 1);
+    if (path == "std.io.flush_task")
+        return poly_builtin({stream_type, dict_any},
+                            poly_task(null_type), 1);
+    if (path == "std.io.close_task")
+        return poly_builtin({stream_type, dict_any},
+                            poly_task(bool_type), 1);
     if (path == "std.io.buffered")
-        return poly_builtin({stream_type, integer_type}, stream_type, 1);
+        return poly_builtin({stream_type, dict_any}, stream_type, 1);
     if (path == "std.fs.open")
         return poly_builtin({text(), text()}, file_type());
 
@@ -1615,6 +1639,7 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
 }
 
 const TypeNode *builtin_function_type(int functype) {
+    const TypeNode *dict_any = poly_dict(text(), any_type());
     switch (functype) {
         case B_sqrt:
         case B_exp:
@@ -1786,13 +1811,12 @@ const TypeNode *builtin_function_type(int functype) {
                                 null_type(), 1);
 
         case B_io_read:
-            return poly_builtin(
-                {stream_type(), integer(), integer()},
-                type_nullable(bytes_type()), 1);
+            return poly_builtin({stream_type(), integer(), dict_any},
+                                type_nullable(bytes_type()), 1);
         case B_io_write:
         case B_io_write_all:
-            return poly_builtin(
-                {stream_type(), bytes_or_text(), integer()}, integer(), 1);
+            return poly_builtin({stream_type(), bytes_type(), dict_any},
+                                integer(), 1);
         case B_io_flush:
             return builtin_sig({stream_type()}, null_type());
         case B_io_close:
@@ -1802,32 +1826,68 @@ const TypeNode *builtin_function_type(int functype) {
         case B_io_seekable:
             return builtin_sig({stream_type()}, boolean());
         case B_io_seek:
-            return poly_builtin(
-                {stream_type(), integer(), integer()}, integer(), 1);
+            return poly_builtin({stream_type(), integer(), dict_any},
+                                integer(), 1);
         case B_io_tell:
             return builtin_sig({stream_type()}, integer());
         case B_io_read_exact:
-            return poly_builtin(
-                {stream_type(), integer(), integer()}, bytes_type(), 1);
+            return poly_builtin({stream_type(), integer(), dict_any},
+                                bytes_type(), 1);
         case B_io_read_all:
-            return poly_builtin({stream_type(), integer()}, bytes_type(), 1);
+            return poly_builtin({stream_type(), dict_any}, bytes_type(), 1);
         case B_io_read_line:
-            return poly_builtin(
-                {stream_type(), integer()}, type_nullable(bytes_type()), 1);
+            return poly_builtin({stream_type(), dict_any},
+                                type_nullable(bytes_type()), 1);
+        case B_io_read_text:
+            return poly_builtin({stream_type(), integer(), dict_any},
+                                type_nullable(text()), 1);
+        case B_io_read_line_text:
+            return poly_builtin({stream_type(), dict_any},
+                                type_nullable(text()), 1);
+        case B_io_write_text:
+            return poly_builtin({stream_type(), text(), dict_any},
+                                integer(), 1);
         case B_io_copy:
-            return poly_builtin(
-                {stream_type(), stream_type(), integer()}, integer(), 1);
+            return poly_builtin({stream_type(), stream_type(), dict_any},
+                                integer(), 1);
         case B_io_buffered:
-            return poly_builtin(
-                {stream_type(), integer()}, stream_type(), 1);
+            return poly_builtin({stream_type(), dict_any}, stream_type(), 1);
         case B_io_read_async:
-            return poly_builtin(
-                {stream_type(), integer(), integer()},
-                poly_task(bytes_type()), 1);
+            return poly_builtin({stream_type(), integer(), dict_any},
+                                poly_task(type_nullable(bytes_type())), 1);
+        case B_io_read_exact_task:
+            return poly_builtin({stream_type(), integer(), dict_any},
+                                poly_task(bytes_type()), 1);
+        case B_io_read_all_task:
+            return poly_builtin({stream_type(), dict_any},
+                                poly_task(bytes_type()), 1);
+        case B_io_read_line_task:
+            return poly_builtin({stream_type(), dict_any},
+                                poly_task(type_nullable(bytes_type())), 1);
+        case B_io_read_text_task:
+            return poly_builtin({stream_type(), integer(), dict_any},
+                                poly_task(type_nullable(text())), 1);
+        case B_io_read_line_text_task:
+            return poly_builtin({stream_type(), dict_any},
+                                poly_task(type_nullable(text())), 1);
         case B_io_write_async:
-            return poly_builtin(
-                {stream_type(), bytes_or_text(), integer()},
-                poly_task(integer()), 1);
+            return poly_builtin({stream_type(), bytes_type(), dict_any},
+                                poly_task(integer()), 1);
+        case B_io_write_all_task:
+            return poly_builtin({stream_type(), bytes_type(), dict_any},
+                                poly_task(integer()), 1);
+        case B_io_write_text_task:
+            return poly_builtin({stream_type(), text(), dict_any},
+                                poly_task(integer()), 1);
+        case B_io_copy_task:
+            return poly_builtin({stream_type(), stream_type(), dict_any},
+                                poly_task(integer()), 1);
+        case B_io_flush_task:
+            return poly_builtin({stream_type(), dict_any},
+                                poly_task(null_type()), 1);
+        case B_io_close_task:
+            return poly_builtin({stream_type(), dict_any},
+                                poly_task(boolean()), 1);
 
         case B_fs_listdir:
         case B_fs_glob:

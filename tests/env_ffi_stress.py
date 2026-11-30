@@ -65,7 +65,7 @@ def pool_isolation(tmp):
             "  std.fs.chdir(payload[\"dir\"]);\n"
             "  std.task.sleep(1).wait();\n"
             "  let out = std.fs.open(\"marker.txt\", \"wb\");\n"
-            "  std.io.write_all(out, \"marker-\" + str(n));\n"
+            "  std.io.write_text(out, \"marker-\" + str(n));\n"
             "  std.io.close(out);\n"
             "  return {\"n\": n, \"env\": std.env.get(\"SKEIN_STRESS_ENV\", \"\"),\n"
             "          \"cwd\": std.fs.cwd()};\n"

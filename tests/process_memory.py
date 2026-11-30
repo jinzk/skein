@@ -34,8 +34,8 @@ def main():
             "import std;\n"
             f'let parent = std.process.spawn_command("{skein_path(BIN)}", '
             '{"args": ["' + skein_path(parent) + '"]});\n'
-            'let leaf_pid = int(std.bytes.to_string('
-            'std.io.read_line(parent["stdout"])));\n'
+            'let leaf_line: any = std.io.read_line(parent["stdout"]);\n'
+            'let leaf_pid = int(std.bytes.to_string(leaf_line));\n'
             "std.task.sleep(300).wait();\n"
             'std.io.println("parent_rss=" + str(std.process.rss(parent) > 0));\n'
             'std.io.println("leaf_rss=" + str(std.process.rss(leaf_pid) > 0));\n'

@@ -1,4 +1,5 @@
 #include "websocket.h"
+#include "io_options.h"
 
 #include "net_internal.h"
 #include "text_internal.h"
@@ -261,7 +262,7 @@ bool ws_write(ws_connection *connection, const std::string &data,
         value_t *written = call_io(B_io_write_all,
                                    {dupval(connection->stream),
                                     newbytesval(data),
-                                    newintval(timeout_ms)});
+                                    io_timeout_options(timeout_ms)});
         if (!written)
             return false;
         freeval(written);
@@ -270,7 +271,7 @@ bool ws_write(ws_connection *connection, const std::string &data,
     value_t *written = await_task_value(
         call_io(B_io_write_async, {dupval(connection->stream),
                                    newbytesval(data),
-                                   newintval(timeout_ms)}));
+                                   io_timeout_options(timeout_ms)}));
     if (!written)
         return false;
     freeval(written);
@@ -282,14 +283,14 @@ value_t *ws_read_exact(ws_connection *connection, std::size_t count,
     if (!async)
         return call_io(B_io_read_exact,
                        {dupval(connection->stream), newintval(count),
-                        newintval(timeout_ms)});
+                        io_timeout_options(timeout_ms)});
     std::string output;
     while (output.size() < count) {
         std::size_t remaining = count - output.size();
         value_t *chunk = await_task_value(
             call_io(B_io_read_async,
                     {dupval(connection->stream), newintval(remaining),
-                     newintval(timeout_ms)}));
+                     io_timeout_options(timeout_ms)}));
         if (!chunk)
             return NULL;
         if (chunk->type == T_null) {

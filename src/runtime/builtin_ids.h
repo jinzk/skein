@@ -516,7 +516,22 @@ enum bifs {
     B_assert_schema,
     B_tuple,
     B_pair,
-    B_http_server
+    B_http_server,
+    /* Appended std.io builtins.  Keep these at the end: builtin IDs are
+     * serialized as raw functype values in worker/thread transfers. */
+    B_io_read_text,
+    B_io_read_line_text,
+    B_io_write_text,
+    B_io_read_exact_task,
+    B_io_read_all_task,
+    B_io_read_line_task,
+    B_io_read_text_task,
+    B_io_read_line_text_task,
+    B_io_write_all_task,
+    B_io_write_text_task,
+    B_io_copy_task,
+    B_io_flush_task,
+    B_io_close_task
 };
 
 #endif

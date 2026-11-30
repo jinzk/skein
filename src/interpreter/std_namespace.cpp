@@ -291,10 +291,23 @@ value_t *build_namespace_impl() {
         {"read_exact", B_io_read_exact},
         {"read_all", B_io_read_all},
         {"read_line", B_io_read_line},
+        {"read_text", B_io_read_text},
+        {"read_line_text", B_io_read_line_text},
+        {"write_text", B_io_write_text},
         {"copy", B_io_copy},
         {"buffered", B_io_buffered},
         {"read_task", B_io_read_async},
+        {"read_exact_task", B_io_read_exact_task},
+        {"read_all_task", B_io_read_all_task},
+        {"read_line_task", B_io_read_line_task},
+        {"read_text_task", B_io_read_text_task},
+        {"read_line_text_task", B_io_read_line_text_task},
         {"write_task", B_io_write_async},
+        {"write_all_task", B_io_write_all_task},
+        {"write_text_task", B_io_write_text_task},
+        {"copy_task", B_io_copy_task},
+        {"flush_task", B_io_flush_task},
+        {"close_task", B_io_close_task},
     });
     dict_value_t *io_dict = (dict_value_t *)io_module;
     io_dict->payload->items.push_back(std::make_pair(

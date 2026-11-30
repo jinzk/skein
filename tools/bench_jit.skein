@@ -30,7 +30,7 @@ func usage_text() {
 
 func die(message) {
   std.io.flush(std.io.stdout);
-  std.io.write_all(std.io.stderr, message + "\n");
+  std.io.write_text(std.io.stderr, message + "\n");
   std.sys.exit(2);
 }
 
@@ -154,7 +154,7 @@ func run({bin, repeats, check, json, max_ratio, fib_speedup}) {
   if ((failures).length() > 0) {
     std.io.flush(std.io.stdout);
     for message in failures {
-      std.io.write_all(std.io.stderr, "FAIL: " + message + "\n");
+      std.io.write_text(std.io.stderr, "FAIL: " + message + "\n");
     }
     std.sys.exit(1);
   }

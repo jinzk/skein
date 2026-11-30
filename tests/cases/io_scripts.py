@@ -154,6 +154,8 @@ def run_cases():
         quoted_stream = stream_path.replace("\\", "\\\\")
         stream_copy = os.path.join(tmp, "stream-copy.bin")
         quoted_stream_copy = stream_copy.replace("\\", "\\\\")
+        text_stream = os.path.join(tmp, "io-text.bin")
+        quoted_text_stream = text_stream.replace("\\", "\\\\")
         check(
             "io file stream",
             f'import std;\n'
@@ -161,7 +163,7 @@ def run_cases():
             f'std.io.readable(f)\n'
             f'std.io.writable(f)\n'
             f'std.io.seekable(f)\n'
-            f'std.io.write_all(f, "hello\\nworld\\n")\n'
+            f'std.io.write_text(f, "hello\\nworld\\n")\n'
             f'std.io.flush(f)\n'
             f'std.fs.seek(f, 0, 0)\n'
             f'let first: any = std.io.read(f, 5);\n'
@@ -170,7 +172,7 @@ def run_cases():
             f'let line: any = std.io.read_line(f);\n'
             f'std.bytes.to_string(line)\n'
             f'std.fs.seek(f, 0, 0)\n'
-            f'(std.io.read_all(f, 100)).length()\n'
+            f'(std.io.read_all(f, {{"limit": 100}})).length()\n'
             f'std.io.eof(f)\n'
             f'std.fs.seek(f, 0, 0)\n'
             f'std.bytes.to_string(std.io.read_exact(f, 5))\n'
@@ -181,6 +183,70 @@ def run_cases():
                 "= hello", "= world", "= 12", "= true",
                 "= hello", "= true", "= false",
             ],
+        )
+        check(
+            "io text api",
+            f'import std;\n'
+            f'let f = std.fs.open("{quoted_text_stream}", "w+b");\n'
+            f'std.io.write_text(f, "hello\\n", {{"encoding": "utf-8"}})\n'
+            f'std.io.flush(f)\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.read_text(f, 16, {{"encoding": "utf-8"}})\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.read_line_text(f, {{"encoding": "utf-8"}})\n'
+            f'std.io.close(f)\n',
+            stdout_all=["= 6", "= 0", "= hello\n", "= hello", "= true"],
+        )
+        check(
+            "io task variants",
+            f'import std;\n'
+            f'let f = std.fs.open("{quoted_stream_copy}", "w+b");\n'
+            f'std.io.write_text_task(f, "hello\\n").wait()\n'
+            f'std.io.flush_task(f).wait()\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.read_text_task(f, 16).wait()\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.read_line_text_task(f).wait()\n'
+            f'std.io.close_task(f).wait()\n',
+            stdout_all=["= 6", "= 0", "= hello\n", "= hello", "= true"],
+        )
+        check(
+            "io composite task api",
+            f'import std;\n'
+            f'let f = std.fs.open("{quoted_text_stream}", "w+b");\n'
+            f'std.io.write_all_task(f, std.bytes.from_string('
+            f'"hello\\nworld\\n")).wait()\n'
+            f'std.io.flush_task(f).wait()\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.bytes.to_string(std.io.read_exact_task(f, 5).wait())\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'(std.io.read_all_task(f, {{"limit": 100}}).wait()).length()\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'let line: any = std.io.read_line_task(f).wait();\n'
+            f'std.bytes.to_string(line)\n'
+            f'std.io.close_task(f).wait()\n'
+            f'let src = std.fs.open("{quoted_text_stream}", "rb");\n'
+            f'let dst = std.fs.open("{quoted_stream_copy}", "w+b");\n'
+            f'std.io.copy_task(src, dst).wait()\n'
+            f'std.io.close_task(dst).wait()\n'
+            f'std.io.close_task(src).wait()\n'
+            f'let check = std.fs.open("{quoted_stream_copy}", "rb");\n'
+            f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}}))\n'
+            f'std.io.close(check)\n',
+            stdout_all=[
+                "= 12", "= hello", "= 12", "= hello", "= true",
+                "= 12", "= true", "= true", "= hello\nworld\n", "= true",
+            ],
+        )
+        check(
+            "io structured error kind",
+            f'import std;\n'
+            f'let f = std.fs.open("{quoted_text_stream}", "rb");\n'
+            f'let r = std.result.capture(func() {{ '
+            f'return std.io.read_exact(f, 100); }});\n'
+            f'std.error.kind(std.result.error(r))\n'
+            f'std.io.close(f)\n',
+            stdout_all=["= io.unexpected_eof", "= true"],
         )
         check(
             "io file eof read",
@@ -197,11 +263,11 @@ def run_cases():
             f'import std;\n'
             f'let src = std.fs.open("{quoted_stream}", "rb");\n'
             f'let dst = std.fs.open("{quoted_stream_copy}", "w+b");\n'
-            f'std.io.copy(dst, src)\n'
+            f'std.io.copy(src, dst)\n'
             f'std.io.close(dst)\n'
             f'std.io.close(src)\n'
             f'let check = std.fs.open("{quoted_stream_copy}", "rb");\n'
-            f'std.bytes.to_string(std.io.read_all(check, 100)) == "hello\\nworld\\n"\n'
+            f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}})) == "hello\\nworld\\n"\n'
             f'std.io.close(check)\n',
             stdout_all=["= 12", "= true", "= true", "= true", "= true"],
         )
@@ -209,7 +275,7 @@ def run_cases():
             "io buffered read",
             f'import std;\n'
             f'let f = std.fs.open("{quoted_stream}", "rb");\n'
-            f'let r = std.io.buffered(f, 4);\n'
+            f'let r = std.io.buffered(f, {{"size": 4}});\n'
             f'let c0: any = std.io.read(r, 2);\n'
             f'let c1: any = std.io.read(r, 2);\n'
             f'let c2: any = std.io.read(r, 2);\n'
@@ -234,11 +300,11 @@ def run_cases():
             "io buffered write close flush",
             f'import std;\n'
             f'let f = std.fs.open("{quoted_stream_copy}", "w+b");\n'
-            f'let w = std.io.buffered(f, 4);\n'
-            f'std.io.write_all(w, "buffered data")\n'
+            f'let w = std.io.buffered(f, {{"size": 4}});\n'
+            f'std.io.write_text(w, "buffered data")\n'
             f'std.io.close(w)\n'
             f'let check = std.fs.open("{quoted_stream_copy}", "rb");\n'
-            f'std.bytes.to_string(std.io.read_all(check, 100))\n'
+            f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}}))\n'
             f'std.io.close(check)\n',
             stdout_all=["= 13", "= true", "= buffered data", "= true"],
         )
@@ -247,10 +313,10 @@ def run_cases():
             f'import std;\n'
             f'let f = std.fs.open("{quoted_stream}", "rb");\n'
             f'std.io.tell(f)\n'
-            f'std.io.seek(f, 6, 0)\n'
+            f'std.io.seek(f, 6, {{"whence": 0}})\n'
             f'std.io.tell(f)\n'
             f'std.bytes.to_string(std.io.read_exact(f, 1))\n'
-            f'std.io.seek(f, 0, 0)\n'
+            f'std.io.seek(f, 0, {{"whence": 0}})\n'
             f'std.io.tell(f)\n'
             f'std.io.close(f)\n',
             stdout_all=["= 0", "= 6", "= 6", "= w", "= 0", "= 0", "= true"],
@@ -259,12 +325,12 @@ def run_cases():
             "io buffered seek tell",
             f'import std;\n'
             f'let f = std.fs.open("{quoted_stream}", "rb");\n'
-            f'let b = std.io.buffered(f, 4);\n'
+            f'let b = std.io.buffered(f, {{"size": 4}});\n'
             f'std.io.tell(b)\n'
             f'let head: any = std.io.read(b, 2);\n'
             f'std.bytes.to_string(head)\n'
             f'std.io.tell(b)\n'
-            f'std.io.seek(b, 6, 0)\n'
+            f'std.io.seek(b, 6, {{"whence": 0}})\n'
             f'std.io.tell(b)\n'
             f'std.bytes.to_string(std.io.read_exact(b, 1))\n'
             f'std.io.close(b)\n',
@@ -274,10 +340,11 @@ def run_cases():
             "io file async",
             f'import std;\n'
             f'let w = std.fs.open("{quoted_stream_copy}", "w+b");\n'
-            f'std.io.write_task(w, "file async data").wait()\n'
+            f'std.io.write_text_task(w, "file async data").wait()\n'
             f'std.io.close(w)\n'
             f'let r = std.fs.open("{quoted_stream_copy}", "rb");\n'
-            f'std.bytes.to_string(std.io.read_task(r, 4).wait())\n'
+            f'let first: any = std.io.read_task(r, 4).wait();\n'
+            f'std.bytes.to_string(first)\n'
             f'(std.io.read_task(r, 100).wait()).length()\n'
             f'std.io.read_task(r, 100).wait() == null\n'
             f'std.io.eof(r)\n'

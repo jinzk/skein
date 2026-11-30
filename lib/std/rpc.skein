@@ -838,7 +838,7 @@ package rpc {
       if (hybrid) {
         ready["protocol"] = "hybrid";
       }
-      std.io.write_all(output, _encode_line(options, ready) + "\n");
+      std.io.write_text(output, _encode_line(options, ready) + "\n");
       std.io.flush(output);
     }
 
@@ -910,7 +910,7 @@ package rpc {
         }
       }
 
-      std.io.write_all(output, _encode_line(options, response) + "\n");
+      std.io.write_text(output, _encode_line(options, response) + "\n");
       if ((response_body).length() > 0) {
         std.io.write_all(output, response_body);
       }

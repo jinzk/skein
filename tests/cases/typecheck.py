@@ -1766,7 +1766,7 @@ def run_cases():
           "  let u: udp_socket = std.net.udp_bind(\"127.0.0.1\", 0);\n"
           "  let cu: socket = u;\n"
           "  let st: stream = std.fs.open(\"/tmp/x\", \"w\");\n"
-          "  let buf: stream = std.io.buffered(st, 1024);\n"
+          "  let buf: stream = std.io.buffered(st, {\"size\": 1024});\n"
           "  let wt: task[websocket] =\n"
           "    std.websocket.connect_task(\"ws://x\");\n"
           "}\n",
@@ -1784,7 +1784,7 @@ def run_cases():
           "import std;\n"
           "func check() {\n"
           "  let s: stream =\n"
-          "    std.io.buffered(std.fs.open(\"/tmp/x\", \"w\"), 4);\n"
+          "    std.io.buffered(std.fs.open(\"/tmp/x\", \"w\"), {\"size\": 4});\n"
           "  let f: file = s;\n"
           "}\n",
           stderr="type error: expected file, got stream")

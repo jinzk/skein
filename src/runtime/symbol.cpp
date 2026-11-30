@@ -169,6 +169,15 @@ const builtin_type_name kBuiltinTypeNames[] = {
     {"socket", "socket", TYPE_SOCKET},
     {"listener", "listener", TYPE_LISTENER},
     {"stream", "stream", TYPE_STREAM},
+    {"worker_pool", "worker_pool", TYPE_WORKER_POOL},
+    {"worker_job", "worker_job", TYPE_WORKER_JOB},
+    {"thread", "thread", TYPE_THREAD},
+    {"thread_message", "thread_message", TYPE_THREAD_MESSAGE},
+    {"thread_endpoint", "thread_endpoint", TYPE_THREAD_ENDPOINT},
+    {"thread_pool", "thread_pool", TYPE_THREAD_POOL},
+    {"thread_future", "thread_future", TYPE_THREAD_FUTURE},
+    {"endpoint", "endpoint", TYPE_ENDPOINT},
+    {"job", "job", TYPE_JOB},
     {"pair", "pair", TYPE_PAIR},
     {"union", "union", TYPE_UNION},
     {"tuple", "tuple", TYPE_TUPLE},
@@ -324,6 +333,30 @@ bool type_constraint_matches(const struct type_constraint *type,
                    std::strcmp(userdata_name, "udp_socket") == 0;
         case TYPE_WEBSOCKET:
             return userdata_name && std::strcmp(userdata_name, "websocket") == 0;
+        case TYPE_WORKER_POOL:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "worker_pool") == 0;
+        case TYPE_WORKER_JOB:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "worker_job") == 0;
+        case TYPE_THREAD:
+            return userdata_name && std::strcmp(userdata_name, "thread") == 0;
+        case TYPE_THREAD_MESSAGE:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "thread_message") == 0;
+        case TYPE_THREAD_ENDPOINT:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "thread_endpoint") == 0;
+        case TYPE_THREAD_POOL:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "thread_pool") == 0;
+        case TYPE_THREAD_FUTURE:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "thread_future") == 0;
+        case TYPE_ENDPOINT:
+            return value->type == T_userdata && meta && meta->endpoint_ops;
+        case TYPE_JOB:
+            return value->type == T_userdata && meta && meta->job_ops;
         case TYPE_SOCKET:
             return value->type == T_userdata && meta && meta->socket_ops;
         case TYPE_LISTENER:
@@ -416,6 +449,15 @@ const char *type_constraint_name(const struct type_constraint *type) {
         case TYPE_TCP_LISTENER: base = "tcp_listener"; break;
         case TYPE_UDP_SOCKET: base = "udp_socket"; break;
         case TYPE_WEBSOCKET: base = "websocket"; break;
+        case TYPE_WORKER_POOL: base = "worker_pool"; break;
+        case TYPE_WORKER_JOB: base = "worker_job"; break;
+        case TYPE_THREAD: base = "thread"; break;
+        case TYPE_THREAD_MESSAGE: base = "thread_message"; break;
+        case TYPE_THREAD_ENDPOINT: base = "thread_endpoint"; break;
+        case TYPE_THREAD_POOL: base = "thread_pool"; break;
+        case TYPE_THREAD_FUTURE: base = "thread_future"; break;
+        case TYPE_ENDPOINT: base = "endpoint"; break;
+        case TYPE_JOB: base = "job"; break;
         case TYPE_SOCKET: base = "socket"; break;
         case TYPE_LISTENER: base = "listener"; break;
         case TYPE_STREAM: base = "stream"; break;

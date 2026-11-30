@@ -12,6 +12,9 @@
 #include <new>
 #include <utility>
 
+const char kEndpointCapability = 0;
+const char kJobCapability = 0;
+
 namespace {
 thread_local int render_depth = 0;
 struct render_depth_guard {

@@ -5840,6 +5840,22 @@ std.worker.submit
 std.worker.wait
 std.worker.shutdown
 std.worker.stats
+
+std.thread.Channel
+std.thread.Channel.unbounded
+std.thread.Message.from
+std.thread.pool
+std.thread.spawn_script
+std.thread.spawn_source
+std.thread.spawn_function
+std.thread.spawn_entry
+std.thread.spawn_script_with_channel
+std.thread.select
+std.thread.try_broadcast
+std.thread.broadcast
+std.thread.debug_counts
+std.thread.collect
+std.thread.capabilities
 ```
 
 ### 文件

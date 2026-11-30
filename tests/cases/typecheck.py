@@ -1599,6 +1599,77 @@ def run_cases():
           "}\n",
           stderr="type error: expected tcp_socket, got socket")
 
+    check("thread channel static types",
+          "import std;\n"
+          "func check() {\n"
+          "  let ends: pair[endpoint, endpoint] = std.thread.Channel(2);\n"
+          "  let unbounded: pair[endpoint, endpoint] =\n"
+          "    std.thread.Channel.unbounded();\n"
+          "  let parent: endpoint = ends[0];\n"
+          "  let concrete: thread_endpoint = ends[1];\n"
+          "  let msg: thread_message = std.thread.Message.from({\"x\": 1});\n"
+          "  let sent: bool = parent.try_send(msg);\n"
+          "  let reply: dict[string, any] = parent.try_recv();\n"
+          "  let any_msg: any = msg;\n"
+          "  let gradual: thread_message = any_msg;\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("endpoint capability rejects message",
+          "import std;\n"
+          "func check() {\n"
+          "  let msg = std.thread.Message.from(1);\n"
+          "  let ep: endpoint = msg;\n"
+          "}\n",
+          stderr="type error: expected endpoint, got thread_message")
+
+    check("endpoint capability rejects reverse conversion",
+          "import std;\n"
+          "func check() {\n"
+          "  let ends = std.thread.Channel(1);\n"
+          "  let ep: endpoint = ends[0];\n"
+          "  let raw: thread_endpoint = ep;\n"
+          "}\n",
+          stderr="type error: expected thread_endpoint, got endpoint")
+
+    check("thread select rejects non-endpoint list",
+          "import std;\n"
+          "func check() {\n"
+          "  let endpoints: list[endpoint] = [1];\n"
+          "}\n",
+          stderr="expected endpoint, got int")
+
+    check("worker and thread jobs share the job capability",
+          "import std;\n"
+          "func check() {\n"
+          "  let pool: worker_pool = std.worker.pool(1, \"worker.skein\");\n"
+          "  let job: worker_job = std.worker.submit(pool, \"echo\", [1]);\n"
+          "  let generic: job = job;\n"
+          "  let value: any = std.worker.wait(job);\n"
+          "  let threads = std.thread.pool(1, \"worker.skein\");\n"
+          "  let future: thread_future = threads.submit(1);\n"
+          "  let future_job: job = future;\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("job capability rejects reverse conversion",
+          "import std;\n"
+          "func check() {\n"
+          "  let threads = std.thread.pool(1, \"worker.skein\");\n"
+          "  let future = threads.submit(1);\n"
+          "  let generic: job = future;\n"
+          "  let raw: thread_future = generic;\n"
+          "}\n",
+          stderr="expected thread_future, got job")
+
+    check("worker call rejects invalid timeout type",
+          "import std;\n"
+          "func check() {\n"
+          "  let pool = std.worker.pool(1, \"worker.skein\");\n"
+          "  pool.call(\"echo\", [1], \"soon\");\n"
+          "}\n",
+          stderr="expected int, got string")
+
     check("tcp_send rejects tcp_listener",
           "import std;\n"
           "func check() {\n"

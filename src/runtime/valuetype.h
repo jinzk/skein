@@ -415,7 +415,15 @@ struct native_type {
         struct value_t *self, void *data, const char *name) = nullptr;
     const struct socket_ops *socket_ops = nullptr;
     const struct listener_ops *listener_ops = nullptr;
+    /* Opaque capability markers for static types.  These are identity tags:
+     * only their non-null presence matters, just like the network ops tables.
+     * Keep them at the end so existing aggregate initializers stay valid. */
+    const void *endpoint_ops = nullptr;
+    const void *job_ops = nullptr;
 };
+
+extern const char kEndpointCapability;
+extern const char kJobCapability;
 
 struct userdata_value_t {
     enum val_type type;

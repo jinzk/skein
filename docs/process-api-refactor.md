@@ -1,6 +1,6 @@
 # 进程 / 线程 / 子进程 API 重构计划
 
-状态：**计划，未实施**。
+状态：**实施中（阶段 1：线程 / Channel 优先切片）**。
 
 本计划只处理类型语义、能力分层和 API 边界，不考虑向后兼容。它借鉴
 [`network-api-refactor.md`](network-api-refactor.md) 的机制，但不照搬其命名规则。
@@ -33,6 +33,29 @@
   强行加统一前缀会掩盖差异。
 - 不把非 `std.task` 句柄改名为 `*_task`。公共 `*_task` 命名已经统一，
   内部 ID 中的 `_async` 只是编号遗留，不影响公开接口。
+
+## 本轮优先切片：线程 / Channel
+
+全面盘点后，线程 / Channel 沿用本计划，不另起文档；本轮先做"类型层"，
+再处理边界清理。已确认的实现事实与决策：
+
+- Channel 的"有向端点对"模型（`parent_to_child` / `child_to_parent` 两条
+  lane，`capacity == -1` / `0` / `> 0` 分别表示无界 / rendezvous / 有界）
+  是稳定设计，保留 `Channel(capacity) -> (parent_endpoint, child_endpoint)`，
+  不回退到共享队列，也不改端点命名。
+- 优先补齐静态类型：`thread`、`thread_message`、`thread_endpoint`、
+  `thread_pool`、`thread_future` 作为具体类型；`endpoint`、`job` 作为能力类型。
+  `endpoint` 由 `thread_endpoint` 的 ops marker 匹配，`job` 同时覆盖
+  `thread_future` 与 `worker_job`。
+- 优先补齐 `std.thread.*` 手写签名、userdata → 静态类型映射、capability
+  单向匹配、receiver / 字段方法类型与 `needs_static_check` / `key_contract`
+  覆盖。逐步类型仍然有效：`any` 不应产生新警告。
+- 本轮保留 `Channel.unbounded()`、`std.thread.capabilities()`、
+  `spawn_script_with_channel` 的公开入口不变，只在文档中标注其归属问题；
+  三项破坏性清理放到阶段 2 统一处理，避免类型层和 API 删除互相干扰。
+- 文档同步范围先覆盖 `docs/stdlib.md`、`docs/tutorial.md`、`SYNTAX.md` 的
+  线程 / Channel 函数清单与返回形状；`tools/check_docs_sync.py` 的旧名检查
+  继续保留，静态覆盖改由 `tests/cases/typecheck.py` 的正负例验证。
 
 ## 目标
 
@@ -225,6 +248,8 @@ std.thread.select(list[endpoint][, int])  → dict
 ### 阶段 1：类型层
 
 按"目标类型体系"增加具体类型、能力类型和静态签名；不改任何公开函数名。
+当前已完成"线程 / Channel 优先切片"；worker 侧同步补齐了 `worker_pool` /
+`worker_job` 类型与 `job` 能力，进程侧类型仍按同一机制后续补齐。
 此阶段完成后，错误应能在编译期暴露。
 
 ### 阶段 2：定向破坏性清理

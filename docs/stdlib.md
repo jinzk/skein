@@ -4493,6 +4493,9 @@ std.worker.wait
 std.worker.shutdown
 std.worker.stats
 
+std.thread.Channel
+std.thread.Channel.unbounded
+std.thread.Message.from
 std.thread.pool
 std.thread.spawn_script
 std.thread.spawn_source
@@ -4507,6 +4510,11 @@ std.thread.try_broadcast
 std.thread.broadcast
 std.thread.capabilities
 ```
+
+线程 / Channel 相关句柄有静态类型标注：`worker_pool`、`worker_job`、`thread`、
+`thread_message`、`thread_endpoint`、`thread_pool`、`thread_future`。其中
+`thread_endpoint` 可赋给能力类型 `endpoint`，`thread_future` / `worker_job`
+可赋给 `job`；反向赋值不成立。
 
 规则：
 

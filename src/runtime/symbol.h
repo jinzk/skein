@@ -52,7 +52,20 @@ enum type_constraint_kind {
     TYPE_TUPLE,
     /* Concrete network handles; names match runtime userdata names. */
     TYPE_TCP_SOCKET,
-    TYPE_TCP_LISTENER
+    TYPE_TCP_LISTENER,
+    /* Concrete worker / thread handles; names match the runtime userdata
+     * names so a value can be checked by either static category or by its
+     * concrete identity. */
+    TYPE_WORKER_POOL,
+    TYPE_WORKER_JOB,
+    TYPE_THREAD,
+    TYPE_THREAD_MESSAGE,
+    TYPE_THREAD_ENDPOINT,
+    TYPE_THREAD_POOL,
+    TYPE_THREAD_FUTURE,
+    /* Static-only capabilities matched through native_type markers. */
+    TYPE_ENDPOINT,
+    TYPE_JOB
 };
 
 struct type_constraint {

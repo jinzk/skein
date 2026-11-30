@@ -51,6 +51,15 @@ const char *builtin_kind_name(enum type_constraint_kind kind) {
         case TYPE_SOCKET: return "socket";
         case TYPE_LISTENER: return "listener";
         case TYPE_STREAM: return "stream";
+        case TYPE_WORKER_POOL: return "worker_pool";
+        case TYPE_WORKER_JOB: return "worker_job";
+        case TYPE_THREAD: return "thread";
+        case TYPE_THREAD_MESSAGE: return "thread_message";
+        case TYPE_THREAD_ENDPOINT: return "thread_endpoint";
+        case TYPE_THREAD_POOL: return "thread_pool";
+        case TYPE_THREAD_FUTURE: return "thread_future";
+        case TYPE_ENDPOINT: return "endpoint";
+        case TYPE_JOB: return "job";
         case TYPE_PAIR: return "pair";
         case TYPE_UNION: return "union";
         case TYPE_TUPLE: return "tuple";

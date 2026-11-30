@@ -94,6 +94,202 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         value = element->args.size() > 1 ? element->args[1] : key;
         return true;
     };
+    auto check_arity = [&](std::size_t min_args, std::size_t max_args) {
+        if (args.size() >= min_args && args.size() <= max_args)
+            return true;
+        char message[160];
+        std::snprintf(message, sizeof(message),
+                      min_args == max_args
+                          ? "expected %zu argument(s), got %zu"
+                          : "expected %zu to %zu argument(s), got %zu",
+                      min_args, max_args, args.size());
+        struct ast *where = args.empty() ? nullptr : args.back();
+        context.report_error(where ? where->line : 0,
+                             where ? where->column : 0, message);
+        return false;
+    };
+
+    const TypeNode *endpoint_type = type_builtin(TYPE_ENDPOINT);
+    const TypeNode *thread_type = type_builtin(TYPE_THREAD);
+    const TypeNode *thread_message_type = type_builtin(TYPE_THREAD_MESSAGE);
+    const TypeNode *thread_pool_type = type_builtin(TYPE_THREAD_POOL);
+    const TypeNode *worker_pool_type = type_builtin(TYPE_WORKER_POOL);
+    const TypeNode *worker_job_type = type_builtin(TYPE_WORKER_JOB);
+    const TypeNode *dict_any = type_container(
+        TYPE_DICT, {type_builtin(TYPE_STRING), type_any()});
+    const TypeNode *any_list = type_container(TYPE_LIST, {type_any()});
+    const TypeNode *endpoint_pair = type_container(
+        TYPE_PAIR, {endpoint_type, endpoint_type});
+    const TypeNode *endpoint_list = type_container(TYPE_LIST, {endpoint_type});
+
+    if (path == "std.thread.Message.from") {
+        if (!check_arity(1, 2) || !check_arg(1, dict_any, false))
+            return true;
+        result = thread_message_type;
+        return true;
+    }
+    if (path == "std.thread.Channel") {
+        if (!check_arity(1, 1) ||
+            !check_arg(0, type_builtin(TYPE_INT), false))
+            return true;
+        result = endpoint_pair;
+        return true;
+    }
+    if (path == "std.thread.Channel.unbounded") {
+        if (!check_arity(0, 0))
+            return true;
+        result = endpoint_pair;
+        return true;
+    }
+    if (path == "std.thread.pool") {
+        if (!check_arity(2, 3) ||
+            !check_arg(0, type_builtin(TYPE_INT), false) ||
+            !check_arg(1, type_builtin(TYPE_STRING), false) ||
+            !check_arg(2, dict_any, false))
+            return true;
+        result = thread_pool_type;
+        return true;
+    }
+    if (path == "std.thread.spawn_script" ||
+        path == "std.thread.spawn_source") {
+        if (!check_arity(2, 3) ||
+            !check_arg(0, type_builtin(TYPE_STRING), false) ||
+            !check_arg(1, thread_message_type, false) ||
+            !check_arg(2, dict_any, false))
+            return true;
+        result = thread_type;
+        return true;
+    }
+    if (path == "std.thread.spawn_function") {
+        if (!check_arity(2, 2) ||
+            !check_arg(1, thread_message_type, false))
+            return true;
+        result = thread_type;
+        return true;
+    }
+    if (path == "std.thread.spawn_entry") {
+        if (!check_arity(2, 2) ||
+            !check_arg(0, type_builtin(TYPE_BYTES), false) ||
+            !check_arg(1, thread_message_type, false))
+            return true;
+        result = thread_type;
+        return true;
+    }
+    if (path == "std.thread.spawn_script_with_channel") {
+        if (!check_arity(3, 4) ||
+            !check_arg(0, type_builtin(TYPE_STRING), false) ||
+            !check_arg(1, thread_message_type, false) ||
+            !check_arg(2, type_builtin(TYPE_INT), false) ||
+            !check_arg(3, dict_any, false))
+            return true;
+        result = thread_type;
+        return true;
+    }
+    if (path == "std.thread.select") {
+        if (!check_arity(1, 2) || !check_arg(0, endpoint_list, false) ||
+            !check_arg(1, type_builtin(TYPE_INT), false))
+            return true;
+        result = dict_any;
+        return true;
+    }
+    if (path == "std.thread.try_broadcast" ||
+        path == "std.thread.broadcast") {
+        if (!check_arity(2, 2) || !check_arg(0, endpoint_list, false) ||
+            !check_arg(1, thread_message_type, false))
+            return true;
+        result = path == "std.thread.try_broadcast"
+                     ? dict_any
+                     : type_builtin(TYPE_NULL);
+        return true;
+    }
+    if (path == "std.thread.debug_counts" ||
+        path == "std.thread.capabilities") {
+        if (!check_arity(0, 0))
+            return true;
+        result = dict_any;
+        return true;
+    }
+    if (path == "std.thread.collect") {
+        if (!check_arity(0, 0))
+            return true;
+        result = type_builtin(TYPE_NULL);
+        return true;
+    }
+    if (path == "std.worker.pool") {
+        if (!check_arity(2, 3) ||
+            !check_arg(0, type_builtin(TYPE_INT), false) ||
+            !check_arg(1, type_builtin(TYPE_STRING), false) ||
+            !check_arg(2, dict_any, false))
+            return true;
+        result = worker_pool_type;
+        return true;
+    }
+    if (path == "std.worker.submit") {
+        if (!check_arity(3, 3) ||
+            !check_arg(0, worker_pool_type, false) ||
+            !check_arg(1, type_builtin(TYPE_STRING), false) ||
+            !check_arg(2, any_list, false))
+            return true;
+        result = worker_job_type;
+        return true;
+    }
+    if (path == "std.worker.submit_bytes") {
+        if (!check_arity(4, 4) ||
+            !check_arg(0, worker_pool_type, false) ||
+            !check_arg(1, type_builtin(TYPE_STRING), false) ||
+            !check_arg(2, any_list, false) ||
+            !check_arg(3, type_builtin(TYPE_BYTES), false))
+            return true;
+        result = worker_job_type;
+        return true;
+    }
+    if (path == "std.worker.call" || path == "std.worker.map") {
+        if (!check_arity(3, 4) ||
+            !check_arg(0, worker_pool_type, false) ||
+            !check_arg(1, type_builtin(TYPE_STRING), false) ||
+            !check_arg(2, any_list, false) ||
+            !check_arg(3, type_builtin(TYPE_INT), false))
+            return true;
+        result = path == "std.worker.map" ? any_list : type_any();
+        return true;
+    }
+    if (path == "std.worker.call_bytes") {
+        if (!check_arity(4, 5) ||
+            !check_arg(0, worker_pool_type, false) ||
+            !check_arg(1, type_builtin(TYPE_STRING), false) ||
+            !check_arg(2, any_list, false) ||
+            !check_arg(3, type_builtin(TYPE_BYTES), false) ||
+            !check_arg(4, type_builtin(TYPE_INT), false))
+            return true;
+        result = type_any();
+        return true;
+    }
+    if (path == "std.worker.wait") {
+        if (!check_arity(1, 2) ||
+            !check_arg(0, worker_job_type, false) ||
+            !check_arg(1, type_builtin(TYPE_INT), false))
+            return true;
+        result = type_any();
+        return true;
+    }
+    if (path == "std.worker.shutdown") {
+        if (!check_arity(1, 1) || !check_arg(0, worker_pool_type, false))
+            return true;
+        result = type_builtin(TYPE_NULL);
+        return true;
+    }
+    if (path == "std.worker.stats") {
+        if (!check_arity(1, 1) || !check_arg(0, worker_pool_type, false))
+            return true;
+        result = dict_any;
+        return true;
+    }
+    if (path == "std.entry.encode") {
+        if (!check_arity(1, 1))
+            return true;
+        result = type_builtin(TYPE_BYTES);
+        return true;
+    }
 
     if (path == "std.io.write_all") {
         /* Only reject handles whose static type is known not to be a

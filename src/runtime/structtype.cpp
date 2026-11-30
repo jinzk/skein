@@ -293,6 +293,15 @@ bool constraint_is_hashable(const struct type_constraint &type,
         case TYPE_SOCKET:
         case TYPE_LISTENER:
         case TYPE_STREAM:
+        case TYPE_WORKER_POOL:
+        case TYPE_WORKER_JOB:
+        case TYPE_THREAD:
+        case TYPE_THREAD_MESSAGE:
+        case TYPE_THREAD_ENDPOINT:
+        case TYPE_THREAD_POOL:
+        case TYPE_THREAD_FUTURE:
+        case TYPE_ENDPOINT:
+        case TYPE_JOB:
         case TYPE_VOID:
         case TYPE_INVALID:
             return false;

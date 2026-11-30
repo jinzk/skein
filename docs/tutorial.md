@@ -2583,7 +2583,7 @@ endpoint.stats -> dict
   旧名 `Channel.bounded(n)` / `Channel.new(n)` / `unbounded_channel()` 已移除；
 - Channel 只接收 `std.thread.Message`；
 - `Message.from` 共享 payload（COW）；发送方后续写入会分离，不影响消息；
-- payload 支持标量、`error` / `result`、`list` / `dict`、`lru` / `deque` / `set`、`struct` / `enum`；`heap` 因比较器函数不能跨线程，暂不支持；LRU 现在是普通 struct，函数 / heap 等特殊值不能嵌套在 LRU 字段中传输；
+- payload 支持标量、`error` / `result`、`list` / `dict`、`deque` / `set`、`heap`、`struct` / `enum`（含普通 struct 形式的 `lru`）；比较器随 payload 一起转移，函数等不可转移的特殊值仍不能放在 `lru` 字段中；
 - `handles` 是字符串到线程 handle 的 dict，目前支持 `thread_endpoint`；
 - `send` 写入本端 out lane，队列满时阻塞；rendezvous（capacity 0）下阻塞到对端接收者等待；
   `try_send` 不阻塞，无空间/无接收者时返回 `false`；
@@ -2598,6 +2598,9 @@ endpoint.stats -> dict
 - `waiters` / `send_waiters` / `recv_waiters` 返回当前等待者数量；
 - `total_sends` / `total_recvs` / `send_timeouts` / `recv_timeouts` 为累计统计；
 - `stats` 返回包含上述字段的 dict；
+- 静态类型：`Channel` 返回 `pair[thread_endpoint, thread_endpoint]`，端点可赋给
+  `endpoint`；`pool.submit` 返回 `thread_future`，可赋给 `job`；`Message.from`
+  返回 `thread_message`，spawn 系列返回 `thread`。
 
 示例：
 
@@ -2630,7 +2633,7 @@ std.thread.pool(size, script[, options]) -> pool
 
 pool.submit(value[, timeout_ms]) -> future
 future.wait([timeout_ms]) -> {"ok": bool, "value"?: any, "error"?: error}
-future.try_wait() -> {"ok": bool, "closed": bool, "canceled"?: bool, "value"?: message}
+future.try_wait() -> {"ok": bool, "closed": bool, "canceled"?: bool, "value"?: payload}
 future.cancel() -> bool
 
 pool.close()

@@ -144,6 +144,8 @@ const native_type kWorkerJobType = {
     nullptr,
     worker_job_for_each_child,
     worker_job_get_field,
+    nullptr, nullptr, nullptr,
+    &kJobCapability,
 };
 
 value_t *new_job_value(std::shared_ptr<worker_job> job) {

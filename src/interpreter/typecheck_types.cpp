@@ -90,6 +90,20 @@ const TypeNode *value_static_type(const struct value_t *value) {
                 return type_builtin(TYPE_UDP_SOCKET);
             if (name && std::strcmp(name, "websocket") == 0)
                 return type_builtin(TYPE_WEBSOCKET);
+            if (name && std::strcmp(name, "worker_pool") == 0)
+                return type_builtin(TYPE_WORKER_POOL);
+            if (name && std::strcmp(name, "worker_job") == 0)
+                return type_builtin(TYPE_WORKER_JOB);
+            if (name && std::strcmp(name, "thread") == 0)
+                return type_builtin(TYPE_THREAD);
+            if (name && std::strcmp(name, "thread_message") == 0)
+                return type_builtin(TYPE_THREAD_MESSAGE);
+            if (name && std::strcmp(name, "thread_endpoint") == 0)
+                return type_builtin(TYPE_THREAD_ENDPOINT);
+            if (name && std::strcmp(name, "thread_pool") == 0)
+                return type_builtin(TYPE_THREAD_POOL);
+            if (name && std::strcmp(name, "thread_future") == 0)
+                return type_builtin(TYPE_THREAD_FUTURE);
             if (userdata->meta && userdata->meta->stream)
                 return type_builtin(TYPE_STREAM);
             return type_builtin(TYPE_USERDATA);
@@ -219,7 +233,12 @@ bool needs_static_check(const TypeNode *type) {
     if (type->kind == TYPE_TCP_SOCKET || type->kind == TYPE_TCP_LISTENER ||
         type->kind == TYPE_UDP_SOCKET || type->kind == TYPE_WEBSOCKET ||
         type->kind == TYPE_SOCKET || type->kind == TYPE_LISTENER ||
-        type->kind == TYPE_STREAM)
+        type->kind == TYPE_STREAM || type->kind == TYPE_WORKER_POOL ||
+        type->kind == TYPE_WORKER_JOB || type->kind == TYPE_THREAD ||
+        type->kind == TYPE_THREAD_MESSAGE ||
+        type->kind == TYPE_THREAD_ENDPOINT || type->kind == TYPE_THREAD_POOL ||
+        type->kind == TYPE_THREAD_FUTURE || type->kind == TYPE_ENDPOINT ||
+        type->kind == TYPE_JOB)
         return true;
     if (type->kind == TYPE_NAMED) {
         if (!type->args.empty())
@@ -693,6 +712,15 @@ KeyContract key_contract_inner(const TypeNode *type,
         case TYPE_SOCKET:
         case TYPE_LISTENER:
         case TYPE_STREAM:
+        case TYPE_WORKER_POOL:
+        case TYPE_WORKER_JOB:
+        case TYPE_THREAD:
+        case TYPE_THREAD_MESSAGE:
+        case TYPE_THREAD_ENDPOINT:
+        case TYPE_THREAD_POOL:
+        case TYPE_THREAD_FUTURE:
+        case TYPE_ENDPOINT:
+        case TYPE_JOB:
         case TYPE_VOID:
         case TYPE_INVALID:
             return KeyContract::No;
@@ -1023,6 +1051,13 @@ MatchResult match_type(const TypeNode *actual, const TypeNode *expected) {
         actual->kind == TYPE_TCP_LISTENER)
         return MatchResult::Ok;
     if (expected->kind == TYPE_STREAM && actual->kind == TYPE_TCP_SOCKET)
+        return MatchResult::Ok;
+    if (expected->kind == TYPE_ENDPOINT &&
+        actual->kind == TYPE_THREAD_ENDPOINT)
+        return MatchResult::Ok;
+    if (expected->kind == TYPE_JOB &&
+        (actual->kind == TYPE_THREAD_FUTURE ||
+         actual->kind == TYPE_WORKER_JOB))
         return MatchResult::Ok;
     if ((expected->kind == TYPE_PAIR &&
          actual->kind == TYPE_TUPLE) ||

@@ -1391,6 +1391,9 @@ const struct native_type kEndpointType = {
     endpoint_get_field,
     nullptr,
     nullptr,
+    nullptr, nullptr, nullptr,
+    &kEndpointCapability,
+    nullptr,
 };
 
 struct endpoint_link {
@@ -2294,6 +2297,8 @@ const struct native_type kFutureType = {
     future_get_field,
     nullptr,
     nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    &kJobCapability,
 };
 
 std::shared_ptr<pool_state> create_pool_state(

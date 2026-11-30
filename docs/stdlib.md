@@ -3174,6 +3174,8 @@ pool.reset();        // 清除失败计数并重新闭合所有熔断
 pool.close();
 ```
 
+`pool.submit` 返回 `rpc.PoolJob`，它满足 `RpcJob` 协议，方法是 `wait` / `id` / `done`；字段是实现细节，不作为公开 API。
+
 - `call` / `submit` 按 round-robin 顺序选择客户端；
 - `call_timeout` / `call_bytes_timeout` 优先调用客户端的 timeout 方法，不存在时回退到基础接口（因此 `worker_pool` 和 `rpc.Connection` 都可用）；
 - `map(method, items[, timeout_ms])` 按 round-robin 逐项派发，每项返回 `ok(result)` 或 `err(error)`；同一 `rpc.Connection` 只有一条响应流，因此池不做并发调用。
@@ -3242,6 +3244,8 @@ config.get_bool(config, key_path[, fallback])   -> bool / fallback
 config.get_list(config, key_path[, fallback])   -> list / fallback
 config.get_dict(config, key_path[, fallback])   -> dict / fallback
 ```
+
+`config.watch` 返回 `config_watcher`；其实现类型是包内导出的 `config.Watcher`，公开方法仍以 `config_watcher` 名称为准。
 
 `create` 按以下顺序合并，后面的层覆盖前面的层：
 
@@ -3701,6 +3705,7 @@ let bearer = auth.bearer(req);                    // token / null
 let identity = auth.require_bearer(req, secret, {"aud": "api"});
 let who = auth.authenticate(store, req, secret);  // session / bearer / null
 let denied = auth.unauthorized_response("login required");
+let forbidden = auth.forbidden_response("forbidden");
 ```
 
 - Session store 默认是进程内内存实现；传入 `{"cache": cache_client}` 可切换到
@@ -3724,6 +3729,8 @@ let denied = auth.unauthorized_response("login required");
   `{"all": true}` 要求全部匹配。
 - `auth.has_role(identity, role)` / `auth.has_permission(identity, permission)`
   可用于 handler 内部判断。
+- `auth.unauthorized_response([message])` / `auth.forbidden_response([message])`
+  返回 401 / 403 JSON 错误响应；401 带 `WWW-Authenticate: Bearer`。
 
 `SessionStore` 的操作是满足 `auth.SessionStoreApi` 的方法：`create` / `get` / `set` / `delete` / `rotate` / `cleanup`。函数参数可标注 `store: auth.SessionStoreApi` 做类型检查；原来的 callable 字段已改为方法，`cookie_name` 和 `ttl` 仍是公开数据字段，调用写法 `store.get(sid)` 不变。
 
@@ -3866,6 +3873,8 @@ graph.to_dot(g)               // Graphviz 文本
 ```
 
 API：`new` / `add_node` / `add_nodes` / `remove_node` / `has_node` / `get_node` / `set_node` / `node_count` / `edge_count` / `node_ids` / `nodes` / `add_edge` / `add_edges` / `from_edges` / `remove_edge` / `edges` / `neighbors` / `bfs` / `dfs` / `topo_sort` / `topo_sort_result` / `has_cycle` / `path` / `path_result` / `shortest_path` / `shortest_path_result` / `components` / `reverse` / `subgraph` / `to_dot`。
+
+图值是包内导出的 `graph.Graph` struct，边记录是 `graph.Edge`（`from` / `to` / `tag` / `weight`）；两者都按值语义返回，`graph.new()` 构造空图。
 
 `add_nodes(g, values)` 返回 `{graph, ids}`；`add_edges(g, edges)` 批量添加 `[from, to[, tag[, weight]]]`；`from_edges(count, edges)` 直接构造 1..count 节点的图。批量入口只触发一次 COW，O(V+E)。
 

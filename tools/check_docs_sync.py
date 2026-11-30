@@ -10,14 +10,17 @@ Surface checks:
      appears in the stdlib function list.
   4. Every stdlib function-list entry belongs to a known module and is
      actually registered.
+  5. Every public export in lib/std/*.skein is mentioned in docs/stdlib.md or
+     SYNTAX.md, so renamed or removed Skein package APIs cannot silently lose
+     their documentation.
 
 Deep checks (process/thread API refactor acceptance):
-  5. Removed public names never reappear in the registry or function list.
-  6. Core process/thread/sys entry points have hand-written static signatures.
-  7. Those signatures return the documented static types (return shapes).
-  8. symbol.cpp canonical names agree with static_type.cpp TYPE_* display names.
-  9. Typed userdata names agree across native_type, symbol.cpp, and
-     static_type.cpp.
+  6. Removed public names never reappear in the registry or function list.
+  7. Core process/thread/sys entry points have hand-written static signatures.
+  8. Those signatures return the documented static types (return shapes).
+  9. symbol.cpp canonical names agree with static_type.cpp TYPE_* display names.
+  10. Typed userdata names agree across native_type, symbol.cpp, and
+      static_type.cpp.
 
 Exit status is non-zero when any check fails.
 """
@@ -36,6 +39,7 @@ TYPECHECK = ROOT / "src/interpreter/typecheck_builtins.cpp"
 SYMBOL = ROOT / "src/runtime/symbol.cpp"
 STATIC_TYPE = ROOT / "src/interpreter/static_type.cpp"
 BUILTINS_DIR = ROOT / "src" / "builtins"
+STD_SOURCE_DIR = ROOT / "lib" / "std"
 
 # Removed public names.  Legacy builtin IDs and the "was removed" diagnostic
 # cases are intentionally kept, but no name may be registered/documented again.
@@ -143,6 +147,47 @@ def module_list(text, label):
 
 def embedded_packages(cmake_text):
     return re.findall(r"^\s*([a-z0-9_]+)\.skein:", cmake_text, re.M)
+
+
+def embedded_exports():
+    """Public symbols exported by lib/std/*.skein packages.
+
+    Private helpers are prefixed with `_` and private packages live in
+    lib/std/internal/, neither of which is part of the public API surface.
+    """
+    exports = {}
+    pattern = re.compile(
+        r"^\s*export\s+(?:func|let|const|struct|proto|enum|macro)\s+"
+        r"([A-Za-z][A-Za-z0-9_]*)\b",
+        re.M,
+    )
+    for path in sorted(STD_SOURCE_DIR.glob("*.skein")):
+        names = set(pattern.findall(read(path)))
+        if names:
+            exports[path.stem] = names
+    return exports
+
+
+def check_embedded_exports(stdlib_text, syntax_text, exports):
+    """Require every public Skein package export to be mentioned somewhere.
+
+    API lists in the docs often use bare names after `import std.<pkg>;`, so a
+    qualified name, a package-qualified name, or a bare name is accepted.  The
+    check is intentionally about presence, not full prose coverage.
+    """
+    documented = stdlib_text + "\n" + syntax_text
+    for package, names in sorted(exports.items()):
+        for name in sorted(names):
+            candidates = (
+                f"std.{package}.{name}",
+                f"{package}.{name}",
+                name,
+            )
+            if any(re.search(r"\b" + re.escape(candidate) + r"\b", documented)
+                   for candidate in candidates):
+                continue
+            fail(f"embedded export std.{package}.{name} missing from "
+                 "docs/stdlib.md and SYNTAX.md")
 
 
 def builtin_registry(package_text):
@@ -344,6 +389,8 @@ def main():
         if f'"std.{package}"' not in package_text:
             fail(f"embedded package {module} missing from package.cpp registry")
 
+    check_embedded_exports(stdlib_text, syntax_text, embedded_exports())
+
     for module, functions in sorted(registry.items()):
         documented = listed.get(module, set())
         missing = sorted(functions - documented)
@@ -375,7 +422,8 @@ def main():
             print(f"docs sync: {message}", file=sys.stderr)
         return 1
 
-    print("docs sync: docs, registry, signatures, and static types agree")
+    print("docs sync: docs, registry, embedded exports, signatures, and "
+          "static types agree")
     return 0
 
 

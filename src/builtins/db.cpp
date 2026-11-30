@@ -2,6 +2,7 @@
 
 #include "builtin_ids.h"
 #include "db_internal.h"
+#include "runtime_state.h"
 #include "symbol.h"
 #include "valuetype.h"
 
@@ -84,6 +85,25 @@ bool db_is_postgres_uri(const std::string &path) {
 bool db_is_mysql_uri(const std::string &path) {
     return path.starts_with("mysql://") ||
            path.starts_with("mariadb://");
+}
+
+bool db_has_uri_scheme(const std::string &path) {
+    const size_t scheme = path.find("://");
+    if (scheme == std::string::npos || scheme == 0)
+        return false;
+    for (size_t i = 0; i < scheme; ++i) {
+        unsigned char c = (unsigned char)path[i];
+        if (!(std::isalnum(c) || c == '+' || c == '-' || c == '.'))
+            return false;
+    }
+    return true;
+}
+
+std::string db_resolve_path(const std::string &path) {
+    if (path.empty() || path == ":memory:" ||
+        path.starts_with("file:") || db_has_uri_scheme(path))
+        return path;
+    return thread_resolve_path(path);
 }
 
 bool db_valid_identifier(const std::string &name) {
@@ -271,7 +291,8 @@ struct value_t *db_open(const std::vector<struct value_t *> &args) {
         return NULL;
     }
 
-    const std::string path = ((string_value_t *)args[0])->value;
+    const std::string path =
+        db_resolve_path(((string_value_t *)args[0])->value);
     std::unique_ptr<db_backend> backend =
         db_create_backend(path, options);
     if (!backend)
@@ -383,8 +404,9 @@ struct value_t *db_pool_acquire(const std::shared_ptr<db_pool> &pool) {
     } else {
         ++pool->open_count;
         lock.unlock();
+        const std::string uri = db_resolve_path(pool->uri);
         std::unique_ptr<db_backend> backend =
-            db_create_backend(pool->uri, pool->options);
+            db_create_backend(uri, pool->options);
         if (!backend) {
             lock.lock();
             --pool->open_count;

@@ -70,8 +70,8 @@ ts_test("postgres errors and closed handle", func() {
 
 ts_test("postgres option and parameter validation", func() {
   ts_error(func() {
-    std.db.open(dsn, {"connect_timeout_ms": -1});
-  }, "non-negative");
+    std.db.open(dsn, {"timeout_ms": -1});
+  }, "timeout_ms");
   let db = std.db.open(dsn);
   ts_error(func() {
     std.db.query(db, "SELECT $1::text", [[1]]);

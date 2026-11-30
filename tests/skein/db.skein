@@ -1,4 +1,5 @@
 import std;
+import std.path;
 include "_support.skein";
 
 ts_test("sqlite exec and query", func() {
@@ -118,6 +119,38 @@ ts_test("sqlite connection pool", func() {
   ts_error(func() {
     pool.acquire();
   }, "closed");
+});
+
+ts_test("sqlite relative path uses thread cwd", func() {
+  let original_cwd = std.fs.cwd();
+  let temp = std.fs.mkdtemp({"prefix": "skein-db-relative-"});
+  let name = "relative.db";
+  let absolute = path.join([temp, name], {"style": path.HOST});
+  std.fs.chdir(temp);
+  let db = std.db.open(name);
+  std.db.exec(db, "CREATE TABLE relative_t (n INTEGER)");
+  std.db.close(db);
+  std.fs.chdir(original_cwd);
+  ts_true(std.fs.exists(absolute));
+  std.fs.remove(temp, {"recursive": true, "missing_ok": true});
+});
+
+ts_test("sqlite pool relative path resolves at acquire", func() {
+  let original_cwd = std.fs.cwd();
+  let temp = std.fs.mkdtemp({"prefix": "skein-db-pool-relative-"});
+  let name = "pool-relative.db";
+  let absolute = path.join([temp, name], {"style": path.HOST});
+  // The pool keeps the relative path; acquire() resolves it in the cwd that
+  // is active when the connection is created.
+  let pool = std.db.pool(name, {"max": 1});
+  std.fs.chdir(temp);
+  let db = pool.acquire();
+  std.db.exec(db, "CREATE TABLE pool_relative_t (n INTEGER)");
+  ts_eq(pool.release(db), true);
+  ts_eq(pool.close(), true);
+  std.fs.chdir(original_cwd);
+  ts_true(std.fs.exists(absolute));
+  std.fs.remove(temp, {"recursive": true, "missing_ok": true});
 });
 
 ts_finish();

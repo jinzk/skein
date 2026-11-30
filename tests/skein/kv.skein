@@ -53,20 +53,58 @@ ts_test("kv scan and clear", func() {
   store.close();
 });
 
-ts_test("kv typed open options", func() {
-  let store = kv.open(db_path, kv.open_options("custom_kv"));
+ts_test("kv open_options dict", func() {
+  let options = kv.open_options({"table": "custom_kv"});
+  ts_eq(std.dict.get(options, "table", null), "custom_kv");
+  let store = kv.open(db_path, options);
   ts_eq(store.put("x", "y"), true);
   ts_eq(std.bytes.to_string(store.get("x")), "y");
   store.clear();
   store.close();
 });
 
-ts_test("kv dict open options still accepted", func() {
+ts_test("kv dict open options", func() {
   let store = kv.open(db_path, {"table": "custom_kv", "busy_timeout_ms": 5000});
   ts_eq(store.put("x", "y"), true);
   ts_eq(std.bytes.to_string(store.get("x")), "y");
   store.clear();
   store.close();
+});
+
+ts_test("kv typed open options removed", func() {
+  ts_false(std.meta.has_type("kv.OpenOptions"));
+});
+
+ts_test("kv options must be a dict", func() {
+  ts_error(func() { kv.open_options("x"); }, "dict");
+  ts_error(func() { kv.open(db_path, 1); }, "dict");
+});
+
+ts_test("kv invalid options", func() {
+  ts_error(func() {
+    kv.open(db_path, kv.open_options({"nope": 1}));
+  }, "unknown option");
+  ts_error(func() { kv.open(db_path, {"table": "bad table"}); }, "table");
+  ts_error(func() {
+    kv.open(db_path, {"busy_timeout_ms": -1});
+  }, "busy_timeout_ms");
+});
+
+ts_test("kv relative path uses thread cwd", func() {
+  let original_cwd = std.fs.cwd();
+  let relative_temp = std.fs.mkdtemp({"prefix": "skein-kv-relative-"});
+  let name = "relative.kv";
+  let absolute = path.join([relative_temp, name], {"style": path.HOST});
+  std.fs.chdir(relative_temp);
+  let store = kv.open(name);
+  ts_eq(store.put("r", "1"), true);
+  store.close();
+  std.fs.chdir(original_cwd);
+  ts_true(std.fs.exists(absolute));
+  let reopened = kv.open(absolute);
+  ts_eq(std.bytes.to_string(reopened.get("r")), "1");
+  reopened.close();
+  std.fs.remove(relative_temp, {"recursive": true, "missing_ok": true});
 });
 
 std.fs.remove(temp, {"recursive": true, "missing_ok": true});

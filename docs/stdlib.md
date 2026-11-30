@@ -3333,7 +3333,7 @@ PostgreSQL 使用 URI：
 import std;
 let db = std.db.open(
   "postgresql://user:password@localhost:5432/app",
-  {"connect_timeout_ms": 5000});
+  {"timeout_ms": 5000});
 let rows = std.db.query(
   db, "SELECT id, name FROM users WHERE id = $1", [1]);
 std.db.close(db);
@@ -3345,7 +3345,7 @@ MySQL / MariaDB 也使用 URI：
 import std;
 let db = std.db.open(
   "mysql://user:password@localhost:3306/app",
-  {"connect_timeout_ms": 5000});
+  {"timeout_ms": 5000});
 let rows = std.db.query(
   db, "SELECT id, name FROM users WHERE id = ?", [1]);
 std.db.close(db);
@@ -3357,13 +3357,13 @@ API：
 
 ```text
 import std;
-std.db.open(path_or_uri[, options]) -> db
+std.db.open(path_or_uri, options = {}) -> db
 std.db.exec(db, sql[, params]) -> {changes, last_insert_rowid}
 std.db.query(db, sql[, params]) -> list[dict]
 std.db.begin(db) / std.db.commit(db) / std.db.rollback(db)
 std.db.close(db)
 std.db.migrate(db, migrations[, options]) -> {applied, current}
-std.db.pool(path_or_uri[, options]) -> pool
+std.db.pool(path_or_uri, options = {}) -> pool
 pool.acquire() / pool.release(db) / pool.stats() / pool.close()
 ```
 
@@ -3372,8 +3372,10 @@ pool.acquire() / pool.release(db) / pool.stats() / pool.close()
   `$1`、`$2`，不做跨驱动改写；
 - 查询结果列名作为 dict key；
 - SQLite 选项：`busy_timeout_ms`、`foreign_keys`；PostgreSQL 选项：
-  `connect_timeout_ms`；MySQL / MariaDB 选项：`connect_timeout_ms`、
-  `unix_socket`、`charset`；
+  `timeout_ms`；MySQL / MariaDB 选项：`timeout_ms`、`unix_socket`、`charset`；
+- 本地文件路径（包括 SQLite 文件）按当前线程的工作目录解析；`scheme://` URI、
+  `file:` 前缀的 SQLite URI 与 `:memory:` 保持原样，不做路径拼接；
+- `std.db.pool` 的本地相对路径在 `acquire()` 时按当时线程的工作目录解析；
 - PostgreSQL 的 bool / int2 / int4 / int8 / float4 / float8 映射为
   bool / int / float，`bytea` 映射为 bytes；numeric、date、time、json 等
   按 string 返回；
@@ -3493,12 +3495,24 @@ store.delete("user:1");
 store.close();
 ```
 
+选项使用 dict，可以直接传字面量，也可以用 `open_options` 构造：
+
+```skein
+import std;
+import std.kv;
+
+let options = kv.open_options({"table": "app_kv", "busy_timeout_ms": 5000});
+let store = kv.open("app.kv", options);
+// 等价写法：kv.open("app.kv", {"table": "app_kv", "busy_timeout_ms": 5000});
+store.close();
+```
+
 API：
 
 ```text
 kv.drivers() -> list[string]
-kv.open_options([table[, busy_timeout_ms]]) -> OpenOptions
-kv.open(path[, options]) -> Store
+kv.open_options(options = {}) -> dict
+kv.open(path, options = {}) -> Store
 store.put(key, value) -> bool
 store.get(key) -> bytes / null
 store.delete(key) -> bool
@@ -3518,9 +3532,10 @@ store.backend -> string
 - key / value 支持 string 或 bytes，内部按 BLOB 存储；
 - 表结构为 `(key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`；
 - `scan` 按 key 字典序返回，prefix 和 limit 可选；
-- 选项推荐写 `kv.open_options(table, busy_timeout_ms)` 得到 `kv.OpenOptions`；旧的字面量
-  dict `{"table": ..., "busy_timeout_ms": ...}` 仍被接受；字段为 `table`（默认 `skein_kv`）
-  和 `busy_timeout_ms`（默认 `5000`）；
+- `open_options` 接收并返回 dict，`kv.open` 的 `options` 也只接受 dict；
+  字段为 `table`（默认 `skein_kv`）和 `busy_timeout_ms`（默认 `5000`），
+  `table` 必须是合法标识符、`busy_timeout_ms` 必须是非负整数，未知 key 会报错；
+- `kv.open` 的相对路径与 `std.db.open` 一致，按当前线程的工作目录解析；
 - 当前只有 SQLite 后端；LevelDB / RocksDB 目录后端仅保留为未来能力；
 - 不等同于 `std.cache`：`std.kv` 是本地持久化，`std.cache` 是 Redis/Valkey。
 

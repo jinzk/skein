@@ -611,12 +611,12 @@ bool mysql_option_string(struct value_t *options, const char *name,
 bool mysql_option_timeout(struct value_t *options, long long &timeout_ms) {
     if (!options || options->type != T_dict)
         return true;
-    struct value_t *option = db_dict_get(options, "connect_timeout_ms");
+    struct value_t *option = db_dict_get(options, "timeout_ms");
     if (!option || option->type == T_null)
         return true;
     if (option->type != T_int ||
         ((int_value_t *)option)->value < 0) {
-        yyerror("std.db.open connect_timeout_ms must be a "
+        yyerror("std.db.open timeout_ms must be a "
                 "non-negative integer");
         return false;
     }

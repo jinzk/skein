@@ -184,30 +184,48 @@ package kv {
     };
   }
 
-  export struct OpenOptions {
-    table: string;
-    busy_timeout_ms: int;
+  func _list_has(values, target) {
+    for (let item in values) {
+      if (item == target) {
+        return true;
+      }
+    }
+    return false;
   }
 
-  export func open_options(table: string = "skein_kv",
-                           busy_timeout_ms: int = 5000) {
-    return OpenOptions {
-      table: table,
-      busy_timeout_ms: busy_timeout_ms
+  func _check_options(who, options, allowed) {
+    if (std.type.kind_of(options) != "dict") {
+      std.error.fail!(who + " options must be a dict");
+    }
+    for (let key in std.dict.keys(options)) {
+      if (!_list_has(allowed, key)) {
+        std.error.fail!(who + ": unknown option " + key);
+      }
+    }
+    return options;
+  }
+
+  func _resolve_options(who, options) {
+    let opts = _check_options(
+      who, options, ["table", "busy_timeout_ms"]);
+    let table = std.dict.get(opts, "table", "skein_kv");
+    if (!_valid_table(table)) {
+      std.error.fail!("std.kv table must be a valid identifier");
+    }
+    let busy_timeout_ms = std.dict.get(opts, "busy_timeout_ms", 5000);
+    if (std.type.kind_of(busy_timeout_ms) != "int" ||
+        busy_timeout_ms < 0) {
+      std.error.fail!(
+        who + ": busy_timeout_ms must be a non-negative integer");
+    }
+    return {
+      "table": table,
+      "busy_timeout_ms": busy_timeout_ms
     };
   }
 
-  func _open_options(options) {
-    if (std.type.kind_of(options) == "dict") {
-      return options;
-    }
-    if (options is OpenOptions) {
-      return {
-        "table": options.table,
-        "busy_timeout_ms": options.busy_timeout_ms
-      };
-    }
-    std.error.fail!("std.kv.open options must be a dict or kv.OpenOptions");
+  export func open_options(options = {}) {
+    return _resolve_options("std.kv.open_options", options);
   }
 
   export func drivers() {
@@ -225,11 +243,8 @@ package kv {
     if (!std.dict.has(std, "db")) {
       std.error.fail!("std.kv requires the std.db SQLite backend");
     }
-    let opts = _open_options(options);
-    let table = std.dict.get(opts, "table", "skein_kv");
-    if (!_valid_table(table)) {
-      std.error.fail!("std.kv table must be a valid identifier");
-    }
+    let opts = _resolve_options("std.kv.open", options);
+    let table = opts["table"];
     let db = std.db.open(path, opts);
     std.db.exec(db,
       "CREATE TABLE IF NOT EXISTS " + table +

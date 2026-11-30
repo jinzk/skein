@@ -308,18 +308,17 @@ struct value_t *postgres_backend::transaction(const char *sql) {
 
 std::unique_ptr<db_backend> db_open_postgres(const std::string &conninfo,
                                              struct value_t *options) {
-    long long connect_timeout_ms = 0;
+    long long timeout_ms = 0;
     if (options && options->type == T_dict) {
-        struct value_t *option =
-            db_dict_get(options, "connect_timeout_ms");
+        struct value_t *option = db_dict_get(options, "timeout_ms");
         if (option && option->type != T_null) {
             if (option->type != T_int ||
                 ((int_value_t *)option)->value < 0) {
-                yyerror("std.db.open connect_timeout_ms must be a "
+                yyerror("std.db.open timeout_ms must be a "
                         "non-negative integer");
                 return NULL;
             }
-            connect_timeout_ms = ((int_value_t *)option)->value;
+            timeout_ms = ((int_value_t *)option)->value;
         }
     }
 
@@ -328,8 +327,8 @@ std::unique_ptr<db_backend> db_open_postgres(const std::string &conninfo,
     std::vector<const char *> values;
     keywords.push_back("dbname");
     values.push_back(conninfo.c_str());
-    if (connect_timeout_ms > 0) {
-        timeout_text = std::to_string((connect_timeout_ms + 999) / 1000);
+    if (timeout_ms > 0) {
+        timeout_text = std::to_string((timeout_ms + 999) / 1000);
         keywords.push_back("connect_timeout");
         values.push_back(timeout_text.c_str());
     }

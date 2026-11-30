@@ -3462,16 +3462,69 @@ def run_cases():
     check("command as value",
           'import std;\nlet run = std.process.command;\nrun("echo ok")\n',
           stdout="= ok")
+    with tempfile.TemporaryDirectory() as sleep_dir:
+        sleep_script = os.path.join(sleep_dir, "child_sleep.skein")
+        with open(sleep_script, "w", encoding="utf-8") as handle:
+            handle.write("import std;\nstd.task.sleep(2000).wait();\n")
+        skein_path = os.path.abspath(BIN).replace("\\", "\\\\")
+        script_path = sleep_script.replace("\\", "\\\\")
+        check(
+            "process wait timeout is prompt and non-destructive",
+            "import std;\n"
+            f'let p = std.process.spawn_command("{skein_path}", '
+            f'{{"args": ["{script_path}"]}});\n'
+            "let timed_out = std.process.wait(p, 50) on error(e) {\n"
+            "  std.error.recover!(0);\n"
+            "};\n"
+            'std.io.println(str(std.process.pid(p) > 0));\n'
+            "std.process.kill(p, 9);\n"
+            "let status = std.process.wait(p);\n",
+            stdout="true",
+        )
     if os.name != "nt":
         check(
             "process spawn_pipe write read",
             "import std;\n"
-            'let p = std.process.spawn_pipe("/bin/cat");\n'
+            'let piped = std.process.spawn_pipe("/bin/cat");\n'
+            'let p = piped["io"];\n'
             'std.io.println(str(p.write("hello\\n")));\n'
             "p.flush();\n"
             "std.io.println(str(p.read_line(1000)));\n"
-            "p.close();\n",
+            "p.close();\n"
+            'std.process.kill(piped["process"], 9);\n',
             stdout_all=["6", "hello"],
+        )
+        check(
+            "process io has no lifecycle methods",
+            "import std;\n"
+            'let piped = std.process.spawn_pipe("/bin/cat");\n'
+            'piped["io"].wait();\n',
+            stderr="process_io has no field wait",
+        )
+        check(
+            "process wait timeout leaves process alive",
+            "import std;\n"
+            'let p = std.process.spawn_command("/bin/sleep", '
+            '{"args": ["2"]});\n'
+            "let timed_out = std.process.wait(p, 50) on error(e) {\n"
+            "  std.error.recover!(0);\n"
+            "};\n"
+            'std.io.println(str(std.process.pid(p) > 0));\n'
+            "std.process.kill(p, 9);\n"
+            "let status = std.process.wait(p);\n",
+            stdout="true",
+        )
+        check(
+            "process wait terminate_on_timeout option",
+            "import std;\n"
+            'let p = std.process.spawn_command("/bin/sleep", '
+            '{"args": ["2"]});\n'
+            'std.process.wait(p, 50, {"terminate_on_timeout": true}) '
+            "on error(e) {\n"
+            "  std.error.recover!(0);\n"
+            "};\n"
+            'std.io.println("ok");\n',
+            stdout="= ok",
         )
         check(
             "process io attaches existing handle",
@@ -3486,9 +3539,9 @@ def run_cases():
             stdout="world\n",
         )
     check("command type error", 'import std;\nstd.process.command(1)\n',
-          stderr="command expects a string")
+          stderr="command expects a string", env=OFF_ENV)
     check("command arity error", 'import std;\nstd.process.command()\n',
-          stderr="expects 1 or 2 arguments")
+          stderr="expects 1 or 2 arguments", env=OFF_ENV)
     command_env_test = (
         'import std;\nstd.process.command("echo %FOO%", {"FOO": "bar"})\n'
         if sys.platform == "win32"
@@ -3509,22 +3562,22 @@ def run_cases():
           stdout="= hi")
     check("command env type",
           'import std;\nstd.process.command("echo hi", 1)\n',
-          stderr="command env must be a dict")
+          stderr="command env must be a dict", env=OFF_ENV)
     check("command env key type",
           'import std;\nstd.process.command("echo hi", {1: "x"})\n',
-          stderr="command env keys must be strings")
+          stderr="command env keys must be strings", env=OFF_ENV)
     check("command env value type",
           'import std;\nstd.process.command("echo hi", {"A": 1})\n',
-          stderr="command env values must be strings")
+          stderr="command env values must be strings", env=OFF_ENV)
     check("command env invalid name",
           'import std;\nstd.process.command("echo hi", {"A=B": "x"})\n',
-          stderr="invalid environment variable name")
+          stderr="invalid environment variable name", env=OFF_ENV)
     check("command env arity error",
           'import std;\nstd.process.command("echo hi", std.dict.new(), 1)\n',
-          stderr="expects 1 or 2 arguments")
+          stderr="expects 1 or 2 arguments", env=OFF_ENV)
     check("command_status env type",
           'import std;\nstd.process.command_status("exit 0", 1)\n',
-          stderr="command_status env must be a dict")
+          stderr="command_status env must be a dict", env=OFF_ENV)
     check("command_status success",
           'import std;\nstd.process.command_status("exit 0")\n',
           stdout="= 0")
@@ -3540,10 +3593,10 @@ def run_cases():
           stdout="= 0")
     check("command_status type error",
           'import std;\nstd.process.command_status(1)\n',
-          stderr="command_status expects a string")
+          stderr="command_status expects a string", env=OFF_ENV)
     check("command_status arity error",
           'import std;\nstd.process.command_status()\n',
-          stderr="expects 1 or 2 arguments")
+          stderr="expects 1 or 2 arguments", env=OFF_ENV)
     check("global command removed", 'command("echo hi")\n',
           stderr="symbol not found command")
     check("command is ordinary identifier", "let command = 1;\ncommand\n",

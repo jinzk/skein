@@ -420,10 +420,12 @@ struct native_type {
      * Keep them at the end so existing aggregate initializers stay valid. */
     const void *endpoint_ops = nullptr;
     const void *job_ops = nullptr;
+    const void *process_ops = nullptr;
 };
 
 extern const char kEndpointCapability;
 extern const char kJobCapability;
+extern const char kProcessCapability;
 
 struct userdata_value_t {
     enum val_type type;

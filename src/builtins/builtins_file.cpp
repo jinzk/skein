@@ -298,9 +298,15 @@ struct value_t *call_file_builtin(
                     "mode must be one of r, w, a, r+, w+, a+");
                 break;
             }
-            const std::string resolved = thread_resolve_path(path);
             std::string error;
-            platform_file_ptr file = platform_file_open(resolved, mode, error);
+            const std::string open_mode = normalize_file_mode(mode, error);
+            if (open_mode.empty()) {
+                skein_fs::raise_error("fs.invalid_mode", error);
+                break;
+            }
+            const std::string resolved = thread_resolve_path(path);
+            platform_file_ptr file =
+                platform_file_open(resolved, open_mode, error);
             if (!file)
                 skein_fs::report_message_error(error, "cannot open file");
             else

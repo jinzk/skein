@@ -134,6 +134,7 @@ std.fs.open(path, mode, options = {}) -> file
 规则：
 
 - 文件 stream 始终是二进制；
+- Windows 上公开 mode 会归一化为 CRT 二进制模式，避免 `\n` ↔ `\r\n` 转换；
 - 删除 `b` / `t` 后缀；
 - 文本流通过 `std.io.read_text` / `std.io.write_text` 显式指定编码；
 - `std.fs.open` 之后所有读写操作都在 `std.io`。

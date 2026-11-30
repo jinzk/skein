@@ -190,7 +190,8 @@ package rpc {
   }
 
   func _spawn_opened(command, options, protocol) {
-    let io = std.process.spawn_pipe(command, options);
+    let spawned = std.process.spawn_pipe(command, options);
+    let io = spawned["io"];
     let opened = std.result.capture(func() {
       if (std.dict.get(options, "ready", true)) {
         _handshake(
@@ -201,9 +202,10 @@ package rpc {
     if (std.result.is_err(opened)) {
       let error = std.result.error(opened);
       io.close();
+      std.process.kill(spawned["process"], 9);
       std.error.fail!(std.error.message(error));
     }
-    return io;
+    return spawned;
   }
 
   // Spawn a child process with std.process.spawn_pipe and wrap it as an
@@ -267,8 +269,14 @@ package rpc {
     }
   }
 
-  func _connection(io, options, owns, reopen) {
+  func _connection(spawned, options, owns, reopen) {
     let protocol = std.dict.get(options, "protocol", "jsonl");
+    let io = spawned;
+    let process = null;
+    if (std.type.kind_of(spawned) == "dict") {
+      io = spawned["io"];
+      process = spawned["process"];
+    }
     let state = {
       "protocol": protocol,
       "next_id": 1,
@@ -278,6 +286,7 @@ package rpc {
       "closed": false,
       "owns": owns,
       "io": io,
+      "process": process,
       "pending": {}
     };
 
@@ -390,7 +399,22 @@ package rpc {
           state["io"].close();
         });
       }
-      state["io"] = std.result.unwrap(opened);
+      if (state["process"] != null) {
+        std.result.capture(func() {
+          std.process.kill(state["process"], 9);
+        });
+        std.result.capture(func() {
+          std.process.wait(state["process"]);
+        });
+      }
+      let next = std.result.unwrap(opened);
+      if (std.type.kind_of(next) == "dict") {
+        state["io"] = next["io"];
+        state["process"] = next["process"];
+      } else {
+        state["io"] = next;
+        state["process"] = null;
+      }
       state["pending"] = {};
       state["closed"] = false;
       state["reconnects"] = state["reconnects"] + 1;
@@ -417,11 +441,22 @@ package rpc {
           std.result.capture(func() {
             state["io"].close();
           });
+          if (state["process"] != null) {
+            std.result.capture(func() {
+              std.process.kill(state["process"], 9);
+            });
+            std.result.capture(func() {
+              std.process.wait(state["process"]);
+            });
+          }
         }
       },
       _reconnect: reconnect_one,
       _pid: func() {
-        return state["io"].pid();
+        if (state["process"] != null) {
+          return std.process.pid(state["process"]);
+        }
+        return 0;
       },
       _stats: func() {
         return {

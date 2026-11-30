@@ -1,6 +1,6 @@
 # 进程 / 线程 / 子进程 API 重构计划
 
-状态：**实施中（阶段 1：线程 / Channel 优先切片）**。
+状态：**实施中（阶段 1：进程侧静态类型；阶段 2 决策已定案）**。
 
 本计划只处理类型语义、能力分层和 API 边界，不考虑向后兼容。它借鉴
 [`network-api-refactor.md`](network-api-refactor.md) 的机制，但不照搬其命名规则。
@@ -56,6 +56,24 @@
 - 文档同步范围先覆盖 `docs/stdlib.md`、`docs/tutorial.md`、`SYNTAX.md` 的
   线程 / Channel 函数清单与返回形状；`tools/check_docs_sync.py` 的旧名检查
   继续保留，静态覆盖改由 `tests/cases/typecheck.py` 的正负例验证。
+
+## 本轮继续切片：进程侧静态类型
+
+线程 / Channel / worker 的类型层已完成；本轮把同一机制补到进程侧，并落地
+三项已定案的破坏性清理：
+
+- 具体类型补齐 `process`、`process_io`、`process_pipe`，静态类型名与运行时
+  userdata 名保持一致，不修改运行时名字；
+- `process_handle` 作为能力类型，由 `process` 的生命周期 ops 匹配；
+  `process_io` 已按方案 B 实施：不加入 `stream`，也不再承担生命周期控制；
+- `std.process.*` 增加手写静态签名：command / command_status / run_command
+  返回 string / int / dict，spawn_command / spawn_pipe / io / wait / kill /
+  pid / result 等按真实返回形状签名；
+- 逐步类型仍然有效：`any` 不应产生新警告；不重编号 builtin ID，保留已删除名
+  的保留 ID 和诊断 case；
+- 本轮已落地：`process_io` 方案 B、`spawn_pipe` 返回 `{process, io}` dict、
+  `wait` 超时默认不杀进程；`std.process.status`、`std.thread.capabilities()`、
+  `Channel.unbounded()` 与 `spawn_script_with_channel` 仍按后续阶段处理。
 
 ## 目标
 
@@ -166,16 +184,19 @@
 
 ### `process_io` 边界
 
-二选一，实施前定案：
+已定案：**方案 B**。
 
-- **方案 A（推荐）**：把 `process_io` 加入 `stream` 能力并保留 `wait` / `kill` /
-  `pid` 委托方法，把它定义为"绑定进程管道的字节流适配器"；同步修正
-  `process_io.h:14-22` 的注释和 `docs/stdlib.md` 中"接受 process 句柄"的描述。
-- **方案 B**：从 `process_io` 移除 `wait` / `kill` / `pid`，强制调用方回到
-  `process` 句柄；`process_io` 只保留字节 I/O 方法，并按是否实现 `stream_ops`
-  决定是否加入 `stream`。
-
-`spawn_pipe` 与 `io` 两个入口的返回形状保持区分，但文档必须说明谁拥有进程。
+- 从 `process_io` 移除 `wait` / `kill` / `pid` / `process` 委托访问器；
+  `process_io` 只保留 `write` / `flush` / `read_line` / `read_exact` / `close`；
+- `process_io` 不实现 `stream_ops`，因此不加入 `stream` 能力；生命周期控制只
+  属于 `process` / `process_handle`；
+- `std.process.spawn_pipe(command[, options])` 改为返回
+  `{"process": <spawn_command dict>, "io": <process_io>}`；`process` 字段仍然是
+  `spawn_command` 的 dict envelope（含 `handle` / `stdin` / `stdout`），可直接传给
+  `wait` / `kill` / `pid`；`io` 字段只负责字节 I/O；
+- `std.process.io(process_dict)` 继续借用现成进程 dict 的 `stdin` / `stdout`，
+  返回纯 `process_io`，进程生命周期仍由传入的进程句柄管理；
+- 同步修正 `process_io.h` 注释与 `docs/stdlib.md` 中"接受 process 句柄"的描述。
 
 ### `std.thread.capabilities()`
 
@@ -185,9 +206,13 @@
 
 ### `process.wait(timeout_ms)`
 
-当前超时会隐式终止子进程。建议增加显式选项（例如 `terminate_on_timeout`，
-默认 `false`）：默认只报超时错误，显式开启时才发送 SIGTERM。若选择保持现状，
-必须在 `docs/stdlib.md` 和 `SYNTAX.md` 中明确写出该行为。
+已定案：超时**默认不终止子进程**。`std.process.wait` 接受第三个可选 options
+dict，`terminate_on_timeout` 默认 `false`：
+
+- 默认超时只报 `std.process.wait timed out`，进程继续运行；调用方可随后显式
+  `std.process.kill(...)`，再 `std.process.wait(...)` 回收；
+- 显式传 `{"terminate_on_timeout": true}` 时保留旧的超时 SIGTERM 行为；
+- 同步更新 `docs/stdlib.md` 与 `SYNTAX.md` 的参数列表和行为说明。
 
 ### `Channel.unbounded()`
 
@@ -206,17 +231,17 @@ channel 选项并删除旧入口。两种做法都要求更新已删别名测试
 签名，至少覆盖：
 
 ```text
-std.process.command(...)                  → string
-std.process.command_status(...)           → int
-std.process.run_command(...)              → dict
-std.process.spawn_command(...)            → process
-std.process.spawn_pipe(...)               → process_io
-std.process.io(...)                       → process_io
-std.process.wait(process_handle[, int])   → int
-std.process.kill(process_handle[, int])   → null
-std.process.close(process_handle)         → null
-std.process.pid(process_handle)           → int
-std.process.result(process[, int])        → dict
+std.process.command(string[, dict])       → string
+std.process.command_status(string|int)    → int
+std.process.run_command(string[, dict])   → dict
+std.process.spawn_command(string[, dict]) → dict[string, any]
+std.process.spawn_pipe(string[, dict])    → dict[string, any]  // {process, io}
+std.process.io(dict)                      → process_io
+std.process.wait(target[, int[, dict]])   → int
+std.process.kill(target[, int])           → null
+std.process.close(target)                 → null
+std.process.pid(target)                   → int
+std.process.result(target[, int])         → dict
 std.worker.pool(...)                      → worker_pool
 std.worker.submit(...)                    → worker_job
 std.worker.call(...)                      → result
@@ -225,6 +250,11 @@ std.thread.Channel(int)                   → (endpoint, endpoint)
 std.thread.spawn_script(...)              → thread
 std.thread.select(list[endpoint][, int])  → dict
 ```
+
+其中 `target` 是 `process_handle | dict[string, any]`；`rss` / `children` /
+`tree_rss` 还接受 pid（`int`）。`spawn_command` 与 `spawn_pipe` 返回 dict
+envelope，不直接返回裸 `process` userdata；`spawn_entry` / `spawn_function`
+返回裸 `process`。
 
 配套修改：
 
@@ -248,15 +278,17 @@ std.thread.select(list[endpoint][, int])  → dict
 ### 阶段 1：类型层
 
 按"目标类型体系"增加具体类型、能力类型和静态签名；不改任何公开函数名。
-当前已完成"线程 / Channel 优先切片"；worker 侧同步补齐了 `worker_pool` /
-`worker_job` 类型与 `job` 能力，进程侧类型仍按同一机制后续补齐。
+已完成"线程 / Channel 优先切片"；worker 侧同步补齐了 `worker_pool` /
+`worker_job` 类型与 `job` 能力；进程侧按同一机制补齐 `process` /
+`process_io` / `process_pipe` 与 `process_handle`，并覆盖 `std.process.*`。
 此阶段完成后，错误应能在编译期暴露。
 
 ### 阶段 2：定向破坏性清理
 
-执行"API 定向清理"中的删除与边界修正：删除 `status`、迁移
-`capabilities()`、定案 `process_io`、明确 `wait` 超时语义、
-处理 `Channel.unbounded` 与 `spawn_script_with_channel`。
+本轮先落地已定案的三项：`process_io` 方案 B、`spawn_pipe` 返回
+`{process, io}` dict、`wait` 超时默认不终止子进程。其余删除与边界修正
+（删除 `status`、迁移 `capabilities()`、处理 `Channel.unbounded` 与
+`spawn_script_with_channel`）仍在后续清理中。
 
 ### 阶段 3：文档与测试
 
@@ -282,16 +314,17 @@ let t = std.thread.spawn_script("f", msg);
 std.io.write_all(t, "x");              // 期望 stream，得到 thread
 
 let p = std.process.spawn_command("x");
-std.worker.call(p, "f", []);           // 期望 worker_pool，得到 process
+std.worker.call(p["handle"], "f", []); // 期望 worker_pool，得到 process
 
-let h: process = std.process.spawn_command("x");
+let h: process = /* spawn_entry / spawn_function 的返回值 */;
 let raw: process_handle = h;           // OK
 let again: process = raw;              // 反向不允许
 ```
 
 同时要求：
 
-- `std.process.status` 与迁移后的旧 `std.thread.capabilities()` 不再注册；
+- 本轮保留 `std.process.status` / `std.thread.capabilities()`，其删除属于后续
+  阶段 2 清理；
 - 全量 `ctest` 通过；
 - `git diff --check` 干净；
 - 全仓扫描旧名，仅允许迁移文档中的"旧代码"示例出现。

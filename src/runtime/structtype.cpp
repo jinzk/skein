@@ -302,6 +302,10 @@ bool constraint_is_hashable(const struct type_constraint &type,
         case TYPE_THREAD_FUTURE:
         case TYPE_ENDPOINT:
         case TYPE_JOB:
+        case TYPE_PROCESS:
+        case TYPE_PROCESS_IO:
+        case TYPE_PROCESS_PIPE:
+        case TYPE_PROCESS_HANDLE:
         case TYPE_FILE:
         case TYPE_VOID:
         case TYPE_INVALID:

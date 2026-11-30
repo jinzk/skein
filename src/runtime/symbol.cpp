@@ -178,6 +178,10 @@ const builtin_type_name kBuiltinTypeNames[] = {
     {"thread_future", "thread_future", TYPE_THREAD_FUTURE},
     {"endpoint", "endpoint", TYPE_ENDPOINT},
     {"job", "job", TYPE_JOB},
+    {"process", "process", TYPE_PROCESS},
+    {"process_io", "process_io", TYPE_PROCESS_IO},
+    {"process_pipe", "process_pipe", TYPE_PROCESS_PIPE},
+    {"process_handle", "process_handle", TYPE_PROCESS_HANDLE},
     {"file", "file", TYPE_FILE},
     {"pair", "pair", TYPE_PAIR},
     {"union", "union", TYPE_UNION},
@@ -358,6 +362,17 @@ bool type_constraint_matches(const struct type_constraint *type,
             return value->type == T_userdata && meta && meta->endpoint_ops;
         case TYPE_JOB:
             return value->type == T_userdata && meta && meta->job_ops;
+        case TYPE_PROCESS:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "process") == 0;
+        case TYPE_PROCESS_IO:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "process_io") == 0;
+        case TYPE_PROCESS_PIPE:
+            return userdata_name &&
+                   std::strcmp(userdata_name, "process_pipe") == 0;
+        case TYPE_PROCESS_HANDLE:
+            return value->type == T_userdata && meta && meta->process_ops;
         case TYPE_SOCKET:
             return value->type == T_userdata && meta && meta->socket_ops;
         case TYPE_LISTENER:
@@ -462,6 +477,10 @@ const char *type_constraint_name(const struct type_constraint *type) {
         case TYPE_THREAD_FUTURE: base = "thread_future"; break;
         case TYPE_ENDPOINT: base = "endpoint"; break;
         case TYPE_JOB: base = "job"; break;
+        case TYPE_PROCESS: base = "process"; break;
+        case TYPE_PROCESS_IO: base = "process_io"; break;
+        case TYPE_PROCESS_PIPE: base = "process_pipe"; break;
+        case TYPE_PROCESS_HANDLE: base = "process_handle"; break;
         case TYPE_SOCKET: base = "socket"; break;
         case TYPE_LISTENER: base = "listener"; break;
         case TYPE_STREAM: base = "stream"; break;

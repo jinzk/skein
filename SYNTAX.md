@@ -3468,8 +3468,10 @@ std.process.run_command(command[, options]) → dict
 
 ```text
 import std;
-std.process.spawn_command(file[, options]) → process
-std.process.wait(process[, timeout_ms]) → status
+std.process.spawn_command(file[, options]) → dict
+std.process.spawn_pipe(command[, options]) → dict {process, io}
+std.process.io(process_dict) → process_io
+std.process.wait(process[, timeout_ms[, options]]) → int
 std.process.kill(process[, signal])
 std.process.close(process)
 std.process.pid(process)
@@ -3484,6 +3486,17 @@ std.process.tree_rss(process_or_pid) → int
 `spawn_command` 返回包含 `pid`、`stdin`、`stdout`、`stderr` 和 `handle` 的 dict；
 旧名 `std.process.spawn` 已移除；请使用 `spawn_command`；
 四个流都支持 `std.io` 的同步和异步读写；`stderr = "inherit"` 时 `stderr` 为 `null`。
+
+`std.process.spawn_pipe(command[, options])` 返回
+`{"process": <spawn_command dict>, "io": <process_io>}`。`process_io` 只提供
+字节 I/O（`write` / `flush` / `read_line` / `read_exact` / `close`），不再提供
+`wait` / `kill` / `pid` / `process`，也不属于 `stream` 能力；生命周期控制通过
+`process` 字段完成。`std.process.io(process_dict)` 借用现成进程 dict 的
+`stdin` / `stdout`，返回纯 `process_io`。
+
+`std.process.wait(process[, timeout_ms[, options]])` 超时默认只报
+`std.process.wait timed out`，不会终止子进程；可随后显式 `kill` 再 `wait` 回收。
+显式传 `{"terminate_on_timeout": true}` 才保留超时 SIGTERM 行为。
 
 ```text
 import std;

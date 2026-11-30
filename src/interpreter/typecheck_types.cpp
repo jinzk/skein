@@ -104,6 +104,12 @@ const TypeNode *value_static_type(const struct value_t *value) {
                 return type_builtin(TYPE_THREAD_POOL);
             if (name && std::strcmp(name, "thread_future") == 0)
                 return type_builtin(TYPE_THREAD_FUTURE);
+            if (name && std::strcmp(name, "process") == 0)
+                return type_builtin(TYPE_PROCESS);
+            if (name && std::strcmp(name, "process_io") == 0)
+                return type_builtin(TYPE_PROCESS_IO);
+            if (name && std::strcmp(name, "process_pipe") == 0)
+                return type_builtin(TYPE_PROCESS_PIPE);
             if (name && std::strcmp(name, "file") == 0)
                 return type_builtin(TYPE_FILE);
             if (userdata->meta && userdata->meta->stream)
@@ -247,7 +253,9 @@ bool needs_static_check(const TypeNode *type) {
         type->kind == TYPE_THREAD_MESSAGE ||
         type->kind == TYPE_THREAD_ENDPOINT || type->kind == TYPE_THREAD_POOL ||
         type->kind == TYPE_THREAD_FUTURE || type->kind == TYPE_ENDPOINT ||
-        type->kind == TYPE_JOB || type->kind == TYPE_FILE)
+        type->kind == TYPE_JOB || type->kind == TYPE_PROCESS ||
+        type->kind == TYPE_PROCESS_IO || type->kind == TYPE_PROCESS_PIPE ||
+        type->kind == TYPE_PROCESS_HANDLE || type->kind == TYPE_FILE)
         return true;
     if (type->kind == TYPE_NAMED) {
         if (!type->args.empty())
@@ -730,6 +738,10 @@ KeyContract key_contract_inner(const TypeNode *type,
         case TYPE_THREAD_FUTURE:
         case TYPE_ENDPOINT:
         case TYPE_JOB:
+        case TYPE_PROCESS:
+        case TYPE_PROCESS_IO:
+        case TYPE_PROCESS_PIPE:
+        case TYPE_PROCESS_HANDLE:
         case TYPE_FILE:
         case TYPE_VOID:
         case TYPE_INVALID:
@@ -1063,6 +1075,12 @@ MatchResult match_type(const TypeNode *actual, const TypeNode *expected) {
     if (expected->kind == TYPE_JOB &&
         (actual->kind == TYPE_THREAD_FUTURE ||
          actual->kind == TYPE_WORKER_JOB))
+        return MatchResult::Ok;
+    if (expected->kind == TYPE_PROCESS_HANDLE &&
+        actual->kind == TYPE_PROCESS)
+        return MatchResult::Ok;
+    if (expected->kind == TYPE_STREAM &&
+        actual->kind == TYPE_PROCESS_PIPE)
         return MatchResult::Ok;
     if (expected->kind == TYPE_SOCKET && actual->kind == TYPE_LISTENER)
         return MatchResult::Ok;

@@ -14,11 +14,12 @@ struct value_t *call_process_io_builtin(
 /*
  * Byte-level I/O adapter over an existing child process's stdin/stdout.
  *
- * The process and its underlying stdio pipes are owned by std.process
+ * The process and its underlying stdio pipes stay owned by std.process
  * (process_resource).  This adapter only borrows the already-bound stream
  * handles, buffers bytes read past a line, and exposes
- * write/flush/read_line/read_exact.  It does not spawn, wait for, or kill the
- * process.
+ * write/flush/read_line/read_exact/close.  It deliberately does not spawn,
+ * wait for, kill, or expose the process; lifecycle control belongs to the
+ * process handle returned by spawn_pipe / spawn_command.
  */
 struct process_io {
     value_t *stdin_stream = nullptr;

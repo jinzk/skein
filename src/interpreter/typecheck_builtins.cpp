@@ -45,6 +45,16 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         return i >= args.size() ||
                context.check_expr(args[i], type, env, false, force);
     };
+    /* Handles often arrive through dict envelopes or untyped values.  Keep
+     * those gradual paths warning-free while still rejecting known bad types. */
+    auto check_gradual_arg = [&](std::size_t i,
+                                 const TypeNode *type) -> bool {
+        if (i >= args.size())
+            return true;
+        if (type_is_any(arg_type(i)))
+            return true;
+        return context.check_expr(args[i], type, env, false, false);
+    };
     auto function_type = [](std::initializer_list<const TypeNode *> params,
                             const TypeNode *return_type) {
         std::vector<const TypeNode *> types(params);
@@ -119,9 +129,18 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
     const TypeNode *thread_pool_type = type_builtin(TYPE_THREAD_POOL);
     const TypeNode *worker_pool_type = type_builtin(TYPE_WORKER_POOL);
     const TypeNode *worker_job_type = type_builtin(TYPE_WORKER_JOB);
+    const TypeNode *process_type = type_builtin(TYPE_PROCESS);
+    const TypeNode *process_io_type = type_builtin(TYPE_PROCESS_IO);
+    const TypeNode *process_handle_type = type_builtin(TYPE_PROCESS_HANDLE);
     const TypeNode *dict_any = type_container(
         TYPE_DICT, {type_builtin(TYPE_STRING), type_any()});
     const TypeNode *any_list = type_container(TYPE_LIST, {type_any()});
+    const TypeNode *int_list = type_container(TYPE_LIST,
+                                              {type_builtin(TYPE_INT)});
+    const TypeNode *process_target = type_container(
+        TYPE_UNION, {process_handle_type, dict_any});
+    const TypeNode *process_query_target = type_container(
+        TYPE_UNION, {process_target, type_builtin(TYPE_INT)});
     const TypeNode *endpoint_pair = type_container(
         TYPE_PAIR, {endpoint_type, endpoint_type});
     const TypeNode *endpoint_list = type_container(TYPE_LIST, {endpoint_type});
@@ -286,6 +305,118 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         if (!check_arity(1, 1) || !check_arg(0, worker_pool_type, false))
             return true;
         result = dict_any;
+        return true;
+    }
+    if (path == "std.process.command") {
+        if (!check_arity(1, 2) ||
+            !check_arg(0, type_builtin(TYPE_STRING), false) ||
+            !check_arg(1, dict_any, false))
+            return true;
+        result = type_builtin(TYPE_STRING);
+        return true;
+    }
+    if (path == "std.process.status" ||
+        path == "std.process.command_status") {
+        if (!check_arity(1, 2) ||
+            !check_arg(0, type_builtin(TYPE_STRING), false) ||
+            !check_arg(1, dict_any, false))
+            return true;
+        result = type_builtin(TYPE_INT);
+        return true;
+    }
+    if (path == "std.process.run_command") {
+        if (!check_arity(1, 2) ||
+            !check_arg(0, type_builtin(TYPE_STRING), false) ||
+            !check_arg(1, dict_any, false))
+            return true;
+        result = dict_any;
+        return true;
+    }
+    if (path == "std.process.spawn_command" ||
+        path == "std.process.spawn_pipe") {
+        if (!check_arity(1, 2) ||
+            !check_arg(0, type_builtin(TYPE_STRING), false) ||
+            !check_arg(1, dict_any, false))
+            return true;
+        result = dict_any;
+        return true;
+    }
+    if (path == "std.process.io") {
+        if (!check_arity(1, 1) || !check_arg(0, dict_any, false))
+            return true;
+        result = process_io_type;
+        return true;
+    }
+    if (path == "std.process.spawn_entry" ||
+        path == "std.process.run_entry") {
+        if (!check_arity(2, 3) ||
+            !check_arg(0, type_builtin(TYPE_BYTES), false) ||
+            !check_gradual_arg(1, thread_message_type) ||
+            !check_arg(2, dict_any, false))
+            return true;
+        result = path == "std.process.spawn_entry" ? process_type : type_any();
+        return true;
+    }
+    if (path == "std.process.spawn_function" ||
+        path == "std.process.run_function") {
+        if (!check_arity(2, 3) || !check_arg(1, thread_message_type, false) ||
+            !check_arg(2, dict_any, false))
+            return true;
+        result = path == "std.process.spawn_function" ? process_type
+                                                      : type_any();
+        return true;
+    }
+    if (path == "std.process.result") {
+        if (!check_arity(1, 2) ||
+            !check_gradual_arg(0, process_target) ||
+            !check_arg(1, type_builtin(TYPE_INT), false))
+            return true;
+        result = type_any();
+        return true;
+    }
+    if (path == "std.process.wait") {
+        if (!check_arity(1, 3) ||
+            !check_gradual_arg(0, process_target) ||
+            !check_arg(1, type_builtin(TYPE_INT), false) ||
+            !check_arg(2, dict_any, false))
+            return true;
+        result = type_builtin(TYPE_INT);
+        return true;
+    }
+    if (path == "std.process.kill") {
+        if (!check_arity(1, 2) ||
+            !check_gradual_arg(0, process_target) ||
+            !check_arg(1, type_builtin(TYPE_INT), false))
+            return true;
+        result = type_builtin(TYPE_NULL);
+        return true;
+    }
+    if (path == "std.process.close") {
+        if (!check_arity(1, 1) ||
+            !check_gradual_arg(0, process_target))
+            return true;
+        result = type_builtin(TYPE_NULL);
+        return true;
+    }
+    if (path == "std.process.pid") {
+        if (!check_arity(1, 1) ||
+            !check_gradual_arg(0, process_target))
+            return true;
+        result = type_builtin(TYPE_INT);
+        return true;
+    }
+    if (path == "std.process.rss" || path == "std.process.tree_rss") {
+        if (!check_arity(1, 1) ||
+            !check_gradual_arg(0, process_query_target))
+            return true;
+        result = type_builtin(TYPE_INT);
+        return true;
+    }
+    if (path == "std.process.children") {
+        if (!check_arity(1, 1) ||
+            !check_gradual_arg(0, process_query_target))
+            return true;
+        result = int_list;
         return true;
     }
     if (path == "std.entry.encode") {

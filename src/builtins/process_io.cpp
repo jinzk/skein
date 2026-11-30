@@ -4,6 +4,7 @@
 #include "ast.h"
 #include "builtin_ids.h"
 #include "builtins_io.h"
+#include "dict.h"
 #include "fiber.h"
 #include "process_spawn.h"
 #include "task.h"
@@ -341,26 +342,16 @@ void process_io::close_streams() {
 
 struct process_io_value : std::enable_shared_from_this<process_io_value> {
     value_t *process = nullptr;
-    bool owns_process = false;
     process_io io;
 
     ~process_io_value() { close(); }
 
     void close() {
         io.close_streams();
+        /* process_io only borrows the process dict to keep its stdio streams
+         * alive.  Lifecycle control belongs to the process handle, never to
+         * this adapter. */
         if (process) {
-            if (owns_process) {
-                value_t *timeout = newintval(1000);
-                value_t *wait_result = call_process_spawn_builtin(
-                    B_process_wait, {process, timeout});
-                freeval(timeout);
-                if (wait_result)
-                    freeval(wait_result);
-                value_t *close_result = call_process_spawn_builtin(
-                    B_process_close, {process});
-                if (close_result)
-                    freeval(close_result);
-            }
             freeval(process);
             process = nullptr;
         }
@@ -480,61 +471,6 @@ value_t *io_method(value_t *self,
             return newnull();
         });
     }
-    if (std::strcmp(name, "wait") == 0) {
-        return method([state](const std::vector<value_t *> &args) {
-            if (args.size() > 1 || !state->process) {
-                yyerror("process_io.wait expects 0 or 1 argument");
-                return (value_t *)nullptr;
-            }
-            std::vector<value_t *> wait_args{dupval(state->process)};
-            if (!args.empty())
-                wait_args.push_back(dupval(args[0]));
-            value_t *result =
-                call_process_spawn_builtin(B_process_wait, wait_args);
-            for (value_t *arg : wait_args)
-                freeval(arg);
-            return result;
-        });
-    }
-    if (std::strcmp(name, "kill") == 0) {
-        return method([state](const std::vector<value_t *> &args) {
-            if (args.size() > 1 || !state->process) {
-                yyerror("process_io.kill expects 0 or 1 argument");
-                return (value_t *)nullptr;
-            }
-            std::vector<value_t *> kill_args{dupval(state->process)};
-            if (!args.empty())
-                kill_args.push_back(dupval(args[0]));
-            value_t *result =
-                call_process_spawn_builtin(B_process_kill, kill_args);
-            for (value_t *arg : kill_args)
-                freeval(arg);
-            return result;
-        });
-    }
-    if (std::strcmp(name, "pid") == 0) {
-        return method([state](const std::vector<value_t *> &args) {
-            if (!args.empty() || !state->process) {
-                yyerror("process_io.pid expects no arguments");
-                return (value_t *)nullptr;
-            }
-            std::vector<value_t *> pid_args{dupval(state->process)};
-            value_t *result =
-                call_process_spawn_builtin(B_process_pid, pid_args);
-            for (value_t *arg : pid_args)
-                freeval(arg);
-            return result;
-        });
-    }
-    if (std::strcmp(name, "process") == 0) {
-        return method([state](const std::vector<value_t *> &args) {
-            if (!args.empty() || !state->process) {
-                yyerror("process_io.process expects no arguments");
-                return (value_t *)nullptr;
-            }
-            return dupval(state->process);
-        });
-    }
     yyerror("process_io has no field %s", name);
     return (value_t *)nullptr;
 }
@@ -601,14 +537,17 @@ value_t *call_process_io_builtin(
             return nullptr;
         auto state = std::make_shared<process_io_value>();
         state->process = process;
-        state->owns_process = true;
         std::string error;
         if (!state->io.attach(process, error)) {
             yyerror("%s", error.c_str());
             state->close();
             return nullptr;
         }
-        return new_process_io_value(std::move(state));
+        dict_value_t *result = newdictval();
+        dict_append_item(result, newstrval("process"), dupval(process));
+        dict_append_item(result, newstrval("io"),
+                         new_process_io_value(std::move(state)));
+        return (value_t *)result;
     }
     if (functype == B_process_io) {
         if (args.size() != 1) {
@@ -617,7 +556,6 @@ value_t *call_process_io_builtin(
         }
         auto state = std::make_shared<process_io_value>();
         state->process = dupval(args[0]);
-        state->owns_process = false;
         std::string error;
         if (!state->io.attach(state->process, error)) {
             yyerror("%s", error.c_str());

@@ -1057,9 +1057,10 @@ def check_extended_stdlib():
             "std.rpc connect existing pipe hybrid",
             "import std;\n"
             "import std.rpc;\n"
-            f'let io = std.process.spawn_pipe("{binary_path}", '
+            f'let piped = std.process.spawn_pipe("{binary_path}", '
             f'{{"args": ["{rpc_hybrid_path}"]}});\n'
-            'let conn = rpc.connect(io, {"protocol": "hybrid"});\n'
+            'let conn = rpc.connect(piped["io"], '
+            '{"protocol": "hybrid"});\n'
             'let reply = std.result.unwrap(conn.call_bytes('
             '"echo", ["ok"], std.bytes.from_string("payload")));\n'
             'std.io.print("value=" + reply["value"]);\n'

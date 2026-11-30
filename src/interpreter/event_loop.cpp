@@ -104,6 +104,10 @@ event_wait_result event_wait(bool &done,
         if ((interrupted || timed_out) && !canceled) {
             canceled = true;
             cancel();
+            /* Some callers abort synchronously in cancel(); don't block on
+             * uv_run waiting for an event that will never arrive. */
+            if (done)
+                break;
         }
         uv_run(&state.loop, UV_RUN_ONCE);
         fiber_pump();

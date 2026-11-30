@@ -1843,12 +1843,15 @@ def run_cases():
           stderr="key not found")
     check("removed fs read handle name", "import std;\nstd.fs.read(1)\n",
           stderr="key not found")
-    check("removed fs read handle on opened file",
-          'import std;\n'
-          'std.fs.write_text("/tmp/skein-typecheck-read.txt", "x");\n'
-          'let f = std.fs.open("/tmp/skein-typecheck-read.txt", "r");\n'
-          'std.fs.read(f, 16);\n',
-          stderr="key not found")
+    with tempfile.TemporaryDirectory() as tmp:
+        read_path = os.path.join(tmp, "skein-typecheck-read.txt")
+        quoted_read_path = read_path.replace("\\", "\\\\")
+        check("removed fs read handle on opened file",
+              'import std;\n'
+              f'std.fs.write_text("{quoted_read_path}", "x");\n'
+              f'let f = std.fs.open("{quoted_read_path}", "r");\n'
+              'std.fs.read(f, 16);\n',
+              stderr="key not found")
     check("removed fs write handle name",
           'import std;\nstd.fs.write(1, "x")\n',
           stderr="key not found")
@@ -1974,6 +1977,56 @@ def run_cases():
           "  pool.call(\"echo\", [1], \"soon\");\n"
           "}\n",
           stderr="expected int, got string")
+
+    check("process concrete and capability types",
+          "import std;\n"
+          "func check() {\n"
+          "  let entry = std.bytes.from_string(\"entry\");\n"
+          "  let h: process = std.process.spawn_entry(\n"
+          "    entry, std.thread.Message.from({}));\n"
+          "  let handle: process_handle = h;\n"
+          "  let status: int = std.process.wait(handle);\n"
+          "  let output: string = std.process.command(\"echo ok\");\n"
+          "  let code: int = std.process.command_status(\"true\");\n"
+          "  let piped: dict[string, any] = std.process.spawn_pipe(\"cat\");\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("process capability rejects reverse conversion",
+          "import std;\n"
+          "func check() {\n"
+          "  let entry = std.bytes.from_string(\"entry\");\n"
+          "  let h: process = std.process.spawn_entry(\n"
+          "    entry, std.thread.Message.from({}));\n"
+          "  let handle: process_handle = h;\n"
+          "  let raw: process = handle;\n"
+          "}\n",
+          stderr="expected process, got process_handle")
+
+    check("process_io is not a stream",
+          "import std;\n"
+          "func check() {\n"
+          "  let target: dict[string, any] = {};\n"
+          "  let io: process_io = std.process.io(target);\n"
+          "  let s: stream = io;\n"
+          "}\n",
+          stderr="expected stream, got process_io")
+
+    check("process wait rejects known invalid target",
+          "import std;\n"
+          "func check() {\n"
+          "  std.process.wait(\"not a process\");\n"
+          "}\n",
+          stderr="got string")
+
+    check("process wait keeps any gradual",
+          "import std;\n"
+          "func check() {\n"
+          "  let target: any = 42;\n"
+          "  std.process.wait(target);\n"
+          "}\n",
+          env=WARN_ENV,
+          not_stderr="type warning")
 
     check("tcp_send rejects tcp_listener",
           "import std;\n"

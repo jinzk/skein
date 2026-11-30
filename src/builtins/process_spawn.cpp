@@ -99,6 +99,9 @@ struct process_resource {
     uv_process_t process;
     bool process_initialized = false;
     bool exited = false;
+    /* Points at the active std.process.wait completion flag so the exit
+     * callback can release a wait that uses a local flag for timeout. */
+    bool *active_wait_done = nullptr;
     long long exit_status = -1;
     int term_signal = 0;
     process_pipe *stdin_pipe = nullptr;
@@ -271,6 +274,9 @@ std::string describe_pipe(const void *data) {
 
 const native_type kProcessType = {
     "process", describe_process, nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    nullptr, nullptr, nullptr, nullptr,
+    &kProcessCapability,
 };
 
 const native_type kProcessPipeType = {
@@ -318,6 +324,8 @@ void on_process_exit(uv_process_t *handle, int64_t exit_status,
     if (!process)
         return;
     process->exited = true;
+    if (process->active_wait_done)
+        *process->active_wait_done = true;
     process->exit_status = (long long)exit_status;
     process->term_signal = term_signal;
 }
@@ -902,6 +910,18 @@ long long process_option_timeout(value_t *options) {
     return ((int_value_t *)timeout)->value;
 }
 
+bool process_option_terminate_on_timeout(value_t *options, bool &value) {
+    if (!options || options->type != T_dict)
+        return true;
+    value_t *flag = process_dict_get(options, "terminate_on_timeout");
+    if (!flag)
+        return true;
+    if (flag->type != T_bool)
+        return false;
+    value = ((bool_value_t *)flag)->value;
+    return true;
+}
+
 value_t *spawn_entry_process(const value_t *entry, const value_t *message,
                                value_t *options, std::string &error) {
     if (!entry || entry->type != T_bytes) {
@@ -1347,8 +1367,8 @@ value_t *call_process_spawn_builtin(
     }
 
     if (functype == B_process_wait) {
-        if (args.empty() || args.size() > 2) {
-            yyerror("%s expects 1 or 2 arguments, got %d", name,
+        if (args.empty() || args.size() > 3) {
+            yyerror("%s expects 1 to 3 arguments, got %d", name,
                     (int)args.size());
             return NULL;
         }
@@ -1358,7 +1378,7 @@ value_t *call_process_spawn_builtin(
             return NULL;
         }
         long long timeout_ms = 0;
-        if (args.size() == 2) {
+        if (args.size() >= 2) {
             if (args[1]->type != T_int ||
                 ((int_value_t *)args[1])->value < 0) {
                 yyerror("%s timeout must be a non-negative integer", name);
@@ -1366,14 +1386,34 @@ value_t *call_process_spawn_builtin(
             }
             timeout_ms = ((int_value_t *)args[1])->value;
         }
+        bool terminate_on_timeout = false;
+        if (args.size() == 3) {
+            if (args[2]->type != T_dict) {
+                yyerror("%s options must be a dict", name);
+                return NULL;
+            }
+            if (!process_option_terminate_on_timeout(
+                    args[2], terminate_on_timeout)) {
+                yyerror("%s terminate_on_timeout must be a bool", name);
+                return NULL;
+            }
+        }
+        /* Use a local completion flag so a timeout can return promptly even
+         * when the caller declines to terminate the child.  The exit callback
+         * also signals this flag so ordinary waits still complete. */
+        bool wait_done = process->exited;
+        process->active_wait_done = &wait_done;
         event_timeout timeout = make_event_timeout(timeout_ms);
         const event_wait_result result = event_wait(
-            process->exited,
-            [process] {
-                if (process->process_initialized && !process->exited)
+            wait_done,
+            [&wait_done, process, terminate_on_timeout] {
+                if (terminate_on_timeout && process->process_initialized &&
+                    !process->exited)
                     uv_process_kill(&process->process, SIGTERM);
+                wait_done = true;
             },
             timeout);
+        process->active_wait_done = nullptr;
         if (result == EVENT_WAIT_TIMEOUT) {
             yyerror("%s timed out", name);
             return NULL;

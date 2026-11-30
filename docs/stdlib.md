@@ -4576,10 +4576,11 @@ std.thread.broadcast
 std.thread.capabilities
 ```
 
-线程 / Channel 相关句柄有静态类型标注：`worker_pool`、`worker_job`、`thread`、
-`thread_message`、`thread_endpoint`、`thread_pool`、`thread_future`。其中
-`thread_endpoint` 可赋给能力类型 `endpoint`，`thread_future` / `worker_job`
-可赋给 `job`；反向赋值不成立。
+线程 / Channel / 进程相关句柄有静态类型标注：`worker_pool`、`worker_job`、
+`thread`、`thread_message`、`thread_endpoint`、`thread_pool`、`thread_future`、
+`process`、`process_io`、`process_pipe`。其中 `thread_endpoint` 可赋给能力类型
+`endpoint`，`thread_future` / `worker_job` 可赋给 `job`，`process` 可赋给
+`process_handle`；反向赋值不成立。`process_pipe` 同时属于 `stream`。
 
 规则：
 
@@ -4632,8 +4633,9 @@ std.thread.capabilities
 - `std.io` 提供 `print`、`println`、`format`、`input`，以及文件和 socket 通用的流式读写；`print` 不追加换行，`println` 输出后自动追加换行符；
 - `std.fs` 只提供路径式文件读写、目录操作和 `open`；打开后的 `file` 通过 `std.io` 读写；
 - `std.process` 提供命令执行和状态查询；
-- `std.process.spawn_pipe(command[, options])` 返回 `process_io`，复用子进程已有的 stdin/stdout pipe；`std.process.io(process)` 可包装已有进程句柄；
-- `process_io` 提供 `write(bytes|string)` / `flush()` / `read_line([timeout_ms])` / `read_exact(size[, timeout_ms])` / `close()` / `wait([timeout_ms])` / `kill([signal])` / `pid` / `process`；`spawn_pipe` 返回的对象拥有进程，`io(process)` 只借用进程，进程生命周期仍由原句柄管理；
+- `std.process.spawn_pipe(command[, options])` 返回 `{"process": <spawn_command dict>, "io": <process_io>}`，复用子进程已有的 stdin/stdout pipe；`process` 字段含 `handle` / `stdin` / `stdout`，可直接传给 `wait` / `kill` / `pid`；
+- `process_io` 只提供 `write(bytes|string)` / `flush()` / `read_line([timeout_ms])` / `read_exact(size[, timeout_ms])` / `close()`；不再提供 `wait` / `kill` / `pid` / `process`，也不属于 `stream` 能力；`std.process.io(process_dict)` 借用现成进程 dict 的 `stdin` / `stdout`，进程生命周期仍由传入句柄管理；
+- `std.process.wait(target[, timeout_ms[, options]])` 超时默认只报错、不终止子进程；显式传 `{"terminate_on_timeout": true}` 才发送 SIGTERM；调用方也可以在超时后自行 `std.process.kill(target)`，再 `wait` 回收；
 - `std.type` 提供 `kind_of`、`name`、`package_name`、`module_name`、`source`；
 - `std.ref` 提供 `ref` / `weak` 句柄的替换、升级和值快照；
 - `std.meta` 提供只读类型反射，查询字段、变体、方法和 proto；

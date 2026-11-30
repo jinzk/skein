@@ -14,6 +14,7 @@
 
 const char kEndpointCapability = 0;
 const char kJobCapability = 0;
+const char kProcessCapability = 0;
 
 namespace {
 thread_local int render_depth = 0;

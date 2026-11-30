@@ -66,7 +66,12 @@ enum type_constraint_kind {
     TYPE_THREAD_FUTURE,
     /* Static-only capabilities matched through native_type markers. */
     TYPE_ENDPOINT,
-    TYPE_JOB
+    TYPE_JOB,
+    /* Concrete process handles and the process lifecycle capability. */
+    TYPE_PROCESS,
+    TYPE_PROCESS_IO,
+    TYPE_PROCESS_PIPE,
+    TYPE_PROCESS_HANDLE
 };
 
 struct type_constraint {

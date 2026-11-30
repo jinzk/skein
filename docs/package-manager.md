@@ -139,7 +139,6 @@ skein mod prune --all
 - 可复现构建：
   - GCC / Clang 使用 `-ffile-prefix-map`
   - MinGW 使用 `--no-insert-timestamp`
-  - MSVC 使用 `/Brepro`
   - 设置 `SOURCE_DATE_EPOCH=0`
   - 相同输入连续 build 产生相同产物字节
 

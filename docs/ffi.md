@@ -227,7 +227,7 @@ task 完成队列被 drain，因此 worker "先投递再返回" 能保证回调�
 
 ## 9. 已知限制
 
-- 不做 x86-32 / arm32 兼容支持；Windows x64（MinGW / MSVC）CI 为发布门槛；
+- 不做 x86-32 / arm32 兼容支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；
 - 回调固定使用默认 ABI；
 - `returns_owned` 不支持带额外参数的 free；
 - `consumes` 后 alias/view 的安全性由调用者保证；

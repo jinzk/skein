@@ -286,7 +286,7 @@ Windows 构建需要 MSYS2 中的 MinGW-w64 GCC、CMake、Bison、Flex、libuv�
 - 管道输入使用二进制模式，避免 CRLF / `0x1A` 转换；
 - 使用 `SetConsoleCtrlHandler` 实现 Ctrl-C。
 
-当前只面向 MinGW-w64/GCC，不包含 MSVC 专用适配。
+当前只面向 MinGW-w64/GCC，不包含 MSVC 专用适配；Windows x64 的发布与 CI 门槛只覆盖 MinGW-w64/GCC 构建。
 
 脚本文件默认按 UTF-8 读取；UTF-8 / UTF-16LE / UTF-16BE / UTF-32LE / UTF-32BE 的 BOM 会被自动识别并转成 UTF-8。没有 BOM 的其它编码可以用 `--encoding NAME` 显式指定，例如 `--encoding gbk`。显式编码与 BOM 冲突时会直接报错。如果控制台无法切换到 UTF-8，中文下标、格式化和输出可能无法正常工作，需要在输入输出边界额外做代码页转换。
 

@@ -177,7 +177,7 @@ typedef struct {
 平台矩阵：
 
 - 仅支持 64 位 CPU（当前目标 x86-64 / ARM64）；x86-32 与 arm32 明确不支持；
-- Windows x64（MinGW/MSVC）进入正式发布门槛；
+- Windows x64 仅 MinGW-w64/GCC 进入正式发布门槛，不做 MSVC 适配；
 - FFI fuzz（manifest/bindgen 等输入的模糊测试）按需求推进。
 
 ## 7. 验收标准

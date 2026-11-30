@@ -3628,7 +3628,7 @@ module myutil {
   hash、产物 hash（以及可用时的编译器版本）校验的产物，篡改或源码变更后必须重新
   `skein build`；
 - 构建默认启用可复现选项：GCC/Clang 使用 `-ffile-prefix-map`，MinGW 使用
-  `--no-insert-timestamp`，MSVC 使用 `/Brepro`，并设置 `SOURCE_DATE_EPOCH=0`；
+  `--no-insert-timestamp`，并设置 `SOURCE_DATE_EPOCH=0`；
   相同输入连续构建应产生相同产物字节；
 - Skein 封装包通过 `std.module.dir(path)` / `std.module.native(path)` 取得源码
   目录和构建产物路径，再用 `std.native.load(...)` 加载；`std.ffi.open(...)`

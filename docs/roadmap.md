@@ -25,7 +25,7 @@
 | JIT / VM 与 GC（M4） | 优化冻结 | moving GC 与 AOT / 字节码缓存均已确认不做；历史记录见 [`roadmap-history.md`](roadmap-history.md) |
 | 文件 / stream / console / kv / watch API 归一化（P0–P3） | 已完成 | `std.fs` 路径与错误归一化、文件型配置字段统一为 `*_path`、标准流异步能力补齐、控制台辅助迁至 `std.console`、`std.kv` 协议与 task 补齐、`std.fs.watch` OS 原生监听；`std.config.watch` 已基于它提供配置自动重载，当前仅 JSON 内置 |
 | 长尾能力与体验（M5） | 按需 | 旧编码、HTTP/2 CONNECT、QUIC / HTTP3（按需实现）、REPL / LSP 体验、LevelDB / RocksDB |
-| 对象抽象 / `proto` / `ref` / Channel 模型（M8） | 功能已完成 | Channel 端点对、结构化 `proto`、struct 内联方法、`_` 包私有成员，以及 `ref` / `weak` / GC / channel payload 拒绝已落地；仅剩 Windows x64 MinGW / MSVC CI 发布门槛 |
+| 对象抽象 / `proto` / `ref` / Channel 模型（M8） | 功能已完成 | Channel 端点对、结构化 `proto`、struct 内联方法、`_` 包私有成员，以及 `ref` / `weak` / GC / channel payload 拒绝已落地；仅剩 Windows x64 MinGW-w64/GCC CI 发布门槛 |
 | 用户自定义泛型（M9） | 已完成 | 泛型 struct/enum/函数/proto、显式实例化、约束、默认类型参数、裸 `Box` 补全、递归、VM/JIT 擦除、`std.meta` 泛型入口和 JSON envelope 已完成；通用二进制值格式不在当前范围 |
 | 断言与内置语法宏（M10） | 已完成 | `std.assert`、`std.log.enabled`、assert / 日志 / `capture!` 内置 AST 宏已落地；`list!` / `dict!` / `try!` 已决定不实现；用户自定义宏不属于 M10 |
 | 用户自定义宏与保留字清理（M11：P1–P5.5 / G1–G6） | 已完成 | AST 级静态模板、受限片段、hygienic、跨包 `export macro` / `import {name!} from pkg;`，以及 `proto`、`fail!` / `recover!` / `pass!` / `wait!`、`launch` / `wait` / `await`、`on` / `error`、`as` / `ref` / `weak` / `is` contextual 均已完成 |
@@ -33,7 +33,7 @@
 | 标准库 API 清理（P0–P4 与旧入口移除） | 已完成 | `kv.StoreApi`、`std.ops` 组合协议、`kv` 的 dict 选项、`graph` 的 `result` envelope 与 `fsm.MachineApi` 已落地；旧名 `len` / `iter!` / `std.string.split_ws` / `fsm` 包级入口已移除，统一 `std.*` 规范路径 |
 | `std.cache`（M7）/ `std.kv` | 已完成 | 维护中；Valkey 独立 CI 服务可按需补 |
 | `std.config` 格式矩阵 | 按需 | JSON 已内置；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列独立计划，不进入默认格式矩阵 |
-| FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64（MinGW / MSVC）CI 为发布门槛；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |
+| FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |
 
 ### 1.2 最近完成
 
@@ -65,7 +65,7 @@
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |
-| Windows x64 CI | 正式发布前 | MinGW / MSVC 构建与 CI 进入发布门槛 |
+| Windows x64 CI | 正式发布前 | 仅 MinGW-w64/GCC 构建与 CI 进入发布门槛，不含 MSVC |
 
 ---
 
@@ -129,7 +129,7 @@
 - MySQL / MariaDB 纳入 `std.db`，共用一个 `db_internal` 后端，优先 MariaDB Connector/C，兼容 libmysqlclient；支持 `mysql://` / `mariadb://` URI、prepared statement、`?` 参数和基础类型映射。`examples/mysql` 保留为 native module ABI 示例。
 - 嵌入式 KV 默认 SQLite 单文件后端；key / value 使用 BLOB，支持 prefix scan。LevelDB / RocksDB 只保留为未来可选目录后端。
 - 公共包生态暂缓，先支持私有 / 本地生态；vendor / workspace、私有模块认证与 proxy 鉴权均暂不做。
-- 平台范围：仅支持 64 位 CPU（当前目标 x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 进入发布矩阵，MinGW / MSVC 构建与 CI 为发布门槛；FFI fuzz 按需。
+- 平台范围：仅支持 64 位 CPU（当前目标 x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 进入发布矩阵，仅 MinGW-w64/GCC 构建与 CI 为发布门槛，不含 MSVC 适配；FFI fuzz 按需。
 - 配置文件格式：JSON 为唯一默认格式；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 - QUIC / HTTP3 按需实现，不排期；启动条件为移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求。若启动，作为独立可选模块（`std.http3` + CMake option），先 client 后 server，候选栈 `ngtcp2` + `nghttp3`，不并入现有五种 TCP server 模式。
 

@@ -6,6 +6,19 @@ func ts_route_req(method, path) {
   return {"method": method, "path": path};
 }
 
+func ts_route_inner_fail() {
+  fail!("route boom");
+}
+
+func ts_route_middleware_fail(req) {
+  fail!("middleware boom");
+}
+
+func ts_route_task_fail() {
+  std.task.sleep(1).wait();
+  fail!("task boom");
+}
+
 ts_test("route basic", func() {
   let app = route.new();
   app.get("/users/:id", func(req) {
@@ -395,6 +408,68 @@ ts_test("route non-callable after middleware", func() {
   ts_error(func() {
     app.use_after(1);
   }, "route after middleware must be callable");
+});
+
+ts_test("route captures handler error stack", func() {
+  let seen = {};
+  let app = route.new();
+  app.use_after(func(req, res) {
+    seen["kind"] = std.dict.get(req, "__error_kind", null);
+    seen["message"] = std.dict.get(req, "__error_message", null);
+    seen["location"] = std.dict.get(req, "__error_location", null);
+    seen["trace"] = std.dict.get(req, "__error_trace", null);
+    return null;
+  });
+  app.get("/boom", func(req) {
+    return ts_route_inner_fail();
+  });
+
+  let response = app.dispatch(ts_route_req("GET", "/boom"));
+  ts_eq(response["status"], 500);
+  ts_eq(std.string.contains(response["body"], "route boom"), 0);
+  ts_eq(seen["kind"], "fail");
+  ts_eq(seen["message"], "route boom");
+  ts_true(std.type.kind_of(seen["location"]) == "dict");
+  ts_same(std.type.kind_of(seen["trace"]), "list");
+  ts_true((seen["trace"]).length() > 0);
+  ts_eq(seen["trace"][0]["function"], "ts_route_inner_fail");
+});
+
+ts_test("route captures middleware error stack", func() {
+  let seen = {};
+  let app = route.new();
+  app.use(ts_route_middleware_fail);
+  app.use_after(func(req, res) {
+    seen["message"] = std.dict.get(req, "__error_message", null);
+    seen["status"] = res["status"];
+    return null;
+  });
+  app.get("/ok", func(req) {
+    return {"status": 200, "body": "ok"};
+  });
+
+  let response = app.dispatch(ts_route_req("GET", "/ok"));
+  ts_eq(response["status"], 500);
+  ts_eq(seen["message"], "middleware boom");
+  ts_eq(seen["status"], 500);
+});
+
+ts_test("route captures task handler error stack", func() {
+  let seen = {};
+  let app = route.new();
+  app.use_after(func(req, res) {
+    seen["message"] = std.dict.get(req, "__error_message", null);
+    seen["trace"] = std.dict.get(req, "__error_trace", []);
+    return null;
+  });
+  app.get("/task-boom", func(req) {
+    return launch ts_route_task_fail();
+  });
+
+  let response = app.dispatch(ts_route_req("GET", "/task-boom"));
+  ts_eq(response["status"], 500);
+  ts_eq(seen["message"], "task boom");
+  ts_true((seen["trace"]).length() > 0);
 });
 
 ts_finish();

@@ -350,6 +350,48 @@ package route {
     };
   }
 
+  func _internal_error(req) {
+    let response = std.http.json_error(
+      500, "internal_error", "handler failed");
+    let request_id = _dict_get(req, "request_id");
+    if (request_id != null) {
+      let headers = response["headers"];
+      headers["X-Request-Id"] = request_id;
+      response["headers"] = headers;
+    }
+    return response;
+  }
+
+  // Handler/middleware failures are captured at the route boundary so that
+  // afterware such as web.error_log sees the original error and its frames.
+  // The first failure wins; later cleanup failures do not replace it.
+  func _record_error(req, err) {
+    if (err == null || std.dict.has(req, "__route_error")) {
+      return req;
+    }
+    req["__route_error"] = true;
+    req["__error_kind"] = std.error.kind(err);
+    req["__error_message"] = std.error.message(err);
+    req["__error_location"] = std.error.location(err);
+
+    let traced = std.result.capture(func() { return std.error.trace(err); });
+    if (std.result.is_ok(traced)) {
+      req["__error_trace"] = std.result.value(traced);
+    } else {
+      req["__error_trace"] = [];
+    }
+    return req;
+  }
+
+  func _invoke(req, fn) {
+    let result = std.result.capture(fn);
+    if (std.result.is_err(result)) {
+      req = _record_error(req, std.result.error(result));
+      return {"failed": true, "req": req, "value": null};
+    }
+    return {"failed": false, "req": req, "value": std.result.value(result)};
+  }
+
   func _validate_request(req) {
     if (std.type.kind_of(req) != "dict") {
       std.error.fail!("route.dispatch expects a request dict");
@@ -435,9 +477,24 @@ package route {
     let apply_after = func(req, response) {
       let i = 0;
       while (i < (afterware).length()) {
-        let value = afterware[i](req, response);
+        let current = afterware[i];
+        let outcome = _invoke(req, func() { return current(req, response); });
+        req = outcome["req"];
+        if (outcome["failed"]) {
+          response = _internal_error(req);
+          i = i + 1;
+          continue;
+        }
+        let value = outcome["value"];
         if (std.type.name(value) == "task") {
-          value = value.wait();
+          let waited = _invoke(req, func() { return value.wait(); });
+          req = waited["req"];
+          if (waited["failed"]) {
+            response = _internal_error(req);
+            i = i + 1;
+            continue;
+          }
+          value = waited["value"];
         }
         if (value != null) {
           response = value;
@@ -448,21 +505,36 @@ package route {
     };
 
     let resume_after = func(req, pending) {
-      let response = pending.wait();
-      return apply_after(req, response);
+      let waited = _invoke(req, func() { return pending.wait(); });
+      req = waited["req"];
+      if (waited["failed"]) {
+        return apply_after(req, _internal_error(req));
+      }
+      return apply_after(req, waited["value"]);
     };
 
     let resume = func(req, index, pending) {
-      let result = pending.wait();
+      let waited = _invoke(req, func() { return pending.wait(); });
+      req = waited["req"];
+      if (waited["failed"]) {
+        return apply_after(req, _internal_error(req));
+      }
+      let result = waited["value"];
       if (result != null) {
         return apply_after(req, result);
       }
 
       let i = index;
       while (i < (middlewares).length()) {
-        let value = middlewares[i](req);
+        let current = middlewares[i];
+        let outcome = _invoke(req, func() { return current(req); });
+        req = outcome["req"];
+        if (outcome["failed"]) {
+          return apply_after(req, _internal_error(req));
+        }
+        let value = outcome["value"];
         if (std.type.name(value) == "task") {
-          value = value.wait();
+          return resume(req, i + 1, value);
         }
         if (value != null) {
           return apply_after(req, value);
@@ -470,7 +542,12 @@ package route {
         i = i + 1;
       }
 
-      let response = route_request(req);
+      let routed = _invoke(req, func() { return route_request(req); });
+      req = routed["req"];
+      if (routed["failed"]) {
+        return apply_after(req, _internal_error(req));
+      }
+      let response = routed["value"];
       if (std.type.name(response) == "task") {
         return resume_after(req, response);
       }
@@ -482,7 +559,13 @@ package route {
 
       let i = 0;
       while (i < (middlewares).length()) {
-        let value = middlewares[i](req);
+        let current = middlewares[i];
+        let outcome = _invoke(req, func() { return current(req); });
+        req = outcome["req"];
+        if (outcome["failed"]) {
+          return apply_after(req, _internal_error(req));
+        }
+        let value = outcome["value"];
         if (std.type.name(value) == "task") {
           return resume(req, i + 1, value);
         }
@@ -491,7 +574,13 @@ package route {
         }
         i = i + 1;
       }
-      let response = route_request(req);
+
+      let routed = _invoke(req, func() { return route_request(req); });
+      req = routed["req"];
+      if (routed["failed"]) {
+        return apply_after(req, _internal_error(req));
+      }
+      let response = routed["value"];
       if (std.type.name(response) == "task") {
         return resume_after(req, response);
       }

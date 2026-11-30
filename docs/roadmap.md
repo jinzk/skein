@@ -35,7 +35,7 @@
 
 | 主线 | 状态 | 下一步 |
 | --- | --- | --- |
-| JSON API 生产化（M6，P1） | 基础完成 | 账户锁定、OpenTelemetry exporter、完整 stack 捕获按部署需求推进 |
+| JSON API 生产化（M6，P1） | 基础完成 | 完整 stack 捕获已落地；账户锁定、OpenTelemetry exporter 按部署需求推进 |
 | 包管理安全与运维（M1） | 核心完成 | macOS `flock` 验证暂缓；交叉编译按需 |
 | 包生态与信任（M3） | 按需 | 公共生态暂缓，先支持私有/本地生态；SumDB / proxy / 私有认证按私有需求推进 |
 | JIT / VM 与 GC（M4） | 优化冻结 | moving GC 与 AOT / 字节码缓存均已确认不做；已完成记录见第 3 节 |
@@ -75,8 +75,9 @@
 
 ### 1.2 推荐执行顺序
 
-1. P1 JSON API 基础已完成；账户锁定、外部 OpenTelemetry exporter 和完整
-   stack 捕获按实际部署需求推进。
+1. P1 JSON API 基础已完成；完整 stack 捕获已落地（`route` 错误边界 +
+   `web.error_log` 的结构化 `stack` / `stack_text`，支持帧数上限、稳定采样与
+   路径控制）。账户锁定和外部 OpenTelemetry exporter 按实际部署需求推进。
 2. M1 只剩 macOS `flock` 验证（暂缓）和交叉编译（按需）。
 3. 公共生态已确认暂缓；M3 先支持私有/本地生态，SumDB / proxy / 私有认证
    按私有需求推进。
@@ -148,7 +149,8 @@
    - `std.metrics`、Prometheus `/metrics`
    - `/healthz`、`/readyz`
    - W3C trace context、`X-Trace-Id`、`web.error_log`
-   - 外部 OpenTelemetry exporter / 完整 stack 捕获按需
+   - 完整 stack 捕获：`route` 错误边界 + 结构化 `stack` / `stack_text`
+   - 外部 OpenTelemetry exporter 按需
 5. P1-D 数据库（已完成）
    - SQLite 驱动、参数化查询、事务（`std.db` 可选构建）
    - PostgreSQL 驱动：URI、`$n` 参数、基础类型映射、事务

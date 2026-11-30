@@ -170,6 +170,137 @@ package web {
     return first;
   }
 
+  func _base_name(path) {
+    if (std.type.kind_of(path) != "string") {
+      return "";
+    }
+    let parts = std.string.split(path, "/");
+    let name = parts[(parts).length() - 1];
+    let windows = std.string.split(name, "\\");
+    return windows[(windows).length() - 1];
+  }
+
+  func _stack_source(source, path_mode) {
+    if (path_mode == "none") {
+      return null;
+    }
+    if (path_mode == "base") {
+      return _base_name(source);
+    }
+    return source;
+  }
+
+  func _stack_location(req, path_mode) {
+    let location = std.dict.get(req, "__error_location", null);
+    if (std.type.kind_of(location) != "dict") {
+      return null;
+    }
+    let out = {
+      "line": std.dict.get(location, "line", 0),
+      "column": std.dict.get(location, "column", 0)
+    };
+    let source = _stack_source(
+      std.dict.get(location, "source", ""), path_mode);
+    if (source != null) {
+      out["source"] = source;
+    }
+    return out;
+  }
+
+  // Copies frames instead of mutating the request, so path redaction never
+  // changes data that other afterware may need.
+  func _stack_frames(req, max_frames, path_mode) {
+    let frames = std.dict.get(req, "__error_trace", []);
+    if (std.type.kind_of(frames) != "list") {
+      return [];
+    }
+    let count = (frames).length();
+    if (count > max_frames) {
+      count = max_frames;
+    }
+    let out = [];
+    let i = 0;
+    while (i < count) {
+      let frame = frames[i];
+      if (std.type.kind_of(frame) == "dict") {
+        let entry = {
+          "function": std.dict.get(frame, "function", ""),
+          "line": std.dict.get(frame, "line", 0),
+          "column": std.dict.get(frame, "column", 0)
+        };
+        let source = _stack_source(
+          std.dict.get(frame, "source", ""), path_mode);
+        if (source != null) {
+          entry["source"] = source;
+        }
+        out = std.list.append(out, entry);
+      }
+      i = i + 1;
+    }
+    return out;
+  }
+
+  func _stack_text(req, frames, path_mode) {
+    let location = _stack_location(req, path_mode);
+    let head = "";
+    if (location != null) {
+      let source = std.dict.get(location, "source", "");
+      let line = std.dict.get(location, "line", 0);
+      let column = std.dict.get(location, "column", 0);
+      if (std.type.kind_of(source) == "string" && source != "") {
+        head = source + ":";
+      }
+      if (line > 0) {
+        head = head + str(line);
+        if (column > 0) {
+          head = head + ":" + str(column);
+        }
+        head = head + ": ";
+      }
+    }
+    let kind = std.dict.get(req, "__error_kind", "error");
+    if (kind == null) {
+      kind = "error";
+    }
+    head = head + kind + ": " + std.dict.get(req, "__error_message", "");
+
+    let lines = std.list.append([], head);
+    for (let frame in frames) {
+      let function_name = std.dict.get(frame, "function", "");
+      let line = std.dict.get(frame, "line", 0);
+      let text = "  in " + function_name + "()";
+      if (line > 0) {
+        text = text + " called from line " + str(line);
+      }
+      lines = std.list.append(lines, text);
+    }
+    return std.string.join(lines, "\n");
+  }
+
+  // Stable sampling keeps a given trace/request on the same side of the
+  // threshold across retries.  trace_id is preferred because it correlates
+  // the sampled log with the access log and the client response header.
+  func _stack_sample(req, rate) {
+    if (rate >= 1.0) {
+      return true;
+    }
+    if (rate <= 0.0) {
+      return false;
+    }
+    let token = std.dict.get(req, "trace_id", null);
+    if (token == null || token == "") {
+      token = std.dict.get(req, "request_id", null);
+    }
+    if (token == null || token == "") {
+      token = std.dict.get(req, "path", "");
+    }
+    let hash = 5381;
+    for (let ch in str(token)) {
+      hash = ((hash * 33) + int(ch)) % 1000003;
+    }
+    return ((hash % 10000) / 10000.0) < rate;
+  }
+
   export func error_log(options = {}) {
     let logger = std.dict.get(options, "logger", null);
     if (logger == null) {
@@ -182,6 +313,29 @@ package web {
     let max_body = std.dict.get(options, "max_body", 4096);
     if (std.type.kind_of(max_body) != "int" || max_body < 0) {
       std.error.fail!("web.error_log max_body must be a non-negative integer");
+    }
+    let stack = std.dict.get(options, "stack", true);
+    if (std.type.kind_of(stack) != "bool") {
+      std.error.fail!("web.error_log stack must be a bool");
+    }
+    let max_frames = std.dict.get(options, "max_frames", 64);
+    if (std.type.kind_of(max_frames) != "int" || max_frames < 0) {
+      std.error.fail!("web.error_log max_frames must be a non-negative integer");
+    }
+    let sample_rate = std.dict.get(options, "sample_rate", 1.0);
+    if (std.type.kind_of(sample_rate) != "float" &&
+        std.type.kind_of(sample_rate) != "int") {
+      std.error.fail!("web.error_log sample_rate must be a number");
+    }
+    sample_rate = float(sample_rate);
+    if (sample_rate < 0.0 || sample_rate > 1.0) {
+      std.error.fail!("web.error_log sample_rate must be in 0..1");
+    }
+    let stack_paths = std.dict.get(options, "stack_paths", "full");
+    if (stack_paths != "full" && stack_paths != "base" &&
+        stack_paths != "none") {
+      std.error.fail!(
+        "web.error_log stack_paths must be full, base, or none");
     }
     return func(req, response) {
       let status = std.dict.get(response, "status", 0);
@@ -200,7 +354,8 @@ package web {
       if ((detail).length() > max_body) {
         detail = std.string.substr(detail, 0, max_body);
       }
-      logger.emit("error", "request_failed", {
+
+      let fields = {
         "request_id": std.dict.get(req, "request_id", null),
         "trace_id": std.dict.get(req, "trace_id", null),
         "span_id": std.dict.get(req, "span_id", null),
@@ -208,7 +363,21 @@ package web {
         "path": std.dict.get(req, "path", null),
         "status": status,
         "body": detail
-      });
+      };
+      if (std.dict.has(req, "__route_error")) {
+        fields["error_kind"] = std.dict.get(req, "__error_kind", null);
+        fields["error_message"] = std.dict.get(req, "__error_message", null);
+        let location = _stack_location(req, stack_paths);
+        if (location != null) {
+          fields["error_location"] = location;
+        }
+        if (stack && _stack_sample(req, sample_rate)) {
+          let frames = _stack_frames(req, max_frames, stack_paths);
+          fields["stack"] = frames;
+          fields["stack_text"] = _stack_text(req, frames, stack_paths);
+        }
+      }
+      logger.emit("error", "request_failed", fields);
       return response;
     };
   }

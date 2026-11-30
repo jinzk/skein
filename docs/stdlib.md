@@ -3377,6 +3377,8 @@ app.dispatch({"method": "GET", "path": "/users/42"});
 
 `app.use_after(func(req, res) { ... })` 在路由或前置 middleware 产生响应后执行，适合统一补充 CORS、安全头、request id 和响应日志。返回 `null` 表示保留当前响应，返回 dict 表示替换响应；返回 task 会被等待。
 
+`route.dispatch` 在 handler、middleware、afterware 和 task 等待边界捕获未预期错误：请求 dict 上写入内部字段 `__route_error`、`__error_kind`、`__error_message`、`__error_location` 和 `__error_trace`（来自 `std.error.trace`，最多 64 帧），同时返回 JSON 500 `internal_error`。第一个错误胜出，后续清理错误不会覆盖；这些字段只供 afterware / 日志使用，不进入响应 body。
+
 `Router` 的操作是满足 `route.RouterApi` 的方法：`add` / `get` / `post` / `put` / `delete` / `use` / `use_after` / `dispatch` / `inspect`。函数参数可标注 `app: route.RouterApi` 获得结构式类型检查；handler / middleware 是否 callable 仍由运行时校验并给出原来的错误信息。原来的 callable 字段已改为方法；调用写法 `app.get(...)` 不变，仍可写 `let d = app.dispatch;` 取出方法值。
 
 `std.password` 提供 Argon2id 密码哈希：
@@ -3742,6 +3744,12 @@ let ip = web.client_ip(req, {
   bytes、client ip）。
 - `web.error_log([options])` 是 after middleware，对 5xx 响应输出结构化错误
   日志，包含 request id、trace id、span id、路径、状态和截断后的响应 body。
+  对 `route.dispatch` 捕获的错误额外写 `error_kind`、`error_message`、
+  `error_location`、结构化 `stack`（`{source, function, line, column}` 帧）和
+  可读 `stack_text`；stack 只写日志，不写响应 body。选项：`logger`、
+  `max_body`（默认 4096）、`stack`（默认 `true`）、`max_frames`（默认 64）、
+  `sample_rate`（默认 `1.0`，按 `trace_id` / `request_id` 稳定采样）、
+  `stack_paths`（`full` / `base` / `none`，默认 `full`）。
 - `web.metrics_middleware` 记录 `http_requests_total` 和
   `http_request_duration_seconds`，需要传入 `std.metrics` registry。
 - `web.metrics_route(app, registry)` 注册 `/metrics`，输出 Prometheus

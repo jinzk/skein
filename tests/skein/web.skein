@@ -1,6 +1,11 @@
 import std;
 import std.web;
+import std.route;
 include "_support.skein";
+
+func ts_web_inner_fail() {
+  fail!("web boom");
+}
 
 ts_test("security headers", func() {
   let defaults = web.security_headers();
@@ -95,6 +100,222 @@ ts_test("error log middleware", func() {
   ts_eq(std.string.contains(records[0], "request_failed"), 1);
   ts_eq(std.string.contains(records[0], "trace-1"), 1);
   ts_eq(std.string.contains(records[0], "boom"), 1);
+});
+
+ts_test("error log captures structured stack", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": "json",
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "max_frames": 2});
+  let request = {
+    "request_id": "req-stack",
+    "trace_id": "trace-stack",
+    "method": "GET",
+    "path": "/boom",
+    "__route_error": true,
+    "__error_kind": "fail",
+    "__error_message": "boom",
+    "__error_location": {
+      "source": "app.skein", "line": 7, "column": 3
+    },
+    "__error_trace": [
+      {"source": "app.skein", "function": "inner", "line": 7, "column": 3},
+      {"source": "app.skein", "function": "outer", "line": 9, "column": 1},
+      {"source": "app.skein", "function": "handler", "line": 11, "column": 1}
+    ]
+  };
+  middleware(request, {"status": 500, "headers": {}, "body": "boom"});
+  logger.flush();
+
+  ts_eq((records).length(), 1);
+  let record = std.json.parse(records[0]);
+  let fields = record["fields"];
+  ts_eq(fields["error_kind"], "fail");
+  ts_eq(fields["error_message"], "boom");
+  ts_eq(fields["error_location"]["line"], 7);
+  ts_same((fields["stack"]).length(), 2);
+  ts_eq(fields["stack"][0]["function"], "inner");
+  ts_eq(fields["stack"][1]["function"], "outer");
+  ts_eq(std.string.contains(fields["stack_text"], "app.skein:7:3"), 1);
+  ts_eq(std.string.contains(fields["stack_text"], "inner()"), 1);
+  ts_eq(std.string.contains(fields["stack_text"], "handler()"), 0);
+});
+
+ts_test("error log stack can be disabled", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": "json",
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "stack": false});
+  middleware({
+    "path": "/boom",
+    "__route_error": true,
+    "__error_kind": "fail",
+    "__error_message": "boom",
+    "__error_trace": [
+      {"source": "app.skein", "function": "inner", "line": 7, "column": 3}
+    ]
+  }, {"status": 500, "headers": {}, "body": "boom"});
+  logger.flush();
+
+  let record = std.json.parse(records[0]);
+  let fields = record["fields"];
+  ts_eq(fields["error_kind"], "fail");
+  ts_eq(std.dict.has(fields, "stack"), 0);
+  ts_eq(std.dict.has(fields, "stack_text"), 0);
+});
+
+func ts_web_stack_request() {
+  return {
+    "trace_id": "trace-paths",
+    "path": "/boom",
+    "__route_error": true,
+    "__error_kind": "fail",
+    "__error_message": "boom",
+    "__error_location": {
+      "source": "/srv/app/app.skein", "line": 7, "column": 3
+    },
+    "__error_trace": [
+      {"source": "/srv/app/app.skein", "function": "inner",
+       "line": 7, "column": 3},
+      {"source": "/srv/lib/std/route.skein", "function": "dispatch",
+       "line": 19, "column": 1}
+    ]
+  };
+}
+
+ts_test("error log redacts stack paths", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": "json",
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "stack_paths": "base"});
+  middleware(ts_web_stack_request(), {"status": 500, "body": "boom"});
+  logger.flush();
+
+  let fields = std.json.parse(records[0])["fields"];
+  ts_eq(fields["error_location"]["source"], "app.skein");
+  ts_eq(fields["stack"][0]["source"], "app.skein");
+  ts_eq(fields["stack"][1]["source"], "route.skein");
+  ts_eq(std.string.contains(fields["stack_text"], "/srv/"), 0);
+});
+
+ts_test("error log can omit stack paths", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": "json",
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "stack_paths": "none"});
+  middleware(ts_web_stack_request(), {"status": 500, "body": "boom"});
+  logger.flush();
+
+  let fields = std.json.parse(records[0])["fields"];
+  ts_eq(std.dict.has(fields["error_location"], "source"), 0);
+  ts_eq(std.dict.has(fields["stack"][0], "source"), 0);
+  ts_eq(std.string.contains(fields["stack_text"], "app.skein"), 0);
+  ts_eq(std.string.contains(fields["stack_text"], "inner()"), 1);
+});
+
+ts_test("error log samples stack deterministically", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": "json",
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "name": "test"
+  });
+  let request = ts_web_stack_request();
+  web.error_log({"logger": logger, "sample_rate": 0.0})(
+    request, {"status": 500, "body": "boom"});
+  web.error_log({"logger": logger, "sample_rate": 1.0})(
+    request, {"status": 500, "body": "boom"});
+  logger.flush();
+
+  let none = std.json.parse(records[0])["fields"];
+  let all = std.json.parse(records[1])["fields"];
+  ts_eq(none["error_kind"], "fail");
+  ts_eq(std.dict.has(none, "stack"), 0);
+  ts_true((all["stack"]).length() > 0);
+});
+
+ts_test("error log ignores non-5xx responses", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": "json",
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "name": "test"
+  });
+  let response = {"status": 404, "headers": {}, "body": "not found"};
+  let result = web.error_log({"logger": logger})(
+    ts_web_stack_request(), response);
+  logger.flush();
+
+  ts_eq((records).length(), 0);
+  ts_eq(result["status"], 404);
+  ts_eq(result["body"], "not found");
+});
+
+ts_test("error log options are validated", func() {
+  ts_error(func() {
+    web.error_log({"max_frames": -1});
+  }, "max_frames must be a non-negative integer");
+  ts_error(func() {
+    web.error_log({"sample_rate": 2.0});
+  }, "sample_rate must be in 0..1");
+  ts_error(func() {
+    web.error_log({"stack_paths": "relative"});
+  }, "stack_paths must be full, base, or none");
+});
+
+ts_test("route error stack reaches error log", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": "json",
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "name": "test"
+  });
+  let app = route.new();
+  app.use_after(web.error_log({"logger": logger}));
+  app.get("/boom", func(req) {
+    return ts_web_inner_fail();
+  });
+
+  let response = app.dispatch({
+    "method": "GET", "path": "/boom", "request_id": "req-e2e"
+  });
+  logger.flush();
+
+  ts_eq(response["status"], 500);
+  ts_eq(std.string.contains(response["body"], "stack"), 0);
+  ts_eq(std.string.contains(response["body"], "web boom"), 0);
+  ts_eq((records).length(), 1);
+  let fields = std.json.parse(records[0])["fields"];
+  ts_eq(fields["error_kind"], "fail");
+  ts_eq(fields["error_message"], "web boom");
+  ts_true((fields["stack"]).length() > 0);
+  ts_eq(fields["stack"][0]["function"], "ts_web_inner_fail");
 });
 
 ts_test("rate limit", func() {

@@ -782,10 +782,11 @@ class linux_backend final : public platform_backend {
                     it == watch_dirs_.end() ? std::string() : it->second;
                 std::string name;
                 if (event->len > 0)
-                    name.assign(event->name, event->len - 1);
+                    name.assign(event->name,
+                                ::strnlen(event->name, event->len));
                 const std::string relative =
                     directory.empty() ? name : directory + "/" + name;
-                const bool is_dir = (event->mask & IN_IS_DIR) != 0;
+                const bool is_dir = (event->mask & IN_ISDIR) != 0;
                 if (event->mask & IN_Q_OVERFLOW) {
                     flush_pending();
                     state_->emit_overflow();

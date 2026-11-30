@@ -2458,7 +2458,9 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
             return result;
         }
     }
-    if (receiver && name && argc == 0 && std::strcmp(name, "length") == 0) {
+    if (receiver && name && argc == 0 &&
+        (std::strcmp(name, "length") == 0 ||
+         std::strcmp(name, "size") == 0)) {
         int builtin_id = builtin_length_method_id(receiver);
         /* Primitive scalars have no members; route them through B_len so
          * callers get the canonical diagnostic while user-defined `length`

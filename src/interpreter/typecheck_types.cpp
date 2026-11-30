@@ -230,6 +230,13 @@ MatchResult match_function_signature(const TypeNode *actual,
 bool needs_static_check(const TypeNode *type) {
     if (!type || type->kind == TYPE_ANY)
         return false;
+    if (type->kind == TYPE_UNION) {
+        for (const TypeNode *member : type->args) {
+            if (!member || member->kind == TYPE_ANY)
+                return false;
+        }
+        return true;
+    }
     if (type->kind == TYPE_TCP_SOCKET || type->kind == TYPE_TCP_LISTENER ||
         type->kind == TYPE_UDP_SOCKET || type->kind == TYPE_WEBSOCKET ||
         type->kind == TYPE_SOCKET || type->kind == TYPE_LISTENER ||
@@ -819,32 +826,25 @@ ProtocolMatch iterable_protocol_match(
             : static_cast<const type_def *>(lookup.enumeration);
     if (!def)
         return ProtocolMatch::Unknown;
-    std::unordered_map<std::string, struct type_constraint> local;
-    if (!structtype_satisfies_protocol(def, protocol, &local))
+    std::shared_ptr<function_def> method = structtype_method(def, "iter");
+    if (!method || !method->code || method->code->nparams != 1)
+        return ProtocolMatch::No;
+    if (!method->code->ret_type)
+        return ProtocolMatch::Unknown;
+    const TypeNode *result =
+        type_from_constraint(method->code->ret_type.get());
+    if (!result || result->kind != TYPE_GENERATOR || result->args.empty())
         return ProtocolMatch::No;
     if (bindings) {
-        *bindings = std::move(local);
-        std::shared_ptr<function_def> method =
-            structtype_method(def, "iter");
-        if (method && method->code && method->code->ret_type) {
-            const TypeNode *result =
-                type_from_constraint(method->code->ret_type.get());
-            if (result && result->kind == TYPE_GENERATOR &&
-                !result->args.empty()) {
-                const TypeNode *element = result->args[0];
-                if (!actual->args.empty() &&
-                    !def->generic_params.empty() &&
-                    actual->args.size() == def->generic_params.size()) {
-                    TypeBindings type_bindings;
-                    for (std::size_t i = 0;
-                         i < def->generic_params.size(); ++i)
-                        type_bindings[def->generic_params[i]] =
-                            actual->args[i];
-                    element = instantiate_type(element, type_bindings);
-                }
-                bind_protocol_param(bindings, protocol, 0, element);
-            }
+        const TypeNode *element = result->args[0];
+        if (!actual->args.empty() && !def->generic_params.empty() &&
+            actual->args.size() == def->generic_params.size()) {
+            TypeBindings type_bindings;
+            for (std::size_t i = 0; i < def->generic_params.size(); ++i)
+                type_bindings[def->generic_params[i]] = actual->args[i];
+            element = instantiate_type(element, type_bindings);
         }
+        bind_protocol_param(bindings, protocol, 0, element);
     }
     return ProtocolMatch::Yes;
 }
@@ -1346,6 +1346,32 @@ bool bind_type(const TypeNode *actual, const TypeNode *pattern,
     }
     if (actual->nullable || actual->kind == TYPE_NULL)
         return false;
+
+    if (pattern->kind == TYPE_NAMED && type_contains_vars(pattern)) {
+        structtype_lookup_result lookup;
+        if (lookup_named_type(pattern, lookup) && lookup.protocol &&
+            !pattern->args.empty() &&
+            pattern->args.size() == lookup.protocol->generic_params.size()) {
+            std::unordered_map<std::string, struct type_constraint>
+                protocol_bindings;
+            ProtocolMatch matched =
+                match_protocol(actual, lookup.protocol, &protocol_bindings);
+            if (matched == ProtocolMatch::No)
+                return false;
+            if (matched == ProtocolMatch::Unknown)
+                return false;
+            for (std::size_t i = 0; i < pattern->args.size(); ++i) {
+                auto binding =
+                    protocol_bindings.find(lookup.protocol->generic_params[i]);
+                if (binding == protocol_bindings.end())
+                    return true;
+                if (!bind_type(type_from_constraint(&binding->second),
+                               pattern->args[i], bindings))
+                    return false;
+            }
+            return true;
+        }
+    }
 
     if (pattern->kind == TYPE_NAMED && actual->kind == TYPE_NAMED) {
         bool same_named = structtype_named_types_equal(

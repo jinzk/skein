@@ -2431,6 +2431,8 @@ struct Checker : public BuiltinContext {
             (canonical.starts_with("std.iter.") ||
              canonical.starts_with("std.generator.") ||
              canonical == "std.set.from_list" ||
+             canonical == "std.heap.new" ||
+             canonical == "std.heap.from_list" ||
              canonical == "std.dict.index_by" ||
              canonical == "std.list.new" || canonical == "std.dict.new" ||
              canonical == "std.io.write_all" ||
@@ -4125,6 +4127,54 @@ struct Checker : public BuiltinContext {
             case TYPE_GENERATOR:
                 return iterable->args.empty() ? type_any()
                                               : iterable->args[0];
+            case TYPE_PAIR:
+            case TYPE_TUPLE: {
+                if (iterable->args.empty())
+                    return type_any();
+                const TypeNode *joined = iterable->args[0];
+                for (std::size_t i = 1; i < iterable->args.size(); ++i)
+                    joined = join_types(joined, iterable->args[i]);
+                return joined;
+            }
+            case TYPE_NAMED: {
+                structtype_lookup_result lookup;
+                if (!lookup_type_node(iterable, lookup))
+                    return type_any();
+                if (lookup.protocol &&
+                    lookup.protocol->builtin_kind ==
+                        PROTOCOL_BUILTIN_ITERABLE)
+                    return iterable->args.empty() ? type_any()
+                                                  : iterable->args[0];
+                const type_def *def =
+                    lookup.kind == STRUCTTYPE_LOOKUP_STRUCT
+                        ? static_cast<const type_def *>(lookup.structure)
+                        : (lookup.kind == STRUCTTYPE_LOOKUP_ENUM
+                               ? static_cast<const type_def *>(
+                                     lookup.enumeration)
+                               : nullptr);
+                if (!def)
+                    return type_any();
+                std::shared_ptr<function_def> method =
+                    structtype_method(def, "iter");
+                if (!method || !method->code || method->code->variadic ||
+                    method->code->nparams != 1 || !method->code->ret_type)
+                    return type_any();
+                const TypeNode *result =
+                    type_from_constraint(method->code->ret_type.get());
+                if (!result)
+                    return type_any();
+                if (!iterable->args.empty() && !def->generic_params.empty() &&
+                    iterable->args.size() == def->generic_params.size()) {
+                    TypeBindings bindings;
+                    for (std::size_t i = 0;
+                         i < def->generic_params.size(); ++i)
+                        bindings[def->generic_params[i]] = iterable->args[i];
+                    result = instantiate_type(result, bindings);
+                }
+                return result->kind == TYPE_GENERATOR
+                           ? iterable_element(result, false)
+                           : type_any();
+            }
             default:
                 return type_any();
         }

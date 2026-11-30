@@ -2004,8 +2004,10 @@ struct value_t *eval(struct ast *a) {
                 }
 
                 if (call->args == NULL && key->type == T_string &&
-                    std::strcmp(((struct string_value_t *)key)->value,
-                                "length") == 0) {
+                    (std::strcmp(((struct string_value_t *)key)->value,
+                                 "length") == 0 ||
+                     std::strcmp(((struct string_value_t *)key)->value,
+                                 "size") == 0)) {
                     int builtin_id = builtin_length_method_id(receiver);
                     /* Primitive scalars have no members; route them through
                      * B_len so callers get the canonical diagnostic while

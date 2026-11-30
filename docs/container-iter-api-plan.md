@@ -1,6 +1,69 @@
 # 容器与 `std.iter` API 调整计划
 
-状态：**计划，未实施**。
+状态：**阶段 1–4 均已完成**。`size` 为不推荐使用的兼容别名；`length()`、receiver
+`.iter()` 与 `std.iter.*` 是长期主路径，不新增 `std.string.iter` /
+`std.bytes.iter` / `std.generator.iter`。
+
+阶段 1 实施记录：
+
+- `std.iter.keys` 改为与 `values` / `items` 一样只接受 dict，静态检查同步 `require_kind`；
+- pair / tuple 的 `.iter()` 运行时本来就可用（pair/tuple 是 frozen list），真正缺口是静态
+  `iterable_element` 把它们降级为 `any`；现已用 `join_types` 合并元素位置类型；
+- `deque.pop_front` / `deque.pop_back` / `heap.pop` 的静态返回改为 `dict[string, any]`，
+  与运行时 `{ok, ...}` 结构一致，`peek` 仍保持 `T?`；
+- 同步更新 `docs/stdlib.md` 与 `tests/cases/typecheck.py`，构建、文档同步检查与全量
+  Python 测试（AST / VM，跳过已知的 `language_core` 基线失败）均通过。
+
+阶段 2 范围：`std.iter.map/filter` 的一等函数值 poly 不再写死 `list[T]`，改用
+`Iterable[T]` 协议绑定元素类型，无法判定时回退 `any` 渐进处理，结果改为 `generator[U]`；
+补 `take/drop/enumerate/collect` 的 poly 模板；含 `any` 分支的 union 期望类型按渐进处理，避免 first-class 回退路径产生新警告；`Iterable[T]` 静态匹配对自定义 generator 型 `iter` 直接绑定元素类型，仍拒绝返回非 generator 的 `iter`；`for_each` 静态拒绝已知非 callable；heap 比较器静态检查 `(T,T) -> bool`；
+`std.generator.next/done/close` 静态拒绝已知非 generator，`any` 与 `null` 初始化哨兵继续
+按渐进类型放行，保留运行时错误路径。
+
+阶段 2 实施记录：
+
+- `std.iter.map/filter` 的 poly 输入改为 `Iterable[T] | any`，结果分别为
+  `generator[U]` / `generator[T]`；`take/drop/enumerate/collect` 补齐 poly 条目；
+- `bind_type` 支持从 `Iterable[T]` 协议绑定静态类型变量，`Iterable` 静态匹配直接检查
+  自定义类型的 `iter(self): generator[T]`；运行时物化已在阶段 4 完成；
+- 含 `any` 分支的 union 期望类型不再触发静态检查，避免 first-class 回退路径产生警告；
+- `for_each` 拒绝已知非 callable，`heap.new/from_list` 检查比较器 `(T,T) -> bool`；
+- `generator.next/done/close` 拒绝已知非 generator，`any` 与 `null` 哨兵保持渐进；
+- `docs/stdlib.md`、`tests/cases/typecheck.py` 与 `tests/cases/task_errors.py` 已同步；
+  构建、文档同步与全量 `ctest`（AST / VM，跳过已知的 `language_core` 基线失败）通过。
+
+阶段 3 收敛策略：`length` 为唯一规范名，`size` 保留为兼容别名且本阶段不产生警告；
+长期迭代主路径定为 receiver `.iter()`（直接迭代）与 `std.iter.*`（通用惰性变换），
+`std.dict.iter_*` / 容器模块 `iter` 保留为兼容入口；不新增 `std.string.iter` /
+`std.bytes.iter` / `std.generator.iter`，统一用 `.iter()` 或 `std.iter.elements`。
+
+阶段 4 统一策略：唯一协议仍是 `Iterable[T] = { iter(self) -> generator[T] }`；
+`std.iter.*` 的输入物化调用同一个 `iter()` 协议入口，支持自定义 struct/enum 与
+pair/tuple；`is Iterable` 对自定义 generator 型 `iter` 返回真。
+
+阶段 3 实施记录：
+
+- `docs/stdlib.md` 明确 `length` 为规范名、`size` 为不推荐使用的兼容别名，且本阶段
+  不产生类型警告；`std.dict.iter_*` 与容器模块 `iter` 保留为兼容入口；
+- 修复 AST / VM / JIT 三条 member-call 路径，内置容器的 `.size()` 与 `.length()`
+  走同一内置入口，静态表中的 `size` 别名不再在运行时变成字段访问；
+- 明确不新增 `std.string.iter` / `std.bytes.iter` / `std.generator.iter`，这些类型
+  统一使用 `.iter()` 或 `std.iter.elements`；
+- `tests/cases/typecheck.py` 锁定 `size` 别名在 warn 模式下无警告。
+
+阶段 4 实施记录：
+
+- `iter_source` 对自定义 struct/enum 调用 `iter(self)` 并校验返回 generator；
+  `std.iter.elements/map/filter/take/drop/enumerate/collect/for_each` 与 `for` 循环
+  共用同一协议入口，pair/tuple 继续由 list 分支覆盖；
+- `iterable_element` 支持 `Iterable[T]` 命名协议和自定义 struct/enum 的
+  `iter(self): generator[T]`，因此一等函数值与直接调用都能推断元素类型；
+- `iterable_protocol_match` 直接检查自定义 `iter` 方法，泛型约束与 `Iterable[T]`
+  注解现在接受 generator 型 `iter`、拒绝返回非 generator 的 `iter`；
+- 修正 `check_arity` 固定参数个数诊断把实参数字写成期望数字的问题；
+- `tests/cases/stdlib_builtins.py` 与 `tests/cases/typecheck.py` 覆盖自定义 Iterable
+  的运行时与静态路径；构建、文档同步检查、全量 `ctest`（AST / VM / JIT，40/40，
+  不再跳过 `language_core`）、`git diff --check` 均通过。
 
 结论：**需要调整，但重点是统一迭代协议、修齐静态/运行时/文档签名、收敛冗余命名，不是做 `std.net` 式的 concrete/capability 大重构。**
 
@@ -30,7 +93,7 @@
 
 ## P0：三处硬不一致
 
-### 1. `std.iter.keys` / `values` / `items` 语义分叉
+### 1. `std.iter.keys` / `values` / `items` 语义分叉（已修复）
 
 - `std.iter.keys` 对非 dict 回退成普通 elements（`src/interpreter/iter.cpp:377-402`）；
 - `std.iter.values` / `items` 严格拒绝非 dict（`iter.cpp:404-453`）；
@@ -39,15 +102,18 @@
 
 建议统一为"`keys` / `values` / `items` 只用于 dict"。若保留回退语义，必须换独立名字并文档化。
 
-### 2. pair / tuple `.iter()` 静态与运行时冲突
+### 2. pair / tuple `.iter()` 静态与运行时冲突（已修复）
 
-- receiver 表和 poly 签名都支持（`typecheck.cpp:1988-1989`、`typecheck_builtins.cpp:927-938`）；
-- 文档与测试也期望可用（`SYNTAX.md:1253-1266`、`tests/skein/macros_iter.skein:74-90`）；
-- 但 `iter_source::materialize` 没有 `T_tuple` / `T_pair` 分支（`iter.cpp:73-145`）。
+- receiver 表和 poly 签名都支持（`typecheck.cpp` 的 BuiltinMethod 表、`typecheck_builtins.cpp` 的 `std.iter.elements`）；
+- 文档与测试也期望可用（`SYNTAX.md`、`tests/skein/macros_iter.skein`）；
+- 运行时 pair / tuple 是 `frozen` 的 `T_list`，`iter_source::materialize` 的 `T_list` 分支已覆盖，
+  并不存在独立的 `T_tuple` / `T_pair` runtime kind；
+- 真正缺口是静态 `iterable_element` 对 `TYPE_PAIR` / `TYPE_TUPLE` 返回 `any`，导致
+  `let xs: list[int] = std.iter.collect((1, 2).iter())` 被误报为 `implicit list[any]`。
 
-建议在 `materialize` 中补 `T_tuple` / `T_pair`，或移除其静态映射并更新文档/测试——二者必须一致。
+已通过 `join_types` 合并 tuple/pair 各位置元素类型修复，无需改 runtime materialize。
 
-### 3. `deque.pop_*` / `heap.pop` 静态签名错误
+### 3. `deque.pop_*` / `heap.pop` 静态签名错误（已修复）
 
 - 运行时返回 `{ok, ...}` dict（`src/builtins/builtins_deque.cpp:80-98, 196-244`、`builtins_heap.cpp:72-90, 181-203`）；
 - 文档也如此描述（`docs/stdlib.md:3259`）；

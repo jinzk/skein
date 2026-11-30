@@ -1012,11 +1012,84 @@ def run_cases():
           "std.iter.filter([1], func(x: int): int -> x);\n",
           stderr="type error: expected (int) -> bool, got (int) -> int")
 
+    check("iter map value infers callback types",
+          "import std;\n"
+          "let m = std.iter.map;\n"
+          "let g = m([1, 2], func(x: int): string -> str(x));\n"
+          "let xs: list[string] = std.iter.collect(g);\n"
+          "std.io.println(xs);\n",
+          stdout="[1, 2]", not_stderr="type warning")
+
     check("iter map value checks list callback",
           "import std;\n"
           "let m = std.iter.map;\n"
           "m([1], func(x: string): int -> 1);\n",
           stderr="type error: expected (int) -> any, got (string) -> int")
+
+    check("iter collect value infers elements",
+          "import std;\n"
+          "let collect = std.iter.collect;\n"
+          "let xs: list[int] = collect([1, 2]);\n"
+          "let ys: list[pair[string, int]] = collect({\"a\": 1});\n"
+          "std.io.println(xs); std.io.println(ys);\n",
+          stdout_all=["[1, 2]", "[[a, 1]]"], not_stderr="type warning")
+
+    check("iter take and enumerate value signatures",
+          "import std;\n"
+          "let take = std.iter.take;\n"
+          "let enumerate = std.iter.enumerate;\n"
+          "let ys: list[int] = std.iter.collect(take([1, 2, 3], 2));\n"
+          "let ps: list[pair[int, string]] = "
+          "std.iter.collect(enumerate([\"a\"]));\n"
+          "std.io.println(ys); std.io.println(ps);\n",
+          stdout_all=["[1, 2]", "[[0, a]]"], not_stderr="type warning")
+
+    check("iter collect value binds user iterable element",
+          "import std;\n"
+          "struct Range {\n"
+          "  start: int;\n"
+          "  end: int;\n"
+          "  func iter(self): generator[int] {\n"
+          "    for let i = self.start; i < self.end; i = i + 1 { yield i; }\n"
+          "  }\n"
+          "}\n"
+          "let collect = std.iter.collect;\n"
+          "let xs: list[string] = collect(Range { start: 1, end: 3 });\n",
+          stderr="type error: expected list[string], got list[int]")
+
+    check("iter custom iterable annotation and transforms",
+          "import std;\n"
+          "struct Range {\n"
+          "  start: int;\n"
+          "  end: int;\n"
+          "  func iter(self): generator[int] {\n"
+          "    for let i = self.start; i < self.end; i = i + 1 { yield i; }\n"
+          "  }\n"
+          "}\n"
+          "let it: Iterable[int] = Range { start: 1, end: 4 };\n"
+          "let xs: list[int] = std.iter.collect(\n"
+          "  std.iter.map(it, func(x: int): int -> x * 2));\n"
+          "let ys: list[int] = std.iter.collect(\n"
+          "  std.iter.filter(it, func(x: int): bool -> x % 2 == 0));\n"
+          "std.io.println(xs); std.io.println(ys);\n",
+          stdout_all=["[2, 4, 6]", "[2]"], not_stderr="type warning")
+
+    check("iterable annotation rejects list-returning iter",
+          "struct Bad {\n"
+          "  func iter(self): list[int] { return [1]; }\n"
+          "}\n"
+          "let it: Iterable[int] = Bad {};\n",
+          stderr="expected Iterable[int], got Bad")
+
+    check("size aliases stay warning-free",
+          "import std;\n"
+          "let q = std.deque.from_list([1]);\n"
+          "let h = std.heap.from_list([1], func(a, b) -> a < b);\n"
+          "let s = std.set.from_list([1]);\n"
+          "std.io.println(q.size()); std.io.println(h.size()); "
+          "std.io.println(s.size());\n",
+          stdout_all=["1", "1", "1"], env=WARN_ENV,
+          not_stderr="type warning")
 
     check("iter map accepts dict",
           "import std;\n"
@@ -1024,6 +1097,114 @@ def run_cases():
           "func(entry) -> entry[1]);\n"
           "std.io.println(std.iter.collect(g));\n",
           stdout="[1]")
+
+    check("iter keys/values/items require dict statically",
+          "import std;\n"
+          "std.iter.keys([1, 2]);\n",
+          stderr="type error: expected dict, got list[int]")
+
+    check("iter keys rejects non dict at runtime",
+          "import std;\n"
+          "std.iter.collect(std.iter.keys([1, 2]));\n",
+          env=OFF_ENV,
+          stderr="runtime error: uncaught fail: std.iter.keys expects a dict")
+
+    check("iter keys/values/items keep any gradual",
+          "import std;\n"
+          "let xs: any = [1, 2];\n"
+          "std.iter.keys(xs); std.iter.values(xs); std.iter.items(xs);\n",
+          env=WARN_ENV,
+          not_stderr="type warning")
+
+    check("tuple iter element type",
+          "import std;\n"
+          "let xs: list[int] = std.iter.collect((1, 2).iter());\n"
+          "std.io.println(xs);\n",
+          stdout="[1, 2]", not_stderr="type warning")
+
+    check("deque pop returns dict",
+          "import std;\n"
+          "let q = std.deque.from_list([1, 2]);\n"
+          "let r: dict[string, any] = std.deque.pop_front(q);\n"
+          "std.io.println(r[\"ok\"]);\n",
+          stdout="true", not_stderr="type warning")
+
+    check("heap pop returns dict",
+          "import std;\n"
+          "let h = std.heap.from_list([1, 2], "
+          "func(a: int, b: int): bool -> a < b);\n"
+          "let r: dict[string, any] = std.heap.pop(h);\n"
+          "std.io.println(r[\"ok\"]);\n",
+          stdout="true", not_stderr="type warning")
+
+    check("iter take poly arity",
+          "import std;\n"
+          "std.iter.take([1], 2, 3);\n",
+          stderr="type error: function expects 2 argument(s), got 3")
+
+    check("iter for_each direct arity",
+          "import std;\n"
+          "std.iter.for_each([1]);\n",
+          stderr="type error: expected 2 argument(s), got 1")
+
+    check("iter for_each rejects non callable statically",
+          "import std;\n"
+          "std.iter.for_each([1], 42);\n",
+          stderr="type error: std.iter.for_each expects a callable, got int")
+
+    check("iter for_each keeps any gradual",
+          "import std;\n"
+          "let f: any = 42;\n"
+          "std.iter.for_each([1], f);\n",
+          env=WARN_ENV,
+          not_stderr="type warning")
+
+    check("heap from_list comparator signature",
+          "import std;\n"
+          "std.heap.from_list([1], func(a: int, b: int): int -> a);\n",
+          stderr="type error: expected (int, int) -> bool, got (int, int) -> int")
+
+    check("heap new comparator signature",
+          "import std;\n"
+          "std.heap.new(func(a: int, b: int): int -> a);\n",
+          stderr="type error: expected (any, any) -> bool, got (int, int) -> int")
+
+    check("heap comparator keeps any gradual",
+          "import std;\n"
+          "let c: any = 42;\n"
+          "std.heap.new(c);\n"
+          "std.heap.from_list([1], c);\n",
+          env=WARN_ENV,
+          not_stderr="type warning")
+
+    check("generator next rejects non generator",
+          "import std;\n"
+          "std.generator.next([1]);\n",
+          stderr="type error: expected generator, got list[int]")
+
+    check("generator done rejects non generator",
+          "import std;\n"
+          "std.generator.done([1]);\n",
+          stderr="type error: expected generator, got list[int]")
+
+    check("generator close rejects non generator",
+          "import std;\n"
+          "std.generator.close(42);\n",
+          stderr="type error: expected generator, got int")
+
+    check("generator null sentinel keeps runtime path",
+          "import std;\n"
+          "let g = null;\n"
+          "std.generator.next(g);\n",
+          stderr="runtime error: expected a generator, got null",
+          not_stderr="type error")
+
+    check("generator next keeps any gradual",
+          "import std;\n"
+          "let g: any = [1];\n"
+          "std.generator.next(g);\n",
+          env=WARN_ENV,
+          not_stderr="type warning")
 
     check("fn compose and pipe types",
           "import std;\n"

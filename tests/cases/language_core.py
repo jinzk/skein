@@ -20,6 +20,9 @@ import os
 from harness import *  # noqa: F401,F403
 
 
+OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
+
+
 def run_cases():
     run_skein("language_core_numbers.skein")
     run_skein("language_core_iteration.skein")
@@ -200,7 +203,7 @@ def run_cases():
           stderr="std.iter.for_each expects a callable")
     check("std.iter.for_each arity",
           "import std;\nstd.iter.for_each([1])\n",
-          stderr="std.iter.for_each expects 2 arguments")
+          stderr="std.iter.for_each expects 2 arguments", env=OFF_ENV)
     check("std.iter.for_each rejects three callback parameters",
           "import std;\n"
           "std.iter.for_each([1], func(a, b, c) { std.io.print(a); })\n",

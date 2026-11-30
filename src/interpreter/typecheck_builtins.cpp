@@ -98,11 +98,15 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         if (args.size() >= min_args && args.size() <= max_args)
             return true;
         char message[160];
-        std::snprintf(message, sizeof(message),
-                      min_args == max_args
-                          ? "expected %zu argument(s), got %zu"
-                          : "expected %zu to %zu argument(s), got %zu",
-                      min_args, max_args, args.size());
+        if (min_args == max_args) {
+            std::snprintf(message, sizeof(message),
+                          "expected %zu argument(s), got %zu", min_args,
+                          args.size());
+        } else {
+            std::snprintf(message, sizeof(message),
+                          "expected %zu to %zu argument(s), got %zu",
+                          min_args, max_args, args.size());
+        }
         struct ast *where = args.empty() ? nullptr : args.back();
         context.report_error(where ? where->line : 0,
                              where ? where->column : 0, message);
@@ -328,8 +332,16 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
             } else {
                 result = type_builtin(TYPE_BOOL);
             }
+        } else if (!type_is_any(actual) && actual->kind != TYPE_NULL) {
+            char message[256];
+            std::snprintf(message, sizeof(message),
+                          "expected generator, got %s",
+                          type_display(actual));
+            context.report_error(args.empty() ? 0 : args[0]->line,
+                                 args.empty() ? 0 : args[0]->column, message);
+            result = type_any();
         } else {
-            /* Keep unknown/null generator values gradual. */
+            /* Keep unknown generator values gradual. */
             result = type_any();
         }
         return true;
@@ -344,19 +356,20 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
     }
 
     if (path == "std.iter.take" || path == "std.iter.drop") {
-        const TypeNode *element = args.empty()
-                                      ? type_any()
-                                      : context.infer_iterable_element(
-                                            args[0], false, env);
+        if (!check_arity(2, 2) ||
+            !check_arg(1, type_builtin(TYPE_INT), false))
+            return true;
+        const TypeNode *element = context.infer_iterable_element(
+            args[0], false, env);
         result = type_container(TYPE_GENERATOR, {element, type_any()});
         return true;
     }
 
     if (path == "std.iter.enumerate") {
-        const TypeNode *element = args.empty()
-                                      ? type_any()
-                                      : context.infer_iterable_element(
-                                            args[0], false, env);
+        if (!check_arity(1, 1))
+            return true;
+        const TypeNode *element = context.infer_iterable_element(
+            args[0], false, env);
         result = type_container(
             TYPE_GENERATOR,
             {type_container(TYPE_PAIR,
@@ -366,10 +379,30 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
     }
 
     if (path == "std.iter.collect") {
-        const TypeNode *element = type_any();
-        if (!args.empty())
-            element = context.infer_iterable_element(args[0], false, env);
+        if (!check_arity(1, 1))
+            return true;
+        const TypeNode *element =
+            context.infer_iterable_element(args[0], false, env);
         result = type_container(TYPE_LIST, {element});
+        return true;
+    }
+
+    if (path == "std.iter.for_each") {
+        if (!check_arity(2, 2))
+            return true;
+        const TypeNode *callback = context.infer(args[1], env);
+        if (!type_is_any(callback) && callback->kind != TYPE_FUNCTION &&
+            callback->kind != TYPE_BUILTIN &&
+            callback->kind != TYPE_CALLABLE &&
+            callback->kind != TYPE_NAMED) {
+            char message[256];
+            std::snprintf(message, sizeof(message),
+                          "std.iter.for_each expects a callable, got %s",
+                          type_display(callback));
+            context.report_error(args[1]->line, args[1]->column, message);
+            return true;
+        }
+        result = type_builtin(TYPE_NULL);
         return true;
     }
 
@@ -383,6 +416,8 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
 
     if (path == "std.iter.keys" || path == "std.iter.values" ||
         path == "std.iter.items") {
+        if (!require_kind(0, TYPE_DICT))
+            return true;
         const TypeNode *iterable =
             args.empty() ? type_any() : context.infer(args[0], env);
         const TypeNode *key = type_any();
@@ -404,6 +439,8 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
     }
 
     if (path == "std.iter.map" || path == "std.iter.filter") {
+        if (!check_arity(2, 2))
+            return true;
         bool is_map = path == "std.iter.map";
         const TypeNode *element = type_any();
         if (!args.empty())
@@ -437,12 +474,22 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         return true;
     }
 
-    if (path == "std.set.new" || path == "std.deque.new" ||
-        path == "std.heap.new") {
+    if (path == "std.heap.new") {
+        if (!check_arity(1, 1))
+            return true;
+        const TypeNode *less = function_type(
+            {type_any(), type_any()}, type_builtin(TYPE_BOOL));
+        if (!type_is_any(arg_type(0)) && !check_arg(0, less, false))
+            return true;
+        result = expected && expected->kind == TYPE_HEAP
+                     ? expected
+                     : type_container(TYPE_HEAP, {type_any()});
+        return true;
+    }
+
+    if (path == "std.set.new" || path == "std.deque.new") {
         enum type_constraint_kind kind =
-            path == "std.set.new"
-                ? TYPE_SET
-                : (path == "std.deque.new" ? TYPE_DEQUE : TYPE_HEAP);
+            path == "std.set.new" ? TYPE_SET : TYPE_DEQUE;
         if (expected && expected->kind == kind) {
             result = expected;
         } else {
@@ -963,6 +1010,10 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
             result = type_nullable(element);
             return true;
         }
+        if (name == "pop_front" || name == "pop_back") {
+            result = dict_any;
+            return true;
+        }
         result = type_any();
         return true;
     }
@@ -980,6 +1031,10 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
                 element = list_type->args[0];
             if (!check_arg(0,
                            type_container(TYPE_LIST, {element}), false))
+                return true;
+            const TypeNode *less = function_type(
+                {element, element}, type_builtin(TYPE_BOOL));
+            if (!type_is_any(arg_type(1)) && !check_arg(1, less, false))
                 return true;
             result = type_container(TYPE_HEAP, {element});
             return true;
@@ -1017,6 +1072,10 @@ bool check_builtin(BuiltinContext &context, const std::string &path,
         }
         if (name == "peek") {
             result = type_nullable(element);
+            return true;
+        }
+        if (name == "pop") {
+            result = dict_any;
             return true;
         }
         result = type_any();
@@ -1078,6 +1137,15 @@ const TypeNode *poly_generator(const TypeNode *element,
         {element, send ? send : static_cast<const TypeNode *>(type_any())});
 }
 
+const TypeNode *poly_iterable(const TypeNode *element) {
+    /* Protocol binding narrows built-in iterables; unknown implementations
+     * fall back to `any` so first-class builtins stay gradual. */
+    return type_container(
+        TYPE_UNION,
+        {type_named_generic("std.traits", "Iterable", {element}),
+         type_any()});
+}
+
 const TypeNode *poly_builtin(
     std::initializer_list<const TypeNode *> params,
     const TypeNode *result, int optional_params = 0,
@@ -1107,6 +1175,7 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
     const TypeNode *C = poly_var("C");
 
     const TypeNode *list_t = poly_list(T);
+    const TypeNode *iterable_t = poly_iterable(T);
     const TypeNode *dict_kv = poly_dict(K, V);
     const TypeNode *set_t = poly_set(T);
     const TypeNode *deque_t = poly_deque(T);
@@ -1192,11 +1261,19 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
             poly_dict(text(), any_type()), 1);
 
     if (path == "std.iter.map")
-        return poly_builtin({list_t, poly_callback({T}, U)},
-                            any_type());
+        return poly_builtin({iterable_t, poly_callback({T}, U)},
+                            poly_generator(U));
     if (path == "std.iter.filter")
-        return poly_builtin({list_t, poly_callback({T}, bool_type)},
-                            any_type());
+        return poly_builtin({iterable_t, poly_callback({T}, bool_type)},
+                            poly_generator(T));
+    if (path == "std.iter.take" || path == "std.iter.drop")
+        return poly_builtin({iterable_t, integer_type}, poly_generator(T));
+    if (path == "std.iter.enumerate")
+        return poly_builtin(
+            {iterable_t},
+            poly_generator(type_container(TYPE_PAIR, {integer_type, T})));
+    if (path == "std.iter.collect")
+        return poly_builtin({iterable_t}, poly_list(T));
     if (path == "std.iter.elements")
         return poly_builtin({any_type()}, poly_generator(T));
     if (path == "std.iter.keys")
@@ -1490,13 +1567,16 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
     if (path == "std.deque.push_front" || path == "std.deque.push_back")
         return poly_builtin({deque_t, T}, deque_t);
     if (path == "std.deque.peek_front" ||
-        path == "std.deque.peek_back" ||
-        path == "std.deque.pop_front" ||
-        path == "std.deque.pop_back")
+        path == "std.deque.peek_back")
         return poly_builtin({deque_t}, type_nullable(T));
+    if (path == "std.deque.pop_front" ||
+        path == "std.deque.pop_back")
+        return poly_builtin({deque_t}, poly_dict(text(), any_type()));
     if (path == "std.deque.to_list")
         return poly_builtin({deque_t}, poly_list(T));
 
+    if (path == "std.heap.new")
+        return poly_builtin({poly_callback({T, T}, bool_type)}, heap_t);
     if (path == "std.heap.from_list")
         return poly_builtin(
             {list_t, poly_callback({T, T}, bool_type)}, heap_t);
@@ -1506,8 +1586,10 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
         return poly_builtin({heap_t}, poly_generator(T));
     if (path == "std.heap.push")
         return poly_builtin({heap_t, T}, heap_t);
-    if (path == "std.heap.peek" || path == "std.heap.pop")
+    if (path == "std.heap.peek")
         return poly_builtin({heap_t}, type_nullable(T));
+    if (path == "std.heap.pop")
+        return poly_builtin({heap_t}, poly_dict(text(), any_type()));
     if (path == "std.heap.to_list")
         return poly_builtin({heap_t}, poly_list(T));
 

@@ -3706,6 +3706,28 @@ def run_cases():
           "func gen() { defer std.io.print(\"closed\"); yield 1; yield 2; }\n"
           "std.io.print(std.iter.collect(std.iter.take(gen(), 1)));\n",
           stdout_all=["closed", "[1]"])
+    check("std.iter custom iterable",
+          "import std;\n"
+          "struct Range {\n"
+          "  start: int;\n"
+          "  end: int;\n"
+          "  func iter(self): generator[int] {\n"
+          "    for let i = self.start; i < self.end; i = i + 1 { yield i; }\n"
+          "  }\n"
+          "}\n"
+          "let it = Range { start: 1, end: 5 };\n"
+          "std.io.print(std.iter.collect(it));\n"
+          "std.io.print(std.iter.collect(std.iter.map(it, func(x) -> x * 2)));\n"
+          "std.io.print(std.iter.collect(std.iter.filter(it, func(x) -> x % 2 == 0)));\n"
+          "std.io.print(std.iter.collect(std.iter.take(it, 2)));\n"
+          "std.io.print(std.iter.collect(std.iter.drop(it, 2)));\n"
+          "std.io.print(std.iter.collect(std.iter.enumerate(it)));\n"
+          "let total = 0;\n"
+          "std.iter.for_each(it, func(x) { total = total + x; });\n"
+          "std.io.print(total);\n",
+          stdout_all=["[1, 2, 3, 4]", "[2, 4, 6, 8]", "[2, 4]", "[1, 2]",
+                      "[3, 4]", "[[0, 1], [1, 2], [2, 3], [3, 4]]", "10"],
+          env=OFF_ENV)
     check("std.iter argument errors",
           "import std;\nstd.iter.take([1, 2], -1);\n",
           stderr="std.iter.take expects a non-negative int")

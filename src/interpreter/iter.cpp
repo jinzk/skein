@@ -2,6 +2,7 @@
 
 #include "eval.h"
 #include "eval_helpers.h"
+#include "eval_internal.h"
 #include "fiber.h"
 #include "runtime_context.h"
 #include "structtype.h"
@@ -19,10 +20,41 @@ namespace {
 struct iter_source {
     explicit iter_source(struct value_t *source)
         : owned(dupval(source), freeval) {
+        if (!owned) {
+            failed = true;
+            return;
+        }
         if (fiber_is_generator(owned.get())) {
             if (!get_generator_value(owned.get(), generator))
                 failed = true;
             return;
+        }
+        if (owned->type == T_struct || owned->type == T_enum) {
+            const type_def *def =
+                owned->type == T_struct
+                    ? static_cast<const type_def *>(
+                          ((struct struct_value_t *)owned.get())->def)
+                    : static_cast<const type_def *>(
+                          ((struct enum_value_t *)owned.get())->def);
+            std::shared_ptr<function_def> method;
+            if (def && structtype_find_iter_method(def, method)) {
+                struct value_t *result =
+                    call_method_value(owned.get(), method, NULL);
+                if (!result) {
+                    failed = true;
+                    return;
+                }
+                std::unique_ptr<struct value_t, decltype(&freeval)> guard(
+                    result, freeval);
+                if (!fiber_is_generator(result) ||
+                    !get_generator_value(result, generator)) {
+                    yyerror("iter must return a generator, got %s",
+                            typename_of(result));
+                    failed = true;
+                    return;
+                }
+                return;
+            }
         }
         if (!materialize(owned.get(), items))
             failed = true;
@@ -375,29 +407,23 @@ struct value_t *iter_elements_body(
 }
 
 struct value_t *iter_keys_body(const std::vector<struct value_t *> &values) {
-    if (values[0] && values[0]->type == T_dict) {
-        struct dict_value_t *dict = (struct dict_value_t *)values[0];
-        std::vector<struct value_t *> keys;
-        keys.reserve(dict->payload->items.size());
-        for (auto &entry : dict->payload->items)
-            keys.push_back(dupval(entry.first));
-        for (std::size_t i = 0; i < keys.size(); ++i) {
-            if (!yield_owned(keys[i])) {
-                for (std::size_t j = i + 1; j < keys.size(); ++j)
-                    freeval(keys[j]);
-                return NULL;
-            }
-        }
-        return newnull();
-    }
-    iter_source source(values[0]);
-    struct value_t *item = NULL;
-    while (source.next(item)) {
-        if (!yield_owned(item))
-            return NULL;
-    }
-    if (source.failed)
+    if (!values[0] || values[0]->type != T_dict) {
+        yyerror("std.iter.keys expects a dict, got %s",
+                values[0] ? typename_of(values[0]) : "null");
         return NULL;
+    }
+    struct dict_value_t *dict = (struct dict_value_t *)values[0];
+    std::vector<struct value_t *> keys;
+    keys.reserve(dict->payload->items.size());
+    for (auto &entry : dict->payload->items)
+        keys.push_back(dupval(entry.first));
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        if (!yield_owned(keys[i])) {
+            for (std::size_t j = i + 1; j < keys.size(); ++j)
+                freeval(keys[j]);
+            return NULL;
+        }
+    }
     return newnull();
 }
 

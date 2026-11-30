@@ -1695,7 +1695,7 @@ import std;
     std.io.print(x);
   }
   ```
-- `std.generator.next(g[, value])` 支持向生成器发送值；第一次 `next` 的发送值会被忽略；
+- `std.generator.next(g[, value])` 支持向生成器发送值；第一次 `next` 的发送值会被忽略；`next/done/close` 的第一参数静态类型必须是 generator，已知非 generator 会被拒绝，`any` 值按渐进类型放行；`null` 初始化哨兵保留原有运行时错误路径；
 - `std.generator.close(g)` 关闭生成器并执行 `defer`；
 - 挂起生成器被直接丢弃且仍有待执行 `defer` 时，会打印 warning，但不会执行清理；
 - 提前 `break` 出 `for (let x in g())` 时，临时生成器会被丢弃并触发 warning；需要清理时先绑定变量并 `defer std.generator.close(g)`；
@@ -3256,7 +3256,11 @@ let h = heap.from_list([3, 1, 2], func(a, b) { return a < b; });
 heap.peek(h)         // 1
 ```
 
-`set` 元素必须是合法 dict key（`int/float/bool/string/char/byte/bytes/null`，或由这些类型递归组成的 tuple/pair，或所有字段递归可哈希的 struct/enum，或实现 `std.dict_key.DictHashable` 的 struct/enum）。`set` / `deque` / `heap` 都是原生值类型：`set` 的 add/remove/has 为 O(log n)、`from_list` 为 O(n log n)，`values` 保持插入顺序；`deque` 的 push/pop/size/peek 为均摊 O(1)、`to_list` 为 O(n)；`heap` 的 push/pop 为 O(log n)、`from_list` 为 O(n log n)。`deque.pop_*` 和 `heap.pop` 返回 `{ok, ..., value}`。当 `K` / `T` 静态已知时，`dict[K, V]` / `set[T]` 会在类型检查阶段拒绝不可哈希的类型；`dict[any, V]` / `set[any]` 仍由运行时检查。
+`set` 元素必须是合法 dict key（`int/float/bool/string/char/byte/bytes/null`，或由这些类型递归组成的 tuple/pair，或所有字段递归可哈希的 struct/enum，或实现 `std.dict_key.DictHashable` 的 struct/enum）。`set` / `deque` / `heap` 都是原生值类型：`set` 的 add/remove/has 为 O(log n)、`from_list` 为 O(n log n)，`values` 保持插入顺序；`deque` 的 push/pop/size/peek 为均摊 O(1)、`to_list` 为 O(n)；`heap` 的 push/pop 为 O(log n)、`from_list` 为 O(n log n)。`deque.pop_*` 和 `heap.pop` 返回 dict：成功时为 `{ok: true, deque/heap: 新容器, value: 元素}`，
+空容器时为 `{ok: false, error: 字符串, deque/heap: 原容器}`；静态类型是 `dict[string, any]`。
+`heap.new(less)` / `heap.from_list(xs, less)` 的比较器静态签名是 `(T, T) -> bool`；
+当元素类型未知时参数按 `any` 放行。`any` 值仍按渐进类型处理。
+当 `K` / `T` 静态已知时，`dict[K, V]` / `set[T]` 会在类型检查阶段拒绝不可哈希的类型；`dict[any, V]` / `set[any]` 仍由运行时检查。
 
 `std.route` 是显式注册的 Web 路由：
 
@@ -3865,7 +3869,9 @@ std.fn.always("ok")()               // "ok"
 
 `compose` / `pipe` 接受至少两个可调用值；`partial` 固定前若干个参数；`always` 返回一个忽略参数、总是返回给定值的函数。
 
-`std.iter` 提供惰性迭代器，输入可以是 list/dict/string/bytes/deque/heap/set 或生成器：
+`std.iter` 提供惰性迭代器，输入可以是 list/dict/string/bytes/deque/heap/set/pair/tuple、
+生成器，或实现了 `Iterable[T]`（`iter(self): generator[T]`）的自定义 struct/enum。物化与
+`for` 循环共用同一协议入口：先调用 `iter()` 得到生成器，再按需消费：
 
 ```text
 import std;
@@ -3887,7 +3893,22 @@ std.iter.collect(std.iter.map(gen(), func(x) -> x * 10))
                                                      // [10, 20, 30]
 ```
 
+自定义 `Iterable` 可以直接作为 `std.iter.*` 输入：
+
+```text
+struct Range {
+  start: int;
+  end: int;
+  func iter(self): generator[int] {
+    for let i = self.start; i < self.end; i = i + 1 { yield i; }
+  }
+}
+std.iter.collect(Range { start: 1, end: 3 })   // [1, 2]
+```
+
 `map` / `filter` / `take` / `drop` / `enumerate` 返回惰性生成器，可以继续用 `std.generator.*` 操作；`collect` 会立即消费输入并返回 list。`take` 提前结束时会在底层是生成器时调用 `close`。
+
+静态类型：直接调用 `std.iter.map/filter` 时元素类型来自输入迭代器；把这些函数作为一等值使用时，元素类型按 `Iterable[T]` 协议从输入推断，无法判定则按 `any` 渐进处理，映射结果类型来自回调返回值（`map` 返回 `generator[U]`，`filter` 返回 `generator[T]`）。自定义 struct/enum 提供 `iter(self): generator[T]` 即可满足 `Iterable[T]`，并可直接作为 `std.iter.*` 输入；`iter` 返回非 generator 时不满足协议。`for_each` 的回调必须是 callable，且接受 1 或 2 个参数；静态检查会拒绝已知非 callable 的值，`any` 值仍按渐进类型放行。`take/drop` 的第二参数必须是非负整数，`enumerate` 产出 `pair[int, T]`，`collect` 返回 `list[T]`。
 
 容器提供显式惰性迭代器；它们返回 generator，不改变原容器的 eager 方法：
 
@@ -3912,10 +3933,13 @@ std.iter.items(d)
 ```
 
 `iter()` 也支持 string、bytes、generator、pair、tuple；dict 的 `iter()` 产出
-entry pair，string/bytes 产出 char/byte，generator 产出自身元素。
+entry pair，string/bytes 产出 char/byte，generator 产出自身元素。pair/tuple 的
+静态元素类型由各位置元素合并得到，例如 `(1, 2).iter()` 推断为 `generator[int]`。
 
-`keys` / `values` / `items` 仍返回 eager list；`iter_*` 版本返回惰性 generator，适合和
-`std.iter.take` / `map` / `filter` 组合。`for` 直接消费这些 generator：
+`std.iter.keys` / `std.iter.values` / `std.iter.items` 只接受 dict，非 dict 参数会在
+运行时报错；它们与 `iter_*` 版本一样返回惰性 generator，适合和 `std.iter.take` /
+`map` / `filter` 组合。对应的 eager list 版本是 `std.dict.keys` /
+`std.dict.values` / `std.dict.items`。`for` 直接消费这些 generator：
 
 ```text
 import std;
@@ -4524,7 +4548,7 @@ std.thread.capabilities
 - 默认导入只提供 `std` 这个根名字，不等于 `import std.*`：`std.list` / `std.math` / `std.type` 等模块及其中的函数都不会展开到全局，新增 std API 不会隐式改变已有脚本的全局空间；
 - `std.*` 是规范形式；通过 `std.list`、`std.string` 等方式访问；
 - 默认裸值是语言级固定白名单，目前只有 `list` / `dict` / `tuple` / `pair` / `input` / `print` / `println`；新增 std 函数不扩大这份白名单。`len` / `iter!` 已完全移除，`range` 与类型内省裸名也不再提供，分别使用 `std.utils.range` / `std.type.*`；
-- 容器长度统一使用 `length()` 或 `std.*.length`，包括 `deque` / `heap` / `set`、`arena` / `lru` 与 tuple / pair；`size()` 保留为这些类型的兼容别名；迭代器统一使用 `iter()` 或 `std.iter.*`，不再提供 `.len()` / `std.utils.len` / `std.utils.iter!`；
+- 容器长度统一使用 `length()` 或 `std.*.length`，包括 `deque` / `heap` / `set`、`arena` / `lru` 与 tuple / pair；`size()` 是不推荐使用的兼容别名（本阶段不产生类型警告）；迭代器长期主路径为 receiver `.iter()`（直接迭代）与 `std.iter.*`（通用惰性变换），`std.dict.iter_*` 与容器模块 `iter` 保留为兼容入口；不提供 `std.string.iter` / `std.bytes.iter` / `std.generator.iter`，string / bytes / generator 用 `.iter()` 或 `std.iter.elements`；不再提供 `.len()` / `std.utils.len` / `std.utils.iter!`；
 - 数学、字符串、格式化、文件与 bytes 的旧全局函数（如 `find`、`split`、`bytes_*`、`file_*`）已移除，请改用对应的 `std.math` / `std.string` / `std.fs` / `std.bytes` 函数；
 - `std` 导入得到的是命名空间副本，修改自己的副本不会污染内置缓存；
 - 新函数只通过 `std.*` 提供，不再增加全局函数名；

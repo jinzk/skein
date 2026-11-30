@@ -2965,7 +2965,9 @@ public:
                     }
                 }
 
-                if (argc == 0 && std::strcmp(name, "length") == 0) {
+                if (argc == 0 &&
+                    (std::strcmp(name, "length") == 0 ||
+                     std::strcmp(name, "size") == 0)) {
                     int builtin_id = builtin_length_method_id(receiver);
                     /* Primitive scalars have no members; route them through
                      * B_len so callers get the canonical diagnostic while

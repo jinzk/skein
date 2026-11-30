@@ -182,6 +182,7 @@ def run_cases():
         "target = g();\n"
         "std.generator.next(target);\n",
         stderr="cannot close a running generator",
+        not_stderr="type error",
     )
     check(
         "yield outside generator",

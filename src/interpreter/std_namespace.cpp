@@ -289,6 +289,20 @@ value_t *build_namespace_impl() {
         newstrval("tau"), newfloatval(6.28318530717958647692)));
     root->payload->items.push_back(std::make_pair(
         newstrval("math"), math_module));
+    value_t *_complex_module = builtin_module({
+        {"exp", B_complex_exp},
+        {"log", B_complex_log},
+        {"sqrt", B_complex_sqrt},
+        {"sin", B_complex_sin},
+        {"cos", B_complex_cos},
+        {"tan", B_complex_tan},
+        {"sinh", B_complex_sinh},
+        {"cosh", B_complex_cosh},
+        {"tanh", B_complex_tanh},
+        {"pow", B_complex_pow},
+    });
+    root->payload->items.push_back(std::make_pair(
+        newstrval("_complex"), _complex_module));
     root->payload->items.push_back(std::make_pair(
         newstrval("console"),
         builtin_module({

@@ -617,6 +617,7 @@ set(SKEIN_EMBEDDED_SOURCES
   ops.skein:kStdOpsSource:std_ops_source.inc
   traits.skein:kStdTraitsSource:std_traits_source.inc
   rpc.skein:kStdRpcSource:std_rpc_source.inc
+  complex.skein:kStdComplexSource:std_complex_source.inc
   config.skein:kStdConfigSource:std_config_source.inc
 )
 set(SKEIN_EMBEDDED_OUTPUTS)

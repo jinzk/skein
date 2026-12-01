@@ -576,7 +576,19 @@ enum bifs {
     B_math_copysign,
     B_math_nextafter,
     B_math_fma,
-    B_math_isqrt
+    B_math_isqrt,
+    /* Appended std.complex C++ math kernels.  The public type lives in the
+     * embedded std.complex package; this internal module returns pairs. */
+    B_complex_exp,
+    B_complex_log,
+    B_complex_sqrt,
+    B_complex_sin,
+    B_complex_cos,
+    B_complex_tan,
+    B_complex_sinh,
+    B_complex_cosh,
+    B_complex_tanh,
+    B_complex_pow
 };
 
 #endif

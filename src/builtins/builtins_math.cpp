@@ -2,6 +2,8 @@
 
 #include "builtins_ordering.h"
 
+#include <complex>
+
 const char *math_builtin_name(int functype) {
     switch (functype) {
         case B_sin: return "sin";
@@ -28,6 +30,16 @@ const char *math_builtin_name(int functype) {
         case B_math_nextafter: return "std.math.nextafter";
         case B_math_fma: return "std.math.fma";
         case B_math_isqrt: return "std.math.isqrt";
+        case B_complex_exp: return "std._complex.exp";
+        case B_complex_log: return "std._complex.log";
+        case B_complex_sqrt: return "std._complex.sqrt";
+        case B_complex_sin: return "std._complex.sin";
+        case B_complex_cos: return "std._complex.cos";
+        case B_complex_tan: return "std._complex.tan";
+        case B_complex_sinh: return "std._complex.sinh";
+        case B_complex_cosh: return "std._complex.cosh";
+        case B_complex_tanh: return "std._complex.tanh";
+        case B_complex_pow: return "std._complex.pow";
         case B_pow: return "pow";
         case B_floor: return "floor";
         case B_ceil: return "ceil";
@@ -52,6 +64,13 @@ const char *math_builtin_name(int functype) {
         case B_math_radians: return "std.math.radians";
         default: return "math function";
     }
+}
+
+static value_t *complex_pair_result(double re, double im) {
+    struct list_value_t *pair = newtupleval();
+    pair->payload->items.push_back(newfloatval(re));
+    pair->payload->items.push_back(newfloatval(im));
+    return (struct value_t *)pair;
 }
 
 struct value_t *call_math_builtin(
@@ -274,6 +293,49 @@ struct value_t *call_math_builtin(
                     high = mid - 1;
             }
             ret = newintval(low);
+            break;
+        }
+        case B_complex_exp:
+        case B_complex_log:
+        case B_complex_sqrt:
+        case B_complex_sin:
+        case B_complex_cos:
+        case B_complex_tan:
+        case B_complex_sinh:
+        case B_complex_cosh:
+        case B_complex_tanh: {
+            if (!is_numeric(args[0]) || !is_numeric(args[1])) {
+                yyerror("%s expects two numbers, got %s and %s",
+                        math_builtin_name(functype), typename_of(args[0]),
+                        typename_of(args[1]));
+                break;
+            }
+            std::complex<double> value(as_double(args[0]), as_double(args[1]));
+            std::complex<double> result;
+            switch (functype) {
+                case B_complex_exp: result = std::exp(value); break;
+                case B_complex_log: result = std::log(value); break;
+                case B_complex_sqrt: result = std::sqrt(value); break;
+                case B_complex_sin: result = std::sin(value); break;
+                case B_complex_cos: result = std::cos(value); break;
+                case B_complex_tan: result = std::tan(value); break;
+                case B_complex_sinh: result = std::sinh(value); break;
+                case B_complex_cosh: result = std::cosh(value); break;
+                default: result = std::tanh(value); break;
+            }
+            ret = complex_pair_result(result.real(), result.imag());
+            break;
+        }
+        case B_complex_pow: {
+            if (!is_numeric(args[0]) || !is_numeric(args[1]) ||
+                !is_numeric(args[2]) || !is_numeric(args[3])) {
+                yyerror("std._complex.pow expects four numbers");
+                break;
+            }
+            std::complex<double> left(as_double(args[0]), as_double(args[1]));
+            std::complex<double> right(as_double(args[2]), as_double(args[3]));
+            std::complex<double> result = std::pow(left, right);
+            ret = complex_pair_result(result.real(), result.imag());
             break;
         }
         case B_math_fmod: {

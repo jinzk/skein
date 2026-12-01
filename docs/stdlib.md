@@ -66,6 +66,7 @@ std.cache（内嵌 Skein 源码包）
 std.kv（内嵌 Skein 源码包）
 std.compress
 std.math
+std.complex
 std.io
 std.console
 std.fs
@@ -724,6 +725,57 @@ func work() {
 - 生成器被直接丢弃时不会执行脚本级 defer；如果仍有待执行 defer，析构/GC 时会打印 warning。
 
 ## 3. 数据、类型与容器
+
+### std.complex
+
+`std.complex` 是内嵌 Skein 源码包，提供复数类型和常用复数运算。`Complex`
+是普通的 struct 值类型；C++ 后端只实现数学内核，对脚本不可见。
+
+```skein
+import std;
+import std.complex;
+
+let a = complex.new(1.0, 2.0);
+let b = complex.new(3.0, -1.0);
+
+let c = a + b;
+let d = complex.mul(a, b);
+let p = complex.to_pair(c);
+let restored = complex.from_pair(p);
+
+std.console.write_line(c.re);
+std.console.write_line(c.im);
+std.console.write_line(complex.abs(c));
+std.console.write_line(complex.arg(c));
+```
+
+API：
+
+```text
+complex.new(re, im)                 -> Complex
+complex.to_pair(z)                  -> pair[float, float]
+complex.from_pair(p)                -> Complex
+complex.re(z)                       -> float
+complex.im(z)                       -> float
+complex.add(a, b) / sub / mul / div -> Complex
+complex.neg(z) / conj(z)            -> Complex
+complex.scale(z, factor)            -> Complex
+complex.abs(z)                      -> float
+complex.arg(z)                      -> float
+complex.exp(z) / log(z) / sqrt(z)   -> Complex
+complex.pow(a, b)                   -> Complex
+complex.sin(z) / cos(z) / tan(z)    -> Complex
+complex.sinh(z) / cosh(z) / tanh(z) -> Complex
+```
+
+规则：
+
+- `Complex` 内部是独立的 `re` / `im` 字段，不是 pair；
+- `pair` 只用于 FFI、JSON 和外部交换格式；
+- `+` / `-` / `*` / `/` 作用于静态类型已知的 `Complex`；
+- `Complex` 是值语义；相等按 `re` / `im` 分量比较；
+- `exp` / `log` / `sqrt` / `pow` / 三角函数使用 C++ 数学内核；
+- 第一版不承诺与 C99 `complex.h` 的所有边界行为和分支切割完全一致。
 
 ### std.fsm
 

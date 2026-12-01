@@ -365,7 +365,7 @@ let m = try! {
 
 `std` 是语言级默认绑定，无需 `import std;` 即可使用内置标准库；默认只提供 `std` 根名字，不展开 `std.*`，显式导入仍然合法且幂等：
 
-- 数据：`std.json`、`std.regex`（PCRE2）、`std.crypto`、`std.compress`、`std.encoding`、`std.unicode`、`std.log`；
+- 数据：`std.json`、`std.regex`（PCRE2）、`std.crypto`、`std.compress`、`std.encoding`、`std.unicode`、`std.log`、`std.math`、`std.complex`；
 - 系统：`std.fs`、`std.process`、`std.env`、`std.sys`、`std.time`、`std.random`；
 - 容器与工具：`std.list`、`std.dict`、`std.iter`、`std.set`、`std.deque`、`std.heap`、`std.lru`、`std.path`；
 - 元编程与接口：`std.meta`、`std.type`、`std.enum`、`std.struct`、`std.result`、`std.error`；

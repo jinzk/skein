@@ -13,6 +13,7 @@ GC_STRESS_ENV = dict(os.environ, SKEIN_GC_STRESS="1")
 
 
 def run_cases():
+    run_skein("complex.skein")
     check(
         "prelude bare names are removed",
         "le" + "n([1, 2, 3])\n",

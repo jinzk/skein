@@ -1,0 +1,136 @@
+package complex {
+  import std;
+  import std._complex as native;
+
+  // Public value type.  The C++ kernels below are deliberately hidden behind
+  // this package; callers work with Complex, never with a pair.
+  export struct Complex {
+    re: float;
+    im: float;
+  }
+
+  export func new(re: float, im: float): Complex {
+    return Complex { re: re, im: im };
+  }
+
+  export func to_pair(z: Complex): pair[float, float] {
+    return (z.re, z.im);
+  }
+
+  export func from_pair(p: pair[float, float]): Complex {
+    return Complex { re: p[0], im: p[1] };
+  }
+
+  export func re(z: Complex): float {
+    return z.re;
+  }
+
+  export func im(z: Complex): float {
+    return z.im;
+  }
+
+  export func add(a: Complex, b: Complex): Complex {
+    return Complex { re: a.re + b.re, im: a.im + b.im };
+  }
+
+  export func sub(a: Complex, b: Complex): Complex {
+    return Complex { re: a.re - b.re, im: a.im - b.im };
+  }
+
+  export func mul(a: Complex, b: Complex): Complex {
+    return Complex {
+      re: a.re * b.re - a.im * b.im,
+      im: a.re * b.im + a.im * b.re
+    };
+  }
+
+  export func div(a: Complex, b: Complex): Complex {
+    let scale = b.re * b.re + b.im * b.im;
+    return Complex {
+      re: (a.re * b.re + a.im * b.im) / scale,
+      im: (a.im * b.re - a.re * b.im) / scale
+    };
+  }
+
+  export func neg(z: Complex): Complex {
+    return Complex { re: -z.re, im: -z.im };
+  }
+
+  export func conj(z: Complex): Complex {
+    return Complex { re: z.re, im: -z.im };
+  }
+
+  export func scale(z: Complex, factor: float): Complex {
+    return Complex { re: z.re * factor, im: z.im * factor };
+  }
+
+  export func abs(z: Complex): float {
+    return std.math.hypot(z.re, z.im);
+  }
+
+  export func arg(z: Complex): float {
+    return std.math.atan2(z.im, z.re);
+  }
+
+  export func exp(z: Complex): Complex {
+    return from_pair(native.exp(z.re, z.im));
+  }
+
+  export func log(z: Complex): Complex {
+    return from_pair(native.log(z.re, z.im));
+  }
+
+  export func sqrt(z: Complex): Complex {
+    return from_pair(native.sqrt(z.re, z.im));
+  }
+
+  export func pow(a: Complex, b: Complex): Complex {
+    return from_pair(native.pow(a.re, a.im, b.re, b.im));
+  }
+
+  export func sin(z: Complex): Complex {
+    return from_pair(native.sin(z.re, z.im));
+  }
+
+  export func cos(z: Complex): Complex {
+    return from_pair(native.cos(z.re, z.im));
+  }
+
+  export func tan(z: Complex): Complex {
+    return from_pair(native.tan(z.re, z.im));
+  }
+
+  export func sinh(z: Complex): Complex {
+    return from_pair(native.sinh(z.re, z.im));
+  }
+
+  export func cosh(z: Complex): Complex {
+    return from_pair(native.cosh(z.re, z.im));
+  }
+
+  export func tanh(z: Complex): Complex {
+    return from_pair(native.tanh(z.re, z.im));
+  }
+
+  impl Complex {
+    func op_add(self, rhs: Complex): Complex {
+      return add(self, rhs);
+    }
+
+    func op_sub(self, rhs: Complex): Complex {
+      return sub(self, rhs);
+    }
+
+    func op_mul(self, rhs: Complex): Complex {
+      return mul(self, rhs);
+    }
+
+    func op_div(self, rhs: Complex): Complex {
+      return div(self, rhs);
+    }
+
+    func op_eq(self, rhs: Complex): bool {
+      return self.re == rhs.re && self.im == rhs.im;
+    }
+  }
+}

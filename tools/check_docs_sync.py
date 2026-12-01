@@ -460,6 +460,8 @@ def main():
     check_skein_contracts(stdlib_text, syntax_text, *skein_contracts())
 
     for module, functions in sorted(registry.items()):
+        if module.startswith("_"):
+            continue
         documented = listed.get(module, set())
         missing = sorted(functions - documented)
         if missing:

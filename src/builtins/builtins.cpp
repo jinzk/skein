@@ -1116,6 +1116,18 @@ struct value_t *call_builtin_inner(int functype,
                     (int)args.size());
             return NULL;
         }
+    } else if (functype >= B_complex_exp && functype <= B_complex_tanh) {
+        if (args.size() != 2) {
+            yyerror("%s expects 2 arguments, got %d",
+                    math_builtin_name(functype), (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_complex_pow) {
+        if (args.size() != 4) {
+            yyerror("std._complex.pow expects 4 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
     } else if (functype == B_math_sign ||
                functype == B_math_is_nan ||
                functype == B_math_is_inf ||
@@ -1321,6 +1333,8 @@ struct value_t *call_builtin_inner(int functype,
     if (functype >= B_sqrt && functype <= B_math_radians)
         return call_math_builtin(functype, args);
     if (functype >= B_math_exp2 && functype <= B_math_isqrt)
+        return call_math_builtin(functype, args);
+    if (functype >= B_complex_exp && functype <= B_complex_pow)
         return call_math_builtin(functype, args);
     if (functype >= B_list_slice && functype <= B_list_binary_search)
         return call_list_builtin(functype, args);

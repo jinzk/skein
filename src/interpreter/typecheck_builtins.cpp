@@ -1805,6 +1805,22 @@ const TypeNode *builtin_function_type(int functype) {
         case B_math_is_inf:
         case B_math_is_finite:
             return builtin_sig({num()}, boolean());
+        case B_complex_exp:
+        case B_complex_log:
+        case B_complex_sqrt:
+        case B_complex_sin:
+        case B_complex_cos:
+        case B_complex_tan:
+        case B_complex_sinh:
+        case B_complex_cosh:
+        case B_complex_tanh:
+            return builtin_sig(
+                {num(), num()},
+                type_container(TYPE_PAIR, {real(), real()}));
+        case B_complex_pow:
+            return builtin_sig(
+                {num(), num(), num(), num()},
+                type_container(TYPE_PAIR, {real(), real()}));
         case B_math_gcd:
         case B_math_lcm:
             return builtin_sig({integer(), integer()}, integer());

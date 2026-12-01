@@ -706,7 +706,9 @@ class linux_backend final : public platform_backend {
     void stop() override {
         if (stop_pipe_[1] >= 0) {
             const char byte = 1;
-            (void)write(stop_pipe_[1], &byte, 1);
+            /* Wake the poll loop; retry if a signal interrupts the write. */
+            while (write(stop_pipe_[1], &byte, 1) < 0 && errno == EINTR) {
+            }
         }
         if (worker_.joinable())
             worker_.join();

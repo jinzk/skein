@@ -664,6 +664,34 @@ def run_cases():
         stdout_all=["= 3.0", "= 0.0", "= 1"],
     )
     check(
+        "std math extended unary helpers",
+        "import std;\n"
+        "let values = [\n"
+        "  std.math.exp2(3), std.math.expm1(0), std.math.log1p(0),\n"
+        "  std.math.sinh(0), std.math.cosh(0), std.math.tanh(0),\n"
+        "  std.math.asinh(0), std.math.acosh(1), std.math.atanh(0),\n"
+        "  std.math.erf(0), std.math.erfc(0), std.math.gamma(5),\n"
+        "  std.math.lgamma(1)\n"
+        "];\n"
+        "values == [8.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0,\n"
+        "          0.0, 1.0, 24.0, 0.0]\n",
+        stdout="= true",
+    )
+    check(
+        "std math extended binary and integer helpers",
+        "import std;\n"
+        "std.math.copysign(3, -1) == -3.0 &&\n"
+        "  std.math.nextafter(0, 1) > 0.0 &&\n"
+        "  std.math.fma(2, 3, 4) == 10.0 &&\n"
+        "  std.math.isqrt(17) == 4\n",
+        stdout="= true",
+    )
+    check(
+        "std math isqrt rejects negative",
+        "import std;\nstd.math.isqrt(-1)\n",
+        stderr="std.math.isqrt expects a non-negative integer",
+    )
+    check(
         "std io helpers",
         "import std;\n"
         'std.string.format("{} + {} = {}", 1, 2, 3)\n',

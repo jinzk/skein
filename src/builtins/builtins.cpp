@@ -1091,6 +1091,31 @@ struct value_t *call_builtin_inner(int functype,
                     math_builtin_name(functype), (int)args.size());
             return NULL;
         }
+    } else if (functype >= B_math_exp2 && functype <= B_math_lgamma) {
+        if (args.size() != 1) {
+            yyerror("%s expects 1 argument, got %d",
+                    math_builtin_name(functype), (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_math_copysign ||
+               functype == B_math_nextafter) {
+        if (args.size() != 2) {
+            yyerror("%s expects 2 arguments, got %d",
+                    math_builtin_name(functype), (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_math_fma) {
+        if (args.size() != 3) {
+            yyerror("std.math.fma expects 3 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_math_isqrt) {
+        if (args.size() != 1) {
+            yyerror("std.math.isqrt expects 1 argument, got %d",
+                    (int)args.size());
+            return NULL;
+        }
     } else if (functype == B_math_sign ||
                functype == B_math_is_nan ||
                functype == B_math_is_inf ||
@@ -1294,6 +1319,8 @@ struct value_t *call_builtin_inner(int functype,
     struct value_t *ret = NULL;
 
     if (functype >= B_sqrt && functype <= B_math_radians)
+        return call_math_builtin(functype, args);
+    if (functype >= B_math_exp2 && functype <= B_math_isqrt)
         return call_math_builtin(functype, args);
     if (functype >= B_list_slice && functype <= B_list_binary_search)
         return call_list_builtin(functype, args);

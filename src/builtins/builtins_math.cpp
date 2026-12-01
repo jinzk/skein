@@ -11,6 +11,23 @@ const char *math_builtin_name(int functype) {
         case B_acos: return "acos";
         case B_atan: return "atan";
         case B_atan2: return "atan2";
+        case B_math_exp2: return "std.math.exp2";
+        case B_math_expm1: return "std.math.expm1";
+        case B_math_log1p: return "std.math.log1p";
+        case B_math_sinh: return "std.math.sinh";
+        case B_math_cosh: return "std.math.cosh";
+        case B_math_tanh: return "std.math.tanh";
+        case B_math_asinh: return "std.math.asinh";
+        case B_math_acosh: return "std.math.acosh";
+        case B_math_atanh: return "std.math.atanh";
+        case B_math_erf: return "std.math.erf";
+        case B_math_erfc: return "std.math.erfc";
+        case B_math_gamma: return "std.math.gamma";
+        case B_math_lgamma: return "std.math.lgamma";
+        case B_math_copysign: return "std.math.copysign";
+        case B_math_nextafter: return "std.math.nextafter";
+        case B_math_fma: return "std.math.fma";
+        case B_math_isqrt: return "std.math.isqrt";
         case B_pow: return "pow";
         case B_floor: return "floor";
         case B_ceil: return "ceil";
@@ -64,9 +81,49 @@ struct value_t *call_math_builtin(
             ret = newfloatval(result);
             break;
         }
+        case B_math_exp2:
+        case B_math_expm1:
+        case B_math_log1p:
+        case B_math_sinh:
+        case B_math_cosh:
+        case B_math_tanh:
+        case B_math_asinh:
+        case B_math_acosh:
+        case B_math_atanh:
+        case B_math_erf:
+        case B_math_erfc:
+        case B_math_gamma:
+        case B_math_lgamma: {
+            if (!is_numeric(arg)) {
+                yyerror("%s expects a number, got %s",
+                        math_builtin_name(functype), typename_of(arg));
+                break;
+            }
+            double value = as_double(arg);
+            double result = 0.0;
+            switch (functype) {
+                case B_math_exp2: result = std::exp2(value); break;
+                case B_math_expm1: result = std::expm1(value); break;
+                case B_math_log1p: result = std::log1p(value); break;
+                case B_math_sinh: result = std::sinh(value); break;
+                case B_math_cosh: result = std::cosh(value); break;
+                case B_math_tanh: result = std::tanh(value); break;
+                case B_math_asinh: result = std::asinh(value); break;
+                case B_math_acosh: result = std::acosh(value); break;
+                case B_math_atanh: result = std::atanh(value); break;
+                case B_math_erf: result = std::erf(value); break;
+                case B_math_erfc: result = std::erfc(value); break;
+                case B_math_gamma: result = std::tgamma(value); break;
+                default: result = std::lgamma(value); break;
+            }
+            ret = newfloatval(result);
+            break;
+        }
         case B_atan2:
         case B_pow:
-        case B_hypot: {
+        case B_hypot:
+        case B_math_copysign:
+        case B_math_nextafter: {
             if (!is_numeric(args[0]) || !is_numeric(args[1])) {
                 yyerror("%s expects two numbers, got %s and %s",
                         math_builtin_name(functype), typename_of(args[0]),
@@ -77,7 +134,11 @@ struct value_t *call_math_builtin(
             double b = as_double(args[1]);
             if (functype == B_atan2) ret = newfloatval(std::atan2(a, b));
             else if (functype == B_pow) ret = newfloatval(std::pow(a, b));
-            else ret = newfloatval(std::hypot(a, b));
+            else if (functype == B_hypot) ret = newfloatval(std::hypot(a, b));
+            else if (functype == B_math_copysign)
+                ret = newfloatval(std::copysign(a, b));
+            else
+                ret = newfloatval(std::nextafter(a, b));
             break;
         }
         case B_floor:
@@ -177,6 +238,42 @@ struct value_t *call_math_builtin(
                     value = high;
                 ret = newfloatval(value);
             }
+            break;
+        }
+        case B_math_fma: {
+            if (!is_numeric(args[0]) || !is_numeric(args[1]) ||
+                !is_numeric(args[2])) {
+                yyerror("std.math.fma expects three numbers, got %s, %s and %s",
+                        typename_of(args[0]), typename_of(args[1]),
+                        typename_of(args[2]));
+                break;
+            }
+            ret = newfloatval(std::fma(as_double(args[0]),
+                                       as_double(args[1]),
+                                       as_double(args[2])));
+            break;
+        }
+        case B_math_isqrt: {
+            if (arg->type != T_int) {
+                yyerror("std.math.isqrt expects an integer, got %s",
+                        typename_of(arg));
+                break;
+            }
+            long long value = ((struct int_value_t *)arg)->value;
+            if (value < 0) {
+                yyerror("std.math.isqrt expects a non-negative integer");
+                break;
+            }
+            long long low = 0;
+            long long high = 3037000500LL;
+            while (low < high) {
+                long long mid = low + (high - low + 1) / 2;
+                if ((__int128)mid * mid <= (__int128)value)
+                    low = mid;
+                else
+                    high = mid - 1;
+            }
+            ret = newintval(low);
             break;
         }
         case B_math_fmod: {

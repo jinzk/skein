@@ -1767,6 +1767,19 @@ const TypeNode *builtin_function_type(int functype) {
         case B_log2:
         case B_log10:
         case B_math_cbrt:
+        case B_math_exp2:
+        case B_math_expm1:
+        case B_math_log1p:
+        case B_math_sinh:
+        case B_math_cosh:
+        case B_math_tanh:
+        case B_math_asinh:
+        case B_math_acosh:
+        case B_math_atanh:
+        case B_math_erf:
+        case B_math_erfc:
+        case B_math_gamma:
+        case B_math_lgamma:
         case B_math_degrees:
         case B_math_radians:
             return builtin_sig({num()}, num());
@@ -1778,10 +1791,13 @@ const TypeNode *builtin_function_type(int functype) {
         case B_atan2:
         case B_pow:
         case B_hypot:
+        case B_math_copysign:
+        case B_math_nextafter:
         case B_math_fmod:
         case B_math_mod:
             return builtin_sig({num(), num()}, num());
         case B_math_clamp:
+        case B_math_fma:
             return builtin_sig({num(), num(), num()}, num());
         case B_math_sign:
             return builtin_sig({num()}, num());
@@ -1792,6 +1808,8 @@ const TypeNode *builtin_function_type(int functype) {
         case B_math_gcd:
         case B_math_lcm:
             return builtin_sig({integer(), integer()}, integer());
+        case B_math_isqrt:
+            return builtin_sig({integer()}, integer());
         case B_len:
             return builtin_sig({any_type()}, integer());
         case B_list:

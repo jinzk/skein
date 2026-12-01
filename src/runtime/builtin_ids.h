@@ -558,7 +558,25 @@ enum bifs {
      * B_input IDs remain the convenience `print`/`println`/`input` paths. */
     B_console_write,
     B_console_write_line,
-    B_console_read_line
+    B_console_read_line,
+    /* Appended std.math functions.  Keep appended IDs at the end. */
+    B_math_exp2,
+    B_math_expm1,
+    B_math_log1p,
+    B_math_sinh,
+    B_math_cosh,
+    B_math_tanh,
+    B_math_asinh,
+    B_math_acosh,
+    B_math_atanh,
+    B_math_erf,
+    B_math_erfc,
+    B_math_gamma,
+    B_math_lgamma,
+    B_math_copysign,
+    B_math_nextafter,
+    B_math_fma,
+    B_math_isqrt
 };
 
 #endif

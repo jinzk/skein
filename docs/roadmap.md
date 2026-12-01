@@ -31,7 +31,7 @@
 | 用户自定义宏与保留字清理（M11：P1–P5.5 / G1–G6） | 已完成 | AST 级静态模板、受限片段、hygienic、跨包 `export macro` / `import {name!} from pkg;`，以及 `proto`、`fail!` / `recover!` / `pass!` / `wait!`、`launch` / `wait` / `await`、`on` / `error`、`as` / `ref` / `weak` / `is` contextual 均已完成 |
 | 操作符重载（O0–O4） | 已完成 | 自引用 proto 约束、`std.ops` 协议、算术/相等/比较运算符重写及标准库算法接入 `Comparable` |
 | 标准库 API 清理（P0–P4 与旧入口移除） | 已完成 | `kv.StoreApi`、`std.ops` 组合协议、`kv` 的 dict 选项、`graph` 的 `result` envelope 与 `fsm.MachineApi` 已落地；旧名 `len` / `iter!` / `std.string.split_ws` / `fsm` 包级入口已移除，统一 `std.*` 规范路径 |
-| `std` 异步 API 与 fiber 模型对齐 | 已完成 | 脚本可见 `*_task` 全部改为 `*_async` 且无旧别名；`*_async` 返回同步版本的值类型，仅能在 fiber 内调用，`await f()` 等价 `std.task.wait!(launch f())`；原生 ABI v5 将 `skein_api.call_task` 改名为 `call_async`，v1–v4 模块需重新编译；内部 `call_task_builtin` 等 helper 名保留 |
+| `std` 异步 API 与 fiber 模型对齐 | 已完成 | 脚本可见异步 API 统一为 `*_async`；`*_async` 返回同步版本的值类型，仅能在 fiber 内调用，`await f()` 等价 `std.task.wait!(launch f())`；原生 ABI v5 将 `skein_api.call_task` 改名为 `call_async`，v1–v4 模块需重新编译；内部 `call_task_builtin` 等 helper 名保留 |
 | `std.cache`（M7）/ `std.kv` | 已完成 | 维护中；Valkey 独立 CI 服务可按需补 |
 | `std.config` 格式矩阵 | 按需 | JSON 已内置；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列独立计划，不进入默认格式矩阵 |
 | FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |

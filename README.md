@@ -327,7 +327,7 @@ let total = std.task.scope(func() {
 - `std.task.scope` 等待并管理一组子任务，支持取消和错误传播；
 - `std.thread.Channel` 返回有方向端点对，支持有界、无界和 rendezvous lane，以及 `select` / `broadcast`；
 - 线程池、worker 池、进程入口 `std.entry` / `std.process.run_entry`；
-- `*_async` 是普通函数，返回同步版本的值类型；在 fiber 内直接调用，顶层通过 `await` / `launch` 进入 fiber。旧 `*_task` 名称已移除。
+- `*_async` 是普通函数，返回同步版本的值类型；在 fiber 内直接调用，顶层通过 `await` / `launch` 进入 fiber。
 
 ### 错误处理：on error
 

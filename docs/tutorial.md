@@ -2597,8 +2597,7 @@ print(value + same);
   `std.task.wait(t, ms)`；
 - `t.try_wait()` 返回 `result[T, error]`，可在不抛出的情况下检查结果；
 - `std.*_async` 是普通函数，返回同步版本的值类型；在 fiber 内直接调用，顶层用
-  `await` / `launch` 进入 fiber，fiber 外直接调用报 `async.requires_fiber`；
-  旧 `*_task` 名称已移除。
+  `await` / `launch` 进入 fiber，fiber 外直接调用报 `async.requires_fiber`。
 
 ### 线程、Channel 与并发
 

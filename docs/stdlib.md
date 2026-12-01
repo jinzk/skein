@@ -1622,13 +1622,12 @@ tcp_shutdown_async(tcp[, timeout_ms])                       → null
 - 可以 `launch` 多个异步调用，再用 `std.task.wait_all` 并发等待；
 - `std.net.close` 仍是同步操作，接受任意 `socket` 能力句柄；
 - `*_async` 是普通函数，必须通过 `launch` / `await` 调用；在 fiber 内挂起当前 fiber，
-  在 fiber 外调用抛 `async.requires_fiber`；旧 `*_task` 名称已删除。
+  在 fiber 外调用抛 `async.requires_fiber`。
 - 编译器对直接调用已知且返回 task 的 `std.*_async` builtin 的 `await` / `launch`
-  使用内部 raw task fast path：`await f_async(...)` 等价于旧 `f_task(...).wait()`，
-  `launch f_async(...)` 等价于旧 `f_task(...)`，不再额外创建 outer fiber/task。
-  该优化只影响直接 builtin 调用；包装函数、一等函数值和后置表达式链仍按普通
-  `launch` 执行。`std.ffi.call_async` 因底层直接返回值而不是 task，仍走普通
-  `launch` 包装。脚本可见语义不变。
+  使用内部 raw task fast path，不再额外创建 outer fiber/task。该优化只影响直接
+  builtin 调用；包装函数、一等函数值和后置表达式链仍按普通 `launch` 执行。
+  `std.ffi.call_async` 因底层直接返回值而不是 task，仍走普通 `launch` 包装。
+  脚本可见语义不变。
 
 UDP（libuv 基础能力）：
 

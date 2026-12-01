@@ -12,14 +12,15 @@ void install(skein_context *ctx);
 
 /* Schedule `work` on a worker thread.  `finish` runs on the owner thread and
  * its result completes the returned standard task value. */
-struct value_t *call_task(skein_task_work_fn work, skein_task_finish_fn finish,
-                          skein_task_destroy_fn destroy, void *data);
+struct value_t *call_async(skein_task_work_fn work,
+                           skein_task_finish_fn finish,
+                           skein_task_destroy_fn destroy, void *data);
 
 /* True when the standard task has been cancelled.  Safe from worker threads. */
 bool task_cancelled(struct value_t *task);
 
 /* ABI v4: copy `callee`/`args` and queue them for execution on the owner
- * thread.  Thread-safe, including from call_task workers.  Returns 0 on
+ * thread.  Thread-safe, including from call_async workers.  Returns 0 on
  * failure.  `cancel_post_callback` is also thread-safe. */
 skein_post_id post_callback(skein_context *ctx, const struct value_t *callee,
                             const struct value_t *const *args, size_t argc);

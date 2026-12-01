@@ -134,12 +134,12 @@ let active = mysql.as_bool(row["active"]); // bool | null
 ```
 
 `new_string_len` 是 ABI v3 新增的 `skein_api` 字段，从 `(data, len)` 构造
-字符串，不要求 NUL 结尾；v1/v2 host 上会自动回退到 `new_string`。结果对象
-持有连接 userdata 的引用，连接不会在结果仍存活时被释放。
+字符串，不要求 NUL 结尾。当前 ABI v5 只接受 v5 模块，v1–v4 模块需要重新
+编译。结果对象持有连接 userdata 的引用，连接不会在结果仍存活时被释放。
 
-## 异步查询（ABI v2）
+## 异步查询（ABI v2，v5 字段名 call_async）
 
-`query_async` 使用 `skein_api.call_task` 在 worker 线程执行 SQL，返回标准
+`query_async` 使用 `skein_api.call_async` 在 worker 线程执行 SQL，返回标准
 Skein task。task 的结果是需要包装的 native userdata，用 `mysql.wrap_result`
 转成 `client.Result`：
 

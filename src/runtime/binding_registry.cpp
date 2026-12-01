@@ -346,14 +346,14 @@ bool api_as_userdata(const skein_value *value,
     return true;
 }
 
-skein_value *api_call_task(skein_context *ctx, skein_task_work_fn work,
-                           skein_task_finish_fn finish,
-                           skein_task_destroy_fn destroy, void *data) {
-    if (!ctx || !ctx->call_task) {
+skein_value *api_call_async(skein_context *ctx, skein_task_work_fn work,
+                            skein_task_finish_fn finish,
+                            skein_task_destroy_fn destroy, void *data) {
+    if (!ctx || !ctx->call_async) {
         yyerror("native async tasks are not available");
         return NULL;
     }
-    return as_handle(ctx->call_task(work, finish, destroy, data));
+    return as_handle(ctx->call_async(work, finish, destroy, data));
 }
 
 bool api_task_cancelled(skein_context *ctx, skein_value *task) {
@@ -419,7 +419,7 @@ const skein_api *api_table() {
         api_new_list,
         api_new_dict,
         api_as_userdata,
-        api_call_task,
+        api_call_async,
         api_task_cancelled,
         api_new_string_len,
         api_post_callback,
@@ -532,10 +532,10 @@ bool register_module(const skein_module *module,
         error = "native module descriptor is null";
         return false;
     }
-    /* v1 descriptors keep working: the v2 addition is in skein_api only. */
-    if (module->abi_version < 1 ||
-        module->abi_version > SKEIN_MODULE_ABI_VERSION) {
-        error = "native module ABI version mismatch";
+    /* v5 renamed the public skein_api.call_task field to call_async.  Treat
+     * this as an explicit break so v1-v4 modules are recompiled. */
+    if (module->abi_version != SKEIN_MODULE_ABI_VERSION) {
+        error = "native module ABI version mismatch (expected 5)";
         return false;
     }
     if (!module->name || !*module->name) {

@@ -27,12 +27,13 @@ struct skein_context {
 
     /* ABI v2 native task hooks.  Installed by skein::native_async::install().
      * `drain_native_tasks` is separate from `drain_background` so the FFI
-     * callback drain is not replaced. */
+     * callback drain is not replaced.  v5 renamed `call_task` to
+     * `call_async` in the public skein_api table. */
     void (*drain_native_tasks)() = nullptr;
-    struct value_t *(*call_task)(skein_task_work_fn work,
-                                 skein_task_finish_fn finish,
-                                 skein_task_destroy_fn destroy,
-                                 void *data) = nullptr;
+    struct value_t *(*call_async)(skein_task_work_fn work,
+                                  skein_task_finish_fn finish,
+                                  skein_task_destroy_fn destroy,
+                                  void *data) = nullptr;
     bool (*task_cancelled)(struct value_t *task) = nullptr;
 
     /* ABI v4 posted callbacks.  `post_callback` is thread-safe and may be

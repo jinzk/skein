@@ -102,30 +102,30 @@ void install(skein_context *ctx) {
     }();
     (void)roots_registered;
     ctx->drain_native_tasks = background_drain;
-    ctx->call_task = call_task;
+    ctx->call_async = call_async;
     ctx->task_cancelled = task_cancelled;
     ctx->post_callback = post_callback;
     ctx->cancel_post_callback = cancel_post_callback;
 }
 
-struct value_t *call_task(skein_task_work_fn work,
-                          skein_task_finish_fn finish,
-                          skein_task_destroy_fn destroy, void *data) {
+struct value_t *call_async(skein_task_work_fn work,
+                           skein_task_finish_fn finish,
+                           skein_task_destroy_fn destroy, void *data) {
     if (g_check_only) {
         yyerror("native async tasks are disabled in check-only mode");
         return NULL;
     }
     if (!work || !finish) {
-        yyerror("native call_task requires work and finish callbacks");
+        yyerror("native call_async requires work and finish callbacks");
         return NULL;
     }
     const skein_context *current = skein_context_current();
     if (!current) {
-        yyerror("native call_task requires a runtime context");
+        yyerror("native call_async requires a runtime context");
         return NULL;
     }
     if (!event_loop_init()) {
-        yyerror("native call_task cannot initialize the event loop");
+        yyerror("native call_async cannot initialize the event loop");
         return NULL;
     }
 

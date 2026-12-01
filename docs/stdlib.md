@@ -2455,8 +2455,10 @@ example.math.ANSWER;
 - `skein_api` 由 host 通过 `init` 传入，值以 opaque handle 传递；
 - `skein_api` v1 追加了 `new_list` / `new_dict` / `as_userdata`；使用新字段前
   应检查 `size`，旧 host 的 ABI 表会更短；
-- ABI v2 追加了 `call_task` / `task_cancelled`：v1 模块仍可加载，使用新字段前
-  检查 `api->size >= offsetof(skein_api, task_cancelled) + sizeof(api->task_cancelled)`；
+- ABI v2 追加了 `call_task` / `task_cancelled`；ABI v5 将 `call_task` 原地
+  改名为 `call_async`，并只接受 `abi_version == 5`，v1–v4 模块需要重新编译。
+  使用 v2 及以后字段前检查
+  `api->size >= offsetof(skein_api, task_cancelled) + sizeof(api->task_cancelled)`；
   ABI v3 追加了 `new_string_len`，从 `(data, len)` 构造字符串（输入不必 NUL
   结尾，内嵌 NUL 会存入值缓冲；但脚本字符串操作仍是 UTF-8 语义），检查
   `api->size >= offsetof(skein_api, new_string_len) + sizeof(api->new_string_len)`；
@@ -2499,7 +2501,7 @@ static skein_status twice_async(skein_context *ctx,
                                 skein_value **result) {
     struct job *job = calloc(1, sizeof(*job));
     g_api->as_int(args[0], &job->input);
-    *result = g_api->call_task(ctx, work, finish, destroy, job);
+    *result = g_api->call_async(ctx, work, finish, destroy, job);
     job->task = g_api->dup_value(ctx, *result);
     job->ctx = ctx;
     return *result ? SKEIN_OK : SKEIN_ERROR;
@@ -2509,7 +2511,7 @@ static skein_status twice_async(skein_context *ctx,
 `work` 运行在 worker 线程，**不得调用任何 `skein_api` 函数**（值 API 不是线程
 安全的）；需要轮询取消时调用 `g_api->task_cancelled(job->ctx, job->task)`。
 `finish` 和 `destroy` 在 owner 线程执行，由事件循环泵（`fiber_pump`）驱动，
-因此 `finish` 创建的 userdata 仍持有插件引用。`call_task` 立即返回 task，
+因此 `finish` 创建的 userdata 仍持有插件引用。`call_async` 立即返回 task，
 不会阻塞调用纤维；`fini`/`dlclose` 会等到所有未完成任务结束。
 `examples/mysql` 的 `Connection.query_async()` 是连接真实 C 客户端的完整示例，
 包括取消检查、连接 userdata 保活和 SQL 结果转换。

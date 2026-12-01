@@ -169,7 +169,7 @@ skein_status twice_async_fn(skein_context *ctx,
     async_job *job = new async_job();
     job->input = value;
     job->ctx = ctx;
-    *result = g_api->call_task(ctx, async_work, async_finish, async_destroy,
+    *result = g_api->call_async(ctx, async_work, async_finish, async_destroy,
                                job);
     if (!*result) {
         delete job;
@@ -189,7 +189,7 @@ skein_status cancellable_fn(skein_context *ctx,
     async_job *job = new async_job();
     job->cancellable = true;
     job->ctx = ctx;
-    *result = g_api->call_task(ctx, async_work, async_finish, async_destroy,
+    *result = g_api->call_async(ctx, async_work, async_finish, async_destroy,
                                job);
     if (!*result) {
         delete job;
@@ -245,7 +245,7 @@ skein_status post_events_fn(skein_context *ctx,
     job->ctx = ctx;
     job->callback = g_api->dup_value(ctx, args[0]);
     job->arg = g_api->dup_value(ctx, args[1]);
-    *result = g_api->call_task(ctx, post_work, post_finish, post_destroy, job);
+    *result = g_api->call_async(ctx, post_work, post_finish, post_destroy, job);
     if (!*result) {
         post_destroy(job);
         return SKEIN_ERROR;

@@ -90,7 +90,8 @@ ABI 校验：
 - 每次调用创建一个 worker 线程，不适合高频短调用；
 - 可能永久阻塞或不受信任的 C 调用应放到外部进程。
 
-旧名 `ffi.call_task` 已删除；原生模块 ABI 字段 `skein_api.call_task` 不受影响。
+旧名 `ffi.call_task` 已删除；原生模块 ABI v5 将字段
+`skein_api.call_task` 改名为 `skein_api.call_async`。
 
 同步 `ffi.call` 回调仍要求同线程、同 fiber、活动调用范围内。
 
@@ -126,15 +127,17 @@ opaque 类型的函数、变量和 struct 会被跳过并记录 warning。它适
 
 ## 6. 原生模块 ABI
 
-`skein_module` v1 / v2 / v3 / v4：
+`skein_module` v5：
 
 - 纯 C ABI、opaque handle；
-- `skein_api` 只追加字段，使用新字段前检查 `size`；v2 追加 `call_task` /
-  `task_cancelled`，用于把耗时函数导出为标准 `task`（见 `docs/stdlib.md`）；
-  v3 追加 `new_string_len`，从带长度的 buffer 构造字符串，不要求 NUL 结尾；
-  v4 追加 `post_callback` / `cancel_post_callback`，让 worker 线程把 Skein
-  函数投递到 owner 线程执行（见下文）；
-- v1 描述符仍可加载：`abi_version` 接受 1、2、3 和 4；
+- `skein_api` v1–v4 只追加字段；v2 追加 `call_task` / `task_cancelled`，
+  用于把耗时函数导出为标准 `task`（见 `docs/stdlib.md`）；v3 追加
+  `new_string_len`，v4 追加 `post_callback` / `cancel_post_callback`；
+- v5 将 `skein_api.call_task` 原地改名为 `skein_api.call_async`，并提升
+  `SKEIN_MODULE_ABI_VERSION` 到 5；这是显式 source ABI break，v1–v4 模块
+  必须重新编译；
+- 当前只接受 `abi_version == 5`；使用 v2 及以后字段前仍应检查
+  `skein_api.size`，以兼容同一 v5 表未来追加字段；
 - 支持静态注册、`std.native.load` 动态加载、`std.native.unload` 延迟卸载；
 - 绑定函数和 userdata 持有模块状态，最后一份引用释放时调用 `fini` 并 `dlclose`；
 - 静态模块不可卸载；
@@ -155,7 +158,7 @@ opaque 类型的函数、变量和 struct 会被跳过并记录 warning。它适
 - FFI Beta 期间允许修正边缘语义和错误信息，但避免破坏常见用法；
 - 已知限制优先修正确性，不新增 ABI 功能。
 
-## 8. 原生模块 ABI v4：owner 线程事件投递
+## 8. 原生模块 ABI v4/v5：owner 线程事件投递
 
 ### 8.1 归属：plugin，不是 FFI
 
@@ -165,7 +168,7 @@ opaque 类型的函数、变量和 struct 会被跳过并记录 warning。它适
   后台线程中触发时由 `ffi_callback_entry` 走 `background_queue` / 阻塞 job，
   在 owner 线程的 `background_drain` 里执行（见
   `src/builtins/ffi/ffi_callbacks.cpp`）。FFI 不需要 `post_callback`；
-- plugin 组件原先**没有**对等机制：`call_task` 的 `work()` 在 worker 线程，ABI
+- plugin 组件原先**没有**对等机制：`call_async` 的 `work()` 在 worker 线程，ABI
   禁止调用任何 `skein_api`，`finish` 只在任务完成时一次性回调。v4 的
   `post_callback` 补上这个缺口，作为 `skein_api` 字段添加，只有 native
   module 能访问。
@@ -175,7 +178,7 @@ opaque 类型的函数、变量和 struct 会被跳过并记录 warning。它适
 ```c
 typedef uint64_t skein_post_id;
 
-/* 可从任意线程调用，包括 call_task 的 worker。callee 与 args 被复制，
+/* 可从任意线程调用，包括 call_async 的 worker。callee 与 args 被复制，
  * 函数返回后调用方仍持有原句柄。返回值非 0 表示成功，0 表示失败。 */
 skein_post_id (*post_callback)(skein_context *ctx, const skein_value *callee,
                                const skein_value *const *args, size_t argc);
@@ -190,12 +193,12 @@ task 完成队列被 drain，因此 worker "先投递再返回" 能保证回调�
 
 ### 8.3 实现要点
 
-- 投递队列在 `src/interpreter/native_async.cpp`，与 `call_task` 共用
+- 投递队列在 `src/interpreter/native_async.cpp`，与 `call_async` 共用
   `drain_native_tasks` 钩子（由 `fiber_pump` 驱动）；FFI 的 `drain_background`
   是另一条队列，两者数据类型不同，不合并；
 - `post_callback` 在投递线程复制参数（值分配器与缓存均为 thread-local），
   但 `skein_context` 只复制函数指针表，不跨线程持有原指针；
-- `call_task` 的 worker 线程会临时安装 module owner guard，投递的回调因此能
+- `call_async` 的 worker 线程会临时安装 module owner guard，投递的回调因此能
   保持插件动态库存活到执行结束；
 - 可取消 id 为进程内单调递增的 `uint64_t`，取消只设置标记，值始终由 owner
   线程释放；
@@ -218,11 +221,11 @@ task 完成队列被 drain，因此 worker "先投递再返回" 能保证回调�
 
 ### 8.6 兼容性与发布约束
 
-- 所有新增字段只能 append 到 `skein_api` 末尾并 bump `abi_version`，旧模块
-  通过 `size` 检查安全忽略；
-- `post_callback` 需要 v4 描述符或至少 v4 的 `api->size`；v1–v3 模块继续按
-  现有方式加载，不受影响；
-- ABI 变更必须同步更新 `examples/mysql/native/skein_module.h` 副本，并保持
+- v1–v4 的新增字段只能 append 到 `skein_api` 末尾并 bump `abi_version`；
+- v5 是显式 source ABI break：`call_task` 原地改名为 `call_async`，host 只接受
+  `abi_version == 5`，v1–v4 模块必须重新编译；
+- `post_callback` 仍按 v4 字段检查 `api->size`；ABI 变更必须同步更新
+  `examples/mysql/native/skein_module.h` 副本，并保持
   `tests/mysql_plugin.py` 的 vendored header 一致性检查通过；
 - 在无真实用例驱动前不新增 ABI 字段，避免为假设需求扩大契约。
 

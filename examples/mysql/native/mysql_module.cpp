@@ -589,7 +589,7 @@ void async_query_work(void *data) {
     async_query_job *job = static_cast<async_query_job *>(data);
     mysql_thread_guard thread_guard;
 
-    /* call_task starts the thread before returning the task value, so wait
+    /* call_async starts the thread before returning the task value, so wait
      * until the owner thread has published a handle for cancellation. */
     while (!job->task.load())
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -690,7 +690,7 @@ skein_status query_async(skein_context *ctx, const skein_value *const *args,
     job->ctx = ctx;
     job->connection_ref = connection_ref;
 
-    *result = g_api->call_task(ctx, async_query_work, async_query_finish,
+    *result = g_api->call_async(ctx, async_query_work, async_query_finish,
                                async_query_destroy, job);
     if (!*result) {
         async_query_destroy(job);

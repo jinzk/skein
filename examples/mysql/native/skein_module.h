@@ -2,7 +2,7 @@
 #define SKEIN_MODULE_H
 
 /*
- * Skein native module ABI, version 4.
+ * Skein native module ABI, version 5.
  *
  * This header is pure C and is the only contract between the host and a
  * native module.  Modules never link against runtime symbols: the host
@@ -10,17 +10,19 @@
  * it.  Values are opaque handles owned by the host; modules create and read
  * them only through the API table.
  *
- * The table is append-only: v1 added new_list/new_dict/as_userdata, v2 added
- * call_task/task_cancelled, v3 added new_string_len, and v4 added
- * post_callback/cancel_post_callback.  Check `size` before using a field that
- * may not exist in an older host.
+ * The table is append-only within a major ABI: v1 added
+ * new_list/new_dict/as_userdata, v2 added call_task/task_cancelled, v3 added
+ * new_string_len, and v4 added post_callback/cancel_post_callback.  v5
+ * renamed call_task to call_async in place and requires modules to recompile
+ * against this header.  Check `size` before using a field that may not exist
+ * in an older host.
  */
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#define SKEIN_MODULE_ABI_VERSION 4
+#define SKEIN_MODULE_ABI_VERSION 5
 
 #if defined(_WIN32)
 #define SKEIN_MODULE_EXPORT __declspec(dllexport)
@@ -102,7 +104,7 @@ typedef struct skein_constant {
     } value;
 } skein_constant;
 
-/* ABI v2 async task callbacks.  See `skein_api::call_task` below. */
+/* ABI v2 async task callbacks.  See `skein_api::call_async` below. */
 typedef void (*skein_task_work_fn)(void *data);
 typedef skein_value *(*skein_task_finish_fn)(skein_context *ctx, void *data);
 typedef void (*skein_task_destroy_fn)(void *data);
@@ -111,8 +113,9 @@ typedef void (*skein_task_destroy_fn)(void *data);
 typedef uint64_t skein_post_id;
 
 /*
- * Value API.  The table is append-only: new entries are added at the end and
- * `abi_version` is bumped; existing entries never change meaning.
+ * Value API.  Within a major ABI the table is append-only: new entries are
+ * added at the end.  v5 is an explicit source break that renames the v2
+ * call_task field to call_async in place.
  */
 typedef struct skein_api {
     uint32_t abi_version;
@@ -171,7 +174,7 @@ typedef struct skein_api {
                         const skein_native_type *type, void **data);
 
     /*
-     * ABI v2: asynchronous exports.
+     * ABI v2: asynchronous exports.  Renamed from call_task in v5.
      *
      * `work` runs on a worker thread and must not call any skein_api function
      * (the value API is not thread-safe).  When it returns, `finish` runs on
@@ -181,9 +184,9 @@ typedef struct skein_api {
      *
      * `task_cancelled` is safe to poll from the worker thread.
      */
-    skein_value *(*call_task)(skein_context *ctx, skein_task_work_fn work,
-                              skein_task_finish_fn finish,
-                              skein_task_destroy_fn destroy, void *data);
+    skein_value *(*call_async)(skein_context *ctx, skein_task_work_fn work,
+                               skein_task_finish_fn finish,
+                               skein_task_destroy_fn destroy, void *data);
     bool (*task_cancelled)(skein_context *ctx, skein_value *task);
 
     /*
@@ -200,7 +203,7 @@ typedef struct skein_api {
     /*
      * ABI v4: owner-thread callback delivery from worker threads.
      *
-     * `post_callback` is safe to call from any thread, including a `call_task`
+     * `post_callback` is safe to call from any thread, including a `call_async`
      * worker.  It copies `callee` and `args` and queues them for execution on
      * the owner thread; the caller keeps ownership of its handles and may free
      * them as soon as this function returns.  The callback may then use the
@@ -213,7 +216,7 @@ typedef struct skein_api {
      *
      * Callbacks are drained while the script pumps its event loop.  A callback
      * that is still pending when the interpreter shuts down is discarded.
-     * When posted from a `call_task` worker, the plugin library is kept loaded
+     * When posted from a `call_async` worker, the plugin library is kept loaded
      * until the callback has executed; posts from other threads must keep the
      * module loaded themselves.  Check `size` before using these fields on
      * older hosts.

@@ -108,9 +108,9 @@ void skein_context_set(skein_context *ctx);
 - 外部 ABI 使用 `skein_status` + `skein_error { kind, message }`；
 - 不允许 C++ 异常跨外部 ABI。
 
-### 5.3 模块注册（v1 已实现）
+### 5.3 模块注册（当前 ABI v5）
 
-> `skein_module` v1 已实现；权威定义见 `skein_module.h`，支持范围、生命周期和
+> `skein_module` 当前 ABI 为 v5；权威定义见 `skein_module.h`，支持范围、生命周期和
 > 兼容策略见 [`docs/ffi.md`](ffi.md)。下面是早期设计草案，字段以头文件为准。
 
 ```c

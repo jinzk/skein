@@ -45,7 +45,9 @@ let t = launch std.http.get_async(url);
 let r = await std.http.get_async(url);  // 等价：std.task.wait!(launch std.http.get_async(url))
 ```
 
-原生模块 ABI 的 `skein_api.call_task` 字段不在本次改名范围内。
+原生模块 ABI 在 v5 将 `skein_api.call_task` 原地改名为
+`skein_api.call_async`；`SKEIN_MODULE_ABI_VERSION` 升至 5，v1–v4 原生模块
+需要重新编译。
 
 ### 类型
 

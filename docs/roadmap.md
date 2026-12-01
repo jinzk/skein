@@ -64,7 +64,7 @@
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
 | 旧编码后端 | 有 GB18030-2022 / Big5 / Shift_JIS / EUC-JP 等真实输入 | 作为 `std` 编码后端扩展，按编码模块接入 |
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
-| 向量 / 矩阵 / 张量 | 出现明确的数值、图形或 ML 需求 | 向量/矩阵优先独立 `std.linalg`，用 list / tensor 表示；tensor 只做 runtime 对象和普通函数，不做类型级 shape/rank、`t[i, j]` 或多维 slice；高性能后端通过 FFI |
+| 向量 / 矩阵 / 张量 | 出现明确的数值、图形或 ML 需求 | 向量/矩阵优先独立 `std.linalg`，用 list / tensor 表示；tensor 只做 runtime 对象和普通函数，不做类型级 shape/rank、`t[i, j]` 或多维 slice；dtype 作为 runtime storage metadata，不是语言标量类型，第一版覆盖 `f32` / `f64` / `i32` / `i64`，第二阶段再评估 `i8` / `i16` / `u8` / `u16` / `u32` / `u64` / `f16` / `bf16`，`i4` / `f8`（e4m3 / e5m2）和自定义量化格式仅在明确 ML / 存储需求时加入；后端采用 row-major 连续布局、运行时 CPU 特性检测的 SIMD kernel 和标量 fallback，混合 dtype 默认要求显式 `astype`，归约/矩阵乘可指定 `accum_dtype` |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |

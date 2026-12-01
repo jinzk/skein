@@ -498,8 +498,7 @@ src/
                   builtins.*、builtins_*.cpp（math/meta/list/dict/string/convert/file/text/bytes/deque/heap/set）、
                   *_builtin.*、compression.*、cookie.*、error.*、
                   filetype.*、fs_extra.*、http.*、http1_parser.*、http2.*、io.*、
-                  net.*、process_*.*、result.*、tls.*、websocket.*、worker_pool.*、
-                  example_binding.*
+                  net.*、process_*.*、result.*、tls.*、websocket.*、worker_pool.*
     ffi/         L3  可选的 std.ffi：ffi.*、ffi_types.*、ffi_value.*、ffi_marshal.*、
                   ffi_callbacks.*、ffi_manifest.*、ffi_check.*、ffi_bindgen.*
   app/           L4  main.cpp（参数、入口、hook 装配）

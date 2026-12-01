@@ -19,7 +19,9 @@
 #include "eval_helpers.h"
 #include "error.h"
 #include "file_lock.h"
+#ifdef SKEIN_ENABLE_EXAMPLE_MODULE
 #include "example_binding.h"
+#endif
 #include "fs_extra.h"
 #include "fs_watch.h"
 #include "generator.h"
@@ -341,7 +343,12 @@ bool builtins_register_modules(std::string &error) {
     if (struct skein_context *context = skein_context_current())
         context->drain_background = ffi::background_drain;
 #endif
+#ifdef SKEIN_ENABLE_EXAMPLE_MODULE
     return skein::register_module(skein_example_module(), nullptr, error);
+#else
+    (void)error;
+    return true;
+#endif
 }
 
 namespace {

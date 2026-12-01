@@ -488,7 +488,6 @@ add_library(skein_builtins STATIC
   src/builtins/thread_channel.cpp
   src/builtins/websocket.cpp
   src/builtins/worker_pool.cpp
-  src/builtins/example_binding.cpp
   src/builtins/ffi/ffi_bindgen.cpp
 )
 set_target_properties(skein_builtins PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -895,6 +894,18 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
+  # Static native-module example used by the ABI regression tests.  Keep it
+  # out of production builds; it is only linked when tests are enabled.
+  target_sources(skein_builtins PRIVATE
+    tests/native/example_binding.cpp
+  )
+  target_include_directories(skein_builtins PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/native
+  )
+  target_compile_definitions(skein_builtins PRIVATE
+    SKEIN_ENABLE_EXAMPLE_MODULE=1
+  )
+
   add_executable(http1_parser_test
     tests/test_http1_parser.cpp
     src/builtins/http1_parser.cpp

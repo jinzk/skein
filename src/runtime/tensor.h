@@ -84,6 +84,51 @@ tensor_storage_ptr tensor_make_view(
 /* Always allocates a fresh dense buffer so mutations never touch the source. */
 tensor_storage_ptr tensor_contiguous_copy(const tensor_storage_ptr &src,
                                           tensor_error *error);
+tensor_storage_ptr tensor_astype_copy(const tensor_storage_ptr &src,
+                                      tensor_dtype dtype,
+                                      tensor_error *error);
+
+/* Shared views used by the M2 layout primitives. */
+tensor_storage_ptr tensor_slice_view(const tensor_storage_ptr &base,
+                                     std::size_t dim, std::size_t start,
+                                     std::size_t stop, tensor_error *error);
+tensor_storage_ptr tensor_transpose_view(const tensor_storage_ptr &base,
+                                         tensor_error *error);
+tensor_storage_ptr tensor_reshape_view(
+    const tensor_storage_ptr &base, const std::vector<std::size_t> &shape,
+    tensor_error *error);
+
+/* M3 elementwise and reduction kernels. */
+enum tensor_binary_kind {
+    TENSOR_ADD = 0,
+    TENSOR_SUB,
+    TENSOR_MUL,
+    TENSOR_DIV
+};
+
+enum tensor_reduction_op {
+    TENSOR_SUM = 0,
+    TENSOR_MEAN,
+    TENSOR_MIN,
+    TENSOR_MAX
+};
+
+struct tensor_number {
+    bool is_int = false;
+    double real = 0.0;
+    std::int64_t integer = 0;
+};
+
+bool tensor_binary_op(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                      tensor_binary_kind op, tensor_storage_ptr *out,
+                      tensor_error *error);
+bool tensor_neg(const tensor_storage_ptr &a, tensor_storage_ptr *out,
+                tensor_error *error);
+bool tensor_scale(const tensor_storage_ptr &a, double factor,
+                  bool factor_is_int, std::int64_t int_factor,
+                  tensor_storage_ptr *out, tensor_error *error);
+bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
+                   tensor_number *out, tensor_error *error);
 
 double tensor_read_double(const tensor_storage &storage, std::size_t flat);
 /* Converts and stores one logical element.  Integer overflow and non-finite

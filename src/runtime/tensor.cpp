@@ -1,8 +1,10 @@
 #include "tensor.h"
+#include "tensor_simd.h"
 
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <utility>
 
 namespace {
 
@@ -27,6 +29,150 @@ bool add_overflow(std::size_t a, std::size_t b, std::size_t *out) {
 void fail(tensor_error *error, const char *kind, const std::string &message) {
     if (error)
         error->set(kind, message);
+}
+
+bool is_integer_dtype(tensor_dtype dtype) {
+    return dtype == TENSOR_I32 || dtype == TENSOR_I64;
+}
+
+bool checked_add_i64(std::int64_t a, std::int64_t b, std::int64_t *out) {
+#if defined(__GNUC__) || defined(__clang__)
+    return !__builtin_add_overflow(a, b, out);
+#else
+    if ((b > 0 && a > std::numeric_limits<std::int64_t>::max() - b) ||
+        (b < 0 && a < std::numeric_limits<std::int64_t>::min() - b))
+        return false;
+    *out = a + b;
+    return true;
+#endif
+}
+
+bool checked_sub_i64(std::int64_t a, std::int64_t b, std::int64_t *out) {
+#if defined(__GNUC__) || defined(__clang__)
+    return !__builtin_sub_overflow(a, b, out);
+#else
+    if ((b < 0 && a > std::numeric_limits<std::int64_t>::max() + b) ||
+        (b > 0 && a < std::numeric_limits<std::int64_t>::min() + b))
+        return false;
+    *out = a - b;
+    return true;
+#endif
+}
+
+bool checked_mul_i64(std::int64_t a, std::int64_t b, std::int64_t *out) {
+#if defined(__GNUC__) || defined(__clang__)
+    return !__builtin_mul_overflow(a, b, out);
+#else
+    if (a == 0 || b == 0) {
+        *out = 0;
+        return true;
+    }
+    if (a == -1) {
+        if (b == std::numeric_limits<std::int64_t>::min())
+            return false;
+        *out = -b;
+        return true;
+    }
+    if (b == -1) {
+        if (a == std::numeric_limits<std::int64_t>::min())
+            return false;
+        *out = -a;
+        return true;
+    }
+    if (a > 0) {
+        if (b > 0) {
+            if (a > std::numeric_limits<std::int64_t>::max() / b)
+                return false;
+        } else if (b < std::numeric_limits<std::int64_t>::min() / a) {
+            return false;
+        }
+    } else {
+        if (b > 0) {
+            if (a < std::numeric_limits<std::int64_t>::min() / b)
+                return false;
+        } else if (a != 0 &&
+                   b < std::numeric_limits<std::int64_t>::max() / a) {
+            return false;
+        }
+    }
+    *out = a * b;
+    return true;
+#endif
+}
+
+bool read_integer(const tensor_storage &storage, std::size_t flat,
+                  std::int64_t *out) {
+    std::size_t offset = 0;
+    if (!storage.flat_byte_offset(flat, &offset))
+        return false;
+    const unsigned char *p = storage.bytes() + offset;
+    if (storage.dtype == TENSOR_I32) {
+        std::int32_t value = 0;
+        std::memcpy(&value, p, sizeof(value));
+        *out = value;
+        return true;
+    }
+    if (storage.dtype == TENSOR_I64) {
+        std::memcpy(out, p, sizeof(*out));
+        return true;
+    }
+    return false;
+}
+
+void scalar_binary_f32(const float *a, const float *b, float *out,
+                       std::size_t count, tensor_binary_kind op) {
+    switch (op) {
+        case TENSOR_ADD:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] + b[i];
+            break;
+        case TENSOR_SUB:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] - b[i];
+            break;
+        case TENSOR_MUL:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] * b[i];
+            break;
+        case TENSOR_DIV:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] / b[i];
+            break;
+    }
+}
+
+void scalar_binary_f64(const double *a, const double *b, double *out,
+                       std::size_t count, tensor_binary_kind op) {
+    switch (op) {
+        case TENSOR_ADD:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] + b[i];
+            break;
+        case TENSOR_SUB:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] - b[i];
+            break;
+        case TENSOR_MUL:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] * b[i];
+            break;
+        case TENSOR_DIV:
+            for (std::size_t i = 0; i < count; ++i)
+                out[i] = a[i] / b[i];
+            break;
+    }
+}
+
+void scalar_scale_f32(const float *a, float factor, float *out,
+                      std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i)
+        out[i] = a[i] * factor;
+}
+
+void scalar_scale_f64(const double *a, double factor, double *out,
+                      std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i)
+        out[i] = a[i] * factor;
 }
 
 } // namespace
@@ -166,7 +312,7 @@ bool tensor_storage::is_contiguous() const {
     tensor_error error;
     if (!tensor_strides(shape, dtype, &dense, &error))
         return false;
-    return strides == dense && offset == 0;
+    return strides == dense;
 }
 
 const unsigned char *tensor_storage::bytes() const {
@@ -272,6 +418,498 @@ tensor_storage_ptr tensor_contiguous_copy(const tensor_storage_ptr &src,
                     itemsize);
     }
     return dst;
+}
+
+tensor_storage_ptr tensor_astype_copy(const tensor_storage_ptr &src,
+                                      tensor_dtype dtype,
+                                      tensor_error *error) {
+    if (!src) {
+        fail(error, "tensor.shape", "cannot convert an empty tensor");
+        return nullptr;
+    }
+    tensor_storage_ptr dst = tensor_new_storage(dtype, src->shape, error);
+    if (!dst)
+        return nullptr;
+    const bool source_is_int =
+        src->dtype == TENSOR_I32 || src->dtype == TENSOR_I64;
+    const bool target_is_int =
+        dst->dtype == TENSOR_I32 || dst->dtype == TENSOR_I64;
+    const std::size_t count = src->count();
+    for (std::size_t i = 0; i < count; ++i) {
+        if (source_is_int) {
+            std::size_t from = 0;
+            if (!src->flat_byte_offset(i, &from)) {
+                fail(error, "tensor.index",
+                     "invalid tensor index during astype");
+                return nullptr;
+            }
+            std::int64_t value = 0;
+            if (src->dtype == TENSOR_I32) {
+                std::int32_t narrow = 0;
+                std::memcpy(&narrow, src->bytes() + from, sizeof(narrow));
+                value = narrow;
+            } else {
+                std::memcpy(&value, src->bytes() + from, sizeof(value));
+            }
+            bool ok = target_is_int
+                          ? tensor_write_int64(*dst, i, value, error)
+                          : tensor_write_double(*dst, i, (double)value, error);
+            if (!ok)
+                return nullptr;
+        } else {
+            if (!tensor_write_double(*dst, i, tensor_read_double(*src, i),
+                                     error))
+                return nullptr;
+        }
+    }
+    return dst;
+}
+
+tensor_storage_ptr tensor_slice_view(const tensor_storage_ptr &base,
+                                     std::size_t dim, std::size_t start,
+                                     std::size_t stop, tensor_error *error) {
+    if (!base) {
+        fail(error, "tensor.shape", "cannot slice an empty tensor");
+        return nullptr;
+    }
+    if (dim >= base->rank()) {
+        fail(error, "tensor.index", "slice dimension out of range");
+        return nullptr;
+    }
+    if (start > stop || stop > base->shape[dim]) {
+        fail(error, "tensor.index", "slice range is out of bounds");
+        return nullptr;
+    }
+    std::vector<std::size_t> shape = base->shape;
+    shape[dim] = stop - start;
+    std::size_t offset = base->offset;
+    if (start != 0) {
+        std::size_t delta = 0;
+        if (mul_overflow(start, base->strides[dim], &delta) ||
+            mul_overflow(delta, base->itemsize(), &delta) ||
+            add_overflow(offset, delta, &offset)) {
+            fail(error, "tensor.shape", "slice offset overflows address space");
+            return nullptr;
+        }
+    }
+    return tensor_make_view(base, std::move(shape), base->strides, offset,
+                            error);
+}
+
+tensor_storage_ptr tensor_transpose_view(const tensor_storage_ptr &base,
+                                         tensor_error *error) {
+    if (!base) {
+        fail(error, "tensor.shape", "cannot transpose an empty tensor");
+        return nullptr;
+    }
+    std::vector<std::size_t> shape = base->shape;
+    std::vector<std::size_t> strides = base->strides;
+    for (std::size_t left = 0, right = shape.empty() ? 0 : shape.size() - 1;
+         left < right; ++left, --right) {
+        std::swap(shape[left], shape[right]);
+        std::swap(strides[left], strides[right]);
+    }
+    return tensor_make_view(base, std::move(shape), std::move(strides),
+                            base->offset, error);
+}
+
+tensor_storage_ptr tensor_reshape_view(
+    const tensor_storage_ptr &base, const std::vector<std::size_t> &shape,
+    tensor_error *error) {
+    if (!base) {
+        fail(error, "tensor.shape", "cannot reshape an empty tensor");
+        return nullptr;
+    }
+    std::size_t count = 0;
+    if (!tensor_numel(shape, &count, error))
+        return nullptr;
+    if (count != base->count()) {
+        fail(error, "tensor.shape_mismatch",
+             "reshape must preserve the number of elements");
+        return nullptr;
+    }
+    if (base->shape == shape)
+        return tensor_make_view(base, shape, base->strides, base->offset,
+                                error);
+    if (base->is_contiguous()) {
+        std::vector<std::size_t> strides;
+        if (!tensor_strides(shape, base->dtype, &strides, error))
+            return nullptr;
+        return tensor_make_view(base, shape, std::move(strides), base->offset,
+                                error);
+    }
+    /* A non-contiguous reshape is allowed only when it removes size-1 axes.
+     * This preserves the element mapping and is what Matrix.col needs. */
+    std::vector<std::size_t> squeezed_shape;
+    std::vector<std::size_t> squeezed_strides;
+    for (std::size_t i = 0; i < base->shape.size(); ++i) {
+        if (base->shape[i] == 1)
+            continue;
+        squeezed_shape.push_back(base->shape[i]);
+        squeezed_strides.push_back(base->strides[i]);
+    }
+    if (squeezed_shape != shape) {
+        fail(error, "tensor.not_contiguous",
+             "reshape requires a contiguous tensor or singleton-axis removal");
+        return nullptr;
+    }
+    return tensor_make_view(base, shape, std::move(squeezed_strides),
+                            base->offset, error);
+}
+
+bool tensor_binary_op(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                      tensor_binary_kind op, tensor_storage_ptr *out,
+                      tensor_error *error) {
+    if (!a || !b) {
+        fail(error, "tensor.shape", "cannot operate on an empty tensor");
+        return false;
+    }
+    if (a->dtype != b->dtype) {
+        fail(error, "tensor.dtype_mismatch",
+             "tensor operands must have the same dtype");
+        return false;
+    }
+    if (a->shape != b->shape) {
+        fail(error, "tensor.shape_mismatch",
+             "tensor operands must have the same shape");
+        return false;
+    }
+    if (op == TENSOR_DIV && is_integer_dtype(a->dtype)) {
+        fail(error, "tensor.unsupported_dtype",
+             "tensor.div requires f32 or f64");
+        return false;
+    }
+    tensor_storage_ptr dst = tensor_new_storage(a->dtype, a->shape, error);
+    if (!dst)
+        return false;
+    const std::size_t count = a->count();
+    if (is_integer_dtype(a->dtype)) {
+        for (std::size_t i = 0; i < count; ++i) {
+            std::int64_t left = 0;
+            std::int64_t right = 0;
+            std::int64_t result = 0;
+            if (!read_integer(*a, i, &left) ||
+                !read_integer(*b, i, &right)) {
+                fail(error, "tensor.index", "invalid tensor element index");
+                return false;
+            }
+            bool ok = true;
+            switch (op) {
+                case TENSOR_ADD:
+                    ok = checked_add_i64(left, right, &result);
+                    break;
+                case TENSOR_SUB:
+                    ok = checked_sub_i64(left, right, &result);
+                    break;
+                case TENSOR_MUL:
+                    ok = checked_mul_i64(left, right, &result);
+                    break;
+                case TENSOR_DIV:
+                    ok = false;
+                    break;
+            }
+            if (!ok) {
+                fail(error, "tensor.overflow", "integer tensor overflow");
+                return false;
+            }
+            if (!tensor_write_int64(*dst, i, result, error))
+                return false;
+        }
+        *out = std::move(dst);
+        return true;
+    }
+
+    if (a->is_contiguous() && b->is_contiguous()) {
+        if (a->dtype == TENSOR_F32) {
+            const float *left = reinterpret_cast<const float *>(
+                a->bytes() + a->offset);
+            const float *right = reinterpret_cast<const float *>(
+                b->bytes() + b->offset);
+            float *target = reinterpret_cast<float *>(dst->bytes());
+            if (tensor_simd_avx2_enabled()) {
+                switch (op) {
+                    case TENSOR_ADD: tensor_simd_add_f32(left, right, target, count); break;
+                    case TENSOR_SUB: tensor_simd_sub_f32(left, right, target, count); break;
+                    case TENSOR_MUL: tensor_simd_mul_f32(left, right, target, count); break;
+                    case TENSOR_DIV: tensor_simd_div_f32(left, right, target, count); break;
+                }
+            } else {
+                scalar_binary_f32(left, right, target, count, op);
+            }
+        } else {
+            const double *left = reinterpret_cast<const double *>(
+                a->bytes() + a->offset);
+            const double *right = reinterpret_cast<const double *>(
+                b->bytes() + b->offset);
+            double *target = reinterpret_cast<double *>(dst->bytes());
+            if (tensor_simd_avx2_enabled()) {
+                switch (op) {
+                    case TENSOR_ADD: tensor_simd_add_f64(left, right, target, count); break;
+                    case TENSOR_SUB: tensor_simd_sub_f64(left, right, target, count); break;
+                    case TENSOR_MUL: tensor_simd_mul_f64(left, right, target, count); break;
+                    case TENSOR_DIV: tensor_simd_div_f64(left, right, target, count); break;
+                }
+            } else {
+                scalar_binary_f64(left, right, target, count, op);
+            }
+        }
+        *out = std::move(dst);
+        return true;
+    }
+
+    for (std::size_t i = 0; i < count; ++i) {
+        double left = tensor_read_double(*a, i);
+        double right = tensor_read_double(*b, i);
+        if (a->dtype == TENSOR_F32) {
+            float x = (float)left;
+            float y = (float)right;
+            float result = 0.0f;
+            switch (op) {
+                case TENSOR_ADD: result = x + y; break;
+                case TENSOR_SUB: result = x - y; break;
+                case TENSOR_MUL: result = x * y; break;
+                case TENSOR_DIV: result = x / y; break;
+            }
+            if (!tensor_write_double(*dst, i, (double)result, error))
+                return false;
+        } else {
+            double result = 0.0;
+            switch (op) {
+                case TENSOR_ADD: result = left + right; break;
+                case TENSOR_SUB: result = left - right; break;
+                case TENSOR_MUL: result = left * right; break;
+                case TENSOR_DIV: result = left / right; break;
+            }
+            if (!tensor_write_double(*dst, i, result, error))
+                return false;
+        }
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_scale(const tensor_storage_ptr &a, double factor,
+                  bool factor_is_int, std::int64_t int_factor,
+                  tensor_storage_ptr *out, tensor_error *error) {
+    if (!a) {
+        fail(error, "tensor.shape", "cannot scale an empty tensor");
+        return false;
+    }
+    tensor_storage_ptr dst = tensor_new_storage(a->dtype, a->shape, error);
+    if (!dst)
+        return false;
+    const std::size_t count = a->count();
+    if (is_integer_dtype(a->dtype)) {
+        if (!factor_is_int) {
+            fail(error, "tensor.dtype_mismatch",
+                 "integer tensor scale requires an integer factor");
+            return false;
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            std::int64_t value = 0;
+            std::int64_t result = 0;
+            if (!read_integer(*a, i, &value)) {
+                fail(error, "tensor.index", "invalid tensor element index");
+                return false;
+            }
+            if (!checked_mul_i64(value, int_factor, &result)) {
+                fail(error, "tensor.overflow", "integer tensor overflow");
+                return false;
+            }
+            if (!tensor_write_int64(*dst, i, result, error))
+                return false;
+        }
+        *out = std::move(dst);
+        return true;
+    }
+
+    if (a->is_contiguous()) {
+        if (a->dtype == TENSOR_F32) {
+            const float *source = reinterpret_cast<const float *>(
+                a->bytes() + a->offset);
+            float *target = reinterpret_cast<float *>(dst->bytes());
+            const float narrow = (float)factor;
+            if (tensor_simd_avx2_enabled())
+                tensor_simd_scale_f32(source, narrow, target, count);
+            else
+                scalar_scale_f32(source, narrow, target, count);
+        } else {
+            const double *source = reinterpret_cast<const double *>(
+                a->bytes() + a->offset);
+            double *target = reinterpret_cast<double *>(dst->bytes());
+            if (tensor_simd_avx2_enabled())
+                tensor_simd_scale_f64(source, factor, target, count);
+            else
+                scalar_scale_f64(source, factor, target, count);
+        }
+        *out = std::move(dst);
+        return true;
+    }
+
+    if (a->dtype == TENSOR_F32) {
+        const float narrow = (float)factor;
+        for (std::size_t i = 0; i < count; ++i) {
+            float value = (float)tensor_read_double(*a, i);
+            if (!tensor_write_double(*dst, i, (double)(value * narrow), error))
+                return false;
+        }
+    } else {
+        for (std::size_t i = 0; i < count; ++i) {
+            double value = tensor_read_double(*a, i);
+            if (!tensor_write_double(*dst, i, value * factor, error))
+                return false;
+        }
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_neg(const tensor_storage_ptr &a, tensor_storage_ptr *out,
+                tensor_error *error) {
+    if (a && is_integer_dtype(a->dtype))
+        return tensor_scale(a, -1.0, true, -1, out, error);
+    return tensor_scale(a, -1.0, false, 0, out, error);
+}
+
+bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
+                   tensor_number *out, tensor_error *error) {
+    if (!a) {
+        fail(error, "tensor.shape", "cannot reduce an empty tensor");
+        return false;
+    }
+    const std::size_t count = a->count();
+    const bool integer = is_integer_dtype(a->dtype);
+    if (count == 0) {
+        if (op == TENSOR_SUM) {
+            out->is_int = integer;
+            if (integer)
+                out->integer = 0;
+            else
+                out->real = 0.0;
+            return true;
+        }
+        fail(error, "tensor.shape", "reduction of an empty tensor has no value");
+        return false;
+    }
+
+    if (integer) {
+        std::int64_t first = 0;
+        if (!read_integer(*a, 0, &first)) {
+            fail(error, "tensor.index", "invalid tensor element index");
+            return false;
+        }
+        if (op == TENSOR_SUM || op == TENSOR_MEAN) {
+            std::int64_t sum = 0;
+            for (std::size_t i = 0; i < count; ++i) {
+                std::int64_t value = 0;
+                if (!read_integer(*a, i, &value)) {
+                    fail(error, "tensor.index",
+                         "invalid tensor element index");
+                    return false;
+                }
+                if (!checked_add_i64(sum, value, &sum)) {
+                    fail(error, "tensor.overflow", "integer reduction overflow");
+                    return false;
+                }
+            }
+            if (op == TENSOR_MEAN) {
+                out->is_int = false;
+                out->real = (double)sum / (double)count;
+            } else {
+                out->is_int = true;
+                out->integer = sum;
+            }
+            return true;
+        }
+        std::int64_t best = first;
+        for (std::size_t i = 1; i < count; ++i) {
+            std::int64_t value = 0;
+            if (!read_integer(*a, i, &value)) {
+                fail(error, "tensor.index", "invalid tensor element index");
+                return false;
+            }
+            if ((op == TENSOR_MIN && value < best) ||
+                (op == TENSOR_MAX && value > best))
+                best = value;
+        }
+        out->is_int = true;
+        out->integer = best;
+        return true;
+    }
+
+    const bool simd = tensor_simd_avx2_enabled();
+    if (op == TENSOR_SUM || op == TENSOR_MEAN) {
+        double sum = 0.0;
+        if (a->is_contiguous()) {
+            if (a->dtype == TENSOR_F32) {
+                const float *source = reinterpret_cast<const float *>(
+                    a->bytes() + a->offset);
+                if (simd) {
+                    sum = tensor_simd_sum_f32(source, count);
+                } else {
+                    for (std::size_t i = 0; i < count; ++i)
+                        sum += (double)source[i];
+                }
+            } else {
+                const double *source = reinterpret_cast<const double *>(
+                    a->bytes() + a->offset);
+                if (simd) {
+                    sum = tensor_simd_sum_f64(source, count);
+                } else {
+                    for (std::size_t i = 0; i < count; ++i)
+                        sum += source[i];
+                }
+            }
+        } else {
+            for (std::size_t i = 0; i < count; ++i)
+                sum += tensor_read_double(*a, i);
+        }
+        out->is_int = false;
+        out->real = op == TENSOR_MEAN ? sum / (double)count : sum;
+        return true;
+    }
+
+    double best = 0.0;
+    if (a->is_contiguous()) {
+        if (a->dtype == TENSOR_F32) {
+            const float *source = reinterpret_cast<const float *>(
+                a->bytes() + a->offset);
+            if (simd) {
+                best = op == TENSOR_MIN
+                           ? tensor_simd_min_f32(source, count)
+                           : tensor_simd_max_f32(source, count);
+            } else {
+                best = (double)source[0];
+                for (std::size_t i = 1; i < count; ++i)
+                    best = op == TENSOR_MIN
+                               ? std::fmin(best, (double)source[i])
+                               : std::fmax(best, (double)source[i]);
+            }
+        } else {
+            const double *source = reinterpret_cast<const double *>(
+                a->bytes() + a->offset);
+            if (simd) {
+                best = op == TENSOR_MIN
+                           ? tensor_simd_min_f64(source, count)
+                           : tensor_simd_max_f64(source, count);
+            } else {
+                best = source[0];
+                for (std::size_t i = 1; i < count; ++i)
+                    best = op == TENSOR_MIN ? std::fmin(best, source[i])
+                                            : std::fmax(best, source[i]);
+            }
+        }
+    } else {
+        best = tensor_read_double(*a, 0);
+        for (std::size_t i = 1; i < count; ++i) {
+            double value = tensor_read_double(*a, i);
+            best = op == TENSOR_MIN ? std::fmin(best, value)
+                                    : std::fmax(best, value);
+        }
+    }
+    out->is_int = false;
+    out->real = best;
+    return true;
 }
 
 double tensor_read_double(const tensor_storage &storage, std::size_t flat) {

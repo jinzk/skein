@@ -1,0 +1,32 @@
+import std;
+import std.tensor;
+
+func run_once(label, f) {
+  let start = std.time.monotonic_ms();
+  let value = f();
+  let elapsed = std.time.monotonic_ms() - start;
+  std.console.write_line(label + ": " + str(elapsed) + " ms (" + str(value) + ")");
+}
+
+func bench_size(n: int) {
+  let a = std.tensor.full([n], 1.5);
+  let b = std.tensor.full([n], 2.25);
+  run_once("add f64 n=" + str(n),
+           func() { return std.tensor.sum(std.tensor.add(a, b)); });
+  run_once("sum f64 n=" + str(n),
+           func() { return std.tensor.sum(a); });
+}
+
+func bench_strided(rows: int, cols: int) {
+  let a = std.tensor.full([rows, cols], 1.5);
+  let b = std.tensor.full([rows, cols], 2.25);
+  let at = std.tensor.transpose(a);
+  let bt = std.tensor.transpose(b);
+  run_once("add strided f64 " + str(rows) + "x" + str(cols),
+           func() { return std.tensor.sum(std.tensor.add(at, bt)); });
+}
+
+bench_size(1024);
+bench_size(65536);
+bench_size(1048576);
+bench_strided(1024, 1024);

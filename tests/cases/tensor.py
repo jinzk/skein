@@ -22,6 +22,7 @@ def _run_file(directory, name, source):
 
 def run_cases():
     run_skein("tensor.skein")
+    run_skein("linalg.skein")
 
     check(
         "tensor type annotation",
@@ -62,6 +63,61 @@ def run_cases():
         "std.console.write_line(str(std.tensor.from_list([[1, 2], [3, 4]], "
         "\"i64\")));\n",
         stdout="<tensor: i64, shape=[2, 2]>",
+    )
+    simd_source = (
+        "import std;\n"
+        "import std.tensor;\n"
+        "let a = std.tensor.full([1025], 1.25);\n"
+        "let b = std.tensor.full([1025], 2.25);\n"
+        "let c = std.tensor.add(a, b);\n"
+        "std.console.write_line(str(std.tensor.sum(c)));\n"
+        "std.console.write_line(str(std.tensor.mean(c)));\n"
+        "std.console.write_line(str(std.tensor.min(c)));\n"
+        "std.console.write_line(str(std.tensor.max(c)));\n"
+        "let af = std.tensor.full([1023], 1.25, \"f32\");\n"
+        "let bf = std.tensor.full([1023], 2.25, \"f32\");\n"
+        "std.console.write_line(str(std.tensor.sum(std.tensor.add(af, bf))));\n"
+        "let x = std.tensor.from_list([1, 2, 3, 4, 5, 6, 7, 8, 9], \"f32\");\n"
+        "let y = std.tensor.full([9], 2, \"f32\");\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.sub(x, y))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.mul(x, y))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.div(x, y))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.neg(x))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.scale(x, 0.5))));\n"
+        "let xd = std.tensor.from_list([1, 2, 3, 4, 5], \"f64\");\n"
+        "let yd = std.tensor.full([5], 2, \"f64\");\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.sub(xd, yd))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.mul(xd, yd))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.div(xd, yd))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.neg(xd))));\n"
+        "std.console.write_line(str(std.tensor.to_list(std.tensor.scale(xd, 0.5))));\n"
+    )
+    simd_expected = [
+        "3587.5",
+        "3.5",
+        "3580.5",
+        "[-1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]",
+        "[2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0]",
+        "[0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]",
+        "[-1.0, -2.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, -9.0]",
+        "[0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5]",
+        "[-1.0, 0.0, 1.0, 2.0, 3.0]",
+        "[2.0, 4.0, 6.0, 8.0, 10.0]",
+        "[0.5, 1.0, 1.5, 2.0, 2.5]",
+        "[-1.0, -2.0, -3.0, -4.0, -5.0]",
+        "[0.5, 1.0, 1.5, 2.0, 2.5]",
+    ]
+    check(
+        "tensor scalar kernels",
+        simd_source,
+        stdout_all=simd_expected,
+        env=dict(os.environ, SKEIN_SIMD_LEVEL="scalar"),
+    )
+    check(
+        "tensor AVX2 kernels match scalar",
+        simd_source,
+        stdout_all=simd_expected,
+        env=dict(os.environ, SKEIN_SIMD_LEVEL="avx2"),
     )
     check(
         "tensor crosses a thread message payload",

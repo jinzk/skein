@@ -1,0 +1,40 @@
+#ifndef SKEIN_TENSOR_SIMD_H_
+#define SKEIN_TENSOR_SIMD_H_
+
+#include <cstddef>
+
+/* Runtime-selected AVX2 kernels for contiguous f32/f64 tensors.  The scalar
+ * implementations live in tensor.cpp; these entry points are called only when
+ * tensor_simd_avx2_enabled() is true. */
+
+bool tensor_simd_avx2_enabled();
+
+void tensor_simd_add_f32(const float *a, const float *b, float *out,
+                         std::size_t count);
+void tensor_simd_add_f64(const double *a, const double *b, double *out,
+                         std::size_t count);
+void tensor_simd_sub_f32(const float *a, const float *b, float *out,
+                         std::size_t count);
+void tensor_simd_sub_f64(const double *a, const double *b, double *out,
+                         std::size_t count);
+void tensor_simd_mul_f32(const float *a, const float *b, float *out,
+                         std::size_t count);
+void tensor_simd_mul_f64(const double *a, const double *b, double *out,
+                         std::size_t count);
+void tensor_simd_div_f32(const float *a, const float *b, float *out,
+                         std::size_t count);
+void tensor_simd_div_f64(const double *a, const double *b, double *out,
+                         std::size_t count);
+void tensor_simd_scale_f32(const float *a, float factor, float *out,
+                           std::size_t count);
+void tensor_simd_scale_f64(const double *a, double factor, double *out,
+                           std::size_t count);
+
+double tensor_simd_sum_f32(const float *a, std::size_t count);
+double tensor_simd_sum_f64(const double *a, std::size_t count);
+double tensor_simd_min_f32(const float *a, std::size_t count);
+double tensor_simd_min_f64(const double *a, std::size_t count);
+double tensor_simd_max_f32(const float *a, std::size_t count);
+double tensor_simd_max_f64(const double *a, std::size_t count);
+
+#endif

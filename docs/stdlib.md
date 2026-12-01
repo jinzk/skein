@@ -68,6 +68,7 @@ std.compress
 std.math
 std.complex
 std.tensor
+std.linalg
 std.io
 std.console
 std.fs
@@ -783,20 +784,25 @@ complex.sinh(z) / cosh(z) / tanh(z) -> Complex
 `std.tensor` 是 C++ 内建模块。`tensor` 是内建 COW 值类型，语义类似
 `bytes`：复制共享底层存储，写入返回新值，不会隐式修改原 tensor。
 
-当前 M1 提供存储、元数据和一维 flat 访问：
+当前 M2 提供存储、元数据、一维 flat 访问和共享视图：
 
 ```skein
 import std;
 import std.tensor;
 
-let t = std.tensor.from_list([1, 2, 3]);
-let u = std.tensor.set(t, 1, 9);
+let m = std.tensor.from_list([[1, 2, 3], [4, 5, 6]]);
+let row = std.tensor.slice(m, 0, 0, 1);
+let col = std.tensor.slice(m, 1, 1, 3);
+let tr = std.tensor.transpose(m);
 
-std.console.write_line(str(std.tensor.dtype(t)));   // f64
-std.console.write_line(str(std.tensor.shape(t)));   // [3]
-std.console.write_line(str(std.tensor.get(u, 1)));  // 9
-std.console.write_line(str(std.tensor.to_list(t))); // [1.0, 2.0, 3.0]
-std.console.write_line(str(std.tensor.to_list(u))); // [1.0, 9.0, 3.0]
+std.console.write_line(str(std.tensor.to_list(row))); // [1.0, 2.0, 3.0]
+std.console.write_line(str(std.tensor.to_list(col))); // [2.0, 5.0]
+std.console.write_line(str(std.tensor.shape(tr)));    // [3, 2]
+std.console.write_line(str(std.tensor.is_contiguous(tr))); // false
+
+let col2 = std.tensor.set(col, 0, 9);
+std.console.write_line(str(std.tensor.to_list(m)));    // 原矩阵不变
+std.console.write_line(str(std.tensor.to_list(col2))); // [9.0, 5.0]
 ```
 
 API：
@@ -817,6 +823,16 @@ tensor.is_contiguous(t)                   -> bool
 tensor.get(t, i)                          -> number
 tensor.set(t, i, value)                   -> tensor
 tensor.to_list(t)                         -> list
+
+tensor.slice(t, dim, start, stop)         -> tensor
+tensor.transpose(t)                       -> tensor
+tensor.reshape(t, shape)                  -> tensor
+tensor.contiguous(t)                      -> tensor
+tensor.astype(t, dtype)                   -> tensor
+
+tensor.add(a, b) / sub / mul / div        -> tensor
+tensor.neg(t) / scale(t, factor)          -> tensor
+tensor.sum(t) / mean(t) / min(t) / max(t) -> number
 ```
 
 规则：
@@ -825,12 +841,82 @@ tensor.to_list(t)                         -> list
 - shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
 - 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
 - `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
-- `set` 始终返回新的 dense tensor，父 tensor 和别名不会改变；
+- `set` 始终返回新的 dense tensor，父 tensor 和别名不会改变；对视图 `set`
+  返回该视图 shape 的 dense 新值，不会隐式写回父 tensor；
 - `from_list` 接受矩形嵌套列表，例如 `[[1, 2], [3, 4]]`；
+- `slice` 使用半开区间 `[start, stop)`，不支持负索引，返回共享视图；
+- `transpose` 反转所有轴并交换 stride，返回共享视图；rank 2 时即矩阵转置；
+- `reshape` 只接受连续 tensor，或只去掉长度为 1 的轴（用于 `Matrix.col` 这类
+  strided 视图）；其他非连续布局报 `tensor.not_contiguous`，元素数不匹配报
+  `tensor.shape_mismatch`；
+- `contiguous` 已连续时返回自身，否则返回 dense 副本；
+- `astype` 总是生成 dense 副本；整数越界报 `tensor.overflow`；
+- `add` / `sub` / `mul` 要求 shape 与 dtype 一致；整数溢出报
+  `tensor.overflow`；
+- `div` 只接受 `f32` / `f64`，整数 tensor 需先 `astype`；
+- `scale` 对整数 tensor 要求整数 factor；浮点 tensor 接受任意 number；
+- 浮点归约使用 `f64` 累加；整数归约使用 `i64` 累加，溢出报
+  `tensor.overflow`；`mean` 返回浮点值；
+- 空 tensor 的 `sum` 返回 0；`mean` / `min` / `max` 对空 tensor 报
+  `tensor.shape`；
+- 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
+  `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - tensor 相等按 dtype、shape 和逐元素值比较；空 tensor 为假值；
 - tensor 不可作为 dict / set key；
-- 错误 kind 使用 `tensor.shape` / `tensor.shape_mismatch` / `tensor.rank` /
-  `tensor.index` / `tensor.overflow` / `tensor.unsupported_dtype`。
+- 错误 kind 使用 `tensor.shape` / `tensor.shape_mismatch` /
+  `tensor.dtype_mismatch` / `tensor.rank` / `tensor.index` /
+  `tensor.overflow` / `tensor.not_contiguous` / `tensor.unsupported_dtype`。
+
+### std.linalg
+
+`std.linalg` 是内嵌 Skein 源码包，提供基于 `tensor` 的 `Vector` / `Matrix`
+rank 1 / rank 2 包装类型。包装只保存 tensor handle，不复制底层数据。
+
+```skein
+import std;
+import std.linalg;
+
+let m = Matrix.new(
+  std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]));
+let row = m.row(0);
+let col = m.col(1);
+
+std.console.write_line(str(m.rows()));          // 2
+std.console.write_line(str(m.cols()));          // 3
+std.console.write_line(str(row.len()));         // 3
+std.console.write_line(str(std.tensor.to_list(row.to_tensor()))); // [1.0, 2.0, 3.0]
+std.console.write_line(str(std.tensor.to_list(col.to_tensor()))); // [2.0, 5.0]
+
+let updated = m.set_row(0, Vector.new(
+  std.tensor.from_list([7.0, 8.0, 9.0])));
+std.console.write_line(str(std.tensor.to_list(updated.to_tensor())));
+```
+
+API：
+
+```text
+Vector.new(t)               -> Vector   // rank 1 校验
+Matrix.new(t)               -> Matrix   // rank 2 校验
+
+v.len() / v.to_tensor() / v.contiguous()
+m.rows() / m.cols() / m.to_tensor() / m.contiguous()
+
+m.row(i)                    -> Vector
+m.col(j)                    -> Vector
+m.set_row(i, v)             -> Matrix
+m.set_col(j, v)             -> Matrix
+```
+
+`import std.linalg;` 后类型名 `Vector` / `Matrix` 直接可见。
+
+规则：
+
+- `Vector.new` / `Matrix.new` 的 rank 不匹配时报 `tensor.rank`；
+- `row` / `col` 返回共享 tensor 视图；`col` 通常是 strided，需要 SIMD 时先
+  调用 `contiguous()`；
+- `row` / `col` 的写入不会隐式写回父矩阵；
+- `set_row` / `set_col` 返回新的 `Matrix`，并校验长度、dtype 与索引；
+- 当前 M4 只提供包装和行/列访问；`dot` / `matmul` 在 M5 加入。
 
 ### std.fsm
 
@@ -4792,6 +4878,21 @@ std.tensor.is_contiguous
 std.tensor.get
 std.tensor.set
 std.tensor.to_list
+std.tensor.slice
+std.tensor.transpose
+std.tensor.reshape
+std.tensor.contiguous
+std.tensor.astype
+std.tensor.add
+std.tensor.sub
+std.tensor.mul
+std.tensor.div
+std.tensor.neg
+std.tensor.scale
+std.tensor.sum
+std.tensor.mean
+std.tensor.min
+std.tensor.max
 
 std.console.write
 std.console.write_line

@@ -176,6 +176,10 @@ SKEIN_JIT=0 ./build/skein benchmarks/fib_bench.skein
 python tools/bench_containers.py --bin ./build/skein --check
 python tools/bench_threads.py --bin ./build/skein --check
 
+# Tensor M3 连续 / 非连续路径（单次，ms 粒度）
+SKEIN_SIMD_LEVEL=scalar ./build/skein tools/bench_tensor.skein
+SKEIN_SIMD_LEVEL=avx2 ./build/skein tools/bench_tensor.skein
+
 # 冷启动各阶段（wall / main / import / span）
 python3 tools/startup_profile.py --bin ./build/skein --runs 12
 ```
@@ -185,6 +189,17 @@ JIT 重启前先量化：
 ```bash
 SKEIN_VM_STATS=1 SKEIN_JIT_DEBUG=1 ./build/skein <script>
 ```
+
+Tensor M3 参考数据（Windows MinGW-w64，`RelWithDebInfo`，单次运行，ms 粒度）：
+
+| 用例 | scalar | AVX2 |
+| --- | ---: | ---: |
+| `add f64` 1,048,576 元素 | 2 ms | 2 ms |
+| `sum f64` 1,048,576 元素 | 1 ms | 0 ms |
+| `add f64` strided 1024×1024 | 28 ms | 28 ms |
+
+连续路径主要受内存带宽限制；非连续路径按设计走标量。测试环境改变了缓存与
+CPU 频率时，以同一机器上的 scalar / AVX2 相对结果为准。
 
 冻结基线：
 

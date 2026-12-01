@@ -1849,6 +1849,32 @@ const TypeNode *builtin_function_type(int functype) {
                                tensor_type());
         case B_tensor_to_list:
             return builtin_sig({tensor_type()}, poly_list(any_type()));
+        case B_tensor_slice:
+            return builtin_sig(
+                {tensor_type(), integer(), integer(), integer()},
+                tensor_type());
+        case B_tensor_transpose:
+        case B_tensor_contiguous:
+            return builtin_sig({tensor_type()}, tensor_type());
+        case B_tensor_reshape:
+            return builtin_sig(
+                {tensor_type(), poly_list(integer())}, tensor_type());
+        case B_tensor_astype:
+            return builtin_sig({tensor_type(), text()}, tensor_type());
+        case B_tensor_add:
+        case B_tensor_sub:
+        case B_tensor_mul:
+        case B_tensor_div:
+            return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
+        case B_tensor_neg:
+            return builtin_sig({tensor_type()}, tensor_type());
+        case B_tensor_scale:
+            return builtin_sig({tensor_type(), num()}, tensor_type());
+        case B_tensor_sum:
+        case B_tensor_mean:
+        case B_tensor_min:
+        case B_tensor_max:
+            return builtin_sig({tensor_type()}, num());
         case B_math_gcd:
         case B_math_lcm:
             return builtin_sig({integer(), integer()}, integer());

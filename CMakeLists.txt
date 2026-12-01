@@ -10,6 +10,7 @@ find_package(Threads REQUIRED)
 
 option(SKEIN_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
 option(SKEIN_TSAN "Build with ThreadSanitizer" OFF)
+option(SKEIN_SIMD "Enable runtime AVX2 tensor kernels" ON)
 option(SKEIN_ENABLE_NIGHTLY "Register long-running nightly soak tests" OFF)
 option(SKEIN_VM_ONLY "Build without the AST reference backend" OFF)
 if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL "3.21")
@@ -225,6 +226,7 @@ endif()
 add_library(skein_runtime STATIC
   src/runtime/valuetype.cpp
   src/runtime/tensor.cpp
+  src/runtime/tensor_simd.cpp
   src/runtime/list_grow.cpp
   src/runtime/string_grow.cpp
   src/runtime/value_ops.cpp
@@ -248,6 +250,11 @@ add_library(skein_runtime STATIC
   src/runtime/sha256.cpp
 )
 set_target_properties(skein_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(SKEIN_SIMD)
+  target_compile_definitions(skein_runtime PRIVATE SKEIN_SIMD=1)
+else()
+  target_compile_definitions(skein_runtime PRIVATE SKEIN_SIMD=0)
+endif()
 target_include_directories(skein_runtime PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/src/runtime
   ${CMAKE_CURRENT_SOURCE_DIR}/src/platform
@@ -620,6 +627,7 @@ set(SKEIN_EMBEDDED_SOURCES
   traits.skein:kStdTraitsSource:std_traits_source.inc
   rpc.skein:kStdRpcSource:std_rpc_source.inc
   complex.skein:kStdComplexSource:std_complex_source.inc
+  linalg.skein:kStdLinalgSource:std_linalg_source.inc
   config.skein:kStdConfigSource:std_config_source.inc
 )
 set(SKEIN_EMBEDDED_OUTPUTS)

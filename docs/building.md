@@ -125,6 +125,16 @@ cmake -S . -B build-vm-only -G Ninja -DSKEIN_VM_ONLY=ON
 cmake --build build-vm-only
 ```
 
+Tensor `f32` / `f64` 连续路径默认启用 AVX2 运行时检测。可关闭全部 SIMD
+kernel，只保留标量实现：
+
+```bash
+cmake -S . -B build -DSKEIN_SIMD=OFF
+```
+
+测试时可用 `SKEIN_SIMD_LEVEL=scalar` 或 `SKEIN_SIMD_LEVEL=avx2` 强制选择；
+`avx2` 在没有 AVX2 的 CPU 上回退标量。非连续 tensor 始终走标量路径。
+
 `std.net` 使用 libuv 作为同步网络后端，因此构建需要 libuv 开发文件；task / generator 使用 Boost.Context；`std.regex` 使用 PCRE2 8-bit。例如 Debian/Ubuntu：
 
 ```bash

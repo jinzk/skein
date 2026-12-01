@@ -105,8 +105,8 @@ tensor.matmul(a, b)                       -> tensor
 `std.linalg`：
 
 ```text
-linalg.Vector.new(t)                      // rank 1 校验
-linalg.Matrix.new(t)                      // rank 2 校验
+Vector.new(t)                             // rank 1 校验（import std.linalg 后）
+Matrix.new(t)                             // rank 2 校验（import std.linalg 后）
 v.len() / v.to_tensor() / v.contiguous()
 m.rows() / m.cols() / m.to_tensor() / m.contiguous()
 m.row(i)                                  -> Vector

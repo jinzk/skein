@@ -1,0 +1,118 @@
+import std;
+import std.linalg;
+include "_support.skein";
+
+func linalg_error_kind(thunk) {
+  let result = std.result.capture(thunk);
+  if (std.result.is_ok(result)) {
+    return "";
+  }
+  return std.error.kind(std.result.error(result));
+}
+
+func linalg_matrix() {
+  return Matrix.new(
+    std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]));
+}
+
+ts_test("matrix construction and metadata", func() {
+  let m = linalg_matrix();
+  ts_eq(m.rows(), 2);
+  ts_eq(m.cols(), 3);
+  ts_eq(std.tensor.shape(m.to_tensor()), [2, 3]);
+  ts_eq(std.tensor.to_list(m.to_tensor()), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+  ts_true(m.contiguous().to_tensor() == m.to_tensor());
+});
+
+ts_test("vector construction and metadata", func() {
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0, 3.0]));
+  ts_eq(v.len(), 3);
+  ts_eq(std.tensor.to_list(v.to_tensor()), [1.0, 2.0, 3.0]);
+  ts_true(v.contiguous().to_tensor() == v.to_tensor());
+});
+
+ts_test("matrix row views", func() {
+  let m = linalg_matrix();
+  let row = m.row(1);
+  ts_eq(row.len(), 3);
+  ts_eq(std.tensor.to_list(row.to_tensor()), [4.0, 5.0, 6.0]);
+  ts_true(std.tensor.is_contiguous(row.to_tensor()));
+
+  let changed = std.tensor.set(row.to_tensor(), 0, 9.0);
+  ts_eq(std.tensor.to_list(m.to_tensor()), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+  ts_eq(std.tensor.to_list(changed), [9.0, 5.0, 6.0]);
+});
+
+ts_test("matrix column views", func() {
+  let m = linalg_matrix();
+  let col = m.col(1);
+  ts_eq(col.len(), 2);
+  ts_eq(std.tensor.to_list(col.to_tensor()), [2.0, 5.0]);
+  ts_false(std.tensor.is_contiguous(col.to_tensor()));
+
+  let dense = col.contiguous();
+  ts_true(std.tensor.is_contiguous(dense.to_tensor()));
+  ts_eq(std.tensor.to_list(dense.to_tensor()), [2.0, 5.0]);
+});
+
+ts_test("matrix transposed views", func() {
+  let m = linalg_matrix();
+  let tr = Matrix.new(std.tensor.transpose(m.to_tensor()));
+  ts_eq(tr.rows(), 3);
+  ts_eq(tr.cols(), 2);
+  ts_eq(std.tensor.to_list(tr.row(0).to_tensor()), [1.0, 4.0]);
+  ts_eq(std.tensor.to_list(tr.col(0).to_tensor()), [1.0, 2.0, 3.0]);
+  ts_true(tr.contiguous().to_tensor() == std.tensor.transpose(m.to_tensor()));
+});
+
+ts_test("set_row returns a new matrix", func() {
+  let m = linalg_matrix();
+  let updated = m.set_row(
+    0, Vector.new(std.tensor.from_list([7.0, 8.0, 9.0])));
+  ts_eq(std.tensor.to_list(m.to_tensor()), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+  ts_eq(std.tensor.to_list(updated.to_tensor()),
+        [7.0, 8.0, 9.0, 4.0, 5.0, 6.0]);
+});
+
+ts_test("set_col returns a new matrix", func() {
+  let m = linalg_matrix();
+  let updated = m.set_col(1, Vector.new(std.tensor.from_list([7.0, 8.0])));
+  ts_eq(std.tensor.to_list(m.to_tensor()), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+  ts_eq(std.tensor.to_list(updated.to_tensor()),
+        [1.0, 7.0, 3.0, 4.0, 8.0, 6.0]);
+});
+
+ts_test("linalg rank and index errors", func() {
+  ts_eq(linalg_error_kind(func() {
+    Vector.new(std.tensor.zeros([2, 2]));
+  }), "tensor.rank");
+  ts_eq(linalg_error_kind(func() {
+    Matrix.new(std.tensor.zeros([2]));
+  }), "tensor.rank");
+
+  let m = linalg_matrix();
+  ts_eq(linalg_error_kind(func() {
+    m.row(2);
+  }), "tensor.index");
+  ts_eq(linalg_error_kind(func() {
+    m.col(3);
+  }), "tensor.index");
+});
+
+ts_test("linalg shape and dtype validation", func() {
+  let m = linalg_matrix();
+  ts_eq(linalg_error_kind(func() {
+    m.set_row(0, Vector.new(std.tensor.zeros([2])));
+  }), "tensor.shape_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    m.set_col(0, Vector.new(std.tensor.zeros([3])));
+  }), "tensor.shape_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    m.set_row(0, Vector.new(std.tensor.zeros([3], "i32")));
+  }), "tensor.dtype_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    m.set_col(0, Vector.new(std.tensor.zeros([2], "i32")));
+  }), "tensor.dtype_mismatch");
+});
+
+ts_finish();

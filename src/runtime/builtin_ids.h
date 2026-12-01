@@ -603,7 +603,22 @@ enum bifs {
     B_tensor_is_contiguous,
     B_tensor_get,
     B_tensor_set,
-    B_tensor_to_list
+    B_tensor_to_list,
+    B_tensor_slice,
+    B_tensor_transpose,
+    B_tensor_reshape,
+    B_tensor_contiguous,
+    B_tensor_astype,
+    B_tensor_add,
+    B_tensor_sub,
+    B_tensor_mul,
+    B_tensor_div,
+    B_tensor_neg,
+    B_tensor_scale,
+    B_tensor_sum,
+    B_tensor_mean,
+    B_tensor_min,
+    B_tensor_max
 };
 
 #endif

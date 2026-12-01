@@ -317,6 +317,21 @@ value_t *build_namespace_impl() {
         {"get", B_tensor_get},
         {"set", B_tensor_set},
         {"to_list", B_tensor_to_list},
+        {"slice", B_tensor_slice},
+        {"transpose", B_tensor_transpose},
+        {"reshape", B_tensor_reshape},
+        {"contiguous", B_tensor_contiguous},
+        {"astype", B_tensor_astype},
+        {"add", B_tensor_add},
+        {"sub", B_tensor_sub},
+        {"mul", B_tensor_mul},
+        {"div", B_tensor_div},
+        {"neg", B_tensor_neg},
+        {"scale", B_tensor_scale},
+        {"sum", B_tensor_sum},
+        {"mean", B_tensor_mean},
+        {"min", B_tensor_min},
+        {"max", B_tensor_max},
     });
     root->payload->items.push_back(std::make_pair(
         newstrval("tensor"), tensor_module));

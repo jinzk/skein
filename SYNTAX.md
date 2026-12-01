@@ -81,8 +81,8 @@ contextual keyword，不是全局保留字：`launch f()` 启动 task，`await f
 
 `do` 既用于 `do { ... }` 块表达式，也用于 `do { ... } while (...)` 循环；`@` 后跟标识符仍是装饰器。
 
-协议类型声明关键字为 `proto`，属于全局保留字（`proto Drawable`）；`protocol`
-不再是关键字。泛型约束列表里的 `proto` 与 `type` 一样是 contextual 标记，只在
+协议类型声明关键字为 `proto`，属于全局保留字（`proto Drawable`）。泛型约束
+列表里的 `proto` 与 `type` 一样是 contextual 标记，只在
 `[V proto Drawable]` 这类位置生效。`std.meta.type_info` 等反射结果的 kind 字符串
 为 `"proto"`。
 

@@ -4,10 +4,9 @@
 
 语法细节查 [SYNTAX.md](../SYNTAX.md)，标准库 API 查 [标准库指南](stdlib.md)，只想快速浏览语言特性可以看 [README](../README.md)。
 
-协议声明关键字为 `proto`，属于全局保留字；`protocol` 不再是关键字。泛型约束
-列表里的 `proto` / `type` 是地位相同的 contextual 标记，只在
-`[V proto Drawable]` 这类位置生效。反射 kind 字符串为 `"proto"`。worker 配置里的
-`protocol` 字段是普通 API 名，不受此重命名影响。
+协议声明关键字为 `proto`，属于全局保留字。泛型约束列表里的 `proto` / `type`
+是地位相同的 contextual 标记，只在 `[V proto Drawable]` 这类位置生效。反射
+kind 字符串为 `"proto"`。
 
 ## 本教程内容
 

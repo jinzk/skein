@@ -64,7 +64,7 @@
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
 | 旧编码后端 | 有 GB18030-2022 / Big5 / Shift_JIS / EUC-JP 等真实输入 | 作为 `std` 编码后端扩展，按编码模块接入 |
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
-| 向量 / 矩阵 / 张量 | 出现明确的数值、图形或 ML 需求 | 以 tensor 作为统一存储和 kernel 基础，向量/矩阵是 rank 1/2 的名义包装类型，包装 tensor 且不拥有独立 buffer、不单独实现 SIMD 路径；构造时校验 rank，操作委托 tensor kernel，`std.linalg` 在向量/矩阵之上提供线性代数操作。Tensor 是内建 COW 值类型（类似 `bytes`，不是 userdata），采用值语义 + COW；包装类型读取共享 tensor handle，写入触发 COW 分离，且不隐式写回父矩阵；显式修改父矩阵使用 `set_row` / `set_col`。`matrix.row(i)` / `matrix.col(j)` 返回 Vector 包装类型；列包装需要 stride 支持或显式连续化。tensor 只做 runtime 对象和普通函数，不做类型级 shape/rank、`t[i, j]` 或多维 slice；dtype 作为 runtime storage metadata，不是语言标量类型，第一版覆盖 `f32` / `f64` / `i32` / `i64`，第二阶段再评估 `i8` / `i16` / `u8` / `u16` / `u32` / `u64` / `f16` / `bf16`，`i4` / `f8`（e4m3 / e5m2）和自定义量化格式仅在明确 ML / 存储需求时加入；后端采用 row-major 连续布局、运行时 CPU 特性检测的 SIMD kernel 和标量 fallback，混合 dtype 默认要求显式 `astype`，归约/矩阵乘可指定 `accum_dtype` |
+| 向量 / 矩阵 / 张量 | 出现明确的数值、图形或 ML 需求 | 以 tensor 作为统一存储和 kernel 基础，向量/矩阵是 rank 1/2 的名义包装类型，包装 tensor 且不拥有独立 buffer、不单独实现 SIMD 路径；构造时校验 rank，操作委托 tensor kernel，`std.linalg` 在向量/矩阵之上提供线性代数操作。Tensor 是内建 COW 值类型（类似 `bytes`，不是 userdata），采用值语义 + COW；包装类型读取共享 tensor handle，写入触发 COW 分离，且不隐式写回父矩阵；显式修改父矩阵使用 `set_row` / `set_col`。`matrix.row(i)` / `matrix.col(j)` 返回 Vector 包装类型；列包装需要 stride 支持或显式连续化。tensor 只做 runtime 对象和普通函数，不做类型级 shape/rank、`t[i, j]` 或多维 slice；dtype 作为 runtime storage metadata，不是语言标量类型，第一版覆盖 `f32` / `f64` / `i32` / `i64`，第二阶段再评估 `i8` / `i16` / `u8` / `u16` / `u32` / `u64` / `f16` / `bf16`，`i4` / `f8`（e4m3 / e5m2）和自定义量化格式仅在明确 ML / 存储需求时加入；后端采用 row-major 连续布局、运行时 CPU 特性检测的 SIMD kernel 和标量 fallback，混合 dtype 默认要求显式 `astype`，归约/矩阵乘可指定 `accum_dtype`。开发计划见 [`tensor-plan.md`](tensor-plan.md)。 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |
@@ -122,7 +122,7 @@
 - Tensor 是内建 COW 值类型（类似 `bytes`，不是 userdata 共享句柄），值语义、读取共享、写入分离；不做类型级 shape/rank、`t[i, j]` 或多维 slice。Vector/Matrix 是 Tensor 的 rank 1/2 包装类型；读取共享，写入按 COW 分离且不隐式写回父矩阵；`matrix.row(i)` / `matrix.col(j)` 返回 Vector，`col` 为 strided 包装，需要 SIMD 时显式 `contiguous()`；修改父矩阵用 `matrix.set_row` / `set_col`。
 - Tensor API 是普通函数，写入是函数式：`t = tensor.set(t, i, x)`、`m = m.set_row(i, row)`；`row.set(...)` 单独成句不产生效果，文档不采用。模块为 `std.tensor`（C++ 内建，存储 / shape / dtype / 视图 / 逐元素 / 归约 / matmul）与 `std.linalg`（内嵌包，Vector / Matrix + 算法），不拆 `std.vector` / `std.matrix`；`std._linalg` 仅在 `solve` / `inverse` / `det` 等进入时添加。计算统一走 `linalg.*`，Vector/Matrix 方法只做访问和委托。
 - Tensor 视图：`slice` / `transpose` 返回共享视图；`reshape` 仅接受连续 tensor，否则报 `tensor.not_contiguous`；`contiguous()` 已连续时返回自身；P1 不支持负 stride 和隐式 broadcast；允许 rank 0 与空维度，最大 rank 8，shape 乘积溢出检查。
-- Tensor dtype 与后端：默认 `f64`，仅接受 `f32` / `f64` / `i32` / `i64` 和 `tensor.f32` 等常量；整数越界报 `tensor.overflow`，f32 写入就近偶数舍入；浮点归约默认 `f64` 累加、整数默认 `i64`；Tensor 不可哈希，不作 dict / set key，相等性用 `tensor.equal` / `tensor.all_close`。SIMD 采用标量 + x86-64 AVX2 运行时检测、SSE2 fallback，提供 `SKEIN_SIMD=OFF`；非连续默认标量，kernel 不自动连续化；浮点归约只保证同一构建内确定。错误 kind 为 `tensor.shape_mismatch` / `dtype_mismatch` / `rank` / `index` / `overflow` / `not_contiguous` / `unsupported_dtype`；FFI 只暴露 opaque handle，P1 不定义序列化格式。
+- Tensor dtype 与后端：默认 `f64`，仅接受 `f32` / `f64` / `i32` / `i64` 和 `tensor.f32` 等常量；整数越界报 `tensor.overflow`，f32 写入就近偶数舍入；浮点归约默认 `f64` 累加、整数默认 `i64`；Tensor 不可哈希，不作 dict / set key，相等性用 `tensor.equal` / `tensor.all_close`。SIMD 采用标量 baseline + x86-64 AVX2 运行时检测；SSE2 不单独手写，AVX-512 后置，提供 `SKEIN_SIMD=OFF`；非连续默认标量，kernel 不自动连续化；浮点归约只保证同一构建内确定。错误 kind 为 `tensor.shape_mismatch` / `dtype_mismatch` / `rank` / `index` / `overflow` / `not_contiguous` / `unsupported_dtype`；FFI 只暴露 opaque handle，P1 不定义序列化格式。
 - `std.task.wait!(e)` 等价于 `e.wait()`，要求 `e: task[T]` 并返回 `T`；`std.task.wait!(launch f())` 合法，`.` 后名字按普通成员解析。`launch` 直接作用于完整调用链；需要“启动后等待”时写 `std.task.wait!(launch f())` 或 `(launch f()).wait()`。`launch` 保留为动作关键字，不改为 `task` / `spawn` / `job`。
 - `std.task.wait!(t) on error(...)` 与 `on error()` 的 handler 绑定高于前缀 `launch`；任务内错误可被捕获。裸写 `launch f() on error(...)` 会告警，因为 handler 不覆盖任务体。结构化并发边界使用 `std.task.scope(fn)`。
 - `on error` handler 可通过 `return` / `break` / `continue` / `goto` 退出，原始错误视为已处理；默认参数值和 `defer` 表达式中的 handler 仍只允许 `recover` / `pass` / `fail`。
@@ -147,6 +147,7 @@
 | 文档 | 定位 |
 | --- | --- |
 | [`architecture.md`](architecture.md) | 运行时 / 解释器 / builtins 分层架构、平台矩阵、长期架构决策 |
+| [`tensor-plan.md`](tensor-plan.md) | Tensor / Vector / Matrix 的按需开发计划、里程碑与验收标准 |
 | [`bytecode.md`](bytecode.md) | 字节码与 VM 设计；“后续阶段”中的未完成项以本文为准 |
 | [`ffi.md`](ffi.md) | FFI 契约、所有权、ABI 与已知限制 |
 | [`stdlib.md`](stdlib.md) / [`SYNTAX.md`](../SYNTAX.md) | API 与语言语法权威规范 |

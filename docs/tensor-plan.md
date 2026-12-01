@@ -1,0 +1,394 @@
+# Tensor / Vector / Matrix 开发计划
+
+本计划对应 [`roadmap.md`](roadmap.md) 中的“向量 / 矩阵 / 张量”按需项。只有出现明确需求时才启动；启动后按本计划的里程碑推进。
+
+## 1. 目标
+
+P1 交付一个可用的数值基础：
+
+- 新增内建 COW 值类型 `tensor`，语义类似 `bytes`，不是 userdata；
+- `std.tensor` 提供存储、shape / dtype / stride、视图、逐元素运算、归约和矩阵乘；
+- `std.linalg` 提供 `Vector` / `Matrix` 包装类型与线性代数算法入口；
+- 第一版 dtype 为 `f32` / `f64` / `i32` / `i64`；
+- row-major 连续布局优先 SIMD，非连续视图走标量路径；
+- 写入是函数式：`t = tensor.set(t, i, x)`，父矩阵不会隐式改变。
+
+## 2. 非目标
+
+P1 明确不做：
+
+- 类型级 shape / rank；
+- `t[i, j]` 和多维 slice 语法；
+- 负 stride；
+- 隐式 broadcast；
+- `solve` / `inverse` / `det` / 分解算法；
+- `f16` / `bf16` / `i8` / `u16` 等 dtype；
+- 量化格式、BLAS、oneDNN、GPU 后端；
+- 手写 SSE2 kernel 与 AVX-512；
+- Tensor 二进制序列化；
+- Tensor 作为 dict / set key；
+- complex tensor；
+- C ABI 或跨版本稳定的内存布局。
+
+## 3. 技术基线
+
+### 3.1 值表示
+
+```text
+value_t
+  T_tensor
+    shared_ptr<tensor_storage>
+      dtype
+      shape
+      strides
+      offset
+      byte buffer（对齐分配）
+      contiguous 标记
+```
+
+- 复制 Tensor 只增加 storage 引用；
+- 视图共享 storage，通过 `offset` / `strides` 表示；
+- 写入产生新的 dense Tensor，不修改共享 storage；
+- P1 不做“唯一所有权原地写”优化，后续再按 profiling 增加。
+
+### 3.2 模块边界
+
+```text
+std.tensor     C++ 内建模块，tensor 类型与全部 tensor 操作
+std.linalg     内嵌 Skein 包，Vector / Matrix 包装与算法入口
+std._linalg    仅在 solve / inverse / det 等进入时添加
+```
+
+`Vector` / `Matrix` 是 `std.linalg` 中的普通 struct，字段持有一个 `tensor`：
+
+```skein
+struct Vector { _t: tensor; }
+struct Matrix { _t: tensor; }
+```
+
+### 3.3 P1 API 冻结
+
+`std.tensor`：
+
+```text
+tensor.zeros(shape, dtype = "f64")        -> tensor
+tensor.full(shape, value, dtype = "f64")  -> tensor
+tensor.from_list(values, dtype = "f64")   -> tensor
+tensor.copy(t)                            -> tensor
+
+tensor.shape(t)                           -> list[int]
+tensor.rank(t)                            -> int
+tensor.dtype(t)                           -> string
+tensor.strides(t)                         -> list[int]
+tensor.numel(t)                           -> int
+tensor.is_contiguous(t)                   -> bool
+
+tensor.get(t, i)                          -> number
+tensor.set(t, i, value)                   -> tensor
+tensor.to_list(t)                         -> list
+
+tensor.slice(t, dim, start, stop)         -> tensor   // 共享视图
+tensor.transpose(t)                       -> tensor   // 共享视图
+tensor.reshape(t, shape)                  -> tensor   // 仅连续
+tensor.contiguous(t)                      -> tensor
+tensor.astype(t, dtype)                   -> tensor
+
+tensor.add(a, b) / sub / mul / div        -> tensor
+tensor.neg(t) / scale(t, factor)          -> tensor
+tensor.sum(t) / mean(t) / min(t) / max(t) -> number
+
+tensor.equal(a, b)                        -> bool
+tensor.all_close(a, b)                    -> bool
+tensor.matmul(a, b)                       -> tensor
+```
+
+`std.linalg`：
+
+```text
+linalg.Vector.new(t)                      // rank 1 校验
+linalg.Matrix.new(t)                      // rank 2 校验
+v.len() / v.to_tensor() / v.contiguous()
+m.rows() / m.cols() / m.to_tensor() / m.contiguous()
+m.row(i)                                  -> Vector
+m.col(j)                                  -> Vector（strided）
+m.set_row(i, v)                           -> Matrix
+m.set_col(j, v)                           -> Matrix
+linalg.dot(v, w)                          -> number
+linalg.matmul(a, b)                       -> Matrix
+```
+
+`get` / `set` 只接受一维 flat index，按逻辑 row-major 顺序解释视图，不引入 `t[i, j]`。
+
+## 4. 里程碑
+
+### M0 设计冻结（0.5–1 天）
+
+交付：
+
+- 本计划文档；
+- 冻结 P1 API 名称、参数、返回类型与错误 kind；
+- 确认 dtype 常量与默认值；
+- 确认 `std.tensor` / `std.linalg` 文档章节结构。
+
+验收：
+
+- API 列表不再增删，除非回到 roadmap 重新决策；
+- 明确每个错误 kind 的触发条件；
+- 不改代码。
+
+### M1 Tensor 值类型与核心存储（4–5 天）
+
+任务：
+
+- 新增 `src/runtime/tensor.h` / `tensor.cpp`：
+  - `tensor_dtype`；
+  - `tensor_storage`：dtype、shape、strides、offset、对齐 buffer；
+  - shape 乘积溢出、索引边界、rank / dtype 校验；
+  - COW：`dupval` 共享 storage，写入生成新 storage。
+- `src/runtime/valuetype.h` / `valuetype.cpp`：
+  - `T_tensor` 与 `tensor_value_t`；
+  - `newtensorval`、`dupval`、`freeval`、`print`、类型名；
+  - `value_equals` 与哈希拒绝策略。
+- `src/runtime/value_ops.cpp`、`cycle.cpp`、`thread_channel.cpp`：
+  - 真值、比较、GC 访问、跨线程发送规则。
+- `src/runtime/symbol.h` / `symbol.cpp`、`src/interpreter/static_type.*`、`typecheck_types.cpp`：
+  - `TYPE_TENSOR` 与 `tensor` 类型名映射。
+- `src/runtime/builtin_ids.h`、`src/builtins/builtins.cpp`、新建 `src/builtins/builtins_tensor.cpp`：
+  - 构造、元数据、`get` / `set`、`to_list`、`copy`；
+  - `std_namespace.cpp` 注册 `std.tensor`。
+- `src/interpreter/typecheck_builtins.cpp`：
+  - 上述 builtin 的静态签名。
+- `CMakeLists.txt`：
+  - `builtins_tensor.cpp` 加入 `skein_builtins`。
+- 文档与测试：
+  - `docs/stdlib.md` 模块列表与 `std.tensor` 章节；
+  - `SYNTAX.md` 类型列表；
+  - `tests/skein/tensor.skein`；
+  - `tests/cases/tensor.py`，并在 `tests/test_skein.py` 注册。
+
+验收：
+
+- `tensor.zeros` / `full` / `from_list` / `get` / `set` / `to_list` 正确；
+- 复制后写入一个变量不影响另一个变量；
+- `t = tensor.set(t, i, x)` 得到新值；
+- `print` / `str` / `==` / `free` / GC 路径无崩溃；
+- `check_docs_sync.py` 通过；
+- ASan / LSan 通过。
+
+### M2 视图与布局（3–4 天）
+
+任务：
+
+- `slice`：按维度切片，返回共享视图；
+- `transpose`：交换 stride，返回共享视图；
+- `contiguous`：已连续返回自身，否则生成 dense 副本；
+- `reshape`：仅连续 tensor，否则报 `tensor.not_contiguous`；
+- `astype`：dtype 转换，显式复制；
+- `get` / `set` 支持 strided 视图；
+- `set` 对视图返回该视图 shape 的 dense 新值，不复制父 tensor。
+
+验收：
+
+- `m.row(i)` / `m.col(j)` 的底层视图读写符合预期；
+- 视图写入后原 tensor 不变；
+- 非连续 tensor 的 `reshape` 报错而不是隐式复制；
+- `contiguous()` 幂等；
+- 视图 + `astype` + `to_list` 的数值正确；
+- 文档补充视图与 COW 示例。
+
+### M3 逐元素、归约与 SIMD（5–6 天）
+
+任务：
+
+- 逐元素 `add` / `sub` / `mul` / `div` / `neg` / `scale`；
+- 归约 `sum` / `mean` / `min` / `max`；
+- dtype 规则：
+  - 运算要求 dtype 一致；
+  - 浮点归约默认 `f64` 累加，整数默认 `i64`；
+  - 整数写入越界报 `tensor.overflow`；
+- SIMD：
+  - 标量 baseline + x86-64 AVX2 运行时检测；
+  - SSE2 不单独手写；编译器可自动向量化标量路径；
+  - AVX-512 后置，等真实 profiling 证明收益再加入；
+  - `f32` / `f64` 连续 kernel；
+  - 非连续走标量；
+  - `SKEIN_SIMD=OFF` 构建选项，测试用 `SKEIN_SIMD_LEVEL=scalar|avx2` 强制切换；
+- 基准：
+  - 连续 / 非连续；
+  - 小尺寸与大尺寸；
+  - 归约与逐元素。
+
+验收：
+
+- 每个 SIMD kernel 与标量参考实现逐元素一致；
+- 尾部、奇数长度、空 tensor、rank 0 正确；
+- 整数结果确定；
+- 非连续路径不慢于标量预期；
+- ASan / UBSan 通过；
+- 基准数据记录到 `docs/roadmap.md` 性能回归或独立报告。
+
+### M4 `std.linalg` 包装类型（2–3 天）
+
+任务：
+
+- `lib/std/linalg.skein`：
+  - `Vector` / `Matrix` struct；
+  - `new` 构造时校验 rank；
+  - `len` / `rows` / `cols` / `to_tensor` / `contiguous`；
+  - `row` / `col`；
+  - `set_row` / `set_col`；
+- `CMakeLists.txt` 内嵌 `linalg.skein`；
+- `src/interpreter/package.cpp` 与 `std_namespace.cpp` 注册；
+- `docs/stdlib.md` 增加 `std.linalg` 章节；
+- `tests/skein/linalg.skein`。
+
+验收：
+
+- `Vector.new` 对 rank != 1 报 `tensor.rank`；
+- `Matrix.new` 对 rank != 2 报 `tensor.rank`；
+- `row` 写入不改变父矩阵；
+- `set_row` 显式更新父矩阵；
+- `col` 为 strided 包装，`contiguous()` 后可走 SIMD；
+- `check_docs_sync.py` 通过。
+
+### M5 `dot` / `matmul`（3–4 天）
+
+任务：
+
+- `tensor.matmul`：rank 2，dtype 一致，`accum_dtype` 默认规则；
+- `linalg.dot`：rank 1；
+- `linalg.matmul`：委托 `tensor.matmul` 并校验 `Matrix`；
+- 非连续输入在算法入口显式连续化，文档写明；
+- 标量实现先通过，再接入 SIMD；
+- 测试：小矩阵、非方阵、空维度、shape mismatch、非连续输入。
+
+验收：
+
+- 与朴素三重循环参考结果一致；
+- 非方阵与空维度正确；
+- shape mismatch / dtype mismatch 错误 kind 正确；
+- SIMD 与标量结果一致；
+- 文档说明内部是否复制。
+
+### M6 硬化与收尾（3–4 天）
+
+任务：
+
+- 全量测试矩阵：
+  - AST / VM / JIT；
+  - Windows MinGW-w64 + Linux；
+  - ASan / UBSan / LSan / TSan；
+- 文档最终校对：
+  - `docs/stdlib.md` API 清单；
+  - `SYNTAX.md` 类型与示例；
+  - `docs/roadmap.md` 状态更新；
+- 错误信息与错误 kind 表；
+- 性能基准归档；
+- 检查 `T_tensor` 在所有 `val_type` switch 中的覆盖。
+
+验收：
+
+- `tools/check_all.sh --clean` 通过（平台允许时）；
+- `check_docs_sync.py` 通过；
+- 无新增编译器警告；
+- 无未处理的 `T_tensor` switch 分支；
+- 原生模块 ABI 仍为 v5；
+- 所有 P1 API 有示例和测试。
+
+## 5. 文件触达清单
+
+| 区域 | 文件 |
+| --- | --- |
+| 运行时值 | `src/runtime/valuetype.h`、`valuetype.cpp`、`value_ops.cpp`、`cycle.cpp`、`tensor.h`、`tensor.cpp` |
+| 类型系统 | `src/runtime/symbol.h`、`symbol.cpp`、`src/interpreter/static_type.h/.cpp`、`typecheck_types.cpp`、`typecheck_builtins.cpp` |
+| 注册与分发 | `src/runtime/builtin_ids.h`、`src/builtins/builtins.cpp`、`src/builtins/builtins_tensor.cpp`、`src/interpreter/std_namespace.cpp`、`package.cpp` |
+| 线程与 FFI | `src/builtins/thread_channel.cpp`、FFI 边界检查；P1 不新增 ABI |
+| 构建 | `CMakeLists.txt` |
+| 内嵌包 | `lib/std/linalg.skein` |
+| 文档 | `docs/stdlib.md`、`SYNTAX.md`、`docs/tensor-plan.md`、`docs/roadmap.md` |
+| 测试 | `tests/skein/tensor.skein`、`tests/skein/linalg.skein`、`tests/cases/tensor.py`、`tests/test_skein.py`、`tests/test_tensor_kernels.cpp` |
+| 文档同步 | `tools/check_docs_sync.py`（模块名、builtin 名、类型名映射） |
+
+## 6. 测试矩阵
+
+### 6.1 脚本级
+
+- 构造：`zeros` / `full` / `from_list` / rank 0 / 空维度；
+- 复制与 COW：赋值、函数传参、视图写入；
+- 视图：slice / transpose / reshape / contiguous；
+- dtype：四种 dtype、`astype`、越界、舍入；
+- 逐元素与归约：相等 shape、shape mismatch、空 tensor；
+- 错误：rank / index / overflow / not_contiguous / dtype_mismatch；
+- 包装：Vector / Matrix rank 校验、row / col、set_row / set_col。
+
+### 6.2 原生级
+
+`tests/test_tensor_kernels.cpp`：
+
+- 标量 vs SIMD 参考；
+- 不同长度与尾部；
+- 连续 / strided；
+- 四种 dtype；
+- 归约顺序；
+- 对齐与非对齐 buffer。
+
+### 6.3 后端矩阵
+
+- AST；
+- VM；
+- JIT（启用时）；
+- `SKEIN_VM=0`；
+- `SKEIN_SIMD=OFF`；
+- `SKEIN_SIMD_LEVEL=scalar` 与 `SKEIN_SIMD_LEVEL=avx2`；
+- ASan / UBSan / LSan / TSan。
+
+### 6.4 跨线程
+
+- Tensor 作为 task / channel 负载；
+- 两个线程分别持有副本并写入；
+- TSan 下无数据竞争；
+- 与 `bytes` / `list` 的发送规则保持一致。
+
+## 7. 风险与应对
+
+| 风险 | 应对 |
+| --- | --- |
+| 新增 `T_tensor` 后遗漏 switch 分支 | 用 `-Wswitch`；全仓 grep `T_bytes` 对照；补 print / equal / free / json / thread 测试 |
+| COW 别名导致父矩阵被意外修改 | 所有写入返回新值；视图写入测试；不使用隐式回写 |
+| 跨线程共享 storage 的竞争 | 复用 `bytes` 的规则；TSan 测试；必要时发送时深拷贝 |
+| SIMD 与标量结果不一致 | 每个 kernel 保留标量参考；CI 运行 `SKEIN_SIMD=OFF` |
+| shape / stride 边界错误 | 构造时集中校验；统一错误 kind；属性测试 |
+| API 膨胀 | M0 冻结 API；新增操作必须回到 roadmap 决策 |
+| 文档与注册表漂移 | 每个里程碑同提交更新文档并运行 `check_docs_sync.py` |
+| 性能不及预期 | 先正确后优化；基准驱动；不在 P1 做通用 strided SIMD |
+
+## 8. 工作量与顺序
+
+| 里程碑 | 估算 |
+| --- | ---: |
+| M0 设计冻结 | 0.5–1 天 |
+| M1 值类型与核心存储 | 4–5 天 |
+| M2 视图与布局 | 3–4 天 |
+| M3 逐元素、归约与 SIMD | 5–6 天 |
+| M4 `std.linalg` 包装 | 2–3 天 |
+| M5 `dot` / `matmul` | 3–4 天 |
+| M6 硬化与收尾 | 3–4 天 |
+| 合计 | 20.5–27.5 人天 |
+
+单人开发含缓冲约 **5–7 周**。依赖顺序固定为 M0 → M1 → M2 → M3 → M4 → M5 → M6；M4 可以在 M2 后提前开始，M5 依赖 M3 与 M4。
+
+每个里程碑独立提交、独立测试，不一次性合入。M1 / M2 只暴露 `std.tensor`；M4 才暴露 `std.linalg`。
+
+## 9. 完成定义
+
+P1 完成需同时满足：
+
+- `std.tensor` 与 `std.linalg` 的 P1 API 全部实现；
+- 文档、注册表、静态签名一致；
+- AST / VM / JIT 行为一致；
+- 四种 dtype、视图、COW、错误路径有回归测试；
+- ASan / UBSan / LSan / TSan 通过；
+- Windows 与 Linux 构建通过；
+- 基准数据已记录；
+- 原生模块 ABI 未变化；
+- `docs/roadmap.md` 将该项移入已完成或更新状态。

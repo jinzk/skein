@@ -400,5 +400,34 @@ M1–M5 已完成：COW tensor、视图、逐元素、归约、AVX2/标量 kerne
 
 M6 收尾已完成 Windows MinGW-w64 全量 ctest、AST/VM/JIT、`SKEIN_SIMD=OFF`
 构建、WSL ASan/UBSan/LSan/TSan 定向测试、文档同步、边界检查和
-`tools/bench_tensor.skein` 基准记录。`det`、`solve`、`inverse` 与
-LU/QR/SVD 等分解算法仍不在 P1 范围内。
+`tools/bench_tensor.skein` 基准记录。
+
+## 11. 按需后续能力
+
+以下能力已记录为按需实现，不进入当前主线：
+
+| 功能 | 依赖 | 难度 | 主要风险 |
+| --- | --- | --- | --- |
+| `det` | LU | 中低 | 整数溢出、奇异矩阵、空矩阵、返回 dtype |
+| `inverse` | LU / solve | 中 | 奇异检测、数值稳定性、整数矩阵不可逆 |
+| `solve` | LU | 中 | 主元选择、多右端 shape、奇异判定 |
+| LU | tensor 存储与 matmul 基础 | 中低 | 主元为 0/接近 0、置换表示、rank 信息 |
+| QR | Householder QR | 中高 | 矩形矩阵、thin/full Q、rank 缺失、最小二乘 |
+| SVD | 双对角化 + QR 迭代或 Jacobi | 很高 | 收敛、符号、排序、精度、性能 |
+
+建议顺序为：
+
+```text
+LU -> det -> solve -> inverse -> QR -> SVD
+```
+
+实现前需要冻结：
+
+- 放在 `std._linalg` 的内部 kernel 与 `std.linalg` 的公开入口；
+- 整数矩阵规则：拒绝并要求 `astype`，还是提升到 `f64`；
+- 新增错误 kind，例如 `linalg.not_square` / `linalg.singular` /
+  `linalg.convergence`；
+- 主元容差、奇异判定和数值误差标准；
+- 是否允许外部 LAPACK 依赖。
+
+P1 明确不包含这些能力。

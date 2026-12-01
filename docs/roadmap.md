@@ -64,6 +64,7 @@
 | 私有生态 M3 | 私有模块仓库 / 离线分发有明确需求 | SumDB / proxy / 私有认证按私有需求接入；公共生态仍暂缓 |
 | `std.config` 新格式 | 用户配置需要 TOML / YAML / INI | 注册式 format handler；YAML 仅受限子集；不启用 `format = "auto"` 内容嗅探 |
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
+| Tensor 高级线性代数 | 需要 `det` / `inverse` / `solve` 或 LU / QR / SVD 等分解算法 | 先实现 LU，再基于 LU 提供 `det` / `solve` / `inverse`；QR 用于最小二乘，SVD 用于伪逆、秩和低秩近似。实现前冻结 dtype、错误 kind 与数值容差；内部 kernel 放在 `std._linalg`，公开入口通过 `std.linalg` 暴露 |
 | 旧编码后端 | 有 GB18030-2022 / Big5 / Shift_JIS / EUC-JP 等真实输入 | 作为 `std` 编码后端扩展，按编码模块接入 |
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |

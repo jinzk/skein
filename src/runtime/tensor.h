@@ -1,0 +1,101 @@
+#ifndef SKEIN_TENSOR_H_
+#define SKEIN_TENSOR_H_
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+/* Runtime tensor storage.  This header is intentionally independent of the
+ * interpreter and builtin layers: a tensor is a plain value with a shared,
+ * copy-on-write payload, similar to bytes. */
+
+enum tensor_dtype {
+    TENSOR_F32 = 0,
+    TENSOR_F64,
+    TENSOR_I32,
+    TENSOR_I64
+};
+
+const char *tensor_dtype_name(tensor_dtype dtype);
+bool tensor_dtype_parse(const char *name, tensor_dtype *out);
+std::size_t tensor_dtype_size(tensor_dtype dtype);
+
+/* Structured validation error.  `kind` is the public Skein error kind and
+ * `message` is the human-readable detail. */
+struct tensor_error {
+    std::string kind;
+    std::string message;
+
+    void set(const char *kind_, const std::string &message_) {
+        kind = kind_ ? kind_ : "tensor.error";
+        message = message_;
+    }
+    bool failed() const { return !kind.empty(); }
+};
+
+/* Element counts are always computed with overflow checks.  Rank 0 has one
+ * element; any zero dimension makes the tensor empty.  Maximum rank is 8. */
+bool tensor_numel(const std::vector<std::size_t> &shape, std::size_t *out,
+                  tensor_error *error);
+bool tensor_strides(const std::vector<std::size_t> &shape, tensor_dtype dtype,
+                    std::vector<std::size_t> *out, tensor_error *error);
+
+struct tensor_storage {
+    tensor_dtype dtype;
+    std::vector<std::size_t> shape;
+    std::vector<std::size_t> strides; /* element strides, row-major */
+    std::size_t offset;               /* byte offset into `data` */
+    std::size_t nbytes;               /* logical byte extent of `data` */
+    /* uint64_t gives 8-byte alignment for every P1 dtype; element access uses
+     * memcpy so view offsets do not need to be aligned. */
+    std::shared_ptr<std::vector<std::uint64_t>> data;
+
+    tensor_storage(tensor_dtype dtype_, std::vector<std::size_t> shape_);
+    tensor_storage(tensor_dtype dtype_, std::vector<std::size_t> shape_,
+                   std::vector<std::size_t> strides_, std::size_t offset_,
+                   std::size_t nbytes_,
+                   std::shared_ptr<std::vector<std::uint64_t>> data_);
+
+    std::size_t rank() const { return shape.size(); }
+    std::size_t count() const;
+    std::size_t itemsize() const { return tensor_dtype_size(dtype); }
+    bool is_contiguous() const;
+    bool empty() const { return count() == 0; }
+
+    const unsigned char *bytes() const;
+    unsigned char *bytes();
+
+    /* Logical row-major index -> byte offset in the shared buffer. */
+    bool flat_byte_offset(std::size_t flat, std::size_t *out) const;
+};
+
+using tensor_storage_ptr = std::shared_ptr<tensor_storage>;
+
+tensor_storage_ptr tensor_new_storage(tensor_dtype dtype,
+                                      const std::vector<std::size_t> &shape,
+                                      tensor_error *error);
+/* `offset` is an absolute byte offset into the shared buffer. */
+tensor_storage_ptr tensor_make_view(
+    const tensor_storage_ptr &base, std::vector<std::size_t> shape,
+    std::vector<std::size_t> strides, std::size_t offset,
+    tensor_error *error);
+/* Always allocates a fresh dense buffer so mutations never touch the source. */
+tensor_storage_ptr tensor_contiguous_copy(const tensor_storage_ptr &src,
+                                          tensor_error *error);
+
+double tensor_read_double(const tensor_storage &storage, std::size_t flat);
+/* Converts and stores one logical element.  Integer overflow and non-finite
+ * integer writes are rejected. */
+bool tensor_write_double(tensor_storage &storage, std::size_t flat, double value,
+                         tensor_error *error);
+/* Exact integer write path; float dtypes convert through double. */
+bool tensor_write_int64(tensor_storage &storage, std::size_t flat,
+                        std::int64_t value, tensor_error *error);
+
+/* Raw element comparison, independent of stride layout. */
+bool tensor_equal(const tensor_storage &a, const tensor_storage &b);
+std::string tensor_to_string(const tensor_storage &storage);
+
+#endif

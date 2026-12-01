@@ -588,7 +588,22 @@ enum bifs {
     B_complex_sinh,
     B_complex_cosh,
     B_complex_tanh,
-    B_complex_pow
+    B_complex_pow,
+    /* Appended std.tensor M1 storage and access kernels.  Keep appended IDs
+     * at the end; they are serialized as raw functype values. */
+    B_tensor_zeros,
+    B_tensor_full,
+    B_tensor_from_list,
+    B_tensor_copy,
+    B_tensor_shape,
+    B_tensor_rank,
+    B_tensor_dtype,
+    B_tensor_strides,
+    B_tensor_numel,
+    B_tensor_is_contiguous,
+    B_tensor_get,
+    B_tensor_set,
+    B_tensor_to_list
 };
 
 #endif

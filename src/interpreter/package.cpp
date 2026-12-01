@@ -1418,9 +1418,14 @@ static void install_default_std_impl() {
     value_t *base = lookup_global_symbol(hidden.c_str());
     if (!base || base->type == T_null)
         return;
-    save_root_symbol("std", dupval(base));
-    package_seed_import("builtin:std", dupval(base));
-    package_seed_import_path("std", nullptr, dupval(base));
+    /* `base` is owned by the hidden global that package_seed_import replaces;
+     * make every copy before the first call can free it. */
+    value_t *root_copy = dupval(base);
+    value_t *import_copy = dupval(base);
+    value_t *path_copy = dupval(base);
+    save_root_symbol("std", root_copy);
+    package_seed_import("builtin:std", import_copy);
+    package_seed_import_path("std", nullptr, path_copy);
 }
 
 value_t *package_import_impl(const char *dotted_path, const char *base_dir,

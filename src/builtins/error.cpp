@@ -150,7 +150,8 @@ bool known_schema_type(const std::string &name) {
     return name == "any" || name == "null" || name == "bool" ||
            name == "int" || name == "float" || name == "number" ||
            name == "string" || name == "char" || name == "byte" ||
-           name == "bytes" || name == "list" || name == "dict" ||
+           name == "bytes" || name == "tensor" || name == "list" ||
+           name == "dict" ||
            name == "set" || name == "deque" || name == "heap" ||
            name == "error" || name == "result" || name == "function" ||
            name == "func" || name == "builtin" || name == "method" ||
@@ -180,6 +181,8 @@ bool matches_schema_type(const value_t *value, const std::string &name) {
             return name == "byte";
         case T_bytes:
             return name == "bytes";
+        case T_tensor:
+            return name == "tensor";
         case T_list:
             return name == "list";
         case T_dict:

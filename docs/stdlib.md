@@ -67,6 +67,7 @@ std.kv（内嵌 Skein 源码包）
 std.compress
 std.math
 std.complex
+std.tensor
 std.io
 std.console
 std.fs
@@ -776,6 +777,60 @@ complex.sinh(z) / cosh(z) / tanh(z) -> Complex
 - `Complex` 是值语义；相等按 `re` / `im` 分量比较；
 - `exp` / `log` / `sqrt` / `pow` / 三角函数使用 C++ 数学内核；
 - 第一版不承诺与 C99 `complex.h` 的所有边界行为和分支切割完全一致。
+
+### std.tensor
+
+`std.tensor` 是 C++ 内建模块。`tensor` 是内建 COW 值类型，语义类似
+`bytes`：复制共享底层存储，写入返回新值，不会隐式修改原 tensor。
+
+当前 M1 提供存储、元数据和一维 flat 访问：
+
+```skein
+import std;
+import std.tensor;
+
+let t = std.tensor.from_list([1, 2, 3]);
+let u = std.tensor.set(t, 1, 9);
+
+std.console.write_line(str(std.tensor.dtype(t)));   // f64
+std.console.write_line(str(std.tensor.shape(t)));   // [3]
+std.console.write_line(str(std.tensor.get(u, 1)));  // 9
+std.console.write_line(str(std.tensor.to_list(t))); // [1.0, 2.0, 3.0]
+std.console.write_line(str(std.tensor.to_list(u))); // [1.0, 9.0, 3.0]
+```
+
+API：
+
+```text
+tensor.zeros(shape, dtype = "f64")        -> tensor
+tensor.full(shape, value, dtype = "f64")  -> tensor
+tensor.from_list(values, dtype = "f64")   -> tensor
+tensor.copy(t)                            -> tensor
+
+tensor.shape(t)                           -> list[int]
+tensor.rank(t)                            -> int
+tensor.dtype(t)                           -> string
+tensor.strides(t)                         -> list[int]
+tensor.numel(t)                           -> int
+tensor.is_contiguous(t)                   -> bool
+
+tensor.get(t, i)                          -> number
+tensor.set(t, i, value)                   -> tensor
+tensor.to_list(t)                         -> list
+```
+
+规则：
+
+- dtype 为 `"f32"` / `"f64"` / `"i32"` / `"i64"`，默认 `"f64"`；
+- shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
+- 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
+- `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
+- `set` 始终返回新的 dense tensor，父 tensor 和别名不会改变；
+- `from_list` 接受矩形嵌套列表，例如 `[[1, 2], [3, 4]]`；
+- tensor 相等按 dtype、shape 和逐元素值比较；空 tensor 为假值；
+- tensor 不可作为 dict / set key；
+- 错误 kind 使用 `tensor.shape` / `tensor.shape_mismatch` / `tensor.rank` /
+  `tensor.index` / `tensor.overflow` / `tensor.unsupported_dtype`。
 
 ### std.fsm
 
@@ -4723,6 +4778,20 @@ std.math.lcm
 std.math.isqrt
 std.math.degrees
 std.math.radians
+
+std.tensor.zeros
+std.tensor.full
+std.tensor.from_list
+std.tensor.copy
+std.tensor.shape
+std.tensor.rank
+std.tensor.dtype
+std.tensor.strides
+std.tensor.numel
+std.tensor.is_contiguous
+std.tensor.get
+std.tensor.set
+std.tensor.to_list
 
 std.console.write
 std.console.write_line

@@ -303,6 +303,23 @@ value_t *build_namespace_impl() {
     });
     root->payload->items.push_back(std::make_pair(
         newstrval("_complex"), _complex_module));
+    value_t *tensor_module = builtin_module({
+        {"zeros", B_tensor_zeros},
+        {"full", B_tensor_full},
+        {"from_list", B_tensor_from_list},
+        {"copy", B_tensor_copy},
+        {"shape", B_tensor_shape},
+        {"rank", B_tensor_rank},
+        {"dtype", B_tensor_dtype},
+        {"strides", B_tensor_strides},
+        {"numel", B_tensor_numel},
+        {"is_contiguous", B_tensor_is_contiguous},
+        {"get", B_tensor_get},
+        {"set", B_tensor_set},
+        {"to_list", B_tensor_to_list},
+    });
+    root->payload->items.push_back(std::make_pair(
+        newstrval("tensor"), tensor_module));
     root->payload->items.push_back(std::make_pair(
         newstrval("console"),
         builtin_module({

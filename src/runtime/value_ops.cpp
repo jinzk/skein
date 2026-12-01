@@ -254,6 +254,11 @@ bool truthy(const struct value_t *v) {
         case T_char: return true;
         case T_byte: return ((struct byte_value_t *)v)->value != 0;
         case T_bytes: return !((struct bytes_value_t *)v)->value.empty();
+        case T_tensor: {
+            const tensor_storage_ptr &storage =
+                ((struct tensor_value_t *)v)->value.read();
+            return storage && !storage->empty();
+        }
         case T_list: return !((struct list_value_t *)v)->payload->items.empty();
         case T_dict: return !((struct dict_value_t *)v)->payload->items.empty();
         case T_struct: return true;
@@ -319,6 +324,15 @@ bool value_equals(struct value_t *a, struct value_t *b) {
         case T_bytes:
             return ((struct bytes_value_t *)a)->value.read() ==
                    ((struct bytes_value_t *)b)->value.read();
+        case T_tensor: {
+            const tensor_storage_ptr &left =
+                ((struct tensor_value_t *)a)->value.read();
+            const tensor_storage_ptr &right =
+                ((struct tensor_value_t *)b)->value.read();
+            if (!left || !right)
+                return left == right;
+            return tensor_equal(*left, *right);
+        }
         case T_list: {
             struct list_value_t *la = (struct list_value_t *)a;
             struct list_value_t *lb = (struct list_value_t *)b;

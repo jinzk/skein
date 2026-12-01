@@ -470,6 +470,7 @@ bool validate_data_value(struct value_t *value,
         case T_byte:
         case T_string:
         case T_bytes:
+        case T_tensor:
         case T_error:
             return true;
         case T_result: {

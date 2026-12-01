@@ -73,7 +73,9 @@ enum type_constraint_kind {
     TYPE_PROCESS_PIPE,
     TYPE_PROCESS_HANDLE,
     /* Concrete file watcher handle returned by std.fs.watch. */
-    TYPE_FS_WATCHER
+    TYPE_FS_WATCHER,
+    /* Built-in copy-on-write tensor value. */
+    TYPE_TENSOR
 };
 
 struct type_constraint {

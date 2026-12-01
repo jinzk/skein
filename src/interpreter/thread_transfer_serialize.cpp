@@ -295,6 +295,7 @@ enum class value_tag : uint8_t {
     Builtin = 14,
     Struct = 15,
     Enum = 16,
+    Tensor = 17,
 };
 
 bool write_value(writer &out, const struct value_t *value, int depth,
@@ -344,6 +345,35 @@ bool write_value_inner(writer &out, const struct value_t *value, int depth,
             out.u8((uint8_t)value_tag::Bytes);
             out.str(((const struct bytes_value_t *)value)->value.read());
             return true;
+        case T_tensor: {
+            const tensor_storage_ptr &source =
+                ((const struct tensor_value_t *)value)->value.read();
+            tensor_error tensor_failure;
+            tensor_storage_ptr storage =
+                tensor_contiguous_copy(source, &tensor_failure);
+            if (!storage) {
+                error = tensor_failure.failed()
+                            ? tensor_failure.message
+                            : "cannot serialize tensor";
+                return false;
+            }
+            out.u8((uint8_t)value_tag::Tensor);
+            out.u8((uint8_t)storage->dtype);
+            out.u32((uint32_t)storage->rank());
+            for (std::size_t dim : storage->shape)
+                out.u64((uint64_t)dim);
+            const std::size_t bytes = storage->count() * storage->itemsize();
+            if (bytes > kMaxString) {
+                error = "tensor payload is too large";
+                return false;
+            }
+            std::string raw;
+            if (bytes != 0)
+                raw.assign(reinterpret_cast<const char *>(storage->bytes()),
+                           bytes);
+            out.str(raw);
+            return true;
+        }
         case T_error: {
             const struct error_value_t *error_value =
                 (const struct error_value_t *)value;
@@ -552,6 +582,50 @@ bool read_value_inner(reader &in, value_owner &value, int depth,
                 return false;
             }
             value = value_owner(newbytesval(std::move(raw)));
+            return true;
+        }
+        case value_tag::Tensor: {
+            uint8_t dtype_raw = 0;
+            uint32_t rank = 0;
+            if (!in.u8(dtype_raw) || !in.u32(rank)) {
+                error = in.error;
+                return false;
+            }
+            if (rank > 8 || dtype_raw > (uint8_t)TENSOR_I64) {
+                error = "invalid tensor payload metadata";
+                return false;
+            }
+            std::vector<std::size_t> shape;
+            shape.reserve(rank);
+            for (uint32_t i = 0; i < rank; ++i) {
+                uint64_t dim = 0;
+                if (!in.u64(dim) || dim > (uint64_t)SIZE_MAX) {
+                    error = in.error.empty() ? "invalid tensor dimension"
+                                             : in.error;
+                    return false;
+                }
+                shape.push_back((std::size_t)dim);
+            }
+            tensor_error tensor_failure;
+            tensor_storage_ptr storage = tensor_new_storage(
+                (tensor_dtype)dtype_raw, shape, &tensor_failure);
+            if (!storage) {
+                error = tensor_failure.message;
+                return false;
+            }
+            std::string raw;
+            if (!in.str(raw)) {
+                error = in.error;
+                return false;
+            }
+            const std::size_t expected = storage->count() * storage->itemsize();
+            if (raw.size() != expected) {
+                error = "tensor payload size mismatch";
+                return false;
+            }
+            if (expected != 0)
+                std::memcpy(storage->bytes(), raw.data(), expected);
+            value = value_owner(newtensorval(std::move(storage)));
             return true;
         }
         case value_tag::Error: {

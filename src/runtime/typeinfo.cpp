@@ -22,6 +22,7 @@ const char *builtin_type_for_value(const struct value_t *value) {
         case T_char: return "char";
         case T_byte: return "byte";
         case T_bytes: return "bytes";
+        case T_tensor: return "tensor";
         case T_list: return "list";
         case T_dict: return "dict";
         case T_deque: return "deque";

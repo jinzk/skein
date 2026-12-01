@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Tensor value type and std.tensor M1 storage/access tests."""
+from harness import *  # noqa: F401,F403
+
+import os
+import subprocess
+import tempfile
+
+
+def _run_file(directory, name, source):
+    path = os.path.join(directory, name)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(source)
+    return subprocess.run(
+        [os.path.abspath(BIN), path],
+        cwd=directory,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+
+
+def run_cases():
+    run_skein("tensor.skein")
+
+    check(
+        "tensor type annotation",
+        "import std;\n"
+        "import std.tensor;\n"
+        "let t: tensor = std.tensor.zeros([2], \"i32\");\n"
+        "std.console.write_line(str(std.tensor.to_list(t)));\n",
+        stdout="[0, 0]",
+    )
+    check(
+        "tensor annotation rejects non-tensor",
+        "import std;\n"
+        "import std.tensor;\n"
+        "let t: tensor = 1;\n",
+        stderr="expects tensor, got int",
+    )
+    check(
+        "tensor dtype argument is statically checked",
+        "import std;\n"
+        "import std.tensor;\n"
+        "std.tensor.zeros([1], 1);\n",
+        stderr="expected string, got int",
+    )
+    check(
+        "tensor errors expose structured kinds",
+        "import std;\n"
+        "import std.tensor;\n"
+        "let r = std.result.capture(func() {\n"
+        "  std.tensor.set(std.tensor.zeros([1]), 2, 1);\n"
+        "});\n"
+        "std.console.write_line(std.error.kind(std.result.error(r)));\n",
+        stdout="tensor.index",
+    )
+    check(
+        "tensor print shape metadata",
+        "import std;\n"
+        "import std.tensor;\n"
+        "std.console.write_line(str(std.tensor.from_list([[1, 2], [3, 4]], "
+        "\"i64\")));\n",
+        stdout="<tensor: i64, shape=[2, 2]>",
+    )
+    check(
+        "tensor crosses a thread message payload",
+        "import std;\n"
+        "import std.tensor;\n"
+        "func worker(ctx) {\n"
+        "  return std.tensor.to_list(ctx.payload[\"t\"]);\n"
+        "}\n"
+        "let t = std.tensor.from_list([1, 2, 3]);\n"
+        "let th = std.thread.spawn_function(worker, "
+        "std.thread.Message.from({\"t\": t}));\n"
+        "std.console.write_line(str(th.join()[\"value\"]));\n",
+        stdout="[1.0, 2.0, 3.0]",
+    )
+    check(
+        "tensor empty is falsy",
+        "import std;\n"
+        "import std.tensor;\n"
+        "std.console.write_line(str(bool(std.tensor.zeros([0, 2]))));\n"
+        "std.console.write_line(str(bool(std.tensor.zeros([1, 2]))));\n",
+        stdout_all=["false", "true"],
+    )
+
+    with tempfile.TemporaryDirectory() as directory:
+        encoded = _run_file(
+            directory,
+            "tensor_encode.skein",
+            "import std;\n"
+            "import std.tensor;\n"
+            "let captured = std.tensor.from_list([[1, 2], [3, 4]], \"i32\");\n"
+            "func worker(msg) {\n"
+            "  return {\"shape\": std.tensor.shape(captured), "
+            "\"values\": std.tensor.to_list(captured)};\n"
+            "}\n"
+            "std.fs.write_bytes(\"tensor_payload.bin\", "
+            "std.entry.encode(worker));\n",
+        )
+        assert encoded.returncode == 0, (
+            "tensor entry encode failed: "
+            f"{encoded.stdout!r} {encoded.stderr!r}"
+        )
+        decoded = _run_file(
+            directory,
+            "tensor_decode.skein",
+            "import std;\n"
+            "let blob = std.fs.read_bytes(\"tensor_payload.bin\");\n"
+            "let t = std.thread.spawn_entry(blob, "
+            "std.thread.Message.from({}));\n"
+            "let v = t.join()[\"value\"];\n"
+            "std.console.write_line(str(v[\"shape\"]));\n"
+            "std.console.write_line(str(v[\"values\"]));\n",
+        )
+        assert decoded.returncode == 0, (
+            "tensor entry decode failed: "
+            f"{decoded.stdout!r} {decoded.stderr!r}"
+        )
+        assert "[2, 2]" in decoded.stdout, decoded.stdout
+        assert "[1, 2, 3, 4]" in decoded.stdout, decoded.stdout

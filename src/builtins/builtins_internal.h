@@ -31,6 +31,7 @@
 struct value_t;
 
 const char *math_builtin_name(int functype);
+const char *tensor_builtin_name(int functype);
 
 struct value_t *call_fn_builtin(
     int functype, const std::vector<struct value_t *> &args);
@@ -58,6 +59,8 @@ struct value_t *call_file_builtin(
 struct value_t *call_text_builtin(
     int functype, const std::vector<struct value_t *> &args);
 struct value_t *call_bytes_builtin(
+    int functype, const std::vector<struct value_t *> &args);
+struct value_t *call_tensor_builtin(
     int functype, const std::vector<struct value_t *> &args);
 
 #endif

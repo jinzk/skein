@@ -187,6 +187,7 @@ const builtin_type_name kBuiltinTypeNames[] = {
     {"pair", "pair", TYPE_PAIR},
     {"union", "union", TYPE_UNION},
     {"tuple", "tuple", TYPE_TUPLE},
+    {"tensor", "tensor", TYPE_TENSOR},
 };
 
 const builtin_type_name *find_builtin_type_name(const char *name) {
@@ -274,6 +275,8 @@ bool type_constraint_matches(const struct type_constraint *type,
             return value->type == T_byte;
         case TYPE_BYTES:
             return value->type == T_bytes;
+        case TYPE_TENSOR:
+            return value->type == T_tensor;
         case TYPE_LIST:
             return value->type == T_list;
         case TYPE_DICT:
@@ -453,6 +456,7 @@ const char *type_constraint_name(const struct type_constraint *type) {
         case TYPE_CHAR: base = "char"; break;
         case TYPE_BYTE: base = "byte"; break;
         case TYPE_BYTES: base = "bytes"; break;
+        case TYPE_TENSOR: base = "tensor"; break;
         case TYPE_LIST: base = "list"; break;
         case TYPE_DICT: base = "dict"; break;
         case TYPE_DEQUE: base = "deque"; break;

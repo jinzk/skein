@@ -224,6 +224,7 @@ endif()
 
 add_library(skein_runtime STATIC
   src/runtime/valuetype.cpp
+  src/runtime/tensor.cpp
   src/runtime/list_grow.cpp
   src/runtime/string_grow.cpp
   src/runtime/value_ops.cpp
@@ -438,6 +439,7 @@ add_dependencies(skein_interpreter skein_embedded_sources)
 add_library(skein_builtins STATIC
   src/builtins/builtins.cpp
   src/builtins/builtins_math.cpp
+  src/builtins/builtins_tensor.cpp
   src/builtins/builtins_ordering.cpp
   src/builtins/builtins_list.cpp
   src/builtins/builtins_dict.cpp
@@ -1056,7 +1058,7 @@ if(BUILD_TESTING)
       set(SKEIN_SANITIZE_GROUPS
         "language_core,match_types,meta,modules,decorators"
         "task_methods,collections,diagnostics,task_errors"
-        "stdlib_builtins,paths,route,runtime,assertions,macros"
+        "stdlib_builtins,tensor,paths,route,runtime,assertions,macros"
         "typecheck"
         "lint,fmt,lsp,get")
       # net/io_scripts use probe-then-bind fixed ports; run them in a single
@@ -1065,7 +1067,7 @@ if(BUILD_TESTING)
       set(SKEIN_LSAN_GROUPS
         "language_core,match_types,meta,modules,decorators"
         "task_methods,collections,diagnostics,task_errors"
-        "stdlib_builtins,paths,route,runtime,assertions,macros"
+        "stdlib_builtins,tensor,paths,route,runtime,assertions,macros"
         "typecheck,lint,fmt,lsp,get,net,io_scripts")
       set(SKEIN_SANITIZE_SHARD 0)
       foreach(group IN LISTS SKEIN_SANITIZE_GROUPS)

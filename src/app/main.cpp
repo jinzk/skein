@@ -534,6 +534,7 @@ int main(int argc, char **argv) {
 #endif
     net_shutdown();
     donescope();
+    package_clear_import_seeds();
     ref_shutdown();
     ast_thread_shutdown();
     process_spawn_shutdown();

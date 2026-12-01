@@ -1,0 +1,137 @@
+import std;
+import std.tensor;
+include "_support.skein";
+
+func tensor_error_kind(thunk) {
+  let result = std.result.capture(thunk);
+  if (std.result.is_ok(result)) {
+    return "";
+  }
+  return std.error.kind(std.result.error(result));
+}
+
+ts_test("tensor construction and metadata", func() {
+  let z = std.tensor.zeros([2, 3]);
+  ts_eq(std.tensor.shape(z), [2, 3]);
+  ts_eq(std.tensor.rank(z), 2);
+  ts_eq(std.tensor.dtype(z), "f64");
+  ts_eq(std.tensor.strides(z), [3, 1]);
+  ts_eq(std.tensor.numel(z), 6);
+  ts_true(std.tensor.is_contiguous(z));
+
+  let f = std.tensor.full([2], 7);
+  ts_eq(std.tensor.to_list(f), [7.0, 7.0]);
+
+  let i = std.tensor.from_list([1, 2, 3], "i32");
+  ts_eq(std.tensor.dtype(i), "i32");
+  ts_eq(std.tensor.to_list(i), [1, 2, 3]);
+  ts_same(std.tensor.get(i, 0), 1);
+});
+
+ts_test("tensor from nested list", func() {
+  let m = std.tensor.from_list([[1, 2], [3, 4]], "i64");
+  ts_eq(std.tensor.shape(m), [2, 2]);
+  ts_eq(std.tensor.strides(m), [2, 1]);
+  ts_eq(std.tensor.to_list(m), [1, 2, 3, 4]);
+});
+
+ts_test("tensor i64 keeps integer precision", func() {
+  let t = std.tensor.from_list([9223372036854775807], "i64");
+  ts_same(std.tensor.get(t, 0), 9223372036854775807);
+  let u = std.tensor.set(t, 0, -9223372036854775807);
+  ts_same(std.tensor.get(u, 0), -9223372036854775807);
+});
+
+ts_test("tensor flat get and set", func() {
+  let t = std.tensor.from_list([1, 2, 3]);
+  ts_eq(std.tensor.get(t, 1), 2);
+
+  let u = std.tensor.set(t, 1, 9);
+  ts_eq(std.tensor.to_list(t), [1.0, 2.0, 3.0]);
+  ts_eq(std.tensor.to_list(u), [1.0, 9.0, 3.0]);
+
+  let discarded = std.tensor.set(t, 0, 5);
+  ts_eq(std.tensor.to_list(t), [1.0, 2.0, 3.0]);
+});
+
+ts_test("tensor copy and aliases stay independent", func() {
+  let a = std.tensor.from_list([1, 2]);
+  let b = a;
+  let c = std.tensor.copy(a);
+  let d = std.tensor.set(b, 0, 5);
+
+  ts_eq(std.tensor.to_list(a), [1.0, 2.0]);
+  ts_eq(std.tensor.to_list(b), [1.0, 2.0]);
+  ts_eq(std.tensor.to_list(c), [1.0, 2.0]);
+  ts_eq(std.tensor.to_list(d), [5.0, 2.0]);
+  ts_true(c == a);
+});
+
+ts_test("tensor equality, truthiness and names", func() {
+  let a = std.tensor.zeros([2, 2]);
+  let b = std.tensor.zeros([2, 2]);
+  let c = std.tensor.zeros([2, 3]);
+  ts_true(a == b);
+  ts_false(a == c);
+  ts_true(std.tensor.from_list([-0.0]) == std.tensor.zeros([1]));
+  ts_true(bool(a));
+  ts_false(bool(std.tensor.zeros([0])));
+  ts_eq(std.type.name(a), "tensor");
+  ts_eq(std.type.kind_of(a), "tensor");
+  ts_contains(str(a), "tensor");
+  ts_contains(str(a), "f64");
+});
+
+ts_test("tensor rank zero and empty shapes", func() {
+  let scalar = std.tensor.full([], 3);
+  ts_eq(std.tensor.rank(scalar), 0);
+  ts_eq(std.tensor.shape(scalar), []);
+  ts_eq(std.tensor.strides(scalar), []);
+  ts_eq(std.tensor.numel(scalar), 1);
+  ts_eq(std.tensor.to_list(scalar), [3.0]);
+
+  let empty = std.tensor.zeros([0, 3]);
+  ts_eq(std.tensor.numel(empty), 0);
+  ts_eq(std.tensor.strides(empty), [3, 1]);
+  ts_eq(std.tensor.to_list(empty), []);
+});
+
+ts_test("tensor dtype conversion rejects unsupported names", func() {
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.zeros([1], "i8");
+  }), "tensor.unsupported_dtype");
+});
+
+ts_test("tensor index errors", func() {
+  let t = std.tensor.zeros([2]);
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.get(t, 2);
+  }), "tensor.index");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set(t, -1, 1);
+  }), "tensor.index");
+});
+
+ts_test("tensor shape and rank errors", func() {
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.zeros([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  }), "tensor.rank");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.zeros([9223372036854775807, 2]);
+  }), "tensor.shape");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.from_list([[1], [2, 3]]);
+  }), "tensor.shape_mismatch");
+});
+
+ts_test("tensor integer overflow is rejected", func() {
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.full([1], 3000000000, "i32");
+  }), "tensor.overflow");
+  let t = std.tensor.zeros([1], "i32");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set(t, 0, 3000000000);
+  }), "tensor.overflow");
+});
+
+ts_finish();

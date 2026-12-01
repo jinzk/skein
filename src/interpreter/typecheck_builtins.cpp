@@ -1232,6 +1232,7 @@ const TypeNode *file_type() { return type_builtin(TYPE_FILE); }
 const TypeNode *watcher_type() { return type_builtin(TYPE_FS_WATCHER); }
 const TypeNode *stream_type() { return type_builtin(TYPE_STREAM); }
 const TypeNode *bytes_type() { return type_builtin(TYPE_BYTES); }
+const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
 const TypeNode *poly_var(const char *name) { return type_variable(name); }
@@ -1821,6 +1822,33 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig(
                 {num(), num(), num(), num()},
                 type_container(TYPE_PAIR, {real(), real()}));
+        case B_tensor_zeros:
+            return poly_builtin(
+                {poly_list(integer()), text()}, tensor_type(), 1);
+        case B_tensor_full:
+            return poly_builtin(
+                {poly_list(integer()), num(), text()}, tensor_type(), 1);
+        case B_tensor_from_list:
+            return poly_builtin({any_type(), text()}, tensor_type(), 1);
+        case B_tensor_copy:
+            return builtin_sig({tensor_type()}, tensor_type());
+        case B_tensor_shape:
+        case B_tensor_strides:
+            return builtin_sig({tensor_type()}, poly_list(integer()));
+        case B_tensor_rank:
+        case B_tensor_numel:
+            return builtin_sig({tensor_type()}, integer());
+        case B_tensor_dtype:
+            return builtin_sig({tensor_type()}, text());
+        case B_tensor_is_contiguous:
+            return builtin_sig({tensor_type()}, boolean());
+        case B_tensor_get:
+            return builtin_sig({tensor_type(), integer()}, num());
+        case B_tensor_set:
+            return builtin_sig({tensor_type(), integer(), num()},
+                               tensor_type());
+        case B_tensor_to_list:
+            return builtin_sig({tensor_type()}, poly_list(any_type()));
         case B_math_gcd:
         case B_math_lcm:
             return builtin_sig({integer(), integer()}, integer());

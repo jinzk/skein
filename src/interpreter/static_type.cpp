@@ -69,6 +69,7 @@ const char *builtin_kind_name(enum type_constraint_kind kind) {
         case TYPE_PAIR: return "pair";
         case TYPE_UNION: return "union";
         case TYPE_TUPLE: return "tuple";
+        case TYPE_TENSOR: return "tensor";
         case TYPE_INVALID:
         default: return "invalid";
     }

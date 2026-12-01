@@ -1322,6 +1322,8 @@ struct value_t *call_builtin_inner(int functype,
                     (int)args.size());
             return NULL;
         }
+    } else if (functype >= B_tensor_zeros && functype <= B_tensor_to_list) {
+        /* Tensor builtins validate their own arity in call_tensor_builtin. */
     } else if (args.size() != 1) {
         yyerror("built-in function expects 1 argument, got %d", (int)args.size());
         return NULL;
@@ -1336,6 +1338,8 @@ struct value_t *call_builtin_inner(int functype,
         return call_math_builtin(functype, args);
     if (functype >= B_complex_exp && functype <= B_complex_pow)
         return call_math_builtin(functype, args);
+    if (functype >= B_tensor_zeros && functype <= B_tensor_to_list)
+        return call_tensor_builtin(functype, args);
     if (functype >= B_list_slice && functype <= B_list_binary_search)
         return call_list_builtin(functype, args);
     if (functype >= B_dict_get && functype <= B_dict_merge)

@@ -27,6 +27,7 @@ const TypeNode *value_static_type(const struct value_t *value) {
         case T_char: return type_builtin(TYPE_CHAR);
         case T_byte: return type_builtin(TYPE_BYTE);
         case T_bytes: return type_builtin(TYPE_BYTES);
+        case T_tensor: return type_builtin(TYPE_TENSOR);
         case T_null: return type_builtin(TYPE_NULL);
         case T_list: return type_container(TYPE_LIST, {type_any()});
         case T_dict: {
@@ -746,6 +747,7 @@ KeyContract key_contract_inner(const TypeNode *type,
         case TYPE_PROCESS_HANDLE:
         case TYPE_FILE:
         case TYPE_FS_WATCHER:
+        case TYPE_TENSOR:
         case TYPE_VOID:
         case TYPE_INVALID:
             return KeyContract::No;

@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "error_info.h"
+#include "tensor.h"
 
 struct symlist;
 struct scope_t;
@@ -110,6 +111,7 @@ enum val_type {
     T_char,
     T_byte,
     T_bytes,
+    T_tensor,
     T_list,
     T_dict,
     T_func,
@@ -222,6 +224,22 @@ struct bytes_buffer {
 struct bytes_value_t {
     enum val_type type;
     bytes_buffer value;
+};
+
+/* Tensor values share one immutable storage payload.  Every write first
+ * detaches into a fresh dense buffer, so aliased values never observe it. */
+struct tensor_buffer {
+    tensor_storage_ptr storage;
+
+    tensor_buffer() = default;
+    explicit tensor_buffer(tensor_storage_ptr data);
+    const tensor_storage_ptr &read() const;
+    tensor_storage_ptr detach(tensor_error *error) const;
+};
+
+struct tensor_value_t {
+    enum val_type type;
+    tensor_buffer value;
 };
 
 struct list_payload {
@@ -466,6 +484,7 @@ struct value_t *newstrval(const char *s, size_t len);
 struct value_t *newcharval(unsigned int codepoint);
 struct value_t *newbyteval(unsigned int value);
 struct value_t *newbytesval(std::string data);
+struct value_t *newtensorval(tensor_storage_ptr data);
 struct value_t *newbuiltinval(int functype);
 struct value_t *newnativeval(
     std::function<struct value_t *(

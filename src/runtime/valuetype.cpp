@@ -281,6 +281,25 @@ struct value_t *newbytesval(std::string data) {
     return (struct value_t *)v;
 }
 
+tensor_buffer::tensor_buffer(tensor_storage_ptr data)
+    : storage(std::move(data)) {}
+
+const tensor_storage_ptr &tensor_buffer::read() const {
+    static const tensor_storage_ptr empty;
+    return storage ? storage : empty;
+}
+
+tensor_storage_ptr tensor_buffer::detach(tensor_error *error) const {
+    return tensor_contiguous_copy(read(), error);
+}
+
+struct value_t *newtensorval(tensor_storage_ptr data) {
+    struct tensor_value_t *v = new tensor_value_t;
+    v->type = T_tensor;
+    v->value = tensor_buffer(std::move(data));
+    return (struct value_t *)v;
+}
+
 native_function_value::~native_function_value() {
     for (struct value_t *child : children)
         freeval(child);
@@ -888,6 +907,13 @@ struct value_t *dupval(struct value_t *v) {
             dst->value = src->value;
             return (struct value_t *)dst;
         }
+        case T_tensor: {
+            struct tensor_value_t *src = (struct tensor_value_t *)v;
+            struct tensor_value_t *dst = new tensor_value_t;
+            dst->type = T_tensor;
+            dst->value = src->value;
+            return (struct value_t *)dst;
+        }
         case T_list: {
             struct list_value_t *src = (struct list_value_t *)v;
             struct list_value_t *dst = new list_value_t;
@@ -1040,6 +1066,9 @@ void freeval(struct value_t *v) {
         case T_bytes:
             delete (struct bytes_value_t *)v;
             break;
+        case T_tensor:
+            delete (struct tensor_value_t *)v;
+            break;
         case T_list:
             delete (struct list_value_t *)v;
             break;
@@ -1118,6 +1147,7 @@ const char *typename_of(const struct value_t *v) {
         case T_char: return "char";
         case T_byte: return "byte";
         case T_bytes: return "bytes";
+        case T_tensor: return "tensor";
         case T_list: return "list";
         case T_dict: return "dict";
         case T_func: return "function";
@@ -1196,6 +1226,13 @@ std::string value_to_string(const struct value_t *v) {
         case T_bytes: {
             const struct bytes_value_t *b = (const struct bytes_value_t *)v;
             return "<bytes: " + std::to_string(b->value.size()) + ">";
+        }
+        case T_tensor: {
+            const struct tensor_value_t *t =
+                (const struct tensor_value_t *)v;
+            if (!t->value.read())
+                return "<tensor>";
+            return tensor_to_string(*t->value.read());
         }
         case T_list: {
             const struct list_value_t *l = (const struct list_value_t *)v;

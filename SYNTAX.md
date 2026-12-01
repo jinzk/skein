@@ -338,6 +338,7 @@ float
 bool
 string
 bytes
+tensor
 list
 dict
 struct
@@ -358,8 +359,8 @@ false
 
 真值规则：
 
-- 假：`null`、`false`、`0`、`0.0`、空字符串、空 bytes、空列表、空字典；
-- 真：其他值，包括 `true`、struct、方法值、函数、内置函数和 userdata（例如文件句柄）。
+- 假：`null`、`false`、`0`、`0.0`、空字符串、空 bytes、空 tensor、空列表、空字典；
+- 真：其他值，包括 `true`、非空 tensor、struct、方法值、函数、内置函数和 userdata（例如文件句柄）。
 
 `bool(x)` 按真值规则转换为 `true` / `false`。`str(true)` 得到 `"true"`，`int(true)` 得到 `1`，`float(false)` 得到 `0.0`。类型标注中 `str` 与 `string` 等价（`let a: str = "x"` 和 `let b: string = a` 可以互相赋值），但只有 `str(x)` 是转换函数。
 
@@ -3631,6 +3632,7 @@ std.kv（内嵌 Skein 源码包）
 std.compress
 std.math
 std.complex
+std.tensor
 std.io
 std.console
 std.fs
@@ -3681,7 +3683,7 @@ std.config（内嵌 Skein 源码包）
 | 数据 / 容器 | `std.bytes`、`std.string`、`std.list`、`std.dict`、`std.set`、`std.deque`、`std.heap`、`std.tuple`、`std.pair`、`std.iter`、`std.generator`、`std.fn`、`std.enum`、`std.struct`、`std.type`、`std.meta`、`std.ref`、`std.utils` |
 | I/O / 数据格式 | `std.io`、`std.fs`、`std.console`、`std.encoding`、`std.unicode`、`std.time`、`std.random`、`std.json`、`std.compress`、`std.crypto`、`std.password`、`std.regex` |
 | 网络 / 服务 | `std.net`、`std.http`、`std.websocket`、`std.tls`、`std.db`，以及 `std.cache`、`std.kv`、`std.config`、`std.path`、`std.route`、`std.web`、`std.auth`、`std.rpc`、`std.metrics` |
-| 数学 / FFI / 日志 | `std.math`、`std.complex`、`std.ffi`、`std.log` |
+| 数学 / 张量 / FFI / 日志 | `std.math`、`std.complex`、`std.tensor`、`std.ffi`、`std.log` |
 
 标准库包还包含 `std.fsm`、`std.graph`、`std.arena`、`std.lru`、`std.ops`、
 `std.traits`、`std.dict_key` 等内嵌 Skein 源码包。

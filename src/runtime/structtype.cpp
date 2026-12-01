@@ -308,6 +308,7 @@ bool constraint_is_hashable(const struct type_constraint &type,
         case TYPE_PROCESS_HANDLE:
         case TYPE_FILE:
         case TYPE_FS_WATCHER:
+        case TYPE_TENSOR:
         case TYPE_VOID:
         case TYPE_INVALID:
             return false;

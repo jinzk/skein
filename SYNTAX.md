@@ -1042,15 +1042,17 @@ func identity[T any](x: T): T {
 [T = any]                 // 默认类型实参
 [K type int | string]     // 具体类型集合
 [V proto Drawable]        // proto 组
-[T Hashable]
-[T Iterable]
-[T Hashable & Drawable]
-[T Iterable & Drawable]
+[T proto Hashable]
+[T proto Iterable]
+[T proto Hashable & Drawable]
+[T proto Iterable & Drawable]
 ```
 
 `type` / `proto` 在类型参数约束列表中都是 contextual 标记，只在该位置生效；
 `proto` 另外作为协议声明关键字全局保留。
 
+- 每个约束必须显式写 `any`、`type` 或 `proto`；不再接受 `[T Hashable]`、
+  `[T int | string]` 这类简写；
 - `[T]`、`[T type]` 不合法；
 - 一个参数的约束不能混用 `&` 和 `|`；
 - `Hashable` / `Iterable` / `Callable` 是默认导入的 prelude proto，可参与 `&`，不能作为 `|` 成员；
@@ -1087,8 +1089,8 @@ impl Box {
 }
 ```
 
-泛型 proto 按结构式方法签名匹配，`[T Keyed]`、`[T Keyed[int]]` 和引用当前类型
-参数的 `[T Keyed[T]]` 都可用于约束；约束里的类型参数在调用或实例化时按实际类型
+泛型 proto 按结构式方法签名匹配，`[T proto Keyed]`、`[T proto Keyed[int]]` 和引用当前类型
+参数的 `[T proto Keyed[T]]` 都可用于约束；约束里的类型参数在调用或实例化时按实际类型
 实参替换。`x is Keyed` 只检查结构，`x is Keyed[int]` 非法。
 
 元数据和序列化：

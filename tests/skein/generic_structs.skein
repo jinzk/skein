@@ -13,11 +13,11 @@ struct Pair[A any, B any] {
   second: B;
 }
 
-struct Limited[T int | string] {
+struct Limited[T type int | string] {
   value: T;
 }
 
-struct UnionLimited[T int | string] {
+struct UnionLimited[T type int | string] {
   value: T;
 }
 
@@ -33,7 +33,7 @@ struct MarkedSet[T type int | string] {
   value: T;
 }
 
-struct MarkedHash[T Hashable] {
+struct MarkedHash[T proto Hashable] {
   value: T;
 }
 
@@ -41,7 +41,7 @@ struct MarkedProto[T proto Drawable] {
   value: T;
 }
 
-struct MarkedCombo[T Hashable & Drawable] {
+struct MarkedCombo[T proto Hashable & Drawable] {
   value: T;
 }
 

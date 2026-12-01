@@ -986,16 +986,16 @@ a < b             // true
 
 import {Add, Arithmetic, Ordered} from std.ops;
 
-func add[T Add[T, T]](a: T, b: T): T {
+func add[T proto Add[T, T]](a: T, b: T): T {
   return a.op_add(b);
 }
 
 // 需要整套算术能力时可用组合协议：
-func arithmetic[T Arithmetic[T, T]](a: T, b: T): T {
+func arithmetic[T proto Arithmetic[T, T]](a: T, b: T): T {
   return a.op_add(b);
 }
 
-func ordered_eq[T Ordered[T]](a: T, b: T): bool {
+func ordered_eq[T proto Ordered[T]](a: T, b: T): bool {
   return a.op_eq(b) && a.op_cmp(b) == 0;
 }
 ```
@@ -3347,7 +3347,7 @@ struct Box {
   }
 }
 
-func collect[T Iterable](x: T) { ... }
+func collect[T proto Iterable](x: T) { ... }
 ```
 
 用户类型满足 `Iterable` 后，可以直接用于 `for in`：

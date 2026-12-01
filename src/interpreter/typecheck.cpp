@@ -1204,6 +1204,21 @@ struct Checker : public BuiltinContext {
     bool validate_generic_constraint(const GenericConstraintMeta &meta,
                                      const char *param, int line,
                                      int column) {
+        if (meta.category == GENERIC_CONSTRAINT_UNSPECIFIED &&
+            !meta.items.empty()) {
+            const bool any_only =
+                meta.kind == GENERIC_CONSTRAINT_SINGLE &&
+                meta.items.size() == 1 && meta.items[0] &&
+                meta.items[0]->kind == TYPE_ANY;
+            if (!any_only) {
+                std::string message =
+                    std::string("generic constraint for ") +
+                    (param ? param : "type parameter") +
+                    " must use 'any', 'type', or 'proto'";
+                report_error(line, column, message.c_str());
+                return false;
+            }
+        }
         if (meta.kind == GENERIC_CONSTRAINT_AND) {
             for (const TypeNode *item : meta.items) {
                 if (!item)

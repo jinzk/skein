@@ -35,23 +35,23 @@ struct GoodPair {
   func second(self): int { return 3; }
 }
 
-func need_keyed[T Keyed](x: T): T {
+func need_keyed[T proto Keyed](x: T): T {
   return x;
 }
 
-func need_pair[T PairKeyed](x: T): T {
+func need_pair[T proto PairKeyed](x: T): T {
   return x;
 }
 
-func need_badged[T Badged](x: T): T {
+func need_badged[T proto Badged](x: T): T {
   return x;
 }
 
-func need_int_key[T Keyed[int]](x: T): T {
+func need_int_key[T proto Keyed[int]](x: T): T {
   return x;
 }
 
-func need_self_key[T Keyed[T]](x: T): T {
+func need_self_key[T proto Keyed[T]](x: T): T {
   return x;
 }
 
@@ -66,15 +66,15 @@ struct AddNum {
   }
 }
 
-struct AddBox[T SelfAdd[T, T]] {
+struct AddBox[T proto SelfAdd[T, T]] {
   value: T;
 }
 
-func add_self[T SelfAdd[T, T]](x: T, y: T): T {
+func add_self[T proto SelfAdd[T, T]](x: T, y: T): T {
   return x.op_add(y);
 }
 
-func add_self_default[T SelfAdd[T, T] = AddNum](x: T): T {
+func add_self_default[T proto SelfAdd[T, T] = AddNum](x: T): T {
   return x.op_add(x);
 }
 

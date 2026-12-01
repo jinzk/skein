@@ -13,7 +13,7 @@ func apply[T any, U any](x: T, f: (T) -> U): U {
   return f(x);
 }
 
-func limited[T int | string](x: T): T {
+func limited[T type int | string](x: T): T {
   return x;
 }
 
@@ -21,7 +21,7 @@ func marked_type[T type int | string](x: T): T {
   return x;
 }
 
-func marked_hash[T Hashable](x: T): T {
+func marked_hash[T proto Hashable](x: T): T {
   return x;
 }
 

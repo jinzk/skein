@@ -387,13 +387,16 @@ func identity[T any](x: T): T {
 [T = any]                 // 默认类型实参
 [K type int | string]     // 具体类型集合
 [V proto Drawable]        // proto 组
-[T Hashable]
-[T Iterable]
-[T Hashable & Drawable]
-[T Iterable & Drawable]
+[T proto Hashable]
+[T proto Iterable]
+[T proto Hashable & Drawable]
+[T proto Iterable & Drawable]
 ```
 
-`Hashable`、`Iterable[T]`、`Callable` 都是默认导入的 prelude proto；内置容器自动满足 `Hashable` / `Iterable`，用户类型通过 `dict_hash` / `iter(self): generator[T]` 满足。
+约束必须显式写 `any`、`type` 或 `proto`；`[T Hashable]`、`[T int | string]`
+这类简写不再接受。`Hashable`、`Iterable[T]`、`Callable` 都是默认导入的
+prelude proto；内置容器自动满足 `Hashable` / `Iterable`，用户类型通过
+`dict_hash` / `iter(self): generator[T]` 满足。
 
 实例化：
 
@@ -422,11 +425,11 @@ g(1);
 泛型 proto 按结构式签名匹配：
 
 ```text
-func need[T Keyed](x: T): T { return x; }
-func need_int[T Keyed[int]](x: T): T { return x; }
+func need[T proto Keyed](x: T): T { return x; }
+func need_int[T proto Keyed[int]](x: T): T { return x; }
 
 // 约束也可以引用当前类型参数：key() 必须返回 T 本身
-func need_self[T Keyed[T]](x: T): T { return x; }
+func need_self[T proto Keyed[T]](x: T): T { return x; }
 
 x is Keyed        // 允许
 x is Keyed[int]   // 错误

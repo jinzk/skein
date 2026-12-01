@@ -407,6 +407,11 @@ def run_cases():
           "struct Bad[T type int | string = bool] { }\n",
           stderr="type error: default type bool does not satisfy the constraint for T")
 
+    check("generic constrained default type",
+          "struct Box[K type int | string = int] { value: K; }\n"
+          "let b: Box = Box { value: 1 };\n",
+          not_stderr="type error")
+
     check("generic constraint rejects concrete type in and-group",
           "struct Bad[T type int & Hashable] { }\n",
           stderr="type error: concrete type int cannot be used with '&' in the constraint for T")

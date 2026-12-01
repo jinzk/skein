@@ -1051,12 +1051,26 @@ func identity[T any](x: T): T {
 `type` / `proto` 在类型参数约束列表中都是 contextual 标记，只在该位置生效；
 `proto` 另外作为协议声明关键字全局保留。
 
-- 每个约束必须显式写 `any`、`type` 或 `proto`；不再接受 `[T Hashable]`、
-  `[T int | string]` 这类简写；
+- 每个约束必须显式写 `any`、`type` 或 `proto`；
 - `[T]`、`[T type]` 不合法；
 - 一个参数的约束不能混用 `&` 和 `|`；
 - `Hashable` / `Iterable` / `Callable` 是默认导入的 prelude proto，可参与 `&`，不能作为 `|` 成员；
 - proto 不是类型实参：`Box[Keyed]` 非法。
+
+默认类型参数：
+
+```text
+struct Box[T = any] { value: T; }
+struct Num[T type int | string = int] { value: T; }
+func make_list[T = int](): list[T] { return []; }
+```
+
+- `[T = Default]` 表示无额外约束的默认类型实参；
+- `[T constraint = Default]` 表示同时声明约束和默认值，`Default` 必须满足该约束；
+- 默认类型参数必须位于参数列表末尾；一个有默认值的参数之后不能再出现无默认值的参数；
+- 实例化时可以省略尾部默认实参：`Box` 使用默认值，`Box[string]` 覆盖对应位置；
+- 泛型函数也可使用默认类型参数，调用时无法推断或未显式提供时使用默认值；
+- 默认值是类型表达式，不是值表达式；`[T = any]` 仍表示默认类型为 `any`。
 
 实例化和推断：
 

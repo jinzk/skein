@@ -393,10 +393,23 @@ func identity[T any](x: T): T {
 [T proto Iterable & Drawable]
 ```
 
-约束必须显式写 `any`、`type` 或 `proto`；`[T Hashable]`、`[T int | string]`
-这类简写不再接受。`Hashable`、`Iterable[T]`、`Callable` 都是默认导入的
-prelude proto；内置容器自动满足 `Hashable` / `Iterable`，用户类型通过
+约束必须显式写 `any`、`type` 或 `proto`。`Hashable`、`Iterable[T]`、`Callable`
+都是默认导入的 prelude proto；内置容器自动满足 `Hashable` / `Iterable`，用户类型通过
 `dict_hash` / `iter(self): generator[T]` 满足。
+
+默认类型参数：
+
+```text
+struct Box[T = any] { value: T; }
+struct Num[T type int | string = int] { value: T; }
+func make_list[T = int](): list[T] { return []; }
+```
+
+- `[T = Default]` 无额外约束，只提供默认类型；
+- `[T constraint = Default]` 同时声明约束和默认值，`Default` 必须满足约束；
+- 默认类型参数必须放在末尾；有默认值的参数后面不能再跟无默认值的参数；
+- 使用时可以省略尾部默认实参，例如 `Box`、`Num`、`make_list()`；
+- 默认值是类型表达式，不是值表达式。
 
 实例化：
 

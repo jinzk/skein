@@ -286,24 +286,3 @@ let caps = std.sys.capabilities();
 let t = std.thread.spawn_script("worker.skein", msg, {"channel": 1});
 let reply = t.channel.recv(1000);
 ```
-
-## 泛型约束必须显式标记
-
-泛型约束不再接受省略 `type` / `proto` 的简写。约束类别必须显式写出：
-
-```text
-// 旧写法
-struct Box[T Hashable] { ... }
-struct Box[T int | string] { ... }
-
-// 新写法
-struct Box[T proto Hashable] { ... }
-struct Box[T type int | string] { ... }
-```
-
-`[T any]` 保持不变；`[T = any]` 作为默认类型实参仍然合法。`proto` 标记作用于
-整个约束表达式，因此多个 proto 组合写：
-
-```text
-[T proto Hashable & Drawable]
-```

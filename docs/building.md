@@ -6,10 +6,13 @@
 ## 构建与运行
 
 ```bash
-cmake -S . -B build -G Ninja
+cmake -S . -B build
 cmake --build build
 ./build/skein
 ```
+
+本文件后续示例使用 `-G Ninja`；也可省略该参数，使用 CMake 默认生成器
+（GNU Make、MSBuild 等），两者都可正常构建。
 
 字节码 VM 默认启用；`--no-vm` / `SKEIN_VM=0` 可切回 AST 解释器。
 `--vm` / `SKEIN_VM=1` 仍可用于显式指定 VM。`SKEIN_VM_TRACE=1` 会打印

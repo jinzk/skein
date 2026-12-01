@@ -16,7 +16,8 @@ Skein 是一门动态类型脚本语言，面向数据处理、并发和网络�
 
 ### 依赖
 
-- CMake 3.24+（默认 JIT 构建；关闭 JIT 时最低 3.10）、Ninja、Flex、Bison；
+- CMake 3.24+（默认 JIT 构建；关闭 JIT 时最低 3.10）、Flex、Bison；
+- Ninja、GNU Make 或其他 CMake 生成器（任选其一；未指定 `-G` 时使用默认生成器）；
 - 支持 C++20 的编译器；
 - libuv、Boost.Context、PCRE2；
 - 可选：OpenSSL（TLS）、libffi >= 3.3（FFI）、zlib / Brotli / nghttp2（压缩与 HTTP/2）、SQLite / libpq / MariaDB Connector-C（`std.db`）、mimalloc（可选分配器，Windows/Linux）、Python 3（测试与工具）；
@@ -32,7 +33,7 @@ sudo apt install libssl-dev        # 需要 TLS 时
 ### 构建
 
 ```bash
-cmake -S . -B build -G Ninja
+cmake -S . -B build              # 也可加 -G Ninja
 cmake --build build
 ```
 

@@ -784,7 +784,8 @@ complex.sinh(z) / cosh(z) / tanh(z) -> Complex
 `std.tensor` 是 C++ 内建模块。`tensor` 是内建 COW 值类型，语义类似
 `bytes`：复制共享底层存储，写入返回新值，不会隐式修改原 tensor。
 
-当前 M2 提供存储、元数据、一维 flat 访问和共享视图：
+当前实现提供存储、元数据、一维 flat 访问、共享视图、逐元素运算、
+归约和矩阵乘：
 
 ```skein
 import std;
@@ -833,6 +834,9 @@ tensor.astype(t, dtype)                   -> tensor
 tensor.add(a, b) / sub / mul / div        -> tensor
 tensor.neg(t) / scale(t, factor)          -> tensor
 tensor.sum(t) / mean(t) / min(t) / max(t) -> number
+tensor.matmul(a, b)                       -> tensor
+tensor.equal(a, b)                        -> bool
+tensor.all_close(a, b)                    -> bool
 ```
 
 规则：
@@ -859,13 +863,27 @@ tensor.sum(t) / mean(t) / min(t) / max(t) -> number
   `tensor.overflow`；`mean` 返回浮点值；
 - 空 tensor 的 `sum` 返回 0；`mean` / `min` / `max` 对空 tensor 报
   `tensor.shape`；
+- `matmul` 只接受 rank 2，内维必须匹配，结果为 `(m, n)`；非连续输入在
+  入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
+- `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
+  使用 `rtol = 1e-5`、`atol = 1e-8`，整数 dtype 仍按精确值比较；
 - tensor 相等按 dtype、shape 和逐元素值比较；空 tensor 为假值；
-- tensor 不可作为 dict / set key；
-- 错误 kind 使用 `tensor.shape` / `tensor.shape_mismatch` /
-  `tensor.dtype_mismatch` / `tensor.rank` / `tensor.index` /
-  `tensor.overflow` / `tensor.not_contiguous` / `tensor.unsupported_dtype`。
+- tensor 不可作为 dict / set key。
+
+错误 kind：
+
+| kind | 触发条件 |
+| --- | --- |
+| `tensor.shape` | shape 非法、shape 乘积/字节数溢出、空 tensor 无法归约 |
+| `tensor.shape_mismatch` | 逐元素运算 shape 不同、reshape 元素数不同、matmul 内维不同 |
+| `tensor.dtype_mismatch` | 运算、dot、matmul 或赋值 dtype 不同 |
+| `tensor.rank` | rank 超过 8，或 Vector / Matrix / matmul 的 rank 不符合要求 |
+| `tensor.index` | flat index、slice 范围、维度或视图越界 |
+| `tensor.overflow` | 整数算术、整数归约/点积/矩阵乘或索引元数据溢出 |
+| `tensor.not_contiguous` | 非连续布局无法做 reshape |
+| `tensor.unsupported_dtype` | 未知 dtype，或整数 tensor 调用 `tensor.div` |
 
 ### std.linalg
 
@@ -890,6 +908,13 @@ std.console.write_line(str(std.tensor.to_list(col.to_tensor()))); // [2.0, 5.0]
 let updated = m.set_row(0, Vector.new(
   std.tensor.from_list([7.0, 8.0, 9.0])));
 std.console.write_line(str(std.tensor.to_list(updated.to_tensor())));
+
+let v = Vector.new(std.tensor.from_list([1.0, 2.0, 3.0]));
+std.console.write_line(str(linalg.dot(v, v))); // 14.0
+
+let product = linalg.matmul(m, Matrix.new(
+  std.tensor.from_list([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])));
+std.console.write_line(str(std.tensor.shape(product.to_tensor()))); // [2, 2]
 ```
 
 API：
@@ -905,6 +930,9 @@ m.row(i)                    -> Vector
 m.col(j)                    -> Vector
 m.set_row(i, v)             -> Matrix
 m.set_col(j, v)             -> Matrix
+
+linalg.dot(v, w)            -> number
+linalg.matmul(a, b)         -> Matrix
 ```
 
 `import std.linalg;` 后类型名 `Vector` / `Matrix` 直接可见。
@@ -916,7 +944,10 @@ m.set_col(j, v)             -> Matrix
   调用 `contiguous()`；
 - `row` / `col` 的写入不会隐式写回父矩阵；
 - `set_row` / `set_col` 返回新的 `Matrix`，并校验长度、dtype 与索引；
-- 当前 M4 只提供包装和行/列访问；`dot` / `matmul` 在 M5 加入。
+- `linalg.dot` 要求两个 rank 1 Vector 长度一致，返回 number；
+- `linalg.matmul` 要求两个 Matrix，委托 `tensor.matmul`，返回新的 Matrix；
+- `matmul` 的输入 shape 必须满足 `(m, k) * (k, n) -> (m, n)`；非连续输入
+  在算法入口显式连续化。
 
 ### std.fsm
 
@@ -4893,6 +4924,9 @@ std.tensor.sum
 std.tensor.mean
 std.tensor.min
 std.tensor.max
+std.tensor.matmul
+std.tensor.equal
+std.tensor.all_close
 
 std.console.write
 std.console.write_line

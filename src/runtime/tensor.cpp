@@ -1,6 +1,7 @@
 #include "tensor.h"
 #include "tensor_simd.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -173,6 +174,35 @@ void scalar_scale_f64(const double *a, double factor, double *out,
                       std::size_t count) {
     for (std::size_t i = 0; i < count; ++i)
         out[i] = a[i] * factor;
+}
+
+void scalar_matmul_f32(const float *a, const float *b, float *out,
+                       std::size_t m, std::size_t k, std::size_t n) {
+    std::vector<double> row(n, 0.0);
+    for (std::size_t i = 0; i < m; ++i) {
+        std::fill(row.begin(), row.end(), 0.0);
+        for (std::size_t p = 0; p < k; ++p) {
+            const double factor = (double)a[i * k + p];
+            for (std::size_t j = 0; j < n; ++j)
+                row[j] += factor * (double)b[p * n + j];
+        }
+        for (std::size_t j = 0; j < n; ++j)
+            out[i * n + j] = (float)row[j];
+    }
+}
+
+void scalar_matmul_f64(const double *a, const double *b, double *out,
+                       std::size_t m, std::size_t k, std::size_t n) {
+    std::vector<double> row(n, 0.0);
+    for (std::size_t i = 0; i < m; ++i) {
+        std::fill(row.begin(), row.end(), 0.0);
+        for (std::size_t p = 0; p < k; ++p) {
+            const double factor = a[i * k + p];
+            for (std::size_t j = 0; j < n; ++j)
+                row[j] += factor * b[p * n + j];
+        }
+        std::copy(row.begin(), row.end(), out + i * n);
+    }
 }
 
 } // namespace
@@ -912,6 +942,101 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
     return true;
 }
 
+bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                   tensor_storage_ptr *out, tensor_error *error) {
+    if (!a || !b) {
+        fail(error, "tensor.shape", "cannot multiply an empty tensor");
+        return false;
+    }
+    if (a->rank() != 2 || b->rank() != 2) {
+        fail(error, "tensor.rank", "tensor.matmul requires rank-2 operands");
+        return false;
+    }
+    if (a->dtype != b->dtype) {
+        fail(error, "tensor.dtype_mismatch",
+             "matmul operands must have the same dtype");
+        return false;
+    }
+    if (a->shape[1] != b->shape[0]) {
+        fail(error, "tensor.shape_mismatch",
+             "matmul inner dimensions do not match");
+        return false;
+    }
+    tensor_storage_ptr left = a;
+    tensor_storage_ptr right = b;
+    if (!left->is_contiguous()) {
+        left = tensor_contiguous_copy(a, error);
+        if (!left)
+            return false;
+    }
+    if (!right->is_contiguous()) {
+        right = tensor_contiguous_copy(b, error);
+        if (!right)
+            return false;
+    }
+
+    const std::size_t m = a->shape[0];
+    const std::size_t k = a->shape[1];
+    const std::size_t n = b->shape[1];
+    tensor_storage_ptr dst =
+        tensor_new_storage(a->dtype, {m, n}, error);
+    if (!dst)
+        return false;
+
+    if (is_integer_dtype(a->dtype)) {
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t j = 0; j < n; ++j) {
+                std::int64_t sum = 0;
+                for (std::size_t p = 0; p < k; ++p) {
+                    std::int64_t lvalue = 0;
+                    std::int64_t rvalue = 0;
+                    std::int64_t product = 0;
+                    if (!read_integer(*left, i * k + p, &lvalue) ||
+                        !read_integer(*right, p * n + j, &rvalue)) {
+                        fail(error, "tensor.index",
+                             "invalid tensor element index");
+                        return false;
+                    }
+                    if (!checked_mul_i64(lvalue, rvalue, &product) ||
+                        !checked_add_i64(sum, product, &sum)) {
+                        fail(error, "tensor.overflow",
+                             "integer matmul overflow");
+                        return false;
+                    }
+                }
+                if (!tensor_write_int64(*dst, i * n + j, sum, error))
+                    return false;
+            }
+        }
+        *out = std::move(dst);
+        return true;
+    }
+
+    if (a->dtype == TENSOR_F32) {
+        const float *l = reinterpret_cast<const float *>(
+            left->bytes() + left->offset);
+        const float *r = reinterpret_cast<const float *>(
+            right->bytes() + right->offset);
+        float *target = reinterpret_cast<float *>(dst->bytes());
+        if (tensor_simd_avx2_enabled())
+            tensor_simd_matmul_f32(l, r, target, m, k, n);
+        else
+            scalar_matmul_f32(l, r, target, m, k, n);
+    } else {
+        const double *l = reinterpret_cast<const double *>(
+            left->bytes() + left->offset);
+        const double *r = reinterpret_cast<const double *>(
+            right->bytes() + right->offset);
+        double *target = reinterpret_cast<double *>(dst->bytes());
+        if (tensor_simd_avx2_enabled())
+            tensor_simd_matmul_f64(l, r, target, m, k, n);
+        else
+            scalar_matmul_f64(l, r, target, m, k, n);
+    }
+    *out = std::move(dst);
+    return true;
+}
+
 double tensor_read_double(const tensor_storage &storage, std::size_t flat) {
     std::size_t byte_offset = 0;
     if (!storage.flat_byte_offset(flat, &byte_offset))
@@ -1072,6 +1197,26 @@ bool tensor_equal(const tensor_storage &a, const tensor_storage &b) {
                 break;
             }
         }
+    }
+    return true;
+}
+
+bool tensor_all_close(const tensor_storage &a, const tensor_storage &b,
+                      double rtol, double atol) {
+    if (a.dtype != b.dtype || a.shape != b.shape)
+        return false;
+    if (is_integer_dtype(a.dtype))
+        return tensor_equal(a, b);
+    const std::size_t count = a.count();
+    for (std::size_t i = 0; i < count; ++i) {
+        const double left = tensor_read_double(a, i);
+        const double right = tensor_read_double(b, i);
+        if (left == right)
+            continue;
+        if (std::isnan(left) || std::isnan(right))
+            return false;
+        if (std::fabs(left - right) > atol + rtol * std::fabs(right))
+            return false;
     }
     return true;
 }

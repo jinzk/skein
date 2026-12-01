@@ -618,7 +618,10 @@ enum bifs {
     B_tensor_sum,
     B_tensor_mean,
     B_tensor_min,
-    B_tensor_max
+    B_tensor_max,
+    B_tensor_matmul,
+    B_tensor_equal,
+    B_tensor_all_close
 };
 
 #endif

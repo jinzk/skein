@@ -129,6 +129,8 @@ bool tensor_scale(const tensor_storage_ptr &a, double factor,
                   tensor_storage_ptr *out, tensor_error *error);
 bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
                    tensor_number *out, tensor_error *error);
+bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                   tensor_storage_ptr *out, tensor_error *error);
 
 double tensor_read_double(const tensor_storage &storage, std::size_t flat);
 /* Converts and stores one logical element.  Integer overflow and non-finite
@@ -141,6 +143,9 @@ bool tensor_write_int64(tensor_storage &storage, std::size_t flat,
 
 /* Raw element comparison, independent of stride layout. */
 bool tensor_equal(const tensor_storage &a, const tensor_storage &b);
+/* Floating-point approximate equality; integer dtypes compare exactly. */
+bool tensor_all_close(const tensor_storage &a, const tensor_storage &b,
+                      double rtol, double atol);
 std::string tensor_to_string(const tensor_storage &storage);
 
 #endif

@@ -1,8 +1,10 @@
 #include "tensor_simd.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <vector>
 
 #ifndef SKEIN_SIMD
 #define SKEIN_SIMD 0
@@ -79,6 +81,37 @@ bool avx2_available() {
                       std::size_t count) {
     for (std::size_t i = 0; i < count; ++i)
         out[i] = a[i] * factor;
+}
+
+[[maybe_unused]] void scalar_matmul_f32(const float *a, const float *b,
+                                        float *out, std::size_t m,
+                                        std::size_t k, std::size_t n) {
+    std::vector<double> row(n, 0.0);
+    for (std::size_t i = 0; i < m; ++i) {
+        std::fill(row.begin(), row.end(), 0.0);
+        for (std::size_t p = 0; p < k; ++p) {
+            const double factor = (double)a[i * k + p];
+            for (std::size_t j = 0; j < n; ++j)
+                row[j] += factor * (double)b[p * n + j];
+        }
+        for (std::size_t j = 0; j < n; ++j)
+            out[i * n + j] = (float)row[j];
+    }
+}
+
+[[maybe_unused]] void scalar_matmul_f64(const double *a, const double *b,
+                                        double *out, std::size_t m,
+                                        std::size_t k, std::size_t n) {
+    std::vector<double> row(n, 0.0);
+    for (std::size_t i = 0; i < m; ++i) {
+        std::fill(row.begin(), row.end(), 0.0);
+        for (std::size_t p = 0; p < k; ++p) {
+            const double factor = a[i * k + p];
+            for (std::size_t j = 0; j < n; ++j)
+                row[j] += factor * b[p * n + j];
+        }
+        std::copy(row.begin(), row.end(), out + i * n);
+    }
 }
 
 [[maybe_unused]] double scalar_sum_f32(const float *a, std::size_t count) {
@@ -341,6 +374,54 @@ SKEIN_AVX2_TARGET double max_f64(const double *a, std::size_t count) {
         result = std::fmax(result, a[i]);
     return result;
 }
+
+SKEIN_AVX2_TARGET void matmul_f32(const float *a, const float *b, float *out,
+                                  std::size_t m, std::size_t k,
+                                  std::size_t n) {
+    std::vector<double> row(n, 0.0);
+    for (std::size_t i = 0; i < m; ++i) {
+        std::fill(row.begin(), row.end(), 0.0);
+        for (std::size_t p = 0; p < k; ++p) {
+            const __m256d factor = _mm256_set1_pd((double)a[i * k + p]);
+            std::size_t j = 0;
+            for (; j + 4 <= n; j += 4) {
+                __m256d values = _mm256_cvtps_pd(
+                    _mm_loadu_ps(b + p * n + j));
+                __m256d accumulated = _mm256_loadu_pd(row.data() + j);
+                accumulated = _mm256_add_pd(
+                    accumulated, _mm256_mul_pd(factor, values));
+                _mm256_storeu_pd(row.data() + j, accumulated);
+            }
+            for (; j < n; ++j)
+                row[j] += (double)a[i * k + p] * (double)b[p * n + j];
+        }
+        for (std::size_t j = 0; j < n; ++j)
+            out[i * n + j] = (float)row[j];
+    }
+}
+
+SKEIN_AVX2_TARGET void matmul_f64(const double *a, const double *b,
+                                  double *out, std::size_t m, std::size_t k,
+                                  std::size_t n) {
+    std::vector<double> row(n, 0.0);
+    for (std::size_t i = 0; i < m; ++i) {
+        std::fill(row.begin(), row.end(), 0.0);
+        for (std::size_t p = 0; p < k; ++p) {
+            const __m256d factor = _mm256_set1_pd(a[i * k + p]);
+            std::size_t j = 0;
+            for (; j + 4 <= n; j += 4) {
+                __m256d accumulated = _mm256_loadu_pd(row.data() + j);
+                accumulated = _mm256_add_pd(
+                    accumulated,
+                    _mm256_mul_pd(factor, _mm256_loadu_pd(b + p * n + j)));
+                _mm256_storeu_pd(row.data() + j, accumulated);
+            }
+            for (; j < n; ++j)
+                row[j] += a[i * k + p] * b[p * n + j];
+        }
+        std::copy(row.begin(), row.end(), out + i * n);
+    }
+}
 #endif // SKEIN_TENSOR_AVX2
 
 } // namespace
@@ -479,5 +560,21 @@ double tensor_simd_max_f64(const double *a, std::size_t count) {
     return max_f64(a, count);
 #else
     return scalar_max_f64(a, count);
+#endif
+}
+void tensor_simd_matmul_f32(const float *a, const float *b, float *out,
+                            std::size_t m, std::size_t k, std::size_t n) {
+#if SKEIN_TENSOR_AVX2
+    matmul_f32(a, b, out, m, k, n);
+#else
+    scalar_matmul_f32(a, b, out, m, k, n);
+#endif
+}
+void tensor_simd_matmul_f64(const double *a, const double *b, double *out,
+                            std::size_t m, std::size_t k, std::size_t n) {
+#if SKEIN_TENSOR_AVX2
+    matmul_f64(a, b, out, m, k, n);
+#else
+    scalar_matmul_f64(a, b, out, m, k, n);
 #endif
 }

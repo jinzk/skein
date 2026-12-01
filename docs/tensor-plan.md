@@ -392,3 +392,13 @@ P1 完成需同时满足：
 - 基准数据已记录；
 - 原生模块 ABI 未变化；
 - `docs/roadmap.md` 将该项移入已完成或更新状态。
+
+## 10. 实施状态
+
+M1–M5 已完成：COW tensor、视图、逐元素、归约、AVX2/标量 kernel、
+`std.linalg` 的 Vector/Matrix 包装、`dot` 和 `matmul`。
+
+M6 收尾已完成 Windows MinGW-w64 全量 ctest、AST/VM/JIT、`SKEIN_SIMD=OFF`
+构建、WSL ASan/UBSan/LSan/TSan 定向测试、文档同步、边界检查和
+`tools/bench_tensor.skein` 基准记录。`det`、`solve`、`inverse` 与
+LU/QR/SVD 等分解算法仍不在 P1 范围内。

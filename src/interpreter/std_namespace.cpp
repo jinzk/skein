@@ -332,6 +332,9 @@ value_t *build_namespace_impl() {
         {"mean", B_tensor_mean},
         {"min", B_tensor_min},
         {"max", B_tensor_max},
+        {"matmul", B_tensor_matmul},
+        {"equal", B_tensor_equal},
+        {"all_close", B_tensor_all_close},
     });
     root->payload->items.push_back(std::make_pair(
         newstrval("tensor"), tensor_module));

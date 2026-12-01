@@ -37,6 +37,9 @@ const char *tensor_builtin_name(int functype) {
         case B_tensor_mean: return "std.tensor.mean";
         case B_tensor_min: return "std.tensor.min";
         case B_tensor_max: return "std.tensor.max";
+        case B_tensor_matmul: return "std.tensor.matmul";
+        case B_tensor_equal: return "std.tensor.equal";
+        case B_tensor_all_close: return "std.tensor.all_close";
         default: return "tensor function";
     }
 }
@@ -643,6 +646,44 @@ struct value_t *call_tensor_builtin(
             else if (functype == B_tensor_max)
                 op = TENSOR_MAX;
             return apply_reduction(functype, args[0], op);
+        }
+        case B_tensor_matmul: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            struct tensor_value_t *left = require_tensor(functype, args[0]);
+            struct tensor_value_t *right = require_tensor(functype, args[1]);
+            if (!left || !right)
+                return NULL;
+            tensor_error error;
+            const tensor_storage_ptr &left_storage = tensor_storage_of(left);
+            const tensor_storage_ptr &right_storage = tensor_storage_of(right);
+            if (!left_storage || !right_storage) {
+                error.set("tensor.shape", "cannot multiply an empty tensor");
+                return raise_tensor_error(error);
+            }
+            tensor_storage_ptr result;
+            if (!tensor_matmul(left_storage, right_storage, &result, &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_tensor_equal:
+        case B_tensor_all_close: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            struct tensor_value_t *left = require_tensor(functype, args[0]);
+            struct tensor_value_t *right = require_tensor(functype, args[1]);
+            if (!left || !right)
+                return NULL;
+            const tensor_storage_ptr &left_storage = tensor_storage_of(left);
+            const tensor_storage_ptr &right_storage = tensor_storage_of(right);
+            if (!left_storage || !right_storage)
+                return newboolval(left_storage == right_storage);
+            const bool equal =
+                functype == B_tensor_equal
+                    ? tensor_equal(*left_storage, *right_storage)
+                    : tensor_all_close(*left_storage, *right_storage, 1e-5,
+                                       1e-8);
+            return newboolval(equal);
         }
         default:
             yyerror("unknown built-in function %d", functype);

@@ -91,6 +91,12 @@ def run_cases():
         "std.console.write_line(str(std.tensor.to_list(std.tensor.div(xd, yd))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.neg(xd))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.scale(xd, 0.5))));\n"
+        "let ma = std.tensor.full([33, 17], 1.25);\n"
+        "let mb = std.tensor.full([17, 9], 2.0);\n"
+        "std.console.write_line(str(std.tensor.sum(std.tensor.matmul(ma, mb))));\n"
+        "let maf = std.tensor.full([17, 13], 1.25, \"f32\");\n"
+        "let mbf = std.tensor.full([13, 7], 2.0, \"f32\");\n"
+        "std.console.write_line(str(std.tensor.sum(std.tensor.matmul(maf, mbf))));\n"
     )
     simd_expected = [
         "3587.5",
@@ -106,6 +112,8 @@ def run_cases():
         "[0.5, 1.0, 1.5, 2.0, 2.5]",
         "[-1.0, -2.0, -3.0, -4.0, -5.0]",
         "[0.5, 1.0, 1.5, 2.0, 2.5]",
+        "12622.5",
+        "3867.5",
     ]
     check(
         "tensor scalar kernels",

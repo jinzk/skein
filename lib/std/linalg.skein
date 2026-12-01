@@ -126,4 +126,16 @@ package linalg {
       return Matrix.new(out);
     }
   }
+
+  export func dot(a: Vector, b: Vector): number {
+    if (a.len() != b.len()) {
+      std.error.fail!(std.error.new(
+        "tensor.shape_mismatch", "dot operands must have the same length"));
+    }
+    return std.tensor.sum(std.tensor.mul(a.to_tensor(), b.to_tensor()));
+  }
+
+  export func matmul(a: Matrix, b: Matrix): Matrix {
+    return Matrix.new(std.tensor.matmul(a.to_tensor(), b.to_tensor()));
+  }
 }

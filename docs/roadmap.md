@@ -35,6 +35,7 @@
 | `std.cache`（M7）/ `std.kv` | 已完成 | 维护中；Valkey 独立 CI 服务可按需补 |
 | `std.config` 格式矩阵 | 按需 | JSON 已内置；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列独立计划，不进入默认格式矩阵 |
 | FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |
+| 向量 / 矩阵 / 张量（P1） | 已完成 | `tensor` / `std.tensor` / `std.linalg` P1 API、视图、逐元素、归约、matmul、AVX2 / 标量 fallback、COW 和跨线程测试已落地；`det` / `solve` / `inverse` / 分解算法仍按需 |
 
 ### 1.2 最近完成
 
@@ -47,6 +48,7 @@
 - M11：用户宏 v1、跨包宏、G1–G6 泛型实参 / `type` 片段 / formatter / lint / LSP / VM-JIT 同步
 - 标准库 API 清理：旧名删除、`std.*` 规范路径、`length()` / `iter()` 方法化
 - `std` 异步 API 与 fiber 模型对齐：`*_async` 普通值返回、fiber guard、`await` / `launch` 语义与 ABI 保留
+- Tensor P1：`std.tensor` 的 COW 存储、视图、逐元素/归约、AVX2/标量 kernel、`matmul`，以及 `std.linalg` 的 Vector / Matrix、`dot` / `matmul`
 - 平台范围收敛：仅 64 位 CPU，x86-32 / arm32 明确不支持
 
 ---
@@ -64,7 +66,6 @@
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
 | 旧编码后端 | 有 GB18030-2022 / Big5 / Shift_JIS / EUC-JP 等真实输入 | 作为 `std` 编码后端扩展，按编码模块接入 |
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
-| 向量 / 矩阵 / 张量 | 出现明确的数值、图形或 ML 需求 | 以 tensor 作为统一存储和 kernel 基础，向量/矩阵是 rank 1/2 的名义包装类型，包装 tensor 且不拥有独立 buffer、不单独实现 SIMD 路径；构造时校验 rank，操作委托 tensor kernel，`std.linalg` 在向量/矩阵之上提供线性代数操作。Tensor 是内建 COW 值类型（类似 `bytes`，不是 userdata），采用值语义 + COW；包装类型读取共享 tensor handle，写入触发 COW 分离，且不隐式写回父矩阵；显式修改父矩阵使用 `set_row` / `set_col`。`matrix.row(i)` / `matrix.col(j)` 返回 Vector 包装类型；列包装需要 stride 支持或显式连续化。tensor 只做 runtime 对象和普通函数，不做类型级 shape/rank、`t[i, j]` 或多维 slice；dtype 作为 runtime storage metadata，不是语言标量类型，第一版覆盖 `f32` / `f64` / `i32` / `i64`，第二阶段再评估 `i8` / `i16` / `u8` / `u16` / `u32` / `u64` / `f16` / `bf16`，`i4` / `f8`（e4m3 / e5m2）和自定义量化格式仅在明确 ML / 存储需求时加入；后端采用 row-major 连续布局、运行时 CPU 特性检测的 SIMD kernel 和标量 fallback，混合 dtype 默认要求显式 `astype`，归约/矩阵乘可指定 `accum_dtype`。开发计划见 [`tensor-plan.md`](tensor-plan.md)。 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |

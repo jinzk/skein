@@ -36,5 +36,9 @@ double tensor_simd_min_f32(const float *a, std::size_t count);
 double tensor_simd_min_f64(const double *a, std::size_t count);
 double tensor_simd_max_f32(const float *a, std::size_t count);
 double tensor_simd_max_f64(const double *a, std::size_t count);
+void tensor_simd_matmul_f32(const float *a, const float *b, float *out,
+                            std::size_t m, std::size_t k, std::size_t n);
+void tensor_simd_matmul_f64(const double *a, const double *b, double *out,
+                            std::size_t m, std::size_t k, std::size_t n);
 
 #endif

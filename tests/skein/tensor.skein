@@ -344,4 +344,57 @@ ts_test("tensor arithmetic errors", func() {
   }), "tensor.overflow");
 });
 
+ts_test("tensor matmul", func() {
+  let a = std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
+  let b = std.tensor.from_list([[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]]);
+  let c = std.tensor.matmul(a, b);
+  ts_eq(std.tensor.shape(c), [2, 2]);
+  ts_eq(std.tensor.to_list(c), [58.0, 64.0, 139.0, 154.0]);
+
+  let ai = std.tensor.from_list([[1, 2], [3, 4]], "i32");
+  let bi = std.tensor.from_list([[5, 6], [7, 8]], "i32");
+  ts_eq(std.tensor.to_list(std.tensor.matmul(ai, bi)), [19, 22, 43, 50]);
+
+  let empty = std.tensor.matmul(std.tensor.zeros([2, 0]),
+                                std.tensor.zeros([0, 3]));
+  ts_eq(std.tensor.shape(empty), [2, 3]);
+  ts_eq(std.tensor.to_list(empty), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+});
+
+ts_test("tensor equality helpers", func() {
+  let a = std.tensor.from_list([1.0, 2.0]);
+  let b = std.tensor.from_list([1.0, 2.0]);
+  let c = std.tensor.from_list([1.0, 2.000001]);
+  let d = std.tensor.from_list([1.0, 2.1]);
+
+  ts_true(std.tensor.equal(a, b));
+  ts_false(std.tensor.equal(a, c));
+  ts_true(std.tensor.all_close(a, b));
+  ts_true(std.tensor.all_close(a, c));
+  ts_false(std.tensor.all_close(a, d));
+  ts_true(std.tensor.equal(std.tensor.zeros([0]), std.tensor.zeros([0])));
+
+  let i = std.tensor.from_list([1, 2], "i32");
+  let j = std.tensor.from_list([1, 2], "i32");
+  ts_true(std.tensor.equal(i, j));
+  ts_true(std.tensor.all_close(i, j));
+});
+
+ts_test("tensor matmul errors", func() {
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.matmul(std.tensor.zeros([2, 2]), std.tensor.zeros([3, 2]));
+  }), "tensor.shape_mismatch");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.matmul(std.tensor.zeros([2, 2], "i32"),
+                      std.tensor.zeros([2, 2]));
+  }), "tensor.dtype_mismatch");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.matmul(std.tensor.zeros([2]), std.tensor.zeros([2]));
+  }), "tensor.rank");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.matmul(std.tensor.full([2, 2], 100000, "i32"),
+                      std.tensor.full([2, 2], 100000, "i32"));
+  }), "tensor.overflow");
+});
+
 ts_finish();

@@ -226,6 +226,8 @@ endif()
 add_library(skein_runtime STATIC
   src/runtime/valuetype.cpp
   src/runtime/tensor.cpp
+  src/runtime/tensor_ops.cpp
+  src/runtime/tensor_kernels.cpp
   src/runtime/tensor_simd.cpp
   src/runtime/list_grow.cpp
   src/runtime/string_grow.cpp
@@ -447,6 +449,8 @@ add_library(skein_builtins STATIC
   src/builtins/builtins.cpp
   src/builtins/builtins_math.cpp
   src/builtins/builtins_tensor.cpp
+  src/builtins/builtins_tensor_storage.cpp
+  src/builtins/builtins_tensor_ops.cpp
   src/builtins/builtins_ordering.cpp
   src/builtins/builtins_list.cpp
   src/builtins/builtins_dict.cpp
@@ -1027,6 +1031,20 @@ if(BUILD_TESTING)
   add_test(NAME vm_link_test COMMAND vm_link_test)
   set_tests_properties(vm_link_test PROPERTIES LABELS "core")
 
+  add_executable(tensor_kernel_test
+    tests/test_tensor_kernels.cpp
+  )
+  target_link_libraries(tensor_kernel_test PRIVATE skein_runtime)
+  target_include_directories(tensor_kernel_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/runtime
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/platform
+    ${CMAKE_CURRENT_BINARY_DIR}
+  )
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(tensor_kernel_test PRIVATE -Wall -Wextra)
+  endif()
+  add_test(NAME tensor_kernel_test COMMAND tensor_kernel_test)
+  set_tests_properties(tensor_kernel_test PROPERTIES LABELS "core")
 
   find_package(Python3 COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)

@@ -1,0 +1,179 @@
+#include "tensor_kernels.h"
+#include "tensor_simd.h"
+
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+namespace {
+
+bool close_enough(double left, double right, double epsilon) {
+    if (left == right)
+        return true;
+    if (!std::isfinite(left) || !std::isfinite(right))
+        return false;
+    return std::fabs(left - right) <=
+           epsilon * (1.0 + std::fmax(std::fabs(left), std::fabs(right)));
+}
+
+template <typename T>
+void fill_pair(std::vector<T> &left, std::vector<T> &right,
+               std::size_t count) {
+    left.resize(count);
+    right.resize(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        left[i] = (T)((i % 17) - 8) * (T)0.25;
+        right[i] = (T)((i % 11) + 1) * (T)0.5;
+    }
+}
+
+bool check_binary_f32(std::size_t count) {
+    std::vector<float> left;
+    std::vector<float> right;
+    fill_pair(left, right, count);
+    for (tensor_binary_kind op : {TENSOR_ADD, TENSOR_SUB, TENSOR_MUL,
+                                  TENSOR_DIV}) {
+        std::vector<float> scalar(count);
+        std::vector<float> simd(count);
+        tensor_kernel_binary_f32(left.data(), right.data(), scalar.data(),
+                                 count, op);
+        switch (op) {
+            case TENSOR_ADD:
+                tensor_simd_add_f32(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+            case TENSOR_SUB:
+                tensor_simd_sub_f32(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+            case TENSOR_MUL:
+                tensor_simd_mul_f32(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+            case TENSOR_DIV:
+                tensor_simd_div_f32(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            if (!close_enough(scalar[i], simd[i], 1e-6)) {
+                std::fprintf(stderr,
+                             "f32 binary mismatch count=%zu op=%d index=%zu\n",
+                             count, (int)op, i);
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool check_binary_f64(std::size_t count) {
+    std::vector<double> left;
+    std::vector<double> right;
+    fill_pair(left, right, count);
+    for (tensor_binary_kind op : {TENSOR_ADD, TENSOR_SUB, TENSOR_MUL,
+                                  TENSOR_DIV}) {
+        std::vector<double> scalar(count);
+        std::vector<double> simd(count);
+        tensor_kernel_binary_f64(left.data(), right.data(), scalar.data(),
+                                 count, op);
+        switch (op) {
+            case TENSOR_ADD:
+                tensor_simd_add_f64(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+            case TENSOR_SUB:
+                tensor_simd_sub_f64(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+            case TENSOR_MUL:
+                tensor_simd_mul_f64(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+            case TENSOR_DIV:
+                tensor_simd_div_f64(left.data(), right.data(), simd.data(),
+                                    count);
+                break;
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            if (!close_enough(scalar[i], simd[i], 1e-12)) {
+                std::fprintf(stderr,
+                             "f64 binary mismatch count=%zu op=%d index=%zu\n",
+                             count, (int)op, i);
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool check_reductions(std::size_t count) {
+    std::vector<float> f32(count);
+    std::vector<double> f64(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        f32[i] = (float)((i % 17) - 8) * 0.25f;
+        f64[i] = (double)((i % 17) - 8) * 0.25;
+    }
+    const double f32_sum_scalar = tensor_kernel_sum_f32(f32.data(), count);
+    const double f32_sum_simd = tensor_simd_sum_f32(f32.data(), count);
+    if (!close_enough(f32_sum_scalar, f32_sum_simd, 1e-6)) {
+        std::fprintf(stderr, "f32 sum mismatch count=%zu\n", count);
+        return false;
+    }
+    const double f64_sum_scalar = tensor_kernel_sum_f64(f64.data(), count);
+    const double f64_sum_simd = tensor_simd_sum_f64(f64.data(), count);
+    if (!close_enough(f64_sum_scalar, f64_sum_simd, 1e-12)) {
+        std::fprintf(stderr, "f64 sum mismatch count=%zu\n", count);
+        return false;
+    }
+    if (!close_enough(tensor_kernel_min_f32(f32.data(), count),
+                      tensor_simd_min_f32(f32.data(), count), 1e-6) ||
+        !close_enough(tensor_kernel_max_f32(f32.data(), count),
+                      tensor_simd_max_f32(f32.data(), count), 1e-6) ||
+        !close_enough(tensor_kernel_min_f64(f64.data(), count),
+                      tensor_simd_min_f64(f64.data(), count), 1e-12) ||
+        !close_enough(tensor_kernel_max_f64(f64.data(), count),
+                      tensor_simd_max_f64(f64.data(), count), 1e-12)) {
+        std::fprintf(stderr, "reduction mismatch count=%zu\n", count);
+        return false;
+    }
+    return true;
+}
+
+bool check_matmul_f64() {
+    const std::size_t m = 5;
+    const std::size_t k = 7;
+    const std::size_t n = 9;
+    std::vector<double> a(m * k);
+    std::vector<double> b(k * n);
+    for (std::size_t i = 0; i < a.size(); ++i)
+        a[i] = (double)((i % 13) - 6) * 0.5;
+    for (std::size_t i = 0; i < b.size(); ++i)
+        b[i] = (double)((i % 9) + 1) * 0.25;
+    std::vector<double> scalar(m * n);
+    std::vector<double> simd(m * n);
+    tensor_kernel_matmul_f64(a.data(), b.data(), scalar.data(), m, k, n);
+    tensor_simd_matmul_f64(a.data(), b.data(), simd.data(), m, k, n);
+    for (std::size_t i = 0; i < scalar.size(); ++i) {
+        if (!close_enough(scalar[i], simd[i], 1e-12)) {
+            std::fprintf(stderr, "f64 matmul mismatch index=%zu\n", i);
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+int main() {
+    const std::size_t sizes[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 17, 33};
+    for (std::size_t count : sizes) {
+        if (!check_binary_f32(count) || !check_binary_f64(count) ||
+            !check_reductions(count))
+            return 1;
+    }
+    if (!check_matmul_f64())
+        return 1;
+    std::printf("tensor kernel tests passed\n");
+    return 0;
+}

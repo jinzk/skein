@@ -39,7 +39,7 @@ and linked only when the corresponding feature is enabled.
 | PCRE2 | BSD-3-Clause | `std.regex` |
 | OpenSSL 3.x | Apache-2.0 | `std.tls` / `https://` |
 | libffi | MIT | `std.ffi` |
-| mimalloc | MIT | optional Windows allocator |
+| mimalloc | MIT | optional Windows/Linux allocator |
 
 ## Full license texts
 

@@ -16,9 +16,10 @@ Skein 是一门动态类型脚本语言，面向数据处理、并发和网络�
 
 ### 依赖
 
-- CMake、Ninja、Flex、Bison 和支持 C++17 的编译器；
+- CMake 3.24+（默认 JIT 构建；关闭 JIT 时最低 3.10）、Ninja、Flex、Bison；
+- 支持 C++20 的编译器；
 - libuv、Boost.Context、PCRE2；
-- 可选：OpenSSL（TLS）、libffi（FFI）、mimalloc（Windows 分配器）；
+- 可选：OpenSSL（TLS）、libffi >= 3.3（FFI）、zlib / Brotli / nghttp2（压缩与 HTTP/2）、SQLite / libpq / MariaDB Connector-C（`std.db`）、mimalloc（可选分配器，Windows/Linux）、Python 3（测试与工具）；
 - llhttp、utf8proc 和 asmjit 已随仓库提供，不需要额外安装。
 
 Debian / Ubuntu 示例：
@@ -161,6 +162,68 @@ func add(a: int, b: int): int {
 - 函数类型支持参数逆变、返回值协变；
 - 检查强度可用 `SKEIN_TYPECHECK=off|loose|warn|strict` 或 `--typecheck=...` 调整。
 
+### 数据处理与模式匹配
+
+管道、占位符、模式匹配、解构、切片和一等函数让常见的数据处理保持紧凑：
+
+```skein
+
+let squares = (std.utils.range(0, 10)
+  |> std.iter.filter(x -> x % 2 == 0)
+  |> std.iter.map(x -> x * x)
+  |> std.iter.collect());
+
+let desc = match (event) {
+  case {kind: "tool", ok: true, data: d} => "ok: " + str(d);
+  case [head, ...tail] => "list starts with " + str(head);
+  case n if n > 10 => "big";
+  default => "other";
+};
+```
+
+- `|>` 把左侧值插入右侧调用的第一个参数；
+- 调用参数中的 `$` / `$1`–`$9` 是占位符，`add($, 2)` 生成新函数，`add($1, $1)` 复用同一参数；
+- `match` 是表达式，支持字面量、绑定、dict / list / tuple / struct 模式、or-pattern、整数范围和守卫；
+- 支持 Python 风格切片、`for ... in`、标签跳转和 `switch`。
+
+### 组织代码：struct、proto、`ref` 与枚举
+
+`proto` 是协议声明关键字，属于全局保留字；泛型约束列表里的 `proto` / `type` 是
+地位相同的 contextual 标记，`protocol` 不再作为关键字使用。
+
+`struct` 声明数据和方法，`impl` 可追加方法，`proto` 声明结构式接口；枚举支持带载荷变体和穷尽匹配：
+
+```skein
+proto Drawable {
+  func draw(self);
+}
+
+struct Point {
+  x: int;
+  y: int;
+
+  func area(self) {
+    return self.x * self.y;
+  }
+
+  func draw(self) {
+    print("point " + str(self.area()));
+  }
+}
+
+impl Point {
+  func scaled(self, k: int) -> self.area() * k;
+}
+```
+
+- struct 支持字段默认值、内联方法和 copy-with：`Point { ...p, x: 9 }`；
+- `impl Type` 给已有类型追加方法，与内联方法共享方法命名空间；同名重复会报错；
+- 方法支持默认参数、可变参数、装饰器和 generator；
+- enum 支持带字段变体、`impl`、proto 和 `match` 穷尽性检查；enum 方法仍写在 `impl` 中；
+- list / dict / struct 是值语义，内部使用写时复制；
+- 需要共享可变对象时用 `ref T`，弱观察用 `weak T`；强引用环由 GC 回收，`?.` 处理 `null` 和失效弱引用；
+- `ref` / `weak` 不能跨线程发送，用 `std.ref.snapshot()` 取快照，或发送 `std.arena` id。
+
 ### 泛型：类型抽象
 
 函数、`struct`、`enum` 和 `proto` 都可以声明类型参数；类型实参只参与静态检查，运行时擦除：
@@ -235,68 +298,6 @@ demo();
 - `std.task.wait!`、`std.log.log!`、`std.error.recover!` 等是规范路径，部分内置宏还有 `wait!` / `capture!` / `fail!` / `recover!` / `pass!` / `try!` / `catch!` 裸写法；`catch!` 也可写成规范后缀形式 `expr std.error.catch!(e) { ... }`；
 - 泛型负责类型抽象，宏负责语法抽象；规范见 [SYNTAX.md](SYNTAX.md) 的泛型与宏章节。
 
-### 数据处理与模式匹配
-
-管道、占位符、模式匹配、解构、切片和一等函数让常见的数据处理保持紧凑：
-
-```skein
-
-let squares = (std.utils.range(0, 10)
-  |> std.iter.filter(x -> x % 2 == 0)
-  |> std.iter.map(x -> x * x)
-  |> std.iter.collect());
-
-let desc = match (event) {
-  case {kind: "tool", ok: true, data: d} => "ok: " + str(d);
-  case [head, ...tail] => "list starts with " + str(head);
-  case n if n > 10 => "big";
-  default => "other";
-};
-```
-
-- `|>` 把左侧值插入右侧调用的第一个参数；
-- 调用参数中的 `$` / `$1`–`$9` 是占位符，`add($, 2)` 生成新函数，`add($1, $1)` 复用同一参数；
-- `match` 是表达式，支持字面量、绑定、dict / list / tuple / struct 模式、or-pattern、整数范围和守卫；
-- 支持 Python 风格切片、`for ... in`、标签跳转和 `switch`。
-
-### 组织代码：struct、proto、`ref` 与枚举
-
-`proto` 是协议声明关键字，属于全局保留字；泛型约束列表里的 `proto` / `type` 是
-地位相同的 contextual 标记，`protocol` 不再作为关键字使用。
-
-`struct` 声明数据和方法，`impl` 可追加方法，`proto` 声明结构式接口；枚举支持带载荷变体和穷尽匹配：
-
-```skein
-proto Drawable {
-  func draw(self);
-}
-
-struct Point {
-  x: int;
-  y: int;
-
-  func area(self) {
-    return self.x * self.y;
-  }
-
-  func draw(self) {
-    print("point " + str(self.area()));
-  }
-}
-
-impl Point {
-  func scaled(self, k: int) -> self.area() * k;
-}
-```
-
-- struct 支持字段默认值、内联方法和 copy-with：`Point { ...p, x: 9 }`；
-- `impl Type` 给已有类型追加方法，与内联方法共享方法命名空间；同名重复会报错；
-- 方法支持默认参数、可变参数、装饰器和 generator；
-- enum 支持带字段变体、`impl`、proto 和 `match` 穷尽性检查；enum 方法仍写在 `impl` 中；
-- list / dict / struct 是值语义，内部使用写时复制；
-- 需要共享可变对象时用 `ref T`，弱观察用 `weak T`；强引用环由 GC 回收，`?.` 处理 `null` 和失效弱引用；
-- `ref` / `weak` 不能跨线程发送，用 `std.ref.snapshot()` 取快照，或发送 `std.arena` id。
-
 ### 并发：task 与 launch
 
 task / generator 使用 fiber，线程之间通过 Channel 和 Message 传递数据，不共享可变 `value_t*`：
@@ -324,7 +325,7 @@ let total = std.task.scope(func() {
 - `std.task.scope` 等待并管理一组子任务，支持取消和错误传播；
 - `std.thread.Channel` 返回有方向端点对，支持有界、无界和 rendezvous lane，以及 `select` / `broadcast`；
 - 线程池、worker 池、进程入口 `std.entry` / `std.process.run_entry`；
-- 同步 API 与 `*_task` 异步 API 共用同一套事件循环。
+- `*_async` 是普通函数，返回同步版本的值类型；在 fiber 内直接调用，顶层通过 `await` / `launch` 进入 fiber。旧 `*_task` 名称已移除。
 
 ### 错误处理：on error
 
@@ -402,7 +403,7 @@ srv.serve();
 - 生产环境支持优雅关闭：POSIX 用 `SIGTERM`、Windows 用控制台关闭/关机事件触发，停止 accept、等待在途请求、到期强制关闭，`SKEIN_DRAIN_TIMEOUT_MS` 控制截止时间（默认 20000ms）；
 - WebSocket 客户端 / 服务端，基于 HTTP/1.1 Upgrade；
 - TLS 支持 SNI 多证书、session reuse 和 `https://`；
-- 所有主要网络操作都有同步和 task 两种形式；`close` 等仍是同步操作。
+- 所有主要网络操作都有同步和 `*_async` 两种形式；`*_async` 返回同步版本的值类型，需要 task 句柄时用 `launch`；`close` 等仍是同步操作。
 
 ### Unicode 与源文件编码
 
@@ -435,7 +436,7 @@ let folded = std.unicode.casefold("Straße");
 | [docs/roadmap.md](docs/roadmap.md) | 唯一状态源：主线状态、按需触发条件、已确认决策与不做事项 |
 | [docs/roadmap-history.md](docs/roadmap-history.md) | 2026-11-30 路线图归档：阶段执行记录、GC / 性能审计与历史 benchmark |
 | [docs/tutorial.md](docs/tutorial.md) | 从脚本运行、语言基础到并发、网络和标准库的教程 |
-| [SYNTAX.md](SYNTAX.md) | 词法、语法、类型、内置函数的完整参考 |
+| [SYNTAX.md](SYNTAX.md) | 语言词法、语法、类型、求值语义与标准库索引 |
 | [docs/stdlib.md](docs/stdlib.md) | `std` 各模块的 API、参数和行为细节 |
 | [docs/migration.md](docs/migration.md) | 破坏性变更迁移指南，包括旧名到新名的映射 |
 | [docs/building.md](docs/building.md) | 构建选项、依赖、sanitizer / TSan 和平台说明 |
@@ -505,7 +506,7 @@ lib/std/         以 Skein 编写的标准库包（构建时嵌入）
 examples/         各类特性用法示例（当前：mysql/ native module / plugin ABI）
 tests/           自动化回归测试（test_skein.py + cases/ + skein/）
 tools/           生成器与一致性检查脚本
-third_party/     llhttp、utf8proc、asmjit
+third_party/     llhttp、utf8proc、asmjit、argon2
 cmake/           构建辅助脚本
 ```
 

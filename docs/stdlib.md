@@ -4,7 +4,19 @@
 行为细节；语言语法见 [SYNTAX.md](../SYNTAX.md)，入门内容见
 [教程](tutorial.md)。
 
-## 内置标准库 std
+## 目录
+
+1. 总览与约定
+2. 核心运行时
+3. 数据、类型与容器
+4. I/O 与文件系统
+5. 网络与服务
+6. FFI 与原生模块
+7. API 清单
+
+## 1. 总览与约定
+
+### 1.1 加载与访问
 
 `import std;` 会加载内置标准库，不需要文件系统目录：
 
@@ -24,6 +36,80 @@ std.type.name(1)
 std.net.resolve("localhost")
 ```
 
+### 1.2 模块列表
+
+模块：
+
+```text
+import std;
+std.list
+std.tuple
+std.pair
+std.fn
+std.iter
+std.dict
+std.json
+std.log
+std.string
+std.bytes
+std.encoding
+std.unicode
+std.regex
+std.time
+std.random
+std.env
+std.sys
+std.crypto
+std.password
+std.db（可选）
+std.cache（内嵌 Skein 源码包）
+std.kv（内嵌 Skein 源码包）
+std.compress
+std.math
+std.io
+std.console
+std.fs
+std.process
+std.worker
+std.thread
+std.type
+std.utils
+std.ref
+std.meta
+std.native
+std.module
+std.entry
+std.net
+std.http
+std.tls（可选）
+std.task
+std.generator
+std.result
+std.error
+std.enum
+std.struct
+std.ffi（可选）
+std.fsm（内嵌 Skein 源码包）
+std.set（原生实现）
+std.deque（原生实现）
+std.heap（原生实现）
+std.route（内嵌 Skein 源码包）
+std.auth（内嵌 Skein 源码包）
+std.web（内嵌 Skein 源码包）
+std.metrics（内嵌 Skein 源码包）
+std.graph（内嵌 Skein 源码包）
+std.arena（内嵌 Skein 源码包）
+std.path（内嵌 Skein 源码包）
+std.lru（内嵌 Skein 源码包）
+std.dict_key（内嵌 Skein 源码包）
+std.ops（内嵌 Skein 源码包）
+std.traits（内嵌 Skein 源码包）
+std.rpc（内嵌 Skein 源码包）
+std.config（内嵌 Skein 源码包）
+```
+
+### 1.3 数学快速示例
+
 数学补充：
 
 ```text
@@ -41,166 +127,9 @@ std.math.is_nan(float("nan"))  // true
 
 `std.math.sqrt(-1)`、`std.math.log(0)`、`std.math.log2(0)`、`std.math.log10(负数)` 返回 `nan`。`std.math.round` 的半值向远离零方向，例如 `std.math.round(-1.5) == -2`。`std.math.fmod` 始终返回 `float`；`std.math.mod` 的结果符号跟随除数。`std.math.gcd` / `std.math.lcm` 只接受整数并返回非负值。
 
-TCP：
+## 2. 核心运行时
 
-```text
-import std;
-
-let s = std.net.tcp_connect("127.0.0.1", 8080);
-std.net.tcp_send(s, "hello");
-let data = std.net.tcp_recv(s, 4096);
-std.console.write(std.bytes.to_string(data));
-std.net.close(s);
-```
-
-网络函数支持可选超时和地址族：
-
-```text
-tcp_connect(host, port[, timeout_ms[, family]])        → tcp_socket
-tcp_listen(host, port[, timeout_ms[, family[, options]]]) → tcp_listener
-tcp_accept(listener[, timeout_ms])                      → tcp_socket
-tcp_send(tcp, data[, timeout_ms])                       → int
-tcp_recv(tcp, size[, timeout_ms])                       → bytes
-resolve(host[, timeout_ms[, family]])                   → list[dict]
-tcp_shutdown(tcp[, timeout_ms])                         → null
-```
-
-`timeout_ms` 为 `0` 或省略时不设置超时；正数表示一次调用的总超时时间，检查精度约 10ms。
-`family` 支持 `"any"`、`"ipv4"`、`"ipv6"`。
-`"any"` 会使用解析结果中的第一个可绑定地址；需要同时监听 IPv4/IPv6 时应分别创建 listener。
-
-`tcp_listen` 的 `options`：
-
-```text
-reuse_port  bool，默认 false
-```
-
-`reuse_port` 使用 `SO_REUSEPORT`，仅 Linux/FreeBSD/DragonFly/Solaris/AIX 支持；
-其他平台传 `true` 会报错。多个 listener 绑定同一端口时，所有 listener
-都必须启用 `reuse_port`。
-
-地址查询：
-
-```text
-import std;
-std.net.local_addr(socket)
-std.net.tcp_peer_addr(tcp)
-```
-
-返回：
-
-```text
-{address: "127.0.0.1", port: 8080, family: "ipv4"}
-```
-
-`local_addr` 接受 `socket` 能力类型：`tcp_socket`、`tcp_listener` 和 `udp_socket`
-都可以查询。`tcp_peer_addr` / `tcp_shutdown` 只适用于 `tcp_socket`。
-`tcp_listen("127.0.0.1", 0)` 后可以用 `local_addr` 获取实际监听端口。
-
-`tcp_listen` / `tcp_listen_async` 的 `options` 支持 `{"reuse_port": true}`（Linux/BSD）。
-
-异步网络：
-
-```text
-import std;
-let tcp = await std.net.tcp_connect_async("127.0.0.1", 8080, 1000);
-```
-
-异步函数：
-
-```text
-tcp_connect_async(host, port[, timeout_ms[, family]])       → tcp_socket
-tcp_listen_async(host, port[, timeout_ms[, family[, options]]]) → tcp_listener
-tcp_accept_async(listener[, timeout_ms])                    → tcp_socket
-tcp_send_async(tcp, data[, timeout_ms])                     → int
-tcp_recv_async(tcp, size[, timeout_ms])                     → bytes
-resolve_async(host[, timeout_ms[, family]])                 → list[dict]
-tcp_shutdown_async(tcp[, timeout_ms])                       → null
-```
-
-- `*_async` 的返回值分别是 `tcp_socket`、`tcp_listener`、`tcp_socket`、发送字节数、`bytes`、地址 list 或 `null`；
-- `timeout_ms` 是异步操作自身的超时，不是等待 `launch` task 的超时；
-- `launch std.net.*_async(...)` 得到的 task 可 `cancel`，会取消底层网络操作；
-- 可以 `launch` 多个异步调用，再用 `std.task.wait_all` 并发等待；
-- `std.net.close` 仍是同步操作，接受任意 `socket` 能力句柄；
-- `*_async` 是普通函数，必须通过 `launch` / `await` 调用；在 fiber 内挂起当前 fiber，
-  在 fiber 外调用抛 `async.requires_fiber`；旧 `*_task` 名称已删除。
-- 编译器对直接调用已知且返回 task 的 `std.*_async` builtin 的 `await` / `launch`
-  使用内部 raw task fast path：`await f_async(...)` 等价于旧 `f_task(...).wait()`，
-  `launch f_async(...)` 等价于旧 `f_task(...)`，不再额外创建 outer fiber/task。
-  该优化只影响直接 builtin 调用；包装函数、一等函数值和后置表达式链仍按普通
-  `launch` 执行。`std.ffi.call_async` 因底层直接返回值而不是 task，仍走普通
-  `launch` 包装。脚本可见语义不变。
-
-UDP（libuv 基础能力）：
-
-```text
-import std;
-
-let udp = std.net.udp_bind("127.0.0.1", 9000);
-std.net.udp_sendto(udp, "ping", "127.0.0.1", 9001);
-let packet = std.net.udp_recvfrom(udp, 4096, 1000);
-std.console.write(std.bytes.to_string(packet["data"]));
-std.net.close(udp);
-```
-
-同步 API：
-
-```text
-udp_open([family])                                       → udp_socket
-udp_bind(host, port[, timeout_ms[, family[, options]]])  → udp_socket
-udp_sendto(udp, data, host, port[, timeout_ms[, family]]) → int
-udp_recvfrom(udp, size[, timeout_ms])                    → dict
-udp_set_broadcast(udp, bool)                             → null
-udp_set_multicast_loop(udp, bool)                        → null
-udp_set_ttl(udp, ttl)                                    → null
-udp_set_multicast_ttl(udp, ttl)                          → null
-udp_set_membership(udp, multicast, interface, mode)      → null
-```
-
-- `udp_open` 创建未绑定 socket，首次 `udp_sendto` 时由系统自动绑定；`family`
-  支持 `"any"` / `"ipv4"` / `"ipv6"`。
-- `udp_bind` 的 `options` 支持 `{"reuseaddr": true}`，对应 libuv
-  `UV_UDP_REUSEADDR`；libuv 没有 UDP `REUSEPORT`。
-- `udp_recvfrom` 返回 `{data: bytes, address: string, port: int, family: string}`；
-  数据报在 socket 上排队，未取走的数据不会被丢弃。默认 `timeout_ms=0`
-  表示无限等待。
-- `udp_set_membership` 的 `mode` 为 `"join"` 或 `"leave"`；`interface`
-  传空字符串表示系统默认接口。
-- `udp_socket` 是独立具体类型，只有 `udp_*` API 接受它。它属于 `socket`
-  能力类型，可用 `close` / `local_addr`，但不是 `stream`，不能用 `std.io`
-  读写，也不接受 `tcp_*` API。
-
-异步 UDP：
-
-```text
-udp_bind_async(host, port[, timeout_ms[, family[, options]]])   → udp_socket
-udp_sendto_async(udp, data, host, port[, timeout_ms[, family]]) → int
-udp_recvfrom_async(udp, size[, timeout_ms])                     → dict
-```
-
-语义与 TCP `*_async` 一致；同一 socket 同时只允许一个 `udp_recvfrom_async`。
-
-### `std.net` 破坏性迁移表
-
-本次重构删除所有旧名，不保留别名：
-
-| 旧名 / 旧语义 | 新名 / 新语义 |
-| --- | --- |
-| `socket` 表示 TCP 已连接 socket | `tcp_socket` |
-| `listener` 等价于 `tcp_listener` | `tcp_listener` 为具体类型，`listener` 为能力类型 |
-| `accept` / `accept_task` | `tcp_accept` / `tcp_accept_async` |
-| `send` / `send_task` | `tcp_send` / `tcp_send_async` |
-| `recv` / `recv_task` | `tcp_recv` / `tcp_recv_async` |
-| `shutdown` / `shutdown_task` | `tcp_shutdown` / `tcp_shutdown_async` |
-| `peer_addr` | `tcp_peer_addr` |
-| `sendto` / `sendto_task` | `udp_sendto` / `udp_sendto_async` |
-| `recvfrom` / `recvfrom_task` | `udp_recvfrom` / `udp_recvfrom_async` |
-| `local_addr(socket | udp_socket)` | `local_addr(socket)` 接受 `socket` 能力类型 |
-
-`close`、`local_addr`、`resolve` 名字不变；异步版本是 `resolve_async`。`socket` 现在是
-`tcp_socket`、`tcp_listener`、`udp_socket` 的共同能力类型；`stream` 仍只表示
-流式读写句柄，`udp_socket` 不属于 `stream`。
+### 2.1 task 与并发
 
 Task：
 
@@ -346,6 +275,1370 @@ t.detached() -> bool
 - 只有 `any`/未知 callee 才允许运行时 adopt/proxy，不会产生 `task[task[T]]`；
 - `task[T]` 采用 invariant：`task[Dog]` 不能赋给 `task[Animal]`；
 - 跨线程不能直接 `wait` task，继续使用 Channel/Message。
+
+### 2.2 生成器
+
+函数体出现 `yield` 时自动成为生成器，由 `std.generator.*` 驱动：
+
+```text
+import std;
+
+func numbers() {
+  yield 1;
+  yield 2;
+  yield 3;
+}
+
+let g = numbers();
+
+std.generator.next(g)
+std.generator.next(g)
+std.generator.next(g)
+std.generator.next(g)
+std.generator.done(g)
+```
+
+返回：
+
+```text
+{done: false, value: 1}
+{done: false, value: 2}
+{done: false, value: 3}
+{done: true, value: null}
+true
+```
+
+规则：
+
+- 函数体中出现 `yield` 时，该函数自动成为生成器；
+- 生成器调用后不会立即执行函数体，第一次 `next` 才开始；
+- `yield expr` 把值交给调用方并挂起；
+- `yield;` 等价于 `yield null;`；
+- `yield` 表达式恢复时会返回 `next(value)` 发送的值；
+- `return` 的返回值作为生成器结束时 `{done: true, value: ...}` 的 value；
+- 可以直接迭代生成器：
+  ```text
+import std;
+  for (let x in numbers()) {
+    std.console.write(x);
+  }
+  ```
+- `std.generator.next(g[, value])` 支持向生成器发送值；第一次 `next` 的发送值会被忽略；`next/done/close` 的第一参数静态类型必须是 generator，已知非 generator 会被拒绝，`any` 值按渐进类型放行；`null` 初始化哨兵保留原有运行时错误路径；
+- `std.generator.close(g)` 关闭生成器并执行 `defer`；
+- 挂起生成器被直接丢弃且仍有待执行 `defer` 时，会打印 warning，但不会执行清理；
+- 提前 `break` 出 `for (let x in g())` 时，临时生成器会被丢弃并触发 warning；需要清理时先绑定变量并 `defer std.generator.close(g)`；
+- 未开始的生成器调用 `close` 不会执行函数体；
+- 已结束的生成器调用 `close` 返回 `false`；
+- `close` 期间 `defer` 抛出的 `fail` 会传给调用方，可被 `on error` / `std.result.capture` 捕获；
+- 正在运行的生成器不能关闭自己；
+- 不提供 `std.generator.throw`；生成器内部错误使用 `fail`，调用方使用 `on error` / `std.result.capture`；
+- 生成器依赖 Boost.Context 提供的协程栈。
+
+向生成器发送值：
+
+```text
+import std;
+func echo() {
+  let x = yield 1;
+  yield x + 1;
+}
+
+let g = echo();
+std.generator.next(g)       // {done: false, value: 1}
+std.generator.next(g, 10)   // {done: false, value: 11}
+```
+
+关闭生成器：
+
+```text
+import std;
+func worker() {
+  defer std.console.write("cleanup");
+  yield 1;
+  std.console.write("not reached after close");
+}
+
+let g = worker();
+std.generator.next(g)
+std.generator.close(g)      // cleanup，返回 true
+std.generator.done(g)       // true
+std.generator.next(g)       // {done: true, value: null}
+```
+
+错误传播：
+
+```text
+import std;
+func broken() {
+  std.error.fail!(std.error.new("io", "generator boom"));
+  yield 1;
+}
+
+let g = broken();
+let v = std.generator.next(g) on error(e) {
+  std.console.write(std.error.kind(e));    // io
+  std.console.write(str(e));               // generator boom
+  std.error.recover!(0);
+};
+```
+
+没有 `std.generator.throw`。需要从外部注入错误时，用 `next(g, error)` 发送一个 `error` 值，生成器内部再显式 `fail` 它：
+
+```text
+import std;
+func worker() {
+  let signal = yield 1;
+  if (signal is error) {
+    std.error.fail!(signal);
+  }
+  yield 2;
+}
+
+let g = worker();
+std.generator.next(g)
+
+let v = std.generator.next(g, std.error.new("cancel", "stop")) on error(e) {
+  std.console.write(std.error.kind(e));    // cancel
+  std.console.write(str(e));               // stop
+  std.error.recover!(0);
+};
+```
+
+生成器内部错误使用 `fail`，调用方用 `on error` 或 `std.result.capture` 恢复。
+
+### 2.3 错误与 result
+
+错误值：
+
+`fail`、运行时错误、`result`、task 失败和 generator 失败共用同一个 `error` 值：
+
+```text
+error(kind, message)
+```
+
+```text
+import std;
+
+let e = std.error.new("io", "connection refused");
+e is error
+std.error.kind(e)
+std.error.message(e)
+str(e)
+```
+
+`fail` 和 `std.result.err` 会自动把普通值包装成 `error`：
+
+```text
+import std;
+std.error.fail!("boom");              // error(kind="fail", message="boom")
+std.result.err("boom");   // error(kind="error", message="boom")
+1 / 0;                    // error(kind="runtime", message="division by zero")
+```
+
+同步错误捕获：
+
+```text
+import std;
+
+let r = std.result.capture(func() {
+  return std.net.tcp_connect("127.0.0.1", 1, 100);
+});
+
+std.result.is_err(r)
+std.result.error(r)
+```
+
+`on error` 同时捕获显式 `fail`、运行时错误和 `result.err`：
+
+```text
+import std;
+let v = (1 / 0) on error(e) {
+  std.console.write(std.error.kind(e));   // runtime
+  std.console.write(str(e));              // division by zero
+  std.error.recover!(42);
+};
+```
+
+`on error` 也是 `result` 的统一消费语法：
+
+```text
+import std;
+func parse(s) {
+  if (s == "") { return std.result.err("empty"); }
+  return std.result.ok(42);
+}
+
+let n = parse(input) on error(e) {
+  std.console.write(str(e));
+  std.error.recover!(0);
+};
+```
+
+规则：
+
+| `expr` 的结果 | `on error` 的行为 |
+|---|---|
+| `ok(v)` | 表达式值是 `v` |
+| `err(e)` | 执行 handler |
+| `fail` / 运行时错误 | 执行 handler |
+| 普通值 | 原样返回 |
+
+- `ok` 只解包一层；
+- `on error` 不会自动解包嵌套在普通表达式里的 result；
+- 如果只想拿到 result 本身，不要对它使用 `on error`。
+- `on error()` 可以不绑定错误值；
+- handler 可以用 `recover` / `pass` / `fail` 或 `return` / `break` / `continue` / `goto` 退出；控制流退出时原始错误视为已处理；
+- 默认参数值和 `defer` 表达式中的 handler 仍只允许 `recover` / `pass` / `fail`；
+- `std.task.wait!(t) on error(e) { ... }`、`std.task.wait!(launch f()) on error(e) { ... }`
+  可直接捕获任务内的错误，等价于先写 `(std.task.wait!(t)) on error(e) { ... }`；
+- `launch f() on error(...)` 会产生 `launch` warning，因为 handler 不能捕获
+  任务体内的 `fail`；请改写为 `wait` 形式。
+
+`try!` / `catch!` 是 `on error` 的默认宏别名写法：
+
+```text
+import std;
+let n = try! {
+  std.error.fail!("boom");
+} catch!(e) {
+  std.console.write(str(e));              // boom
+  std.error.recover!(0);
+};
+```
+
+`try!` 提供受保护的块表达式；`catch!(e) { ... }` 展开为
+`(#recv) on error(e) { ... }`，同样捕获显式 `fail`、运行时错误和 `result.err`。
+规范路径是 `std.error.try!` / `std.error.catch!`，可显式写出，包括后缀形式
+`expr std.error.catch!(e) { ... }`。`try!` 不把结果包装成 `result`：块成功时整个
+表达式直接是块的值，handler 用 `recover` 给出恢复值。需要 result 值时仍用
+`std.result.capture` / `capture!`。
+
+`do { ... }` 是块表达式，值为最后一个语句的值：
+
+```text
+let v = do {
+  let a = parse(input);
+  a * 2;
+};                                  // v
+```
+
+块内语句必须写分号；声明、循环和空块的值是 `null`。`return` / `break` / `continue` 会直接穿出块。作为脚本语句时，块表达式和 `on error` handler 都要写结尾 `;`。
+
+配合 `on error`：
+
+```text
+import std;
+let n = do {
+  let a = parse(input);
+  a * 2;
+} on error(e) {
+  std.console.write(str(e));
+  std.error.recover!(0);
+};
+```
+
+`do { ... } while (...)` 是 do-while 语句，`while` 推荐和 `}` 同一行。
+
+`std.result.unwrap` 在 `err` 时通过 `fail` 抛出，因此可以被 `on error` 捕获：
+
+```text
+import std;
+let v = std.result.unwrap(std.result.err("boom")) on error(e) {
+  std.error.recover!(str(e));
+};
+```
+
+task 错误恢复：
+
+```text
+import std;
+let t = launch std.net.tcp_connect_async("127.0.0.1", 1, 1000);
+let r = std.task.catch(t).wait();
+
+if (std.result.is_err(r)) {
+  std.console.write(std.result.error(r));
+}
+```
+
+Result API：
+
+```text
+import std;
+std.result.ok(value)          → result
+std.result.err(message)       → result
+std.result.is_ok(result)      → bool
+std.result.is_err(result)     → bool
+std.result.unwrap(result)     → value / std.error.fail!(error)
+std.result.unwrap_or(result, default)
+std.result.value(result)      → value / null
+std.result.error(result)      → error / null
+std.result.capture(fn)        → result
+
+std.error.new(kind, message)  → error
+std.error.new(message)        → error(kind="error")
+std.error.kind(error)         → string
+std.error.message(error)      → string
+std.error.location(error)     → dict{source, line, column} / null
+std.error.trace(error)        → list[dict{source, function, line, column}]
+std.error.format_trace(error) → string
+```
+
+规则：
+
+- `result` 和 `error` 是独立值类型，不是 dict；
+- `ok(result)` 为真，`err(result)` 为假；
+- `std.result.error(result)` 返回 `error` 值，`str(error)` 返回消息；
+- `fail` 和 `std.result.err` 会把普通值包装成 `error`；
+- `fail` 与运行时错误会在抛出点记录源位置和调用栈，捕获后仍可读取；
+- `std.error.location` 返回抛出点的 `source` / `line` / `column`，`std.error.new` 创建的错误返回 `null`；
+- `std.error.trace` 返回调用栈（最多 64 帧），最内层帧在前；每帧是 `{source, function, line, column}`；
+- `std.error.format_trace` 生成与 CLI 诊断一致的多行文本；
+- `capture` 捕获同步 `fail` 和运行时错误，并转换成 result；
+- `capture` 不打印被捕获的错误；
+- `std.result.unwrap` 在 `err` 时通过 `fail` 抛出；
+- `std.task.catch(task)` 返回一个总是以 result 完成的 task；
+- 使用 `std.task.catch(task).wait()` 恢复 task 失败；
+- `std.task.try_wait` / `try_wait_all` 是同步 result 等待；
+- `on error` 捕获显式 `fail`、运行时错误和 `result.err`，并对 `result.ok` 解包。
+
+### 2.4 断言
+
+```text
+import std;
+std.assert.that(condition[, message]) → bool
+std.assert.schema(value, spec)        → bool
+```
+
+`std.assert.that` 在条件为假时抛出 `kind = "assert"` 的错误；
+`std.assert.schema` 按数据描述校验 `value`，失败时抛出同样的错误。
+两者都可通过 `on error` 或 `std.result.capture` 捕获，并且不受 release
+构建或 `SKEIN_TYPECHECK` 模式影响。
+
+`spec` 是纯数据描述，不是类型标注：
+
+- 字符串：检查运行时类型，例如 `"int"` / `"string"` / `"list"`；
+- `|` 分隔多个类型名，例如 `"int|string"`；
+- 列表：空列表表示任意 list；单元素表示同构 list；多元素表示逐位置匹配；
+- dict：检查必填字段及其嵌套结构，键名以 `?` 结尾表示可选字段；
+- 额外字段默认允许。
+
+示例：
+
+```text
+import std;
+std.assert.that(age >= 0, "age must be non-negative");
+
+std.assert.schema({"name": "alice", "age": 20}, {
+  "name": "string",
+  "age": "int",
+  "nickname?": "string"
+});
+
+std.assert.schema([1, 2, 3], ["int"]);
+```
+
+### 2.5 日志
+
+```text
+import std;
+std.log.log!(level, message[, fields])                 // 宏，level 是 ident
+std.log.log_to!(logger, level, message[, fields])      // 宏
+
+std.log.new(options?)                 → logger
+std.log.emit(level, message[, fields])
+std.log.enabled(level)                → bool
+std.log.flush()
+std.log.set_level(level)
+
+logger.emit(level, message[, fields])
+logger.enabled(level)                 → bool
+logger.with(fields)                   → logger
+logger.set_level(level)
+logger.flush()
+```
+
+`options`：
+
+```text
+level:    "trace" | "debug" | "info" | "warn" | "error"   // 默认 info
+format:   "text" | "json"                                 // 默认 text
+output:   "stderr" | "stdout" | "file"                     // 默认 stderr
+path:     string                                          // output=file 时必填
+append:   bool                                            // 默认 true
+time:     "utc" | "local"                                 // 默认 local
+name:     string                                          // 默认 ""
+fields:   dict                                            // 基础上下文字段
+flush:    bool                                            // 每条记录后 flush，默认 true
+on_error: "fail" | "warn" | "ignore"                       // 默认 fail
+writer:   func(record)                                    // 自定义输出，接收格式化后的整行
+```
+
+规则：
+
+- 推荐用 `std.log.log!` / `std.log.log_to!` 写日志；模块级 `std.log.emit` 写入默认 logger，`std.log.new` 创建独立 logger；
+- `logger` 是 `userdata`，`str(logger)` 返回 `logger(name)`；
+- 级别过滤在格式化之前完成，被过滤的调用不产生输出；
+- `std.log.enabled(level)` / `logger.enabled(level)` 返回该级别当前是否会输出，不修改 logger 状态；
+- 字段是最后一个 `dict` 参数，与 `fields` 及 `with` 的上下文合并；同名键以调用时参数为准；
+- `with` 返回新的 logger，不修改原 logger，共享同一个输出目标；
+- text 格式：`2026-11-20T12:34:56.789+08:00 INFO  app: message key=value`；
+- json 格式：每行一个 JSON 对象，包含 `time` / `level` / `logger` / `message` / `fields`；
+- JSON 中的 `bytes` 编码为 `hex:...`，无法表示的值退化为字符串；
+- `output=file` 使用追加或覆盖模式打开文件，`flush` 默认每条记录后执行；
+- `writer` 接收完整记录文本，与 `output` / `path` 互斥；
+- 写入失败默认通过 `fail` 报错，可改为只警告或忽略；
+- 日志默认写 stderr，不污染普通 `print` 输出。
+
+### 2.6 defer
+
+```text
+import std;
+func work() {
+  let h = std.fs.open("x", "r");
+  defer std.io.close(h);
+
+  ...
+}
+```
+
+规则：
+
+- `defer expr;` 在离开当前函数或代码块时执行；
+- 多个 defer 按 LIFO 执行；
+- 支持 return / break / continue / 运行时错误；
+- 没有其他错误时，defer 内的错误会继续向外传播；
+- 已有错误正在展开时，原错误优先，defer 错误以 `error in defer: ...` 作为附加诊断报告；
+- 顶层 `defer` 不允许，必须放在函数或代码块中；
+- 生成器正常结束时会执行 defer；
+- `defer` 表达式中的 `on error` handler 只允许 `recover` / `pass` / `fail`，不能用 `return` / `break` / `continue` / `goto` 跳出；
+- 生成器被直接丢弃时不会执行脚本级 defer；如果仍有待执行 defer，析构/GC 时会打印 warning。
+
+## 3. 数据、类型与容器
+
+### std.fsm
+
+`std.fsm` 是内嵌 Skein 源码标准库，源码位于 `lib/std/fsm.skein`，构建时嵌入解释器，不需要安装额外文件：
+
+```text
+import std;
+import std.fsm;
+
+let m = fsm.define(0, func(state, event) { return state + event; });
+let ctx = m.start();
+ctx = m.run(ctx, [1, 2, 3]);
+std.console.write(ctx.state);          // 6
+std.console.write(fsm.history(ctx));   // [0, 1, 3, 6]
+ctx = fsm.undo(ctx);       // state 3
+ctx = fsm.redo(ctx);       // state 6
+```
+
+API：包级 `define`；`Machine` 方法 `initial` / `start` / `step` / `run`；包级 `history` /
+`undo` / `redo` / `snapshot` / `restore`。
+
+`Machine` 的操作是满足 `fsm.MachineApi` 的方法：`initial` / `start` / `step` / `run`，
+也是唯一入口；包级 `fsm.initial` / `fsm.start` / `fsm.step` / `fsm.run` 已移除。函数参数
+可标注 `m: fsm.MachineApi` 做类型检查；原来的 callable 字段已改为包私有 `_` 字段。
+`Context` 的 `history` / `undo` / `redo` / `snapshot` / `restore` 保持包级函数形式。
+
+`define(initial, step[, on_transition])` 支持可选的转换回调；enum / struct 状态会校验 `step` 返回值仍是同一类型。单步 `step` 每次 O(history)；批量 `run` 在单次调用内完成，整体 O(events)。
+
+`snapshot` 返回普通 dict，可 JSON 持久化；`restore` 重建历史并校验。枚举状态在 JSON 往返时通过 `std.enum.decode` 自动恢复：
+
+```text
+import std;
+let json = std.json.stringify(fsm.snapshot(ctx));
+ctx = fsm.restore(std.json.parse(json));
+```
+
+struct 状态可以传解码回调：
+
+```text
+import std;
+ctx = fsm.restore(std.json.parse(json), func(v) {
+  return std.struct.decode(v, "S");
+});
+```
+
+### std.struct / std.enum
+
+`std.struct.decode(value, type_name[, options])` 是 schema 驱动解码：JSON 保持普通 object，类型由调用方提供。
+
+```text
+import std;
+struct Point { x: int; y: int; }
+let p = std.struct.decode({"x": 1, "y": 2}, "Point");
+```
+
+泛型类型使用显式类型描述符：
+
+```text
+import std;
+struct Box[T any] { value: T; }
+let a = std.struct.decode({"value": 1}, "Box[int]");
+let b = std.struct.decode({"value": [1, 2]}, "Box[list[int]]");
+```
+
+类型描述符复用普通类型语法。裸泛型类型在参数都有默认值时使用默认实参；
+没有完整实参时报错。反序列化按实参递归校验字段和容器元素。
+
+`options` 支持 `{"defaults": true}`：缺失且有默认值的字段在声明包作用域中求值。
+`std.enum.decode(value[, type_name][, options])` 同样支持默认值；可选类型名用于
+校验 tag 或消除跨包同名歧义。泛型 enum 同样接受 `"Option[int]"` 描述符。
+
+动态消息可使用自描述 envelope：
+
+```text
+import std;
+let env = std.struct.encode(box, "Box[int]");
+// {"$version": 1, "$type": "Box[int]", "payload": {...}}
+
+let box = std.struct.decode(env);
+let box = std.struct.decode(std.json.parse(std.json.stringify(env)));
+
+let env = std.enum.encode(option, "Option[int]");
+let option = std.enum.decode(env);
+```
+
+普通 payload 不保存类型实参；只有 envelope 的 `$type` 字段携带类型描述符。
+
+`std.enum.tag(value)` 返回 `module.Enum.Variant` 规范字符串，丢弃载荷，可直接作 dict key：
+
+```text
+import std;
+enum E { A { n: int; }; }
+std.enum.tag(E.A { n: 1 })   // "main.E.A"
+std.enum.tag(E.A { n: 2 })   // "main.E.A"
+```
+
+无实例时可用 `std.enum.tag("E", "A")`。
+
+### std.ref
+
+`std.ref` 提供 `ref T` / `weak T` 句柄的配套操作：
+
+```text
+import std;
+std.ref.set(target, value)   // 替换整个目标内容；target.* = value 的等价形式
+std.ref.upgrade(weak)        // weak T? -> ref T?，目标已回收时返回 null
+std.ref.snapshot(value)      // 递归得到普通值快照，可跨线程发送
+```
+
+`std.ref.snapshot` 会把 `ref` / `weak` 及其容器、struct、enum 字段转换为没有
+句柄的普通值；强引用环不能快照。`ref` 对象由 GC 在 safepoint 回收，弱引用在
+目标回收后失效。ref heap 严格线程本地，`ref` / `weak` 不能作为 channel payload
+（包括嵌套在容器或字段中），发送前须显式快照，或改传 `std.arena` id。
+
+### std.meta
+
+`std.meta` 提供只读类型描述，内建类型和用户定义类型使用同一种形状：
+
+```text
+import std;
+
+struct Point { x: int; y: int = 0; }
+let info = std.meta.type_info("Point");
+std.console.write(info["kind"]);                  // struct
+std.console.write(info["fields"][0]["name"]);     // x
+std.console.write(std.meta.fields(Point { x: 1 }));
+std.console.write(std.meta.has_type("int"));      // true
+```
+
+`std.meta.type_info(type)` 接受 struct/enum 实例、内建类型值或类型名字符串；
+字符串参数始终按类型名解释，查询 string 类型请用 `"string"`。
+`std.meta` 只查询已加载且可见的类型：当前包/当前源文件的类型可见，其他包
+的类型必须 `export`；不可见类型报错，`has_type` 返回 `false`。
+`fields` / `variants` / `methods` / `protocols` 对不适用的类型返回空列表。
+`methods` 同时包含 struct 内联方法和 `impl Type` 追加的方法，二者共享方法表；
+`protocols` / `implements` 按结构式方法签名匹配检查 proto。反射 kind 字符串为
+`"proto"`。
+返回字典同时包含 `package`、`module`、`source`：
+`package` 是完整包身份，`module` 是 Module 容器名（普通包和入口为空字符串），
+`source` 是源文件路径。
+`std.meta` 不返回值默认值，只提供 `has_default` 标记。字段信息的 `nullable`
+对 `T?` 和包含 `null` 的 `union` 都为 `true`，两者显示为同一个可空类型。
+
+泛型类型通过显式类型描述符查询：
+
+```text
+import std;
+std.meta.generic_info("Box[int]")   // 参数名、实参、是否实例化
+std.meta.type_args("Box[int]")      // ["int"]
+std.meta.type_params("Box[int]")    // ["T"]
+std.meta.type_args("Box")           // 有默认实参时返回默认值
+std.meta.type_args(box_value)       // null；运行时值不携带类型实参
+```
+
+类型描述符复用普通类型语法，例如 `"Box[int]"`、`"Option[list[string]]"`。
+泛型信息属于类型层；运行时值仍然完全擦除类型实参，因此不能从值反推类型实参。
+
+内建容器同样参与统一查询：
+
+```text
+import std;
+std.meta.type_params("list")          // ["T"]
+std.meta.type_args("list[int]")       // ["int"]
+std.meta.type_args("dict[string, list[int]]")
+std.meta.generic_info("generator[int]")  // params T,S; args int,any
+std.meta.type_info("list[int]")       // kind=builtin, name=list
+```
+
+`type_info` 对泛型描述符只返回外层类型；需要实参时使用 `type_args` 或
+`generic_info`。
+
+### std.lru
+
+`std.lru` 是内嵌 Skein 源码包（`lib/std/lru.skein`），需要 `import std.lru;`：
+
+```text
+import std;
+import std.lru;
+
+let l = lru.new(2);
+let r = lru.put(l, "a", 1);
+l = r["lru"];
+r = lru.put(l, "b", 2);
+l = r["lru"];
+r = lru.get(l, "a");       // a 变成最近使用
+l = r["lru"];
+r = lru.put(l, "c", 3);    // 淘汰 b
+r["evicted"]               // {key: b, value: 2}
+```
+
+API：`new` / `get` / `peek` / `put` / `delete` / `has` / `keys` / `values` / `length` / `size` / `capacity` / `clear`。key 必须是合法 dict key（包括由合法 key 元素组成的 tuple/pair，以及字段递归可哈希或实现 `std.dict_key.DictHashable` 的 struct/enum）；`keys` / `values` 从最久未使用到最近使用排列。
+
+`Lru` 是普通 struct（字段 `cap` / `map` / `order`），保持值语义：每次更新返回新值，旧值不变。因为不再是原生不透明类型，`kind_of` 返回 `"struct"`，JSON 会编码内部字段；跨线程传输按普通 struct 处理，函数 / heap 等特殊值不能嵌套在 LRU 字段中传输。单次更新 O(n)。
+
+### std.dict_key
+
+`std.dict_key` 是内嵌 Skein 源码包（`lib/std/dict_key.skein`），定义自定义 struct/enum key hash 接口。完整的 key 规则见 [key-semantics.md](key-semantics.md)：
+
+```text
+import std;
+import std.dict_key;
+
+struct User {
+  id: int;
+  cache: list[int];
+
+  func dict_hash(self) {
+    return self.id;
+  }
+
+  func key_eq(self, other) {
+    return self.id == other.id;
+  }
+}
+```
+
+也可以用 `impl User` 追加这些方法；inline 方法和 `impl` 方法共享方法命名空间。
+
+`dict_hash` 必须是纯函数、确定性、无副作用，并且与 key 相等语义一致：相等的值必须返回相同的 hash。实现后该 struct/enum 可以跳过字段递归可哈希检查，直接作为 `dict` key 或 `set` 元素；hash 相同但 key 不相等的值只会在同一个桶里冲突。hash 期间禁止重入 dict/set key hash。
+
+`KeyEquatable` 是可选的 key 相等接口：
+
+- 只有同时实现 `DictHashable` 的 struct/enum 才会使用 `key_eq`。
+- 未实现 `KeyEquatable` 时继续使用结构相等。
+- `key_eq` 只影响 dict/set（以及 unique、group_by、LRU 等内部使用 dict/set 的操作），**不改变普通 `==`**。
+- `key_eq` 必须是纯函数、确定性、无副作用，并且与 `dict_hash` 一致：`a.key_eq(b)` 为 true 时，`dict_hash(a)` 和 `dict_hash(b)` 必须相同。
+- key_eq 期间禁止重入 dict/set key equality。
+
+### std.ops
+
+`std.ops` 是内嵌 Skein 源码包（`lib/std/ops.skein`），提供操作符相关 proto：
+`Add[R, O]` / `Sub[R, O]` / `Mul[R, O]` / `Div[R, O]` / `Mod[R, O]`、
+组合协议 `Arithmetic[R, O]`、`Equatable[R]`、`Comparable[R]` 和组合协议
+`Ordered[R]`。它们是普通结构式 proto，可用在泛型约束中；组合协议只是把已有
+`op_*` 方法收在一起，不改变运算符分派、key 相等或 dict/set 语义。
+对应的 `op_*` 方法也已接入运算符表达式：当左操作数是静态已知的 struct/enum 且
+定义了匹配方法时，表达式会在类型检查期改写为普通方法调用；内置类型仍走原有
+fast path，泛型类型变量仍使用显式方法调用。
+
+```text
+import std;
+struct Counter {
+  value: int;
+  func op_add(self, rhs: Counter): Counter {
+    return Counter { value: self.value + rhs.value };
+  }
+  func op_eq(self, rhs: Counter): bool {
+    return self.value == rhs.value;
+  }
+  func op_cmp(self, rhs: Counter): int {
+    return self.value - rhs.value;
+  }
+}
+
+let a = Counter { value: 1 };
+let b = Counter { value: 2 };
+let c = a + b;    // Counter { value: 3 }
+a == b            // false
+a < b             // true
+
+import {Add, Arithmetic, Ordered} from std.ops;
+
+func add[T Add[T, T]](a: T, b: T): T {
+  return a.op_add(b);
+}
+
+// 需要整套算术能力时可用组合协议：
+func arithmetic[T Arithmetic[T, T]](a: T, b: T): T {
+  return a.op_add(b);
+}
+
+func ordered_eq[T Ordered[T]](a: T, b: T): bool {
+  return a.op_eq(b) && a.op_cmp(b) == 0;
+}
+```
+
+泛型约束里的 qualified proto 名称需要显式 import；`std.ops.Add[T, T]` 这种写法当前
+不支持。
+
+`std.ops.Equatable.op_eq` 与 `std.dict_key.KeyEquatable.key_eq` 是两个不同协议；
+后者只服务 dict/set key。`==` / `!=` 在用户类型上走 `op_eq`（`!=` 取反），
+`< <= > >=` 走 `op_cmp` 返回值的符号；`op_eq` 不改变 dict/set key、
+`list.contains` 或模式匹配的既有相等逻辑。数值、字符串和 NaN 的内置比较语义
+保持不变。`Comparable` 使用单一 `op_cmp` 返回负数 / 0 / 正数；
+`std.list.sort` / `std.list.sort_desc` 和 `std.math.min` / `std.math.max`
+在全部参数为 Comparable 用户值时也使用它，显式比较器仍然优先。
+
+`op_eq` 不会自动作为 dict/set key 相等。若希望两者一致，可显式让 `key_eq`
+委托 `op_eq`，并继续由 `dict_hash` 保证 hash 一致性。
+
+### std.traits
+
+`std.traits` 是内嵌 Skein 源码包（`lib/std/traits.skein`），提供内置 trait proto。`Hashable`、`Iterable`、`Callable` 都是默认导入的 prelude proto，无需显式 import。
+
+`Hashable` 是 marker proto，conformance 由内置 key contract 计算：
+
+```text
+int / float（NaN 除外）/ bool / string / char / byte / bytes / null
+frozen tuple / pair（元素递归可哈希）
+字段递归可哈希的 struct / enum
+实现合法 dict_hash 的 struct / enum
+```
+
+`Hashable` 不需要用户写 `impl`。`x is Hashable` 是值级检查，`float("nan") is Hashable` 为 false。
+
+`Callable` 是默认导入的 prelude proto，无需 import。用户可见值包括：
+
+```text
+function、builtin、bound method、native callable
+```
+
+```text
+import std;
+func apply(fn: Callable, x: int) {
+  return fn(x);
+}
+
+let f: Callable = std.math.sqrt;
+f is Callable;                 // true
+std.meta.implements("builtin", "Callable"); // true
+```
+
+`Callable` 不是内置类型名，`callable` 不再作为类型使用。
+
+### std.set / std.deque / std.heap
+
+`std.set` / `std.deque` / `std.heap` 是原生实现（`import std.set` / `import std.deque` / `import std.heap` 仍然可用，也可以直接使用对应的 `std.*`）：
+
+```text
+import std;
+import std.set;
+let s = set.from_list([1, 2, 2, 3]);
+set.size(s)          // 3
+set.has(s, 2)        // true
+set.values(s)        // [1, 2, 3]
+
+import std.deque;
+let d = deque.from_list([2, 3]);
+d = deque.push_front(d, 1);
+deque.to_list(d)     // [1, 2, 3]
+
+import std.heap;
+let h = heap.from_list([3, 1, 2], func(a, b) { return a < b; });
+heap.peek(h)         // 1
+```
+
+`set` 元素必须是合法 dict key（`int/float/bool/string/char/byte/bytes/null`，或由这些类型递归组成的 tuple/pair，或所有字段递归可哈希的 struct/enum，或实现 `std.dict_key.DictHashable` 的 struct/enum）。`set` / `deque` / `heap` 都是原生值类型：`set` 的 add/remove/has 为 O(log n)、`from_list` 为 O(n log n)，`values` 保持插入顺序；`deque` 的 push/pop/size/peek 为均摊 O(1)、`to_list` 为 O(n)；`heap` 的 push/pop 为 O(log n)、`from_list` 为 O(n log n)。`deque.pop_*` 和 `heap.pop` 返回 dict：成功时为 `{ok: true, deque/heap: 新容器, value: 元素}`，
+空容器时为 `{ok: false, error: 字符串, deque/heap: 原容器}`；静态类型是 `dict[string, any]`。
+`heap.new(less)` / `heap.from_list(xs, less)` 的比较器静态签名是 `(T, T) -> bool`；
+当元素类型未知时参数按 `any` 放行。`any` 值仍按渐进类型处理。
+当 `K` / `T` 静态已知时，`dict[K, V]` / `set[T]` 会在类型检查阶段拒绝不可哈希的类型；`dict[any, V]` / `set[any]` 仍由运行时检查。
+
+### std.list / std.dict / std.tuple / std.pair
+
+`std.list` / `std.dict` 的规范构造器为 `new`：无参数返回空容器，单参数从
+可迭代对象构造（list 复制元素，dict 接受 dict 或由长度 2 的 pair/list 组成的
+可迭代对象）。裸 `list(x)` / `dict(x)` 是默认根绑定，等价于规范路径
+`std.list.new(x)` / `std.dict.new(x)`；类型注解中的 `list[T]` / `dict[K, V]`
+始终按类型命名空间解析。
+
+`std.tuple.new()` 返回空 tuple，`std.tuple.new(x)` 从可迭代对象复制元素并冻结为
+tuple；裸 `tuple(...)` 是默认根绑定，等价于规范路径 `std.tuple.new(...)`。
+`pair` 是二元素 tuple 的类型别名，同时也是默认根绑定：`pair(a, b)` 与
+`pair([a, b])` 都等价于 `std.pair.new(...)`，并要求恰好两个元素。
+tuple / pair 统一支持 `(t).length()` / `std.*.length(t)` 与
+`(t).iter()` / `std.*.iter(t)`；pair 的规范路径是 `std.pair.*`。
+
+`std.list` 新增常用算法：
+
+```text
+import std;
+std.list.new([1, 2])                     // [1, 2]
+std.list.slice(xs, start, length)         // length 省略时到末尾
+std.list.unique([1, 2, 1, 3, 2])        // [1, 2, 3]
+std.list.unique(xs[, key])              // key 省略时按值去重
+std.list.unique_by(xs, key)             // 同 unique(xs, key)
+std.list.group_by(xs, key)              // {key: [items]}
+std.list.chunk([1, 2, 3, 4, 5], 2)      // [[1, 2], [3, 4], [5]]
+std.list.window([1, 2, 3, 4], 2)        // [[1, 2], [2, 3], [3, 4]]
+std.list.zip([1, 2], ["a", "b"])        // [[1, a], [2, b]]
+std.list.top_k([5, 1, 4, 2, 3], 3)      // [1, 2, 3]
+std.list.binary_search([1, 3, 5], 4)    // {found: false, index: 1}
+```
+
+`zip` 以最短输入为准；`binary_search` 要求升序，未找到时 `index` 是插入点；`group_by` 的 key 必须是合法 dict key（包括由合法 key 元素组成的 tuple/pair，以及字段递归可哈希或实现 `std.dict_key.DictHashable` 的 struct/enum）。`unique` / `unique_by` 的 key 可哈希时用哈希去重，O(n)；否则回退到 O(n²) 比较。`top_k` 使用 partial sort，O(n log k)。
+
+`std.list` / `std.dict` / `std.bytes` 由内部适配层提供，原生入口保留在 `std.raw.list` / `std.raw.dict` / `std.raw.bytes`；当前使用语言级默认参数的有 `list.slice`、`list.sort`、`list.sort_by`、`list.is_sorted`、`list.top_k`、`list.binary_search`、`list.reduce`、`dict.get` 和 `bytes.slice`，其余函数仍直接使用原生 builtin。`import std.list` 和 `import std; std.list` 现在指向同一个命名空间。
+
+### std.fn
+
+`std.fn` 提供函数组合与部分应用：
+
+```text
+import std;
+
+let inc = func(x) -> x + 1;
+let twice = func(x) -> x * 2;
+
+std.fn.compose(inc, twice)(5)       // 11，先 twice 再 inc
+std.fn.pipe(inc, twice)(5)          // 12，先 inc 再 twice
+std.fn.partial(func(a, b) -> a + b, 10)(5)   // 15
+std.fn.identity(7)                  // 7
+std.fn.always("ok")()               // "ok"
+```
+
+`compose` / `pipe` 接受至少两个可调用值；`partial` 固定前若干个参数；`always` 返回一个忽略参数、总是返回给定值的函数。
+
+### std.iter
+
+`std.iter` 提供惰性迭代器，输入可以是 list/dict/string/bytes/deque/heap/set/pair/tuple、
+生成器，或实现了 `Iterable[T]`（`iter(self): generator[T]`）的自定义 struct/enum。物化与
+`for` 循环共用同一协议入口：先调用 `iter()` 得到生成器，再按需消费：
+
+```text
+import std;
+
+std.iter.collect(
+  std.iter.map(
+    std.iter.filter(std.utils.range(0, 10), func(x) -> x % 2 == 0),
+    func(x) -> x * x))              // [0, 4, 16, 36, 64]
+
+std.iter.collect(std.iter.take(std.utils.range(0, 100), 3))  // [0, 1, 2]
+std.iter.collect(std.iter.drop([1, 2, 3, 4], 2))   // [3, 4]
+std.iter.collect(std.iter.enumerate(["a", "b"]))   // [[0, a], [1, b]]
+
+std.iter.for_each([10, 20], func(i, x) { std.console.write_line(str(i) + ":" + str(x)); })
+std.iter.for_each({"a": 1}, func(k, v) { std.console.write_line(k + "=" + str(v)); })
+
+func gen() { yield 1; yield 2; yield 3; }
+std.iter.collect(std.iter.map(gen(), func(x) -> x * 10))
+                                                     // [10, 20, 30]
+```
+
+自定义 `Iterable` 可以直接作为 `std.iter.*` 输入：
+
+```text
+struct Range {
+  start: int;
+  end: int;
+  func iter(self): generator[int] {
+    for let i = self.start; i < self.end; i = i + 1 { yield i; }
+  }
+}
+std.iter.collect(Range { start: 1, end: 3 })   // [1, 2]
+```
+
+`map` / `filter` / `take` / `drop` / `enumerate` 返回惰性生成器，可以继续用 `std.generator.*` 操作；`collect` 会立即消费输入并返回 list。`take` 提前结束时会在底层是生成器时调用 `close`。
+
+静态类型：直接调用 `std.iter.map/filter` 时元素类型来自输入迭代器；把这些函数作为一等值使用时，元素类型按 `Iterable[T]` 协议从输入推断，无法判定则按 `any` 渐进处理，映射结果类型来自回调返回值（`map` 返回 `generator[U]`，`filter` 返回 `generator[T]`）。自定义 struct/enum 提供 `iter(self): generator[T]` 即可满足 `Iterable[T]`，并可直接作为 `std.iter.*` 输入；`iter` 返回非 generator 时不满足协议。`for_each` 的回调必须是 callable，且接受 1 或 2 个参数；静态检查会拒绝已知非 callable 的值，`any` 值仍按渐进类型放行。`take/drop` 的第二参数必须是非负整数，`enumerate` 产出 `pair[int, T]`，`collect` 返回 `list[T]`。
+
+容器提供显式惰性迭代器；它们返回 generator，不改变原容器的 eager 方法：
+
+```text
+import std;
+std.list.iter(xs)          // generator[T]
+std.dict.iter(d)           // generator[pair[K, V]]
+std.dict.iter_keys(d)      // generator[K]
+std.dict.iter_values(d)    // generator[V]
+std.dict.iter_items(d)     // generator[pair[K, V]]
+std.set.iter(s)
+std.deque.iter(q)
+std.heap.iter(h)
+std.iter.elements("ab")    // char
+std.iter.elements(bytes)   // byte
+std.iter.elements(d)       // dict: generator[pair[K, V]]
+
+std.iter.elements(xs)      // 通用元素迭代
+std.iter.keys(d)
+std.iter.values(d)
+std.iter.items(d)
+```
+
+`iter()` 也支持 string、bytes、generator、pair、tuple；dict 的 `iter()` 产出
+entry pair，string/bytes 产出 char/byte，generator 产出自身元素。pair/tuple 的
+静态元素类型由各位置元素合并得到，例如 `(1, 2).iter()` 推断为 `generator[int]`。
+
+`std.iter.keys` / `std.iter.values` / `std.iter.items` 只接受 dict，非 dict 参数会在
+运行时报错；它们与 `iter_*` 版本一样返回惰性 generator，适合和 `std.iter.take` /
+`map` / `filter` 组合。对应的 eager list 版本是 `std.dict.keys` /
+`std.dict.values` / `std.dict.items`。`for` 直接消费这些 generator：
+
+```text
+import std;
+for k in std.dict.iter_keys(d) { ... }
+for (k, v) in std.dict.iter(d) { ... }
+```
+
+这些函数也可以作为内置容器值的方法调用：
+
+```text
+xs.length()
+xs.iter()
+d.keys()
+d.iter_keys()
+q.push_back(3)
+```
+
+方法调用等价于把接收者作为第一个参数传给对应的 `std.list` / `std.dict` /
+`std.set` / `std.deque` / `std.heap` 函数。
+
+## 4. I/O 与文件系统
+
+### std.console
+
+`std.console` 是 stdout / stdin 上的辅助 API，不属于 stream 抽象：
+
+```text
+std.console.write(value)                  // 原始输出，单个值，不追加换行
+std.console.write_line(value)             // 原始输出，单个值，追加换行
+std.console.print(value, ...)             // 格式化输出，不追加换行
+std.console.print_line(value, ...)        // 格式化输出，追加换行
+std.console.read_line()                   // 从 stdin 读一行，不打印提示词
+std.console.input([prompt])               // 打印提示词后从 stdin 读一行
+```
+
+- `write` / `write_line` 只接受 0 或 1 个值，按值的显示形式输出，不进行
+  `std.string.format` 格式串插值；需要格式化时使用 `print` / `print_line`；
+- `print` / `print_line` 接受单个任意值，或多参数格式串与参数，格式规则与
+  `std.string.format` 一致；`format` 是纯格式化助手，只由 `std.string.format`
+  提供；
+- `read_line()` 不打印提示词；`input([prompt])` 在读取前把提示词写到 stdout；
+- 裸 `print` / `println` / `input` 是默认绑定，分别等价于
+  `std.console.print` / `print_line` / `input`；
+- 原 `std.io.print` / `println` / `format` / `input` 已删除，不保留兼容别名；
+  builtin ID 不变，诊断文案保持原有 case。
+
+`std.console.read_line()` 从 stdin 读取一行，返回字符串（不含末尾换行）。
+
+```text
+import std;
+let name = std.console.input("Name: ");
+if (name == null) {
+  std.console.write_line("no input");
+} else {
+  std.console.write_line("hello " + name);
+}
+```
+
+- `std.console.read_line()` 不打印提示词；`std.console.input(prompt)` 的
+  `prompt` 必须是字符串，并会原样输出到 stdout；
+- 空行返回空字符串 `""`；
+- 读到 EOF 且没有剩余内容时返回 `null`；最后一行没有换行符时仍返回该行；
+- `\r`（CRLF）会被去掉；
+- 交互终端支持行编辑和退格，管道输入中的退格也会被过滤。
+
+读取多个值：
+
+```text
+import std;
+
+let parts = std.string.split(std.console.input("x y: "));
+let x = int(parts[0]);
+let y = int(parts[1]);
+std.console.write_line(x + y);
+```
+
+### std.io 与流式读写
+
+文件句柄、标准流（stdin / stdout / stderr）、TCP socket 和子进程 pipe
+共用 `std.io` 流接口：
+
+```text
+import std;
+
+let f = std.fs.open("data.bin", "r");
+defer std.io.close(f);
+
+std.io.readable(f)        // true
+std.io.writable(f)        // false
+std.io.seekable(f)        // true
+
+let first = std.io.read(f, 4096);     // bytes，EOF 时是 null
+let rest = std.io.read_all(f, {"limit": 16 * 1024 * 1024});
+std.io.eof(f)
+
+std.io.seek(f, 0, {"whence": 0});
+std.io.tell(f)
+
+let buffered = std.io.buffered(f, {"size": 8192});
+std.bytes.to_string(std.io.read(buffered, 4096))
+std.io.close(buffered)
+```
+
+socket 异步流：
+
+```text
+import std;
+let s = std.net.tcp_connect("127.0.0.1", 8080);
+
+await std.io.write_text_async(s, "hello", {"timeout_ms": 1000});
+
+let data = await std.io.read_async(s, 4096, {"timeout_ms": 1000});
+if (data == null) {
+  std.console.write("closed");
+} else {
+  std.console.write(std.bytes.to_string(data));
+}
+
+std.io.close(s);
+```
+
+文件异步流：
+
+```text
+import std;
+let f = std.fs.open("data.bin", "r");
+
+let first = await std.io.read_async(f, 4096);
+let rest = await std.io.read_async(f, 4096);
+
+std.io.close(f);
+```
+
+```text
+import std;
+let f = std.fs.open("out.bin", "w+");
+
+let n = await std.io.write_async(f, std.bytes.from_string("hello"));
+std.io.close(f);
+```
+
+标准流异步（stdin 为管道或重定向文件时可用；TTY 抛
+`io.async_unsupported`）：
+
+```text
+import std;
+
+let line = await std.io.read_line_async(std.io.stdin, {"timeout_ms": 1000});
+await std.io.write_text_async(std.io.stdout, "ok\n");
+await std.io.write_text_async(std.io.stderr, "warn\n");
+```
+
+```text
+import std;
+std.io.read(stream, max_bytes, options = {})       → bytes / null
+std.io.read_exact(stream, size, options = {})      → bytes
+std.io.read_all(stream, options = {})              → bytes
+std.io.read_line(stream, options = {})             → bytes / null
+std.io.read_text(stream, max_bytes, options = {})  → string / null
+std.io.read_line_text(stream, options = {})        → string / null
+std.io.write(stream, data, options = {})           → int
+std.io.write_all(stream, data, options = {})       → int
+std.io.write_text(stream, text, options = {})      → int
+std.io.flush(stream)
+std.io.close(stream)                               → bool
+std.io.eof(stream)                                 → bool
+std.io.readable(stream)                            → bool
+std.io.writable(stream)                            → bool
+std.io.seekable(stream)                            → bool
+std.io.seek(stream, offset, options = {})          → int
+std.io.tell(stream)                                → int
+std.io.copy(src, dst, options = {})                → int
+std.io.buffered(stream, options = {})              → stream
+std.io.read_async(stream, max_bytes, options = {})  → bytes / null
+std.io.read_exact_async(stream, size, options = {}) → bytes
+std.io.read_all_async(stream, options = {})         → bytes
+std.io.read_line_async(stream, options = {})        → bytes / null
+std.io.read_text_async(stream, max_bytes, options = {}) → string / null
+std.io.read_line_text_async(stream, options = {})   → string / null
+std.io.write_async(stream, data, options = {})      → int
+std.io.write_all_async(stream, data, options = {})  → int
+std.io.write_text_async(stream, text, options = {}) → int
+std.io.copy_async(src, dst, options = {})           → int
+std.io.flush_async(stream, options = {})            → null
+std.io.close_async(stream, options = {})            → bool
+```
+
+可选 `options`：
+
+| key | 默认值 | 含义 |
+| --- | --- | --- |
+| `timeout_ms` | `0` | 超时（毫秒） |
+| `limit` | `16 MiB` / `4096` | `read_all` / `read_line` 上限；`copy` 为 `0`（不限） |
+| `encoding` | `"utf-8"` | 文本读编码 |
+| `errors` | `"strict"` | 编码错误策略 |
+| `whence` | `0` | `seek` 基准位置 |
+| `size` | `8192` | `buffered` 缓冲区大小 |
+
+规则：
+
+- `read` 最多读取 `max_bytes`；
+- EOF 返回 `null`，不是空 `bytes`；
+- `write` / `write_all` / `write_async` / `write_all_async` 的 `data` 必须是 `bytes`；文本使用 `write_text` / `write_text_async`；
+- `write` 返回实际写入字节数，`write_all` 循环写满，写不满抛 `io.short_write`；
+- `read_exact` 不足抛 `io.unexpected_eof`；编码错误抛 `encoding.error`；
+- `close` 幂等，返回是否实际关闭；
+- `read_all` 默认上限 16 MiB；
+- `seek` / `tell` 只适用于可 seek 的流；
+- `copy` 统一为源在前、目标在后；
+- `buffered` 包装读缓冲和写缓冲，`close` 会先 flush；
+- 每个阻塞读/写/复制/flush/close API 都有对应的 `*_async` 版本，接受同样的 `options`；
+- `read_async` / `write_async` 返回实际读/写结果，文件、标准流、socket 和子进程 pipe 都支持；
+- 文件、标准流和 socket 的异步 I/O 使用 libuv，不阻塞事件循环；
+- 同一流同时只允许一个异步操作；异步未完成时同步 read/write/seek/tell/close 会报错；
+- 标准流在 TTY 等不支持异步的平台上抛 `io.async_unsupported`，不静默退化为同步调用；
+- `close(std.io.stdin)` / `close(std.io.stdout)` / `close(std.io.stderr)` 默认禁止，抛 `io.not_closable`；底层 `FILE*` 不关闭，`std.console.write` / `write_line` / `read_line` 不受影响；
+- `write_async` 返回实际写入字节数，可能部分写入；
+- buffered 流会代理底层流的异步读写；
+- 文件、标准流和 socket 共用 `std.io`。
+
+### std.fs 与路径 API
+
+```text
+std.fs.read_bytes(path, options = {})          → bytes
+std.fs.read_text(path, options = {})           → string
+std.fs.write_bytes(path, data, options = {})   → int
+std.fs.write_text(path, text, options = {})    → int
+std.fs.append_bytes(path, data, options = {})  → int
+std.fs.append_text(path, text, options = {})   → int
+std.fs.exists(path)                            → bool
+std.fs.open(path, mode, options = {})          → file
+std.fs.listdir(path, options = {})             → list[string]
+std.fs.stat(path, options = {})                → dict
+std.fs.mkdir(path, options = {})               → bool
+std.fs.remove(path, options = {})              → bool
+std.fs.rename(src, dst, options = {})          → null
+std.fs.copy(src, dst, options = {})            → int
+std.fs.cwd()                                   → string
+std.fs.chdir(path)                             → null
+std.fs.glob(pattern, options = {})             → list[string]
+std.fs.which(name)                             → string / null
+std.fs.mkdtemp(options = {})                   → string
+std.fs.watch(path, options = {})               → watcher
+watcher.events([timeout_ms])                   → list[dict]
+watcher.events_async([timeout_ms])             → list[dict]
+watcher.close()                                → bool
+```
+
+每个阻塞 API 都有对应的 `*_async` 版本，参数与同步版本一致，可选 `options` 支持
+`timeout_ms`。`options` 还包含 `encoding` / `errors`（文本读写）、`follow_symlinks`
+（`stat`）、`absolute` / `sorted`（`listdir`）、`recursive` / `exist_ok`（`mkdir`）、
+`recursive` / `missing_ok`（`remove`）、`overwrite`（`rename` / `copy`）、
+`recursive`（`copy` / `glob`）和 `prefix`（`mkdtemp`）。
+
+`open` 的 `mode` 只能是 `r`、`w`、`a`、`r+`、`w+`、`a+`；文件流始终是二进制，
+文本通过 `std.io.read_text` / `std.io.write_text` 显式处理。旧名 `read_file` /
+`write_file` / `append_file`、`std.fs.read` 等句柄操作、`temp_dir` 和 `remove_all`
+均已移除；`std.fs.path_*` 也已移除，路径字符串操作请改用 `std.path.*`。
+
+旧名迁移见 [`migration.md`](migration.md)。
+
+`stat` 返回 `kind`（`file` / `dir` / `other`）、`size` 和 `mtime_ns`。
+`which` 未找到时返回 `null`，`glob` 无匹配时返回空列表。
+失败抛出结构化 error，公开 `kind` 包括 `fs.not_found`、`fs.already_exists`、
+`fs.not_dir`、`fs.is_dir`、`fs.permission`、`fs.invalid_path`、`fs.invalid_mode`
+和 `fs.invalid_option`。
+
+`std.fs.watch` 使用 OS 原生事件后端（Windows `ReadDirectoryChangesW`、Linux
+`inotify`、macOS `FSEvents`），不轮询。文件监听通过父目录过滤实现，因此
+delete / rename 也能可靠上报。`options` 只接受 `recursive`（默认 `false`）、
+`filter`（glob 字符串，默认 `null`）和 `timeout_ms`（默认 `5000`）。事件 dict
+含 `type`（`create` / `modify` / `delete` / `rename` / `overflow`）、`path`、
+可选的 `old_path`（rename）和 `is_dir`。内核队列溢出时只上报一条 `overflow`
+事件，调用方应重新扫描目录恢复状态。`events()` 最多等待 `timeout_ms`，超时
+返回空列表；`events_async()` 在 fiber 内挂起等待事件，返回事件列表，
+不阻塞创建线程；`close()` 停止监听线程，
+重复关闭返回 `true`。监听相关错误 `kind` 另有 `fs.watch_unsupported` 和
+`fs.watch_error`。
+
+## 5. 网络与服务
+
+### 5.1 std.net
+
+TCP：
+
+```text
+import std;
+
+let s = std.net.tcp_connect("127.0.0.1", 8080);
+std.net.tcp_send(s, "hello");
+let data = std.net.tcp_recv(s, 4096);
+std.console.write(std.bytes.to_string(data));
+std.net.close(s);
+```
+
+网络函数支持可选超时和地址族：
+
+```text
+tcp_connect(host, port[, timeout_ms[, family]])        → tcp_socket
+tcp_listen(host, port[, timeout_ms[, family[, options]]]) → tcp_listener
+tcp_accept(listener[, timeout_ms])                      → tcp_socket
+tcp_send(tcp, data[, timeout_ms])                       → int
+tcp_recv(tcp, size[, timeout_ms])                       → bytes
+resolve(host[, timeout_ms[, family]])                   → list[dict]
+tcp_shutdown(tcp[, timeout_ms])                         → null
+```
+
+`timeout_ms` 为 `0` 或省略时不设置超时；正数表示一次调用的总超时时间，检查精度约 10ms。
+`family` 支持 `"any"`、`"ipv4"`、`"ipv6"`。
+`"any"` 会使用解析结果中的第一个可绑定地址；需要同时监听 IPv4/IPv6 时应分别创建 listener。
+
+`tcp_listen` 的 `options`：
+
+```text
+reuse_port  bool，默认 false
+```
+
+`reuse_port` 使用 `SO_REUSEPORT`，仅 Linux/FreeBSD/DragonFly/Solaris/AIX 支持；
+其他平台传 `true` 会报错。多个 listener 绑定同一端口时，所有 listener
+都必须启用 `reuse_port`。
+
+地址查询：
+
+```text
+import std;
+std.net.local_addr(socket)
+std.net.tcp_peer_addr(tcp)
+```
+
+返回：
+
+```text
+{address: "127.0.0.1", port: 8080, family: "ipv4"}
+```
+
+`local_addr` 接受 `socket` 能力类型：`tcp_socket`、`tcp_listener` 和 `udp_socket`
+都可以查询。`tcp_peer_addr` / `tcp_shutdown` 只适用于 `tcp_socket`。
+`tcp_listen("127.0.0.1", 0)` 后可以用 `local_addr` 获取实际监听端口。
+
+`tcp_listen` / `tcp_listen_async` 的 `options` 支持 `{"reuse_port": true}`（Linux/BSD）。
+
+异步网络：
+
+```text
+import std;
+let tcp = await std.net.tcp_connect_async("127.0.0.1", 8080, 1000);
+```
+
+异步函数：
+
+```text
+tcp_connect_async(host, port[, timeout_ms[, family]])       → tcp_socket
+tcp_listen_async(host, port[, timeout_ms[, family[, options]]]) → tcp_listener
+tcp_accept_async(listener[, timeout_ms])                    → tcp_socket
+tcp_send_async(tcp, data[, timeout_ms])                     → int
+tcp_recv_async(tcp, size[, timeout_ms])                     → bytes
+resolve_async(host[, timeout_ms[, family]])                 → list[dict]
+tcp_shutdown_async(tcp[, timeout_ms])                       → null
+```
+
+- `*_async` 的返回值分别是 `tcp_socket`、`tcp_listener`、`tcp_socket`、发送字节数、`bytes`、地址 list 或 `null`；
+- `timeout_ms` 是异步操作自身的超时，不是等待 `launch` task 的超时；
+- `launch std.net.*_async(...)` 得到的 task 可 `cancel`，会取消底层网络操作；
+- 可以 `launch` 多个异步调用，再用 `std.task.wait_all` 并发等待；
+- `std.net.close` 仍是同步操作，接受任意 `socket` 能力句柄；
+- `*_async` 是普通函数，必须通过 `launch` / `await` 调用；在 fiber 内挂起当前 fiber，
+  在 fiber 外调用抛 `async.requires_fiber`；旧 `*_task` 名称已删除。
+- 编译器对直接调用已知且返回 task 的 `std.*_async` builtin 的 `await` / `launch`
+  使用内部 raw task fast path：`await f_async(...)` 等价于旧 `f_task(...).wait()`，
+  `launch f_async(...)` 等价于旧 `f_task(...)`，不再额外创建 outer fiber/task。
+  该优化只影响直接 builtin 调用；包装函数、一等函数值和后置表达式链仍按普通
+  `launch` 执行。`std.ffi.call_async` 因底层直接返回值而不是 task，仍走普通
+  `launch` 包装。脚本可见语义不变。
+
+UDP（libuv 基础能力）：
+
+```text
+import std;
+
+let udp = std.net.udp_bind("127.0.0.1", 9000);
+std.net.udp_sendto(udp, "ping", "127.0.0.1", 9001);
+let packet = std.net.udp_recvfrom(udp, 4096, 1000);
+std.console.write(std.bytes.to_string(packet["data"]));
+std.net.close(udp);
+```
+
+同步 API：
+
+```text
+udp_open([family])                                       → udp_socket
+udp_bind(host, port[, timeout_ms[, family[, options]]])  → udp_socket
+udp_sendto(udp, data, host, port[, timeout_ms[, family]]) → int
+udp_recvfrom(udp, size[, timeout_ms])                    → dict
+udp_set_broadcast(udp, bool)                             → null
+udp_set_multicast_loop(udp, bool)                        → null
+udp_set_ttl(udp, ttl)                                    → null
+udp_set_multicast_ttl(udp, ttl)                          → null
+udp_set_membership(udp, multicast, interface, mode)      → null
+```
+
+- `udp_open` 创建未绑定 socket，首次 `udp_sendto` 时由系统自动绑定；`family`
+  支持 `"any"` / `"ipv4"` / `"ipv6"`。
+- `udp_bind` 的 `options` 支持 `{"reuseaddr": true}`，对应 libuv
+  `UV_UDP_REUSEADDR`；libuv 没有 UDP `REUSEPORT`。
+- `udp_recvfrom` 返回 `{data: bytes, address: string, port: int, family: string}`；
+  数据报在 socket 上排队，未取走的数据不会被丢弃。默认 `timeout_ms=0`
+  表示无限等待。
+- `udp_set_membership` 的 `mode` 为 `"join"` 或 `"leave"`；`interface`
+  传空字符串表示系统默认接口。
+- `udp_socket` 是独立具体类型，只有 `udp_*` API 接受它。它属于 `socket`
+  能力类型，可用 `close` / `local_addr`，但不是 `stream`，不能用 `std.io`
+  读写，也不接受 `tcp_*` API。
+
+异步 UDP：
+
+```text
+udp_bind_async(host, port[, timeout_ms[, family[, options]]])   → udp_socket
+udp_sendto_async(udp, data, host, port[, timeout_ms[, family]]) → int
+udp_recvfrom_async(udp, size[, timeout_ms])                     → dict
+```
+
+语义与 TCP `*_async` 一致；同一 socket 同时只允许一个 `udp_recvfrom_async`。
+
+#### `std.net` 破坏性迁移表
+
+本次重构删除所有旧名，不保留别名：
+
+| 旧名 / 旧语义 | 新名 / 新语义 |
+| --- | --- |
+| `socket` 表示 TCP 已连接 socket | `tcp_socket` |
+| `listener` 等价于 `tcp_listener` | `tcp_listener` 为具体类型，`listener` 为能力类型 |
+| `accept` / `accept_task` | `tcp_accept` / `tcp_accept_async` |
+| `send` / `send_task` | `tcp_send` / `tcp_send_async` |
+| `recv` / `recv_task` | `tcp_recv` / `tcp_recv_async` |
+| `shutdown` / `shutdown_task` | `tcp_shutdown` / `tcp_shutdown_async` |
+| `peer_addr` | `tcp_peer_addr` |
+| `sendto` / `sendto_task` | `udp_sendto` / `udp_sendto_async` |
+| `recvfrom` / `recvfrom_task` | `udp_recvfrom` / `udp_recvfrom_async` |
+| `local_addr(socket | udp_socket)` | `local_addr(socket)` 接受 `socket` 能力类型 |
+
+`close`、`local_addr`、`resolve` 名字不变；异步版本是 `resolve_async`。`socket` 现在是
+`tcp_socket`、`tcp_listener`、`udp_socket` 的共同能力类型；`stream` 仍只表示
+流式读写句柄，`udp_socket` 不属于 `stream`。
+
+### 5.2 HTTP 与 WebSocket
 
 统一 HTTP 客户端：
 
@@ -1477,6 +2770,8 @@ enable_push              // 仅客户端，bool
 - 批量请求在提交前会等待服务端 SETTINGS，避免超过服务端并发 stream 限制；
 - `initial_window_size` 可以用于调大单 stream 流控窗口。
 
+### 5.3 TLS
+
 TLS：
 
 ```text
@@ -1631,487 +2926,1095 @@ std.tls.alpn(tls)   // "h2" / "http/1.1" / ""
 - 统一 server 的 `threads` / `processes` 模型与 `reuse_port` 策略使用同一套
   证书上下文缓存，轮换对所有 worker 生效；
 
-并发：`launch` / `task`（推荐）：
+### 5.4 RPC、配置与服务
+
+#### std.worker 与 RPC prelude
+
+`RpcClient` / `RpcJob` / `RpcServer` 是默认导入的结构式 prelude proto：
 
 ```text
-import std;
-
-func fetch(port) {
-  let socket = await std.net.tcp_connect_async("127.0.0.1", port, 1000);
-  let data = await std.net.tcp_recv_async(socket, 4096, 1000);
-  std.net.close(socket);
-  return data;
+proto RpcJob {
+  func wait(self, timeout_ms: int);
 }
 
-let a = launch fetch(8080);
-let b = launch fetch(8081);
-
-let da = a.wait();
-let db = b.wait();
-```
-
-规则：
-
-- 普通函数可以直接调用会挂起的 API，并在当前 fiber 上隐式挂起；
-- `launch` 创建新 task，立即返回 `task[T]`，不阻塞、不自动 `.wait()`；
-- `t.wait()` 等待并返回值；`std.task.wait(t)` 是同一包内的命名空间函数形式，宏 `wait!` 展开为 `t.wait()`；
-- 多个 task 可以先 `launch`，再分别 `wait()`，从而并发执行；
-- task 内部错误会变成 task 失败，在 `wait()` 处抛出；
-- `t.try_wait()` 返回 `result[T]`，用于不抛出地检查结果；
-- `yield` 不用于 task；主动让出使用 `std.task.yield()`；
-- 协程栈由 Boost.Context 提供，支持 Boost.Context 覆盖的平台。
-
-旧的 `async` 函数颜色与“`await` 任意表达式”写法已移除；当前 `await` 是
-表达式起始 contextual keyword，只接受调用表达式：
-
-```text
-import std;
-// 旧写法不再解析
-// async func old_fetch(port) { return await ...; }
-
-// 新写法
-func fetch(port) {
-  return await std.net.tcp_connect_async("127.0.0.1", port, 1000);
-}
-let same = await fetch(8080);
-let t = launch fetch(8080);
-std.console.write_line(t.wait());
-```
-
-生成器：
-
-```text
-import std;
-
-func numbers() {
-  yield 1;
-  yield 2;
-  yield 3;
+proto RpcClient {
+  func call(self, method: string, args: list);
+  func submit(self, method: string, args: list);
 }
 
-let g = numbers();
-
-std.generator.next(g)
-std.generator.next(g)
-std.generator.next(g)
-std.generator.next(g)
-std.generator.done(g)
+proto RpcServer {
+  func serve(self): int;
+}
 ```
 
-返回：
+内置实现自动满足：
 
 ```text
-{done: false, value: 1}
-{done: false, value: 2}
-{done: false, value: 3}
-{done: true, value: null}
-true
+worker_pool -> RpcClient
+worker_job  -> RpcJob
+rpc.Server  -> RpcServer
 ```
 
-规则：
+用户 struct 只要方法签名匹配也自动满足：
 
-- 函数体中出现 `yield` 时，该函数自动成为生成器；
-- 生成器调用后不会立即执行函数体，第一次 `next` 才开始；
-- `yield expr` 把值交给调用方并挂起；
-- `yield;` 等价于 `yield null;`；
-- `yield` 表达式恢复时会返回 `next(value)` 发送的值；
-- `return` 的返回值作为生成器结束时 `{done: true, value: ...}` 的 value；
-- 可以直接迭代生成器：
-  ```text
+```text
+struct Client {
+  base: int;
+  func call(self, method: string, args: list) { return self.base; }
+  func submit(self, method: string, args: list) { return self.base; }
+}
+
+Client { base: 4 } is RpcClient;   // true
+Other { x: 1 } is RpcClient;       // false
+```
+
+`worker_pool` / `worker_job` 同时提供方法式接口：
+
+```text
+pool.call(method, args[, timeout_ms])
+pool.call_bytes(method, args, body[, timeout_ms])
+pool.submit(method, args)
+pool.submit_bytes(method, args, body)
+pool.map(method, items[, timeout_ms])
+pool.shutdown()
+pool.stats()
+
+job.wait([timeout_ms])
+job.id
+job.done
+```
+
+#### std.rpc
+
+`std.rpc` 提供 worker 服务端循环，支持 `jsonl` 和 `hybrid`：
+
+```text
 import std;
-  for (let x in numbers()) {
-    std.console.write(x);
+import std.rpc;
+
+rpc.serve(func(method, params) {
+  if (method == "add") {
+    return params[0] + params[1];
   }
-  ```
-- `std.generator.next(g[, value])` 支持向生成器发送值；第一次 `next` 的发送值会被忽略；`next/done/close` 的第一参数静态类型必须是 generator，已知非 generator 会被拒绝，`any` 值按渐进类型放行；`null` 初始化哨兵保留原有运行时错误路径；
-- `std.generator.close(g)` 关闭生成器并执行 `defer`；
-- 挂起生成器被直接丢弃且仍有待执行 `defer` 时，会打印 warning，但不会执行清理；
-- 提前 `break` 出 `for (let x in g())` 时，临时生成器会被丢弃并触发 warning；需要清理时先绑定变量并 `defer std.generator.close(g)`；
-- 未开始的生成器调用 `close` 不会执行函数体；
-- 已结束的生成器调用 `close` 返回 `false`；
-- `close` 期间 `defer` 抛出的 `fail` 会传给调用方，可被 `on error` / `std.result.capture` 捕获；
-- 正在运行的生成器不能关闭自己；
-- 不提供 `std.generator.throw`；生成器内部错误使用 `fail`，调用方使用 `on error` / `std.result.capture`；
-- 生成器依赖 Boost.Context 提供的协程栈。
-
-向生成器发送值：
-
-```text
-import std;
-func echo() {
-  let x = yield 1;
-  yield x + 1;
-}
-
-let g = echo();
-std.generator.next(g)       // {done: false, value: 1}
-std.generator.next(g, 10)   // {done: false, value: 11}
+  std.error.fail!("unknown method " + method);
+}) -> served
 ```
 
-关闭生成器：
+hybrid：
 
 ```text
-import std;
-func worker() {
-  defer std.console.write("cleanup");
-  yield 1;
-  std.console.write("not reached after close");
-}
-
-let g = worker();
-std.generator.next(g)
-std.generator.close(g)      // cleanup，返回 true
-std.generator.done(g)       // true
-std.generator.next(g)       // {done: true, value: null}
-```
-
-错误传播：
-
-```text
-import std;
-func broken() {
-  std.error.fail!(std.error.new("io", "generator boom"));
-  yield 1;
-}
-
-let g = broken();
-let v = std.generator.next(g) on error(e) {
-  std.console.write(std.error.kind(e));    // io
-  std.console.write(str(e));               // generator boom
-  std.error.recover!(0);
-};
-```
-
-没有 `std.generator.throw`。需要从外部注入错误时，用 `next(g, error)` 发送一个 `error` 值，生成器内部再显式 `fail` 它：
-
-```text
-import std;
-func worker() {
-  let signal = yield 1;
-  if (signal is error) {
-    std.error.fail!(signal);
+rpc.serve(func(method, params, body) {
+  if (method == "echo") {
+    return {"value": params[0], "body": body};
   }
-  yield 2;
+  std.error.fail!("unknown method " + method);
+}, {"protocol": "hybrid"}) -> served
+```
+
+- 自动发送 ready 帧；hybrid 额外带 `"protocol":"hybrid"`；
+- 默认从 stdin 读取请求，从 stdout 写响应；
+- jsonl handler 参数为 `(method, params)`；
+- hybrid handler 参数为 `(method, params, body)`，可返回普通值或 `{value, body}`；
+- handler 抛错时返回 `ok:false`，循环继续；
+- 输入关闭时返回已处理请求数。
+
+`options` 支持自定义传输流：
+
+```text
+import std;
+rpc.serve(handler[, options])
+rpc.server(handler[, options]) -> rpc.Server
+rpc.spawn(command[, options]) -> rpc.Connection
+rpc.connect(io[, options]) -> rpc.Connection
+rpc.pool(clients[, options]) -> rpc.Pool
+
+pool options:
+  failure_limit: int      // 连续失败熔断阈值，默认 3，0 关闭
+  cooldown_ms: int        // 熔断冷却时间，默认 5000
+
+options:
+  protocol: "jsonl" | "hybrid"   // 默认 "jsonl"
+  input: readable stream          // 默认 std.io.stdin
+  output: writable stream         // 默认 std.io.stdout
+  ready: bool                     // 默认 true，是否发送 ready 帧
+  encode: func(dict) -> string    // 默认 std.json.stringify
+  decode: func(string) -> dict    // 默认 std.json.parse
+```
+
+可以配合文件句柄、socket 或进程 pipe 使用：
+
+```text
+import std;
+let input = std.fs.open("requests.jsonl", "r");
+let output = std.fs.open("responses.jsonl", "w+");
+
+let server = rpc.server(handler, {
+  "input": input,
+  "output": output,
+  "ready": false
+});
+server.serve();
+```
+
+自定义 framing：
+
+```text
+import std;
+func enc(frame: dict): string {
+  return "RPC1 " + std.json.stringify(frame);
 }
 
-let g = worker();
-std.generator.next(g)
+func dec(line: string): dict {
+  return std.json.parse(std.string.substr(line, 5));
+}
 
-let v = std.generator.next(g, std.error.new("cancel", "stop")) on error(e) {
-  std.console.write(std.error.kind(e));    // cancel
-  std.console.write(str(e));               // stop
-  std.error.recover!(0);
-};
+let server = rpc.server(handler, {"encode": enc, "decode": dec});
+let conn = rpc.spawn("skein", {
+  "args": ["worker.skein"],
+  "encode": enc,
+  "decode": dec
+});
 ```
 
-生成器内部错误使用 `fail`，调用方用 `on error` 或 `std.result.capture` 恢复。
+- `encode` 把 frame dict 编码成一行字符串；
+- `decode` 把一行字符串解码成 frame dict；
+- 两者同时作用于 ready 帧、请求和响应；
+- `hybrid` 的二进制 body 不经过 encode/decode，仍按 `body_len` 原样读写。
 
-错误值：
-
-`fail`、运行时错误、`result`、task 失败和 generator 失败共用同一个 `error` 值：
-
-```text
-error(kind, message)
-```
+也可以先构造 `RpcServer` 对象，再启动循环：
 
 ```text
-import std;
-
-let e = std.error.new("io", "connection refused");
-e is error
-std.error.kind(e)
-std.error.message(e)
-str(e)
-```
-
-`fail` 和 `std.result.err` 会自动把普通值包装成 `error`：
-
-```text
-import std;
-std.error.fail!("boom");              // error(kind="fail", message="boom")
-std.result.err("boom");   // error(kind="error", message="boom")
-1 / 0;                    // error(kind="runtime", message="division by zero")
-```
-
-同步错误捕获：
-
-```text
-import std;
-
-let r = std.result.capture(func() {
-  return std.net.tcp_connect("127.0.0.1", 1, 100);
+let server = rpc.server(func(method, params) {
+  return params[0] + params[1];
 });
 
-std.result.is_err(r)
-std.result.error(r)
+server is RpcServer;   // true
+server.serve();        // 阻塞运行服务端循环
+server.stats();        // {"served": ..., "errors": ..., "protocol": "jsonl"}
 ```
 
-`on error` 同时捕获显式 `fail`、运行时错误和 `result.err`：
+`rpc.server(handler[, options])` 返回 `rpc.Server`，它通过结构式 `RpcServer` proto；`rpc.serve(handler[, options])` 等价于直接调用该循环。
+
+`server.stats()` 返回计数器快照：
 
 ```text
-import std;
-let v = (1 / 0) on error(e) {
-  std.console.write(std.error.kind(e));   // runtime
-  std.console.write(str(e));              // division by zero
-  std.error.recover!(42);
-};
-```
-
-`on error` 也是 `result` 的统一消费语法：
-
-```text
-import std;
-func parse(s) {
-  if (s == "") { return std.result.err("empty"); }
-  return std.result.ok(42);
-}
-
-let n = parse(input) on error(e) {
-  std.console.write(str(e));
-  std.error.recover!(0);
-};
-```
-
-规则：
-
-| `expr` 的结果 | `on error` 的行为 |
-|---|---|
-| `ok(v)` | 表达式值是 `v` |
-| `err(e)` | 执行 handler |
-| `fail` / 运行时错误 | 执行 handler |
-| 普通值 | 原样返回 |
-
-- `ok` 只解包一层；
-- `on error` 不会自动解包嵌套在普通表达式里的 result；
-- 如果只想拿到 result 本身，不要对它使用 `on error`。
-- `on error()` 可以不绑定错误值；
-- handler 可以用 `recover` / `pass` / `fail` 或 `return` / `break` / `continue` / `goto` 退出；控制流退出时原始错误视为已处理；
-- 默认参数值和 `defer` 表达式中的 handler 仍只允许 `recover` / `pass` / `fail`；
-- `std.task.wait!(t) on error(e) { ... }`、`std.task.wait!(launch f()) on error(e) { ... }`
-  可直接捕获任务内的错误，等价于先写 `(std.task.wait!(t)) on error(e) { ... }`；
-- `launch f() on error(...)` 会产生 `launch` warning，因为 handler 不能捕获
-  任务体内的 `fail`；请改写为 `wait` 形式。
-
-`try!` / `catch!` 是 `on error` 的默认宏别名写法：
-
-```text
-import std;
-let n = try! {
-  std.error.fail!("boom");
-} catch!(e) {
-  std.console.write(str(e));              // boom
-  std.error.recover!(0);
-};
-```
-
-`try!` 提供受保护的块表达式；`catch!(e) { ... }` 展开为
-`(#recv) on error(e) { ... }`，同样捕获显式 `fail`、运行时错误和 `result.err`。
-规范路径是 `std.error.try!` / `std.error.catch!`，可显式写出，包括后缀形式
-`expr std.error.catch!(e) { ... }`。`try!` 不把结果包装成 `result`：块成功时整个
-表达式直接是块的值，handler 用 `recover` 给出恢复值。需要 result 值时仍用
-`std.result.capture` / `capture!`。
-
-`do { ... }` 是块表达式，值为最后一个语句的值：
-
-```text
-let v = do {
-  let a = parse(input);
-  a * 2;
-};                                  // v
-```
-
-块内语句必须写分号；声明、循环和空块的值是 `null`。`return` / `break` / `continue` 会直接穿出块。作为脚本语句时，块表达式和 `on error` handler 都要写结尾 `;`。
-
-配合 `on error`：
-
-```text
-import std;
-let n = do {
-  let a = parse(input);
-  a * 2;
-} on error(e) {
-  std.console.write(str(e));
-  std.error.recover!(0);
-};
-```
-
-`do { ... } while (...)` 是 do-while 语句，`while` 推荐和 `}` 同一行。
-
-`std.result.unwrap` 在 `err` 时通过 `fail` 抛出，因此可以被 `on error` 捕获：
-
-```text
-import std;
-let v = std.result.unwrap(std.result.err("boom")) on error(e) {
-  std.error.recover!(str(e));
-};
-```
-
-task 错误恢复：
-
-```text
-import std;
-let t = launch std.net.tcp_connect_async("127.0.0.1", 1, 1000);
-let r = std.task.catch(t).wait();
-
-if (std.result.is_err(r)) {
-  std.console.write(std.result.error(r));
+{
+  "served": int,      // 已处理请求数
+  "errors": int,      // handler 错误 + 解析错误数
+  "protocol": string  // "jsonl" 或 "hybrid"
 }
 ```
 
-Result API：
+客户端也可以不经过 worker pool，直接建立单连接：
 
 ```text
 import std;
-std.result.ok(value)          → result
-std.result.err(message)       → result
-std.result.is_ok(result)      → bool
-std.result.is_err(result)     → bool
-std.result.unwrap(result)     → value / std.error.fail!(error)
-std.result.unwrap_or(result, default)
-std.result.value(result)      → value / null
-std.result.error(result)      → error / null
-std.result.capture(fn)        → result
+let conn = rpc.spawn("skein", {"args": ["worker.skein"]});
 
-std.error.new(kind, message)  → error
-std.error.new(message)        → error(kind="error")
-std.error.kind(error)         → string
-std.error.message(error)      → string
-std.error.location(error)     → dict{source, line, column} / null
-std.error.trace(error)        → list[dict{source, function, line, column}]
-std.error.format_trace(error) → string
+// 或复用已有管道：
+let io = std.process.spawn_pipe("skein", {"args": ["worker.skein"]});
+let conn2 = rpc.connect(io, {"protocol": "jsonl"});
+
+conn is RpcClient;   // true
+
+let one = conn.call("add", [2, 3]);              // ok(5)
+let slow = conn.call_timeout("add", [2, 3], 1000);
+let bin = conn.call_bytes("echo", [], body);      // ok({value, body})
+let job = conn.submit("add", [4, 5]);
+let raw = conn.submit_bytes("echo", [], body);
+
+job is RpcJob;       // true
+job.wait(5000);      // ok(9)
+job.done();          // true
+job.id();
+
+conn.stats();        // {calls, errors, reconnects, protocol, closed, owns, pending}
+conn.pid();
+conn.reconnect();    // ok(true)，重新 spawn 子进程（仅 rpc.spawn 创建的连接）
+conn.close();
 ```
 
-规则：
-
-- `result` 和 `error` 是独立值类型，不是 dict；
-- `ok(result)` 为真，`err(result)` 为假；
-- `std.result.error(result)` 返回 `error` 值，`str(error)` 返回消息；
-- `fail` 和 `std.result.err` 会把普通值包装成 `error`；
-- `fail` 与运行时错误会在抛出点记录源位置和调用栈，捕获后仍可读取；
-- `std.error.location` 返回抛出点的 `source` / `line` / `column`，`std.error.new` 创建的错误返回 `null`；
-- `std.error.trace` 返回调用栈（最多 64 帧），最内层帧在前；每帧是 `{source, function, line, column}`；
-- `std.error.format_trace` 生成与 CLI 诊断一致的多行文本；
-- `capture` 捕获同步 `fail` 和运行时错误，并转换成 result；
-- `capture` 不打印被捕获的错误；
-- `std.result.unwrap` 在 `err` 时通过 `fail` 抛出；
-- `std.task.catch(task)` 返回一个总是以 result 完成的 task；
-- 使用 `std.task.catch(task).wait()` 恢复 task 失败；
-- `std.task.try_wait` / `try_wait_all` 是同步 result 等待；
-- `on error` 捕获显式 `fail`、运行时错误和 `result.err`，并对 `result.ok` 解包。
-
-## 断言
+流水线（pipelining）：
 
 ```text
-import std;
-std.assert.that(condition[, message]) → bool
-std.assert.schema(value, spec)        → bool
+let a = conn.submit("add", [1, 2]);   // 立即发送
+let b = conn.submit("add", [3, 4]);   // 立即发送
+
+b.wait(5000);        // ok(7)，同时缓存 a 的响应
+a.done();            // true
+a.wait(5000);        // ok(3)，直接取缓存
 ```
 
-`std.assert.that` 在条件为假时抛出 `kind = "assert"` 的错误；
-`std.assert.schema` 按数据描述校验 `value`，失败时抛出同样的错误。
-两者都可通过 `on error` 或 `std.result.capture` 捕获，并且不受 release
-构建或 `SKEIN_TYPECHECK` 模式影响。
+- `rpc.spawn(command[, options])` 用 `std.process.spawn_pipe` 启动子进程并持有其生命周期；
+- `Connection.reconnect()` 关闭当前子进程，用相同的 command/options 重新 spawn 并完成握手，然后清空 `pending` 并解除 closed；`rpc.connect` 借用的连接没有 command，调用返回 `err`；
+- `rpc.connect(io[, options])` 复用已有 `process_io`，只借用，不接管进程；
+- 两者支持 `protocol`、`ready`、`timeout_ms`、`encode`、`decode` 选项；
+- `call` / `call_timeout` / `call_bytes` 返回 `ok(result)` 或 `err(error(kind, message))`；
+- `submit` / `submit_bytes` 立即发送请求并返回 `rpc.Job`；
+- `Job.wait()` 读取自己的响应，期间会把其他 job 的响应缓存到 `pending`，支持乱序等待；
+- `Connection.stats()` 返回 `{calls, errors, reconnects, protocol, closed, owns, pending}`，`pending` 是已缓存但尚未取走的响应数。
 
-`spec` 是纯数据描述，不是类型标注：
+连接池 `rpc.pool(clients)` 把多个 `RpcClient` 包装成 round-robin 客户端。传入的 clients 可以是 `rpc.Connection`、`std.worker.pool` 或任何满足 `RpcClient` 的对象：
 
-- 字符串：检查运行时类型，例如 `"int"` / `"string"` / `"list"`；
-- `|` 分隔多个类型名，例如 `"int|string"`；
-- 列表：空列表表示任意 list；单元素表示同构 list；多元素表示逐位置匹配；
-- dict：检查必填字段及其嵌套结构，键名以 `?` 结尾表示可选字段；
-- 额外字段默认允许。
+```text
+let a = rpc.spawn("skein", {"args": ["worker.skein"]});
+let b = rpc.spawn("skein", {"args": ["worker.skein"]});
+let pool = rpc.pool([a, b]);
 
-示例：
+pool is RpcClient;   // true
+
+let one = pool.call("add", [1, 2]);                // ok(3)
+let two = pool.call_timeout("add", [10, 20], 5000);
+let raw = pool.call_bytes("echo", [], body);
+let job = pool.submit("add", [4, 5]);
+
+job is RpcJob;       // true
+job.wait(5000);      // ok(9)
+job.id();
+job.done();
+
+let results = pool.map("double", [1, 2, 3, 4]);   // list[result]，按 round-robin 派发
+let timed = pool.map_timeout("double", [1, 2, 3, 4], 5000);
+
+pool.stats();        // {clients, calls, errors, reconnects, closed, healthy}
+pool.health();       // [{index, failures, open}, ...]
+pool.reset();        // 清除失败计数并重新闭合所有熔断
+pool.close();
+```
+
+`pool.submit` 返回 `rpc.PoolJob`，它满足 `RpcJob` 协议，方法是 `wait` / `id` / `done`；字段是实现细节，不作为公开 API。
+
+- `call` / `submit` 按 round-robin 顺序选择客户端；
+- `call_timeout` / `call_bytes_timeout` 优先调用客户端的 timeout 方法，不存在时回退到基础接口（因此 `worker_pool` 和 `rpc.Connection` 都可用）；
+- `map(method, items)` / `map_timeout(method, items, timeout_ms)` 按 round-robin 逐项派发，每项返回 `ok(result)` 或 `err(error)`；同一 `rpc.Connection` 只有一条响应流，因此池不做并发调用。
+- `pool.stats()` 返回聚合计数，`healthy` 是未熔断的客户端数；
+- `close()` 尝试关闭所有支持 `close()` 的客户端；
+- 关闭后的池调用返回 `ok`/`err` 结果，不会直接抛出。
+
+熔断器默认开启，可通过选项调整：
+
+```text
+rpc.pool(clients, {
+  "failure_limit": 3,      // 连续失败次数，0 表示关闭熔断
+  "cooldown_ms": 5000      // 熔断后禁止使用该客户端的时间
+})
+```
+
+- 客户端连续失败达到 `failure_limit` 后，其熔断打开，`stats().healthy` 减一；
+- 熔断打开时，池会尝试调用客户端的 `reconnect()`（如果存在）。重连成功会清空该客户端的失败计数并立即闭合熔断，`stats().reconnects` 加一；显式 `close()` 过的客户端会被跳过，`worker_pool` 等没有 `reconnect()` 的客户端也不受影响；
+- `pick` 会跳过熔断中的客户端；如果全部熔断，则按 round-robin 选一个做半开探测；
+- 超过 `cooldown_ms` 后熔断自动闭合，下一次调用会重新探测该客户端；
+- 调用成功后对应客户端的失败计数清零，熔断闭合；
+- `health()` 返回每个客户端的 `{index, failures, open}`；`reset()` 清除所有失败计数并闭合所有熔断。
+
+#### std.config
+
+`std.config` 是分层配置库，源码位于 `lib/std/config.skein`，构建时嵌入解释器；它负责配置层合并、key path 访问、类型化读取和 JSON 文件读写，不重新实现 JSON 解析，也不替代各模块自己的 options 校验：
 
 ```text
 import std;
-std.assert.that(age >= 0, "age must be non-negative");
+import std.config;
 
-std.assert.schema({"name": "alice", "age": 20}, {
-  "name": "string",
-  "age": "int",
-  "nickname?": "string"
+let cfg = config.create(
+  {"db": {"host": "localhost", "port": 5432}, "debug": false},
+  {"path": "app.json", "env_prefix": "APP_", "overrides": {"debug": true}}
+);
+
+config.get(cfg, "db.host")             // "localhost" / 文件 / 环境变量覆盖后的值
+config.get_int(cfg, "db.port")         // int，类型不符时报 config.decode_error
+std.json.stringify(config.snapshot(cfg))
+```
+
+API：
+
+```text
+config.load(path[, options])                  -> dict
+config.load_async(path[, options])             -> dict
+config.load_text(text[, options])             -> dict
+config.save(path, value[, options])           -> int
+config.save_async(path, value[, options])      -> int
+config.env(prefix = "", options = {})         -> dict
+config.layers(values[, options])              -> dict
+config.merge(base, override[, options])       -> dict
+config.create(defaults = {}, options = {})    -> dict
+config.watch(path[, options])                 -> config_watcher
+config_watcher.config()                       -> dict
+config_watcher.events([timeout_ms])           -> list[dict]
+config_watcher.events_async([timeout_ms])     -> list[dict]
+config_watcher.close()                        -> bool
+config.get(config, key_path[, fallback])      -> value / fallback
+config.has(config, key_path)                  -> bool
+config.set(config, key_path, value)           -> dict
+config.snapshot(config)                       -> dict
+config.decode(value, schema)                  -> T
+config.get_string(config, key_path[, fallback]) -> string / fallback
+config.get_int(config, key_path[, fallback])    -> int / fallback
+config.get_float(config, key_path[, fallback])  -> float / fallback
+config.get_bool(config, key_path[, fallback])   -> bool / fallback
+config.get_list(config, key_path[, fallback])   -> list / fallback
+config.get_dict(config, key_path[, fallback])   -> dict / fallback
+```
+
+`config.watch` 返回 `config_watcher`；其实现类型是包内导出的 `config.Watcher`，公开方法仍以 `config_watcher` 名称为准。
+
+`create` 按以下顺序合并，后面的层覆盖前面的层：
+
+```text
+defaults -> JSON 文件 -> 环境变量 -> overrides
+```
+
+`key_path` 可以是点分字符串（`"db.port"`）或字符串列表（`["db", "port"]`）。Skein 的 dict/list 是值语义，因此 `set` 返回更新后的新 dict，不修改原参数；`snapshot` 也会递归复制 dict/list。
+
+`options`：
+
+| key | 适用 API | 默认值 | 含义 |
+| --- | --- | --- | --- |
+| `format` | `load` / `load_text` / `save` / `create` / `watch` | 从 `.json` 后缀推断；`load_text` 默认 `"json"` | 目前只支持 `"json"`；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，不做内容嗅探 |
+| `encoding` | `load` / `save` / `create` / `watch` | `null` | 传给 `std.fs` 的文本编码 |
+| `missing_ok` | `load` / `create` / `watch` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
+| `default` | `load` / `create` / `watch` | `null` | `missing_ok` 时的文件层回退 dict |
+| `overwrite` | `save` | `true` | 为 `false` 且目标存在时报错 |
+| `timeout_ms` | `save_async` / `watch` | `0` / `5000` | `save_async` 的异步写超时；`watch` 的默认事件等待毫秒数 |
+| `defaults` | `watch` | `{}` | 文件层之下的默认配置 dict |
+| `prefix` | `env` | `""` | 只读取该前缀开头的环境变量 |
+| `separator` | `env` | `"__"` | 嵌套 key 分隔符；`APP_DB__PORT` 映射为 `db.port` |
+| `parse` | `env` | `true` | 对环境变量值尝试 `std.json` 标量解析，失败时保留原字符串 |
+| `lower` | `env` | `true` | 是否把环境变量 key 转成小写 |
+| `env_prefix` | `create` / `watch` | `null` | 非空时启用环境变量层 |
+| `env_separator` / `env_parse` / `env_lower` | `create` / `watch` | 同 `env` | 配置环境变量层 |
+| `overrides` | `create` / `watch` | `{}` | 最高优先级层的 dict |
+| `deep` | `layers` / `merge` / `create` / `watch` | `true` | 是否递归合并 dict；list 始终整体替换 |
+| `conflict` | `layers` / `merge` / `create` / `watch` | `"overwrite"` | `"error"` 时对冲突叶子值报 `config.merge_conflict` |
+
+`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_async()` 返回配置事件，字段为 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
+
+错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`；文件层错误继续使用 `fs.*`。当前仅内置 JSON；TOML / YAML / INI 未来可按需求通过注册式 format handler 接入，YAML 仅支持明确受限子集。XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
+
+`Iterable[T]` 是结构化迭代器 proto：
+
+```text
+proto Iterable[T any] {
+  func iter(self): generator[T];
+}
+```
+
+内置类型自动满足：
+
+```text
+list[T]        -> Iterable[T]
+dict[K, V]     -> Iterable[pair[K, V]]
+set / deque / heap[T] -> Iterable[T]
+string         -> Iterable[char]
+bytes          -> Iterable[byte]
+generator[T]   -> Iterable[T]
+pair / tuple   -> Iterable[any]
+```
+
+用户类型通过匹配签名的方法满足：
+
+```text
+struct Range {
+  start: int;
+  end: int;
+
+  func iter(self): generator[int] {
+    for let i = self.start; i < self.end; i = i + 1 {
+      yield i;
+    }
+  }
+}
+```
+
+`Iterable` 使用严格 conformance：用户类型的 `iter` 必须返回 `generator[T]`。返回 `list[int]` 等值的类型不满足该约束；请改为 `return std.list.iter(self.xs);` 或使用 `yield`。
+
+```text
+import std;
+struct Box {
+  xs: list[int];
+
+  func iter(self): generator[int] {
+    return std.list.iter(self.xs);
+  }
+}
+
+func collect[T Iterable](x: T) { ... }
+```
+
+用户类型满足 `Iterable` 后，可以直接用于 `for in`：
+
+```text
+import std;
+for x in (Range { start: 1, end: 4 }) {
+  std.console.write(x);
+}
+```
+
+`Hashable` / `Iterable` / `Callable` 都是默认导入的 prelude proto。`Hashable` 没有泛型参数；`Hashable[T]` 不是有效写法。
+
+注意事项：
+
+- `dict.iter()` 产出 entry pair；裸 `for x in dict` 也遍历 entry pair，二者语义一致。遍历 key 使用 `dict.keys()` 或 `dict.iter_keys(d)`。
+- 裸 `for x in userValue` 要求 `userValue` 满足 `Iterable`；满足时 `for` 会使用其 `iter()`。不满足的用户类型会报错，`(userValue).iter()` 仍可作为显式写法。
+- `std.meta.implements("list", "Iterable")`、`std.meta.protocols("int")` 等反射入口会看到内置 conformance。
+- `std.meta.implements` 的字符串参数目前不接受 `generator[int]` 这类带类型参数的文本，使用 `type_info` 或值本身查询。
+
+#### std.route
+
+`std.route` 是显式注册的 Web 路由：
+
+```text
+import std;
+import std.route;
+
+let app = route.new();
+app.get("/users/:id", func(req) {
+  return {"status": 200, "body": req["params"]["id"]};
+});
+app.use(func(req) {
+  if (req["path"] == "/private") {
+    return {"status": 401, "body": "no"};
+  }
+  return null;
 });
 
-std.assert.schema([1, 2, 3], ["int"]);
+app.dispatch({"method": "GET", "path": "/users/42"});
 ```
 
-## 日志
+`Router` 是可变引用句柄，复制后共享路由表；注册方法原地更新，不返回新 Router。支持 `:name` 参数、`*name` 通配、404/405、全局 middleware、返回 task 的 middleware 和响应后处理 middleware。静态路由走精确表，动态路由走段级 trie：静态 dispatch 为 O(1)，动态 dispatch 与路由总数基本无关。`*name` 必须是最后一段，并且可以匹配 0 段。装饰器可用于包装 handler，例如 `@logged func user(req) {...}` 后再 `app.get("/users/:id", user)`。
+
+`app.use_after(func(req, res) { ... })` 在路由或前置 middleware 产生响应后执行，适合统一补充 CORS、安全头、request id 和响应日志。返回 `null` 表示保留当前响应，返回 dict 表示替换响应；返回 task 会被等待。
+
+`route.dispatch` 在 handler、middleware、afterware 和 task 等待边界捕获未预期错误：请求 dict 上写入内部字段 `__route_error`、`__error_kind`、`__error_message`、`__error_location` 和 `__error_trace`（来自 `std.error.trace`，最多 64 帧），同时返回 JSON 500 `internal_error`。第一个错误胜出，后续清理错误不会覆盖；这些字段只供 afterware / 日志使用，不进入响应 body。
+
+`Router` 的操作是满足 `route.RouterApi` 的方法：`add` / `get` / `post` / `put` / `delete` / `use` / `use_after` / `dispatch` / `inspect`。函数参数可标注 `app: route.RouterApi` 获得结构式类型检查；handler / middleware 是否 callable 仍由运行时校验并给出原来的错误信息。原来的 callable 字段已改为方法；调用写法 `app.get(...)` 不变，仍可写 `let d = app.dispatch;` 取出方法值。
+
+#### std.password
+
+`std.password` 提供 Argon2id 密码哈希：
+
+```skein
+import std;
+import std.password;
+
+let encoded = std.password.hash("secret", {
+  "memory_kib": 65536,
+  "iterations": 3,
+  "parallelism": 1
+});
+let ok = std.password.verify("secret", encoded);
+```
+
+- 默认参数：64 MiB、3 次迭代、并行度 1、32 字节 hash、16 字节 salt；
+- 返回 PHC 字符串（`$argon2id$v=19$...`），salt 和参数已编码在内；
+- `verify` 对错误密码或损坏的 encoded 返回 `false`；
+- 密码参数只接受 string 或 bytes。
+- 当前 vendored `libargon2` 以 `ARGON2_NO_THREADS` 构建；`parallelism` 会写入
+  PHC 参数并影响派生结果，但计算本身是单线程执行。
+
+#### std.db
+
+`std.db` 是可选 SQLite / PostgreSQL / MySQL / MariaDB 驱动（构建时找到对应客户端库才启用）：
+
+```skein
+import std;
+
+let db = std.db.open("app.db", {"busy_timeout_ms": 5000});
+
+std.db.exec(db, "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)");
+let inserted = std.db.exec(db, "INSERT INTO users(name) VALUES (?)", ["alice"]);
+let rows = std.db.query(db, "SELECT id, name FROM users WHERE id = ?", [1]);
+
+std.db.begin(db);
+std.db.exec(db, "UPDATE users SET name = ? WHERE id = ?", ["bob", 1]);
+std.db.commit(db);
+
+std.db.close(db);
+```
+
+PostgreSQL 使用 URI：
+
+```skein
+import std;
+let db = std.db.open(
+  "postgresql://user:password@localhost:5432/app",
+  {"timeout_ms": 5000});
+let rows = std.db.query(
+  db, "SELECT id, name FROM users WHERE id = $1", [1]);
+std.db.close(db);
+```
+
+MySQL / MariaDB 也使用 URI：
+
+```skein
+import std;
+let db = std.db.open(
+  "mysql://user:password@localhost:3306/app",
+  {"timeout_ms": 5000});
+let rows = std.db.query(
+  db, "SELECT id, name FROM users WHERE id = ?", [1]);
+std.db.close(db);
+```
+
+`mariadb://` 与 `mysql://` 等价。
+
+API：
 
 ```text
 import std;
-std.log.log!(level, message[, fields])                 // 宏，level 是 ident
-std.log.log_to!(logger, level, message[, fields])      // 宏
+std.db.open(path_or_uri, options = {}) -> db
+std.db.exec(db, sql[, params]) -> {changes, last_insert_rowid}
+std.db.query(db, sql[, params]) -> list[dict]
+std.db.begin(db) / std.db.commit(db) / std.db.rollback(db)
+std.db.close(db)
+std.db.migrate(db, migrations[, options]) -> {applied, current}
+std.db.pool(path_or_uri, options = {}) -> pool
+pool.acquire() / pool.release(db) / pool.stats() / pool.close()
+```
 
-std.log.new(options?)                 → logger
-std.log.emit(level, message[, fields])
-std.log.enabled(level)                → bool
-std.log.flush()
-std.log.set_level(level)
+- 值可以是 int / float / bool / string / bytes / null；
+- SQLite / MySQL / MariaDB 参数占位符是 `?`；PostgreSQL 使用原生
+  `$1`、`$2`，不做跨驱动改写；
+- 查询结果列名作为 dict key；
+- SQLite 选项：`busy_timeout_ms`、`foreign_keys`；PostgreSQL 选项：
+  `timeout_ms`；MySQL / MariaDB 选项：`timeout_ms`、`unix_socket`、`charset`；
+- 本地文件路径（包括 SQLite 文件）按当前线程的工作目录解析；`scheme://` URI、
+  `file:` 前缀的 SQLite URI 与 `:memory:` 保持原样，不做路径拼接；
+- `std.db.pool` 的本地相对路径在 `acquire()` 时按当时线程的工作目录解析；
+- PostgreSQL 的 bool / int2 / int4 / int8 / float4 / float8 映射为
+  bool / int / float，`bytea` 映射为 bytes；numeric、date、time、json 等
+  按 string 返回；
+- MySQL / MariaDB 的 TINYINT / INT / BIGINT 映射为 int，FLOAT / DOUBLE
+  映射为 float，BINARY / VARBINARY / BLOB / BIT 映射为 bytes；DECIMAL、
+  DATE、TIME、JSON 等按 string 返回；参数查询使用 prepared statement；
+- MySQL / MariaDB 的 `last_insert_rowid` 来自 `mysql_insert_id`；
+- PostgreSQL 没有 `last_insert_rowid`，该字段固定为 0；需要新 id 时使用
+  `INSERT ... RETURNING` 配合 `query`；
+- 连接对象由 GC 管理，显式 `close` 后不可继续使用。
 
-logger.emit(level, message[, fields])
-logger.enabled(level)                 → bool
-logger.with(fields)                   → logger
-logger.set_level(level)
-logger.flush()
+Migration：
+
+```skein
+import std;
+let migrations = [
+  {"version": 1, "name": "create_users",
+   "up": "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)"},
+  {"version": 2, "name": "add_email",
+   "up": "ALTER TABLE users ADD COLUMN email TEXT"}
+];
+let result = std.db.migrate(db, migrations);
+// {applied: [1, 2], current: 2}
+```
+
+- 每个 migration 包含正整数 `version`、非空 `name`，以及 `up` 字符串或字符串列表；
+- 默认版本表是 `skein_schema_migrations`，可用
+  `{"table": "my_migrations"}` 覆盖；表名必须是合法标识符；
+- 已应用的 version 不会重复执行；名称不一致会报错；
+- migration 按 version 排序，每个 migration 在事务中执行；
+- `std.db.migrate` 自己管理事务，不要在已打开的 `begin` 事务中调用；
+- MySQL / MariaDB 的 DDL 会隐式提交，无法保证整个 DDL migration 的回滚，
+  需要把风险较高的 DDL 拆成小 migration；
+- 当前只支持 forward migration，不执行 down migration。
+
+Connection pool：
+
+```skein
+import std;
+let pool = std.db.pool("postgresql://user:password@localhost/app",
+                       {"max": 8});
+let db = pool.acquire();
+let rows = std.db.query(db, "SELECT * FROM users");
+pool.release(db);
+
+let stats = pool.stats();
+// {open, idle, leased, max, closed}
+pool.close();
+```
+
+- 连接按需创建，最多 `max` 个；`stats` 反映当前连接数；
+- `acquire` 在没有空闲连接且达到上限时会等待；
+- pooled handle 必须通过 `pool.release(db)` 归还，不能对 pooled handle 调用
+  `std.db.close`；
+- 归还后的 handle 不能继续使用；同一 handle 不能重复归还；
+- `pool.close()` 关闭空闲连接；仍在使用的连接会在归还时关闭；
+- 当前事务仍由调用方显式 `begin` / `commit` / `rollback`，pool 不会自动
+  绑定或回滚事务。
+
+#### std.cache
+
+`std.cache` 提供 Redis / Valkey 的最小 TTL key-value 客户端：
+
+```skein
+import std;
+import std.cache;
+
+let c = cache.open("redis://127.0.0.1:6379");
+c.set("user:1", "alice", {"ttl_ms": 60000});
+let value = c.get("user:1");       // bytes / null
+let ok = c.exists("user:1");
+let n = c.incr("counter");
+c.expire("counter", 60000);
+c.close();
+```
+
+API：
+
+```text
+cache.drivers() -> list[string]
+cache.open(uri[, options]) -> Client
+client.get(key) -> bytes / null
+client.set(key, value[, options]) -> bool
+client.delete(key) -> int
+client.exists(key) -> bool
+client.incr(key[, amount]) -> int
+client.expire(key, ttl_ms) -> bool
+client.ttl(key) -> int
+client.pttl(key) -> int
+client.incr_window(key, window_ms) -> {count, ttl_ms}
+client.ping() -> string
+client.close() -> bool
+```
+
+- URI 支持 `redis://`、`valkey://`、`rediss://`、`valkeys://`；
+- `set` 选项：`ttl_ms`、`nx`、`xx`；
+- 值支持 string / bytes，`get` 返回 bytes；
+- `incr_window` 原子地执行 `INCR` 和首次 `PEXPIRE`，供固定窗口限流使用；
+- 选项：`connect_timeout_ms`、`read_timeout_ms`、`write_timeout_ms`、
+  `username`、`password`、`database`、`tls`、`verify`、`ca_path`、
+  `server_name`；
+- 使用现有 `std.net` / `std.tls`，不依赖外部客户端库；
+- 当前不做 Cluster / Sentinel、pub/sub、Streams、任意命令透传或 Lua；
+- Session / 限流共享 store adapter 后续接入。
+
+`Client` 的操作是满足 `cache.ClientApi` 的方法：`get` / `set` / `delete` / `exists` / `incr` / `expire` / `ttl` / `pttl` / `incr_window` / `ping` / `close`。函数参数可标注 `c: cache.ClientApi` 做类型检查。原来的 callable 字段已改为方法，`set` / `incr` 仍支持默认参数；调用写法 `c.get(key)` 不变。
+
+#### std.kv
+
+`std.kv` 是嵌入式持久化 KV，当前默认后端为 SQLite 单文件：
+
+```skein
+import std;
+import std.kv;
+
+let store = kv.open("app.kv");
+store.put("user:1", std.bytes.from_string("alice"));
+let value = store.get("user:1");
+let page = store.scan("user:", 100);
+store.delete("user:1");
+store.close();
+```
+
+选项使用 dict，可以直接传字面量，也可以用 `open_options` 构造：
+
+```skein
+import std;
+import std.kv;
+
+let options = kv.open_options({"table": "app_kv", "busy_timeout_ms": 5000});
+let store = kv.open("app.kv", options);
+// 等价写法：kv.open("app.kv", {"table": "app_kv", "busy_timeout_ms": 5000});
+store.close();
+```
+
+API：
+
+```text
+kv.drivers() -> list[string]
+kv.open_options(options = {}) -> dict
+kv.open(path, options = {}) -> Store
+store.put(key, value) -> int
+store.get(key) -> bytes / null
+store.delete(key) -> int
+store.has(key) -> bool
+store.scan([prefix[, limit]]) -> list[{key, value}]
+store.count() -> int
+store.clear() -> int
+store.close() -> bool
+store.put_async(key, value) -> int
+store.get_async(key) -> value
+store.delete_async(key) -> int
+store.has_async(key) -> bool
+store.scan_async([prefix[, limit]]) -> list
+store.count_async() -> int
+store.clear_async() -> int
+store.close_async() -> bool
+store.backend -> string
+```
+
+`Store` 的操作是满足 `kv.StoreApi` 的方法：`put` / `get` / `delete` / `has` /
+`scan` / `count` / `clear` / `close` 及对应的 `*_async` 变体。函数参数可标注
+`s: kv.StoreApi` 做类型检查。原来的 callable 字段已改为方法，`scan` / `count`
+仍支持默认参数；`backend` 是具体 `Store` 的字段，不属于 proto。`kv.open` 的
+返回类型不变，调用写法也不变。不提供 `kv.get(store, key)` 这类模块函数包装。
+
+写操作统一返回影响行数（`int`）：`put` 恒为 `1`，`delete` 为删除条数，`clear`
+为清空条数；`*_async` 变体直接返回同一结果，必须通过 `launch` / `await` 调用。
+
+- key / value 支持 string 或 bytes，内部按 BLOB 存储；
+- 表结构为 `(key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`；
+- `scan` 按 key 字典序返回，prefix 和 limit 可选；
+- `open_options` 接收并返回 dict，`kv.open` 的 `options` 也只接受 dict；
+  字段为 `table`（默认 `skein_kv`）和 `busy_timeout_ms`（默认 `5000`），
+  `table` 必须是合法标识符、`busy_timeout_ms` 必须是非负整数，未知 key 会报错；
+- `kv.open` 的相对路径与 `std.db.open` 一致，按当前线程的工作目录解析；
+- 错误 `kind` 统一为 `kv.*`：`invalid_key` / `invalid_value` / `invalid_prefix` /
+  `invalid_limit` / `invalid_table` / `invalid_option` / `invalid_path` /
+  `backend_unavailable` / `backend_error`；底层 `std.db` 错误会包装为
+  `kv.backend_error`，不直接暴露；
+- 当前只有 SQLite 后端；LevelDB / RocksDB 目录后端仅保留为未来能力；
+- 不等同于 `std.cache`：`std.kv` 是本地持久化，`std.cache` 是 Redis/Valkey。
+
+#### std.crypto
+
+`std.crypto.sha256` / `hmac_sha256` 返回十六进制字符串；
+`std.crypto.sha256_bytes` / `hmac_sha256_bytes` 返回原始 bytes，适合 JWT、
+二进制签名和协议字段。
+
+#### std.auth
+
+`std.auth` 提供 Cookie Session、CSRF、HMAC token 和 JWT 的基础能力：
+
+```skein
+import std;
+import std.auth;
+
+let store = auth.new_store({"ttl": 3600, "cookie_name": "sid"});
+let sid = store.create({"user_id": 1});
+let value = store.get(sid);
+store.set(sid, {"user_id": 2});
+let new_sid = store.rotate(sid);
+store.delete(sid);
+
+let current = auth.session_from_request(store, req);  // session value / null
+let set_cookie = auth.session_cookie(store, sid, {"secure": false});
+let clear_cookie = auth.clear_session_cookie(store, {"secure": false});
+
+let token = auth.sign_token({"user_id": 1}, secret, 900);
+let payload = auth.verify_token(token, secret);   // dict / null
+
+let jwt = auth.jwt_sign({"sub": "user-1"}, secret, 900);
+let claims = auth.jwt_verify(jwt, secret, {
+  "iss": "issuer", "aud": "api", "clock_skew": 30
+});
+
+let csrf = auth.csrf_token();
+let ok = auth.csrf_verify(request_token, csrf);
+
+let bearer = auth.bearer(req);                    // token / null
+let identity = auth.require_bearer(req, secret, {"aud": "api"});
+let who = auth.authenticate(store, req, secret);  // session / bearer / null
+let denied = auth.unauthorized_response("login required");
+let forbidden = auth.forbidden_response("forbidden");
+```
+
+- Session store 默认是进程内内存实现；传入 `{"cache": cache_client}` 可切换到
+  `std.cache` 共享 store，此时 `prefix` 默认是 `skein:session:`。
+- 共享 Session store 的 value 必须可 JSON 序列化；TTL 由 Redis/Valkey 维护，
+  `cleanup()` 返回 0。
+- `sign_token` / `verify_token` 是简化的 HMAC token；`jwt_sign` / `jwt_verify`
+  生成标准 HS256 JWT（`header.payload.signature`）。
+- JWT 校验 `alg=HS256`、签名、`exp`、`nbf`，可选校验 `iss` / `aud` / `sub`
+  和 `clock_skew`。
+- `require_bearer` 解析 `Authorization: Bearer ...` 并校验 JWT。
+- `authenticate` 先查 Cookie Session，再查 Bearer JWT，返回统一身份结构。
+- `constant_time_equal` 可用于比较签名或 CSRF token，支持 string 和 bytes。
+- `session_cookie` 默认 `HttpOnly`、`Secure`、`SameSite=Lax`；本地开发可显式
+  传 `{"secure": false}`。
+- `auth.auth_middleware(store, secret[, options])` 只负责认证门禁；
+  `options.jwt` 传给 JWT 校验，`options.required=false` 时允许匿名。
+- `auth.require_roles(store, secret, roles[, options])` 和
+  `auth.require_permissions(store, secret, permissions[, options])` 会重新认证并
+  检查 identity / claims 中的 `roles` / `permissions`；默认任一匹配，
+  `{"all": true}` 要求全部匹配。
+- `auth.has_role(identity, role)` / `auth.has_permission(identity, permission)`
+  可用于 handler 内部判断。
+- `auth.unauthorized_response([message])` / `auth.forbidden_response([message])`
+  返回 401 / 403 JSON 错误响应；401 带 `WWW-Authenticate: Bearer`。
+
+`SessionStore` 的操作是满足 `auth.SessionStoreApi` 的方法：`create` / `get` / `set` / `delete` / `rotate` / `cleanup`。函数参数可标注 `store: auth.SessionStoreApi` 做类型检查；原来的 callable 字段已改为方法，`cookie_name` 和 `ttl` 仍是公开数据字段，调用写法 `store.get(sid)` 不变。
+
+#### std.web
+
+`std.web` 提供 CORS、安全响应头、可信代理客户端 IP 和限流：
+
+```skein
+import std;
+import std.web;
+
+let cors = web.cors({
+  "origins": ["https://app.example.com"],
+  "credentials": true
+});
+app.use(cors["before"]);
+app.use_after(cors["after"]);
+
+app.use_after(func(req, res) {
+  return web.apply_security_headers(res, {"hsts": true});
+});
+
+let limiter = web.rate_limit({
+  "limit": 100,
+  "window_ms": 60000,
+  "trusted_proxies": ["127.0.0.1"]
+});
+app.use(limiter.middleware);
+
+let ip = web.client_ip(req, {
+  "trusted_proxies": ["127.0.0.1"]
+});
+```
+
+- `web.cors` 返回 `before` / `after` 两个 middleware；`before` 处理 OPTIONS，
+  `after` 给允许的响应补 CORS 头。
+- `web.security_headers` 默认输出 `nosniff`、`X-Frame-Options: DENY`、
+  `Referrer-Policy: no-referrer`；`hsts`、`csp`、`permissions_policy` 按需开启。
+- `web.client_ip` 只有在 `remote_addr` 命中 `trusted_proxies` 时才信任
+  `X-Forwarded-For`。
+- `web.rate_limit` 默认是进程内固定窗口限流；传入 `{"cache": cache_client}`
+  可切换到 `std.cache` 共享 store，`prefix` 默认是 `skein:rate:`。
+- 共享限流使用 `cache.incr_window` 原子计数；返回 `429`、`Retry-After` 和
+  `X-RateLimit-*`。共享模式下 `limiter.reset(key)` 必须提供 key；
+  `limiter.cleanup()` 返回 0，过期由 Redis/Valkey 维护。
+- HTTP 请求 dict 包含 W3C trace context：`trace_id`、`span_id`、
+  `parent_span_id`、`trace_flags`、`traceparent`；入站 `traceparent` 合法时
+  继承 trace id，否则生成新的 trace/span。
+- 响应自动带 `X-Trace-Id`；`traceparent` 目前只做入站传播，不内置 OTel
+  exporter。
+- `web.access_log` 返回 `before` / `after` middleware，按请求输出结构化
+  access log（request id、trace id、span id、method、path、status、latency、
+  bytes、client ip）。
+- `web.error_log([options])` 是 after middleware，对 5xx 响应输出结构化错误
+  日志，包含 request id、trace id、span id、路径、状态和截断后的响应 body。
+  对 `route.dispatch` 捕获的错误额外写 `error_kind`、`error_message`、
+  `error_location`、结构化 `stack`（`{source, function, line, column}` 帧）和
+  可读 `stack_text`；stack 只写日志，不写响应 body。选项：`logger`、
+  `max_body`（默认 4096）、`stack`（默认 `true`）、`max_frames`（默认 64）、
+  `sample_rate`（默认 `1.0`，按 `trace_id` / `request_id` 稳定采样）、
+  `stack_paths`（`full` / `base` / `none`，默认 `full`）。授权 debug 请求还
+  会带 `debug: true` 和 `debug_events`。
+- `web.debug(options)` 返回 `{before, after}` 请求级 debug middleware：
+  `before` 检查小写化的 `X-Skein-Debug` 头（可用 `header` 改名）是否等于
+  `secret`，`after` 输出 `request_debug` 日志，包含 latency 和事件时间线。
+  授权后可用 `web.debug_event(req, name, fields)` 记录事件，或用
+  `web.debug_span(req, name, fn[, options])` 自动记录耗时；span 出错时
+  `defer` 仍会写事件且原错误继续传播。事件写入日志前会脱敏并截断，
+  默认 redact `authorization` / `cookie` / `password` / `secret` / `token`
+  等字段，可用 `redact_fields` 追加。选项：`secret`（必填非空）、`logger`、
+  `level`（默认 `debug`）、`max_events`（默认 32）、`max_value`（默认 512）、
+  `max_fields`（默认 16）。debug 状态保存在进程内有界 registry（上限 256），
+  只进日志，不进响应 body；生产环境应配合 token / allowlist 使用。
+- `web.metrics_middleware` 记录 `http_requests_total` 和
+  `http_request_duration_seconds`，需要传入 `std.metrics` registry。
+- `web.metrics_route(app, registry)` 注册 `/metrics`，输出 Prometheus
+  `text/plain; version=0.0.4`。
+- `web.health_routes(app, {"ready": func() { ... }})` 注册 `/healthz` 和
+  `/readyz`；`ready` 返回 false 时 `/readyz` 返回 503。
+
+`Limiter` 的操作是满足 `web.LimiterApi` 的方法：`check` / `middleware` / `reset` / `cleanup`，其中 `check` 和 `middleware` 接受请求 dict。函数参数可标注 `limiter: web.LimiterApi` 做类型检查；原来的 callable 字段已改为方法，`limit` 和 `window_ms` 仍是公开数据字段。仍可写 `app.use(limiter.middleware)` 取出方法值。
+
+#### std.metrics
+
+`std.metrics` 提供进程内 Prometheus 指标：
+
+```skein
+import std;
+import std.metrics;
+
+let registry = metrics.new();
+registry.counter("http_requests_total",
+                 {"method": "GET", "status": "200"});
+registry.gauge("active_connections", {}, 3);
+registry.observe("http_request_duration_seconds", {"method": "GET"}, 0.012);
+let text = registry.render();
+```
+
+API：
+
+```text
+metrics.new() -> Registry
+registry.counter(name[, labels[, delta]])
+registry.gauge(name, labels, value)
+registry.observe(name, labels, value[, buckets])
+registry.render() -> string
+registry.reset()
+```
+
+- `render()` 输出 Prometheus 文本格式；
+- histogram 自动输出 `_bucket` / `_sum` / `_count`；
+- 当前是进程内、非跨 worker 共享；多 worker 需要聚合或共享存储；
+- `std.metrics` 与 `std.web.metrics_middleware` 配合使用。
+
+`Registry` 的操作是满足 `metrics.RegistryApi` 的方法：`counter` / `gauge` / `observe` / `render` / `reset`。函数参数可标注 `registry: metrics.RegistryApi` 做类型检查；原来的 callable 字段已改为方法，`counter` / `observe` 仍支持默认参数，调用写法 `registry.counter(name)` 不变。
+
+#### std.graph
+
+`std.graph` 提供有向图和常用算法：
+
+```text
+import std;
+import std.graph;
+
+let g = graph.new();
+let r = graph.add_node(g, "a");
+g = r["graph"];
+let a = r["id"];
+
+r = graph.add_node(g, "b");
+g = r["graph"];
+let b = r["id"];
+
+r = graph.add_edge(g, a, b, "next", 1);
+g = r["graph"];
+
+graph.bfs(g, a)               // [1, 2]
+graph.topo_sort(g)            // {ok: true, order: [1, 2]}
+graph.has_cycle(g)            // false
+graph.path(g, a, b)           // {ok: true, path: [1, 2]}
+graph.shortest_path(g, a, b)  // {ok: true, path: [1, 2], cost: 1}
+graph.components(g)           // [[1, 2]]
+graph.reverse(g)              // 反向图
+graph.subgraph(g, [a])        // 指定节点子图
+graph.to_dot(g)               // Graphviz 文本
+```
+
+API：`new` / `add_node` / `add_nodes` / `remove_node` / `has_node` / `get_node` / `set_node` / `node_count` / `edge_count` / `node_ids` / `nodes` / `add_edge` / `add_edges` / `from_edges` / `remove_edge` / `edges` / `neighbors` / `bfs` / `dfs` / `topo_sort` / `topo_sort_result` / `has_cycle` / `path` / `path_result` / `shortest_path` / `shortest_path_result` / `components` / `reverse` / `subgraph` / `to_dot`。
+
+图值是包内导出的 `graph.Graph` struct，边记录是 `graph.Edge`（`from` / `to` / `tag` / `weight`）；两者都按值语义返回，`graph.new()` 构造空图。
+
+`add_nodes(g, values)` 返回 `{graph, ids}`；`add_edges(g, edges)` 批量添加 `[from, to[, tag[, weight]]]`；`from_edges(count, edges)` 直接构造 1..count 节点的图。批量入口只触发一次 COW，O(V+E)。
+
+`add_node` / `add_edge` 返回 `{graph, id}`；`add_edge(g, from, to, tag = "", weight = 1)`，`weight` 必须非负；删除节点会级联删除相关边；边标签字段是 `tag`。`shortest_path(g, from, to, weight_fn = null)` 默认用边权重，也可传 `func(edge) -> number`。
+
+`topo_sort` / `path` / `shortest_path` 的旧 dict envelope 形式保持不变。另提供返回内置泛型
+`result[T, error]` 的入口：`topo_sort_result(g)` 与 `path_result(g, from, to)` 返回
+`result[list[int], error]`，`shortest_path_result(g, from, to[, weight_fn])` 返回
+`result[PathResult, error]`（`PathResult { path: list[int], cost: number }`）。用
+`std.result.is_ok` / `std.result.value` / `std.result.error` 访问；只在内嵌包里增加包装，不改变
+运行时 ABI。
+
+性能提示：`add_node` / `add_edge` 每次为值语义复制对应 dict（O(V) / O(E)/次），大图请用 `add_nodes` / `add_edges` / `from_edges` 批量构造；`bfs` / `dfs` / `topo_sort` / `path` / `components` / `shortest_path` 会先构建一次邻接表，遍历为 O(V+E)，单次 `neighbors` 仍扫描全部边 O(E)。
+
+#### std.arena
+
+`std.arena` 提供带 generation 的稳定句柄：
+
+```text
+import std;
+import std.arena;
+
+let s = arena.new();
+let r = arena.add(s, "a");
+s = r["arena"];
+let a = r["id"];
+
+arena.get(s, a)        // {ok: true, value: a}
+arena.set(s, a, "A")   // {arena, ok: true}
+arena.remove(s, a)     // {arena, removed: true}
+arena.has(s, a)        // false
+```
+
+API：`new` / `from_list` / `add` / `get` / `set` / `remove` / `has` / `length` / `size` / `capacity` / `ids` / `values` / `clear`。槽位复用时 generation 递增，旧句柄永久失效。`from_list` 批量构造 O(n)；逐条 `add` / `set` / `remove` 每次 O(capacity)，适合中小规模。
+
+#### std.path
+
+`std.path` 是纯词法的跨平台路径库，不访问文件系统；它是内嵌 Skein 源码包
+（`lib/std/path.skein`），不是 C++ builtin 模块，因此其 API 不列入下文的
+C++ 内建函数注册表。风格通过最后的 `options` dict 显式指定：`std.path.POSIX`
+和 `std.path.WINDOWS` 是固定风格，`std.path.HOST` 是当前 OS 的宿主风格，
+不再根据输入字符串自动探测；因此可以在 Linux 上完整测试 Windows 路径：
+
+```text
+import std;
+import std.path;
+
+path.style()                                       // "posix" / "windows"，宿主风格
+let p = path.parse("C:/Users/alice/../notes.txt", {"style": path.WINDOWS});
+p["style"]       // "windows"
+p["root"]        // "C:\\"
+p["drive"]       // "C:"
+p["base"]        // "notes.txt"
+p["ext"]         // ".txt"
+p["parts"]       // ["Users", "alice", "..", "notes.txt"]
+p["absolute"]    // true
+p["normalized"]  // "C:\\Users\\notes.txt"
+
+path.normalize("/a/./b/../c", {"style": path.POSIX})    // "/a/c"
+path.join(["C:/a", "b"], {"style": path.WINDOWS})       // "C:\\a\\b"
+path.relative("/a/b", "/a/c/d", {"style": path.POSIX})  // "../c/d"
+path.with_ext("a/b.txt", "md", {"style": path.POSIX})   // "a/b.md"
+path.to_posix("C:/a/b", {"style": path.WINDOWS})        // "C:/a/b"
+```
+
+API：
+
+```text
+std.path.POSIX                             = "posix"
+std.path.WINDOWS                           = "windows"
+std.path.HOST                              = "host"
+std.path.style()                           -> "posix" | "windows"
+std.path.sep(options = {})                 -> "/" | "\\"
+std.path.delimiter(options = {})           -> ":" | ";"
+std.path.parse(text, options = {})         -> dict
+std.path.join(parts, options = {})         -> string
+std.path.normalize(text, options = {})     -> string
+std.path.is_absolute(text, options = {})   -> bool
+std.path.is_relative(text, options = {})   -> bool
+std.path.resolve(base, text, options = {}) -> string
+std.path.absolute(text, options = {})      -> string
+std.path.relative(from, to, options = {})  -> string
+std.path.basename(text, options = {})      -> string
+std.path.dirname(text, options = {})       -> string
+std.path.extname(text, options = {})       -> string
+std.path.stem(text, options = {})          -> string
+std.path.with_ext(text, extension, options = {}) -> string
+std.path.equals(a, b, options = {})        -> bool
+std.path.to_posix(text, options = {})      -> string
+std.path.to_windows(text, options = {})    -> string
 ```
 
 `options`：
 
 ```text
-level:    "trace" | "debug" | "info" | "warn" | "error"   // 默认 info
-format:   "text" | "json"                                 // 默认 text
-output:   "stderr" | "stdout" | "file"                     // 默认 stderr
-path:     string                                          // output=file 时必填
-append:   bool                                            // 默认 true
-time:     "utc" | "local"                                 // 默认 local
-name:     string                                          // 默认 ""
-fields:   dict                                            // 基础上下文字段
-flush:    bool                                            // 每条记录后 flush，默认 true
-on_error: "fail" | "warn" | "ignore"                       // 默认 fail
-writer:   func(record)                                    // 自定义输出，接收格式化后的整行
+style  默认 std.path.HOST；可取 std.path.POSIX / std.path.WINDOWS / std.path.HOST
+cwd    仅供 std.path.absolute；默认 null，不提供时报错
 ```
 
-规则：
-
-- 推荐用 `std.log.log!` / `std.log.log_to!` 写日志；模块级 `std.log.emit` 写入默认 logger，`std.log.new` 创建独立 logger；
-- `logger` 是 `userdata`，`str(logger)` 返回 `logger(name)`；
-- 级别过滤在格式化之前完成，被过滤的调用不产生输出；
-- `std.log.enabled(level)` / `logger.enabled(level)` 返回该级别当前是否会输出，不修改 logger 状态；
-- 字段是最后一个 `dict` 参数，与 `fields` 及 `with` 的上下文合并；同名键以调用时参数为准；
-- `with` 返回新的 logger，不修改原 logger，共享同一个输出目标；
-- text 格式：`2026-11-20T12:34:56.789+08:00 INFO  app: message key=value`；
-- json 格式：每行一个 JSON 对象，包含 `time` / `level` / `logger` / `message` / `fields`；
-- JSON 中的 `bytes` 编码为 `hex:...`，无法表示的值退化为字符串；
-- `output=file` 使用追加或覆盖模式打开文件，`flush` 默认每条记录后执行；
-- `writer` 接收完整记录文本，与 `output` / `path` 互斥；
-- 写入失败默认通过 `fail` 报错，可改为只警告或忽略；
-- 日志默认写 stderr，不污染普通 `print` 输出。
-
-defer：
+`parse` 返回：
 
 ```text
-import std;
-func work() {
-  let h = std.fs.open("x", "r");
-  defer std.io.close(h);
-
-  ...
-}
+style / input / root / drive / dir / base / stem / ext
+parts / absolute / rooted / normalized / sep
 ```
+
+`parts` 保留原始 `.` 和 `..`；`normalized` 是规范化后的结果。`rooted` 表示路径
+带可钳制 `..` 的根（如 `/`、`C:\\`、`\\server\share\`、`\\?\C:\\`），
+drive-relative 的 `C:foo` 和普通相对路径为 `false`。
 
 规则：
 
-- `defer expr;` 在离开当前函数或代码块时执行；
-- 多个 defer 按 LIFO 执行；
-- 支持 return / break / continue / 运行时错误；
-- 没有其他错误时，defer 内的错误会继续向外传播；
-- 已有错误正在展开时，原错误优先，defer 错误以 `error in defer: ...` 作为附加诊断报告；
-- 顶层 `defer` 不允许，必须放在函数或代码块中；
-- 生成器正常结束时会执行 defer；
-- `defer` 表达式中的 `on error` handler 只允许 `recover` / `pass` / `fail`，不能用 `return` / `break` / `continue` / `goto` 跳出；
-- 生成器被直接丢弃时不会执行脚本级 defer；如果仍有待执行 defer，析构/GC 时会打印 warning。
+- `style` 省略或为 `std.path.HOST` 时固定使用宿主风格，不再自动探测输入字符串；
+  显式 `std.path.POSIX` / `std.path.WINDOWS` 使用对应风格；
+- POSIX 只把 `/` 当分隔符，反斜杠是普通文件名字符；
+- Windows 输入同时接受 `/` 和 `\`，输出统一为 `\`；支持盘符、UNC、`\\?\`、`\\?\UNC\`、
+  drive-relative（`C:foo`）和 rooted（`\foo`）；
+- `..` 在根处钳制；drive-relative 路径可以保留开头的 `..`；
+- `join` 接收路径片段列表，遇到带根的后续片段会重置累积结果；可选参数通过最后的
+  `options` dict 传入，例如 `path.join(["a", "b"], {"style": path.WINDOWS})`；
+- `absolute` 不再隐式读取 `std.fs.cwd()`，必须通过 `options.cwd` 显式传入，例如
+  `path.absolute("x", {"cwd": std.fs.cwd()})`；
+- `resolve` 要求 `base` 是绝对路径；跨盘符的 drive-relative 路径会报错；
+- `relative` 在根不同（不同盘符 / UNC / verbatim 前缀）时返回规范化后的目标绝对路径；
+- `\\?\` 只作为词法前缀处理，不会调用 Win32 长路径或 `GetFullPathName` 规范化；
+- `equals` 的 Windows 比较只做 ASCII 大小写不敏感，不做 Unicode 大小写折叠；
+- `std.path` 只做路径字符串运算；真实文件 I/O 仍由 `std.fs` 完成。
+  `std.path.AUTO` / `detect` / `join_list` 与宿主原生 `std.fs.path_*` 均已移除，
+  路径字符串处理请使用本节 API。
 
-FFI：
+## 6. FFI 与原生模块
+
+### std.ffi 与 std.native
+
+`std.ffi` 提供动态库、符号、回调、struct/buffer 和 manifest 绑定；
+`std.native` 负责加载原生模块。
 
 > 状态：**Beta**。完整支持范围、所有权契约和已知限制见
 > [ffi.md](ffi.md)。
@@ -2478,7 +4381,7 @@ example.math.ANSWER;
 - packed/bitfield 不进通用 FFI，由 C++ 绑定通过 `get_field`/`set_field` 处理，
   `example.math` 里的 `PackedHeader` / `PackedFlags` 是示例。
 
-#### 异步导出（ABI v2）
+#### 异步导出（ABI v5）
 
 插件可以把耗时函数导出为标准的 `task`，脚本用 `t.wait()` 或 `std.task.wait(t)`
 等待，也可以用 `std.task.cancel(t)` 取消：
@@ -2571,1601 +4474,7 @@ skein --check-ffi ./libshape.so shape.ffi.json
 - 缺失符号会逐条列出并以非零状态退出；
 - 适合作为构建/发布前的检查。
 
-模块：
-
-```text
-import std;
-std.list
-std.tuple
-std.pair
-std.fn
-std.iter
-std.dict
-std.json
-std.log
-std.string
-std.bytes
-std.encoding
-std.unicode
-std.regex
-std.time
-std.random
-std.env
-std.sys
-std.crypto
-std.password
-std.db（可选）
-std.cache（内嵌 Skein 源码包）
-std.kv（内嵌 Skein 源码包）
-std.compress
-std.math
-std.io
-std.console
-std.fs
-std.process
-std.worker
-std.thread
-std.type
-std.utils
-std.ref
-std.meta
-std.native
-std.module
-std.entry
-std.net
-std.http
-std.tls（可选）
-std.task
-std.generator
-std.result
-std.error
-std.enum
-std.struct
-std.ffi（可选）
-std.fsm（内嵌 Skein 源码包）
-std.set（原生实现）
-std.deque（原生实现）
-std.heap（原生实现）
-std.route（内嵌 Skein 源码包）
-std.auth（内嵌 Skein 源码包）
-std.web（内嵌 Skein 源码包）
-std.metrics（内嵌 Skein 源码包）
-std.graph（内嵌 Skein 源码包）
-std.arena（内嵌 Skein 源码包）
-std.path（内嵌 Skein 源码包）
-std.lru（内嵌 Skein 源码包）
-std.dict_key（内嵌 Skein 源码包）
-std.ops（内嵌 Skein 源码包）
-std.traits（内嵌 Skein 源码包）
-std.rpc（内嵌 Skein 源码包）
-std.config（内嵌 Skein 源码包）
-```
-
-`std.fsm` 是内嵌 Skein 源码标准库，源码位于 `lib/std/fsm.skein`，构建时嵌入解释器，不需要安装额外文件：
-
-```text
-import std;
-import std.fsm;
-
-let m = fsm.define(0, func(state, event) { return state + event; });
-let ctx = m.start();
-ctx = m.run(ctx, [1, 2, 3]);
-std.console.write(ctx.state);          // 6
-std.console.write(fsm.history(ctx));   // [0, 1, 3, 6]
-ctx = fsm.undo(ctx);       // state 3
-ctx = fsm.redo(ctx);       // state 6
-```
-
-API：包级 `define`；`Machine` 方法 `initial` / `start` / `step` / `run`；包级 `history` /
-`undo` / `redo` / `snapshot` / `restore`。
-
-`Machine` 的操作是满足 `fsm.MachineApi` 的方法：`initial` / `start` / `step` / `run`，
-也是唯一入口；包级 `fsm.initial` / `fsm.start` / `fsm.step` / `fsm.run` 已移除。函数参数
-可标注 `m: fsm.MachineApi` 做类型检查；原来的 callable 字段已改为包私有 `_` 字段。
-`Context` 的 `history` / `undo` / `redo` / `snapshot` / `restore` 保持包级函数形式。
-
-`define(initial, step[, on_transition])` 支持可选的转换回调；enum / struct 状态会校验 `step` 返回值仍是同一类型。单步 `step` 每次 O(history)；批量 `run` 在单次调用内完成，整体 O(events)。
-
-`snapshot` 返回普通 dict，可 JSON 持久化；`restore` 重建历史并校验。枚举状态在 JSON 往返时通过 `std.enum.decode` 自动恢复：
-
-```text
-import std;
-let json = std.json.stringify(fsm.snapshot(ctx));
-ctx = fsm.restore(std.json.parse(json));
-```
-
-struct 状态可以传解码回调：
-
-```text
-import std;
-ctx = fsm.restore(std.json.parse(json), func(v) {
-  return std.struct.decode(v, "S");
-});
-```
-
-`std.struct.decode(value, type_name[, options])` 是 schema 驱动解码：JSON 保持普通 object，类型由调用方提供。
-
-```text
-import std;
-struct Point { x: int; y: int; }
-let p = std.struct.decode({"x": 1, "y": 2}, "Point");
-```
-
-泛型类型使用显式类型描述符：
-
-```text
-import std;
-struct Box[T any] { value: T; }
-let a = std.struct.decode({"value": 1}, "Box[int]");
-let b = std.struct.decode({"value": [1, 2]}, "Box[list[int]]");
-```
-
-类型描述符复用普通类型语法。裸泛型类型在参数都有默认值时使用默认实参；
-没有完整实参时报错。反序列化按实参递归校验字段和容器元素。
-
-`options` 支持 `{"defaults": true}`：缺失且有默认值的字段在声明包作用域中求值。
-`std.enum.decode(value[, type_name][, options])` 同样支持默认值；可选类型名用于
-校验 tag 或消除跨包同名歧义。泛型 enum 同样接受 `"Option[int]"` 描述符。
-
-动态消息可使用自描述 envelope：
-
-```text
-import std;
-let env = std.struct.encode(box, "Box[int]");
-// {"$version": 1, "$type": "Box[int]", "payload": {...}}
-
-let box = std.struct.decode(env);
-let box = std.struct.decode(std.json.parse(std.json.stringify(env)));
-
-let env = std.enum.encode(option, "Option[int]");
-let option = std.enum.decode(env);
-```
-
-普通 payload 不保存类型实参；只有 envelope 的 `$type` 字段携带类型描述符。
-
-`std.enum.tag(value)` 返回 `module.Enum.Variant` 规范字符串，丢弃载荷，可直接作 dict key：
-
-```text
-import std;
-enum E { A { n: int; }; }
-std.enum.tag(E.A { n: 1 })   // "main.E.A"
-std.enum.tag(E.A { n: 2 })   // "main.E.A"
-```
-
-无实例时可用 `std.enum.tag("E", "A")`。
-
-`std.ref` 提供 `ref T` / `weak T` 句柄的配套操作：
-
-```text
-import std;
-std.ref.set(target, value)   // 替换整个目标内容；target.* = value 的等价形式
-std.ref.upgrade(weak)        // weak T? -> ref T?，目标已回收时返回 null
-std.ref.snapshot(value)      // 递归得到普通值快照，可跨线程发送
-```
-
-`std.ref.snapshot` 会把 `ref` / `weak` 及其容器、struct、enum 字段转换为没有
-句柄的普通值；强引用环不能快照。`ref` 对象由 GC 在 safepoint 回收，弱引用在
-目标回收后失效。ref heap 严格线程本地，`ref` / `weak` 不能作为 channel payload
-（包括嵌套在容器或字段中），发送前须显式快照，或改传 `std.arena` id。
-
-`std.meta` 提供只读类型描述，内建类型和用户定义类型使用同一种形状：
-
-```text
-import std;
-
-struct Point { x: int; y: int = 0; }
-let info = std.meta.type_info("Point");
-std.console.write(info["kind"]);                  // struct
-std.console.write(info["fields"][0]["name"]);     // x
-std.console.write(std.meta.fields(Point { x: 1 }));
-std.console.write(std.meta.has_type("int"));      // true
-```
-
-`std.meta.type_info(type)` 接受 struct/enum 实例、内建类型值或类型名字符串；
-字符串参数始终按类型名解释，查询 string 类型请用 `"string"`。
-`std.meta` 只查询已加载且可见的类型：当前包/当前源文件的类型可见，其他包
-的类型必须 `export`；不可见类型报错，`has_type` 返回 `false`。
-`fields` / `variants` / `methods` / `protocols` 对不适用的类型返回空列表。
-`methods` 同时包含 struct 内联方法和 `impl Type` 追加的方法，二者共享方法表；
-`protocols` / `implements` 按结构式方法签名匹配检查 proto。反射 kind 字符串为
-`"proto"`。
-返回字典同时包含 `package`、`module`、`source`：
-`package` 是完整包身份，`module` 是 Module 容器名（普通包和入口为空字符串），
-`source` 是源文件路径。
-`std.meta` 不返回值默认值，只提供 `has_default` 标记。字段信息的 `nullable`
-对 `T?` 和包含 `null` 的 `union` 都为 `true`，两者显示为同一个可空类型。
-
-泛型类型通过显式类型描述符查询：
-
-```text
-import std;
-std.meta.generic_info("Box[int]")   // 参数名、实参、是否实例化
-std.meta.type_args("Box[int]")      // ["int"]
-std.meta.type_params("Box[int]")    // ["T"]
-std.meta.type_args("Box")           // 有默认实参时返回默认值
-std.meta.type_args(box_value)       // null；运行时值不携带类型实参
-```
-
-类型描述符复用普通类型语法，例如 `"Box[int]"`、`"Option[list[string]]"`。
-泛型信息属于类型层；运行时值仍然完全擦除类型实参，因此不能从值反推类型实参。
-
-内建容器同样参与统一查询：
-
-```text
-import std;
-std.meta.type_params("list")          // ["T"]
-std.meta.type_args("list[int]")       // ["int"]
-std.meta.type_args("dict[string, list[int]]")
-std.meta.generic_info("generator[int]")  // params T,S; args int,any
-std.meta.type_info("list[int]")       // kind=builtin, name=list
-```
-
-`type_info` 对泛型描述符只返回外层类型；需要实参时使用 `type_args` 或
-`generic_info`。
-
-`std.lru` 是内嵌 Skein 源码包（`lib/std/lru.skein`），需要 `import std.lru;`：
-
-```text
-import std;
-import std.lru;
-
-let l = lru.new(2);
-let r = lru.put(l, "a", 1);
-l = r["lru"];
-r = lru.put(l, "b", 2);
-l = r["lru"];
-r = lru.get(l, "a");       // a 变成最近使用
-l = r["lru"];
-r = lru.put(l, "c", 3);    // 淘汰 b
-r["evicted"]               // {key: b, value: 2}
-```
-
-API：`new` / `get` / `peek` / `put` / `delete` / `has` / `keys` / `values` / `length` / `size` / `capacity` / `clear`。key 必须是合法 dict key（包括由合法 key 元素组成的 tuple/pair，以及字段递归可哈希或实现 `std.dict_key.DictHashable` 的 struct/enum）；`keys` / `values` 从最久未使用到最近使用排列。
-
-`Lru` 是普通 struct（字段 `cap` / `map` / `order`），保持值语义：每次更新返回新值，旧值不变。因为不再是原生不透明类型，`kind_of` 返回 `"struct"`，JSON 会编码内部字段；跨线程传输按普通 struct 处理，函数 / heap 等特殊值不能嵌套在 LRU 字段中传输。单次更新 O(n)。
-
-`std.dict_key` 是内嵌 Skein 源码包（`lib/std/dict_key.skein`），定义自定义 struct/enum key hash 接口。完整的 key 规则见 [key-semantics.md](key-semantics.md)：
-
-```text
-import std;
-import std.dict_key;
-
-struct User {
-  id: int;
-  cache: list[int];
-
-  func dict_hash(self) {
-    return self.id;
-  }
-
-  func key_eq(self, other) {
-    return self.id == other.id;
-  }
-}
-```
-
-也可以用 `impl User` 追加这些方法；inline 方法和 `impl` 方法共享方法命名空间。
-
-`dict_hash` 必须是纯函数、确定性、无副作用，并且与 key 相等语义一致：相等的值必须返回相同的 hash。实现后该 struct/enum 可以跳过字段递归可哈希检查，直接作为 `dict` key 或 `set` 元素；hash 相同但 key 不相等的值只会在同一个桶里冲突。hash 期间禁止重入 dict/set key hash。
-
-`KeyEquatable` 是可选的 key 相等接口：
-
-- 只有同时实现 `DictHashable` 的 struct/enum 才会使用 `key_eq`。
-- 未实现 `KeyEquatable` 时继续使用结构相等。
-- `key_eq` 只影响 dict/set（以及 unique、group_by、LRU 等内部使用 dict/set 的操作），**不改变普通 `==`**。
-- `key_eq` 必须是纯函数、确定性、无副作用，并且与 `dict_hash` 一致：`a.key_eq(b)` 为 true 时，`dict_hash(a)` 和 `dict_hash(b)` 必须相同。
-- key_eq 期间禁止重入 dict/set key equality。
-
-`std.ops` 是内嵌 Skein 源码包（`lib/std/ops.skein`），提供操作符相关 proto：
-`Add[R, O]` / `Sub[R, O]` / `Mul[R, O]` / `Div[R, O]` / `Mod[R, O]`、
-组合协议 `Arithmetic[R, O]`、`Equatable[R]`、`Comparable[R]` 和组合协议
-`Ordered[R]`。它们是普通结构式 proto，可用在泛型约束中；组合协议只是把已有
-`op_*` 方法收在一起，不改变运算符分派、key 相等或 dict/set 语义。
-对应的 `op_*` 方法也已接入运算符表达式：当左操作数是静态已知的 struct/enum 且
-定义了匹配方法时，表达式会在类型检查期改写为普通方法调用；内置类型仍走原有
-fast path，泛型类型变量仍使用显式方法调用。
-
-```text
-import std;
-struct Counter {
-  value: int;
-  func op_add(self, rhs: Counter): Counter {
-    return Counter { value: self.value + rhs.value };
-  }
-  func op_eq(self, rhs: Counter): bool {
-    return self.value == rhs.value;
-  }
-  func op_cmp(self, rhs: Counter): int {
-    return self.value - rhs.value;
-  }
-}
-
-let a = Counter { value: 1 };
-let b = Counter { value: 2 };
-let c = a + b;    // Counter { value: 3 }
-a == b            // false
-a < b             // true
-
-import {Add, Arithmetic, Ordered} from std.ops;
-
-func add[T Add[T, T]](a: T, b: T): T {
-  return a.op_add(b);
-}
-
-// 需要整套算术能力时可用组合协议：
-func arithmetic[T Arithmetic[T, T]](a: T, b: T): T {
-  return a.op_add(b);
-}
-
-func ordered_eq[T Ordered[T]](a: T, b: T): bool {
-  return a.op_eq(b) && a.op_cmp(b) == 0;
-}
-```
-
-泛型约束里的 qualified proto 名称需要显式 import；`std.ops.Add[T, T]` 这种写法当前
-不支持。
-
-`std.ops.Equatable.op_eq` 与 `std.dict_key.KeyEquatable.key_eq` 是两个不同协议；
-后者只服务 dict/set key。`==` / `!=` 在用户类型上走 `op_eq`（`!=` 取反），
-`< <= > >=` 走 `op_cmp` 返回值的符号；`op_eq` 不改变 dict/set key、
-`list.contains` 或模式匹配的既有相等逻辑。数值、字符串和 NaN 的内置比较语义
-保持不变。`Comparable` 使用单一 `op_cmp` 返回负数 / 0 / 正数；
-`std.list.sort` / `std.list.sort_desc` 和 `std.math.min` / `std.math.max`
-在全部参数为 Comparable 用户值时也使用它，显式比较器仍然优先。
-
-`op_eq` 不会自动作为 dict/set key 相等。若希望两者一致，可显式让 `key_eq`
-委托 `op_eq`，并继续由 `dict_hash` 保证 hash 一致性。
-
-`std.traits` 是内嵌 Skein 源码包（`lib/std/traits.skein`），提供内置 trait proto。`Hashable`、`Iterable`、`Callable` 都是默认导入的 prelude proto，无需显式 import。
-
-`Hashable` 是 marker proto，conformance 由内置 key contract 计算：
-
-```text
-int / float（NaN 除外）/ bool / string / char / byte / bytes / null
-frozen tuple / pair（元素递归可哈希）
-字段递归可哈希的 struct / enum
-实现合法 dict_hash 的 struct / enum
-```
-
-`Hashable` 不需要用户写 `impl`。`x is Hashable` 是值级检查，`float("nan") is Hashable` 为 false。
-
-`Callable` 是默认导入的 prelude proto，无需 import。用户可见值包括：
-
-```text
-function、builtin、bound method、native callable
-```
-
-```text
-import std;
-func apply(fn: Callable, x: int) {
-  return fn(x);
-}
-
-let f: Callable = std.math.sqrt;
-f is Callable;                 // true
-std.meta.implements("builtin", "Callable"); // true
-```
-
-`Callable` 不是内置类型名，`callable` 不再作为类型使用。
-
-`RpcClient` / `RpcJob` / `RpcServer` 是默认导入的结构式 prelude proto：
-
-```text
-proto RpcJob {
-  func wait(self, timeout_ms: int);
-}
-
-proto RpcClient {
-  func call(self, method: string, args: list);
-  func submit(self, method: string, args: list);
-}
-
-proto RpcServer {
-  func serve(self): int;
-}
-```
-
-内置实现自动满足：
-
-```text
-worker_pool -> RpcClient
-worker_job  -> RpcJob
-rpc.Server  -> RpcServer
-```
-
-用户 struct 只要方法签名匹配也自动满足：
-
-```text
-struct Client {
-  base: int;
-  func call(self, method: string, args: list) { return self.base; }
-  func submit(self, method: string, args: list) { return self.base; }
-}
-
-Client { base: 4 } is RpcClient;   // true
-Other { x: 1 } is RpcClient;       // false
-```
-
-`worker_pool` / `worker_job` 同时提供方法式接口：
-
-```text
-pool.call(method, args[, timeout_ms])
-pool.call_bytes(method, args, body[, timeout_ms])
-pool.submit(method, args)
-pool.submit_bytes(method, args, body)
-pool.map(method, items[, timeout_ms])
-pool.shutdown()
-pool.stats()
-
-job.wait([timeout_ms])
-job.id
-job.done
-```
-
-`std.rpc` 提供 worker 服务端循环，支持 `jsonl` 和 `hybrid`：
-
-```text
-import std;
-import std.rpc;
-
-rpc.serve(func(method, params) {
-  if (method == "add") {
-    return params[0] + params[1];
-  }
-  std.error.fail!("unknown method " + method);
-}) -> served
-```
-
-hybrid：
-
-```text
-rpc.serve(func(method, params, body) {
-  if (method == "echo") {
-    return {"value": params[0], "body": body};
-  }
-  std.error.fail!("unknown method " + method);
-}, {"protocol": "hybrid"}) -> served
-```
-
-- 自动发送 ready 帧；hybrid 额外带 `"protocol":"hybrid"`；
-- 默认从 stdin 读取请求，从 stdout 写响应；
-- jsonl handler 参数为 `(method, params)`；
-- hybrid handler 参数为 `(method, params, body)`，可返回普通值或 `{value, body}`；
-- handler 抛错时返回 `ok:false`，循环继续；
-- 输入关闭时返回已处理请求数。
-
-`options` 支持自定义传输流：
-
-```text
-import std;
-rpc.serve(handler[, options])
-rpc.server(handler[, options]) -> rpc.Server
-rpc.spawn(command[, options]) -> rpc.Connection
-rpc.connect(io[, options]) -> rpc.Connection
-rpc.pool(clients[, options]) -> rpc.Pool
-
-pool options:
-  failure_limit: int      // 连续失败熔断阈值，默认 3，0 关闭
-  cooldown_ms: int        // 熔断冷却时间，默认 5000
-
-options:
-  protocol: "jsonl" | "hybrid"   // 默认 "jsonl"
-  input: readable stream          // 默认 std.io.stdin
-  output: writable stream         // 默认 std.io.stdout
-  ready: bool                     // 默认 true，是否发送 ready 帧
-  encode: func(dict) -> string    // 默认 std.json.stringify
-  decode: func(string) -> dict    // 默认 std.json.parse
-```
-
-可以配合文件句柄、socket 或进程 pipe 使用：
-
-```text
-import std;
-let input = std.fs.open("requests.jsonl", "r");
-let output = std.fs.open("responses.jsonl", "w+");
-
-let server = rpc.server(handler, {
-  "input": input,
-  "output": output,
-  "ready": false
-});
-server.serve();
-```
-
-自定义 framing：
-
-```text
-import std;
-func enc(frame: dict): string {
-  return "RPC1 " + std.json.stringify(frame);
-}
-
-func dec(line: string): dict {
-  return std.json.parse(std.string.substr(line, 5));
-}
-
-let server = rpc.server(handler, {"encode": enc, "decode": dec});
-let conn = rpc.spawn("skein", {
-  "args": ["worker.skein"],
-  "encode": enc,
-  "decode": dec
-});
-```
-
-- `encode` 把 frame dict 编码成一行字符串；
-- `decode` 把一行字符串解码成 frame dict；
-- 两者同时作用于 ready 帧、请求和响应；
-- `hybrid` 的二进制 body 不经过 encode/decode，仍按 `body_len` 原样读写。
-
-也可以先构造 `RpcServer` 对象，再启动循环：
-
-```text
-let server = rpc.server(func(method, params) {
-  return params[0] + params[1];
-});
-
-server is RpcServer;   // true
-server.serve();        // 阻塞运行服务端循环
-server.stats();        // {"served": ..., "errors": ..., "protocol": "jsonl"}
-```
-
-`rpc.server(handler[, options])` 返回 `rpc.Server`，它通过结构式 `RpcServer` proto；`rpc.serve(handler[, options])` 等价于直接调用该循环。
-
-`server.stats()` 返回计数器快照：
-
-```text
-{
-  "served": int,      // 已处理请求数
-  "errors": int,      // handler 错误 + 解析错误数
-  "protocol": string  // "jsonl" 或 "hybrid"
-}
-```
-
-客户端也可以不经过 worker pool，直接建立单连接：
-
-```text
-import std;
-let conn = rpc.spawn("skein", {"args": ["worker.skein"]});
-
-// 或复用已有管道：
-let io = std.process.spawn_pipe("skein", {"args": ["worker.skein"]});
-let conn2 = rpc.connect(io, {"protocol": "jsonl"});
-
-conn is RpcClient;   // true
-
-let one = conn.call("add", [2, 3]);              // ok(5)
-let slow = conn.call_timeout("add", [2, 3], 1000);
-let bin = conn.call_bytes("echo", [], body);      // ok({value, body})
-let job = conn.submit("add", [4, 5]);
-let raw = conn.submit_bytes("echo", [], body);
-
-job is RpcJob;       // true
-job.wait(5000);      // ok(9)
-job.done();          // true
-job.id();
-
-conn.stats();        // {calls, errors, reconnects, protocol, closed, owns, pending}
-conn.pid();
-conn.reconnect();    // ok(true)，重新 spawn 子进程（仅 rpc.spawn 创建的连接）
-conn.close();
-```
-
-流水线（pipelining）：
-
-```text
-let a = conn.submit("add", [1, 2]);   // 立即发送
-let b = conn.submit("add", [3, 4]);   // 立即发送
-
-b.wait(5000);        // ok(7)，同时缓存 a 的响应
-a.done();            // true
-a.wait(5000);        // ok(3)，直接取缓存
-```
-
-- `rpc.spawn(command[, options])` 用 `std.process.spawn_pipe` 启动子进程并持有其生命周期；
-- `Connection.reconnect()` 关闭当前子进程，用相同的 command/options 重新 spawn 并完成握手，然后清空 `pending` 并解除 closed；`rpc.connect` 借用的连接没有 command，调用返回 `err`；
-- `rpc.connect(io[, options])` 复用已有 `process_io`，只借用，不接管进程；
-- 两者支持 `protocol`、`ready`、`timeout_ms`、`encode`、`decode` 选项；
-- `call` / `call_timeout` / `call_bytes` 返回 `ok(result)` 或 `err(error(kind, message))`；
-- `submit` / `submit_bytes` 立即发送请求并返回 `rpc.Job`；
-- `Job.wait()` 读取自己的响应，期间会把其他 job 的响应缓存到 `pending`，支持乱序等待；
-- `Connection.stats()` 返回 `{calls, errors, reconnects, protocol, closed, owns, pending}`，`pending` 是已缓存但尚未取走的响应数。
-
-连接池 `rpc.pool(clients)` 把多个 `RpcClient` 包装成 round-robin 客户端。传入的 clients 可以是 `rpc.Connection`、`std.worker.pool` 或任何满足 `RpcClient` 的对象：
-
-```text
-let a = rpc.spawn("skein", {"args": ["worker.skein"]});
-let b = rpc.spawn("skein", {"args": ["worker.skein"]});
-let pool = rpc.pool([a, b]);
-
-pool is RpcClient;   // true
-
-let one = pool.call("add", [1, 2]);                // ok(3)
-let two = pool.call_timeout("add", [10, 20], 5000);
-let raw = pool.call_bytes("echo", [], body);
-let job = pool.submit("add", [4, 5]);
-
-job is RpcJob;       // true
-job.wait(5000);      // ok(9)
-job.id();
-job.done();
-
-let results = pool.map("double", [1, 2, 3, 4]);   // list[result]，按 round-robin 派发
-let timed = pool.map_timeout("double", [1, 2, 3, 4], 5000);
-
-pool.stats();        // {clients, calls, errors, reconnects, closed, healthy}
-pool.health();       // [{index, failures, open}, ...]
-pool.reset();        // 清除失败计数并重新闭合所有熔断
-pool.close();
-```
-
-`pool.submit` 返回 `rpc.PoolJob`，它满足 `RpcJob` 协议，方法是 `wait` / `id` / `done`；字段是实现细节，不作为公开 API。
-
-- `call` / `submit` 按 round-robin 顺序选择客户端；
-- `call_timeout` / `call_bytes_timeout` 优先调用客户端的 timeout 方法，不存在时回退到基础接口（因此 `worker_pool` 和 `rpc.Connection` 都可用）；
-- `map(method, items)` / `map_timeout(method, items, timeout_ms)` 按 round-robin 逐项派发，每项返回 `ok(result)` 或 `err(error)`；同一 `rpc.Connection` 只有一条响应流，因此池不做并发调用。
-- `pool.stats()` 返回聚合计数，`healthy` 是未熔断的客户端数；
-- `close()` 尝试关闭所有支持 `close()` 的客户端；
-- 关闭后的池调用返回 `ok`/`err` 结果，不会直接抛出。
-
-熔断器默认开启，可通过选项调整：
-
-```text
-rpc.pool(clients, {
-  "failure_limit": 3,      // 连续失败次数，0 表示关闭熔断
-  "cooldown_ms": 5000      // 熔断后禁止使用该客户端的时间
-})
-```
-
-- 客户端连续失败达到 `failure_limit` 后，其熔断打开，`stats().healthy` 减一；
-- 熔断打开时，池会尝试调用客户端的 `reconnect()`（如果存在）。重连成功会清空该客户端的失败计数并立即闭合熔断，`stats().reconnects` 加一；显式 `close()` 过的客户端会被跳过，`worker_pool` 等没有 `reconnect()` 的客户端也不受影响；
-- `pick` 会跳过熔断中的客户端；如果全部熔断，则按 round-robin 选一个做半开探测；
-- 超过 `cooldown_ms` 后熔断自动闭合，下一次调用会重新探测该客户端；
-- 调用成功后对应客户端的失败计数清零，熔断闭合；
-- `health()` 返回每个客户端的 `{index, failures, open}`；`reset()` 清除所有失败计数并闭合所有熔断。
-
-`std.config` 是分层配置库，源码位于 `lib/std/config.skein`，构建时嵌入解释器；它负责配置层合并、key path 访问、类型化读取和 JSON 文件读写，不重新实现 JSON 解析，也不替代各模块自己的 options 校验：
-
-```text
-import std;
-import std.config;
-
-let cfg = config.create(
-  {"db": {"host": "localhost", "port": 5432}, "debug": false},
-  {"path": "app.json", "env_prefix": "APP_", "overrides": {"debug": true}}
-);
-
-config.get(cfg, "db.host")             // "localhost" / 文件 / 环境变量覆盖后的值
-config.get_int(cfg, "db.port")         // int，类型不符时报 config.decode_error
-std.json.stringify(config.snapshot(cfg))
-```
-
-API：
-
-```text
-config.load(path[, options])                  -> dict
-config.load_async(path[, options])             -> dict
-config.load_text(text[, options])             -> dict
-config.save(path, value[, options])           -> int
-config.save_async(path, value[, options])      -> int
-config.env(prefix = "", options = {})         -> dict
-config.layers(values[, options])              -> dict
-config.merge(base, override[, options])       -> dict
-config.create(defaults = {}, options = {})    -> dict
-config.watch(path[, options])                 -> config_watcher
-config_watcher.config()                       -> dict
-config_watcher.events([timeout_ms])           -> list[dict]
-config_watcher.events_async([timeout_ms])     -> list[dict]
-config_watcher.close()                        -> bool
-config.get(config, key_path[, fallback])      -> value / fallback
-config.has(config, key_path)                  -> bool
-config.set(config, key_path, value)           -> dict
-config.snapshot(config)                       -> dict
-config.decode(value, schema)                  -> T
-config.get_string(config, key_path[, fallback]) -> string / fallback
-config.get_int(config, key_path[, fallback])    -> int / fallback
-config.get_float(config, key_path[, fallback])  -> float / fallback
-config.get_bool(config, key_path[, fallback])   -> bool / fallback
-config.get_list(config, key_path[, fallback])   -> list / fallback
-config.get_dict(config, key_path[, fallback])   -> dict / fallback
-```
-
-`config.watch` 返回 `config_watcher`；其实现类型是包内导出的 `config.Watcher`，公开方法仍以 `config_watcher` 名称为准。
-
-`create` 按以下顺序合并，后面的层覆盖前面的层：
-
-```text
-defaults -> JSON 文件 -> 环境变量 -> overrides
-```
-
-`key_path` 可以是点分字符串（`"db.port"`）或字符串列表（`["db", "port"]`）。Skein 的 dict/list 是值语义，因此 `set` 返回更新后的新 dict，不修改原参数；`snapshot` 也会递归复制 dict/list。
-
-`options`：
-
-| key | 适用 API | 默认值 | 含义 |
-| --- | --- | --- | --- |
-| `format` | `load` / `load_text` / `save` / `create` / `watch` | 从 `.json` 后缀推断；`load_text` 默认 `"json"` | 目前只支持 `"json"`；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，不做内容嗅探 |
-| `encoding` | `load` / `save` / `create` / `watch` | `null` | 传给 `std.fs` 的文本编码 |
-| `missing_ok` | `load` / `create` / `watch` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
-| `default` | `load` / `create` / `watch` | `null` | `missing_ok` 时的文件层回退 dict |
-| `overwrite` | `save` | `true` | 为 `false` 且目标存在时报错 |
-| `timeout_ms` | `save_async` / `watch` | `0` / `5000` | `save_async` 的异步写超时；`watch` 的默认事件等待毫秒数 |
-| `defaults` | `watch` | `{}` | 文件层之下的默认配置 dict |
-| `prefix` | `env` | `""` | 只读取该前缀开头的环境变量 |
-| `separator` | `env` | `"__"` | 嵌套 key 分隔符；`APP_DB__PORT` 映射为 `db.port` |
-| `parse` | `env` | `true` | 对环境变量值尝试 `std.json` 标量解析，失败时保留原字符串 |
-| `lower` | `env` | `true` | 是否把环境变量 key 转成小写 |
-| `env_prefix` | `create` / `watch` | `null` | 非空时启用环境变量层 |
-| `env_separator` / `env_parse` / `env_lower` | `create` / `watch` | 同 `env` | 配置环境变量层 |
-| `overrides` | `create` / `watch` | `{}` | 最高优先级层的 dict |
-| `deep` | `layers` / `merge` / `create` / `watch` | `true` | 是否递归合并 dict；list 始终整体替换 |
-| `conflict` | `layers` / `merge` / `create` / `watch` | `"overwrite"` | `"error"` 时对冲突叶子值报 `config.merge_conflict` |
-
-`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_async()` 返回配置事件，字段为 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
-
-错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`；文件层错误继续使用 `fs.*`。当前仅内置 JSON；TOML / YAML / INI 未来可按需求通过注册式 format handler 接入，YAML 仅支持明确受限子集。XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
-
-`Iterable[T]` 是结构化迭代器 proto：
-
-```text
-proto Iterable[T any] {
-  func iter(self): generator[T];
-}
-```
-
-内置类型自动满足：
-
-```text
-list[T]        -> Iterable[T]
-dict[K, V]     -> Iterable[pair[K, V]]
-set / deque / heap[T] -> Iterable[T]
-string         -> Iterable[char]
-bytes          -> Iterable[byte]
-generator[T]   -> Iterable[T]
-pair / tuple   -> Iterable[any]
-```
-
-用户类型通过匹配签名的方法满足：
-
-```text
-struct Range {
-  start: int;
-  end: int;
-
-  func iter(self): generator[int] {
-    for let i = self.start; i < self.end; i = i + 1 {
-      yield i;
-    }
-  }
-}
-```
-
-`Iterable` 使用严格 conformance：用户类型的 `iter` 必须返回 `generator[T]`。返回 `list[int]` 等值的类型不满足该约束；请改为 `return std.list.iter(self.xs);` 或使用 `yield`。
-
-```text
-import std;
-struct Box {
-  xs: list[int];
-
-  func iter(self): generator[int] {
-    return std.list.iter(self.xs);
-  }
-}
-
-func collect[T Iterable](x: T) { ... }
-```
-
-用户类型满足 `Iterable` 后，可以直接用于 `for in`：
-
-```text
-import std;
-for x in (Range { start: 1, end: 4 }) {
-  std.console.write(x);
-}
-```
-
-`Hashable` / `Iterable` / `Callable` 都是默认导入的 prelude proto。`Hashable` 没有泛型参数；`Hashable[T]` 不是有效写法。
-
-注意事项：
-
-- `dict.iter()` 产出 entry pair；裸 `for x in dict` 也遍历 entry pair，二者语义一致。遍历 key 使用 `dict.keys()` 或 `dict.iter_keys(d)`。
-- 裸 `for x in userValue` 要求 `userValue` 满足 `Iterable`；满足时 `for` 会使用其 `iter()`。不满足的用户类型会报错，`(userValue).iter()` 仍可作为显式写法。
-- `std.meta.implements("list", "Iterable")`、`std.meta.protocols("int")` 等反射入口会看到内置 conformance。
-- `std.meta.implements` 的字符串参数目前不接受 `generator[int]` 这类带类型参数的文本，使用 `type_info` 或值本身查询。
-
-`std.set` / `std.deque` / `std.heap` 是原生实现（`import std.set` / `import std.deque` / `import std.heap` 仍然可用，也可以直接使用对应的 `std.*`）：
-
-```text
-import std;
-import std.set;
-let s = set.from_list([1, 2, 2, 3]);
-set.size(s)          // 3
-set.has(s, 2)        // true
-set.values(s)        // [1, 2, 3]
-
-import std.deque;
-let d = deque.from_list([2, 3]);
-d = deque.push_front(d, 1);
-deque.to_list(d)     // [1, 2, 3]
-
-import std.heap;
-let h = heap.from_list([3, 1, 2], func(a, b) { return a < b; });
-heap.peek(h)         // 1
-```
-
-`set` 元素必须是合法 dict key（`int/float/bool/string/char/byte/bytes/null`，或由这些类型递归组成的 tuple/pair，或所有字段递归可哈希的 struct/enum，或实现 `std.dict_key.DictHashable` 的 struct/enum）。`set` / `deque` / `heap` 都是原生值类型：`set` 的 add/remove/has 为 O(log n)、`from_list` 为 O(n log n)，`values` 保持插入顺序；`deque` 的 push/pop/size/peek 为均摊 O(1)、`to_list` 为 O(n)；`heap` 的 push/pop 为 O(log n)、`from_list` 为 O(n log n)。`deque.pop_*` 和 `heap.pop` 返回 dict：成功时为 `{ok: true, deque/heap: 新容器, value: 元素}`，
-空容器时为 `{ok: false, error: 字符串, deque/heap: 原容器}`；静态类型是 `dict[string, any]`。
-`heap.new(less)` / `heap.from_list(xs, less)` 的比较器静态签名是 `(T, T) -> bool`；
-当元素类型未知时参数按 `any` 放行。`any` 值仍按渐进类型处理。
-当 `K` / `T` 静态已知时，`dict[K, V]` / `set[T]` 会在类型检查阶段拒绝不可哈希的类型；`dict[any, V]` / `set[any]` 仍由运行时检查。
-
-`std.route` 是显式注册的 Web 路由：
-
-```text
-import std;
-import std.route;
-
-let app = route.new();
-app.get("/users/:id", func(req) {
-  return {"status": 200, "body": req["params"]["id"]};
-});
-app.use(func(req) {
-  if (req["path"] == "/private") {
-    return {"status": 401, "body": "no"};
-  }
-  return null;
-});
-
-app.dispatch({"method": "GET", "path": "/users/42"});
-```
-
-`Router` 是可变引用句柄，复制后共享路由表；注册方法原地更新，不返回新 Router。支持 `:name` 参数、`*name` 通配、404/405、全局 middleware、返回 task 的 middleware 和响应后处理 middleware。静态路由走精确表，动态路由走段级 trie：静态 dispatch 为 O(1)，动态 dispatch 与路由总数基本无关。`*name` 必须是最后一段，并且可以匹配 0 段。装饰器可用于包装 handler，例如 `@logged func user(req) {...}` 后再 `app.get("/users/:id", user)`。
-
-`app.use_after(func(req, res) { ... })` 在路由或前置 middleware 产生响应后执行，适合统一补充 CORS、安全头、request id 和响应日志。返回 `null` 表示保留当前响应，返回 dict 表示替换响应；返回 task 会被等待。
-
-`route.dispatch` 在 handler、middleware、afterware 和 task 等待边界捕获未预期错误：请求 dict 上写入内部字段 `__route_error`、`__error_kind`、`__error_message`、`__error_location` 和 `__error_trace`（来自 `std.error.trace`，最多 64 帧），同时返回 JSON 500 `internal_error`。第一个错误胜出，后续清理错误不会覆盖；这些字段只供 afterware / 日志使用，不进入响应 body。
-
-`Router` 的操作是满足 `route.RouterApi` 的方法：`add` / `get` / `post` / `put` / `delete` / `use` / `use_after` / `dispatch` / `inspect`。函数参数可标注 `app: route.RouterApi` 获得结构式类型检查；handler / middleware 是否 callable 仍由运行时校验并给出原来的错误信息。原来的 callable 字段已改为方法；调用写法 `app.get(...)` 不变，仍可写 `let d = app.dispatch;` 取出方法值。
-
-`std.password` 提供 Argon2id 密码哈希：
-
-```skein
-import std;
-import std.password;
-
-let encoded = std.password.hash("secret", {
-  "memory_kib": 65536,
-  "iterations": 3,
-  "parallelism": 1
-});
-let ok = std.password.verify("secret", encoded);
-```
-
-- 默认参数：64 MiB、3 次迭代、并行度 1、32 字节 hash、16 字节 salt；
-- 返回 PHC 字符串（`$argon2id$v=19$...`），salt 和参数已编码在内；
-- `verify` 对错误密码或损坏的 encoded 返回 `false`；
-- 密码参数只接受 string 或 bytes。
-- 当前 vendored `libargon2` 以 `ARGON2_NO_THREADS` 构建；`parallelism` 会写入
-  PHC 参数并影响派生结果，但计算本身是单线程执行。
-
-`std.db` 是可选 SQLite / PostgreSQL / MySQL / MariaDB 驱动（构建时找到对应客户端库才启用）：
-
-```skein
-import std;
-
-let db = std.db.open("app.db", {"busy_timeout_ms": 5000});
-
-std.db.exec(db, "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)");
-let inserted = std.db.exec(db, "INSERT INTO users(name) VALUES (?)", ["alice"]);
-let rows = std.db.query(db, "SELECT id, name FROM users WHERE id = ?", [1]);
-
-std.db.begin(db);
-std.db.exec(db, "UPDATE users SET name = ? WHERE id = ?", ["bob", 1]);
-std.db.commit(db);
-
-std.db.close(db);
-```
-
-PostgreSQL 使用 URI：
-
-```skein
-import std;
-let db = std.db.open(
-  "postgresql://user:password@localhost:5432/app",
-  {"timeout_ms": 5000});
-let rows = std.db.query(
-  db, "SELECT id, name FROM users WHERE id = $1", [1]);
-std.db.close(db);
-```
-
-MySQL / MariaDB 也使用 URI：
-
-```skein
-import std;
-let db = std.db.open(
-  "mysql://user:password@localhost:3306/app",
-  {"timeout_ms": 5000});
-let rows = std.db.query(
-  db, "SELECT id, name FROM users WHERE id = ?", [1]);
-std.db.close(db);
-```
-
-`mariadb://` 与 `mysql://` 等价。
-
-API：
-
-```text
-import std;
-std.db.open(path_or_uri, options = {}) -> db
-std.db.exec(db, sql[, params]) -> {changes, last_insert_rowid}
-std.db.query(db, sql[, params]) -> list[dict]
-std.db.begin(db) / std.db.commit(db) / std.db.rollback(db)
-std.db.close(db)
-std.db.migrate(db, migrations[, options]) -> {applied, current}
-std.db.pool(path_or_uri, options = {}) -> pool
-pool.acquire() / pool.release(db) / pool.stats() / pool.close()
-```
-
-- 值可以是 int / float / bool / string / bytes / null；
-- SQLite / MySQL / MariaDB 参数占位符是 `?`；PostgreSQL 使用原生
-  `$1`、`$2`，不做跨驱动改写；
-- 查询结果列名作为 dict key；
-- SQLite 选项：`busy_timeout_ms`、`foreign_keys`；PostgreSQL 选项：
-  `timeout_ms`；MySQL / MariaDB 选项：`timeout_ms`、`unix_socket`、`charset`；
-- 本地文件路径（包括 SQLite 文件）按当前线程的工作目录解析；`scheme://` URI、
-  `file:` 前缀的 SQLite URI 与 `:memory:` 保持原样，不做路径拼接；
-- `std.db.pool` 的本地相对路径在 `acquire()` 时按当时线程的工作目录解析；
-- PostgreSQL 的 bool / int2 / int4 / int8 / float4 / float8 映射为
-  bool / int / float，`bytea` 映射为 bytes；numeric、date、time、json 等
-  按 string 返回；
-- MySQL / MariaDB 的 TINYINT / INT / BIGINT 映射为 int，FLOAT / DOUBLE
-  映射为 float，BINARY / VARBINARY / BLOB / BIT 映射为 bytes；DECIMAL、
-  DATE、TIME、JSON 等按 string 返回；参数查询使用 prepared statement；
-- MySQL / MariaDB 的 `last_insert_rowid` 来自 `mysql_insert_id`；
-- PostgreSQL 没有 `last_insert_rowid`，该字段固定为 0；需要新 id 时使用
-  `INSERT ... RETURNING` 配合 `query`；
-- 连接对象由 GC 管理，显式 `close` 后不可继续使用。
-
-Migration：
-
-```skein
-import std;
-let migrations = [
-  {"version": 1, "name": "create_users",
-   "up": "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)"},
-  {"version": 2, "name": "add_email",
-   "up": "ALTER TABLE users ADD COLUMN email TEXT"}
-];
-let result = std.db.migrate(db, migrations);
-// {applied: [1, 2], current: 2}
-```
-
-- 每个 migration 包含正整数 `version`、非空 `name`，以及 `up` 字符串或字符串列表；
-- 默认版本表是 `skein_schema_migrations`，可用
-  `{"table": "my_migrations"}` 覆盖；表名必须是合法标识符；
-- 已应用的 version 不会重复执行；名称不一致会报错；
-- migration 按 version 排序，每个 migration 在事务中执行；
-- `std.db.migrate` 自己管理事务，不要在已打开的 `begin` 事务中调用；
-- MySQL / MariaDB 的 DDL 会隐式提交，无法保证整个 DDL migration 的回滚，
-  需要把风险较高的 DDL 拆成小 migration；
-- 当前只支持 forward migration，不执行 down migration。
-
-Connection pool：
-
-```skein
-import std;
-let pool = std.db.pool("postgresql://user:password@localhost/app",
-                       {"max": 8});
-let db = pool.acquire();
-let rows = std.db.query(db, "SELECT * FROM users");
-pool.release(db);
-
-let stats = pool.stats();
-// {open, idle, leased, max, closed}
-pool.close();
-```
-
-- 连接按需创建，最多 `max` 个；`stats` 反映当前连接数；
-- `acquire` 在没有空闲连接且达到上限时会等待；
-- pooled handle 必须通过 `pool.release(db)` 归还，不能对 pooled handle 调用
-  `std.db.close`；
-- 归还后的 handle 不能继续使用；同一 handle 不能重复归还；
-- `pool.close()` 关闭空闲连接；仍在使用的连接会在归还时关闭；
-- 当前事务仍由调用方显式 `begin` / `commit` / `rollback`，pool 不会自动
-  绑定或回滚事务。
-
-`std.cache` 提供 Redis / Valkey 的最小 TTL key-value 客户端：
-
-```skein
-import std;
-import std.cache;
-
-let c = cache.open("redis://127.0.0.1:6379");
-c.set("user:1", "alice", {"ttl_ms": 60000});
-let value = c.get("user:1");       // bytes / null
-let ok = c.exists("user:1");
-let n = c.incr("counter");
-c.expire("counter", 60000);
-c.close();
-```
-
-API：
-
-```text
-cache.drivers() -> list[string]
-cache.open(uri[, options]) -> Client
-client.get(key) -> bytes / null
-client.set(key, value[, options]) -> bool
-client.delete(key) -> int
-client.exists(key) -> bool
-client.incr(key[, amount]) -> int
-client.expire(key, ttl_ms) -> bool
-client.ttl(key) -> int
-client.pttl(key) -> int
-client.incr_window(key, window_ms) -> {count, ttl_ms}
-client.ping() -> string
-client.close() -> bool
-```
-
-- URI 支持 `redis://`、`valkey://`、`rediss://`、`valkeys://`；
-- `set` 选项：`ttl_ms`、`nx`、`xx`；
-- 值支持 string / bytes，`get` 返回 bytes；
-- `incr_window` 原子地执行 `INCR` 和首次 `PEXPIRE`，供固定窗口限流使用；
-- 选项：`connect_timeout_ms`、`read_timeout_ms`、`write_timeout_ms`、
-  `username`、`password`、`database`、`tls`、`verify`、`ca_path`、
-  `server_name`；
-- 使用现有 `std.net` / `std.tls`，不依赖外部客户端库；
-- 当前不做 Cluster / Sentinel、pub/sub、Streams、任意命令透传或 Lua；
-- Session / 限流共享 store adapter 后续接入。
-
-`Client` 的操作是满足 `cache.ClientApi` 的方法：`get` / `set` / `delete` / `exists` / `incr` / `expire` / `ttl` / `pttl` / `incr_window` / `ping` / `close`。函数参数可标注 `c: cache.ClientApi` 做类型检查。原来的 callable 字段已改为方法，`set` / `incr` 仍支持默认参数；调用写法 `c.get(key)` 不变。
-
-`std.kv` 是嵌入式持久化 KV，当前默认后端为 SQLite 单文件：
-
-```skein
-import std;
-import std.kv;
-
-let store = kv.open("app.kv");
-store.put("user:1", std.bytes.from_string("alice"));
-let value = store.get("user:1");
-let page = store.scan("user:", 100);
-store.delete("user:1");
-store.close();
-```
-
-选项使用 dict，可以直接传字面量，也可以用 `open_options` 构造：
-
-```skein
-import std;
-import std.kv;
-
-let options = kv.open_options({"table": "app_kv", "busy_timeout_ms": 5000});
-let store = kv.open("app.kv", options);
-// 等价写法：kv.open("app.kv", {"table": "app_kv", "busy_timeout_ms": 5000});
-store.close();
-```
-
-API：
-
-```text
-kv.drivers() -> list[string]
-kv.open_options(options = {}) -> dict
-kv.open(path, options = {}) -> Store
-store.put(key, value) -> int
-store.get(key) -> bytes / null
-store.delete(key) -> int
-store.has(key) -> bool
-store.scan([prefix[, limit]]) -> list[{key, value}]
-store.count() -> int
-store.clear() -> int
-store.close() -> bool
-store.put_async(key, value) -> int
-store.get_async(key) -> value
-store.delete_async(key) -> int
-store.has_async(key) -> bool
-store.scan_async([prefix[, limit]]) -> list
-store.count_async() -> int
-store.clear_async() -> int
-store.close_async() -> bool
-store.backend -> string
-```
-
-`Store` 的操作是满足 `kv.StoreApi` 的方法：`put` / `get` / `delete` / `has` /
-`scan` / `count` / `clear` / `close` 及对应的 `*_async` 变体。函数参数可标注
-`s: kv.StoreApi` 做类型检查。原来的 callable 字段已改为方法，`scan` / `count`
-仍支持默认参数；`backend` 是具体 `Store` 的字段，不属于 proto。`kv.open` 的
-返回类型不变，调用写法也不变。不提供 `kv.get(store, key)` 这类模块函数包装。
-
-写操作统一返回影响行数（`int`）：`put` 恒为 `1`，`delete` 为删除条数，`clear`
-为清空条数；`*_async` 变体直接返回同一结果，必须通过 `launch` / `await` 调用。
-
-- key / value 支持 string 或 bytes，内部按 BLOB 存储；
-- 表结构为 `(key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`；
-- `scan` 按 key 字典序返回，prefix 和 limit 可选；
-- `open_options` 接收并返回 dict，`kv.open` 的 `options` 也只接受 dict；
-  字段为 `table`（默认 `skein_kv`）和 `busy_timeout_ms`（默认 `5000`），
-  `table` 必须是合法标识符、`busy_timeout_ms` 必须是非负整数，未知 key 会报错；
-- `kv.open` 的相对路径与 `std.db.open` 一致，按当前线程的工作目录解析；
-- 错误 `kind` 统一为 `kv.*`：`invalid_key` / `invalid_value` / `invalid_prefix` /
-  `invalid_limit` / `invalid_table` / `invalid_option` / `invalid_path` /
-  `backend_unavailable` / `backend_error`；底层 `std.db` 错误会包装为
-  `kv.backend_error`，不直接暴露；
-- 当前只有 SQLite 后端；LevelDB / RocksDB 目录后端仅保留为未来能力；
-- 不等同于 `std.cache`：`std.kv` 是本地持久化，`std.cache` 是 Redis/Valkey。
-
-`std.crypto.sha256` / `hmac_sha256` 返回十六进制字符串；
-`std.crypto.sha256_bytes` / `hmac_sha256_bytes` 返回原始 bytes，适合 JWT、
-二进制签名和协议字段。
-
-`std.auth` 提供 Cookie Session、CSRF、HMAC token 和 JWT 的基础能力：
-
-```skein
-import std;
-import std.auth;
-
-let store = auth.new_store({"ttl": 3600, "cookie_name": "sid"});
-let sid = store.create({"user_id": 1});
-let value = store.get(sid);
-store.set(sid, {"user_id": 2});
-let new_sid = store.rotate(sid);
-store.delete(sid);
-
-let current = auth.session_from_request(store, req);  // session value / null
-let set_cookie = auth.session_cookie(store, sid, {"secure": false});
-let clear_cookie = auth.clear_session_cookie(store, {"secure": false});
-
-let token = auth.sign_token({"user_id": 1}, secret, 900);
-let payload = auth.verify_token(token, secret);   // dict / null
-
-let jwt = auth.jwt_sign({"sub": "user-1"}, secret, 900);
-let claims = auth.jwt_verify(jwt, secret, {
-  "iss": "issuer", "aud": "api", "clock_skew": 30
-});
-
-let csrf = auth.csrf_token();
-let ok = auth.csrf_verify(request_token, csrf);
-
-let bearer = auth.bearer(req);                    // token / null
-let identity = auth.require_bearer(req, secret, {"aud": "api"});
-let who = auth.authenticate(store, req, secret);  // session / bearer / null
-let denied = auth.unauthorized_response("login required");
-let forbidden = auth.forbidden_response("forbidden");
-```
-
-- Session store 默认是进程内内存实现；传入 `{"cache": cache_client}` 可切换到
-  `std.cache` 共享 store，此时 `prefix` 默认是 `skein:session:`。
-- 共享 Session store 的 value 必须可 JSON 序列化；TTL 由 Redis/Valkey 维护，
-  `cleanup()` 返回 0。
-- `sign_token` / `verify_token` 是简化的 HMAC token；`jwt_sign` / `jwt_verify`
-  生成标准 HS256 JWT（`header.payload.signature`）。
-- JWT 校验 `alg=HS256`、签名、`exp`、`nbf`，可选校验 `iss` / `aud` / `sub`
-  和 `clock_skew`。
-- `require_bearer` 解析 `Authorization: Bearer ...` 并校验 JWT。
-- `authenticate` 先查 Cookie Session，再查 Bearer JWT，返回统一身份结构。
-- `constant_time_equal` 可用于比较签名或 CSRF token，支持 string 和 bytes。
-- `session_cookie` 默认 `HttpOnly`、`Secure`、`SameSite=Lax`；本地开发可显式
-  传 `{"secure": false}`。
-- `auth.auth_middleware(store, secret[, options])` 只负责认证门禁；
-  `options.jwt` 传给 JWT 校验，`options.required=false` 时允许匿名。
-- `auth.require_roles(store, secret, roles[, options])` 和
-  `auth.require_permissions(store, secret, permissions[, options])` 会重新认证并
-  检查 identity / claims 中的 `roles` / `permissions`；默认任一匹配，
-  `{"all": true}` 要求全部匹配。
-- `auth.has_role(identity, role)` / `auth.has_permission(identity, permission)`
-  可用于 handler 内部判断。
-- `auth.unauthorized_response([message])` / `auth.forbidden_response([message])`
-  返回 401 / 403 JSON 错误响应；401 带 `WWW-Authenticate: Bearer`。
-
-`SessionStore` 的操作是满足 `auth.SessionStoreApi` 的方法：`create` / `get` / `set` / `delete` / `rotate` / `cleanup`。函数参数可标注 `store: auth.SessionStoreApi` 做类型检查；原来的 callable 字段已改为方法，`cookie_name` 和 `ttl` 仍是公开数据字段，调用写法 `store.get(sid)` 不变。
-
-`std.web` 提供 CORS、安全响应头、可信代理客户端 IP 和限流：
-
-```skein
-import std;
-import std.web;
-
-let cors = web.cors({
-  "origins": ["https://app.example.com"],
-  "credentials": true
-});
-app.use(cors["before"]);
-app.use_after(cors["after"]);
-
-app.use_after(func(req, res) {
-  return web.apply_security_headers(res, {"hsts": true});
-});
-
-let limiter = web.rate_limit({
-  "limit": 100,
-  "window_ms": 60000,
-  "trusted_proxies": ["127.0.0.1"]
-});
-app.use(limiter.middleware);
-
-let ip = web.client_ip(req, {
-  "trusted_proxies": ["127.0.0.1"]
-});
-```
-
-- `web.cors` 返回 `before` / `after` 两个 middleware；`before` 处理 OPTIONS，
-  `after` 给允许的响应补 CORS 头。
-- `web.security_headers` 默认输出 `nosniff`、`X-Frame-Options: DENY`、
-  `Referrer-Policy: no-referrer`；`hsts`、`csp`、`permissions_policy` 按需开启。
-- `web.client_ip` 只有在 `remote_addr` 命中 `trusted_proxies` 时才信任
-  `X-Forwarded-For`。
-- `web.rate_limit` 默认是进程内固定窗口限流；传入 `{"cache": cache_client}`
-  可切换到 `std.cache` 共享 store，`prefix` 默认是 `skein:rate:`。
-- 共享限流使用 `cache.incr_window` 原子计数；返回 `429`、`Retry-After` 和
-  `X-RateLimit-*`。共享模式下 `limiter.reset(key)` 必须提供 key；
-  `limiter.cleanup()` 返回 0，过期由 Redis/Valkey 维护。
-- HTTP 请求 dict 包含 W3C trace context：`trace_id`、`span_id`、
-  `parent_span_id`、`trace_flags`、`traceparent`；入站 `traceparent` 合法时
-  继承 trace id，否则生成新的 trace/span。
-- 响应自动带 `X-Trace-Id`；`traceparent` 目前只做入站传播，不内置 OTel
-  exporter。
-- `web.access_log` 返回 `before` / `after` middleware，按请求输出结构化
-  access log（request id、trace id、span id、method、path、status、latency、
-  bytes、client ip）。
-- `web.error_log([options])` 是 after middleware，对 5xx 响应输出结构化错误
-  日志，包含 request id、trace id、span id、路径、状态和截断后的响应 body。
-  对 `route.dispatch` 捕获的错误额外写 `error_kind`、`error_message`、
-  `error_location`、结构化 `stack`（`{source, function, line, column}` 帧）和
-  可读 `stack_text`；stack 只写日志，不写响应 body。选项：`logger`、
-  `max_body`（默认 4096）、`stack`（默认 `true`）、`max_frames`（默认 64）、
-  `sample_rate`（默认 `1.0`，按 `trace_id` / `request_id` 稳定采样）、
-  `stack_paths`（`full` / `base` / `none`，默认 `full`）。授权 debug 请求还
-  会带 `debug: true` 和 `debug_events`。
-- `web.debug(options)` 返回 `{before, after}` 请求级 debug middleware：
-  `before` 检查小写化的 `X-Skein-Debug` 头（可用 `header` 改名）是否等于
-  `secret`，`after` 输出 `request_debug` 日志，包含 latency 和事件时间线。
-  授权后可用 `web.debug_event(req, name, fields)` 记录事件，或用
-  `web.debug_span(req, name, fn[, options])` 自动记录耗时；span 出错时
-  `defer` 仍会写事件且原错误继续传播。事件写入日志前会脱敏并截断，
-  默认 redact `authorization` / `cookie` / `password` / `secret` / `token`
-  等字段，可用 `redact_fields` 追加。选项：`secret`（必填非空）、`logger`、
-  `level`（默认 `debug`）、`max_events`（默认 32）、`max_value`（默认 512）、
-  `max_fields`（默认 16）。debug 状态保存在进程内有界 registry（上限 256），
-  只进日志，不进响应 body；生产环境应配合 token / allowlist 使用。
-- `web.metrics_middleware` 记录 `http_requests_total` 和
-  `http_request_duration_seconds`，需要传入 `std.metrics` registry。
-- `web.metrics_route(app, registry)` 注册 `/metrics`，输出 Prometheus
-  `text/plain; version=0.0.4`。
-- `web.health_routes(app, {"ready": func() { ... }})` 注册 `/healthz` 和
-  `/readyz`；`ready` 返回 false 时 `/readyz` 返回 503。
-
-`Limiter` 的操作是满足 `web.LimiterApi` 的方法：`check` / `middleware` / `reset` / `cleanup`，其中 `check` 和 `middleware` 接受请求 dict。函数参数可标注 `limiter: web.LimiterApi` 做类型检查；原来的 callable 字段已改为方法，`limit` 和 `window_ms` 仍是公开数据字段。仍可写 `app.use(limiter.middleware)` 取出方法值。
-
-`std.metrics` 提供进程内 Prometheus 指标：
-
-```skein
-import std;
-import std.metrics;
-
-let registry = metrics.new();
-registry.counter("http_requests_total",
-                 {"method": "GET", "status": "200"});
-registry.gauge("active_connections", {}, 3);
-registry.observe("http_request_duration_seconds", {"method": "GET"}, 0.012);
-let text = registry.render();
-```
-
-API：
-
-```text
-metrics.new() -> Registry
-registry.counter(name[, labels[, delta]])
-registry.gauge(name, labels, value)
-registry.observe(name, labels, value[, buckets])
-registry.render() -> string
-registry.reset()
-```
-
-- `render()` 输出 Prometheus 文本格式；
-- histogram 自动输出 `_bucket` / `_sum` / `_count`；
-- 当前是进程内、非跨 worker 共享；多 worker 需要聚合或共享存储；
-- `std.metrics` 与 `std.web.metrics_middleware` 配合使用。
-
-`Registry` 的操作是满足 `metrics.RegistryApi` 的方法：`counter` / `gauge` / `observe` / `render` / `reset`。函数参数可标注 `registry: metrics.RegistryApi` 做类型检查；原来的 callable 字段已改为方法，`counter` / `observe` 仍支持默认参数，调用写法 `registry.counter(name)` 不变。
-
-`std.graph` 提供有向图和常用算法：
-
-```text
-import std;
-import std.graph;
-
-let g = graph.new();
-let r = graph.add_node(g, "a");
-g = r["graph"];
-let a = r["id"];
-
-r = graph.add_node(g, "b");
-g = r["graph"];
-let b = r["id"];
-
-r = graph.add_edge(g, a, b, "next", 1);
-g = r["graph"];
-
-graph.bfs(g, a)               // [1, 2]
-graph.topo_sort(g)            // {ok: true, order: [1, 2]}
-graph.has_cycle(g)            // false
-graph.path(g, a, b)           // {ok: true, path: [1, 2]}
-graph.shortest_path(g, a, b)  // {ok: true, path: [1, 2], cost: 1}
-graph.components(g)           // [[1, 2]]
-graph.reverse(g)              // 反向图
-graph.subgraph(g, [a])        // 指定节点子图
-graph.to_dot(g)               // Graphviz 文本
-```
-
-API：`new` / `add_node` / `add_nodes` / `remove_node` / `has_node` / `get_node` / `set_node` / `node_count` / `edge_count` / `node_ids` / `nodes` / `add_edge` / `add_edges` / `from_edges` / `remove_edge` / `edges` / `neighbors` / `bfs` / `dfs` / `topo_sort` / `topo_sort_result` / `has_cycle` / `path` / `path_result` / `shortest_path` / `shortest_path_result` / `components` / `reverse` / `subgraph` / `to_dot`。
-
-图值是包内导出的 `graph.Graph` struct，边记录是 `graph.Edge`（`from` / `to` / `tag` / `weight`）；两者都按值语义返回，`graph.new()` 构造空图。
-
-`add_nodes(g, values)` 返回 `{graph, ids}`；`add_edges(g, edges)` 批量添加 `[from, to[, tag[, weight]]]`；`from_edges(count, edges)` 直接构造 1..count 节点的图。批量入口只触发一次 COW，O(V+E)。
-
-`add_node` / `add_edge` 返回 `{graph, id}`；`add_edge(g, from, to, tag = "", weight = 1)`，`weight` 必须非负；删除节点会级联删除相关边；边标签字段是 `tag`。`shortest_path(g, from, to, weight_fn = null)` 默认用边权重，也可传 `func(edge) -> number`。
-
-`topo_sort` / `path` / `shortest_path` 的旧 dict envelope 形式保持不变。另提供返回内置泛型
-`result[T, error]` 的入口：`topo_sort_result(g)` 与 `path_result(g, from, to)` 返回
-`result[list[int], error]`，`shortest_path_result(g, from, to[, weight_fn])` 返回
-`result[PathResult, error]`（`PathResult { path: list[int], cost: number }`）。用
-`std.result.is_ok` / `std.result.value` / `std.result.error` 访问；只在内嵌包里增加包装，不改变
-运行时 ABI。
-
-性能提示：`add_node` / `add_edge` 每次为值语义复制对应 dict（O(V) / O(E)/次），大图请用 `add_nodes` / `add_edges` / `from_edges` 批量构造；`bfs` / `dfs` / `topo_sort` / `path` / `components` / `shortest_path` 会先构建一次邻接表，遍历为 O(V+E)，单次 `neighbors` 仍扫描全部边 O(E)。
-
-`std.arena` 提供带 generation 的稳定句柄：
-
-```text
-import std;
-import std.arena;
-
-let s = arena.new();
-let r = arena.add(s, "a");
-s = r["arena"];
-let a = r["id"];
-
-arena.get(s, a)        // {ok: true, value: a}
-arena.set(s, a, "A")   // {arena, ok: true}
-arena.remove(s, a)     // {arena, removed: true}
-arena.has(s, a)        // false
-```
-
-API：`new` / `from_list` / `add` / `get` / `set` / `remove` / `has` / `length` / `size` / `capacity` / `ids` / `values` / `clear`。槽位复用时 generation 递增，旧句柄永久失效。`from_list` 批量构造 O(n)；逐条 `add` / `set` / `remove` 每次 O(capacity)，适合中小规模。
-
-`std.path` 是纯词法的跨平台路径库，不访问文件系统；它是内嵌 Skein 源码包
-（`lib/std/path.skein`），不是 C++ builtin 模块，因此其 API 不列入下文的
-C++ 内建函数注册表。风格通过最后的 `options` dict 显式指定：`std.path.POSIX`
-和 `std.path.WINDOWS` 是固定风格，`std.path.HOST` 是当前 OS 的宿主风格，
-不再根据输入字符串自动探测；因此可以在 Linux 上完整测试 Windows 路径：
-
-```text
-import std;
-import std.path;
-
-path.style()                                       // "posix" / "windows"，宿主风格
-let p = path.parse("C:/Users/alice/../notes.txt", {"style": path.WINDOWS});
-p["style"]       // "windows"
-p["root"]        // "C:\\"
-p["drive"]       // "C:"
-p["base"]        // "notes.txt"
-p["ext"]         // ".txt"
-p["parts"]       // ["Users", "alice", "..", "notes.txt"]
-p["absolute"]    // true
-p["normalized"]  // "C:\\Users\\notes.txt"
-
-path.normalize("/a/./b/../c", {"style": path.POSIX})    // "/a/c"
-path.join(["C:/a", "b"], {"style": path.WINDOWS})       // "C:\\a\\b"
-path.relative("/a/b", "/a/c/d", {"style": path.POSIX})  // "../c/d"
-path.with_ext("a/b.txt", "md", {"style": path.POSIX})   // "a/b.md"
-path.to_posix("C:/a/b", {"style": path.WINDOWS})        // "C:/a/b"
-```
-
-API：
-
-```text
-std.path.POSIX                             = "posix"
-std.path.WINDOWS                           = "windows"
-std.path.HOST                              = "host"
-std.path.style()                           -> "posix" | "windows"
-std.path.sep(options = {})                 -> "/" | "\\"
-std.path.delimiter(options = {})           -> ":" | ";"
-std.path.parse(text, options = {})         -> dict
-std.path.join(parts, options = {})         -> string
-std.path.normalize(text, options = {})     -> string
-std.path.is_absolute(text, options = {})   -> bool
-std.path.is_relative(text, options = {})   -> bool
-std.path.resolve(base, text, options = {}) -> string
-std.path.absolute(text, options = {})      -> string
-std.path.relative(from, to, options = {})  -> string
-std.path.basename(text, options = {})      -> string
-std.path.dirname(text, options = {})       -> string
-std.path.extname(text, options = {})       -> string
-std.path.stem(text, options = {})          -> string
-std.path.with_ext(text, extension, options = {}) -> string
-std.path.equals(a, b, options = {})        -> bool
-std.path.to_posix(text, options = {})      -> string
-std.path.to_windows(text, options = {})    -> string
-```
-
-`options`：
-
-```text
-style  默认 std.path.HOST；可取 std.path.POSIX / std.path.WINDOWS / std.path.HOST
-cwd    仅供 std.path.absolute；默认 null，不提供时报错
-```
-
-`parse` 返回：
-
-```text
-style / input / root / drive / dir / base / stem / ext
-parts / absolute / rooted / normalized / sep
-```
-
-`parts` 保留原始 `.` 和 `..`；`normalized` 是规范化后的结果。`rooted` 表示路径
-带可钳制 `..` 的根（如 `/`、`C:\\`、`\\server\share\`、`\\?\C:\\`），
-drive-relative 的 `C:foo` 和普通相对路径为 `false`。
-
-规则：
-
-- `style` 省略或为 `std.path.HOST` 时固定使用宿主风格，不再自动探测输入字符串；
-  显式 `std.path.POSIX` / `std.path.WINDOWS` 使用对应风格；
-- POSIX 只把 `/` 当分隔符，反斜杠是普通文件名字符；
-- Windows 输入同时接受 `/` 和 `\`，输出统一为 `\`；支持盘符、UNC、`\\?\`、`\\?\UNC\`、
-  drive-relative（`C:foo`）和 rooted（`\foo`）；
-- `..` 在根处钳制；drive-relative 路径可以保留开头的 `..`；
-- `join` 接收路径片段列表，遇到带根的后续片段会重置累积结果；可选参数通过最后的
-  `options` dict 传入，例如 `path.join(["a", "b"], {"style": path.WINDOWS})`；
-- `absolute` 不再隐式读取 `std.fs.cwd()`，必须通过 `options.cwd` 显式传入，例如
-  `path.absolute("x", {"cwd": std.fs.cwd()})`；
-- `resolve` 要求 `base` 是绝对路径；跨盘符的 drive-relative 路径会报错；
-- `relative` 在根不同（不同盘符 / UNC / verbatim 前缀）时返回规范化后的目标绝对路径；
-- `\\?\` 只作为词法前缀处理，不会调用 Win32 长路径或 `GetFullPathName` 规范化；
-- `equals` 的 Windows 比较只做 ASCII 大小写不敏感，不做 Unicode 大小写折叠；
-- `std.path` 只做路径字符串运算；真实文件 I/O 仍由 `std.fs` 完成。
-  `std.path.AUTO` / `detect` / `join_list` 与宿主原生 `std.fs.path_*` 均已移除，
-  路径字符串处理请使用本节 API。
-
-`std.list` / `std.dict` 的规范构造器为 `new`：无参数返回空容器，单参数从
-可迭代对象构造（list 复制元素，dict 接受 dict 或由长度 2 的 pair/list 组成的
-可迭代对象）。裸 `list(x)` / `dict(x)` 是默认根绑定，等价于规范路径
-`std.list.new(x)` / `std.dict.new(x)`；类型注解中的 `list[T]` / `dict[K, V]`
-始终按类型命名空间解析。
-
-`std.tuple.new()` 返回空 tuple，`std.tuple.new(x)` 从可迭代对象复制元素并冻结为
-tuple；裸 `tuple(...)` 是默认根绑定，等价于规范路径 `std.tuple.new(...)`。
-`pair` 是二元素 tuple 的类型别名，同时也是默认根绑定：`pair(a, b)` 与
-`pair([a, b])` 都等价于 `std.pair.new(...)`，并要求恰好两个元素。
-tuple / pair 统一支持 `(t).length()` / `std.*.length(t)` 与
-`(t).iter()` / `std.*.iter(t)`；pair 的规范路径是 `std.pair.*`。
-
-`std.list` 新增常用算法：
-
-```text
-import std;
-std.list.new([1, 2])                     // [1, 2]
-std.list.slice(xs, start, length)         // length 省略时到末尾
-std.list.unique([1, 2, 1, 3, 2])        // [1, 2, 3]
-std.list.unique(xs[, key])              // key 省略时按值去重
-std.list.unique_by(xs, key)             // 同 unique(xs, key)
-std.list.group_by(xs, key)              // {key: [items]}
-std.list.chunk([1, 2, 3, 4, 5], 2)      // [[1, 2], [3, 4], [5]]
-std.list.window([1, 2, 3, 4], 2)        // [[1, 2], [2, 3], [3, 4]]
-std.list.zip([1, 2], ["a", "b"])        // [[1, a], [2, b]]
-std.list.top_k([5, 1, 4, 2, 3], 3)      // [1, 2, 3]
-std.list.binary_search([1, 3, 5], 4)    // {found: false, index: 1}
-```
-
-`zip` 以最短输入为准；`binary_search` 要求升序，未找到时 `index` 是插入点；`group_by` 的 key 必须是合法 dict key（包括由合法 key 元素组成的 tuple/pair，以及字段递归可哈希或实现 `std.dict_key.DictHashable` 的 struct/enum）。`unique` / `unique_by` 的 key 可哈希时用哈希去重，O(n)；否则回退到 O(n²) 比较。`top_k` 使用 partial sort，O(n log k)。
-
-`std.list` / `std.dict` / `std.bytes` 由内部适配层提供，原生入口保留在 `std.raw.list` / `std.raw.dict` / `std.raw.bytes`；当前使用语言级默认参数的有 `list.slice`、`list.sort`、`list.sort_by`、`list.is_sorted`、`list.top_k`、`list.binary_search`、`list.reduce`、`dict.get` 和 `bytes.slice`，其余函数仍直接使用原生 builtin。`import std.list` 和 `import std; std.list` 现在指向同一个命名空间。
-
-`std.fn` 提供函数组合与部分应用：
-
-```text
-import std;
-
-let inc = func(x) -> x + 1;
-let twice = func(x) -> x * 2;
-
-std.fn.compose(inc, twice)(5)       // 11，先 twice 再 inc
-std.fn.pipe(inc, twice)(5)          // 12，先 inc 再 twice
-std.fn.partial(func(a, b) -> a + b, 10)(5)   // 15
-std.fn.identity(7)                  // 7
-std.fn.always("ok")()               // "ok"
-```
-
-`compose` / `pipe` 接受至少两个可调用值；`partial` 固定前若干个参数；`always` 返回一个忽略参数、总是返回给定值的函数。
-
-`std.iter` 提供惰性迭代器，输入可以是 list/dict/string/bytes/deque/heap/set/pair/tuple、
-生成器，或实现了 `Iterable[T]`（`iter(self): generator[T]`）的自定义 struct/enum。物化与
-`for` 循环共用同一协议入口：先调用 `iter()` 得到生成器，再按需消费：
-
-```text
-import std;
-
-std.iter.collect(
-  std.iter.map(
-    std.iter.filter(std.utils.range(0, 10), func(x) -> x % 2 == 0),
-    func(x) -> x * x))              // [0, 4, 16, 36, 64]
-
-std.iter.collect(std.iter.take(std.utils.range(0, 100), 3))  // [0, 1, 2]
-std.iter.collect(std.iter.drop([1, 2, 3, 4], 2))   // [3, 4]
-std.iter.collect(std.iter.enumerate(["a", "b"]))   // [[0, a], [1, b]]
-
-std.iter.for_each([10, 20], func(i, x) { std.console.write_line(str(i) + ":" + str(x)); })
-std.iter.for_each({"a": 1}, func(k, v) { std.console.write_line(k + "=" + str(v)); })
-
-func gen() { yield 1; yield 2; yield 3; }
-std.iter.collect(std.iter.map(gen(), func(x) -> x * 10))
-                                                     // [10, 20, 30]
-```
-
-自定义 `Iterable` 可以直接作为 `std.iter.*` 输入：
-
-```text
-struct Range {
-  start: int;
-  end: int;
-  func iter(self): generator[int] {
-    for let i = self.start; i < self.end; i = i + 1 { yield i; }
-  }
-}
-std.iter.collect(Range { start: 1, end: 3 })   // [1, 2]
-```
-
-`map` / `filter` / `take` / `drop` / `enumerate` 返回惰性生成器，可以继续用 `std.generator.*` 操作；`collect` 会立即消费输入并返回 list。`take` 提前结束时会在底层是生成器时调用 `close`。
-
-静态类型：直接调用 `std.iter.map/filter` 时元素类型来自输入迭代器；把这些函数作为一等值使用时，元素类型按 `Iterable[T]` 协议从输入推断，无法判定则按 `any` 渐进处理，映射结果类型来自回调返回值（`map` 返回 `generator[U]`，`filter` 返回 `generator[T]`）。自定义 struct/enum 提供 `iter(self): generator[T]` 即可满足 `Iterable[T]`，并可直接作为 `std.iter.*` 输入；`iter` 返回非 generator 时不满足协议。`for_each` 的回调必须是 callable，且接受 1 或 2 个参数；静态检查会拒绝已知非 callable 的值，`any` 值仍按渐进类型放行。`take/drop` 的第二参数必须是非负整数，`enumerate` 产出 `pair[int, T]`，`collect` 返回 `list[T]`。
-
-容器提供显式惰性迭代器；它们返回 generator，不改变原容器的 eager 方法：
-
-```text
-import std;
-std.list.iter(xs)          // generator[T]
-std.dict.iter(d)           // generator[pair[K, V]]
-std.dict.iter_keys(d)      // generator[K]
-std.dict.iter_values(d)    // generator[V]
-std.dict.iter_items(d)     // generator[pair[K, V]]
-std.set.iter(s)
-std.deque.iter(q)
-std.heap.iter(h)
-std.iter.elements("ab")    // char
-std.iter.elements(bytes)   // byte
-std.iter.elements(d)       // dict: generator[pair[K, V]]
-
-std.iter.elements(xs)      // 通用元素迭代
-std.iter.keys(d)
-std.iter.values(d)
-std.iter.items(d)
-```
-
-`iter()` 也支持 string、bytes、generator、pair、tuple；dict 的 `iter()` 产出
-entry pair，string/bytes 产出 char/byte，generator 产出自身元素。pair/tuple 的
-静态元素类型由各位置元素合并得到，例如 `(1, 2).iter()` 推断为 `generator[int]`。
-
-`std.iter.keys` / `std.iter.values` / `std.iter.items` 只接受 dict，非 dict 参数会在
-运行时报错；它们与 `iter_*` 版本一样返回惰性 generator，适合和 `std.iter.take` /
-`map` / `filter` 组合。对应的 eager list 版本是 `std.dict.keys` /
-`std.dict.values` / `std.dict.items`。`for` 直接消费这些 generator：
-
-```text
-import std;
-for k in std.dict.iter_keys(d) { ... }
-for (k, v) in std.dict.iter(d) { ... }
-```
-
-这些函数也可以作为内置容器值的方法调用：
-
-```text
-xs.length()
-xs.iter()
-d.keys()
-d.iter_keys()
-q.push_back(3)
-```
-
-方法调用等价于把接收者作为第一个参数传给对应的 `std.list` / `std.dict` /
-`std.set` / `std.deque` / `std.heap` 函数。
+## 7. API 清单
 
 当前提供的函数：
 
@@ -4847,261 +5156,3 @@ std.thread.broadcast
 - 显式 `std.generator.close(g)` 会执行生成器的 `defer`；被直接丢弃的挂起生成器不会执行，但会打印 warning；
 - DNS 超时依赖 libuv 取消系统解析请求，极端情况下可能延迟返回；
 - 内置函数以 `std.*` 为规范路径；默认裸值只有 `list` / `dict` / `tuple` / `pair` / `input` / `print` / `println`。
-
-### 控制台辅助（`std.console`）
-
-`std.console` 是 stdout / stdin 上的辅助 API，不属于 stream 抽象：
-
-```text
-std.console.write(value)                  // 原始输出，单个值，不追加换行
-std.console.write_line(value)             // 原始输出，单个值，追加换行
-std.console.print(value, ...)             // 格式化输出，不追加换行
-std.console.print_line(value, ...)        // 格式化输出，追加换行
-std.console.read_line()                   // 从 stdin 读一行，不打印提示词
-std.console.input([prompt])               // 打印提示词后从 stdin 读一行
-```
-
-- `write` / `write_line` 只接受 0 或 1 个值，按值的显示形式输出，不进行
-  `std.string.format` 格式串插值；需要格式化时使用 `print` / `print_line`；
-- `print` / `print_line` 接受单个任意值，或多参数格式串与参数，格式规则与
-  `std.string.format` 一致；`format` 是纯格式化助手，只由 `std.string.format`
-  提供；
-- `read_line()` 不打印提示词；`input([prompt])` 在读取前把提示词写到 stdout；
-- 裸 `print` / `println` / `input` 是默认绑定，分别等价于
-  `std.console.print` / `print_line` / `input`；
-- 原 `std.io.print` / `println` / `format` / `input` 已删除，不保留兼容别名；
-  builtin ID 不变，诊断文案保持原有 case。
-
-`std.console.read_line()` 从 stdin 读取一行，返回字符串（不含末尾换行）。
-
-```text
-import std;
-let name = std.console.input("Name: ");
-if (name == null) {
-  std.console.write_line("no input");
-} else {
-  std.console.write_line("hello " + name);
-}
-```
-
-- `std.console.read_line()` 不打印提示词；`std.console.input(prompt)` 的
-  `prompt` 必须是字符串，并会原样输出到 stdout；
-- 空行返回空字符串 `""`；
-- 读到 EOF 且没有剩余内容时返回 `null`；最后一行没有换行符时仍返回该行；
-- `\r`（CRLF）会被去掉；
-- 交互终端支持行编辑和退格，管道输入中的退格也会被过滤。
-
-读取多个值：
-
-```text
-import std;
-
-let parts = std.string.split(std.console.input("x y: "));
-let x = int(parts[0]);
-let y = int(parts[1]);
-std.console.write_line(x + y);
-```
-
-### 流式读写
-
-文件句柄、标准流（stdin / stdout / stderr）、TCP socket 和子进程 pipe
-共用 `std.io` 流接口：
-
-```text
-import std;
-
-let f = std.fs.open("data.bin", "r");
-defer std.io.close(f);
-
-std.io.readable(f)        // true
-std.io.writable(f)        // false
-std.io.seekable(f)        // true
-
-let first = std.io.read(f, 4096);     // bytes，EOF 时是 null
-let rest = std.io.read_all(f, {"limit": 16 * 1024 * 1024});
-std.io.eof(f)
-
-std.io.seek(f, 0, {"whence": 0});
-std.io.tell(f)
-
-let buffered = std.io.buffered(f, {"size": 8192});
-std.bytes.to_string(std.io.read(buffered, 4096))
-std.io.close(buffered)
-```
-
-socket 异步流：
-
-```text
-import std;
-let s = std.net.tcp_connect("127.0.0.1", 8080);
-
-await std.io.write_text_async(s, "hello", {"timeout_ms": 1000});
-
-let data = await std.io.read_async(s, 4096, {"timeout_ms": 1000});
-if (data == null) {
-  std.console.write("closed");
-} else {
-  std.console.write(std.bytes.to_string(data));
-}
-
-std.io.close(s);
-```
-
-文件异步流：
-
-```text
-import std;
-let f = std.fs.open("data.bin", "r");
-
-let first = await std.io.read_async(f, 4096);
-let rest = await std.io.read_async(f, 4096);
-
-std.io.close(f);
-```
-
-```text
-import std;
-let f = std.fs.open("out.bin", "w+");
-
-let n = await std.io.write_async(f, std.bytes.from_string("hello"));
-std.io.close(f);
-```
-
-标准流异步（stdin 为管道或重定向文件时可用；TTY 抛
-`io.async_unsupported`）：
-
-```text
-import std;
-
-let line = await std.io.read_line_async(std.io.stdin, {"timeout_ms": 1000});
-await std.io.write_text_async(std.io.stdout, "ok\n");
-await std.io.write_text_async(std.io.stderr, "warn\n");
-```
-
-```text
-import std;
-std.io.read(stream, max_bytes, options = {})       → bytes / null
-std.io.read_exact(stream, size, options = {})      → bytes
-std.io.read_all(stream, options = {})              → bytes
-std.io.read_line(stream, options = {})             → bytes / null
-std.io.read_text(stream, max_bytes, options = {})  → string / null
-std.io.read_line_text(stream, options = {})        → string / null
-std.io.write(stream, data, options = {})           → int
-std.io.write_all(stream, data, options = {})       → int
-std.io.write_text(stream, text, options = {})      → int
-std.io.flush(stream)
-std.io.close(stream)                               → bool
-std.io.eof(stream)                                 → bool
-std.io.readable(stream)                            → bool
-std.io.writable(stream)                            → bool
-std.io.seekable(stream)                            → bool
-std.io.seek(stream, offset, options = {})          → int
-std.io.tell(stream)                                → int
-std.io.copy(src, dst, options = {})                → int
-std.io.buffered(stream, options = {})              → stream
-std.io.read_async(stream, max_bytes, options = {})  → bytes / null
-std.io.read_exact_async(stream, size, options = {}) → bytes
-std.io.read_all_async(stream, options = {})         → bytes
-std.io.read_line_async(stream, options = {})        → bytes / null
-std.io.read_text_async(stream, max_bytes, options = {}) → string / null
-std.io.read_line_text_async(stream, options = {})   → string / null
-std.io.write_async(stream, data, options = {})      → int
-std.io.write_all_async(stream, data, options = {})  → int
-std.io.write_text_async(stream, text, options = {}) → int
-std.io.copy_async(src, dst, options = {})           → int
-std.io.flush_async(stream, options = {})            → null
-std.io.close_async(stream, options = {})            → bool
-```
-
-可选 `options`：
-
-| key | 默认值 | 含义 |
-| --- | --- | --- |
-| `timeout_ms` | `0` | 超时（毫秒） |
-| `limit` | `16 MiB` / `4096` | `read_all` / `read_line` 上限；`copy` 为 `0`（不限） |
-| `encoding` | `"utf-8"` | 文本读编码 |
-| `errors` | `"strict"` | 编码错误策略 |
-| `whence` | `0` | `seek` 基准位置 |
-| `size` | `8192` | `buffered` 缓冲区大小 |
-
-规则：
-
-- `read` 最多读取 `max_bytes`；
-- EOF 返回 `null`，不是空 `bytes`；
-- `write` / `write_all` / `write_async` / `write_all_async` 的 `data` 必须是 `bytes`；文本使用 `write_text` / `write_text_async`；
-- `write` 返回实际写入字节数，`write_all` 循环写满，写不满抛 `io.short_write`；
-- `read_exact` 不足抛 `io.unexpected_eof`；编码错误抛 `encoding.error`；
-- `close` 幂等，返回是否实际关闭；
-- `read_all` 默认上限 16 MiB；
-- `seek` / `tell` 只适用于可 seek 的流；
-- `copy` 统一为源在前、目标在后；
-- `buffered` 包装读缓冲和写缓冲，`close` 会先 flush；
-- 每个阻塞读/写/复制/flush/close API 都有对应的 `*_async` 版本，接受同样的 `options`；
-- `read_async` / `write_async` 返回实际读/写结果，文件、标准流、socket 和子进程 pipe 都支持；
-- 文件、标准流和 socket 的异步 I/O 使用 libuv，不阻塞事件循环；
-- 同一流同时只允许一个异步操作；异步未完成时同步 read/write/seek/tell/close 会报错；
-- 标准流在 TTY 等不支持异步的平台上抛 `io.async_unsupported`，不静默退化为同步调用；
-- `close(std.io.stdin)` / `close(std.io.stdout)` / `close(std.io.stderr)` 默认禁止，抛 `io.not_closable`；底层 `FILE*` 不关闭，`std.console.write` / `write_line` / `read_line` 不受影响；
-- `write_async` 返回实际写入字节数，可能部分写入；
-- buffered 流会代理底层流的异步读写；
-- 文件、标准流和 socket 共用 `std.io`。
-
-### 文件系统路径 API
-
-```text
-std.fs.read_bytes(path, options = {})          → bytes
-std.fs.read_text(path, options = {})           → string
-std.fs.write_bytes(path, data, options = {})   → int
-std.fs.write_text(path, text, options = {})    → int
-std.fs.append_bytes(path, data, options = {})  → int
-std.fs.append_text(path, text, options = {})   → int
-std.fs.exists(path)                            → bool
-std.fs.open(path, mode, options = {})          → file
-std.fs.listdir(path, options = {})             → list[string]
-std.fs.stat(path, options = {})                → dict
-std.fs.mkdir(path, options = {})               → bool
-std.fs.remove(path, options = {})              → bool
-std.fs.rename(src, dst, options = {})          → null
-std.fs.copy(src, dst, options = {})            → int
-std.fs.cwd()                                   → string
-std.fs.chdir(path)                             → null
-std.fs.glob(pattern, options = {})             → list[string]
-std.fs.which(name)                             → string / null
-std.fs.mkdtemp(options = {})                   → string
-std.fs.watch(path, options = {})               → watcher
-watcher.events([timeout_ms])                   → list[dict]
-watcher.events_async([timeout_ms])             → list[dict]
-watcher.close()                                → bool
-```
-
-每个阻塞 API 都有对应的 `*_async` 版本，参数与同步版本一致，可选 `options` 支持
-`timeout_ms`。`options` 还包含 `encoding` / `errors`（文本读写）、`follow_symlinks`
-（`stat`）、`absolute` / `sorted`（`listdir`）、`recursive` / `exist_ok`（`mkdir`）、
-`recursive` / `missing_ok`（`remove`）、`overwrite`（`rename` / `copy`）、
-`recursive`（`copy` / `glob`）和 `prefix`（`mkdtemp`）。
-
-`open` 的 `mode` 只能是 `r`、`w`、`a`、`r+`、`w+`、`a+`；文件流始终是二进制，
-文本通过 `std.io.read_text` / `std.io.write_text` 显式处理。旧名 `read_file` /
-`write_file` / `append_file`、`std.fs.read` 等句柄操作、`temp_dir` 和 `remove_all`
-均已移除；`std.fs.path_*` 也已移除，路径字符串操作请改用 `std.path.*`。
-
-旧名迁移见 [`migration.md`](migration.md)。
-
-`stat` 返回 `kind`（`file` / `dir` / `other`）、`size` 和 `mtime_ns`。
-`which` 未找到时返回 `null`，`glob` 无匹配时返回空列表。
-失败抛出结构化 error，公开 `kind` 包括 `fs.not_found`、`fs.already_exists`、
-`fs.not_dir`、`fs.is_dir`、`fs.permission`、`fs.invalid_path`、`fs.invalid_mode`
-和 `fs.invalid_option`。
-
-`std.fs.watch` 使用 OS 原生事件后端（Windows `ReadDirectoryChangesW`、Linux
-`inotify`、macOS `FSEvents`），不轮询。文件监听通过父目录过滤实现，因此
-delete / rename 也能可靠上报。`options` 只接受 `recursive`（默认 `false`）、
-`filter`（glob 字符串，默认 `null`）和 `timeout_ms`（默认 `5000`）。事件 dict
-含 `type`（`create` / `modify` / `delete` / `rename` / `overflow`）、`path`、
-可选的 `old_path`（rename）和 `is_dir`。内核队列溢出时只上报一条 `overflow`
-事件，调用方应重新扫描目录恢复状态。`events()` 最多等待 `timeout_ms`，超时
-返回空列表；`events_async()` 在 fiber 内挂起等待事件，返回事件列表，
-不阻塞创建线程；`close()` 停止监听线程，
-重复关闭返回 `true`。监听相关错误 `kind` 另有 `fs.watch_unsupported` 和
-`fs.watch_error`。
-

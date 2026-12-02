@@ -49,6 +49,37 @@ ts_test("matrix and vector element access", func() {
   ts_eq(vchanged.get(1), 8.0);
 });
 
+ts_test("matrix and vector operators", func() {
+  let a = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
+  let b = Matrix.new(std.tensor.from_list([[5.0, 6.0], [7.0, 8.0]]));
+  ts_eq(std.tensor.to_list((a + b).to_tensor()), [6.0, 8.0, 10.0, 12.0]);
+  ts_eq(std.tensor.to_list((a - b).to_tensor()), [-4.0, -4.0, -4.0, -4.0]);
+  ts_eq(std.tensor.to_list((a * 2.0).to_tensor()), [2.0, 4.0, 6.0, 8.0]);
+  ts_eq(std.tensor.to_list(a.neg().to_tensor()), [-1.0, -2.0, -3.0, -4.0]);
+  ts_eq(std.tensor.to_list(a.to_tensor()), [1.0, 2.0, 3.0, 4.0]);
+
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0]));
+  let w = Vector.new(std.tensor.from_list([3.0, 4.0]));
+  ts_eq(std.tensor.to_list((v + w).to_tensor()), [4.0, 6.0]);
+  ts_eq(std.tensor.to_list((v - w).to_tensor()), [-2.0, -2.0]);
+  ts_eq(std.tensor.to_list((v * 3).to_tensor()), [3.0, 6.0]);
+  ts_eq(std.tensor.to_list(v.neg().to_tensor()), [-1.0, -2.0]);
+});
+
+ts_test("matrix and vector operator errors", func() {
+  let a = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
+  ts_eq(linalg_error_kind(func() {
+    a + Matrix.new(std.tensor.zeros([2, 3]));
+  }), "tensor.shape_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    a + Matrix.new(std.tensor.zeros([2, 2], "i32"));
+  }), "tensor.dtype_mismatch");
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0]));
+  ts_eq(linalg_error_kind(func() {
+    v + Vector.new(std.tensor.zeros([3]));
+  }), "tensor.shape_mismatch");
+});
+
 ts_test("matrix and vector element errors", func() {
   let m = linalg_matrix();
   ts_eq(linalg_error_kind(func() {

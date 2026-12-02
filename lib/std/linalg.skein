@@ -38,6 +38,22 @@ package linalg {
       return Vector.new(std.tensor.set(self._t, i, value));
     }
 
+    func op_add(self, rhs: Vector): Vector {
+      return Vector.new(std.tensor.add(self._t, rhs._t));
+    }
+
+    func op_sub(self, rhs: Vector): Vector {
+      return Vector.new(std.tensor.sub(self._t, rhs._t));
+    }
+
+    func op_mul(self, rhs: number): Vector {
+      return Vector.new(std.tensor.scale(self._t, rhs));
+    }
+
+    func neg(self): Vector {
+      return Vector.new(std.tensor.neg(self._t));
+    }
+
     func to_tensor(self): tensor {
       return self._t;
     }
@@ -87,6 +103,22 @@ package linalg {
       }
       return Matrix.new(
         std.tensor.set(self._t, i * self.cols() + j, value));
+    }
+
+    func op_add(self, rhs: Matrix): Matrix {
+      return Matrix.new(std.tensor.add(self._t, rhs._t));
+    }
+
+    func op_sub(self, rhs: Matrix): Matrix {
+      return Matrix.new(std.tensor.sub(self._t, rhs._t));
+    }
+
+    func op_mul(self, rhs: number): Matrix {
+      return Matrix.new(std.tensor.scale(self._t, rhs));
+    }
+
+    func neg(self): Matrix {
+      return Matrix.new(std.tensor.neg(self._t));
     }
 
     func to_tensor(self): tensor {

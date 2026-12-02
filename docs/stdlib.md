@@ -953,6 +953,11 @@ linalg.inverse(a)           -> Matrix
   `tensor.index`；
 - `set` 返回新的 Matrix / Vector，不隐式修改原值；对非连续视图调用 `set`
   会得到该视图 shape 的 dense 新值；
+- `Matrix + Matrix` / `Matrix - Matrix` / `Vector + Vector` /
+  `Vector - Vector` 要求 shape 与 dtype 一致；
+- `Matrix * number` / `Vector * number` 是 scalar 乘法，不是矩阵乘；
+  矩阵乘使用 `linalg.matmul`；
+- 一元负号使用 `m.neg()` / `v.neg()`；当前语言不重载 unary `-`；
 - `row` / `col` 返回共享 tensor 视图；`col` 通常是 strided，需要 SIMD 时先
   调用 `contiguous()`；
 - `row` / `col` 的写入不会隐式写回父矩阵；

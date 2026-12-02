@@ -336,6 +336,19 @@ package linalg {
     return [Vector.new(outputs[0]), Vector.new(outputs[1])];
   }
 
+  export func eig(a: Matrix) {
+    let value = a.to_tensor();
+    let op = _extension_name("eig", value);
+    if (!std.tensor.has_op(op)) {
+      std.error.fail!(std.error.new(
+        "linalg.unsupported",
+        "eig requires a tensor plugin registering the eig op"));
+    }
+    let outputs = std.tensor.call(op, [value]);
+    return [Vector.new(outputs[0]), Vector.new(outputs[1]),
+            Matrix.new(outputs[2]), Matrix.new(outputs[3])];
+  }
+
   export func least_squares(a: Matrix, b: Vector): Vector {
     if (a.rows() < a.cols()) {
       std.error.fail!(std.error.new(
@@ -375,6 +388,46 @@ package linalg {
         std.tensor.transpose(factors[2].to_tensor()),
         inverse_diag.to_tensor()),
       std.tensor.transpose(factors[0].to_tensor())));
+  }
+
+  export func rank(a: Matrix): int {
+    let factors = svd(a);
+    let singular = std.tensor.to_list(factors[1].to_tensor());
+    let dtype = std.tensor.dtype(a.to_tensor());
+    let tolerance = dtype == "f32" ? 0.000001 : 0.000000000001;
+    let count = 0;
+    for (let value in singular) {
+      if (value > tolerance) {
+        count = count + 1;
+      }
+    }
+    return count;
+  }
+
+  export func condition_number(a: Matrix): number {
+    let factors = svd(a);
+    let singular = std.tensor.to_list(factors[1].to_tensor());
+    let dtype = std.tensor.dtype(a.to_tensor());
+    let tolerance = dtype == "f32" ? 0.000001 : 0.000000000001;
+    let largest = 0.0;
+    let smallest = 0.0;
+    let count = 0;
+    for (let value in singular) {
+      let magnitude = std.math.abs(value);
+      if (magnitude > largest) {
+        largest = magnitude;
+      }
+      if (magnitude > tolerance) {
+        if (count == 0 || magnitude < smallest) {
+          smallest = magnitude;
+        }
+        count = count + 1;
+      }
+    }
+    if (count == 0 || count < (singular).length()) {
+      return float("inf");
+    }
+    return largest / smallest;
   }
 
   export func det(m: Matrix): number {

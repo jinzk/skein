@@ -127,6 +127,37 @@ bool parse_tensor_op_options(int functype, struct value_t *value,
     return true;
 }
 
+bool parse_backend_dtype(int functype, struct value_t *value,
+                         std::string &dtype) {
+    if (!value)
+        return true;
+    if (value->type != T_dict) {
+        yyerror("%s options must be a dict", tensor_builtin_name(functype));
+        return false;
+    }
+    struct dict_value_t *dict = (struct dict_value_t *)value;
+    for (auto &entry : dict->payload->items) {
+        if (!entry.first || entry.first->type != T_string) {
+            yyerror("%s option keys must be strings",
+                    tensor_builtin_name(functype));
+            return false;
+        }
+        const char *key = ((struct string_value_t *)entry.first)->value;
+        if (std::strcmp(key, "dtype") != 0) {
+            yyerror("%s: unknown option %s", tensor_builtin_name(functype),
+                    key);
+            return false;
+        }
+        if (!entry.second || entry.second->type != T_string) {
+            yyerror("%s: option dtype expects string",
+                    tensor_builtin_name(functype));
+            return false;
+        }
+        dtype = ((struct string_value_t *)entry.second)->value;
+    }
+    return true;
+}
+
 struct value_t *wrap_tensor_op_outputs(
     std::vector<tensor_storage_ptr> &outputs) {
     if (outputs.size() == 1)
@@ -264,7 +295,8 @@ struct value_t *call_tensor_ops_builtin(
                 error.set("tensor.shape", "cannot multiply an empty tensor");
                 return raise_tensor_error(error);
             }
-            tensor_bound_op_ptr backend = tensor_op_backend_get("matmul");
+            tensor_bound_op_ptr backend = tensor_op_backend_get(
+                "matmul", tensor_dtype_name(left_storage->dtype));
             if (backend) {
                 std::vector<tensor_storage_ptr> inputs{left_storage,
                                                        right_storage};
@@ -442,7 +474,7 @@ struct value_t *call_tensor_ops_builtin(
             return newboolval(true);
         }
         case B_tensor_set_backend: {
-            if (!check_arity(functype, args.size(), 2))
+            if (!check_arity_range(functype, args.size(), 2, 3))
                 return NULL;
             const char *op_name =
                 tensor_string_arg(functype, args[0], "op name");
@@ -450,30 +482,44 @@ struct value_t *call_tensor_ops_builtin(
                 tensor_string_arg(functype, args[1], "backend");
             if (!op_name || !backend_name)
                 return NULL;
+            std::string dtype;
+            if (args.size() == 3 &&
+                !parse_backend_dtype(functype, args[2], dtype))
+                return NULL;
             tensor_bound_op_ptr bound = tensor_op_bind(backend_name, &error);
             if (!bound)
                 return raise_tensor_error(error);
-            if (!tensor_op_backend_set(op_name, std::move(bound), &error))
+            if (!tensor_op_backend_set(op_name, dtype, std::move(bound),
+                                       &error))
                 return raise_tensor_error(error);
             return newstrval(backend_name);
         }
         case B_tensor_clear_backend: {
-            if (!check_arity(functype, args.size(), 1))
+            if (!check_arity_range(functype, args.size(), 1, 2))
                 return NULL;
             const char *op_name =
                 tensor_string_arg(functype, args[0], "op name");
             if (!op_name)
                 return NULL;
-            return newboolval(tensor_op_backend_clear(op_name));
+            std::string dtype;
+            if (args.size() == 2 &&
+                !parse_backend_dtype(functype, args[1], dtype))
+                return NULL;
+            return newboolval(tensor_op_backend_clear(op_name, dtype));
         }
         case B_tensor_backend: {
-            if (!check_arity(functype, args.size(), 1))
+            if (!check_arity_range(functype, args.size(), 1, 2))
                 return NULL;
             const char *op_name =
                 tensor_string_arg(functype, args[0], "op name");
             if (!op_name)
                 return NULL;
-            tensor_bound_op_ptr bound = tensor_op_backend_get(op_name);
+            std::string dtype;
+            if (args.size() == 2 &&
+                !parse_backend_dtype(functype, args[1], dtype))
+                return NULL;
+            tensor_bound_op_ptr bound =
+                tensor_op_backend_get(op_name, dtype);
             if (!bound)
                 return newnull();
             return newstrval(bound->desc.name.c_str());

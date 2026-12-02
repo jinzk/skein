@@ -103,9 +103,12 @@ bool tensor_op_call(const std::string &name,
  * bound handle keeps the plugin owner alive, so unloading that plugin fails
  * until the override is cleared. */
 bool tensor_op_backend_set(const std::string &op_name,
+                           const std::string &dtype,
                            tensor_bound_op_ptr backend, tensor_error *error);
-bool tensor_op_backend_clear(const std::string &op_name);
-tensor_bound_op_ptr tensor_op_backend_get(const std::string &op_name);
+bool tensor_op_backend_clear(const std::string &op_name,
+                             const std::string &dtype);
+tensor_bound_op_ptr tensor_op_backend_get(const std::string &op_name,
+                                          const std::string &dtype);
 std::vector<std::string> tensor_op_backend_names();
 
 #endif

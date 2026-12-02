@@ -1903,11 +1903,11 @@ const TypeNode *builtin_function_type(int functype) {
         case B_tensor_op_close:
             return builtin_sig({any_type()}, boolean());
         case B_tensor_set_backend:
-            return builtin_sig({text(), text()}, text());
+            return poly_builtin({text(), text(), any_type()}, text(), 1);
         case B_tensor_clear_backend:
-            return builtin_sig({text()}, boolean());
+            return poly_builtin({text(), any_type()}, boolean(), 1);
         case B_tensor_backend:
-            return builtin_sig({text()}, any_type());
+            return poly_builtin({text(), any_type()}, any_type(), 1);
         case B_linalg_det:
             return builtin_sig({tensor_type()}, num());
         case B_linalg_solve:

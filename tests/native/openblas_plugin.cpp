@@ -1051,6 +1051,284 @@ skein_tensor_status eigvals_f32(const skein_tensor_api *api,
     return SKEIN_TENSOR_OK;
 }
 
+skein_tensor_status eig(const skein_tensor_api *api,
+                        const skein_tensor *const *inputs,
+                        size_t input_count,
+                        const skein_tensor_options *options,
+                        skein_tensor **outputs, size_t output_count,
+                        void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 4)
+        return fail(error, "tensor.op_arity",
+                    "eig expects one input and four outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "eig received a null tensor");
+
+    std::size_t rows = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &rows, &cols, &source,
+                     error))
+        return fail(error, "tensor.not_contiguous",
+                    "eig requires a contiguous rank-2 f64 tensor");
+    if (rows != cols)
+        return fail(error, "linalg.not_square",
+                    "eig requires a square matrix");
+    if (rows > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "eig dimension exceeds LAPACK limits");
+
+    const std::size_t n = rows;
+    const int n_i = static_cast<int>(n);
+    const std::int64_t vector_shape[1] = {
+        static_cast<std::int64_t>(n)};
+    const std::int64_t matrix_shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *real_values =
+        api->create(SKEIN_TENSOR_F64, 1, vector_shape, error);
+    skein_tensor *imag_values =
+        api->create(SKEIN_TENSOR_F64, 1, vector_shape, error);
+    skein_tensor *real_vectors =
+        api->create(SKEIN_TENSOR_F64, 2, matrix_shape, error);
+    skein_tensor *imag_vectors =
+        api->create(SKEIN_TENSOR_F64, 2, matrix_shape, error);
+    if (!real_values || !imag_values || !real_vectors || !imag_vectors) {
+        if (real_values)
+            api->release(real_values);
+        if (imag_values)
+            api->release(imag_values);
+        if (real_vectors)
+            api->release(real_vectors);
+        if (imag_vectors)
+            api->release(imag_vectors);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    double *wr = static_cast<double *>(api->mutable_data(real_values));
+    double *wi = static_cast<double *>(api->mutable_data(imag_values));
+    double *vectors_real =
+        static_cast<double *>(api->mutable_data(real_vectors));
+    double *vectors_imag =
+        static_cast<double *>(api->mutable_data(imag_vectors));
+    if ((!wr && n != 0) || (!wi && n != 0) ||
+        (!vectors_real && n * n != 0) ||
+        (!vectors_imag && n * n != 0)) {
+        api->release(real_values);
+        api->release(imag_values);
+        api->release(real_vectors);
+        api->release(imag_vectors);
+        return fail(error, "tensor.op_invalid",
+                    "eig cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = real_values;
+        outputs[1] = imag_values;
+        outputs[2] = real_vectors;
+        outputs[3] = imag_vectors;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<double> matrix(n * n);
+    const double *input = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            matrix[j * n + i] = input[i * n + j];
+
+    std::vector<double> vr_column_major(n * n);
+    char jobvl = 'N';
+    char jobvr = 'V';
+    double dummy = 0.0;
+    int ld = 1;
+    int info = 0;
+    int lwork = -1;
+    double work_query = 0.0;
+    dgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, wr, wi, &dummy, &ld,
+           vr_column_major.data(), &n_i, &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(real_values);
+        api->release(imag_values);
+        api->release(real_vectors);
+        api->release(imag_vectors);
+        return fail(error, "linalg.eig", "dgeev workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<double> work(static_cast<std::size_t>(lwork));
+    dgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, wr, wi, &dummy, &ld,
+           vr_column_major.data(), &n_i, work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(real_values);
+        api->release(imag_values);
+        api->release(real_vectors);
+        api->release(imag_vectors);
+        return fail(error, "linalg.eig", "dgeev failed");
+    }
+
+    for (std::size_t j = 0; j < n; ++j) {
+        if (wi[j] > 0.0) {
+            for (std::size_t i = 0; i < n; ++i) {
+                vectors_real[i * n + j] = vr_column_major[j * n + i];
+                vectors_imag[i * n + j] =
+                    vr_column_major[(j + 1) * n + i];
+                vectors_real[i * n + j + 1] =
+                    vr_column_major[j * n + i];
+                vectors_imag[i * n + j + 1] =
+                    -vr_column_major[(j + 1) * n + i];
+            }
+        } else if (wi[j] == 0.0) {
+            for (std::size_t i = 0; i < n; ++i) {
+                vectors_real[i * n + j] = vr_column_major[j * n + i];
+                vectors_imag[i * n + j] = 0.0;
+            }
+        }
+    }
+
+    outputs[0] = real_values;
+    outputs[1] = imag_values;
+    outputs[2] = real_vectors;
+    outputs[3] = imag_vectors;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status eig_f32(const skein_tensor_api *api,
+                            const skein_tensor *const *inputs,
+                            size_t input_count,
+                            const skein_tensor_options *options,
+                            skein_tensor **outputs, size_t output_count,
+                            void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 4)
+        return fail(error, "tensor.op_arity",
+                    "eig_f32 expects one input and four outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "eig_f32 received a null tensor");
+
+    std::size_t rows = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &rows, &cols, &source,
+                     error))
+        return fail(error, "tensor.not_contiguous",
+                    "eig_f32 requires a contiguous rank-2 f32 tensor");
+    if (rows != cols)
+        return fail(error, "linalg.not_square",
+                    "eig_f32 requires a square matrix");
+    if (rows > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "eig_f32 dimension exceeds LAPACK limits");
+
+    const std::size_t n = rows;
+    const int n_i = static_cast<int>(n);
+    const std::int64_t vector_shape[1] = {
+        static_cast<std::int64_t>(n)};
+    const std::int64_t matrix_shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *real_values =
+        api->create(SKEIN_TENSOR_F32, 1, vector_shape, error);
+    skein_tensor *imag_values =
+        api->create(SKEIN_TENSOR_F32, 1, vector_shape, error);
+    skein_tensor *real_vectors =
+        api->create(SKEIN_TENSOR_F32, 2, matrix_shape, error);
+    skein_tensor *imag_vectors =
+        api->create(SKEIN_TENSOR_F32, 2, matrix_shape, error);
+    if (!real_values || !imag_values || !real_vectors || !imag_vectors) {
+        if (real_values)
+            api->release(real_values);
+        if (imag_values)
+            api->release(imag_values);
+        if (real_vectors)
+            api->release(real_vectors);
+        if (imag_vectors)
+            api->release(imag_vectors);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    float *wr = static_cast<float *>(api->mutable_data(real_values));
+    float *wi = static_cast<float *>(api->mutable_data(imag_values));
+    float *vectors_real =
+        static_cast<float *>(api->mutable_data(real_vectors));
+    float *vectors_imag =
+        static_cast<float *>(api->mutable_data(imag_vectors));
+    if ((!wr && n != 0) || (!wi && n != 0) ||
+        (!vectors_real && n * n != 0) ||
+        (!vectors_imag && n * n != 0)) {
+        api->release(real_values);
+        api->release(imag_values);
+        api->release(real_vectors);
+        api->release(imag_vectors);
+        return fail(error, "tensor.op_invalid",
+                    "eig_f32 cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = real_values;
+        outputs[1] = imag_values;
+        outputs[2] = real_vectors;
+        outputs[3] = imag_vectors;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<float> matrix(n * n);
+    const float *input = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            matrix[j * n + i] = input[i * n + j];
+
+    std::vector<float> vr_column_major(n * n);
+    char jobvl = 'N';
+    char jobvr = 'V';
+    float dummy = 0.0f;
+    int ld = 1;
+    int info = 0;
+    int lwork = -1;
+    float work_query = 0.0f;
+    sgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, wr, wi, &dummy, &ld,
+           vr_column_major.data(), &n_i, &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(real_values);
+        api->release(imag_values);
+        api->release(real_vectors);
+        api->release(imag_vectors);
+        return fail(error, "linalg.eig", "sgeev workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<float> work(static_cast<std::size_t>(lwork));
+    sgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, wr, wi, &dummy, &ld,
+           vr_column_major.data(), &n_i, work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(real_values);
+        api->release(imag_values);
+        api->release(real_vectors);
+        api->release(imag_vectors);
+        return fail(error, "linalg.eig", "sgeev failed");
+    }
+
+    for (std::size_t j = 0; j < n; ++j) {
+        if (wi[j] > 0.0f) {
+            for (std::size_t i = 0; i < n; ++i) {
+                vectors_real[i * n + j] = vr_column_major[j * n + i];
+                vectors_imag[i * n + j] =
+                    vr_column_major[(j + 1) * n + i];
+                vectors_real[i * n + j + 1] =
+                    vr_column_major[j * n + i];
+                vectors_imag[i * n + j + 1] =
+                    -vr_column_major[(j + 1) * n + i];
+            }
+        } else if (wi[j] == 0.0f) {
+            for (std::size_t i = 0; i < n; ++i) {
+                vectors_real[i * n + j] = vr_column_major[j * n + i];
+                vectors_imag[i * n + j] = 0.0f;
+            }
+        }
+    }
+
+    outputs[0] = real_values;
+    outputs[1] = imag_values;
+    outputs[2] = real_vectors;
+    outputs[3] = imag_vectors;
+    return SKEIN_TENSOR_OK;
+}
+
 const skein_tensor_op g_ops[] = {
     {"openblas.matmul", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
      nullptr},
@@ -1065,6 +1343,8 @@ const skein_tensor_op g_ops[] = {
     {"eigh_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigh_f32, nullptr},
     {"eigvals_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigvals_f32,
      nullptr},
+    {"eig", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 4, eig, nullptr},
+    {"eig_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 4, eig_f32, nullptr},
 };
 
 skein_tensor_status plugin_init(const skein_tensor_api *api,

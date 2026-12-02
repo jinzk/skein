@@ -217,7 +217,17 @@ bool tensor_op_call(const std::string &name,
     return tensor_op_call_bound(op, inputs, options, outputs, error);
 }
 
+namespace {
+
+std::string backend_key(const std::string &op_name,
+                        const std::string &dtype) {
+    return dtype.empty() ? op_name : op_name + "@" + dtype;
+}
+
+} // namespace
+
 bool tensor_op_backend_set(const std::string &op_name,
+                           const std::string &dtype,
                            tensor_bound_op_ptr backend, tensor_error *error) {
     if (op_name.empty()) {
         fail(error, "tensor.op_invalid", "backend op name must not be empty");
@@ -228,19 +238,26 @@ bool tensor_op_backend_set(const std::string &op_name,
         return false;
     }
     std::lock_guard<std::mutex> lock(backend_mutex());
-    backends()[op_name] = std::move(backend);
+    backends()[backend_key(op_name, dtype)] = std::move(backend);
     return true;
 }
 
-bool tensor_op_backend_clear(const std::string &op_name) {
+bool tensor_op_backend_clear(const std::string &op_name,
+                             const std::string &dtype) {
     std::lock_guard<std::mutex> lock(backend_mutex());
-    return backends().erase(op_name) > 0;
+    return backends().erase(backend_key(op_name, dtype)) > 0;
 }
 
-tensor_bound_op_ptr tensor_op_backend_get(const std::string &op_name) {
+tensor_bound_op_ptr tensor_op_backend_get(const std::string &op_name,
+                                          const std::string &dtype) {
     std::lock_guard<std::mutex> lock(backend_mutex());
-    auto found = backends().find(op_name);
-    return found == backends().end() ? nullptr : found->second;
+    if (!dtype.empty()) {
+        auto exact = backends().find(backend_key(op_name, dtype));
+        if (exact != backends().end())
+            return exact->second;
+    }
+    auto generic = backends().find(op_name);
+    return generic == backends().end() ? nullptr : generic->second;
 }
 
 std::vector<std::string> tensor_op_backend_names() {

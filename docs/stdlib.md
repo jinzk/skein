@@ -866,9 +866,9 @@ tensor.bind(name)                         -> tensor_op
 tensor.call_bound(op, inputs[, options])  -> tensor | list[tensor]
 tensor.op_close(op)                       -> bool
 
-tensor.set_backend(op, backend)           -> string
-tensor.clear_backend(op)                  -> bool
-tensor.backend(op)                        -> string | null
+tensor.set_backend(op, backend[, options]) -> string
+tensor.clear_backend(op[, options])       -> bool
+tensor.backend(op[, options])             -> string | null
 ```
 
 规则：
@@ -932,10 +932,11 @@ Bound op：
 Backend override：
 
 - `tensor.set_backend("matmul", "openblas.matmul")` 把核心 op 切换到插件实现；
+- `set_backend("matmul", "openblas.matmul_f32", {"dtype": "f32"})` 可注册 dtype 专用 backend；未匹配时回退到通用 backend；
 - 设置 backend 会持有 bound op，插件在 `clear_backend` 前不能卸载；
-- `tensor.backend("matmul")` 返回当前 backend 名，没有时返回 `null`；
-- `tensor.clear_backend("matmul")` 释放 bound op 并恢复 core 实现；
-- 第一版只开放 `matmul` 覆盖；`f32` / `f64` 由插件自行校验，整数仍走 core。
+- `tensor.backend("matmul")` 返回通用 backend 名，`tensor.backend("matmul", {"dtype": "f32"})` 返回按 dtype 解析后的 backend；
+- `tensor.clear_backend("matmul")` 释放通用 backend；`clear_backend("matmul", {"dtype": "f32"})` 释放对应 dtype 专用 backend；
+- 第一版只开放 `matmul` 覆盖；整数仍走 core。
 
 错误 kind：
 
@@ -1026,8 +1027,11 @@ linalg.qr(a)                -> [Matrix, Matrix]
 linalg.svd(a)               -> [Matrix, Vector, Matrix]
 linalg.eigh(a)              -> [Vector, Matrix]
 linalg.eigvals(a)           -> [Vector, Vector]
+linalg.eig(a)               -> [Vector, Vector, Matrix, Matrix]
 linalg.least_squares(a, b)  -> Vector
 linalg.pseudo_inverse(a)    -> Matrix
+linalg.rank(a)              -> int
+linalg.condition_number(a)  -> number
 linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
@@ -1078,10 +1082,16 @@ linalg.diag(v)              -> Matrix
 - `linalg.eigvals` 要求已加载注册 `eigvals` op 的 tensor 插件，接受任意实方阵，
   返回 `[real, imag]` 两个 Vector；不返回特征向量；没有插件时报
   `linalg.unsupported`；参考 OpenBLAS 插件支持 `f32` / `f64`；
+- `linalg.eig` 接受任意实方阵，返回
+  `[values_real, values_imag, vectors_real, vectors_imag]`；特征向量按列存储，
+  复共轭对分别写入实部/虚部矩阵；参考 OpenBLAS 插件当前只提供 `f64`；
 - `linalg.least_squares` 要求 `rows >= cols`，通过 QR 求解
   `min ||A x - b||`，返回长度 `cols` 的 Vector；需要 `qr` op；
 - `linalg.pseudo_inverse` 通过 SVD 计算 Moore-Penrose 伪逆，返回
   `cols x rows` 的 Matrix；小于容差的奇异值按 0 处理；需要 `svd` op；
+- `linalg.rank` 通过 SVD 统计大于容差的奇异值数量，返回矩阵秩；需要 `svd` op；
+- `linalg.condition_number` 通过 SVD 返回最大/最小非零奇异值之比；
+  秩亏时返回 `inf`；需要 `svd` op；
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
   奇异矩阵返回 `0.0`，`0x0` 矩阵返回 `1.0`；
 - `det` 的非方阵报 `linalg.not_square`，整数或未知 dtype 报

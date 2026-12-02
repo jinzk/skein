@@ -627,7 +627,9 @@ enum bifs {
     B_linalg_solve,
     B_linalg_inverse,
     B_linalg_identity,
-    B_linalg_diag
+    B_linalg_diag,
+    /* Appended std.task.launch callable form. */
+    B_task_launch
 };
 
 #endif

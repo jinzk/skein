@@ -644,7 +644,7 @@ struct value_t *call_builtin_inner(int functype,
 #endif
     if (functype >= B_task_sleep && functype <= B_task_bounded_parallel_map)
         return call_task_builtin(functype, args);
-    if (functype == B_task_in_fiber)
+    if (functype == B_task_in_fiber || functype == B_task_launch)
         return call_task_builtin(functype, args);
     if (functype >= B_generator_next && functype <= B_generator_close)
         return call_generator_builtin(functype, args);

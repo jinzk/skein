@@ -1441,6 +1441,8 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
             {poly_callback({A}, B), poly_callback({B}, C)},
             poly_callback({A}, C));
 
+    if (path == "std.task.launch")
+        return poly_builtin({poly_callback({}, T)}, poly_task(T));
     if (path == "std.task.wait")
         return poly_builtin({poly_task(T), integer_type}, T, 1);
     if (path == "std.task.wait_all")

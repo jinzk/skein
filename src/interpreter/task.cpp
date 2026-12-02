@@ -807,6 +807,16 @@ static bool task_callable_value(struct value_t *value, const char *name) {
     return true;
 }
 
+static value_t *task_launch(const std::vector<value_t *> &args) {
+    if (args.size() != 1) {
+        yyerror("std.task.launch expects 1 argument");
+        return NULL;
+    }
+    if (!task_callable_value(args[0], "std.task.launch callback"))
+        return NULL;
+    return fiber_launch_value(args[0], {});
+}
+
 static value_t *task_scope(const std::vector<value_t *> &args) {
     if (args.size() != 1 ||
         !task_callable_value(args[0], "std.task.scope callback"))
@@ -1271,6 +1281,8 @@ struct value_t *call_task_builtin(
             return task_yield(args);
         case B_task_scope:
             return task_scope(args);
+        case B_task_launch:
+            return task_launch(args);
         case B_task_wait:
             return task_wait(args);
         case B_task_wait_all:

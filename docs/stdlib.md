@@ -165,6 +165,7 @@ std.task.sleep(ms)            → task
 std.task.yield()              → task
 std.task.in_fiber()           → bool
 std.task.scope(fn)            → value
+std.task.launch(fn)           → task
 std.task.wait(task[, timeout_ms]) → result
 std.task.wait_all(tasks[, timeout_ms]) → list
 std.task.cancel(task)         → true / false
@@ -210,6 +211,21 @@ let v = work_all();   // 显式等待，等价于同步调用
 - `t.detach()` 后该任务不再由 scope 等待/取消；
 - scope 可以嵌套；
 - 顶层 scope 仍会等待自己的子任务。
+
+`std.task.launch(fn)` 是可调用值形式：`fn` 必须是接收 0 个参数的可调用值，返回
+`task[fn 的返回类型]`。它适合管道组合；需要立即等待时把 task 管道给
+`std.task.wait`：
+
+```skein
+let v = task_body |> std.task.launch |> std.task.wait;
+```
+
+带参数的调用使用闭包，避免改变参数求值时机：
+
+```skein
+let t = std.task.launch(func() { return work(3); });
+let v = t |> std.task.wait;
+```
 
 可靠性工具：
 
@@ -5157,6 +5173,7 @@ std.task.sleep
 std.task.yield
 std.task.in_fiber
 std.task.scope
+std.task.launch
 std.task.wait
 std.task.wait_all
 std.task.cancel

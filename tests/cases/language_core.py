@@ -627,6 +627,17 @@ def run_cases():
           'func h(x) { return y -> x + y; }\n'
           'std.console.write_line(4 |>> h(3));\n',
           stderr="syntax error")
+    check("pipe with invalid macro right side does not crash",
+          'import std;\n'
+          'func work() { return 42; }\n'
+          'let t = launch work();\n'
+          'std.console.write_line(str(t |> wait!));\n',
+          stderr="macro wait expects 1 expression argument")
+    check("pipe with launch right side does not crash",
+          'import std;\n'
+          'func work(x) { return x + 1; }\n'
+          'std.console.write_line(str(41 |> launch work));\n',
+          stderr="launch expects a call expression")
     check("parenthesized lambda parameter must be a name",
           "let f = (1) -> 2;\n",
           stderr="lambda parameter must be a name")

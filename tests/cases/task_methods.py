@@ -183,6 +183,12 @@ def run_cases():
         stderr="std.task.scope callback must be callable",
     )
 
+    check(
+        "task launch requires a callable",
+        "import std;\nstd.task.launch(1);\n",
+        stderr="expected () -> any, got int",
+    )
+
 
     check(
         "launch child failure cancels siblings",

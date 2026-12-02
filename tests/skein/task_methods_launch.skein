@@ -138,4 +138,10 @@ ts_test("task pipe wait and detach", func() {
   ts_eq(d.wait(), 3);
 });
 
+ts_test("std.task.launch callable form", func() {
+  ts_eq(std.task.launch(task_body).wait(), 7);
+  ts_eq(task_body |> std.task.launch |> std.task.wait, 7);
+  ts_eq(std.task.launch(func() { return 11; }) |> std.task.wait, 11);
+});
+
 ts_finish();

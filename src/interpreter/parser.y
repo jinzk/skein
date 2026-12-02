@@ -2783,7 +2783,12 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
     | exp SHL exp                         { $$ = newast('s', $1, $3); }
     | exp SHR exp                         { $$ = newast('r', $1, $3); }
     | exp PIPE exp                        {
-        if ($3->nodetype == 'C') {
+        if (!$1 || !$3) {
+            treefree($1);
+            treefree($3);
+            g_statement_invalid = true;
+            $$ = NULL;
+        } else if ($3->nodetype == 'C') {
             struct ufncall *call = (struct ufncall *)$3;
             call->args = newast('L', $1, call->args);
             $$ = $3;

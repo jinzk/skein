@@ -22,6 +22,22 @@ package linalg {
       return std.tensor.shape(self._t)[0];
     }
 
+    func get(self, i: int): number {
+      if (i < 0 || i >= self.len()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "vector index out of range"));
+      }
+      return std.tensor.get(self._t, i);
+    }
+
+    func set(self, i: int, value: number): Vector {
+      if (i < 0 || i >= self.len()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "vector index out of range"));
+      }
+      return Vector.new(std.tensor.set(self._t, i, value));
+    }
+
     func to_tensor(self): tensor {
       return self._t;
     }
@@ -46,6 +62,31 @@ package linalg {
 
     func cols(self): int {
       return std.tensor.shape(self._t)[1];
+    }
+
+    func get(self, i: int, j: int): number {
+      if (i < 0 || i >= self.rows()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "matrix row index out of range"));
+      }
+      if (j < 0 || j >= self.cols()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "matrix column index out of range"));
+      }
+      return std.tensor.get(self._t, i * self.cols() + j);
+    }
+
+    func set(self, i: int, j: int, value: number): Matrix {
+      if (i < 0 || i >= self.rows()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "matrix row index out of range"));
+      }
+      if (j < 0 || j >= self.cols()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "matrix column index out of range"));
+      }
+      return Matrix.new(
+        std.tensor.set(self._t, i * self.cols() + j, value));
     }
 
     func to_tensor(self): tensor {

@@ -503,7 +503,7 @@ equal / all_close 包装
 
 | 阶段 | 内容 | 验收 |
 | --- | --- | --- |
-| B1 | `Matrix.get(i, j)` / `Matrix.set(i, j, value)`；`Vector.get/set` | 2D 访问不要求手动 flat index |
+| B1（已完成） | `Matrix.get(i, j)` / `Matrix.set(i, j, value)`；`Vector.get/set` | 2D 访问不要求手动 flat index |
 | B2 | `Matrix + Matrix`、`-`、unary `-`、scalar `*`；`Vector` 同样支持 | shape / dtype 错误清晰；不引入 `*` 的 matmul 歧义 |
 | B3 | `linalg.identity(n, dtype = "f64")`、`linalg.diag(v)` | identity 构造正确；空矩阵和 dtype 规则明确 |
 | B4 | `m.transpose()`、`m.trace()`、`m.norm()` | 返回类型和 dtype 规则冻结 |

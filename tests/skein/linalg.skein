@@ -31,6 +31,41 @@ ts_test("vector construction and metadata", func() {
   ts_true(v.contiguous().to_tensor() == v.to_tensor());
 });
 
+ts_test("matrix and vector element access", func() {
+  let m = linalg_matrix();
+  ts_eq(m.get(0, 1), 2.0);
+  let changed = m.set(0, 1, 9.0);
+  ts_eq(m.get(0, 1), 2.0);
+  ts_eq(changed.get(0, 1), 9.0);
+  ts_true(std.tensor.is_contiguous(changed.to_tensor()));
+
+  let transposed = Matrix.new(std.tensor.transpose(m.to_tensor()));
+  ts_eq(transposed.get(1, 0), 2.0);
+
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0, 3.0]));
+  ts_eq(v.get(1), 2.0);
+  let vchanged = v.set(1, 8.0);
+  ts_eq(v.get(1), 2.0);
+  ts_eq(vchanged.get(1), 8.0);
+});
+
+ts_test("matrix and vector element errors", func() {
+  let m = linalg_matrix();
+  ts_eq(linalg_error_kind(func() {
+    m.get(2, 0);
+  }), "tensor.index");
+  ts_eq(linalg_error_kind(func() {
+    m.set(0, 3, 1.0);
+  }), "tensor.index");
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0]));
+  ts_eq(linalg_error_kind(func() {
+    v.get(-1);
+  }), "tensor.index");
+  ts_eq(linalg_error_kind(func() {
+    v.set(2, 1.0);
+  }), "tensor.index");
+});
+
 ts_test("matrix row views", func() {
   let m = linalg_matrix();
   let row = m.row(1);

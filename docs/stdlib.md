@@ -924,7 +924,12 @@ Vector.new(t)               -> Vector   // rank 1 校验
 Matrix.new(t)               -> Matrix   // rank 2 校验
 
 v.len() / v.to_tensor() / v.contiguous()
+v.get(i)                    -> number
+v.set(i, value)             -> Vector
+
 m.rows() / m.cols() / m.to_tensor() / m.contiguous()
+m.get(i, j)                 -> number
+m.set(i, j, value)          -> Matrix
 
 m.row(i)                    -> Vector
 m.col(j)                    -> Vector
@@ -944,6 +949,10 @@ linalg.inverse(a)           -> Matrix
 规则：
 
 - `Vector.new` / `Matrix.new` 的 rank 不匹配时报 `tensor.rank`；
+- `get` / `set` 使用二维索引 `(i, j)` 或一维索引 `i`，越界报
+  `tensor.index`；
+- `set` 返回新的 Matrix / Vector，不隐式修改原值；对非连续视图调用 `set`
+  会得到该视图 shape 的 dense 新值；
 - `row` / `col` 返回共享 tensor 视图；`col` 通常是 strided，需要 SIMD 时先
   调用 `contiguous()`；
 - `row` / `col` 的写入不会隐式写回父矩阵；

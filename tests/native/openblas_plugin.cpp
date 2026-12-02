@@ -41,6 +41,10 @@ void sgeev_(const char *jobvl, const char *jobvr, const int *n, float *a,
             const int *lda, float *wr, float *wi, float *vl,
             const int *ldvl, float *vr, const int *ldvr, float *work,
             const int *lwork, int *info);
+void dgesv_(const int *n, const int *nrhs, double *a, const int *lda,
+            int *ipiv, double *b, const int *ldb, int *info);
+void sgesv_(const int *n, const int *nrhs, float *a, const int *lda,
+            int *ipiv, float *b, const int *ldb, int *info);
 }
 
 namespace {
@@ -1329,6 +1333,346 @@ skein_tensor_status eig_f32(const skein_tensor_api *api,
     return SKEIN_TENSOR_OK;
 }
 
+skein_tensor_status solve(const skein_tensor_api *api,
+                          const skein_tensor *const *inputs,
+                          size_t input_count,
+                          const skein_tensor_options *options,
+                          skein_tensor **outputs, size_t output_count,
+                          void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 2 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "openblas.solve expects two inputs and one output");
+    if (!inputs || !inputs[0] || !inputs[1] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "openblas.solve received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *left = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &left,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "openblas.solve requires a square f64 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.solve dimension exceeds LAPACK limits");
+
+    const std::size_t rhs_rank = api->rank(inputs[1]);
+    if (rhs_rank != 1 && rhs_rank != 2)
+        return fail(error, "tensor.rank",
+                    "openblas.solve expects a rank-1 or rank-2 RHS");
+    const std::int64_t *rhs_shape = api->shape(inputs[1]);
+    if ((rhs_rank == 1 && rhs_shape[0] != static_cast<std::int64_t>(n)) ||
+        (rhs_rank == 2 && rhs_shape[0] != static_cast<std::int64_t>(n)))
+        return fail(error, "tensor.shape_mismatch",
+                    "openblas.solve RHS row count does not match");
+    const std::size_t rhs_cols =
+        rhs_rank == 1 ? 1 : static_cast<std::size_t>(rhs_shape[1]);
+    if (rhs_cols >
+        static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.solve RHS columns exceed LAPACK limits");
+
+    const std::int64_t *rhs_strides = api->strides(inputs[1]);
+    if (!rhs_strides ||
+        rhs_strides[rhs_rank - 1] != 1 ||
+        (rhs_rank == 2 && rhs_strides[0] != rhs_shape[1]))
+        return fail(error, "tensor.not_contiguous",
+                    "openblas.solve requires a contiguous RHS");
+
+    const std::int64_t *out_shape = rhs_shape;
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F64, rhs_rank, out_shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    double *out = static_cast<double *>(api->mutable_data(result));
+    if (!out && n * rhs_cols != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "openblas.solve cannot access output data");
+    }
+
+    std::vector<double> a(n * n);
+    const double *a_data = static_cast<const double *>(left);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    std::vector<double> b(n * rhs_cols);
+    const double *rhs = static_cast<const double *>(api->data(inputs[1]));
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < rhs_cols; ++j)
+            b[j * n + i] = rhs[i * rhs_cols + j];
+
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = static_cast<int>(rhs_cols);
+    int info = 0;
+    dgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+           &info);
+    if (info > 0) {
+        api->release(result);
+        return fail(error, "linalg.singular", "openblas.solve singular matrix");
+    }
+    if (info < 0) {
+        api->release(result);
+        return fail(error, "linalg.solve", "openblas.solve invalid argument");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < rhs_cols; ++j)
+            out[i * rhs_cols + j] = b[j * n + i];
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status inverse(const skein_tensor_api *api,
+                            const skein_tensor *const *inputs,
+                            size_t input_count,
+                            const skein_tensor_options *options,
+                            skein_tensor **outputs, size_t output_count,
+                            void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "openblas.inverse expects one input and one output");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "openblas.inverse received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &source,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "openblas.inverse requires a square f64 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.inverse dimension exceeds LAPACK limits");
+
+    const std::int64_t shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F64, 2, shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    double *out = static_cast<double *>(api->mutable_data(result));
+    if (!out && n * n != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "openblas.inverse cannot access output data");
+    }
+
+    std::vector<double> a(n * n);
+    const double *a_data = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    std::vector<double> b(n * n, 0.0);
+    for (std::size_t i = 0; i < n; ++i)
+        b[i * n + i] = 1.0;
+
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = n_i;
+    int info = 0;
+    dgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+           &info);
+    if (info > 0) {
+        api->release(result);
+        return fail(error, "linalg.singular",
+                    "openblas.inverse singular matrix");
+    }
+    if (info < 0) {
+        api->release(result);
+        return fail(error, "linalg.inverse",
+                    "openblas.inverse invalid argument");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            out[i * n + j] = b[j * n + i];
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status solve_f32(const skein_tensor_api *api,
+                              const skein_tensor *const *inputs,
+                              size_t input_count,
+                              const skein_tensor_options *options,
+                              skein_tensor **outputs, size_t output_count,
+                              void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 2 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "openblas.solve_f32 expects two inputs and one output");
+    if (!inputs || !inputs[0] || !inputs[1] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "openblas.solve_f32 received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *left = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &left,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "openblas.solve_f32 requires a square f32 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.solve_f32 dimension exceeds LAPACK limits");
+
+    const std::size_t rhs_rank = api->rank(inputs[1]);
+    if (rhs_rank != 1 && rhs_rank != 2)
+        return fail(error, "tensor.rank",
+                    "openblas.solve_f32 expects a rank-1 or rank-2 RHS");
+    const std::int64_t *rhs_shape = api->shape(inputs[1]);
+    if ((rhs_rank == 1 && rhs_shape[0] != static_cast<std::int64_t>(n)) ||
+        (rhs_rank == 2 && rhs_shape[0] != static_cast<std::int64_t>(n)))
+        return fail(error, "tensor.shape_mismatch",
+                    "openblas.solve_f32 RHS row count does not match");
+    const std::size_t rhs_cols =
+        rhs_rank == 1 ? 1 : static_cast<std::size_t>(rhs_shape[1]);
+    if (rhs_cols >
+        static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.solve_f32 RHS columns exceed LAPACK limits");
+
+    const std::int64_t *rhs_strides = api->strides(inputs[1]);
+    if (!rhs_strides || rhs_strides[rhs_rank - 1] != 1 ||
+        (rhs_rank == 2 && rhs_strides[0] != rhs_shape[1]))
+        return fail(error, "tensor.not_contiguous",
+                    "openblas.solve_f32 requires a contiguous RHS");
+
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F32, rhs_rank, rhs_shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    float *out = static_cast<float *>(api->mutable_data(result));
+    if (!out && n * rhs_cols != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "openblas.solve_f32 cannot access output data");
+    }
+
+    std::vector<float> a(n * n);
+    const float *a_data = static_cast<const float *>(left);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    std::vector<float> b(n * rhs_cols);
+    const float *rhs = static_cast<const float *>(api->data(inputs[1]));
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < rhs_cols; ++j)
+            b[j * n + i] = rhs[i * rhs_cols + j];
+
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = static_cast<int>(rhs_cols);
+    int info = 0;
+    sgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+           &info);
+    if (info > 0) {
+        api->release(result);
+        return fail(error, "linalg.singular",
+                    "openblas.solve_f32 singular matrix");
+    }
+    if (info < 0) {
+        api->release(result);
+        return fail(error, "linalg.solve",
+                    "openblas.solve_f32 invalid argument");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < rhs_cols; ++j)
+            out[i * rhs_cols + j] = b[j * n + i];
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status inverse_f32(const skein_tensor_api *api,
+                                const skein_tensor *const *inputs,
+                                size_t input_count,
+                                const skein_tensor_options *options,
+                                skein_tensor **outputs, size_t output_count,
+                                void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "openblas.inverse_f32 expects one input and one output");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "openblas.inverse_f32 received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &source,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "openblas.inverse_f32 requires a square f32 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.inverse_f32 dimension exceeds LAPACK limits");
+
+    const std::int64_t shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F32, 2, shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    float *out = static_cast<float *>(api->mutable_data(result));
+    if (!out && n * n != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "openblas.inverse_f32 cannot access output data");
+    }
+
+    std::vector<float> a(n * n);
+    const float *a_data = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    std::vector<float> b(n * n, 0.0f);
+    for (std::size_t i = 0; i < n; ++i)
+        b[i * n + i] = 1.0f;
+
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = n_i;
+    int info = 0;
+    sgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+           &info);
+    if (info > 0) {
+        api->release(result);
+        return fail(error, "linalg.singular",
+                    "openblas.inverse_f32 singular matrix");
+    }
+    if (info < 0) {
+        api->release(result);
+        return fail(error, "linalg.inverse",
+                    "openblas.inverse_f32 invalid argument");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            out[i * n + j] = b[j * n + i];
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
 const skein_tensor_op g_ops[] = {
     {"openblas.matmul", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
      nullptr},
@@ -1345,6 +1689,14 @@ const skein_tensor_op g_ops[] = {
      nullptr},
     {"eig", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 4, eig, nullptr},
     {"eig_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 4, eig_f32, nullptr},
+    {"openblas.solve", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, solve,
+     nullptr},
+    {"openblas.inverse", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, inverse,
+     nullptr},
+    {"openblas.solve_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1,
+     solve_f32, nullptr},
+    {"openblas.inverse_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1,
+     inverse_f32, nullptr},
 };
 
 skein_tensor_status plugin_init(const skein_tensor_api *api,

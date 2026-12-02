@@ -1,6 +1,7 @@
 #include "builtins_internal.h"
 
 #include "tensor_linalg.h"
+#include "tensor_op.h"
 
 #include <string>
 #include <utility>
@@ -74,6 +75,24 @@ struct value_t *call_linalg_builtin(
                 error.set("tensor.shape", "cannot solve an empty tensor");
                 return raise_linalg_error(error);
             }
+            tensor_bound_op_ptr backend = tensor_op_backend_get(
+                "solve", tensor_dtype_name(left_storage->dtype));
+            if (backend) {
+                std::vector<tensor_storage_ptr> inputs{left_storage,
+                                                       right_storage};
+                std::vector<tensor_storage_ptr> outputs;
+                tensor_op_options options;
+                tensor_error error;
+                if (!tensor_op_call_bound(backend, inputs, options, &outputs,
+                                          &error))
+                    return raise_linalg_error(error);
+                if (outputs.size() != 1) {
+                    error.set("tensor.op_invalid",
+                              "solve backend must return one tensor");
+                    return raise_linalg_error(error);
+                }
+                return newtensorval(std::move(outputs[0]));
+            }
             tensor_error error;
             tensor_lu factor;
             if (!tensor_lu_factor(left_storage, &factor, &error))
@@ -98,6 +117,23 @@ struct value_t *call_linalg_builtin(
                 tensor_error error;
                 error.set("tensor.shape", "cannot invert an empty tensor");
                 return raise_linalg_error(error);
+            }
+            tensor_bound_op_ptr backend = tensor_op_backend_get(
+                "inverse", tensor_dtype_name(storage->dtype));
+            if (backend) {
+                std::vector<tensor_storage_ptr> inputs{storage};
+                std::vector<tensor_storage_ptr> outputs;
+                tensor_op_options options;
+                tensor_error error;
+                if (!tensor_op_call_bound(backend, inputs, options, &outputs,
+                                          &error))
+                    return raise_linalg_error(error);
+                if (outputs.size() != 1) {
+                    error.set("tensor.op_invalid",
+                              "inverse backend must return one tensor");
+                    return raise_linalg_error(error);
+                }
+                return newtensorval(std::move(outputs[0]));
             }
             tensor_error error;
             tensor_lu factor;

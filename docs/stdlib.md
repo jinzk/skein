@@ -936,7 +936,9 @@ Backend override：
 - 设置 backend 会持有 bound op，插件在 `clear_backend` 前不能卸载；
 - `tensor.backend("matmul")` 返回通用 backend 名，`tensor.backend("matmul", {"dtype": "f32"})` 返回按 dtype 解析后的 backend；
 - `tensor.clear_backend("matmul")` 释放通用 backend；`clear_backend("matmul", {"dtype": "f32"})` 释放对应 dtype 专用 backend；
-- 第一版只开放 `matmul` 覆盖；整数仍走 core。
+- 当前开放 `matmul`、`solve`、`inverse` 覆盖；`solve` 覆盖同时作用于
+  `linalg.solve` / `linalg.solve_vector`；OpenBLAS 参考插件提供
+  `openblas.solve` / `openblas.inverse`（f64）和 `*_f32` 版本；整数仍走 core。
 
 错误 kind：
 

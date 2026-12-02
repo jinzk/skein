@@ -22,5 +22,7 @@ bool tensor_lu_factor(const tensor_storage_ptr &src, tensor_lu *out,
 bool tensor_lu_det(const tensor_lu &factor, double *out, tensor_error *error);
 bool tensor_lu_solve(const tensor_lu &factor, const tensor_storage_ptr &rhs,
                      tensor_storage_ptr *out, tensor_error *error);
+bool tensor_lu_inverse(const tensor_lu &factor, tensor_storage_ptr *out,
+                       tensor_error *error);
 
 #endif

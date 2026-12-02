@@ -64,7 +64,7 @@
 | 私有生态 M3 | 私有模块仓库 / 离线分发有明确需求 | SumDB / proxy / 私有认证按私有需求接入；公共生态仍暂缓 |
 | `std.config` 新格式 | 用户配置需要 TOML / YAML / INI | 注册式 format handler；YAML 仅受限子集；不启用 `format = "auto"` 内容嗅探 |
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
-| Tensor 高级线性代数 | 需要 `det` / `inverse` / `solve` 或 LU / QR / SVD 等分解算法 | 先实现 LU，再基于 LU 提供 `det` / `solve` / `inverse`；QR 用于最小二乘，SVD 用于伪逆、秩和低秩近似。实现前冻结 dtype、错误 kind 与数值容差；内部 kernel 放在 `std._linalg`，公开入口通过 `std.linalg` 暴露 |
+| Tensor 高级线性代数 | LU / `det` / `solve` / `inverse` 已完成；需要 QR / SVD 时继续 | QR 用于最小二乘，SVD 用于伪逆、秩和低秩近似。已实现部分的契约见 [`linalg-plan.md`](linalg-plan.md)；QR / SVD 仍按需决策 |
 | Tensor backend 抽象 / OpenBLAS | 大规模 `f32` / `f64` matmul 或 LAPACK 分解成为瓶颈 | 抽出 `tensor_backend` 操作接口；native/AVX2 为默认，OpenBLAS 为可选后端；matmul 用 CBLAS row-major，LAPACK 优先 LAPACKE row-major；不做动态插件 ABI |
 | Tensor CUDA 后端 | 有 GPU 大规模矩阵或 ML 工作负载 | 先扩展 storage / device buffer / stream / 完成事件，再接 cuBLAS；保持前端 row-major 和 COW 语义 |
 | Tensor CPU 并行后端 | 大矩阵运算需要多核加速，且 worker pool 不足 | 优先接入现有 worker/thread pool；OpenMP 仅作为可选动态后端，不作为默认并行模型，避免与 OpenBLAS / CUDA 线程池叠加 |

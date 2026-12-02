@@ -241,4 +241,40 @@ ts_test("matrix solve errors", func() {
   }), "tensor.dtype_mismatch");
 });
 
+ts_test("matrix inverse", func() {
+  let a = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]]));
+  let inv = linalg.inverse(a);
+  let identity = Matrix.new(std.tensor.from_list(
+    [[1.0, 0.0], [0.0, 1.0]]));
+  ts_true(std.tensor.all_close(
+    linalg.matmul(a, inv).to_tensor(), identity.to_tensor()));
+
+  let empty = Matrix.new(std.tensor.zeros([0, 0]));
+  ts_eq(std.tensor.shape(linalg.inverse(empty).to_tensor()), [0, 0]);
+
+  let transposed = Matrix.new(std.tensor.transpose(
+    std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]])));
+  let transposed_inv = linalg.inverse(transposed);
+  ts_true(std.tensor.all_close(
+    linalg.matmul(transposed, transposed_inv).to_tensor(),
+    identity.to_tensor()));
+
+  let af = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]], "f32"));
+  ts_eq(std.tensor.shape(linalg.inverse(af).to_tensor()), [2, 2]);
+});
+
+ts_test("matrix inverse errors", func() {
+  let singular = Matrix.new(std.tensor.from_list(
+    [[1.0, 2.0], [2.0, 4.0]]));
+  ts_eq(linalg_error_kind(func() {
+    linalg.inverse(singular);
+  }), "linalg.singular");
+  ts_eq(linalg_error_kind(func() {
+    linalg.inverse(Matrix.new(std.tensor.zeros([2, 3])));
+  }), "linalg.not_square");
+  ts_eq(linalg_error_kind(func() {
+    linalg.inverse(Matrix.new(std.tensor.zeros([2, 2], "i32")));
+  }), "tensor.unsupported_dtype");
+});
+
 ts_finish();

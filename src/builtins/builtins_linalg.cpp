@@ -83,6 +83,31 @@ struct value_t *call_linalg_builtin(
                 return raise_linalg_error(error);
             return newtensorval(std::move(result));
         }
+        case B_linalg_inverse: {
+            if (args.size() != 1) {
+                yyerror("std._linalg.inverse expects 1 argument, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            struct tensor_value_t *value =
+                require_tensor(args[0], "std._linalg.inverse");
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &storage = value->value.read();
+            if (!storage) {
+                tensor_error error;
+                error.set("tensor.shape", "cannot invert an empty tensor");
+                return raise_linalg_error(error);
+            }
+            tensor_error error;
+            tensor_lu factor;
+            if (!tensor_lu_factor(storage, &factor, &error))
+                return raise_linalg_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_lu_inverse(factor, &result, &error))
+                return raise_linalg_error(error);
+            return newtensorval(std::move(result));
+        }
         default:
             yyerror("unknown built-in function %d", functype);
             return NULL;

@@ -343,6 +343,7 @@ value_t *build_namespace_impl() {
         builtin_module({
             {"det", B_linalg_det},
             {"solve", B_linalg_solve},
+            {"inverse", B_linalg_inverse},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("console"),

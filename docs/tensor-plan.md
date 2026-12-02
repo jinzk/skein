@@ -430,7 +430,7 @@ LU -> det -> solve -> inverse -> QR -> SVD
 - 主元容差、奇异判定和数值误差标准；
 - 是否允许外部 LAPACK 依赖。
 
-第一批 `LU` / `det` / `solve` / `inverse` 的契约已冻结在
+第一批 `LU` / `det` / `solve` / `inverse` 已实现，契约见
 [`linalg-plan.md`](linalg-plan.md)；QR / SVD 仍只做按需触发。
 
 P1 明确不包含这些能力。

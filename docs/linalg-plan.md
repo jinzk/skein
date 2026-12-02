@@ -438,3 +438,16 @@ tensor/linalg 异步包装
 ```
 
 这些能力不在本计划内，必须重新做按需决策。
+
+## 12. 实施状态
+
+L0–L4 已完成：
+
+- LU 分解
+- `det`
+- `solve`
+- `solve_vector`
+- `inverse`
+
+L5 文档和硬化测试随实现同步进行。QR / SVD / OpenBLAS / CUDA / OpenMP /
+异步包装仍为按需能力，不在本计划内。

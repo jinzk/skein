@@ -936,6 +936,7 @@ linalg.matmul(a, b)         -> Matrix
 linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
+linalg.inverse(a)           -> Matrix
 ```
 
 `import std.linalg;` 后类型名 `Vector` / `Matrix` 直接可见。
@@ -957,7 +958,9 @@ linalg.solve_vector(a, b)   -> Vector
   `tensor.unsupported_dtype`，NaN / Inf 报 `linalg.invalid_value`；
 - `solve(a, b)` 要求 `a` 是 `n x n` 方阵、`b` 是 `n x k` 矩阵；
   `solve_vector(a, b)` 要求 `b` 是长度 `n` 的 Vector；两者都要求 dtype
-  一致，奇异矩阵报 `linalg.singular`。
+  一致，奇异矩阵报 `linalg.singular`；
+- `inverse(a)` 只接受 `f32` / `f64` 方阵，等价于 `solve(a, I)`；
+  奇异矩阵报 `linalg.singular`，`0x0` 矩阵返回 `0x0` 矩阵。
 
 ### std.fsm
 

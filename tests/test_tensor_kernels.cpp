@@ -272,6 +272,35 @@ bool check_lu_solve() {
     return true;
 }
 
+bool check_lu_inverse() {
+    tensor_error error;
+    tensor_lu factor;
+    tensor_storage_ptr matrix =
+        make_matrix(TENSOR_F64, 2, {4.0, 3.0, 6.0, 3.0});
+    tensor_storage_ptr inverse;
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) ||
+        !tensor_lu_inverse(factor, &inverse, &error)) {
+        std::fprintf(stderr, "LU inverse failed\n");
+        return false;
+    }
+    const double expected[] = {-0.5, 0.5, 1.0, -2.0 / 3.0};
+    for (std::size_t i = 0; i < 4; ++i) {
+        if (!close_enough(tensor_read_double(*inverse, i), expected[i],
+                          1e-12)) {
+            std::fprintf(stderr, "LU inverse value mismatch\n");
+            return false;
+        }
+    }
+
+    matrix = make_matrix(TENSOR_F64, 2, {1.0, 2.0, 2.0, 4.0});
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) ||
+        !factor.singular || tensor_lu_inverse(factor, &inverse, &error)) {
+        std::fprintf(stderr, "LU singular inverse should fail\n");
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -281,7 +310,8 @@ int main() {
             !check_reductions(count))
             return 1;
     }
-    if (!check_matmul_f64() || !check_lu_det() || !check_lu_solve())
+    if (!check_matmul_f64() || !check_lu_det() || !check_lu_solve() ||
+        !check_lu_inverse())
         return 1;
     std::printf("tensor kernel tests passed\n");
     return 0;

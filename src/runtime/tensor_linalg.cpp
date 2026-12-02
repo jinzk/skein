@@ -205,3 +205,20 @@ bool tensor_lu_solve(const tensor_lu &factor, const tensor_storage_ptr &rhs,
     *out = std::move(result);
     return true;
 }
+
+bool tensor_lu_inverse(const tensor_lu &factor, tensor_storage_ptr *out,
+                       tensor_error *error) {
+    if (factor.singular) {
+        fail(error, "linalg.singular", "matrix is singular");
+        return false;
+    }
+    tensor_storage_ptr identity =
+        tensor_new_storage(factor.dtype, {factor.n, factor.n}, error);
+    if (!identity)
+        return false;
+    for (std::size_t i = 0; i < factor.n; ++i) {
+        if (!tensor_write_double(*identity, i * factor.n + i, 1.0, error))
+            return false;
+    }
+    return tensor_lu_solve(factor, identity, out, error);
+}

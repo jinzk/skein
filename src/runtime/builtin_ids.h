@@ -624,7 +624,8 @@ enum bifs {
     B_tensor_all_close,
     /* Appended internal std._linalg kernels. */
     B_linalg_det,
-    B_linalg_solve
+    B_linalg_solve,
+    B_linalg_inverse
 };
 
 #endif

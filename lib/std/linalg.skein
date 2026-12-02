@@ -150,4 +150,8 @@ package linalg {
   export func solve_vector(a: Matrix, b: Vector): Vector {
     return Vector.new(std._linalg.solve(a.to_tensor(), b.to_tensor()));
   }
+
+  export func inverse(a: Matrix): Matrix {
+    return Matrix.new(std._linalg.inverse(a.to_tensor()));
+  }
 }

@@ -1034,6 +1034,7 @@ linalg.eig(a)               -> [Vector, Vector, Matrix, Matrix]
 linalg.cholesky(a)          -> Matrix
 linalg.cholesky_solve(a, b) -> Matrix
 linalg.cholesky_solve_vector(a, b) -> Vector
+linalg.logdet(a)            -> number
 linalg.least_squares(a, b)  -> Vector
 linalg.pseudo_inverse(a)    -> Matrix
 linalg.rank(a)              -> int
@@ -1095,6 +1096,7 @@ linalg.diag(v)              -> Matrix
   `L * L^T = A`；非正定报 `linalg.not_positive_definite`；需要 `cholesky` op；
 - `linalg.cholesky_solve` / `cholesky_solve_vector` 通过 Cholesky 因子求解
   `A x = b`，要求 `A` 对称正定；
+- `linalg.logdet` 通过 Cholesky 对角线计算 `log(det(A))`，要求 `A` 对称正定；
 - `linalg.least_squares` 要求 `rows >= cols`，求解
   `min ||A x - b||`，返回长度 `cols` 的 Vector；存在 `lstsq` op 时优先使用，
   否则回退 `qr` op；

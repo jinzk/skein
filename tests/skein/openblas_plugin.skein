@@ -233,6 +233,14 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.tensor.all_close(
     linalg.cholesky_solve(spd, linalg.matrix([[8.0], [8.0]])).to_tensor(),
     std.tensor.from_list([[1.0], [2.0]])));
+  ts_true(std.math.abs(linalg.logdet(spd) - std.math.log(8.0)) <
+          0.000000001);
+  ts_true(std.tensor.all_close(
+    linalg.cholesky_solve_vector(spd32, linalg.vector([8.0, 8.0], "f32"))
+      .to_tensor(),
+    std.tensor.from_list([1.0, 2.0], "f32")));
+  ts_true(std.math.abs(
+    linalg.logdet(spd32) - std.math.log(8.0)) < 0.00001);
 
   ts_error(func() {
     std.tensor.plugin_unload("openblas.test");

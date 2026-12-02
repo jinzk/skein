@@ -361,6 +361,18 @@ package linalg {
     return solve_vector(upper, solve_vector(lower, b));
   }
 
+  export func logdet(a: Matrix): number {
+    let lower = cholesky(a).to_tensor();
+    let n = a.rows();
+    let total = 0.0;
+    let i = 0;
+    while (i < n) {
+      total = total + std.math.log(std.tensor.get(lower, i * n + i));
+      i = i + 1;
+    }
+    return 2.0 * total;
+  }
+
   export func eig(a: Matrix) {
     let value = a.to_tensor();
     let op = _extension_name("eig", value);

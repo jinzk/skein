@@ -43,6 +43,54 @@ ts_test("config load options and parse errors", func() {
   ts_same(config.get_int(config.load(config_file), "missing", 5), 5);
 });
 
+ts_test("config TOML load", func() {
+  let toml_text = "# demo\n" +
+    "title = \"demo\"\n" +
+    "debug = true\n" +
+    "[db]\n" +
+    "host = \"file\"\n" +
+    "port = 1\n" +
+    "tags = [\"a\", \"b\"]\n" +
+    "[server.limits]\n" +
+    "max = 1_000\n" +
+    "[inline]\n" +
+    "point = { x = 1, y = 2 }\n";
+
+  let cfg = config.load_text(toml_text, {"format": "toml"});
+  ts_eq(config.get(cfg, "title"), "demo");
+  ts_same(config.get(cfg, "debug"), true);
+  ts_eq(config.get(cfg, "db.host"), "file");
+  ts_same(config.get(cfg, "db.port"), 1);
+  ts_same(config.get(cfg, "db.tags"), ["a", "b"]);
+  ts_same(config.get(cfg, "server.limits.max"), 1000);
+  ts_same(config.get(cfg, "inline.point.x"), 1);
+
+  let dotted = config.load_text("a.b = 1\n", {"format": "toml"});
+  ts_same(config.get(dotted, "a.b"), 1);
+
+  let toml_file = config_temp + "/app.toml";
+  std.fs.write_text(toml_file, toml_text);
+  ts_eq(config.get(config.load(toml_file), "db.host"), "file");
+  ts_error(func() {
+    config.save(toml_file, cfg);
+  }, "format must be");
+});
+
+ts_test("config TOML errors", func() {
+  ts_error(func() {
+    config.load_text("[[items]]\nname = \"x\"\n", {"format": "toml"});
+  }, "array of tables");
+  ts_error(func() {
+    config.load_text("when = 1979-05-27T07:32:00Z\n", {"format": "toml"});
+  }, "invalid TOML");
+  ts_error(func() {
+    config.load_text("note = \"\"\"long\"\"\"\n", {"format": "toml"});
+  }, "multiline strings");
+  ts_error(func() {
+    config.load_text("x = 1\nx = 2\n", {"format": "toml"});
+  }, "duplicate TOML key");
+});
+
 ts_test("config layered create", func() {
   std.env.set("SKEIN_CFG_LAYER_DEBUG", "false");
   std.env.set("SKEIN_CFG_LAYER_DB__PORT", "8080");

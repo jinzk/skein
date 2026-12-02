@@ -3489,7 +3489,7 @@ rpc.pool(clients, {
 
 #### std.config
 
-`std.config` 是分层配置库，源码位于 `lib/std/config.skein`，构建时嵌入解释器；它负责配置层合并、key path 访问、类型化读取和 JSON 文件读写，不重新实现 JSON 解析，也不替代各模块自己的 options 校验：
+`std.config` 是分层配置库，源码位于 `lib/std/config.skein`，构建时嵌入解释器；它负责配置层合并、key path 访问、类型化读取和 JSON / TOML 配置读取，不重新实现 JSON 解析，也不替代各模块自己的 options 校验：
 
 ```text
 import std;
@@ -3540,7 +3540,7 @@ config.get_dict(config, key_path[, fallback])   -> dict / fallback
 `create` 按以下顺序合并，后面的层覆盖前面的层：
 
 ```text
-defaults -> JSON 文件 -> 环境变量 -> overrides
+defaults -> JSON / TOML 文件 -> 环境变量 -> overrides
 ```
 
 `key_path` 可以是点分字符串（`"db.port"`）或字符串列表（`["db", "port"]`）。Skein 的 dict/list 是值语义，因此 `set` 返回更新后的新 dict，不修改原参数；`snapshot` 也会递归复制 dict/list。
@@ -3549,7 +3549,7 @@ defaults -> JSON 文件 -> 环境变量 -> overrides
 
 | key | 适用 API | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `format` | `load` / `load_text` / `save` / `create` / `watch` | 从 `.json` 后缀推断；`load_text` 默认 `"json"` | 目前只支持 `"json"`；TOML / YAML / INI 未来按需求通过注册式 format handler 接入，不做内容嗅探 |
+| `format` | `load` / `load_text` / `save` / `create` / `watch` | 从 `.json` / `.toml` 后缀推断；`load_text` 默认 `"json"` | 读取支持 `"json"` / `"toml"`；`save` 仍只支持 `"json"`；YAML / INI 未来按需求接入，不做内容嗅探 |
 | `encoding` | `load` / `save` / `create` / `watch` | `null` | 传给 `std.fs` 的文本编码 |
 | `missing_ok` | `load` / `create` / `watch` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
 | `default` | `load` / `create` / `watch` | `null` | `missing_ok` 时的文件层回退 dict |
@@ -3568,7 +3568,15 @@ defaults -> JSON 文件 -> 环境变量 -> overrides
 
 `decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_async()` 返回配置事件，字段为 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
 
-错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`；文件层错误继续使用 `fs.*`。当前仅内置 JSON；TOML / YAML / INI 未来可按需求通过注册式 format handler 接入，YAML 仅支持明确受限子集。XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
+TOML 当前是**只读的务实子集**：
+
+- 支持 table、dotted key、基本 / 字面字符串、整数、浮点、bool、数组、inline table；
+- 不支持 datetime、multiline string、`[[array of tables]]`、复杂转义；
+- `load` / `load_text` / `create` / `watch` 可以读取 TOML；
+- `save` 仍只写 JSON；
+- 不做内容嗅探，格式由 `format` 或 `.json` / `.toml` 后缀决定。
+
+错误 `kind` 使用 `config.*` 命名空间，包括 `config.invalid_format`、`config.parse_error`、`config.serialize_error`、`config.merge_conflict`、`config.missing_key`、`config.decode_error`、`config.invalid_path` 和 `config.invalid_option`；文件层错误继续使用 `fs.*`。JSON 与 TOML 已内置；YAML / INI 未来可按需求通过注册式 format handler 接入，YAML 仅支持明确受限子集。XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 
 `Iterable[T]` 是结构化迭代器 proto：
 

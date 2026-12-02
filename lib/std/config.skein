@@ -89,18 +89,27 @@ package config {
     return std.string.substr(name, dot);
   }
 
-  func _format_for_path(who, file_path, format) {
+  func _format_for_path(who, file_path, format, allow_toml: bool = false) {
     if (format != null) {
-      if (format != "json") {
+      if (format != "json" && !(allow_toml && format == "toml")) {
         _fail("config.invalid_format", who + ": unsupported format " + format);
       }
       return format;
     }
     let ext = _extension(file_path);
-    if (ext == "" || std.string.to_lower(ext) != ".json") {
-      _fail("config.invalid_format", who + ": format must be \"json\" or inferred " +
-            "from a .json path");
+    let lower = std.string.to_lower(ext);
+    if (lower == ".json") {
+      return "json";
     }
+    if (allow_toml && lower == ".toml") {
+      return "toml";
+    }
+    if (allow_toml) {
+      _fail("config.invalid_format", who + ": format must be \"json\" / \"toml\" " +
+            "or inferred from a .json / .toml path");
+    }
+    _fail("config.invalid_format", who + ": format must be \"json\" or inferred " +
+          "from a .json path");
     return "json";
   }
 
@@ -115,6 +124,391 @@ package config {
       _fail("config.parse_error", source + " must contain a JSON object");
     }
     return value;
+  }
+
+  struct _TomlState {
+    text: string;
+    pos: int;
+  }
+
+  // Pragmatic TOML subset for config loading.  Supported values are basic /
+  // literal strings, integers, floats, bools, arrays, inline tables and
+  // [table] headers.  Datetime values, multiline strings and [[array of
+  // tables]] are intentionally rejected.
+  func _toml_char_at(state: ref _TomlState, offset) {
+    let text = state.text;
+    let at = state.pos + offset;
+    if (at < 0 || at >= (text).length()) {
+      return "";
+    }
+    return std.string.substr(text, at, 1);
+  }
+
+  func _toml_char(state: ref _TomlState) {
+    return _toml_char_at(state, 0);
+  }
+
+  func _toml_eof(state: ref _TomlState) {
+    return state.pos >= (state.text).length();
+  }
+
+  func _toml_advance(state: ref _TomlState) {
+    state.pos = state.pos + 1;
+  }
+
+  func _toml_fail(state: ref _TomlState, source, message) {
+    let text = state.text;
+    let at = state.pos;
+    let line = 1;
+    let column = 1;
+    let i = 0;
+    while (i < at) {
+      if (std.string.substr(text, i, 1) == "\n") {
+        line = line + 1;
+        column = 1;
+      } else {
+        column = column + 1;
+      }
+      i = i + 1;
+    }
+    _fail("config.parse_error",
+          source + ":" + str(line) + ":" + str(column) + ": " + message);
+  }
+
+  func _toml_skip_space(state: ref _TomlState) {
+    while (true) {
+      let c = _toml_char(state);
+      if (c != " " && c != "\t") {
+        return;
+      }
+      _toml_advance(state);
+    }
+  }
+
+  func _toml_skip_comment(state: ref _TomlState) {
+    if (_toml_char(state) != "#") {
+      return;
+    }
+    while (!_toml_eof(state) && _toml_char(state) != "\n" &&
+           _toml_char(state) != "\r") {
+      _toml_advance(state);
+    }
+  }
+
+  func _toml_skip_line(state: ref _TomlState) {
+    _toml_skip_space(state);
+    _toml_skip_comment(state);
+  }
+
+  func _toml_skip_all(state: ref _TomlState) {
+    while (true) {
+      let before = state.pos;
+      let c = _toml_char(state);
+      if (c == " " || c == "\t" || c == "\n" || c == "\r") {
+        _toml_advance(state);
+        continue;
+      }
+      _toml_skip_comment(state);
+      if (state.pos == before) {
+        return;
+      }
+    }
+  }
+
+  func _toml_end_line(state: ref _TomlState, source) {
+    _toml_skip_line(state);
+    if (!_toml_eof(state) && _toml_char(state) != "\n" &&
+        _toml_char(state) != "\r") {
+      _toml_fail(state, source, "unexpected characters after value");
+    }
+  }
+
+  func _toml_hex_value(c) {
+    let at = std.string.find("0123456789abcdef",
+                             std.string.to_lower(c));
+    return at;
+  }
+
+  func _toml_parse_string(state: ref _TomlState, source) {
+    let quote = _toml_char(state);
+    _toml_advance(state);
+    if (_toml_char_at(state, 0) == quote &&
+        _toml_char_at(state, 1) == quote) {
+      _toml_fail(state, source, "multiline strings are not supported");
+    }
+    let out = "";
+    while (!_toml_eof(state)) {
+      let c = _toml_char(state);
+      if (c == quote) {
+        _toml_advance(state);
+        return out;
+      }
+      if (c == "\n" || c == "\r") {
+        _toml_fail(state, source, "newline in string");
+      }
+      if (quote == "\"" && c == "\\") {
+        _toml_advance(state);
+        let escaped = _toml_char(state);
+        if (escaped == "n") { out = out + "\n"; }
+        else if (escaped == "t") { out = out + "\t"; }
+        else if (escaped == "r") { out = out + "\r"; }
+        else if (escaped == "b") { out = out + "\b"; }
+        else if (escaped == "f") { out = out + "\f"; }
+        else if (escaped == "\"") { out = out + "\""; }
+        else if (escaped == "\\") { out = out + "\\"; }
+        else if (escaped == "u" || escaped == "U") {
+          let digits = escaped == "u" ? 4 : 8;
+          let value = 0;
+          let n = 0;
+          _toml_advance(state);
+          while (n < digits) {
+            let hex = _toml_hex_value(_toml_char(state));
+            if (hex < 0) {
+              _toml_fail(state, source, "invalid unicode escape");
+            }
+            value = value * 16 + hex;
+            _toml_advance(state);
+            n = n + 1;
+          }
+          out = out + char(value);
+          continue;
+        } else {
+          _toml_fail(state, source, "invalid string escape");
+        }
+        _toml_advance(state);
+        continue;
+      }
+      out = out + c;
+      _toml_advance(state);
+    }
+    _toml_fail(state, source, "unterminated string");
+    return "";
+  }
+
+  func _toml_parse_number(state: ref _TomlState, source, token) {
+    let clean = token;
+    if (std.string.contains(clean, "_")) {
+      clean = std.string.replace(clean, "_", "");
+    }
+    let is_float = std.string.contains(clean, ".") ||
+                   std.string.contains(clean, "e") ||
+                   std.string.contains(clean, "E");
+    let parsed = std.result.capture(func() {
+      if (is_float) {
+        return float(clean);
+      }
+      return int(clean);
+    });
+    if (std.result.is_err(parsed)) {
+      _toml_fail(state, source, "invalid TOML number or bare value: " + token);
+    }
+    return std.result.value(parsed);
+  }
+
+  func _toml_parse_value(state: ref _TomlState, source) {
+    _toml_skip_space(state);
+    let c = _toml_char(state);
+    if (c == "\"" || c == "'") {
+      return _toml_parse_string(state, source);
+    }
+    if (c == "[") {
+      _toml_advance(state);
+      let out = [];
+      _toml_skip_all(state);
+      if (_toml_char(state) == "]") {
+        _toml_advance(state);
+        return out;
+      }
+      while (true) {
+        out = std.list.append(out, _toml_parse_value(state, source));
+        _toml_skip_all(state);
+        let sep = _toml_char(state);
+        if (sep == ",") {
+          _toml_advance(state);
+          _toml_skip_all(state);
+          if (_toml_char(state) == "]") {
+            _toml_advance(state);
+            return out;
+          }
+          continue;
+        }
+        if (sep == "]") {
+          _toml_advance(state);
+          return out;
+        }
+        _toml_fail(state, source, "expected ',' or ']' in array");
+      }
+    }
+    if (c == "{") {
+      _toml_advance(state);
+      let out = {};
+      _toml_skip_space(state);
+      if (_toml_char(state) == "}") {
+        _toml_advance(state);
+        return out;
+      }
+      while (true) {
+        let parts = _toml_parse_key_path(state, source);
+        _toml_skip_space(state);
+        if (_toml_char(state) != "=") {
+          _toml_fail(state, source, "expected '=' in inline table");
+        }
+        _toml_advance(state);
+        let value = _toml_parse_value(state, source);
+        out = _toml_set_path(out, parts, 0, value, state, source);
+        _toml_skip_space(state);
+        let sep = _toml_char(state);
+        if (sep == ",") {
+          _toml_advance(state);
+          _toml_skip_space(state);
+          if (_toml_char(state) == "}") {
+            _toml_advance(state);
+            return out;
+          }
+          continue;
+        }
+        if (sep == "}") {
+          _toml_advance(state);
+          return out;
+        }
+        _toml_fail(state, source, "expected ',' or '}' in inline table");
+      }
+    }
+    let token = _toml_parse_bare(state);
+    if (token == "true") { return true; }
+    if (token == "false") { return false; }
+    if (token == "") {
+      _toml_fail(state, source, "expected TOML value");
+    }
+    return _toml_parse_number(state, source, token);
+  }
+
+  func _toml_parse_bare(state: ref _TomlState) {
+    let out = "";
+    while (!_toml_eof(state)) {
+      let c = _toml_char(state);
+      if (c == " " || c == "\t" || c == "\n" || c == "\r" ||
+          c == "," || c == "]" || c == "}" || c == "#") {
+        break;
+      }
+      out = out + c;
+      _toml_advance(state);
+    }
+    return out;
+  }
+
+  func _toml_parse_key(state: ref _TomlState, source) {
+    _toml_skip_space(state);
+    let c = _toml_char(state);
+    if (c == "\"" || c == "'") {
+      return _toml_parse_string(state, source);
+    }
+    let allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+    let out = "";
+    while (!_toml_eof(state) &&
+           std.string.find(allowed, _toml_char(state)) >= 0) {
+      out = out + _toml_char(state);
+      _toml_advance(state);
+    }
+    if (out == "") {
+      _toml_fail(state, source, "expected TOML key");
+    }
+    return out;
+  }
+
+  func _toml_parse_key_path(state: ref _TomlState, source) {
+    let parts = [_toml_parse_key(state, source)];
+    while (true) {
+      _toml_skip_space(state);
+      if (_toml_char(state) != ".") {
+        return parts;
+      }
+      _toml_advance(state);
+      parts = std.list.append(parts, _toml_parse_key(state, source));
+    }
+  }
+
+  func _toml_ensure_table(root, parts, at, state: ref _TomlState, source) {
+    if (at >= (parts).length()) {
+      return root;
+    }
+    let key = parts[at];
+    let out = _copy_dict(root);
+    if (std.dict.has(root, key)) {
+      if (std.type.kind_of(root[key]) != "dict") {
+        _toml_fail(state, source, "table conflicts with value " + key);
+      }
+      out[key] = _toml_ensure_table(root[key], parts, at + 1, state, source);
+    } else {
+      out[key] = _toml_ensure_table({}, parts, at + 1, state, source);
+    }
+    return out;
+  }
+
+  func _toml_set_path(root, parts, at, value, state: ref _TomlState, source) {
+    let key = parts[at];
+    let out = _copy_dict(root);
+    if (at == (parts).length() - 1) {
+      if (std.dict.has(root, key)) {
+        _toml_fail(state, source, "duplicate TOML key " + key);
+      }
+      out[key] = value;
+      return out;
+    }
+    if (std.dict.has(root, key)) {
+      if (std.type.kind_of(root[key]) != "dict") {
+        _toml_fail(state, source, "key path conflicts with value " + key);
+      }
+      out[key] = _toml_set_path(root[key], parts, at + 1, value, state, source);
+    } else {
+      out[key] = _toml_set_path({}, parts, at + 1, value, state, source);
+    }
+    return out;
+  }
+
+  func _parse_toml(text, source) {
+    let state = ref _TomlState { text: text, pos: 0 };
+    let root = {};
+    let current_path = [];
+    while (true) {
+      _toml_skip_all(state);
+      if (_toml_eof(state)) {
+        return root;
+      }
+      if (_toml_char(state) == "[") {
+        _toml_advance(state);
+        if (_toml_char(state) == "[") {
+          _toml_fail(state, source, "array of tables is not supported");
+        }
+        let parts = _toml_parse_key_path(state, source);
+        _toml_skip_space(state);
+        if (_toml_char(state) != "]") {
+          _toml_fail(state, source, "expected ']' after table name");
+        }
+        _toml_advance(state);
+        _toml_end_line(state, source);
+        root = _toml_ensure_table(root, parts, 0, state, source);
+        current_path = parts;
+        continue;
+      }
+      let parts = _toml_parse_key_path(state, source);
+      _toml_skip_space(state);
+      if (_toml_char(state) != "=") {
+        _toml_fail(state, source, "expected '=' after key");
+      }
+      _toml_advance(state);
+      let value = _toml_parse_value(state, source);
+      _toml_end_line(state, source);
+      let full_path = current_path + parts;
+      root = _toml_set_path(root, full_path, 0, value, state, source);
+    }
+  }
+
+  func _parse_config(text, source, format) {
+    if (format == "toml") {
+      return _parse_toml(text, source);
+    }
+    return _parse_json(text, source);
   }
 
   func _encode_json(value) {
@@ -218,7 +612,8 @@ package config {
   func _read_options(who, path, options) {
     let opts = _check_options(who, options,
                               ["format", "encoding", "missing_ok", "default"]);
-    let format = _format_for_path(who, path, std.dict.get(opts, "format", null));
+    let format = _format_for_path(
+      who, path, std.dict.get(opts, "format", null), true);
     let fs_options = {};
     if (std.dict.has(opts, "encoding") && opts["encoding"] != null) {
       fs_options["encoding"] = _require_string(who, opts["encoding"], "encoding");
@@ -252,7 +647,7 @@ package config {
       }
       std.error.fail!(error);
     }
-    return _parse_json(std.result.value(read), path);
+    return _parse_config(std.result.value(read), path, settings["format"]);
   }
 
   func _env_value(value, parse) {
@@ -314,11 +709,11 @@ package config {
     let opts = _check_options("std.config.load_text", options, ["format"]);
     _require_string("std.config.load_text", text, "text");
     let format = std.dict.get(opts, "format", "json");
-    if (format != "json") {
+    if (format != "json" && format != "toml") {
       _fail("config.invalid_format", "std.config.load_text: unsupported format " +
             format);
     }
-    return _parse_json(text, "text");
+    return _parse_config(text, "text", format);
   }
 
   export func save(path, value, options = {}) {

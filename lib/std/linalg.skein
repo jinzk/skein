@@ -347,6 +347,28 @@ package linalg {
     return Matrix.new(std.tensor.call(op, [value]));
   }
 
+  export func spectral_norm(a: Matrix): number {
+    let factors = svd(a);
+    let singular = std.tensor.to_list(factors[1].to_tensor());
+    let largest = 0.0;
+    for (let value in singular) {
+      let magnitude = std.math.abs(value);
+      if (magnitude > largest) {
+        largest = magnitude;
+      }
+    }
+    return largest;
+  }
+
+  export func nuclear_norm(a: Matrix): number {
+    let factors = svd(a);
+    let total = 0.0;
+    for (let value in std.tensor.to_list(factors[1].to_tensor())) {
+      total = total + std.math.abs(value);
+    }
+    return total;
+  }
+
   export func cholesky_solve(a: Matrix, b: Matrix): Matrix {
     let lower = cholesky(a);
     let upper = Matrix.new(std.tensor.contiguous(

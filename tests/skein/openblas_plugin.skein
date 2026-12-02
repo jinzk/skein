@@ -142,6 +142,10 @@ ts_test("OpenBLAS tensor plugin", func() {
   let diagonal = linalg.matrix([[1.0, 0.0], [0.0, 2.0]]);
   ts_true(std.math.abs(linalg.condition_number(diagonal) - 2.0) <
           0.000000001);
+  ts_true(std.math.abs(linalg.spectral_norm(diagonal) - 2.0) <
+          0.000000001);
+  ts_true(std.math.abs(linalg.nuclear_norm(diagonal) - 3.0) <
+          0.000000001);
 
   let af = std.tensor.from_list(
     [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "f32");

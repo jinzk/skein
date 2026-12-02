@@ -1039,6 +1039,8 @@ linalg.least_squares(a, b)  -> Vector
 linalg.pseudo_inverse(a)    -> Matrix
 linalg.rank(a)              -> int
 linalg.condition_number(a)  -> number
+linalg.spectral_norm(a)     -> number
+linalg.nuclear_norm(a)      -> number
 linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
@@ -1105,6 +1107,8 @@ linalg.diag(v)              -> Matrix
 - `linalg.rank` 通过 SVD 统计大于容差的奇异值数量，返回矩阵秩；需要 `svd` op；
 - `linalg.condition_number` 通过 SVD 返回最大/最小非零奇异值之比；
   秩亏时返回 `inf`；需要 `svd` op；
+- `linalg.spectral_norm` 返回最大奇异值；`linalg.nuclear_norm` 返回奇异值之和；
+  两者都需要 `svd` op；
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
   奇异矩阵返回 `0.0`，`0x0` 矩阵返回 `1.0`；
 - `det` 的非方阵报 `linalg.not_square`，整数或未知 dtype 报

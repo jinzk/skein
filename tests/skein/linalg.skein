@@ -408,4 +408,28 @@ ts_test("matrix trace shape error", func() {
   }), "linalg.not_square");
 });
 
+ts_test("matrix and vector comparison", func() {
+  let a = linalg_matrix();
+  let b = linalg_matrix();
+  ts_true(a.equal(b));
+  ts_true(a.all_close(b));
+
+  let near = Matrix.new(std.tensor.from_list(
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.000001]]));
+  ts_false(a.equal(near));
+  ts_true(a.all_close(near));
+
+  let different = Matrix.new(std.tensor.from_list(
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 7.0]]));
+  ts_false(a.all_close(different));
+
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0]));
+  ts_true(v.equal(Vector.new(std.tensor.from_list([1.0, 2.0]))));
+  ts_true(v.all_close(Vector.new(std.tensor.from_list([1.0, 2.000001]))));
+  ts_false(v.all_close(Vector.new(std.tensor.from_list([1.0, 2.1]))));
+
+  ts_true(Matrix.new(std.tensor.zeros([0, 0])).equal(
+    Matrix.new(std.tensor.zeros([0, 0]))));
+});
+
 ts_finish();

@@ -927,6 +927,7 @@ v.len() / v.to_tensor() / v.contiguous()
 v.get(i)                    -> number
 v.set(i, value)             -> Vector
 v.norm()                    -> number
+v.equal(w) / v.all_close(w) -> bool
 
 m.rows() / m.cols() / m.to_tensor() / m.contiguous()
 m.get(i, j)                 -> number
@@ -934,6 +935,7 @@ m.set(i, j, value)          -> Matrix
 m.transpose()               -> Matrix
 m.trace()                   -> number
 m.norm()                    -> number
+m.equal(n) / m.all_close(n) -> bool
 
 m.row(i)                    -> Vector
 m.col(j)                    -> Vector
@@ -968,6 +970,8 @@ linalg.diag(v)              -> Matrix
   `linalg.not_square`；
 - `m.norm()` 使用 Frobenius 范数，`v.norm()` 使用欧几里得范数；
   空矩阵 / 空向量的 norm 为 `0.0`；
+- `equal` 精确比较 dtype、shape 和值；`all_close` 使用 tensor 的
+  `rtol = 1e-5`、`atol = 1e-8` 规则；
 - `row` / `col` 返回共享 tensor 视图；`col` 通常是 strided，需要 SIMD 时先
   调用 `contiguous()`；
 - `row` / `col` 的写入不会隐式写回父矩阵；

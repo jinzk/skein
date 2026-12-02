@@ -507,7 +507,7 @@ equal / all_close 包装
 | B2（已完成） | `Matrix + Matrix`、`-`、`neg()`、scalar `*`；`Vector` 同样支持 | shape / dtype 错误清晰；不引入 `*` 的 matmul 歧义；一元 `-` 使用 `neg()`（语言不重载 unary `-`） |
 | B3（已完成） | `linalg.identity(n, dtype = "f64")`、`linalg.diag(v)` | identity 构造正确；空矩阵和 dtype 规则明确 |
 | B4（已完成） | `m.transpose()`、`m.trace()`、`m.norm()`、`v.norm()` | 返回类型和 dtype 规则冻结；norm 为 Frobenius / 欧几里得范数 |
-| B5 | `m.equal(other)`、`m.all_close(other)`；Vector 同样支持 | 复用 tensor 精确/容差规则 |
+| B5（已完成） | `m.equal(other)`、`m.all_close(other)`；Vector 同样支持 | 复用 tensor 精确/容差规则 |
 | B6 | `linalg.matrix(rows)`、`linalg.vector(values)` 便捷构造 | 不改变现有底层 tensor API |
 | B7 | 文档、静态签名、脚本 / 原生测试、sanitizer | docs sync、AST / VM / JIT、ASan / UBSan 通过 |
 

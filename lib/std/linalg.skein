@@ -65,6 +65,14 @@ package linalg {
       return std.math.sqrt(total);
     }
 
+    func equal(self, rhs: Vector): bool {
+      return std.tensor.equal(self._t, rhs._t);
+    }
+
+    func all_close(self, rhs: Vector): bool {
+      return std.tensor.all_close(self._t, rhs._t);
+    }
+
     func to_tensor(self): tensor {
       return self._t;
     }
@@ -163,6 +171,14 @@ package linalg {
         i = i + 1;
       }
       return std.math.sqrt(total);
+    }
+
+    func equal(self, rhs: Matrix): bool {
+      return std.tensor.equal(self._t, rhs._t);
+    }
+
+    func all_close(self, rhs: Matrix): bool {
+      return std.tensor.all_close(self._t, rhs._t);
     }
 
     func to_tensor(self): tensor {

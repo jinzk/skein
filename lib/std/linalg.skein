@@ -399,6 +399,13 @@ package linalg {
     }
     let value_a = a.to_tensor();
     let value_b = b.to_tensor();
+    let svd_op = _extension_name("svd", value_a);
+    if (std.tensor.has_op(svd_op) && rank(a) < a.cols()) {
+      let b_column = std.tensor.reshape(value_b, [b.len(), 1]);
+      let x = std.tensor.matmul(
+        pseudo_inverse(a).to_tensor(), b_column);
+      return Vector.new(std.tensor.reshape(x, [a.cols()]));
+    }
     let lstsq_op = _extension_name("lstsq", value_a);
     if (std.tensor.has_op(lstsq_op)) {
       return Vector.new(std.tensor.call(lstsq_op, [value_a, value_b]));

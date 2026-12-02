@@ -125,6 +125,10 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.tensor.all_close(
     linalg.least_squares(ls_a32, ls_b32).to_tensor(),
     std.tensor.from_list([0.6666666666666666, 0.5], "f32")));
+  let rank_a = linalg.matrix([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]]);
+  let rank_x = linalg.least_squares(rank_a, linalg.vector([1.0, 2.0, 3.0]));
+  ts_true(std.tensor.all_close(
+    rank_x.to_tensor(), std.tensor.from_list([0.2, 0.4])));
 
   let pinv = linalg.pseudo_inverse(Matrix.new(a));
   ts_eq(std.tensor.shape(pinv.to_tensor()), [3, 2]);

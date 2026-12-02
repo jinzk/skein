@@ -1022,6 +1022,10 @@ m.set_col(j, v)             -> Matrix
 
 linalg.dot(v, w)            -> number
 linalg.matmul(a, b)         -> Matrix
+linalg.qr(a)                -> [Matrix, Matrix]
+linalg.svd(a)               -> [Matrix, Vector, Matrix]
+linalg.eigh(a)              -> [Vector, Matrix]
+linalg.eigvals(a)           -> [Vector, Vector]
 linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
@@ -1060,6 +1064,18 @@ linalg.diag(v)              -> Matrix
 - `linalg.matmul` 要求两个 Matrix，委托 `tensor.matmul`，返回新的 Matrix；
 - `matmul` 的输入 shape 必须满足 `(m, k) * (k, n) -> (m, n)`；非连续输入
   在算法入口显式连续化；
+- `linalg.qr` 要求已加载注册 `qr` op 的 tensor 插件，返回约化 QR 的
+  `[Q, R]`；没有插件时报 `linalg.unsupported`；参考 OpenBLAS 插件当前只支持
+  `f64`；
+- `linalg.svd` 要求已加载注册 `svd` op 的 tensor 插件，返回约化 SVD 的
+  `[U, S, Vt]`，`S` 是降序奇异值 Vector；没有插件时报
+  `linalg.unsupported`；参考 OpenBLAS 插件当前只支持 `f64`；
+- `linalg.eigh` 要求已加载注册 `eigh` op 的 tensor 插件，输入必须是对称方阵；
+  返回 `[values, vectors]`，特征值升序，特征向量按列存储；没有插件时报
+  `linalg.unsupported`；参考 OpenBLAS 插件当前只支持 `f64`；
+- `linalg.eigvals` 要求已加载注册 `eigvals` op 的 tensor 插件，接受任意实方阵，
+  返回 `[real, imag]` 两个 Vector；不返回特征向量；没有插件时报
+  `linalg.unsupported`；参考 OpenBLAS 插件当前只支持 `f64`；
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
   奇异矩阵返回 `0.0`，`0x0` 矩阵返回 `1.0`；
 - `det` 的非方阵报 `linalg.not_square`，整数或未知 dtype 报

@@ -1,4 +1,5 @@
 import std;
+import std.linalg;
 include "_support.skein";
 
 let plugin_path = std.env.get("SKEIN_TEST_OPENBLAS_PLUGIN", "");
@@ -15,6 +16,70 @@ ts_test("OpenBLAS tensor plugin", func() {
   let c = std.tensor.call("openblas.matmul", [a, b]);
   ts_eq(std.tensor.shape(c), [2, 2]);
   ts_eq(std.tensor.to_list(c), [58.0, 64.0, 139.0, 154.0]);
+
+  ts_true(std.tensor.has_op("qr"));
+  let factors = linalg.qr(Matrix.new(a));
+  ts_eq(std.tensor.shape(factors[0].to_tensor()), [2, 2]);
+  ts_eq(std.tensor.shape(factors[1].to_tensor()), [2, 3]);
+  let reconstructed =
+    std.tensor.matmul(factors[0].to_tensor(), factors[1].to_tensor());
+  ts_true(std.tensor.all_close(reconstructed, a));
+
+  ts_true(std.tensor.has_op("svd"));
+  let decomp = linalg.svd(Matrix.new(a));
+  ts_eq(std.tensor.shape(decomp[0].to_tensor()), [2, 2]);
+  ts_eq(std.tensor.shape(decomp[1].to_tensor()), [2]);
+  ts_eq(std.tensor.shape(decomp[2].to_tensor()), [2, 3]);
+  let sigma = linalg.diag(decomp[1]);
+  let svd_reconstructed = std.tensor.matmul(
+    std.tensor.matmul(decomp[0].to_tensor(), sigma.to_tensor()),
+    decomp[2].to_tensor());
+  ts_true(std.tensor.all_close(svd_reconstructed, a));
+
+  ts_true(std.tensor.has_op("eigh"));
+  let symmetric = linalg.matrix([[2.0, 1.0], [1.0, 2.0]]);
+  let eigen = linalg.eigh(symmetric);
+  ts_eq(std.tensor.shape(eigen[0].to_tensor()), [2]);
+  ts_eq(std.tensor.shape(eigen[1].to_tensor()), [2, 2]);
+  ts_true(std.tensor.all_close(
+    eigen[0].to_tensor(), std.tensor.from_list([1.0, 3.0])));
+  let eigen_diag = linalg.diag(eigen[0]);
+  let eigen_reconstructed = std.tensor.matmul(
+    std.tensor.matmul(eigen[1].to_tensor(), eigen_diag.to_tensor()),
+    std.tensor.transpose(eigen[1].to_tensor()));
+  ts_true(std.tensor.all_close(
+    eigen_reconstructed, symmetric.to_tensor()));
+
+  ts_true(std.tensor.has_op("eigvals"));
+  let eigvals = linalg.eigvals(symmetric);
+  ts_eq(std.tensor.shape(eigvals[0].to_tensor()), [2]);
+  ts_eq(std.tensor.shape(eigvals[1].to_tensor()), [2]);
+  ts_eq(std.list.sort(std.tensor.to_list(eigvals[0].to_tensor())),
+        [1.0, 3.0]);
+  let imaginary = std.tensor.to_list(eigvals[1].to_tensor());
+  ts_true(std.math.abs(imaginary[0]) < 0.000000001);
+  ts_true(std.math.abs(imaginary[1]) < 0.000000001);
+
+  let a32 = std.tensor.from_list(
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "f32");
+  let factors32 = linalg.qr(Matrix.new(a32));
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(factors32[0].to_tensor(), factors32[1].to_tensor()),
+    a32));
+  let decomp32 = linalg.svd(Matrix.new(a32));
+  let sigma32 = linalg.diag(decomp32[1]);
+  let svd32 = std.tensor.matmul(
+    std.tensor.matmul(decomp32[0].to_tensor(), sigma32.to_tensor()),
+    decomp32[2].to_tensor());
+  ts_true(std.tensor.all_close(svd32, a32));
+
+  let symmetric32 = linalg.matrix([[2.0, 1.0], [1.0, 2.0]], "f32");
+  let eigen32 = linalg.eigh(symmetric32);
+  ts_true(std.tensor.all_close(
+    eigen32[0].to_tensor(), std.tensor.from_list([1.0, 3.0], "f32")));
+  let eigvals32 = linalg.eigvals(symmetric32);
+  ts_eq(std.list.sort(std.tensor.to_list(eigvals32[0].to_tensor())),
+        [1.0, 3.0]);
 
   let af = std.tensor.from_list(
     [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "f32");
@@ -52,6 +117,19 @@ ts_test("OpenBLAS tensor plugin errors", func() {
     std.tensor.call("openblas.matmul", [std.tensor.zeros([2, 3]),
                                         std.tensor.zeros([2, 3])]);
   }, "unknown tensor op");
+
+  ts_error(func() {
+    linalg.qr(linalg.matrix([[1.0]]));
+  }, "requires a tensor plugin");
+  ts_error(func() {
+    linalg.svd(linalg.matrix([[1.0]]));
+  }, "requires a tensor plugin");
+  ts_error(func() {
+    linalg.eigh(linalg.matrix([[1.0]]));
+  }, "requires a tensor plugin");
+  ts_error(func() {
+    linalg.eigvals(linalg.matrix([[1.0]]));
+  }, "requires a tensor plugin");
 });
 
 ts_finish();

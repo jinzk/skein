@@ -2,9 +2,46 @@
 
 #include <cblas.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <vector>
+
+extern "C" {
+void dgeqrf_(const int *m, const int *n, double *a, const int *lda, double *tau,
+             double *work, const int *lwork, int *info);
+void dorgqr_(const int *m, const int *n, const int *k, double *a,
+             const int *lda, const double *tau, double *work,
+             const int *lwork, int *info);
+void dgesvd_(const char *jobu, const char *jobvt, const int *m,
+             const int *n, double *a, const int *lda, double *s, double *u,
+             const int *ldu, double *vt, const int *ldvt, double *work,
+             const int *lwork, int *info);
+void dsyev_(const char *jobz, const char *uplo, const int *n, double *a,
+            const int *lda, double *w, double *work, const int *lwork,
+            int *info);
+void dgeev_(const char *jobvl, const char *jobvr, const int *n, double *a,
+            const int *lda, double *wr, double *wi, double *vl,
+            const int *ldvl, double *vr, const int *ldvr, double *work,
+            const int *lwork, int *info);
+void sgeqrf_(const int *m, const int *n, float *a, const int *lda, float *tau,
+             float *work, const int *lwork, int *info);
+void sorgqr_(const int *m, const int *n, const int *k, float *a,
+             const int *lda, const float *tau, float *work,
+             const int *lwork, int *info);
+void sgesvd_(const char *jobu, const char *jobvt, const int *m,
+             const int *n, float *a, const int *lda, float *s, float *u,
+             const int *ldu, float *vt, const int *ldvt, float *work,
+             const int *lwork, int *info);
+void ssyev_(const char *jobz, const char *uplo, const int *n, float *a,
+            const int *lda, float *w, float *work, const int *lwork,
+            int *info);
+void sgeev_(const char *jobvl, const char *jobvr, const int *n, float *a,
+            const int *lda, float *wr, float *wi, float *vl,
+            const int *ldvl, float *vr, const int *ldvr, float *work,
+            const int *lwork, int *info);
+}
 
 namespace {
 
@@ -158,11 +195,876 @@ skein_tensor_status matmul_f32(const skein_tensor_api *api,
     return SKEIN_TENSOR_OK;
 }
 
+skein_tensor_status qr(const skein_tensor_api *api,
+                       const skein_tensor *const *inputs,
+                       size_t input_count,
+                       const skein_tensor_options *options,
+                       skein_tensor **outputs, size_t output_count,
+                       void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "qr expects one input and two outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "qr received a null tensor");
+
+    std::size_t m = 0, n = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &m, &n, &source, error))
+        return fail(error, "tensor.not_contiguous",
+                    "qr requires a contiguous rank-2 f64 tensor");
+    if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "qr dimensions exceed LAPACK limits");
+
+    const std::size_t k = std::min(m, n);
+    const int m_i = static_cast<int>(m);
+    const int n_i = static_cast<int>(n);
+    const int k_i = static_cast<int>(k);
+
+    const std::int64_t q_shape[2] = {
+        static_cast<std::int64_t>(m), static_cast<std::int64_t>(k)};
+    const std::int64_t r_shape[2] = {
+        static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
+    skein_tensor *q_out = api->create(SKEIN_TENSOR_F64, 2, q_shape, error);
+    skein_tensor *r_out = api->create(SKEIN_TENSOR_F64, 2, r_shape, error);
+    if (!q_out || !r_out) {
+        if (q_out)
+            api->release(q_out);
+        if (r_out)
+            api->release(r_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    double *q_data = static_cast<double *>(api->mutable_data(q_out));
+    double *r_data = static_cast<double *>(api->mutable_data(r_out));
+    if ((!q_data && m * k != 0) || (!r_data && k * n != 0)) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "tensor.op_invalid", "qr cannot access output data");
+    }
+
+    if (k == 0) {
+        outputs[0] = q_out;
+        outputs[1] = r_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<double> a(m * n);
+    const double *input = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * m + i] = input[i * n + j];
+
+    std::vector<double> tau(k);
+    int info = 0;
+    int lwork = -1;
+    double work_query = 0.0;
+    dgeqrf_(&m_i, &n_i, a.data(), &m_i, tau.data(), &work_query, &lwork,
+            &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "dgeqrf workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<double> work(static_cast<std::size_t>(lwork));
+    dgeqrf_(&m_i, &n_i, a.data(), &m_i, tau.data(), work.data(), &lwork,
+            &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "dgeqrf failed");
+    }
+
+    for (std::size_t i = 0; i < k; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            r_data[i * n + j] = i <= j ? a[j * m + i] : 0.0;
+
+    std::vector<double> q_column_major(m * k);
+    for (std::size_t j = 0; j < k; ++j)
+        for (std::size_t i = 0; i < m; ++i)
+            q_column_major[j * m + i] = a[j * m + i];
+
+    lwork = -1;
+    work_query = 0.0;
+    dorgqr_(&m_i, &k_i, &k_i, q_column_major.data(), &m_i, tau.data(),
+            &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "dorgqr workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    work.assign(static_cast<std::size_t>(lwork), 0.0);
+    dorgqr_(&m_i, &k_i, &k_i, q_column_major.data(), &m_i, tau.data(),
+            work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "dorgqr failed");
+    }
+
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < k; ++j)
+            q_data[i * k + j] = q_column_major[j * m + i];
+
+    outputs[0] = q_out;
+    outputs[1] = r_out;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status qr_f32(const skein_tensor_api *api,
+                           const skein_tensor *const *inputs,
+                           size_t input_count,
+                           const skein_tensor_options *options,
+                           skein_tensor **outputs, size_t output_count,
+                           void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "qr_f32 expects one input and two outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "qr_f32 received a null tensor");
+
+    std::size_t m = 0, n = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &m, &n, &source, error))
+        return fail(error, "tensor.not_contiguous",
+                    "qr_f32 requires a contiguous rank-2 f32 tensor");
+    if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "qr_f32 dimensions exceed LAPACK limits");
+
+    const std::size_t k = std::min(m, n);
+    const int m_i = static_cast<int>(m);
+    const int n_i = static_cast<int>(n);
+    const int k_i = static_cast<int>(k);
+
+    const std::int64_t q_shape[2] = {
+        static_cast<std::int64_t>(m), static_cast<std::int64_t>(k)};
+    const std::int64_t r_shape[2] = {
+        static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
+    skein_tensor *q_out = api->create(SKEIN_TENSOR_F32, 2, q_shape, error);
+    skein_tensor *r_out = api->create(SKEIN_TENSOR_F32, 2, r_shape, error);
+    if (!q_out || !r_out) {
+        if (q_out)
+            api->release(q_out);
+        if (r_out)
+            api->release(r_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    float *q_data = static_cast<float *>(api->mutable_data(q_out));
+    float *r_data = static_cast<float *>(api->mutable_data(r_out));
+    if ((!q_data && m * k != 0) || (!r_data && k * n != 0)) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "tensor.op_invalid",
+                    "qr_f32 cannot access output data");
+    }
+
+    if (k == 0) {
+        outputs[0] = q_out;
+        outputs[1] = r_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<float> a(m * n);
+    const float *input = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * m + i] = input[i * n + j];
+
+    std::vector<float> tau(k);
+    int info = 0;
+    int lwork = -1;
+    float work_query = 0.0f;
+    sgeqrf_(&m_i, &n_i, a.data(), &m_i, tau.data(), &work_query, &lwork,
+            &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "sgeqrf workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<float> work(static_cast<std::size_t>(lwork));
+    sgeqrf_(&m_i, &n_i, a.data(), &m_i, tau.data(), work.data(), &lwork,
+            &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "sgeqrf failed");
+    }
+
+    for (std::size_t i = 0; i < k; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            r_data[i * n + j] = i <= j ? a[j * m + i] : 0.0f;
+
+    std::vector<float> q_column_major(m * k);
+    for (std::size_t j = 0; j < k; ++j)
+        for (std::size_t i = 0; i < m; ++i)
+            q_column_major[j * m + i] = a[j * m + i];
+
+    lwork = -1;
+    work_query = 0.0f;
+    sorgqr_(&m_i, &k_i, &k_i, q_column_major.data(), &m_i, tau.data(),
+            &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "sorgqr workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    work.assign(static_cast<std::size_t>(lwork), 0.0f);
+    sorgqr_(&m_i, &k_i, &k_i, q_column_major.data(), &m_i, tau.data(),
+            work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(q_out);
+        api->release(r_out);
+        return fail(error, "linalg.qr", "sorgqr failed");
+    }
+
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < k; ++j)
+            q_data[i * k + j] = q_column_major[j * m + i];
+
+    outputs[0] = q_out;
+    outputs[1] = r_out;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status svd(const skein_tensor_api *api,
+                        const skein_tensor *const *inputs,
+                        size_t input_count,
+                        const skein_tensor_options *options,
+                        skein_tensor **outputs, size_t output_count,
+                        void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 3)
+        return fail(error, "tensor.op_arity",
+                    "svd expects one input and three outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "svd received a null tensor");
+
+    std::size_t m = 0, n = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &m, &n, &source, error))
+        return fail(error, "tensor.not_contiguous",
+                    "svd requires a contiguous rank-2 f64 tensor");
+    if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "svd dimensions exceed LAPACK limits");
+
+    const std::size_t k = std::min(m, n);
+    const int m_i = static_cast<int>(m);
+    const int n_i = static_cast<int>(n);
+    const int k_i = static_cast<int>(k);
+
+    const std::int64_t u_shape[2] = {
+        static_cast<std::int64_t>(m), static_cast<std::int64_t>(k)};
+    const std::int64_t s_shape[1] = {static_cast<std::int64_t>(k)};
+    const std::int64_t vt_shape[2] = {
+        static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
+    skein_tensor *u_out = api->create(SKEIN_TENSOR_F64, 2, u_shape, error);
+    skein_tensor *s_out = api->create(SKEIN_TENSOR_F64, 1, s_shape, error);
+    skein_tensor *vt_out = api->create(SKEIN_TENSOR_F64, 2, vt_shape, error);
+    if (!u_out || !s_out || !vt_out) {
+        if (u_out)
+            api->release(u_out);
+        if (s_out)
+            api->release(s_out);
+        if (vt_out)
+            api->release(vt_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    double *u_data = static_cast<double *>(api->mutable_data(u_out));
+    double *s_data = static_cast<double *>(api->mutable_data(s_out));
+    double *vt_data = static_cast<double *>(api->mutable_data(vt_out));
+    if ((!u_data && m * k != 0) || (!s_data && k != 0) ||
+        (!vt_data && k * n != 0)) {
+        api->release(u_out);
+        api->release(s_out);
+        api->release(vt_out);
+        return fail(error, "tensor.op_invalid", "svd cannot access output data");
+    }
+
+    if (k == 0) {
+        outputs[0] = u_out;
+        outputs[1] = s_out;
+        outputs[2] = vt_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<double> a(m * n);
+    const double *input = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * m + i] = input[i * n + j];
+
+    std::vector<double> singular(k);
+    std::vector<double> u_column_major(m * k);
+    std::vector<double> vt_column_major(k * n);
+    char jobu = 'S';
+    char jobvt = 'S';
+    int info = 0;
+    int lwork = -1;
+    double work_query = 0.0;
+    dgesvd_(&jobu, &jobvt, &m_i, &n_i, a.data(), &m_i, singular.data(),
+            u_column_major.data(), &m_i, vt_column_major.data(), &k_i,
+            &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(u_out);
+        api->release(s_out);
+        api->release(vt_out);
+        return fail(error, "linalg.svd", "dgesvd workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<double> work(static_cast<std::size_t>(lwork));
+    dgesvd_(&jobu, &jobvt, &m_i, &n_i, a.data(), &m_i, singular.data(),
+            u_column_major.data(), &m_i, vt_column_major.data(), &k_i,
+            work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(u_out);
+        api->release(s_out);
+        api->release(vt_out);
+        return fail(error, "linalg.svd", "dgesvd failed");
+    }
+
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < k; ++j)
+            u_data[i * k + j] = u_column_major[j * m + i];
+    for (std::size_t i = 0; i < k; ++i)
+        s_data[i] = singular[i];
+    for (std::size_t i = 0; i < k; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            vt_data[i * n + j] = vt_column_major[j * k + i];
+
+    outputs[0] = u_out;
+    outputs[1] = s_out;
+    outputs[2] = vt_out;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status svd_f32(const skein_tensor_api *api,
+                            const skein_tensor *const *inputs,
+                            size_t input_count,
+                            const skein_tensor_options *options,
+                            skein_tensor **outputs, size_t output_count,
+                            void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 3)
+        return fail(error, "tensor.op_arity",
+                    "svd_f32 expects one input and three outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "svd_f32 received a null tensor");
+
+    std::size_t m = 0, n = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &m, &n, &source, error))
+        return fail(error, "tensor.not_contiguous",
+                    "svd_f32 requires a contiguous rank-2 f32 tensor");
+    if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "svd_f32 dimensions exceed LAPACK limits");
+
+    const std::size_t k = std::min(m, n);
+    const int m_i = static_cast<int>(m);
+    const int n_i = static_cast<int>(n);
+    const int k_i = static_cast<int>(k);
+
+    const std::int64_t u_shape[2] = {
+        static_cast<std::int64_t>(m), static_cast<std::int64_t>(k)};
+    const std::int64_t s_shape[1] = {static_cast<std::int64_t>(k)};
+    const std::int64_t vt_shape[2] = {
+        static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
+    skein_tensor *u_out = api->create(SKEIN_TENSOR_F32, 2, u_shape, error);
+    skein_tensor *s_out = api->create(SKEIN_TENSOR_F32, 1, s_shape, error);
+    skein_tensor *vt_out = api->create(SKEIN_TENSOR_F32, 2, vt_shape, error);
+    if (!u_out || !s_out || !vt_out) {
+        if (u_out)
+            api->release(u_out);
+        if (s_out)
+            api->release(s_out);
+        if (vt_out)
+            api->release(vt_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    float *u_data = static_cast<float *>(api->mutable_data(u_out));
+    float *s_data = static_cast<float *>(api->mutable_data(s_out));
+    float *vt_data = static_cast<float *>(api->mutable_data(vt_out));
+    if ((!u_data && m * k != 0) || (!s_data && k != 0) ||
+        (!vt_data && k * n != 0)) {
+        api->release(u_out);
+        api->release(s_out);
+        api->release(vt_out);
+        return fail(error, "tensor.op_invalid",
+                    "svd_f32 cannot access output data");
+    }
+
+    if (k == 0) {
+        outputs[0] = u_out;
+        outputs[1] = s_out;
+        outputs[2] = vt_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<float> a(m * n);
+    const float *input = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * m + i] = input[i * n + j];
+
+    std::vector<float> singular(k);
+    std::vector<float> u_column_major(m * k);
+    std::vector<float> vt_column_major(k * n);
+    char jobu = 'S';
+    char jobvt = 'S';
+    int info = 0;
+    int lwork = -1;
+    float work_query = 0.0f;
+    sgesvd_(&jobu, &jobvt, &m_i, &n_i, a.data(), &m_i, singular.data(),
+            u_column_major.data(), &m_i, vt_column_major.data(), &k_i,
+            &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(u_out);
+        api->release(s_out);
+        api->release(vt_out);
+        return fail(error, "linalg.svd", "sgesvd workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<float> work(static_cast<std::size_t>(lwork));
+    sgesvd_(&jobu, &jobvt, &m_i, &n_i, a.data(), &m_i, singular.data(),
+            u_column_major.data(), &m_i, vt_column_major.data(), &k_i,
+            work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(u_out);
+        api->release(s_out);
+        api->release(vt_out);
+        return fail(error, "linalg.svd", "sgesvd failed");
+    }
+
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < k; ++j)
+            u_data[i * k + j] = u_column_major[j * m + i];
+    for (std::size_t i = 0; i < k; ++i)
+        s_data[i] = singular[i];
+    for (std::size_t i = 0; i < k; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            vt_data[i * n + j] = vt_column_major[j * k + i];
+
+    outputs[0] = u_out;
+    outputs[1] = s_out;
+    outputs[2] = vt_out;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status eigh(const skein_tensor_api *api,
+                         const skein_tensor *const *inputs,
+                         size_t input_count,
+                         const skein_tensor_options *options,
+                         skein_tensor **outputs, size_t output_count,
+                         void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "eigh expects one input and two outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "eigh received a null tensor");
+
+    std::size_t rows = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &rows, &cols, &source,
+                     error))
+        return fail(error, "tensor.not_contiguous",
+                    "eigh requires a contiguous rank-2 f64 tensor");
+    if (rows != cols)
+        return fail(error, "linalg.not_square",
+                    "eigh requires a square matrix");
+    if (rows > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "eigh dimension exceeds LAPACK limits");
+
+    const std::size_t n = rows;
+    const int n_i = static_cast<int>(n);
+    const std::int64_t values_shape[1] = {static_cast<std::int64_t>(n)};
+    const std::int64_t vectors_shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *values_out =
+        api->create(SKEIN_TENSOR_F64, 1, values_shape, error);
+    skein_tensor *vectors_out =
+        api->create(SKEIN_TENSOR_F64, 2, vectors_shape, error);
+    if (!values_out || !vectors_out) {
+        if (values_out)
+            api->release(values_out);
+        if (vectors_out)
+            api->release(vectors_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    double *values_data =
+        static_cast<double *>(api->mutable_data(values_out));
+    double *vectors_data =
+        static_cast<double *>(api->mutable_data(vectors_out));
+    if ((!values_data && n != 0) || (!vectors_data && n * n != 0)) {
+        api->release(values_out);
+        api->release(vectors_out);
+        return fail(error, "tensor.op_invalid",
+                    "eigh cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = values_out;
+        outputs[1] = vectors_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<double> matrix(n * n);
+    const double *input = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            matrix[j * n + i] = input[i * n + j];
+
+    char jobz = 'V';
+    char uplo = 'L';
+    int info = 0;
+    int lwork = -1;
+    double work_query = 0.0;
+    dsyev_(&jobz, &uplo, &n_i, matrix.data(), &n_i, values_data, &work_query,
+           &lwork, &info);
+    if (info != 0) {
+        api->release(values_out);
+        api->release(vectors_out);
+        return fail(error, "linalg.eigh", "dsyev workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<double> work(static_cast<std::size_t>(lwork));
+    dsyev_(&jobz, &uplo, &n_i, matrix.data(), &n_i, values_data, work.data(),
+           &lwork, &info);
+    if (info != 0) {
+        api->release(values_out);
+        api->release(vectors_out);
+        return fail(error, "linalg.eigh", "dsyev failed");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            vectors_data[i * n + j] = matrix[j * n + i];
+
+    outputs[0] = values_out;
+    outputs[1] = vectors_out;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status eigh_f32(const skein_tensor_api *api,
+                             const skein_tensor *const *inputs,
+                             size_t input_count,
+                             const skein_tensor_options *options,
+                             skein_tensor **outputs, size_t output_count,
+                             void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "eigh_f32 expects one input and two outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "eigh_f32 received a null tensor");
+
+    std::size_t rows = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &rows, &cols, &source,
+                     error))
+        return fail(error, "tensor.not_contiguous",
+                    "eigh_f32 requires a contiguous rank-2 f32 tensor");
+    if (rows != cols)
+        return fail(error, "linalg.not_square",
+                    "eigh_f32 requires a square matrix");
+    if (rows > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "eigh_f32 dimension exceeds LAPACK limits");
+
+    const std::size_t n = rows;
+    const int n_i = static_cast<int>(n);
+    const std::int64_t values_shape[1] = {static_cast<std::int64_t>(n)};
+    const std::int64_t vectors_shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *values_out =
+        api->create(SKEIN_TENSOR_F32, 1, values_shape, error);
+    skein_tensor *vectors_out =
+        api->create(SKEIN_TENSOR_F32, 2, vectors_shape, error);
+    if (!values_out || !vectors_out) {
+        api->release(values_out);
+        api->release(vectors_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    float *values_data =
+        static_cast<float *>(api->mutable_data(values_out));
+    float *vectors_data =
+        static_cast<float *>(api->mutable_data(vectors_out));
+    if ((!values_data && n != 0) || (!vectors_data && n * n != 0)) {
+        api->release(values_out);
+        api->release(vectors_out);
+        return fail(error, "tensor.op_invalid",
+                    "eigh_f32 cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = values_out;
+        outputs[1] = vectors_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<float> matrix(n * n);
+    const float *input = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            matrix[j * n + i] = input[i * n + j];
+
+    char jobz = 'V';
+    char uplo = 'L';
+    int info = 0;
+    int lwork = -1;
+    float work_query = 0.0f;
+    ssyev_(&jobz, &uplo, &n_i, matrix.data(), &n_i, values_data, &work_query,
+           &lwork, &info);
+    if (info != 0) {
+        api->release(values_out);
+        api->release(vectors_out);
+        return fail(error, "linalg.eigh", "ssyev workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<float> work(static_cast<std::size_t>(lwork));
+    ssyev_(&jobz, &uplo, &n_i, matrix.data(), &n_i, values_data, work.data(),
+           &lwork, &info);
+    if (info != 0) {
+        api->release(values_out);
+        api->release(vectors_out);
+        return fail(error, "linalg.eigh", "ssyev failed");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            vectors_data[i * n + j] = matrix[j * n + i];
+
+    outputs[0] = values_out;
+    outputs[1] = vectors_out;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status eigvals(const skein_tensor_api *api,
+                            const skein_tensor *const *inputs,
+                            size_t input_count,
+                            const skein_tensor_options *options,
+                            skein_tensor **outputs, size_t output_count,
+                            void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "eigvals expects one input and two outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "eigvals received a null tensor");
+
+    std::size_t rows = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &rows, &cols, &source,
+                     error))
+        return fail(error, "tensor.not_contiguous",
+                    "eigvals requires a contiguous rank-2 f64 tensor");
+    if (rows != cols)
+        return fail(error, "linalg.not_square",
+                    "eigvals requires a square matrix");
+    if (rows > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "eigvals dimension exceeds LAPACK limits");
+
+    const std::size_t n = rows;
+    const int n_i = static_cast<int>(n);
+    const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
+    skein_tensor *real_out =
+        api->create(SKEIN_TENSOR_F64, 1, shape, error);
+    skein_tensor *imag_out =
+        api->create(SKEIN_TENSOR_F64, 1, shape, error);
+    if (!real_out || !imag_out) {
+        if (real_out)
+            api->release(real_out);
+        if (imag_out)
+            api->release(imag_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    double *real_data = static_cast<double *>(api->mutable_data(real_out));
+    double *imag_data = static_cast<double *>(api->mutable_data(imag_out));
+    if ((!real_data && n != 0) || (!imag_data && n != 0)) {
+        api->release(real_out);
+        api->release(imag_out);
+        return fail(error, "tensor.op_invalid",
+                    "eigvals cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = real_out;
+        outputs[1] = imag_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<double> matrix(n * n);
+    const double *input = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            matrix[j * n + i] = input[i * n + j];
+
+    char jobvl = 'N';
+    char jobvr = 'N';
+    double dummy = 0.0;
+    int ld = 1;
+    int info = 0;
+    int lwork = -1;
+    double work_query = 0.0;
+    dgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, real_data, imag_data,
+           &dummy, &ld, &dummy, &ld, &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(real_out);
+        api->release(imag_out);
+        return fail(error, "linalg.eigvals",
+                    "dgeev workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<double> work(static_cast<std::size_t>(lwork));
+    dgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, real_data, imag_data,
+           &dummy, &ld, &dummy, &ld, work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(real_out);
+        api->release(imag_out);
+        return fail(error, "linalg.eigvals", "dgeev failed");
+    }
+
+    outputs[0] = real_out;
+    outputs[1] = imag_out;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status eigvals_f32(const skein_tensor_api *api,
+                                const skein_tensor *const *inputs,
+                                size_t input_count,
+                                const skein_tensor_options *options,
+                                skein_tensor **outputs, size_t output_count,
+                                void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "eigvals_f32 expects one input and two outputs");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "eigvals_f32 received a null tensor");
+
+    std::size_t rows = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &rows, &cols, &source,
+                     error))
+        return fail(error, "tensor.not_contiguous",
+                    "eigvals_f32 requires a contiguous rank-2 f32 tensor");
+    if (rows != cols)
+        return fail(error, "linalg.not_square",
+                    "eigvals_f32 requires a square matrix");
+    if (rows > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "eigvals_f32 dimension exceeds LAPACK limits");
+
+    const std::size_t n = rows;
+    const int n_i = static_cast<int>(n);
+    const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
+    skein_tensor *real_out =
+        api->create(SKEIN_TENSOR_F32, 1, shape, error);
+    skein_tensor *imag_out =
+        api->create(SKEIN_TENSOR_F32, 1, shape, error);
+    if (!real_out || !imag_out) {
+        api->release(real_out);
+        api->release(imag_out);
+        return SKEIN_TENSOR_ERROR;
+    }
+
+    float *real_data = static_cast<float *>(api->mutable_data(real_out));
+    float *imag_data = static_cast<float *>(api->mutable_data(imag_out));
+    if ((!real_data && n != 0) || (!imag_data && n != 0)) {
+        api->release(real_out);
+        api->release(imag_out);
+        return fail(error, "tensor.op_invalid",
+                    "eigvals_f32 cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = real_out;
+        outputs[1] = imag_out;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<float> matrix(n * n);
+    const float *input = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            matrix[j * n + i] = input[i * n + j];
+
+    char jobvl = 'N';
+    char jobvr = 'N';
+    float dummy = 0.0f;
+    int ld = 1;
+    int info = 0;
+    int lwork = -1;
+    float work_query = 0.0f;
+    sgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, real_data, imag_data,
+           &dummy, &ld, &dummy, &ld, &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(real_out);
+        api->release(imag_out);
+        return fail(error, "linalg.eigvals",
+                    "sgeev workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<float> work(static_cast<std::size_t>(lwork));
+    sgeev_(&jobvl, &jobvr, &n_i, matrix.data(), &n_i, real_data, imag_data,
+           &dummy, &ld, &dummy, &ld, work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(real_out);
+        api->release(imag_out);
+        return fail(error, "linalg.eigvals", "sgeev failed");
+    }
+
+    outputs[0] = real_out;
+    outputs[1] = imag_out;
+    return SKEIN_TENSOR_OK;
+}
+
 const skein_tensor_op g_ops[] = {
     {"openblas.matmul", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
      nullptr},
     {"openblas.matmul_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1,
      matmul_f32, nullptr},
+    {"qr", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, qr, nullptr},
+    {"svd", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 3, svd, nullptr},
+    {"eigh", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigh, nullptr},
+    {"eigvals", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigvals, nullptr},
+    {"qr_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, qr_f32, nullptr},
+    {"svd_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 3, svd_f32, nullptr},
+    {"eigh_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigh_f32, nullptr},
+    {"eigvals_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigvals_f32,
+     nullptr},
 };
 
 skein_tensor_status plugin_init(const skein_tensor_api *api,

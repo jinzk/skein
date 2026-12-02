@@ -49,6 +49,7 @@
 - 标准库 API 清理：旧名删除、`std.*` 规范路径、`length()` / `iter()` 方法化
 - `std` 异步 API 与 fiber 模型对齐：`*_async` 普通值返回、fiber guard、`await` / `launch` 语义与 ABI 保留
 - Tensor P1 / 基础矩阵库：`std.tensor` 的 COW 存储、视图、逐元素/归约、AVX2/标量 kernel、`matmul`，`std.linalg` 的 Vector / Matrix、`dot` / `matmul`、LU / `det` / `solve` / `inverse`、identity / diag、transpose / trace / norm、equal / all_close、运算符与 `op_neg`
+- Tensor 扩展 op：内部 registry、`std.tensor.call/has_op/ops`、独立 `skein_tensor_plugin` C ABI、`std.tensor.plugin_load/plugin_unload/plugin_list`、严格 unload 计数和参考测试插件
 - `std.config` TOML 只读务实子集：table、dotted key、字符串、数字、bool、数组、inline table；`.toml` 路径与 `format = "toml"` 可加载
 - 平台范围收敛：仅 64 位 CPU，x86-32 / arm32 明确不支持
 
@@ -67,7 +68,7 @@
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
 | Tensor 高级线性代数 | LU / `det` / `solve` / `inverse` 已完成；需要 QR / SVD 时继续 | QR 用于最小二乘，SVD 用于伪逆、秩和低秩近似。已实现部分的契约见 [`linalg-plan.md`](linalg-plan.md)；QR / SVD 仍按需决策 |
 | Tensor 基础矩阵库收尾 | 已完成 B1–B7；后续仅在 Matrix / Vector API 需要扩展时继续 | B1 get/set、B2 运算符、B3 identity/diag、B4 transpose/trace/norm、B5 equal/all_close、B6 便捷构造、B7 文档测试已完成；QR / SVD 不属于基础范围 |
-| Tensor backend 抽象 / OpenBLAS | 大规模 `f32` / `f64` matmul 或 LAPACK 分解成为瓶颈 | 抽出 `tensor_backend` 操作接口；native/AVX2 为默认，OpenBLAS 为可选后端；matmul 用 CBLAS row-major，LAPACK 优先 LAPACKE row-major；不做动态插件 ABI |
+| Tensor 扩展 op / backend / OpenBLAS | 已有独立 tensor plugin ABI 和加载器；新增算法或后端时继续 | 主程序保留 tensor core 和默认 kernel；算法/后端通过 `skein_tensor_plugin` 注册；`std.linalg` 只绑定抽象 op 名；OpenBLAS 作为可选插件，matmul 用 CBLAS row-major，LAPACK 优先 LAPACKE；插件生命周期和 unload 契约见 [`tensor-plugin-plan.md`](tensor-plugin-plan.md) |
 | Tensor CUDA 后端 | 有 GPU 大规模矩阵或 ML 工作负载 | 先扩展 storage / device buffer / stream / 完成事件，再接 cuBLAS；保持前端 row-major 和 COW 语义 |
 | Tensor CPU 并行后端 | 大矩阵运算需要多核加速，且 worker pool 不足 | 优先接入现有 worker/thread pool；OpenMP 仅作为可选动态后端，不作为默认并行模型，避免与 OpenBLAS / CUDA 线程池叠加 |
 | Tensor / linalg 异步包装 | CPU/GPU 后端需要与 fiber 调度协作 | `*_async` 保持普通函数，返回同步值类型；`launch` 创建 task，`await` 等待；不在 kernel 元素循环中 yield |

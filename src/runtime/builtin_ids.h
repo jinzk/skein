@@ -629,7 +629,14 @@ enum bifs {
     B_linalg_identity,
     B_linalg_diag,
     /* Appended std.task.launch callable form. */
-    B_task_launch
+    B_task_launch,
+    /* Appended tensor extension op entry points. */
+    B_tensor_call,
+    B_tensor_has_op,
+    B_tensor_ops,
+    B_tensor_plugin_load,
+    B_tensor_plugin_unload,
+    B_tensor_plugin_list
 };
 
 #endif

@@ -1,4 +1,10 @@
 #include "builtins_tensor_internal.h"
+#include "native_policy.h"
+#include "tensor_op.h"
+#include "tensor_plugin.h"
+
+#include <cstring>
+#include <string>
 
 using namespace tensor_builtin;
 
@@ -40,6 +46,97 @@ struct value_t *apply_reduction(int functype, struct value_t *value,
     if (result.is_int)
         return newintval((long long)result.integer);
     return newfloatval(result.real);
+}
+
+const char *tensor_string_arg(int functype, struct value_t *value,
+                              const char *what) {
+    if (!value || value->type != T_string) {
+        yyerror("%s expects %s to be a string", tensor_builtin_name(functype),
+                what);
+        return NULL;
+    }
+    return ((struct string_value_t *)value)->value;
+}
+
+bool collect_tensor_op_inputs(int functype, struct value_t *value,
+                              std::vector<tensor_storage_ptr> &inputs) {
+    if (value && value->type == T_tensor) {
+        inputs.push_back(
+            tensor_storage_of((struct tensor_value_t *)value));
+        return true;
+    }
+    if (!value || value->type != T_list) {
+        yyerror("%s expects a tensor or a list of tensors",
+                tensor_builtin_name(functype));
+        return false;
+    }
+
+    const auto &items = ((struct list_value_t *)value)->payload->items;
+    inputs.reserve(items.size());
+    for (struct value_t *item : items) {
+        if (!item || item->type != T_tensor) {
+            yyerror("%s inputs must be tensors, got %s",
+                    tensor_builtin_name(functype), typename_of(item));
+            return false;
+        }
+        inputs.push_back(
+            tensor_storage_of((struct tensor_value_t *)item));
+    }
+    return true;
+}
+
+bool parse_tensor_op_options(int functype, struct value_t *value,
+                             tensor_op_options &options) {
+    if (!value)
+        return true;
+    if (value->type != T_dict) {
+        yyerror("%s options must be a dict", tensor_builtin_name(functype));
+        return false;
+    }
+
+    struct dict_value_t *dict = (struct dict_value_t *)value;
+    for (auto &entry : dict->payload->items) {
+        if (!entry.first || entry.first->type != T_string) {
+            yyerror("%s option keys must be strings",
+                    tensor_builtin_name(functype));
+            return false;
+        }
+        const char *key = ((struct string_value_t *)entry.first)->value;
+        if (std::strcmp(key, "deterministic") == 0) {
+            if (!entry.second || entry.second->type != T_bool) {
+                yyerror("%s: option deterministic expects bool",
+                        tensor_builtin_name(functype));
+                return false;
+            }
+            options.deterministic =
+                ((struct bool_value_t *)entry.second)->value;
+        } else if (std::strcmp(key, "allow_inplace") == 0) {
+            if (!entry.second || entry.second->type != T_bool) {
+                yyerror("%s: option allow_inplace expects bool",
+                        tensor_builtin_name(functype));
+                return false;
+            }
+            options.allow_inplace =
+                ((struct bool_value_t *)entry.second)->value;
+        } else {
+            yyerror("%s: unknown option %s", tensor_builtin_name(functype),
+                    key);
+            return false;
+        }
+    }
+    return true;
+}
+
+struct value_t *wrap_tensor_op_outputs(
+    std::vector<tensor_storage_ptr> &outputs) {
+    if (outputs.size() == 1)
+        return newtensorval(std::move(outputs[0]));
+
+    struct list_value_t *list = newlistval();
+    list->payload->items.reserve(outputs.size());
+    for (tensor_storage_ptr &output : outputs)
+        list->payload->items.push_back(newtensorval(std::move(output)));
+    return (struct value_t *)list;
 }
 
 } // namespace
@@ -158,6 +255,88 @@ struct value_t *call_tensor_ops_builtin(
                     : tensor_all_close(*left_storage, *right_storage, 1e-5,
                                        1e-8);
             return newboolval(equal);
+        }
+        case B_tensor_call: {
+            if (!check_arity_range(functype, args.size(), 2, 3))
+                return NULL;
+            const char *name = tensor_string_arg(functype, args[0], "name");
+            if (!name)
+                return NULL;
+
+            std::vector<tensor_storage_ptr> inputs;
+            if (!collect_tensor_op_inputs(functype, args[1], inputs))
+                return NULL;
+
+            tensor_op_options options;
+            if (args.size() == 3 &&
+                !parse_tensor_op_options(functype, args[2], options))
+                return NULL;
+
+            std::vector<tensor_storage_ptr> outputs;
+            if (!tensor_op_call(name, inputs, options, &outputs, &error))
+                return raise_tensor_error(error);
+            if (outputs.empty()) {
+                error.set("tensor.op_invalid",
+                          std::string("tensor op returned no outputs: ") +
+                              name);
+                return raise_tensor_error(error);
+            }
+            return wrap_tensor_op_outputs(outputs);
+        }
+        case B_tensor_has_op: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            const char *name = tensor_string_arg(functype, args[0], "name");
+            if (!name)
+                return NULL;
+            return newboolval(tensor_op_has(name));
+        }
+        case B_tensor_ops: {
+            if (!check_arity(functype, args.size(), 0))
+                return NULL;
+            struct list_value_t *list = newlistval();
+            for (const std::string &name : tensor_op_names())
+                list->payload->items.push_back(newstrval(name.c_str()));
+            return (struct value_t *)list;
+        }
+        case B_tensor_plugin_load: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            const char *path = tensor_string_arg(functype, args[0], "path");
+            if (!path)
+                return NULL;
+            if (!skein_native_load_allowed("std.tensor.plugin_load"))
+                return NULL;
+            tensor_plugin_info info;
+            if (!tensor_plugin_load(path, &info, &error))
+                return raise_tensor_error(error);
+            return newstrval(info.name.c_str());
+        }
+        case B_tensor_plugin_unload: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            const char *name = tensor_string_arg(functype, args[0], "name");
+            if (!name)
+                return NULL;
+            if (!tensor_plugin_unload(name, &error))
+                return raise_tensor_error(error);
+            return newboolval(true);
+        }
+        case B_tensor_plugin_list: {
+            if (!check_arity(functype, args.size(), 0))
+                return NULL;
+            struct list_value_t *list = newlistval();
+            for (const tensor_plugin_info &info : tensor_plugin_list()) {
+                struct dict_value_t *item = newdictval();
+                dict_append_item(item, newstrval("name"),
+                                 newstrval(info.name.c_str()));
+                dict_append_item(item, newstrval("path"),
+                                 newstrval(info.path.c_str()));
+                dict_append_item(item, newstrval("op_count"),
+                                 newintval((long long)info.op_count));
+                list->payload->items.push_back((struct value_t *)item);
+            }
+            return (struct value_t *)list;
         }
         default:
             yyerror("unknown built-in function %d", functype);

@@ -1,5 +1,6 @@
 #include "tensor_kernels.h"
 #include "tensor_linalg.h"
+#include "tensor_op.h"
 #include "tensor_simd.h"
 
 #include <cmath>
@@ -364,6 +365,136 @@ bool check_identity_diag() {
     return true;
 }
 
+bool scale2_op(const std::vector<tensor_storage_ptr> &inputs,
+               const tensor_op_options &options,
+               std::vector<tensor_storage_ptr> *outputs, void *user_data,
+               tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    tensor_storage_ptr result;
+    if (!tensor_scale(inputs[0], 2.0, false, 0, &result, error))
+        return false;
+    outputs->push_back(result);
+    return true;
+}
+
+struct test_op_owner : tensor_op_owner {
+    int binds = 0;
+    int unbinds = 0;
+
+    void bind() override { ++binds; }
+    void unbind() override { ++unbinds; }
+};
+
+bool check_tensor_op_registry() {
+    tensor_error error;
+
+    if (tensor_op_bind("test.missing", &error) ||
+        error.kind != "tensor.op_unknown") {
+        std::fprintf(stderr, "missing tensor op did not report unknown\n");
+        return false;
+    }
+
+    tensor_op_desc op;
+    op.name = "test.scale2";
+    op.version = 1;
+    op.flags = TENSOR_OP_FLAG_DETERMINISTIC;
+    op.input_count = 1;
+    op.output_count = 1;
+    op.call = scale2_op;
+
+    if (!tensor_op_register(op, &error)) {
+        std::fprintf(stderr, "tensor op registration failed: %s\n",
+                     error.message.c_str());
+        return false;
+    }
+    if (tensor_op_register(op, &error) || error.kind != "tensor.op_exists") {
+        std::fprintf(stderr, "duplicate tensor op was not rejected\n");
+        return false;
+    }
+
+    tensor_bound_op_ptr bound = tensor_op_bind(op.name, &error);
+    if (!bound || bound->desc.name != op.name) {
+        std::fprintf(stderr, "tensor op bind failed\n");
+        return false;
+    }
+
+    tensor_storage_ptr input = make_tensor(TENSOR_F64, {3}, {1.0, 2.0, 3.0});
+    std::vector<tensor_storage_ptr> inputs{input};
+    std::vector<tensor_storage_ptr> outputs;
+    tensor_op_options options;
+    if (!input ||
+        !tensor_op_call_bound(bound, inputs, options, &outputs, &error) ||
+        outputs.size() != 1 ||
+        !close_enough(tensor_read_double(*outputs[0], 0), 2.0, 1e-12) ||
+        !close_enough(tensor_read_double(*outputs[0], 2), 6.0, 1e-12)) {
+        std::fprintf(stderr, "bound tensor op call failed\n");
+        return false;
+    }
+
+    outputs.clear();
+    if (tensor_op_call_bound(bound, {}, options, &outputs, &error) ||
+        error.kind != "tensor.op_arity") {
+        std::fprintf(stderr, "tensor op arity was not validated\n");
+        return false;
+    }
+
+    outputs.clear();
+    if (!tensor_op_call(op.name, inputs, options, &outputs, &error) ||
+        outputs.size() != 1) {
+        std::fprintf(stderr, "named tensor op call failed\n");
+        return false;
+    }
+
+    auto owner = std::make_shared<test_op_owner>();
+    tensor_op_desc owned = op;
+    owned.name = "test.owned";
+    owned.owner = owner;
+    if (!tensor_op_register(owned, &error)) {
+        std::fprintf(stderr, "owned tensor op registration failed\n");
+        return false;
+    }
+    {
+        tensor_bound_op_ptr owned_bound = tensor_op_bind(owned.name, &error);
+        if (!owned_bound || owner->binds != 1) {
+            std::fprintf(stderr, "owned tensor op bind count mismatch\n");
+            return false;
+        }
+    }
+    if (owner->unbinds != 1) {
+        std::fprintf(stderr, "owned tensor op unbind count mismatch\n");
+        return false;
+    }
+    if (!tensor_op_unregister(owned.name, &error)) {
+        std::fprintf(stderr, "owned tensor op unregister failed\n");
+        return false;
+    }
+
+    if (!tensor_op_unregister(op.name, &error)) {
+        std::fprintf(stderr, "tensor op unregister failed\n");
+        return false;
+    }
+    if (tensor_op_bind(op.name, &error) ||
+        error.kind != "tensor.op_unknown") {
+        std::fprintf(stderr, "unregistered tensor op still resolves\n");
+        return false;
+    }
+
+    outputs.clear();
+    if (!tensor_op_call_bound(bound, inputs, options, &outputs, &error) ||
+        outputs.size() != 1) {
+        std::fprintf(stderr, "bound tensor op did not survive unregister\n");
+        return false;
+    }
+
+    if (tensor_op_unregister(op.name, &error) ||
+        error.kind != "tensor.op_unknown") {
+        std::fprintf(stderr, "missing tensor op unregister was not rejected\n");
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -374,7 +505,8 @@ int main() {
             return 1;
     }
     if (!check_matmul_f64() || !check_lu_det() || !check_lu_solve() ||
-        !check_lu_inverse() || !check_lu_invalid() || !check_identity_diag())
+        !check_lu_inverse() || !check_lu_invalid() || !check_identity_diag() ||
+        !check_tensor_op_registry())
         return 1;
     std::printf("tensor kernel tests passed\n");
     return 0;

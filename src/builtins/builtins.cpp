@@ -1331,6 +1331,11 @@ struct value_t *call_builtin_inner(int functype,
         }
     } else if (functype >= B_tensor_zeros && functype <= B_tensor_all_close) {
         /* Tensor builtins validate their own arity in call_tensor_builtin. */
+    } else if (functype == B_tensor_call || functype == B_tensor_has_op ||
+               functype == B_tensor_ops || functype == B_tensor_plugin_load ||
+               functype == B_tensor_plugin_unload ||
+               functype == B_tensor_plugin_list) {
+        /* Tensor extension entry points validate their own arity. */
     } else if (functype == B_linalg_solve ||
                functype == B_linalg_identity) {
         /* Internal linalg builtins validate their own arity. */
@@ -1349,6 +1354,11 @@ struct value_t *call_builtin_inner(int functype,
     if (functype >= B_complex_exp && functype <= B_complex_pow)
         return call_math_builtin(functype, args);
     if (functype >= B_tensor_zeros && functype <= B_tensor_all_close)
+        return call_tensor_builtin(functype, args);
+    if (functype == B_tensor_call || functype == B_tensor_has_op ||
+        functype == B_tensor_ops || functype == B_tensor_plugin_load ||
+        functype == B_tensor_plugin_unload ||
+        functype == B_tensor_plugin_list)
         return call_tensor_builtin(functype, args);
     if (functype == B_linalg_det || functype == B_linalg_solve ||
         functype == B_linalg_inverse || functype == B_linalg_identity ||

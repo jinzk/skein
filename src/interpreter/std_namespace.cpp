@@ -335,6 +335,12 @@ value_t *build_namespace_impl() {
         {"matmul", B_tensor_matmul},
         {"equal", B_tensor_equal},
         {"all_close", B_tensor_all_close},
+        {"call", B_tensor_call},
+        {"has_op", B_tensor_has_op},
+        {"ops", B_tensor_ops},
+        {"plugin_load", B_tensor_plugin_load},
+        {"plugin_unload", B_tensor_plugin_unload},
+        {"plugin_list", B_tensor_plugin_list},
     });
     root->payload->items.push_back(std::make_pair(
         newstrval("tensor"), tensor_module));

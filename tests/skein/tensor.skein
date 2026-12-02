@@ -380,6 +380,30 @@ ts_test("tensor equality helpers", func() {
   ts_true(std.tensor.all_close(i, j));
 });
 
+ts_test("tensor extension op registry", func() {
+  let a = std.tensor.from_list([1.0, 2.0]);
+  ts_true(std.tensor.has_op("copy"));
+  ts_false(std.tensor.has_op("missing.op"));
+
+  let names = std.tensor.ops();
+  let found = false;
+  for (let name in names) {
+    if (name == "copy") {
+      found = true;
+    }
+  }
+  ts_true(found);
+
+  ts_eq(std.tensor.to_list(std.tensor.call("copy", [a])), [1.0, 2.0]);
+  ts_eq(std.tensor.to_list(std.tensor.call("copy", a)), [1.0, 2.0]);
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.call("missing.op", [a]);
+  }), "tensor.op_unknown");
+  ts_error(func() {
+    std.tensor.call("copy", [a], {"unknown": true});
+  }, "unknown option");
+});
+
 ts_test("tensor matmul errors", func() {
   ts_eq(tensor_error_kind(func() {
     std.tensor.matmul(std.tensor.zeros([2, 2]), std.tensor.zeros([3, 2]));

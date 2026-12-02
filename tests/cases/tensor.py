@@ -20,9 +20,29 @@ def _run_file(directory, name, source):
     )
 
 
+def _tensor_plugin_path():
+    directory = os.path.dirname(os.path.abspath(BIN))
+    for name in (
+        "libskein_tensor_plugin.dll",
+        "skein_tensor_plugin.dll",
+        "skein_tensor_plugin.so",
+        "libskein_tensor_plugin.so",
+        "libskein_tensor_plugin.dylib",
+    ):
+        candidate = os.path.join(directory, name)
+        if os.path.exists(candidate):
+            return candidate
+    return None
+
+
 def run_cases():
     run_skein("tensor.skein")
     run_skein("linalg.skein")
+
+    plugin = _tensor_plugin_path()
+    if plugin:
+        os.environ["SKEIN_TEST_TENSOR_PLUGIN"] = plugin
+        run_skein("tensor_plugin.skein")
 
     check(
         "tensor type annotation",

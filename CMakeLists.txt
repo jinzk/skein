@@ -226,6 +226,8 @@ endif()
 add_library(skein_runtime STATIC
   src/runtime/valuetype.cpp
   src/runtime/tensor.cpp
+  src/runtime/tensor_op.cpp
+  src/runtime/tensor_plugin.cpp
   src/runtime/tensor_ops.cpp
   src/runtime/tensor_kernels.cpp
   src/runtime/tensor_simd.cpp
@@ -1060,6 +1062,13 @@ if(BUILD_TESTING)
     )
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
       target_compile_options(skein_native_module PRIVATE -Wall -Wextra)
+    endif()
+    add_library(skein_tensor_plugin SHARED tests/native/tensor_plugin.cpp)
+    target_include_directories(skein_tensor_plugin PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/runtime
+    )
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+      target_compile_options(skein_tensor_plugin PRIVATE -Wall -Wextra)
     endif()
     set(SKEIN_TEST_COMMAND
       ${Python3_EXECUTABLE}

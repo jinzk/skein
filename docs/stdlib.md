@@ -853,6 +853,14 @@ tensor.sum(t) / mean(t) / min(t) / max(t) -> number
 tensor.matmul(a, b)                       -> tensor
 tensor.equal(a, b)                        -> bool
 tensor.all_close(a, b)                    -> bool
+
+tensor.call(name, inputs[, options])      -> tensor | list[tensor]
+tensor.has_op(name)                       -> bool
+tensor.ops()                              -> list[string]
+
+tensor.plugin_load(path)                  -> string
+tensor.plugin_unload(name)                -> bool
+tensor.plugin_list()                      -> list[dict]
 ```
 
 规则：
@@ -888,6 +896,23 @@ tensor.all_close(a, b)                    -> bool
 - tensor 相等按 dtype、shape 和逐元素值比较；空 tensor 为假值；
 - tensor 不可作为 dict / set key。
 
+扩展 op：
+
+- `tensor.call(name, inputs[, options])` 调用注册表中的 op；`inputs` 可以是单个 tensor 或 tensor 列表；
+- `options` 支持 `deterministic`；`allow_inplace` 为预留选项，第一版不会把输入作为可写别名传给 op；未知 key 报错；
+- 单个输出直接返回 tensor，多输出返回 `list[tensor]`；
+- `tensor.has_op(name)` 查询 op，`tensor.ops()` 返回已注册 op 名列表；
+- 第一版内置示例 op 为 `copy`；矩阵算法和后端插件后续通过独立 tensor 插件 ABI 注册；
+- 扩展 op 默认保持值语义：输入只读，输出是新 tensor；原地写需要后续受控 ABI。
+
+Tensor 插件：
+
+- `tensor.plugin_load(path)` 加载 `.dll` / `.so` / `.dylib`，返回插件名；
+- `tensor.plugin_unload(name)` 严格卸载；还有 bound op、active call 或 pending async 时返回 `tensor.plugin_busy`；
+- `tensor.plugin_list()` 返回 `{name, path, op_count}` 列表；
+- 插件 ABI 独立于 `skein_module`，通过 opaque `skein_tensor` 和 `skein_tensor_api` 访问数据；
+- 第三方模块内加载仍受 `SKEIN_ALLOW_NATIVE` 和 check-only 策略约束。
+
 错误 kind：
 
 | kind | 触发条件 |
@@ -900,6 +925,16 @@ tensor.all_close(a, b)                    -> bool
 | `tensor.overflow` | 整数算术、整数归约/点积/矩阵乘或索引元数据溢出 |
 | `tensor.not_contiguous` | 非连续布局无法做 reshape |
 | `tensor.unsupported_dtype` | 未知 dtype，或整数 tensor 调用 `tensor.div` |
+| `tensor.op_unknown` | 扩展 op 未注册 |
+| `tensor.op_exists` | 重复注册扩展 op |
+| `tensor.op_arity` | 扩展 op 输入数量不匹配 |
+| `tensor.op_invalid` | op 描述符非法或输出数量不对 |
+| `tensor.op_error` | 扩展 op 执行失败或抛出异常 |
+| `tensor.plugin_load` | 无法打开或初始化 tensor 插件 |
+| `tensor.plugin_not_loaded` | 卸载未加载的 tensor 插件 |
+| `tensor.plugin_busy` | 仍有 bound op、active call 或 pending async |
+| `tensor.plugin_unloading` | 插件正在卸载 |
+| `tensor.abi_mismatch` | tensor 插件 ABI 版本或描述符不匹配 |
 
 ### std.linalg
 
@@ -4998,6 +5033,12 @@ std.tensor.max
 std.tensor.matmul
 std.tensor.equal
 std.tensor.all_close
+std.tensor.call
+std.tensor.has_op
+std.tensor.ops
+std.tensor.plugin_load
+std.tensor.plugin_unload
+std.tensor.plugin_list
 
 std.console.write
 std.console.write_line

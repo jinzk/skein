@@ -35,6 +35,12 @@ const char *tensor_builtin_name(int functype) {
         case B_tensor_matmul: return "std.tensor.matmul";
         case B_tensor_equal: return "std.tensor.equal";
         case B_tensor_all_close: return "std.tensor.all_close";
+        case B_tensor_call: return "std.tensor.call";
+        case B_tensor_has_op: return "std.tensor.has_op";
+        case B_tensor_ops: return "std.tensor.ops";
+        case B_tensor_plugin_load: return "std.tensor.plugin_load";
+        case B_tensor_plugin_unload: return "std.tensor.plugin_unload";
+        case B_tensor_plugin_list: return "std.tensor.plugin_list";
         default: return "tensor function";
     }
 }
@@ -45,6 +51,11 @@ struct value_t *call_tensor_builtin(
     if (functype >= B_tensor_zeros && functype <= B_tensor_astype)
         return call_tensor_storage_builtin(functype, args);
     if (functype >= B_tensor_add && functype <= B_tensor_all_close)
+        return call_tensor_ops_builtin(functype, args);
+    if (functype == B_tensor_call || functype == B_tensor_has_op ||
+        functype == B_tensor_ops || functype == B_tensor_plugin_load ||
+        functype == B_tensor_plugin_unload ||
+        functype == B_tensor_plugin_list)
         return call_tensor_ops_builtin(functype, args);
     yyerror("unknown built-in function %d", functype);
     return NULL;

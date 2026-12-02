@@ -470,4 +470,23 @@ ts_test("linalg convenience constructor rank errors", func() {
   }), "tensor.rank");
 });
 
+ts_test("linalg softmax helpers", func() {
+  let logits = linalg.vector([1.0, 2.0, 3.0]);
+  let probabilities = linalg.softmax(logits);
+  ts_true(std.math.abs(std.tensor.sum(probabilities.to_tensor()) - 1.0) <
+          0.000000001);
+  let log_probabilities = linalg.log_softmax(logits);
+  ts_true(std.math.abs(
+    std.math.log(probabilities.get(0)) - log_probabilities.get(0)) <
+    0.000000001);
+  ts_true(std.math.abs(
+    std.math.log(probabilities.get(2)) - log_probabilities.get(2)) <
+    0.000000001);
+
+  let f32_logits = linalg.vector([1.0, 2.0, 3.0], "f32");
+  ts_eq(std.tensor.dtype(linalg.softmax(f32_logits).to_tensor()), "f32");
+  ts_eq(std.tensor.to_list(linalg.softmax(linalg.vector([])).to_tensor()),
+        []);
+});
+
 ts_finish();

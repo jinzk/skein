@@ -347,6 +347,56 @@ package linalg {
     return Matrix.new(std.tensor.call(op, [value]));
   }
 
+  export func softmax(v: Vector): Vector {
+    let n = v.len();
+    if (n == 0) {
+      return v;
+    }
+    let values = std.tensor.to_list(v.to_tensor());
+    let largest = values[0];
+    for (let value in values) {
+      if (value > largest) {
+        largest = value;
+      }
+    }
+    let exps = [];
+    let total = 0.0;
+    for (let value in values) {
+      let e = std.math.exp(value - largest);
+      exps = std.list.append(exps, e);
+      total = total + e;
+    }
+    let out = [];
+    for (let value in exps) {
+      out = std.list.append(out, value / total);
+    }
+    return vector(out, std.tensor.dtype(v.to_tensor()));
+  }
+
+  export func log_softmax(v: Vector): Vector {
+    let n = v.len();
+    if (n == 0) {
+      return v;
+    }
+    let values = std.tensor.to_list(v.to_tensor());
+    let largest = values[0];
+    for (let value in values) {
+      if (value > largest) {
+        largest = value;
+      }
+    }
+    let total = 0.0;
+    for (let value in values) {
+      total = total + std.math.exp(value - largest);
+    }
+    let log_total = std.math.log(total);
+    let out = [];
+    for (let value in values) {
+      out = std.list.append(out, value - largest - log_total);
+    }
+    return vector(out, std.tensor.dtype(v.to_tensor()));
+  }
+
   export func spectral_norm(a: Matrix): number {
     let factors = svd(a);
     let singular = std.tensor.to_list(factors[1].to_tensor());

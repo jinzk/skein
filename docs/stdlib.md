@@ -1041,6 +1041,8 @@ linalg.rank(a)              -> int
 linalg.condition_number(a)  -> number
 linalg.spectral_norm(a)     -> number
 linalg.nuclear_norm(a)      -> number
+linalg.softmax(v)           -> Vector
+linalg.log_softmax(v)       -> Vector
 linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
@@ -1109,6 +1111,8 @@ linalg.diag(v)              -> Matrix
   秩亏时返回 `inf`；需要 `svd` op；
 - `linalg.spectral_norm` 返回最大奇异值；`linalg.nuclear_norm` 返回奇异值之和；
   两者都需要 `svd` op；
+- `linalg.softmax` / `log_softmax` 对 Vector 做数值稳定的 softmax /
+  log-softmax，保持输入 dtype；空 Vector 返回空 Vector；
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
   奇异矩阵返回 `0.0`，`0x0` 矩阵返回 `1.0`；
 - `det` 的非方阵报 `linalg.not_square`，整数或未知 dtype 报

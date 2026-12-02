@@ -336,6 +336,47 @@ package linalg {
     return [Vector.new(outputs[0]), Vector.new(outputs[1])];
   }
 
+  export func least_squares(a: Matrix, b: Vector): Vector {
+    if (a.rows() < a.cols()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch",
+        "least_squares requires rows >= columns"));
+    }
+    if (b.len() != a.rows()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch",
+        "least_squares right-hand side length mismatch"));
+    }
+    let factors = qr(a);
+    let q = factors[0].to_tensor();
+    let r = factors[1].to_tensor();
+    let b_column = std.tensor.reshape(b.to_tensor(), [b.len(), 1]);
+    let qtb = std.tensor.matmul(std.tensor.transpose(q), b_column);
+    let x = std._linalg.solve(r, qtb);
+    return Vector.new(std.tensor.reshape(x, [a.cols()]));
+  }
+
+  export func pseudo_inverse(a: Matrix): Matrix {
+    let factors = svd(a);
+    let singular = std.tensor.to_list(factors[1].to_tensor());
+    let dtype = std.tensor.dtype(a.to_tensor());
+    let tolerance = dtype == "f32" ? 0.000001 : 0.000000000001;
+    let inverse_values = [];
+    for (let value in singular) {
+      if (value > tolerance) {
+        inverse_values = std.list.append(inverse_values, 1.0 / value);
+      } else {
+        inverse_values = std.list.append(inverse_values, 0.0);
+      }
+    }
+    let inverse_diag = diag(vector(inverse_values, dtype));
+    return Matrix.new(std.tensor.matmul(
+      std.tensor.matmul(
+        std.tensor.transpose(factors[2].to_tensor()),
+        inverse_diag.to_tensor()),
+      std.tensor.transpose(factors[0].to_tensor())));
+  }
+
   export func det(m: Matrix): number {
     return std._linalg.det(m.to_tensor());
   }

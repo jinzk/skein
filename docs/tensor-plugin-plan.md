@@ -162,6 +162,7 @@ tensor.abi_mismatch
 - `std.tensor.set_backend` / `clear_backend` / `backend` 已实现，第一版支持 `matmul` 覆盖；
 - 可选 OpenBLAS 测试插件 `tests/native/openblas_plugin.cpp`，通过 `SKEIN_BUILD_OPENBLAS_PLUGIN=ON` 构建；
 - `linalg.qr` / `linalg.svd` / `linalg.eigh` / `linalg.eigvals` ??? `qr` / `svd` / `eigh` / `eigvals` op ?? OpenBLAS ???`f32` ?? `*_f32` op??????????
+- `linalg.least_squares` / `linalg.pseudo_inverse` ??? QR / SVD ??? API ???
 - 现有 `det` / `solve` / `inverse` 保留 core 实现；
 - 之后才考虑 `matmul` 等核心 op 的后端覆盖和 priority。
 

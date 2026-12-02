@@ -81,6 +81,18 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_eq(std.list.sort(std.tensor.to_list(eigvals32[0].to_tensor())),
         [1.0, 3.0]);
 
+  let ls_a = linalg.matrix([[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]]);
+  let ls_b = linalg.vector([1.0, 2.0, 2.0]);
+  let ls_x = linalg.least_squares(ls_a, ls_b);
+  ts_true(std.tensor.all_close(
+    ls_x.to_tensor(),
+    std.tensor.from_list([0.6666666666666666, 0.5])));
+
+  let pinv = linalg.pseudo_inverse(Matrix.new(a));
+  ts_eq(std.tensor.shape(pinv.to_tensor()), [3, 2]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(std.tensor.matmul(a, pinv.to_tensor()), a), a));
+
   let af = std.tensor.from_list(
     [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "f32");
   let bf = std.tensor.from_list(

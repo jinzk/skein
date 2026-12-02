@@ -415,6 +415,65 @@ package linalg {
     return matrix(rows, dtype);
   }
 
+  export func linear(x: Matrix, weight: Matrix,
+                     bias = null): Matrix {
+    if (x.cols() != weight.rows()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "linear input/weight shapes do not match"));
+    }
+    if (bias != null && bias.len() != weight.cols()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "linear bias length does not match"));
+    }
+    let output = matmul(x, weight);
+    if (bias == null) {
+      return output;
+    }
+    let dtype = std.tensor.dtype(output.to_tensor());
+    let bias_values = std.tensor.to_list(bias.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < output.rows()) {
+      let values = std.tensor.to_list(output.row(i).to_tensor());
+      let row = [];
+      let j = 0;
+      while (j < (values).length()) {
+        row = std.list.append(row, values[j] + bias_values[j]);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    return matrix(rows, dtype);
+  }
+
+  export func padding_mask(lengths: Vector, max_length: int): Matrix {
+    if (max_length < 0) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "padding_mask requires non-negative length"));
+    }
+    let values = std.tensor.to_list(lengths.to_tensor());
+    if ((values).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, max_length]));
+    }
+    let rows = [];
+    for (let value in values) {
+      let length = int(value);
+      if (length < 0) {
+        std.error.fail!(std.error.new(
+          "linalg.index", "padding_mask length must be non-negative"));
+      }
+      let row = [];
+      let j = 0;
+      while (j < max_length) {
+        row = std.list.append(row, j < length ? 1.0 : 0.0);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+    }
+    return matrix(rows);
+  }
+
   export func embedding_lookup(table: Matrix, indices: Vector): Matrix {
     let dim = table.cols();
     let dtype = std.tensor.dtype(table.to_tensor());
@@ -593,6 +652,55 @@ package linalg {
       i = i + 1;
     }
     return matrix(output, dtype);
+  }
+
+  export func cross_entropy(logits: Matrix, targets: Vector): number {
+    if (targets.len() != logits.rows()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch",
+        "cross_entropy target count does not match logits rows"));
+    }
+    if (logits.rows() == 0) {
+      return 0.0;
+    }
+    let total = 0.0;
+    let i = 0;
+    while (i < logits.rows()) {
+      let target = int(targets.get(i));
+      if (target < 0 || target >= logits.cols()) {
+        std.error.fail!(std.error.new(
+          "linalg.index", "cross_entropy target out of range"));
+      }
+      let log_probabilities = log_softmax(logits.row(i));
+      total = total - log_probabilities.get(target);
+      i = i + 1;
+    }
+    return total / float(logits.rows());
+  }
+
+  export func masked_fill(x: Matrix, mask: Matrix, value: number): Matrix {
+    if (x.rows() != mask.rows() || x.cols() != mask.cols()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "masked_fill shape mismatch"));
+    }
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < x.cols()) {
+        let selected = mask.get(i, j) > 0;
+        row = std.list.append(row, selected ? x.get(i, j) : value);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, x.cols()], dtype));
+    }
+    return matrix(rows, dtype);
   }
 
   export func softmax(v: Vector): Vector {

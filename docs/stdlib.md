@@ -1049,6 +1049,10 @@ linalg.one_hot(indices, classes[, dtype]) -> Matrix
 linalg.layer_norm(x[, eps]) -> Matrix
 linalg.rms_norm(x[, eps])   -> Matrix
 linalg.embedding_lookup(table, indices) -> Matrix
+linalg.linear(x, weight[, bias]) -> Matrix
+linalg.padding_mask(lengths, max_length) -> Matrix
+linalg.cross_entropy(logits, targets) -> number
+linalg.masked_fill(x, mask, value) -> Matrix
 linalg.attention(query, key, value[, causal[, mask]]) -> Matrix
 linalg.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 linalg.det(m)               -> number
@@ -1129,6 +1133,12 @@ linalg.diag(v)              -> Matrix
 - `linalg.rms_norm(x[, eps])` 按行做 RMS normalization，默认 `eps = 1e-5`；
 - `linalg.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
   `len(indices) x table.cols()`；越界报 `linalg.index`；
+- `linalg.linear(x, weight[, bias])` 计算 `x * weight + bias`；
+  `x.cols()` 必须等于 `weight.rows()`，bias 长度必须等于 `weight.cols()`；
+- `linalg.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
+  的 0/1 mask，长度不足部分为 0；
+- `linalg.cross_entropy(logits, targets)` 返回平均交叉熵；targets 是每行类别索引；
+- `linalg.masked_fill(x, mask, value)` 对 mask 为 0 的位置填入 value；
 - `linalg.attention(query, key, value[, causal[, mask]])` 计算二维 scaled
   dot-product attention：`softmax(Q K^T / sqrt(d)) V`；`causal = true` 时应用
   下三角 mask，要求 query / key 行数一致；`mask` 是 `query.rows x key.rows`

@@ -561,6 +561,25 @@ ts_test("linalg embedding and attention", func() {
   ts_eq(std.tensor.shape(multi.to_tensor()), [1, 2]);
   ts_true(std.math.abs(std.tensor.sum(multi.to_tensor()) -
                        12.310585786300049) < 0.000001);
+
+  let linear = linalg.linear(
+    linalg.matrix([[1.0, 2.0]]),
+    linalg.matrix([[1.0, 0.0], [0.0, 1.0]]),
+    linalg.vector([10.0, 20.0]));
+  ts_eq(std.tensor.to_list(linear.to_tensor()), [11.0, 22.0]);
+  ts_eq(std.tensor.to_list(
+          linalg.padding_mask(linalg.vector([2.0, 1.0]), 3).to_tensor()),
+        [1.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
+
+  ts_true(std.math.abs(
+    linalg.cross_entropy(
+      linalg.matrix([[2.0, 0.0]]), linalg.vector([0.0])) -
+    0.1269280110429725) < 0.000000001);
+  ts_eq(std.tensor.to_list(
+          linalg.masked_fill(
+            linalg.matrix([[1.0, 2.0], [3.0, 4.0]]),
+            linalg.matrix([[1.0, 0.0], [0.0, 1.0]]), -1.0).to_tensor()),
+        [1.0, -1.0, -1.0, 4.0]);
 });
 
 ts_finish();

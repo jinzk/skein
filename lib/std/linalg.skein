@@ -54,6 +54,17 @@ package linalg {
       return Vector.new(std.tensor.neg(self._t));
     }
 
+    func norm(self): number {
+      let total = 0.0;
+      let i = 0;
+      while (i < self.len()) {
+        let value = float(self.get(i));
+        total = total + value * value;
+        i = i + 1;
+      }
+      return std.math.sqrt(total);
+    }
+
     func to_tensor(self): tensor {
       return self._t;
     }
@@ -119,6 +130,39 @@ package linalg {
 
     func neg(self): Matrix {
       return Matrix.new(std.tensor.neg(self._t));
+    }
+
+    func transpose(self): Matrix {
+      return Matrix.new(std.tensor.transpose(self._t));
+    }
+
+    func trace(self): number {
+      if (self.rows() != self.cols()) {
+        std.error.fail!(
+          std.error.new("linalg.not_square", "trace requires a square matrix"));
+      }
+      let total = 0.0;
+      let i = 0;
+      while (i < self.rows()) {
+        total = total + float(self.get(i, i));
+        i = i + 1;
+      }
+      return total;
+    }
+
+    func norm(self): number {
+      let total = 0.0;
+      let i = 0;
+      while (i < self.rows()) {
+        let j = 0;
+        while (j < self.cols()) {
+          let value = float(self.get(i, j));
+          total = total + value * value;
+          j = j + 1;
+        }
+        i = i + 1;
+      }
+      return std.math.sqrt(total);
     }
 
     func to_tensor(self): tensor {
@@ -226,5 +270,13 @@ package linalg {
 
   export func inverse(a: Matrix): Matrix {
     return Matrix.new(std._linalg.inverse(a.to_tensor()));
+  }
+
+  export func identity(n: int, dtype: string = "f64"): Matrix {
+    return Matrix.new(std._linalg.identity(n, dtype));
+  }
+
+  export func diag(v: Vector): Matrix {
+    return Matrix.new(std._linalg.diag(v.to_tensor()));
   }
 }

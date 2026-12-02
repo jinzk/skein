@@ -327,6 +327,43 @@ bool check_lu_invalid() {
     return true;
 }
 
+bool check_identity_diag() {
+    tensor_error error;
+    tensor_storage_ptr identity;
+    if (!tensor_identity(TENSOR_F64, 3, &identity, &error)) {
+        std::fprintf(stderr, "identity allocation failed\n");
+        return false;
+    }
+    for (std::size_t i = 0; i < 3; ++i) {
+        for (std::size_t j = 0; j < 3; ++j) {
+            const double expected = i == j ? 1.0 : 0.0;
+            if (!close_enough(tensor_read_double(*identity, i * 3 + j),
+                              expected, 1e-12)) {
+                std::fprintf(stderr, "identity value mismatch\n");
+                return false;
+            }
+        }
+    }
+
+    tensor_storage_ptr vector =
+        make_tensor(TENSOR_F64, {3}, {2.0, 3.0, 4.0});
+    tensor_storage_ptr diagonal;
+    if (!vector || !tensor_diag(vector, &diagonal, &error)) {
+        std::fprintf(stderr, "diag allocation failed\n");
+        return false;
+    }
+    const double expected[] = {2.0, 0.0, 0.0, 0.0, 3.0, 0.0,
+                               0.0, 0.0, 4.0};
+    for (std::size_t i = 0; i < 9; ++i) {
+        if (!close_enough(tensor_read_double(*diagonal, i), expected[i],
+                          1e-12)) {
+            std::fprintf(stderr, "diag value mismatch\n");
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -337,7 +374,7 @@ int main() {
             return 1;
     }
     if (!check_matmul_f64() || !check_lu_det() || !check_lu_solve() ||
-        !check_lu_inverse() || !check_lu_invalid())
+        !check_lu_inverse() || !check_lu_invalid() || !check_identity_diag())
         return 1;
     std::printf("tensor kernel tests passed\n");
     return 0;

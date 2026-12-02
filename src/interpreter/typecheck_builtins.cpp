@@ -1886,6 +1886,10 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
         case B_linalg_inverse:
             return builtin_sig({tensor_type()}, tensor_type());
+        case B_linalg_identity:
+            return poly_builtin({integer(), text()}, tensor_type(), 1);
+        case B_linalg_diag:
+            return builtin_sig({tensor_type()}, tensor_type());
         case B_math_gcd:
         case B_math_lcm:
             return builtin_sig({integer(), integer()}, integer());

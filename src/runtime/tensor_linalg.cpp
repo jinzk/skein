@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <utility>
 
@@ -221,4 +222,63 @@ bool tensor_lu_inverse(const tensor_lu &factor, tensor_storage_ptr *out,
             return false;
     }
     return tensor_lu_solve(factor, identity, out, error);
+}
+
+bool tensor_identity(tensor_dtype dtype, std::size_t n,
+                     tensor_storage_ptr *out, tensor_error *error) {
+    tensor_storage_ptr result =
+        tensor_new_storage(dtype, {n, n}, error);
+    if (!result)
+        return false;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (!tensor_write_double(*result, i * n + i, 1.0, error))
+            return false;
+    }
+    *out = std::move(result);
+    return true;
+}
+
+bool tensor_diag(const tensor_storage_ptr &vector, tensor_storage_ptr *out,
+                 tensor_error *error) {
+    if (!vector) {
+        fail(error, "tensor.shape", "cannot build diag from an empty tensor");
+        return false;
+    }
+    if (vector->rank() != 1) {
+        fail(error, "tensor.rank", "diag requires a rank-1 vector");
+        return false;
+    }
+    const std::size_t n = vector->count();
+    tensor_storage_ptr result =
+        tensor_new_storage(vector->dtype, {n, n}, error);
+    if (!result)
+        return false;
+
+    const bool integer =
+        vector->dtype == TENSOR_I32 || vector->dtype == TENSOR_I64;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (integer) {
+            std::size_t offset = 0;
+            if (!vector->flat_byte_offset(i, &offset)) {
+                fail(error, "tensor.index", "invalid vector index");
+                return false;
+            }
+            std::int64_t value = 0;
+            if (vector->dtype == TENSOR_I32) {
+                std::int32_t narrow = 0;
+                std::memcpy(&narrow, vector->bytes() + offset, sizeof(narrow));
+                value = narrow;
+            } else {
+                std::memcpy(&value, vector->bytes() + offset, sizeof(value));
+            }
+            if (!tensor_write_int64(*result, i * n + i, value, error))
+                return false;
+        } else if (!tensor_write_double(
+                       *result, i * n + i, tensor_read_double(*vector, i),
+                       error)) {
+            return false;
+        }
+    }
+    *out = std::move(result);
+    return true;
 }

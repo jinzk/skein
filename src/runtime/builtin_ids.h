@@ -625,7 +625,9 @@ enum bifs {
     /* Appended internal std._linalg kernels. */
     B_linalg_det,
     B_linalg_solve,
-    B_linalg_inverse
+    B_linalg_inverse,
+    B_linalg_identity,
+    B_linalg_diag
 };
 
 #endif

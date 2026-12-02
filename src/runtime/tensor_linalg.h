@@ -24,5 +24,9 @@ bool tensor_lu_solve(const tensor_lu &factor, const tensor_storage_ptr &rhs,
                      tensor_storage_ptr *out, tensor_error *error);
 bool tensor_lu_inverse(const tensor_lu &factor, tensor_storage_ptr *out,
                        tensor_error *error);
+bool tensor_identity(tensor_dtype dtype, std::size_t n,
+                     tensor_storage_ptr *out, tensor_error *error);
+bool tensor_diag(const tensor_storage_ptr &vector, tensor_storage_ptr *out,
+                 tensor_error *error);
 
 #endif

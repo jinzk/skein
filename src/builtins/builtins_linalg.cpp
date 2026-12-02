@@ -108,6 +108,66 @@ struct value_t *call_linalg_builtin(
                 return raise_linalg_error(error);
             return newtensorval(std::move(result));
         }
+        case B_linalg_identity: {
+            if (args.size() < 1 || args.size() > 2) {
+                yyerror("std._linalg.identity expects 1 or 2 arguments, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            if (!args[0] || args[0]->type != T_int ||
+                ((struct int_value_t *)args[0])->value < 0) {
+                tensor_error error;
+                error.set("tensor.shape",
+                          "identity size must be a non-negative integer");
+                return raise_linalg_error(error);
+            }
+            tensor_dtype dtype = TENSOR_F64;
+            if (args.size() == 2) {
+                if (!args[1] || args[1]->type != T_string) {
+                    tensor_error error;
+                    error.set("tensor.dtype_mismatch",
+                              "identity dtype must be a string");
+                    return raise_linalg_error(error);
+                }
+                const char *name = ((struct string_value_t *)args[1])->value;
+                if (!tensor_dtype_parse(name, &dtype)) {
+                    tensor_error error;
+                    error.set("tensor.unsupported_dtype",
+                              std::string("unsupported tensor dtype: ") +
+                                  (name ? name : ""));
+                    return raise_linalg_error(error);
+                }
+            }
+            tensor_error error;
+            tensor_storage_ptr result;
+            if (!tensor_identity(
+                    dtype, (std::size_t)((struct int_value_t *)args[0])->value,
+                    &result, &error))
+                return raise_linalg_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_linalg_diag: {
+            if (args.size() != 1) {
+                yyerror("std._linalg.diag expects 1 argument, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            struct tensor_value_t *value =
+                require_tensor(args[0], "std._linalg.diag");
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &storage = value->value.read();
+            if (!storage) {
+                tensor_error error;
+                error.set("tensor.shape", "cannot build diag from an empty tensor");
+                return raise_linalg_error(error);
+            }
+            tensor_error error;
+            tensor_storage_ptr result;
+            if (!tensor_diag(storage, &result, &error))
+                return raise_linalg_error(error);
+            return newtensorval(std::move(result));
+        }
         default:
             yyerror("unknown built-in function %d", functype);
             return NULL;

@@ -49,6 +49,38 @@ ts_test("matrix and vector element access", func() {
   ts_eq(vchanged.get(1), 8.0);
 });
 
+ts_test("matrix identity and diag", func() {
+  let i = linalg.identity(3);
+  ts_eq(std.tensor.shape(i.to_tensor()), [3, 3]);
+  ts_eq(std.tensor.to_list(i.to_tensor()),
+        [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+  ts_eq(std.tensor.dtype(i.to_tensor()), "f64");
+
+  let ii = linalg.identity(2, "i32");
+  ts_eq(std.tensor.dtype(ii.to_tensor()), "i32");
+  ts_eq(std.tensor.to_list(ii.to_tensor()), [1, 0, 0, 1]);
+
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0, 3.0]));
+  let d = linalg.diag(v);
+  ts_eq(std.tensor.shape(d.to_tensor()), [3, 3]);
+  ts_eq(std.tensor.to_list(d.to_tensor()),
+        [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 3.0]);
+
+  ts_eq(std.tensor.shape(linalg.identity(0).to_tensor()), [0, 0]);
+  ts_eq(std.tensor.shape(
+          linalg.diag(Vector.new(std.tensor.zeros([0]))).to_tensor()),
+        [0, 0]);
+});
+
+ts_test("matrix identity errors", func() {
+  ts_eq(linalg_error_kind(func() {
+    linalg.identity(-1);
+  }), "tensor.shape");
+  ts_eq(linalg_error_kind(func() {
+    linalg.identity(2, "i8");
+  }), "tensor.unsupported_dtype");
+});
+
 ts_test("matrix and vector operators", func() {
   let a = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
   let b = Matrix.new(std.tensor.from_list([[5.0, 6.0], [7.0, 8.0]]));
@@ -347,6 +379,33 @@ ts_test("matrix inverse errors", func() {
   ts_eq(linalg_error_kind(func() {
     linalg.inverse(Matrix.new(std.tensor.zeros([2, 2], "i32")));
   }), "tensor.unsupported_dtype");
+});
+
+ts_test("matrix transpose trace and norm", func() {
+  let m = linalg_matrix();
+  let tr = m.transpose();
+  ts_eq(std.tensor.shape(tr.to_tensor()), [3, 2]);
+  ts_eq(std.tensor.to_list(tr.to_tensor()),
+        [1.0, 4.0, 2.0, 5.0, 3.0, 6.0]);
+
+  let square = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
+  ts_eq(square.trace(), 5.0);
+  ts_true(std.math.abs(square.norm() - std.math.sqrt(30.0)) < 0.000001);
+
+  let v = Vector.new(std.tensor.from_list([3.0, 4.0]));
+  ts_eq(v.norm(), 5.0);
+
+  let empty = Matrix.new(std.tensor.zeros([0, 0]));
+  ts_eq(empty.trace(), 0.0);
+  ts_eq(empty.norm(), 0.0);
+  ts_eq(Vector.new(std.tensor.zeros([0])).norm(), 0.0);
+});
+
+ts_test("matrix trace shape error", func() {
+  let m = Matrix.new(std.tensor.zeros([2, 3]));
+  ts_eq(linalg_error_kind(func() {
+    m.trace();
+  }), "linalg.not_square");
 });
 
 ts_finish();

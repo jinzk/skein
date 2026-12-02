@@ -926,10 +926,14 @@ Matrix.new(t)               -> Matrix   // rank 2 校验
 v.len() / v.to_tensor() / v.contiguous()
 v.get(i)                    -> number
 v.set(i, value)             -> Vector
+v.norm()                    -> number
 
 m.rows() / m.cols() / m.to_tensor() / m.contiguous()
 m.get(i, j)                 -> number
 m.set(i, j, value)          -> Matrix
+m.transpose()               -> Matrix
+m.trace()                   -> number
+m.norm()                    -> number
 
 m.row(i)                    -> Vector
 m.col(j)                    -> Vector
@@ -942,6 +946,8 @@ linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
 linalg.inverse(a)           -> Matrix
+linalg.identity(n, dtype = "f64") -> Matrix
+linalg.diag(v)              -> Matrix
 ```
 
 `import std.linalg;` 后类型名 `Vector` / `Matrix` 直接可见。
@@ -958,6 +964,10 @@ linalg.inverse(a)           -> Matrix
 - `Matrix * number` / `Vector * number` 是 scalar 乘法，不是矩阵乘；
   矩阵乘使用 `linalg.matmul`；
 - 一元负号使用 `m.neg()` / `v.neg()`；当前语言不重载 unary `-`；
+- `m.transpose()` 返回共享视图；`m.trace()` 要求方阵，否则报
+  `linalg.not_square`；
+- `m.norm()` 使用 Frobenius 范数，`v.norm()` 使用欧几里得范数；
+  空矩阵 / 空向量的 norm 为 `0.0`；
 - `row` / `col` 返回共享 tensor 视图；`col` 通常是 strided，需要 SIMD 时先
   调用 `contiguous()`；
 - `row` / `col` 的写入不会隐式写回父矩阵；
@@ -974,7 +984,9 @@ linalg.inverse(a)           -> Matrix
   `solve_vector(a, b)` 要求 `b` 是长度 `n` 的 Vector；两者都要求 dtype
   一致，奇异矩阵报 `linalg.singular`；
 - `inverse(a)` 只接受 `f32` / `f64` 方阵，等价于 `solve(a, I)`；
-  奇异矩阵报 `linalg.singular`，`0x0` 矩阵返回 `0x0` 矩阵。
+  奇异矩阵报 `linalg.singular`，`0x0` 矩阵返回 `0x0` 矩阵；
+- `identity(n, dtype)` 返回 `n x n` 单位矩阵，默认 `f64`；
+- `diag(v)` 返回以 Vector 为对角线的 `n x n` 矩阵，保持 Vector 的 dtype。
 
 ### std.fsm
 

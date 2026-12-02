@@ -509,7 +509,7 @@ equal / all_close 包装
 | B4（已完成） | `m.transpose()`、`m.trace()`、`m.norm()`、`v.norm()` | 返回类型和 dtype 规则冻结；norm 为 Frobenius / 欧几里得范数 |
 | B5（已完成） | `m.equal(other)`、`m.all_close(other)`；Vector 同样支持 | 复用 tensor 精确/容差规则 |
 | B6（已完成） | `linalg.matrix(rows, dtype = "f64")`、`linalg.vector(values, dtype = "f64")` | 不改变现有底层 tensor API |
-| B7 | 文档、静态签名、脚本 / 原生测试、sanitizer | docs sync、AST / VM / JIT、ASan / UBSan 通过 |
+| B7（已完成） | 文档、静态签名、脚本 / 原生测试、sanitizer | docs sync、AST / VM / JIT、ASan / UBSan、全量 ctest 通过 |
 
 ### 13.3 基础矩阵库的非目标
 
@@ -540,4 +540,4 @@ B6 便捷构造
 B7 文档与测试
 ```
 
-B1–B7 完成后再评估 QR / SVD / backend。
+B1–B7 已完成，基础矩阵库 API 收尾完成。后续 QR / SVD / backend 仍按需评估。

@@ -65,7 +65,7 @@
 | `std.config` 新格式 | 用户配置需要 TOML / YAML / INI | 注册式 format handler；YAML 仅受限子集；不启用 `format = "auto"` 内容嗅探 |
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
 | Tensor 高级线性代数 | LU / `det` / `solve` / `inverse` 已完成；需要 QR / SVD 时继续 | QR 用于最小二乘，SVD 用于伪逆、秩和低秩近似。已实现部分的契约见 [`linalg-plan.md`](linalg-plan.md)；QR / SVD 仍按需决策 |
-| Tensor 基础矩阵库收尾 | 需要 Matrix / Vector 的易用 API，而不是直接操作 tensor | B1 get/set、B2 运算符、B3 identity/diag、B4 transpose/trace/norm、B5 equal/all_close、B6 便捷构造、B7 文档测试；QR / SVD 不属于基础范围 |
+| Tensor 基础矩阵库收尾 | 已完成 B1–B7；后续仅在 Matrix / Vector API 需要扩展时继续 | B1 get/set、B2 运算符、B3 identity/diag、B4 transpose/trace/norm、B5 equal/all_close、B6 便捷构造、B7 文档测试已完成；QR / SVD 不属于基础范围 |
 | Tensor backend 抽象 / OpenBLAS | 大规模 `f32` / `f64` matmul 或 LAPACK 分解成为瓶颈 | 抽出 `tensor_backend` 操作接口；native/AVX2 为默认，OpenBLAS 为可选后端；matmul 用 CBLAS row-major，LAPACK 优先 LAPACKE row-major；不做动态插件 ABI |
 | Tensor CUDA 后端 | 有 GPU 大规模矩阵或 ML 工作负载 | 先扩展 storage / device buffer / stream / 完成事件，再接 cuBLAS；保持前端 row-major 和 COW 语义 |
 | Tensor CPU 并行后端 | 大矩阵运算需要多核加速，且 worker pool 不足 | 优先接入现有 worker/thread pool；OpenMP 仅作为可选动态后端，不作为默认并行模型，避免与 OpenBLAS / CUDA 线程池叠加 |

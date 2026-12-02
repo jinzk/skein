@@ -1043,6 +1043,14 @@ linalg.spectral_norm(a)     -> number
 linalg.nuclear_norm(a)      -> number
 linalg.softmax(v)           -> Vector
 linalg.log_softmax(v)       -> Vector
+linalg.argmax(v)            -> int
+linalg.argmin(v)            -> int
+linalg.one_hot(indices, classes[, dtype]) -> Matrix
+linalg.layer_norm(x[, eps]) -> Matrix
+linalg.rms_norm(x[, eps])   -> Matrix
+linalg.embedding_lookup(table, indices) -> Matrix
+linalg.attention(query, key, value[, causal[, mask]]) -> Matrix
+linalg.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
@@ -1113,6 +1121,21 @@ linalg.diag(v)              -> Matrix
   两者都需要 `svd` op；
 - `linalg.softmax` / `log_softmax` 对 Vector 做数值稳定的 softmax /
   log-softmax，保持输入 dtype；空 Vector 返回空 Vector；
+- `linalg.argmax` / `argmin` 返回 Vector 中最大值 / 最小值的首个索引；
+  空 Vector 报 `linalg.shape_mismatch`；
+- `linalg.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
+  的 one-hot Matrix，索引越界报 `linalg.index`，默认 dtype 为 `"f64"`；
+- `linalg.layer_norm(x[, eps])` 按行做 layer normalization，默认 `eps = 1e-5`；
+- `linalg.rms_norm(x[, eps])` 按行做 RMS normalization，默认 `eps = 1e-5`；
+- `linalg.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
+  `len(indices) x table.cols()`；越界报 `linalg.index`；
+- `linalg.attention(query, key, value[, causal[, mask]])` 计算二维 scaled
+  dot-product attention：`softmax(Q K^T / sqrt(d)) V`；`causal = true` 时应用
+  下三角 mask，要求 query / key 行数一致；`mask` 是 `query.rows x key.rows`
+  的 0/1 Matrix，非正项被屏蔽；
+- `linalg.multi_head_attention(query, key, value, heads[, causal[, mask]])`
+  按最后一维均分为 `heads` 个头，分别做 attention 后拼接；要求
+  `query.cols()` 能被 `heads` 整除；
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
   奇异矩阵返回 `0.0`，`0x0` 矩阵返回 `1.0`；
 - `det` 的非方阵报 `linalg.not_square`，整数或未知 dtype 报

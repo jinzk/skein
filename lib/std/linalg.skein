@@ -347,6 +347,254 @@ package linalg {
     return Matrix.new(std.tensor.call(op, [value]));
   }
 
+  export func argmax(v: Vector): int {
+    let n = v.len();
+    if (n == 0) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "argmax requires a non-empty vector"));
+    }
+    let values = std.tensor.to_list(v.to_tensor());
+    let best = values[0];
+    let index = 0;
+    let i = 1;
+    while (i < n) {
+      if (values[i] > best) {
+        best = values[i];
+        index = i;
+      }
+      i = i + 1;
+    }
+    return index;
+  }
+
+  export func argmin(v: Vector): int {
+    let n = v.len();
+    if (n == 0) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "argmin requires a non-empty vector"));
+    }
+    let values = std.tensor.to_list(v.to_tensor());
+    let best = values[0];
+    let index = 0;
+    let i = 1;
+    while (i < n) {
+      if (values[i] < best) {
+        best = values[i];
+        index = i;
+      }
+      i = i + 1;
+    }
+    return index;
+  }
+
+  export func one_hot(indices: Vector, classes: int,
+                     dtype: string = "f64"): Matrix {
+    if (classes <= 0) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "one_hot requires positive classes"));
+    }
+    let values = std.tensor.to_list(indices.to_tensor());
+    if ((values).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, classes], dtype));
+    }
+    let rows = [];
+    for (let value in values) {
+      let index = int(value);
+      if (index < 0 || index >= classes) {
+        std.error.fail!(std.error.new(
+          "linalg.index", "one_hot index out of range"));
+      }
+      let row = [];
+      let j = 0;
+      while (j < classes) {
+        row = std.list.append(row, j == index ? 1.0 : 0.0);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+    }
+    return matrix(rows, dtype);
+  }
+
+  export func embedding_lookup(table: Matrix, indices: Vector): Matrix {
+    let dim = table.cols();
+    let dtype = std.tensor.dtype(table.to_tensor());
+    let values = std.tensor.to_list(indices.to_tensor());
+    if ((values).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, dim], dtype));
+    }
+    let rows = [];
+    for (let value in values) {
+      let index = int(value);
+      if (index < 0 || index >= table.rows()) {
+        std.error.fail!(std.error.new(
+          "linalg.index", "embedding_lookup index out of range"));
+      }
+      rows = std.list.append(rows,
+        std.tensor.to_list(table.row(index).to_tensor()));
+    }
+    return matrix(rows, dtype);
+  }
+
+  export func attention(query: Matrix, key: Matrix, value: Matrix,
+                        causal: bool = false, mask = null): Matrix {
+    if (query.cols() != key.cols() || key.rows() != value.rows()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "attention input shapes do not match"));
+    }
+    if (causal && query.rows() != key.rows()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch",
+        "causal attention requires equal query/key rows"));
+    }
+    if (mask != null &&
+        (mask.rows() != query.rows() || mask.cols() != key.rows())) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "attention mask shape does not match"));
+    }
+    let dtype = std.tensor.dtype(query.to_tensor());
+    let scale = 1.0 / std.math.sqrt(float(query.cols()));
+    let scores = matmul(query,
+      Matrix.new(std.tensor.transpose(key.to_tensor())));
+    let weights = [];
+    let i = 0;
+    while (i < scores.rows()) {
+      let values = std.tensor.to_list(scores.row(i).to_tensor());
+      let scaled = [];
+      let j = 0;
+      while (j < (values).length()) {
+        let blocked = causal && j > i;
+        if (!blocked && mask != null && mask.get(i, j) <= 0) {
+          blocked = true;
+        }
+        if (blocked) {
+          scaled = std.list.append(scaled, -float("inf"));
+        } else {
+          scaled = std.list.append(scaled, values[j] * scale);
+        }
+        j = j + 1;
+      }
+      let row = softmax(Vector.new(std.tensor.from_list(scaled, dtype)));
+      weights = std.list.append(weights, std.tensor.to_list(row.to_tensor()));
+      i = i + 1;
+    }
+    return matmul(matrix(weights, dtype), value);
+  }
+
+  export func multi_head_attention(query: Matrix, key: Matrix, value: Matrix,
+                                   heads: int, causal: bool = false,
+                                   mask = null): Matrix {
+    if (heads <= 0 || query.cols() % heads != 0) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch",
+        "multi_head_attention requires positive heads dividing query width"));
+    }
+    if (query.cols() != key.cols() || key.rows() != value.rows()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch",
+        "multi_head_attention input shapes do not match"));
+    }
+    let head_dim = query.cols() / heads;
+    let dtype = std.tensor.dtype(query.to_tensor());
+    let head_outputs = [];
+    let h = 0;
+    while (h < heads) {
+      let start = h * head_dim;
+      let stop = start + head_dim;
+      let q = Matrix.new(std.tensor.contiguous(
+        std.tensor.slice(query.to_tensor(), 1, start, stop)));
+      let k = Matrix.new(std.tensor.contiguous(
+        std.tensor.slice(key.to_tensor(), 1, start, stop)));
+      let v = Matrix.new(std.tensor.contiguous(
+        std.tensor.slice(value.to_tensor(), 1, start, stop)));
+      head_outputs = std.list.append(
+        head_outputs, attention(q, k, v, causal, mask));
+      h = h + 1;
+    }
+    let rows = [];
+    let i = 0;
+    while (i < query.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < heads) {
+        for (let value in std.tensor.to_list(
+               head_outputs[j].row(i).to_tensor())) {
+          row = std.list.append(row, value);
+        }
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    return matrix(rows, dtype);
+  }
+
+  export func layer_norm(x: Matrix, eps: number = 0.00001): Matrix {
+    let rows = x.rows();
+    let cols = x.cols();
+    let dtype = std.tensor.dtype(x.to_tensor());
+    if (rows == 0 || cols == 0) {
+      return Matrix.new(std.tensor.zeros([rows, cols], dtype));
+    }
+    let output = [];
+    let i = 0;
+    while (i < rows) {
+      let values = [];
+      let total = 0.0;
+      let j = 0;
+      while (j < cols) {
+        let value = x.get(i, j);
+        values = std.list.append(values, value);
+        total = total + value;
+        j = j + 1;
+      }
+      let mean = total / float(cols);
+      let variance = 0.0;
+      for (let value in values) {
+        let delta = value - mean;
+        variance = variance + delta * delta;
+      }
+      variance = variance / float(cols);
+      let scale = 1.0 / std.math.sqrt(variance + eps);
+      let row = [];
+      for (let value in values) {
+        row = std.list.append(row, (value - mean) * scale);
+      }
+      output = std.list.append(output, row);
+      i = i + 1;
+    }
+    return matrix(output, dtype);
+  }
+
+  export func rms_norm(x: Matrix, eps: number = 0.00001): Matrix {
+    let rows = x.rows();
+    let cols = x.cols();
+    let dtype = std.tensor.dtype(x.to_tensor());
+    if (rows == 0 || cols == 0) {
+      return Matrix.new(std.tensor.zeros([rows, cols], dtype));
+    }
+    let output = [];
+    let i = 0;
+    while (i < rows) {
+      let values = [];
+      let total = 0.0;
+      let j = 0;
+      while (j < cols) {
+        let value = x.get(i, j);
+        values = std.list.append(values, value);
+        total = total + value * value;
+        j = j + 1;
+      }
+      let scale = 1.0 / std.math.sqrt(total / float(cols) + eps);
+      let row = [];
+      for (let value in values) {
+        row = std.list.append(row, value * scale);
+      }
+      output = std.list.append(output, row);
+      i = i + 1;
+    }
+    return matrix(output, dtype);
+  }
+
   export func softmax(v: Vector): Vector {
     let n = v.len();
     if (n == 0) {

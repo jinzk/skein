@@ -489,4 +489,78 @@ ts_test("linalg softmax helpers", func() {
         []);
 });
 
+ts_test("linalg argmax argmin one_hot", func() {
+  let values = linalg.vector([1.0, 3.0, 2.0]);
+  ts_eq(linalg.argmax(values), 1);
+  ts_eq(linalg.argmin(values), 0);
+  ts_eq(linalg_error_kind(func() {
+    linalg.argmax(linalg.vector([]));
+  }), "linalg.shape_mismatch");
+  ts_eq(std.tensor.to_list(
+          linalg.one_hot(linalg.vector([0.0, 2.0]), 3).to_tensor()),
+        [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+  ts_eq(std.tensor.dtype(
+          linalg.one_hot(linalg.vector([1.0]), 2, "f32").to_tensor()), "f32");
+  ts_eq(linalg_error_kind(func() {
+    linalg.one_hot(linalg.vector([3.0]), 2);
+  }), "linalg.index");
+});
+
+ts_test("linalg layer and rms norm", func() {
+  let normalized = linalg.layer_norm(linalg.matrix([[1.0, 2.0], [3.0, 4.0]]));
+  ts_true(std.math.abs(std.tensor.sum(normalized.to_tensor())) < 0.000001);
+  ts_true(std.math.abs(normalized.get(0, 0) + normalized.get(0, 1)) <
+          0.000001);
+  let rms = linalg.rms_norm(linalg.matrix([[3.0, 4.0]]));
+  let rms_scale = std.math.sqrt(12.5 + 0.00001);
+  ts_true(std.math.abs(rms.get(0, 0) - 3.0 / rms_scale) < 0.00001);
+  ts_true(std.math.abs(rms.get(0, 1) - 4.0 / rms_scale) < 0.00001);
+  ts_eq(std.tensor.dtype(
+          linalg.layer_norm(linalg.matrix([[1.0, 2.0]], "f32")).to_tensor()),
+        "f32");
+  ts_eq(std.tensor.shape(
+          linalg.layer_norm(linalg.matrix([[], []])).to_tensor()), [2, 0]);
+});
+
+ts_test("linalg embedding and attention", func() {
+  let table = linalg.matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
+  ts_eq(std.tensor.to_list(
+          linalg.embedding_lookup(
+            table, linalg.vector([2.0, 0.0])).to_tensor()),
+        [5.0, 6.0, 1.0, 2.0]);
+  ts_eq(std.tensor.shape(
+          linalg.embedding_lookup(table, linalg.vector([])).to_tensor()),
+        [0, 2]);
+  ts_eq(linalg_error_kind(func() {
+    linalg.embedding_lookup(table, linalg.vector([3.0]));
+  }), "linalg.index");
+
+  let query = linalg.matrix([[1.0, 0.0]]);
+  let key = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let value = linalg.matrix([[10.0, 0.0], [0.0, 10.0]]);
+  let output = linalg.attention(query, key, value);
+  ts_eq(std.tensor.shape(output.to_tensor()), [1, 2]);
+  ts_true(std.math.abs(std.tensor.sum(output.to_tensor()) - 10.0) <
+          0.000001);
+
+  let causal_query = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let causal_output = linalg.attention(
+    causal_query, key, value, true);
+  ts_true(std.tensor.all_close(
+    causal_output.row(0).to_tensor(), std.tensor.from_list([10.0, 0.0])));
+  ts_true(std.math.abs(std.tensor.sum(causal_output.to_tensor()) - 20.0) <
+          0.000001);
+
+  let mask = linalg.matrix([[0.0, 1.0]]);
+  let masked = linalg.attention(query, key, value, false, mask);
+  ts_true(std.tensor.all_close(
+    masked.row(0).to_tensor(), std.tensor.from_list([0.0, 10.0])));
+
+  let multi = linalg.multi_head_attention(
+    query, key, value, 2);
+  ts_eq(std.tensor.shape(multi.to_tensor()), [1, 2]);
+  ts_true(std.math.abs(std.tensor.sum(multi.to_tensor()) -
+                       12.310585786300049) < 0.000001);
+});
+
 ts_finish();

@@ -138,4 +138,8 @@ package linalg {
   export func matmul(a: Matrix, b: Matrix): Matrix {
     return Matrix.new(std.tensor.matmul(a.to_tensor(), b.to_tensor()));
   }
+
+  export func det(m: Matrix): number {
+    return std._linalg.det(m.to_tensor());
+  }
 }

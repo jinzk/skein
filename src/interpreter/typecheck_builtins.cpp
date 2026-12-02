@@ -1880,6 +1880,8 @@ const TypeNode *builtin_function_type(int functype) {
         case B_tensor_equal:
         case B_tensor_all_close:
             return builtin_sig({tensor_type(), tensor_type()}, boolean());
+        case B_linalg_det:
+            return builtin_sig({tensor_type()}, num());
         case B_math_gcd:
         case B_math_lcm:
             return builtin_sig({integer(), integer()}, integer());

@@ -1,4 +1,5 @@
 #include "tensor_kernels.h"
+#include "tensor_linalg.h"
 #include "tensor_simd.h"
 
 #include <cmath>
@@ -163,6 +164,66 @@ bool check_matmul_f64() {
     return true;
 }
 
+tensor_storage_ptr make_matrix(tensor_dtype dtype, std::size_t n,
+                               const std::vector<double> &values) {
+    tensor_error error;
+    tensor_storage_ptr matrix = tensor_new_storage(dtype, {n, n}, &error);
+    if (!matrix) {
+        std::fprintf(stderr, "cannot allocate test matrix: %s\n",
+                     error.message.c_str());
+        return nullptr;
+    }
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (!tensor_write_double(*matrix, i, values[i], &error)) {
+            std::fprintf(stderr, "cannot write test matrix: %s\n",
+                         error.message.c_str());
+            return nullptr;
+        }
+    }
+    return matrix;
+}
+
+bool check_lu_det() {
+    tensor_error error;
+    double determinant = 0.0;
+    tensor_lu factor;
+
+    tensor_storage_ptr matrix =
+        make_matrix(TENSOR_F64, 2, {1.0, 2.0, 3.0, 4.0});
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) ||
+        !tensor_lu_det(factor, &determinant, &error) ||
+        !close_enough(determinant, -2.0, 1e-12)) {
+        std::fprintf(stderr, "LU determinant 2x2 failed\n");
+        return false;
+    }
+
+    matrix = make_matrix(TENSOR_F64, 2, {0.0, 1.0, 1.0, 0.0});
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) ||
+        !tensor_lu_det(factor, &determinant, &error) ||
+        !close_enough(determinant, -1.0, 1e-12)) {
+        std::fprintf(stderr, "LU permutation determinant failed\n");
+        return false;
+    }
+
+    matrix = make_matrix(TENSOR_F64, 3,
+                         {1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0});
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) ||
+        !factor.singular || !tensor_lu_det(factor, &determinant, &error) ||
+        !close_enough(determinant, 0.0, 1e-12)) {
+        std::fprintf(stderr, "LU singular determinant failed\n");
+        return false;
+    }
+
+    matrix = make_matrix(TENSOR_F64, 0, {});
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) ||
+        !tensor_lu_det(factor, &determinant, &error) ||
+        !close_enough(determinant, 1.0, 1e-12)) {
+        std::fprintf(stderr, "LU empty determinant failed\n");
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -172,7 +233,7 @@ int main() {
             !check_reductions(count))
             return 1;
     }
-    if (!check_matmul_f64())
+    if (!check_matmul_f64() || !check_lu_det())
         return 1;
     std::printf("tensor kernel tests passed\n");
     return 0;

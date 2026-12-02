@@ -62,5 +62,7 @@ struct value_t *call_bytes_builtin(
     int functype, const std::vector<struct value_t *> &args);
 struct value_t *call_tensor_builtin(
     int functype, const std::vector<struct value_t *> &args);
+struct value_t *call_linalg_builtin(
+    int functype, const std::vector<struct value_t *> &args);
 
 #endif

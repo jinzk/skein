@@ -621,7 +621,9 @@ enum bifs {
     B_tensor_max,
     B_tensor_matmul,
     B_tensor_equal,
-    B_tensor_all_close
+    B_tensor_all_close,
+    /* Appended internal std._linalg kernels. */
+    B_linalg_det
 };
 
 #endif

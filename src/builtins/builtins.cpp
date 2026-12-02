@@ -1347,6 +1347,8 @@ struct value_t *call_builtin_inner(int functype,
         return call_math_builtin(functype, args);
     if (functype >= B_tensor_zeros && functype <= B_tensor_all_close)
         return call_tensor_builtin(functype, args);
+    if (functype == B_linalg_det)
+        return call_linalg_builtin(functype, args);
     if (functype >= B_list_slice && functype <= B_list_binary_search)
         return call_list_builtin(functype, args);
     if (functype >= B_dict_get && functype <= B_dict_merge)

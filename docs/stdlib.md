@@ -933,6 +933,7 @@ m.set_col(j, v)             -> Matrix
 
 linalg.dot(v, w)            -> number
 linalg.matmul(a, b)         -> Matrix
+linalg.det(m)               -> number
 ```
 
 `import std.linalg;` 后类型名 `Vector` / `Matrix` 直接可见。
@@ -947,7 +948,11 @@ linalg.matmul(a, b)         -> Matrix
 - `linalg.dot` 要求两个 rank 1 Vector 长度一致，返回 number；
 - `linalg.matmul` 要求两个 Matrix，委托 `tensor.matmul`，返回新的 Matrix；
 - `matmul` 的输入 shape 必须满足 `(m, k) * (k, n) -> (m, n)`；非连续输入
-  在算法入口显式连续化。
+  在算法入口显式连续化；
+- `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
+  奇异矩阵返回 `0.0`，`0x0` 矩阵返回 `1.0`；
+- `det` 的非方阵报 `linalg.not_square`，整数或未知 dtype 报
+  `tensor.unsupported_dtype`，NaN / Inf 报 `linalg.invalid_value`。
 
 ### std.fsm
 

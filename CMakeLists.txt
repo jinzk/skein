@@ -229,6 +229,7 @@ add_library(skein_runtime STATIC
   src/runtime/tensor_ops.cpp
   src/runtime/tensor_kernels.cpp
   src/runtime/tensor_simd.cpp
+  src/runtime/tensor_linalg.cpp
   src/runtime/list_grow.cpp
   src/runtime/string_grow.cpp
   src/runtime/value_ops.cpp
@@ -451,6 +452,7 @@ add_library(skein_builtins STATIC
   src/builtins/builtins_tensor.cpp
   src/builtins/builtins_tensor_storage.cpp
   src/builtins/builtins_tensor_ops.cpp
+  src/builtins/builtins_linalg.cpp
   src/builtins/builtins_ordering.cpp
   src/builtins/builtins_list.cpp
   src/builtins/builtins_dict.cpp

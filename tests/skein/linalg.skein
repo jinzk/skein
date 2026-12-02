@@ -161,4 +161,36 @@ ts_test("matrix multiplication shape errors", func() {
         [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
 });
 
+ts_test("matrix determinant", func() {
+  let a = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
+  ts_eq(linalg.det(a), -2.0);
+
+  let identity = Matrix.new(std.tensor.from_list(
+    [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]));
+  ts_eq(linalg.det(identity), 1.0);
+
+  let singular = Matrix.new(std.tensor.from_list(
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]));
+  ts_eq(linalg.det(singular), 0.0);
+
+  let empty = Matrix.new(std.tensor.zeros([0, 0]));
+  ts_eq(linalg.det(empty), 1.0);
+
+  let transposed = Matrix.new(std.tensor.transpose(
+    std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]])));
+  ts_eq(linalg.det(transposed), -2.0);
+});
+
+ts_test("matrix determinant dtype and shape errors", func() {
+  ts_eq(linalg_error_kind(func() {
+    linalg.det(Matrix.new(std.tensor.zeros([2, 3])));
+  }), "linalg.not_square");
+  ts_eq(linalg_error_kind(func() {
+    linalg.det(Matrix.new(std.tensor.zeros([2, 2], "i32")));
+  }), "tensor.unsupported_dtype");
+
+  let f32 = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]], "f32"));
+  ts_true(std.math.abs(linalg.det(f32) + 2.0) < 0.00001);
+});
+
 ts_finish();

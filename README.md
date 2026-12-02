@@ -481,7 +481,7 @@ src/
                   valuetype.*、value_ops.*、dict.*、structtype.*、symbol.*、cycle.*、
                   serialization.*、typeinfo.*、json.*、format.*、encoding.*、unicode.*、
                   unicode_ident.*、stdio_stream.*、runtime_context.*、runtime_error.*、
-                  tensor.*、tensor_kernels.*、tensor_ops.*、tensor_simd.*、
+                  tensor.*、tensor_kernels.*、tensor_ops.*、tensor_simd.*、tensor_linalg.*、
                   binding_registry.*、builtin_ids.h、skein_module.h
     data/        L1  提交到仓库的生成表：encoding_gb18030_data.inc、
                   encoding_gbk_validity.inc、unicode_ident_data.inc、

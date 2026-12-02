@@ -339,6 +339,11 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("tensor"), tensor_module));
     root->payload->items.push_back(std::make_pair(
+        newstrval("_linalg"),
+        builtin_module({
+            {"det", B_linalg_det},
+        })));
+    root->payload->items.push_back(std::make_pair(
         newstrval("console"),
         builtin_module({
             {"write", B_console_write},

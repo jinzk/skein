@@ -295,4 +295,12 @@ package linalg {
   export func diag(v: Vector): Matrix {
     return Matrix.new(std._linalg.diag(v.to_tensor()));
   }
+
+  export func matrix(rows, dtype: string = "f64"): Matrix {
+    return Matrix.new(std.tensor.from_list(rows, dtype));
+  }
+
+  export func vector(values, dtype: string = "f64"): Vector {
+    return Vector.new(std.tensor.from_list(values, dtype));
+  }
 }

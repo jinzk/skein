@@ -922,6 +922,8 @@ API：
 ```text
 Vector.new(t)               -> Vector   // rank 1 校验
 Matrix.new(t)               -> Matrix   // rank 2 校验
+linalg.vector(values, dtype = "f64") -> Vector
+linalg.matrix(rows, dtype = "f64")   -> Matrix
 
 v.len() / v.to_tensor() / v.contiguous()
 v.get(i)                    -> number
@@ -957,6 +959,8 @@ linalg.diag(v)              -> Matrix
 规则：
 
 - `Vector.new` / `Matrix.new` 的 rank 不匹配时报 `tensor.rank`；
+- `linalg.vector(values)` 接受一维 list，`linalg.matrix(rows)` 接受二维
+  嵌套 list；两者都支持可选 dtype，默认 `f64`；
 - `get` / `set` 使用二维索引 `(i, j)` 或一维索引 `i`，越界报
   `tensor.index`；
 - `set` 返回新的 Matrix / Vector，不隐式修改原值；对非连续视图调用 `set`

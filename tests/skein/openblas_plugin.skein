@@ -1,0 +1,57 @@
+import std;
+include "_support.skein";
+
+let plugin_path = std.env.get("SKEIN_TEST_OPENBLAS_PLUGIN", "");
+if (plugin_path == "") {
+  std.error.fail!("SKEIN_TEST_OPENBLAS_PLUGIN is required");
+}
+
+ts_test("OpenBLAS tensor plugin", func() {
+  let name = std.tensor.plugin_load(plugin_path);
+  ts_eq(name, "openblas.test");
+
+  let a = std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
+  let b = std.tensor.from_list([[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]]);
+  let c = std.tensor.call("openblas.matmul", [a, b]);
+  ts_eq(std.tensor.shape(c), [2, 2]);
+  ts_eq(std.tensor.to_list(c), [58.0, 64.0, 139.0, 154.0]);
+
+  let af = std.tensor.from_list(
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "f32");
+  let bf = std.tensor.from_list(
+    [[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]], "f32");
+  let cf = std.tensor.call("openblas.matmul_f32", [af, bf]);
+  ts_true(std.tensor.all_close(
+    cf, std.tensor.from_list([[58.0, 64.0], [139.0, 154.0]], "f32")));
+
+  let op = std.tensor.bind("openblas.matmul");
+  ts_eq(std.tensor.to_list(std.tensor.call_bound(op, [a, b])),
+        [58.0, 64.0, 139.0, 154.0]);
+  std.tensor.op_close(op);
+
+  ts_eq(std.tensor.set_backend("matmul", "openblas.matmul"),
+        "openblas.matmul");
+  ts_eq(std.tensor.backend("matmul"), "openblas.matmul");
+  ts_eq(std.tensor.to_list(std.tensor.matmul(a, b)),
+        [58.0, 64.0, 139.0, 154.0]);
+  ts_error(func() {
+    std.tensor.plugin_unload("openblas.test");
+  }, "busy");
+
+  ts_true(std.tensor.clear_backend("matmul"));
+  ts_eq(std.tensor.backend("matmul"), null);
+  ts_eq(std.tensor.to_list(std.tensor.matmul(a, b)),
+        [58.0, 64.0, 139.0, 154.0]);
+
+  ts_true(std.tensor.plugin_unload("openblas.test"));
+  ts_false(std.tensor.has_op("openblas.matmul"));
+});
+
+ts_test("OpenBLAS tensor plugin errors", func() {
+  ts_error(func() {
+    std.tensor.call("openblas.matmul", [std.tensor.zeros([2, 3]),
+                                        std.tensor.zeros([2, 3])]);
+  }, "unknown tensor op");
+});
+
+ts_finish();

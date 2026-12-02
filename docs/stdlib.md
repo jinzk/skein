@@ -861,6 +861,14 @@ tensor.ops()                              -> list[string]
 tensor.plugin_load(path)                  -> string
 tensor.plugin_unload(name)                -> bool
 tensor.plugin_list()                      -> list[dict]
+
+tensor.bind(name)                         -> tensor_op
+tensor.call_bound(op, inputs[, options])  -> tensor | list[tensor]
+tensor.op_close(op)                       -> bool
+
+tensor.set_backend(op, backend)           -> string
+tensor.clear_backend(op)                  -> bool
+tensor.backend(op)                        -> string | null
 ```
 
 规则：
@@ -913,6 +921,22 @@ Tensor 插件：
 - 插件 ABI 独立于 `skein_module`，通过 opaque `skein_tensor` 和 `skein_tensor_api` 访问数据；
 - 第三方模块内加载仍受 `SKEIN_ALLOW_NATIVE` 和 check-only 策略约束。
 
+Bound op：
+
+- `tensor.bind(name)` 把 op 解析成 bound handle，调用时不再按名字查表；
+- bound handle 必须显式 `tensor.op_close(op)`；关闭后调用报 `tensor.op_closed`；
+- `op_close` 幂等；
+- 只要还有 bound op，`tensor.plugin_unload` 返回 `tensor.plugin_busy`；
+- bound handle 被 GC 回收时也会释放；标准库 facade 不应缓存永久 bound handle。
+
+Backend override：
+
+- `tensor.set_backend("matmul", "openblas.matmul")` 把核心 op 切换到插件实现；
+- 设置 backend 会持有 bound op，插件在 `clear_backend` 前不能卸载；
+- `tensor.backend("matmul")` 返回当前 backend 名，没有时返回 `null`；
+- `tensor.clear_backend("matmul")` 释放 bound op 并恢复 core 实现；
+- 第一版只开放 `matmul` 覆盖；`f32` / `f64` 由插件自行校验，整数仍走 core。
+
 错误 kind：
 
 | kind | 触发条件 |
@@ -930,6 +954,7 @@ Tensor 插件：
 | `tensor.op_arity` | 扩展 op 输入数量不匹配 |
 | `tensor.op_invalid` | op 描述符非法或输出数量不对 |
 | `tensor.op_error` | 扩展 op 执行失败或抛出异常 |
+| `tensor.op_closed` | bound op 已关闭 |
 | `tensor.plugin_load` | 无法打开或初始化 tensor 插件 |
 | `tensor.plugin_not_loaded` | 卸载未加载的 tensor 插件 |
 | `tensor.plugin_busy` | 仍有 bound op、active call 或 pending async |
@@ -5039,6 +5064,12 @@ std.tensor.ops
 std.tensor.plugin_load
 std.tensor.plugin_unload
 std.tensor.plugin_list
+std.tensor.bind
+std.tensor.call_bound
+std.tensor.op_close
+std.tensor.set_backend
+std.tensor.clear_backend
+std.tensor.backend
 
 std.console.write
 std.console.write_line

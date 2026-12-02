@@ -139,6 +139,38 @@ struct value_t *wrap_tensor_op_outputs(
     return (struct value_t *)list;
 }
 
+struct tensor_bound_op_payload {
+    tensor_bound_op_ptr op;
+};
+
+std::string describe_tensor_bound_op(const void *data) {
+    const auto *payload =
+        static_cast<const tensor_bound_op_payload *>(data);
+    if (!payload || !payload->op)
+        return "<tensor op: closed>";
+    return "<tensor op: " + payload->op->desc.name + ">";
+}
+
+const struct native_type kTensorBoundOpType = {
+    "tensor_op",
+    describe_tensor_bound_op,
+};
+
+struct tensor_bound_op_payload *tensor_bound_payload(int functype,
+                                                     struct value_t *value) {
+    if (!value || value->type != T_userdata) {
+        yyerror("%s expects a tensor op handle, got %s",
+                tensor_builtin_name(functype), typename_of(value));
+        return NULL;
+    }
+    struct userdata_value_t *userdata = (struct userdata_value_t *)value;
+    if (userdata->meta != &kTensorBoundOpType || !userdata->data) {
+        yyerror("%s expects a tensor op handle", tensor_builtin_name(functype));
+        return NULL;
+    }
+    return static_cast<tensor_bound_op_payload *>(userdata->data.get());
+}
+
 } // namespace
 
 struct value_t *call_tensor_ops_builtin(
@@ -231,6 +263,22 @@ struct value_t *call_tensor_ops_builtin(
             if (!left_storage || !right_storage) {
                 error.set("tensor.shape", "cannot multiply an empty tensor");
                 return raise_tensor_error(error);
+            }
+            tensor_bound_op_ptr backend = tensor_op_backend_get("matmul");
+            if (backend) {
+                std::vector<tensor_storage_ptr> inputs{left_storage,
+                                                       right_storage};
+                std::vector<tensor_storage_ptr> outputs;
+                tensor_op_options options;
+                if (!tensor_op_call_bound(backend, inputs, options, &outputs,
+                                          &error))
+                    return raise_tensor_error(error);
+                if (outputs.size() != 1) {
+                    error.set("tensor.op_invalid",
+                              "matmul backend must return one tensor");
+                    return raise_tensor_error(error);
+                }
+                return newtensorval(std::move(outputs[0]));
             }
             tensor_storage_ptr result;
             if (!tensor_matmul(left_storage, right_storage, &result, &error))
@@ -337,6 +385,98 @@ struct value_t *call_tensor_ops_builtin(
                 list->payload->items.push_back((struct value_t *)item);
             }
             return (struct value_t *)list;
+        }
+        case B_tensor_bind: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            const char *name = tensor_string_arg(functype, args[0], "name");
+            if (!name)
+                return NULL;
+            tensor_bound_op_ptr bound = tensor_op_bind(name, &error);
+            if (!bound)
+                return raise_tensor_error(error);
+            auto payload = std::make_shared<tensor_bound_op_payload>();
+            payload->op = std::move(bound);
+            return newuserdataval(
+                &kTensorBoundOpType,
+                std::static_pointer_cast<void>(std::move(payload)));
+        }
+        case B_tensor_call_bound: {
+            if (!check_arity_range(functype, args.size(), 2, 3))
+                return NULL;
+            tensor_bound_op_payload *payload =
+                tensor_bound_payload(functype, args[0]);
+            if (!payload)
+                return NULL;
+            if (!payload->op) {
+                error.set("tensor.op_closed",
+                          "tensor op handle is already closed");
+                return raise_tensor_error(error);
+            }
+            std::vector<tensor_storage_ptr> inputs;
+            if (!collect_tensor_op_inputs(functype, args[1], inputs))
+                return NULL;
+            tensor_op_options options;
+            if (args.size() == 3 &&
+                !parse_tensor_op_options(functype, args[2], options))
+                return NULL;
+            std::vector<tensor_storage_ptr> outputs;
+            if (!tensor_op_call_bound(payload->op, inputs, options, &outputs,
+                                      &error))
+                return raise_tensor_error(error);
+            if (outputs.empty()) {
+                error.set("tensor.op_invalid",
+                          "tensor op returned no outputs");
+                return raise_tensor_error(error);
+            }
+            return wrap_tensor_op_outputs(outputs);
+        }
+        case B_tensor_op_close: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            tensor_bound_op_payload *payload =
+                tensor_bound_payload(functype, args[0]);
+            if (!payload)
+                return NULL;
+            payload->op.reset();
+            return newboolval(true);
+        }
+        case B_tensor_set_backend: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            const char *op_name =
+                tensor_string_arg(functype, args[0], "op name");
+            const char *backend_name =
+                tensor_string_arg(functype, args[1], "backend");
+            if (!op_name || !backend_name)
+                return NULL;
+            tensor_bound_op_ptr bound = tensor_op_bind(backend_name, &error);
+            if (!bound)
+                return raise_tensor_error(error);
+            if (!tensor_op_backend_set(op_name, std::move(bound), &error))
+                return raise_tensor_error(error);
+            return newstrval(backend_name);
+        }
+        case B_tensor_clear_backend: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            const char *op_name =
+                tensor_string_arg(functype, args[0], "op name");
+            if (!op_name)
+                return NULL;
+            return newboolval(tensor_op_backend_clear(op_name));
+        }
+        case B_tensor_backend: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            const char *op_name =
+                tensor_string_arg(functype, args[0], "op name");
+            if (!op_name)
+                return NULL;
+            tensor_bound_op_ptr bound = tensor_op_backend_get(op_name);
+            if (!bound)
+                return newnull();
+            return newstrval(bound->desc.name.c_str());
         }
         default:
             yyerror("unknown built-in function %d", functype);

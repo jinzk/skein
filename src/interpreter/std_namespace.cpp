@@ -341,6 +341,12 @@ value_t *build_namespace_impl() {
         {"plugin_load", B_tensor_plugin_load},
         {"plugin_unload", B_tensor_plugin_unload},
         {"plugin_list", B_tensor_plugin_list},
+        {"bind", B_tensor_bind},
+        {"call_bound", B_tensor_call_bound},
+        {"op_close", B_tensor_op_close},
+        {"set_backend", B_tensor_set_backend},
+        {"clear_backend", B_tensor_clear_backend},
+        {"backend", B_tensor_backend},
     });
     root->payload->items.push_back(std::make_pair(
         newstrval("tensor"), tensor_module));

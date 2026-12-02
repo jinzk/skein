@@ -43,6 +43,8 @@ endif()
 
 option(SKEIN_BUILD_MYSQL_PLUGIN
   "Build the example MySQL native module when client headers are available" OFF)
+option(SKEIN_BUILD_OPENBLAS_PLUGIN
+  "Build the optional OpenBLAS tensor test plugin" OFF)
 
 option(SKEIN_USE_MIMALLOC "Use mimalloc for C++ allocations (Windows/Linux)" OFF)
 if(SKEIN_VM_ONLY)
@@ -1069,6 +1071,27 @@ if(BUILD_TESTING)
     )
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
       target_compile_options(skein_tensor_plugin PRIVATE -Wall -Wextra)
+    endif()
+    if(SKEIN_BUILD_OPENBLAS_PLUGIN)
+      find_path(OPENBLAS_INCLUDE_DIR NAMES cblas.h
+        PATH_SUFFIXES openblas64 openblas x86_64-linux-gnu
+                      x86_64-linux-gnu/openblas-pthread)
+      find_library(OPENBLAS_LIBRARY NAMES openblas openblas64)
+      if(NOT OPENBLAS_INCLUDE_DIR OR NOT OPENBLAS_LIBRARY)
+        message(FATAL_ERROR
+          "SKEIN_BUILD_OPENBLAS_PLUGIN is ON but OpenBLAS was not found")
+      endif()
+      add_library(skein_openblas_plugin SHARED
+        tests/native/openblas_plugin.cpp)
+      target_include_directories(skein_openblas_plugin PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/runtime
+        ${OPENBLAS_INCLUDE_DIR}
+      )
+      target_link_libraries(skein_openblas_plugin PRIVATE
+        ${OPENBLAS_LIBRARY} Threads::Threads)
+      if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(skein_openblas_plugin PRIVATE -Wall -Wextra)
+      endif()
     endif()
     set(SKEIN_TEST_COMMAND
       ${Python3_EXECUTABLE}

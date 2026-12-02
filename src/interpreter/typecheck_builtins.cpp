@@ -1895,6 +1895,19 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({text()}, boolean());
         case B_tensor_plugin_list:
             return builtin_sig({}, poly_list(any_type()));
+        case B_tensor_bind:
+            return builtin_sig({text()}, any_type());
+        case B_tensor_call_bound:
+            return poly_builtin({any_type(), any_type(), any_type()},
+                                any_type(), 1);
+        case B_tensor_op_close:
+            return builtin_sig({any_type()}, boolean());
+        case B_tensor_set_backend:
+            return builtin_sig({text(), text()}, text());
+        case B_tensor_clear_backend:
+            return builtin_sig({text()}, boolean());
+        case B_tensor_backend:
+            return builtin_sig({text()}, any_type());
         case B_linalg_det:
             return builtin_sig({tensor_type()}, num());
         case B_linalg_solve:

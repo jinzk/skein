@@ -171,6 +171,20 @@ ctest --test-dir build -R mysql_plugin_test --output-on-failure
 ABI v2 异步查询和 ABI v3 `new_string_len` 安全文本传输；构建、脚本封装和
 环境变量见 [`examples/mysql/README.md`](../examples/mysql/README.md)。
 
+tensor 插件 ABI 提供一个可选的 OpenBLAS 测试插件，默认不构建。需要 OpenBLAS
+开发文件和 `cblas.h`：
+
+```bash
+cmake -S . -B build -G Ninja -DSKEIN_BUILD_OPENBLAS_PLUGIN=ON
+cmake --build build
+```
+
+构建出的 `skein_openblas_plugin` 会被 tensor 测试自动发现；它注册
+`openblas.matmul` / `openblas.matmul_f32`，用于验证真实 BLAS 通过
+`skein_tensor_plugin` 的调用路径。OpenBLAS 未安装时不要启用该选项；
+Windows 下需要与当前 MSYS2 工具链前缀一致的 OpenBLAS（例如 UCRT64 构建使用
+UCRT64 包）。
+
 `std.net` 提供同步 API 和 task 形式的异步 API；libuv 只在内部驱动 socket、DNS 和 `std.task`，不向脚本暴露事件循环对象。
 
 运行测试：

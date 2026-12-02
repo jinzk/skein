@@ -99,4 +99,13 @@ bool tensor_op_call(const std::string &name,
                     std::vector<tensor_storage_ptr> *outputs,
                     tensor_error *error);
 
+/* Optional backend override for a core operation such as "matmul".  The
+ * bound handle keeps the plugin owner alive, so unloading that plugin fails
+ * until the override is cleared. */
+bool tensor_op_backend_set(const std::string &op_name,
+                           tensor_bound_op_ptr backend, tensor_error *error);
+bool tensor_op_backend_clear(const std::string &op_name);
+tensor_bound_op_ptr tensor_op_backend_get(const std::string &op_name);
+std::vector<std::string> tensor_op_backend_names();
+
 #endif

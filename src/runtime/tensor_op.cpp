@@ -30,6 +30,16 @@ std::map<std::string, tensor_op_desc> &registry() {
     return ops;
 }
 
+std::mutex &backend_mutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+std::map<std::string, tensor_bound_op_ptr> &backends() {
+    static std::map<std::string, tensor_bound_op_ptr> table;
+    return table;
+}
+
 void fail(tensor_error *error, const char *kind, const std::string &message) {
     if (error)
         error->set(kind, message);
@@ -205,4 +215,39 @@ bool tensor_op_call(const std::string &name,
     if (!op)
         return false;
     return tensor_op_call_bound(op, inputs, options, outputs, error);
+}
+
+bool tensor_op_backend_set(const std::string &op_name,
+                           tensor_bound_op_ptr backend, tensor_error *error) {
+    if (op_name.empty()) {
+        fail(error, "tensor.op_invalid", "backend op name must not be empty");
+        return false;
+    }
+    if (!backend) {
+        fail(error, "tensor.op_invalid", "backend handle is empty");
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(backend_mutex());
+    backends()[op_name] = std::move(backend);
+    return true;
+}
+
+bool tensor_op_backend_clear(const std::string &op_name) {
+    std::lock_guard<std::mutex> lock(backend_mutex());
+    return backends().erase(op_name) > 0;
+}
+
+tensor_bound_op_ptr tensor_op_backend_get(const std::string &op_name) {
+    std::lock_guard<std::mutex> lock(backend_mutex());
+    auto found = backends().find(op_name);
+    return found == backends().end() ? nullptr : found->second;
+}
+
+std::vector<std::string> tensor_op_backend_names() {
+    std::lock_guard<std::mutex> lock(backend_mutex());
+    std::vector<std::string> names;
+    names.reserve(backends().size());
+    for (const auto &entry : backends())
+        names.push_back(entry.first);
+    return names;
 }

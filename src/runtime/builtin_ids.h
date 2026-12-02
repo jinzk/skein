@@ -636,7 +636,13 @@ enum bifs {
     B_tensor_ops,
     B_tensor_plugin_load,
     B_tensor_plugin_unload,
-    B_tensor_plugin_list
+    B_tensor_plugin_list,
+    B_tensor_bind,
+    B_tensor_call_bound,
+    B_tensor_op_close,
+    B_tensor_set_backend,
+    B_tensor_clear_backend,
+    B_tensor_backend
 };
 
 #endif

@@ -20,14 +20,14 @@ def _run_file(directory, name, source):
     )
 
 
-def _tensor_plugin_path():
+def _find_plugin(stem):
     directory = os.path.dirname(os.path.abspath(BIN))
     for name in (
-        "libskein_tensor_plugin.dll",
-        "skein_tensor_plugin.dll",
-        "skein_tensor_plugin.so",
-        "libskein_tensor_plugin.so",
-        "libskein_tensor_plugin.dylib",
+        f"lib{stem}.dll",
+        f"{stem}.dll",
+        f"{stem}.so",
+        f"lib{stem}.so",
+        f"lib{stem}.dylib",
     ):
         candidate = os.path.join(directory, name)
         if os.path.exists(candidate):
@@ -39,10 +39,15 @@ def run_cases():
     run_skein("tensor.skein")
     run_skein("linalg.skein")
 
-    plugin = _tensor_plugin_path()
+    plugin = _find_plugin("skein_tensor_plugin")
     if plugin:
         os.environ["SKEIN_TEST_TENSOR_PLUGIN"] = plugin
         run_skein("tensor_plugin.skein")
+
+    openblas = _find_plugin("skein_openblas_plugin")
+    if openblas:
+        os.environ["SKEIN_TEST_OPENBLAS_PLUGIN"] = openblas
+        run_skein("openblas_plugin.skein")
 
     check(
         "tensor type annotation",

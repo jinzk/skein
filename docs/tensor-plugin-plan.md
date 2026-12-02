@@ -1,6 +1,6 @@
 # Tensor 扩展 op 计划
 
-状态：**设计草案**。Phase 1（内部 registry）和 Phase 2（脚本入口）已实现；Phase 3（独立 C ABI / 插件加载）已实现；Phase 4（facade 与后端）待做。
+状态：**设计草案**。Phase 1（内部 registry）和 Phase 2（脚本入口）已实现；Phase 3（独立 C ABI / 插件加载）已实现；Phase 4 的 bound op API 已实现；后端 priority / facade 待做。
 
 本文定义 tensor core 与外部算法/后端插件之间的 op 契约、生命周期和分阶段改造顺序。
 
@@ -158,6 +158,9 @@ tensor.abi_mismatch
 
 ### Phase 4：facade 与后端
 
+- `std.tensor.bind` / `call_bound` / `op_close` 已实现；
+- `std.tensor.set_backend` / `clear_backend` / `backend` 已实现，第一版支持 `matmul` 覆盖；
+- 可选 OpenBLAS 测试插件 `tests/native/openblas_plugin.cpp`，通过 `SKEIN_BUILD_OPENBLAS_PLUGIN=ON` 构建；
 - `std.linalg.qr` / `svd` / `eig` 走 registry；
 - 现有 `det` / `solve` / `inverse` 保留 core 实现；
 - 之后才考虑 `matmul` 等核心 op 的后端覆盖和 priority。

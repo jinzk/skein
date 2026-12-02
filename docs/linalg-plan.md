@@ -3,6 +3,9 @@
 本计划冻结 P2 的第一批原生线性代数能力。目标是在不引入 OpenBLAS、CUDA、
 OpenMP 或异步 backend 的前提下，完成 LU、`det`、`solve` 和 `inverse`。
 
+项目的整体目标定位是 **基础矩阵库**，不是完整的 dense 线性代数库；基础
+矩阵库的后续 API 收尾见 §13。
+
 对应路线图按需项见 [`roadmap.md`](roadmap.md)，tensor 基础见
 [`tensor-plan.md`](tensor-plan.md)。
 
@@ -452,3 +455,89 @@ L0–L5 已完成：
 - Windows 全量 ctest、AST / VM / JIT、ASan / UBSan 验证
 
 QR / SVD / OpenBLAS / CUDA / OpenMP / 异步包装仍为按需能力，不在本计划内。
+
+## 13. 基础矩阵库目标与 B1–B7
+
+### 13.1 目标定位
+
+```text
+基础矩阵库
+  != 完整 dense 线性代数库
+  != NumPy / SciPy 兼容层
+```
+
+基础矩阵库应能让用户自然地完成：
+
+- 创建矩阵 / 向量
+- 读取和修改元素
+- 转置
+- 加减、scalar 乘
+- 矩阵乘 / 点积
+- trace / norm
+- det / solve / inverse
+- 比较矩阵
+
+当前已完成的部分：
+
+```text
+tensor 存储 / 视图 / dtype / COW
+逐元素运算和归约
+matmul / dot
+Matrix / Vector 包装
+LU / det / solve / solve_vector / inverse
+```
+
+当前仍偏底层 tensor 的部分：
+
+```text
+Matrix / Vector 元素访问
+运算符
+identity / diag
+transpose 方法
+trace / norm
+equal / all_close 包装
+便捷构造
+```
+
+### 13.2 B1–B7 收尾清单
+
+| 阶段 | 内容 | 验收 |
+| --- | --- | --- |
+| B1 | `Matrix.get(i, j)` / `Matrix.set(i, j, value)`；`Vector.get/set` | 2D 访问不要求手动 flat index |
+| B2 | `Matrix + Matrix`、`-`、unary `-`、scalar `*`；`Vector` 同样支持 | shape / dtype 错误清晰；不引入 `*` 的 matmul 歧义 |
+| B3 | `linalg.identity(n, dtype = "f64")`、`linalg.diag(v)` | identity 构造正确；空矩阵和 dtype 规则明确 |
+| B4 | `m.transpose()`、`m.trace()`、`m.norm()` | 返回类型和 dtype 规则冻结 |
+| B5 | `m.equal(other)`、`m.all_close(other)`；Vector 同样支持 | 复用 tensor 精确/容差规则 |
+| B6 | `linalg.matrix(rows)`、`linalg.vector(values)` 便捷构造 | 不改变现有底层 tensor API |
+| B7 | 文档、静态签名、脚本 / 原生测试、sanitizer | docs sync、AST / VM / JIT、ASan / UBSan 通过 |
+
+### 13.3 基础矩阵库的非目标
+
+以下能力不属于当前“基础矩阵库”目标：
+
+```text
+QR / least_squares
+SVD / pseudo_inverse / rank / condition_number
+Cholesky
+eigen / Schur
+复数矩阵
+稀疏矩阵
+GPU / OpenBLAS / LAPACK
+tensor/linalg 异步包装
+```
+
+这些能力仍按需决策，不能用“完整矩阵库”作为默认完成标准。
+
+### 13.4 推荐顺序
+
+```text
+B1 get/set
+B2 运算符
+B3 identity / diag
+B4 transpose / trace / norm
+B5 equal / all_close
+B6 便捷构造
+B7 文档与测试
+```
+
+B1–B7 完成后再评估 QR / SVD / backend。

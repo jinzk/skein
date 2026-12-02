@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -301,6 +302,31 @@ bool check_lu_inverse() {
     return true;
 }
 
+bool check_lu_invalid() {
+    tensor_error error;
+    tensor_lu factor;
+    tensor_storage_ptr matrix =
+        make_matrix(TENSOR_F64, 2, {1.0, 0.0, 0.0,
+                                    std::numeric_limits<double>::infinity()});
+    if (!matrix || tensor_lu_factor(matrix, &factor, &error) ||
+        error.kind != "linalg.invalid_value") {
+        std::fprintf(stderr, "LU non-finite factor validation failed\n");
+        return false;
+    }
+
+    matrix = make_matrix(TENSOR_F64, 2, {4.0, 3.0, 6.0, 3.0});
+    tensor_storage_ptr rhs = make_tensor(
+        TENSOR_F64, {2}, {1.0, std::numeric_limits<double>::quiet_NaN()});
+    tensor_storage_ptr result;
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) || !rhs ||
+        tensor_lu_solve(factor, rhs, &result, &error) ||
+        error.kind != "linalg.invalid_value") {
+        std::fprintf(stderr, "LU non-finite RHS validation failed\n");
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -311,7 +337,7 @@ int main() {
             return 1;
     }
     if (!check_matmul_f64() || !check_lu_det() || !check_lu_solve() ||
-        !check_lu_inverse())
+        !check_lu_inverse() || !check_lu_invalid())
         return 1;
     std::printf("tensor kernel tests passed\n");
     return 0;

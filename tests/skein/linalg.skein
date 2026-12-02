@@ -211,6 +211,12 @@ ts_test("matrix solve", func() {
   ts_true(std.math.abs(std.tensor.get(xf.to_tensor(), 0) - 1.0) < 0.00001);
   ts_true(std.math.abs(std.tensor.get(xf.to_tensor(), 1) - 2.0) < 0.00001);
 
+  let at = Matrix.new(std.tensor.transpose(
+    std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]])));
+  let xt = linalg.solve_vector(at, Vector.new(
+    std.tensor.from_list([10.0, 12.0])));
+  ts_eq(std.tensor.to_list(xt.to_tensor()), [7.0, -3.0]);
+
   let empty_a = Matrix.new(std.tensor.zeros([0, 0]));
   ts_eq(std.tensor.to_list(
           linalg.solve_vector(empty_a, Vector.new(std.tensor.zeros([0]))).to_tensor()),

@@ -441,13 +441,14 @@ tensor/linalg 异步包装
 
 ## 12. 实施状态
 
-L0–L4 已完成：
+L0–L5 已完成：
 
 - LU 分解
 - `det`
 - `solve`
 - `solve_vector`
 - `inverse`
+- 文档、静态签名、脚本测试和原生 LU 测试
+- Windows 全量 ctest、AST / VM / JIT、ASan / UBSan 验证
 
-L5 文档和硬化测试随实现同步进行。QR / SVD / OpenBLAS / CUDA / OpenMP /
-异步包装仍为按需能力，不在本计划内。
+QR / SVD / OpenBLAS / CUDA / OpenMP / 异步包装仍为按需能力，不在本计划内。

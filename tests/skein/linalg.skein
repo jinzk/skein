@@ -15,6 +15,16 @@ func linalg_matrix() {
     std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]));
 }
 
+// LU solve/det round differently by a few ULPs across compilers and
+// optimization levels, so compare computed floats with a tolerance.
+func linalg_close(got, want) {
+  return std.tensor.all_close(got.to_tensor(), std.tensor.from_list(want));
+}
+
+func linalg_near(got, want) {
+  return std.math.abs(got - want) < 0.000000001;
+}
+
 ts_test("matrix construction and metadata", func() {
   let m = linalg_matrix();
   ts_eq(m.rows(), 2);
@@ -263,22 +273,22 @@ ts_test("matrix multiplication shape errors", func() {
 
 ts_test("matrix determinant", func() {
   let a = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
-  ts_eq(linalg.det(a), -2.0);
+  ts_true(linalg_near(linalg.det(a), -2.0));
 
   let identity = Matrix.new(std.tensor.from_list(
     [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]));
-  ts_eq(linalg.det(identity), 1.0);
+  ts_true(linalg_near(linalg.det(identity), 1.0));
 
   let singular = Matrix.new(std.tensor.from_list(
     [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]));
-  ts_eq(linalg.det(singular), 0.0);
+  ts_true(linalg_near(linalg.det(singular), 0.0));
 
   let empty = Matrix.new(std.tensor.zeros([0, 0]));
-  ts_eq(linalg.det(empty), 1.0);
+  ts_true(linalg_near(linalg.det(empty), 1.0));
 
   let transposed = Matrix.new(std.tensor.transpose(
     std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]])));
-  ts_eq(linalg.det(transposed), -2.0);
+  ts_true(linalg_near(linalg.det(transposed), -2.0));
 });
 
 ts_test("matrix determinant dtype and shape errors", func() {
@@ -297,13 +307,12 @@ ts_test("matrix solve", func() {
   let a = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]]));
   let b = Vector.new(std.tensor.from_list([10.0, 12.0]));
   let x = linalg.solve_vector(a, b);
-  ts_eq(std.tensor.to_list(x.to_tensor()), [1.0, 2.0]);
+  ts_true(linalg_close(x, [1.0, 2.0]));
 
   let rhs = Matrix.new(std.tensor.from_list(
     [[10.0, 1.0], [12.0, 0.0]]));
   let result = linalg.solve(a, rhs);
-  ts_eq(std.tensor.to_list(result.to_tensor()),
-        [1.0, -0.5, 2.0, 1.0]);
+  ts_true(linalg_close(result, [[1.0, -0.5], [2.0, 1.0]]));
 
   let af = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]], "f32"));
   let bf = Vector.new(std.tensor.from_list([10.0, 12.0], "f32"));
@@ -315,7 +324,7 @@ ts_test("matrix solve", func() {
     std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]])));
   let xt = linalg.solve_vector(at, Vector.new(
     std.tensor.from_list([10.0, 12.0])));
-  ts_eq(std.tensor.to_list(xt.to_tensor()), [7.0, -3.0]);
+  ts_true(linalg_close(xt, [7.0, -3.0]));
 
   let empty_a = Matrix.new(std.tensor.zeros([0, 0]));
   ts_eq(std.tensor.to_list(

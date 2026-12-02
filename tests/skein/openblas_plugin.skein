@@ -198,6 +198,36 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.math.abs(product32[2]) < 0.000001);
   ts_true(std.math.abs(product32[3] - 1.0) < 0.000001);
 
+  ts_eq(std.tensor.set_backend("det", "openblas.det"), "openblas.det");
+  ts_true(std.math.abs(linalg.det(system) + 6.0) < 0.000000001);
+  ts_eq(std.tensor.set_backend(
+         "det", "openblas.det_f32", {"dtype": "f32"}),
+       "openblas.det_f32");
+  ts_true(std.math.abs(linalg.det(system32) + 6.0) < 0.00001);
+
+  let spd = linalg.matrix([[4.0, 2.0], [2.0, 3.0]]);
+  let lower = linalg.cholesky(spd);
+  let lower_t = std.tensor.contiguous(
+    std.tensor.transpose(lower.to_tensor()));
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(lower.to_tensor(), lower_t), spd.to_tensor()));
+  let spd32 = linalg.matrix([[4.0, 2.0], [2.0, 3.0]], "f32");
+  let lower32 = linalg.cholesky(spd32);
+  let lower32_t = std.tensor.contiguous(
+    std.tensor.transpose(lower32.to_tensor()));
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(lower32.to_tensor(), lower32_t), spd32.to_tensor()));
+  ts_error(func() {
+    linalg.cholesky(linalg.matrix([[1.0, 2.0], [2.0, 1.0]]));
+  }, "positive-definite");
+
+  ts_true(std.tensor.all_close(
+    linalg.cholesky_solve_vector(spd, linalg.vector([8.0, 8.0])).to_tensor(),
+    std.tensor.from_list([1.0, 2.0])));
+  ts_true(std.tensor.all_close(
+    linalg.cholesky_solve(spd, linalg.matrix([[8.0], [8.0]])).to_tensor(),
+    std.tensor.from_list([[1.0], [2.0]])));
+
   ts_error(func() {
     std.tensor.plugin_unload("openblas.test");
   }, "busy");
@@ -208,6 +238,8 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.tensor.clear_backend("inverse"));
   ts_true(std.tensor.clear_backend("solve", {"dtype": "f32"}));
   ts_true(std.tensor.clear_backend("inverse", {"dtype": "f32"}));
+  ts_true(std.tensor.clear_backend("det"));
+  ts_true(std.tensor.clear_backend("det", {"dtype": "f32"}));
   ts_eq(std.tensor.backend("matmul"), null);
   ts_eq(std.tensor.backend("matmul", {"dtype": "f32"}), null);
   ts_eq(std.tensor.to_list(std.tensor.matmul(a, b)),
@@ -237,6 +269,9 @@ ts_test("OpenBLAS tensor plugin errors", func() {
   }, "requires a tensor plugin");
   ts_error(func() {
     linalg.eig(linalg.matrix([[1.0]]));
+  }, "requires a tensor plugin");
+  ts_error(func() {
+    linalg.cholesky(linalg.matrix([[1.0]]));
   }, "requires a tensor plugin");
 });
 

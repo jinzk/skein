@@ -45,6 +45,14 @@ void dgesv_(const int *n, const int *nrhs, double *a, const int *lda,
             int *ipiv, double *b, const int *ldb, int *info);
 void sgesv_(const int *n, const int *nrhs, float *a, const int *lda,
             int *ipiv, float *b, const int *ldb, int *info);
+void dgetrf_(const int *m, const int *n, double *a, const int *lda,
+             int *ipiv, int *info);
+void sgetrf_(const int *m, const int *n, float *a, const int *lda,
+             int *ipiv, int *info);
+void dpotrf_(const char *uplo, const int *n, double *a, const int *lda,
+             int *info);
+void spotrf_(const char *uplo, const int *n, float *a, const int *lda,
+             int *info);
 }
 
 namespace {
@@ -1673,6 +1681,272 @@ skein_tensor_status inverse_f32(const skein_tensor_api *api,
     return SKEIN_TENSOR_OK;
 }
 
+skein_tensor_status det_f64(const skein_tensor_api *api,
+                            const skein_tensor *const *inputs,
+                            size_t input_count,
+                            const skein_tensor_options *options,
+                            skein_tensor **outputs, size_t output_count,
+                            void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "openblas.det expects one input and one output");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "openblas.det received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &source,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "openblas.det requires a square f64 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.det dimension exceeds LAPACK limits");
+
+    skein_tensor *result = api->create(SKEIN_TENSOR_F64, 0, nullptr, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    double *out = static_cast<double *>(api->mutable_data(result));
+    if (!out) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "openblas.det cannot access output data");
+    }
+
+    if (n == 0) {
+        *out = 1.0;
+        outputs[0] = result;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<double> a(n * n);
+    const double *a_data = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int info = 0;
+    dgetrf_(&n_i, &n_i, a.data(), &n_i, pivots.data(), &info);
+    if (info < 0) {
+        api->release(result);
+        return fail(error, "linalg.det", "openblas.det invalid argument");
+    }
+
+    double determinant = info > 0 ? 0.0 : 1.0;
+    if (info == 0) {
+        for (std::size_t i = 0; i < n; ++i) {
+            determinant *= a[i * n + i];
+            if (pivots[i] != static_cast<int>(i) + 1)
+                determinant = -determinant;
+        }
+    }
+    *out = determinant;
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status det_f32(const skein_tensor_api *api,
+                            const skein_tensor *const *inputs,
+                            size_t input_count,
+                            const skein_tensor_options *options,
+                            skein_tensor **outputs, size_t output_count,
+                            void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "openblas.det_f32 expects one input and one output");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "openblas.det_f32 received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &source,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "openblas.det_f32 requires a square f32 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "openblas.det_f32 dimension exceeds LAPACK limits");
+
+    skein_tensor *result = api->create(SKEIN_TENSOR_F32, 0, nullptr, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    float *out = static_cast<float *>(api->mutable_data(result));
+    if (!out) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "openblas.det_f32 cannot access output data");
+    }
+
+    if (n == 0) {
+        *out = 1.0f;
+        outputs[0] = result;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<float> a(n * n);
+    const float *a_data = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int info = 0;
+    sgetrf_(&n_i, &n_i, a.data(), &n_i, pivots.data(), &info);
+    if (info < 0) {
+        api->release(result);
+        return fail(error, "linalg.det", "openblas.det_f32 invalid argument");
+    }
+
+    float determinant = info > 0 ? 0.0f : 1.0f;
+    if (info == 0) {
+        for (std::size_t i = 0; i < n; ++i) {
+            determinant *= a[i * n + i];
+            if (pivots[i] != static_cast<int>(i) + 1)
+                determinant = -determinant;
+        }
+    }
+    *out = determinant;
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status cholesky_f64(const skein_tensor_api *api,
+                                 const skein_tensor *const *inputs,
+                                 size_t input_count,
+                                 const skein_tensor_options *options,
+                                 skein_tensor **outputs, size_t output_count,
+                                 void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "cholesky expects one input and one output");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "cholesky received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &source,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "cholesky requires a square f64 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "cholesky dimension exceeds LAPACK limits");
+
+    const std::int64_t shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F64, 2, shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    double *out = static_cast<double *>(api->mutable_data(result));
+    if (!out && n * n != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "cholesky cannot access output data");
+    }
+
+    std::vector<double> a(n * n);
+    const double *a_data = static_cast<const double *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    char uplo = 'L';
+    int n_i = static_cast<int>(n);
+    int info = 0;
+    dpotrf_(&uplo, &n_i, a.data(), &n_i, &info);
+    if (info != 0) {
+        api->release(result);
+        return fail(error, "linalg.not_positive_definite",
+                    "cholesky requires a positive-definite matrix");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            out[i * n + j] = j <= i ? a[j * n + i] : 0.0;
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status cholesky_f32(const skein_tensor_api *api,
+                                 const skein_tensor *const *inputs,
+                                 size_t input_count,
+                                 const skein_tensor_options *options,
+                                 skein_tensor **outputs, size_t output_count,
+                                 void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 1 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "cholesky_f32 expects one input and one output");
+    if (!inputs || !inputs[0] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "cholesky_f32 received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const void *source = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &source,
+                     error) ||
+        n != cols)
+        return fail(error, "linalg.not_square",
+                    "cholesky_f32 requires a square f32 matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "cholesky_f32 dimension exceeds LAPACK limits");
+
+    const std::int64_t shape[2] = {
+        static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F32, 2, shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    float *out = static_cast<float *>(api->mutable_data(result));
+    if (!out && n * n != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "cholesky_f32 cannot access output data");
+    }
+
+    std::vector<float> a(n * n);
+    const float *a_data = static_cast<const float *>(source);
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * n + i] = a_data[i * n + j];
+
+    char uplo = 'L';
+    int n_i = static_cast<int>(n);
+    int info = 0;
+    spotrf_(&uplo, &n_i, a.data(), &n_i, &info);
+    if (info != 0) {
+        api->release(result);
+        return fail(error, "linalg.not_positive_definite",
+                    "cholesky_f32 requires a positive-definite matrix");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            out[i * n + j] = j <= i ? a[j * n + i] : 0.0f;
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
 const skein_tensor_op g_ops[] = {
     {"openblas.matmul", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
      nullptr},
@@ -1697,6 +1971,14 @@ const skein_tensor_op g_ops[] = {
      solve_f32, nullptr},
     {"openblas.inverse_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1,
      inverse_f32, nullptr},
+    {"openblas.det", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, det_f64,
+     nullptr},
+    {"openblas.det_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, det_f32,
+     nullptr},
+    {"cholesky", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f64,
+     nullptr},
+    {"cholesky_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f32,
+     nullptr},
 };
 
 skein_tensor_status plugin_init(const skein_tensor_api *api,

@@ -336,6 +336,31 @@ package linalg {
     return [Vector.new(outputs[0]), Vector.new(outputs[1])];
   }
 
+  export func cholesky(a: Matrix): Matrix {
+    let value = a.to_tensor();
+    let op = _extension_name("cholesky", value);
+    if (!std.tensor.has_op(op)) {
+      std.error.fail!(std.error.new(
+        "linalg.unsupported",
+        "cholesky requires a tensor plugin registering the cholesky op"));
+    }
+    return Matrix.new(std.tensor.call(op, [value]));
+  }
+
+  export func cholesky_solve(a: Matrix, b: Matrix): Matrix {
+    let lower = cholesky(a);
+    let upper = Matrix.new(std.tensor.contiguous(
+      std.tensor.transpose(lower.to_tensor())));
+    return solve(upper, solve(lower, b));
+  }
+
+  export func cholesky_solve_vector(a: Matrix, b: Vector): Vector {
+    let lower = cholesky(a);
+    let upper = Matrix.new(std.tensor.contiguous(
+      std.tensor.transpose(lower.to_tensor())));
+    return solve_vector(upper, solve_vector(lower, b));
+  }
+
   export func eig(a: Matrix) {
     let value = a.to_tensor();
     let op = _extension_name("eig", value);

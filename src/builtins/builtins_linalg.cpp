@@ -47,6 +47,23 @@ struct value_t *call_linalg_builtin(
                 error.set("tensor.shape", "cannot compute det of an empty tensor");
                 return raise_linalg_error(error);
             }
+            tensor_bound_op_ptr backend = tensor_op_backend_get(
+                "det", tensor_dtype_name(storage->dtype));
+            if (backend) {
+                std::vector<tensor_storage_ptr> inputs{storage};
+                std::vector<tensor_storage_ptr> outputs;
+                tensor_op_options options;
+                tensor_error error;
+                if (!tensor_op_call_bound(backend, inputs, options, &outputs,
+                                          &error))
+                    return raise_linalg_error(error);
+                if (outputs.size() != 1 || !outputs[0]) {
+                    error.set("tensor.op_invalid",
+                              "det backend must return one tensor");
+                    return raise_linalg_error(error);
+                }
+                return newfloatval(tensor_read_double(*outputs[0], 0));
+            }
             tensor_error error;
             tensor_lu factor;
             if (!tensor_lu_factor(storage, &factor, &error))

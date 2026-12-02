@@ -504,6 +504,13 @@ ts_test("linalg argmax argmin one_hot", func() {
   ts_eq(linalg_error_kind(func() {
     linalg.one_hot(linalg.vector([3.0]), 2);
   }), "linalg.index");
+  let top = linalg.top_k(linalg.vector([1.0, 3.0, 2.0]), 2);
+  ts_eq(top["values"], [3.0, 2.0]);
+  ts_eq(top["indices"], [1, 2]);
+  ts_eq(linalg.top_k(linalg.vector([1.0]), 0)["values"], []);
+  ts_eq(linalg_error_kind(func() {
+    linalg.top_k(linalg.vector([1.0]), 2);
+  }), "linalg.shape_mismatch");
 });
 
 ts_test("linalg layer and rms norm", func() {
@@ -580,6 +587,13 @@ ts_test("linalg embedding and attention", func() {
             linalg.matrix([[1.0, 2.0], [3.0, 4.0]]),
             linalg.matrix([[1.0, 0.0], [0.0, 1.0]]), -1.0).to_tensor()),
         [1.0, -1.0, -1.0, 4.0]);
+
+  ts_true(std.math.abs(linalg.mse_loss(
+    linalg.matrix([[1.0, 2.0]]), linalg.matrix([[2.0, 4.0]])) - 2.5) <
+    0.000000001);
+  ts_true(std.math.abs(linalg.binary_cross_entropy(
+    linalg.matrix([[0.5, 0.5]]), linalg.matrix([[0.0, 1.0]])) -
+    std.math.log(2.0)) < 0.000000001);
 });
 
 ts_finish();

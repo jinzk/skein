@@ -1045,6 +1045,7 @@ linalg.softmax(v)           -> Vector
 linalg.log_softmax(v)       -> Vector
 linalg.argmax(v)            -> int
 linalg.argmin(v)            -> int
+linalg.top_k(v, k)          -> dict
 linalg.one_hot(indices, classes[, dtype]) -> Matrix
 linalg.layer_norm(x[, eps]) -> Matrix
 linalg.rms_norm(x[, eps])   -> Matrix
@@ -1052,6 +1053,8 @@ linalg.embedding_lookup(table, indices) -> Matrix
 linalg.linear(x, weight[, bias]) -> Matrix
 linalg.padding_mask(lengths, max_length) -> Matrix
 linalg.cross_entropy(logits, targets) -> number
+linalg.mse_loss(prediction, target) -> number
+linalg.binary_cross_entropy(probabilities, targets) -> number
 linalg.masked_fill(x, mask, value) -> Matrix
 linalg.attention(query, key, value[, causal[, mask]]) -> Matrix
 linalg.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
@@ -1127,6 +1130,8 @@ linalg.diag(v)              -> Matrix
   log-softmax，保持输入 dtype；空 Vector 返回空 Vector；
 - `linalg.argmax` / `argmin` 返回 Vector 中最大值 / 最小值的首个索引；
   空 Vector 报 `linalg.shape_mismatch`；
+- `linalg.top_k(v, k)` 返回 `{"values": [...], "indices": [...]}`，按值降序；
+  `k` 必须在 `0..len(v)` 范围内；
 - `linalg.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
   的 one-hot Matrix，索引越界报 `linalg.index`，默认 dtype 为 `"f64"`；
 - `linalg.layer_norm(x[, eps])` 按行做 layer normalization，默认 `eps = 1e-5`；
@@ -1138,6 +1143,9 @@ linalg.diag(v)              -> Matrix
 - `linalg.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
   的 0/1 mask，长度不足部分为 0；
 - `linalg.cross_entropy(logits, targets)` 返回平均交叉熵；targets 是每行类别索引；
+- `linalg.mse_loss(prediction, target)` 返回逐元素均方误差；
+- `linalg.binary_cross_entropy(probabilities, targets)` 返回平均二元交叉熵，
+  概率会 clamp 到 `[1e-12, 1-1e-12]`；
 - `linalg.masked_fill(x, mask, value)` 对 mask 为 0 的位置填入 value；
 - `linalg.attention(query, key, value[, causal[, mask]])` 计算二维 scaled
   dot-product attention：`softmax(Q K^T / sqrt(d)) V`；`causal = true` 时应用

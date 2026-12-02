@@ -347,6 +347,41 @@ package linalg {
     return Matrix.new(std.tensor.call(op, [value]));
   }
 
+  export func top_k(v: Vector, k: int) {
+    if (k < 0 || k > v.len()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "top_k requires 0 <= k <= length"));
+    }
+    let values = std.tensor.to_list(v.to_tensor());
+    let used = [];
+    let result_values = [];
+    let result_indices = [];
+    let round = 0;
+    while (round < k) {
+      let best_index = -1;
+      let best_value = 0.0;
+      let i = 0;
+      while (i < (values).length()) {
+        let already = false;
+        for (let index in used) {
+          if (index == i) {
+            already = true;
+          }
+        }
+        if (!already && (best_index < 0 || values[i] > best_value)) {
+          best_index = i;
+          best_value = values[i];
+        }
+        i = i + 1;
+      }
+      used = std.list.append(used, best_index);
+      result_values = std.list.append(result_values, best_value);
+      result_indices = std.list.append(result_indices, best_index);
+      round = round + 1;
+    }
+    return {"values": result_values, "indices": result_indices};
+  }
+
   export func argmax(v: Vector): int {
     let n = v.len();
     if (n == 0) {
@@ -676,6 +711,63 @@ package linalg {
       i = i + 1;
     }
     return total / float(logits.rows());
+  }
+
+  export func mse_loss(prediction: Matrix, target: Matrix): number {
+    if (prediction.rows() != target.rows() ||
+        prediction.cols() != target.cols()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "mse_loss shape mismatch"));
+    }
+    let count = prediction.rows() * prediction.cols();
+    if (count == 0) {
+      return 0.0;
+    }
+    let total = 0.0;
+    let i = 0;
+    while (i < prediction.rows()) {
+      let j = 0;
+      while (j < prediction.cols()) {
+        let delta = prediction.get(i, j) - target.get(i, j);
+        total = total + delta * delta;
+        j = j + 1;
+      }
+      i = i + 1;
+    }
+    return total / float(count);
+  }
+
+  export func binary_cross_entropy(probabilities: Matrix,
+                                   targets: Matrix): number {
+    if (probabilities.rows() != targets.rows() ||
+        probabilities.cols() != targets.cols()) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "binary_cross_entropy shape mismatch"));
+    }
+    let count = probabilities.rows() * probabilities.cols();
+    if (count == 0) {
+      return 0.0;
+    }
+    let eps = 0.000000000001;
+    let total = 0.0;
+    let i = 0;
+    while (i < probabilities.rows()) {
+      let j = 0;
+      while (j < probabilities.cols()) {
+        let p = probabilities.get(i, j);
+        if (p < eps) {
+          p = eps;
+        } else if (p > 1.0 - eps) {
+          p = 1.0 - eps;
+        }
+        let target = targets.get(i, j);
+        total = total - target * std.math.log(p) -
+                (1.0 - target) * std.math.log(1.0 - p);
+        j = j + 1;
+      }
+      i = i + 1;
+    }
+    return total / float(count);
   }
 
   export func masked_fill(x: Matrix, mask: Matrix, value: number): Matrix {

@@ -1095,8 +1095,9 @@ linalg.diag(v)              -> Matrix
   `L * L^T = A`；非正定报 `linalg.not_positive_definite`；需要 `cholesky` op；
 - `linalg.cholesky_solve` / `cholesky_solve_vector` 通过 Cholesky 因子求解
   `A x = b`，要求 `A` 对称正定；
-- `linalg.least_squares` 要求 `rows >= cols`，通过 QR 求解
-  `min ||A x - b||`，返回长度 `cols` 的 Vector；需要 `qr` op；
+- `linalg.least_squares` 要求 `rows >= cols`，求解
+  `min ||A x - b||`，返回长度 `cols` 的 Vector；存在 `lstsq` op 时优先使用，
+  否则回退 `qr` op；
 - `linalg.pseudo_inverse` 通过 SVD 计算 Moore-Penrose 伪逆，返回
   `cols x rows` 的 Matrix；小于容差的奇异值按 0 处理；需要 `svd` op；
 - `linalg.rank` 通过 SVD 统计大于容差的奇异值数量，返回矩阵秩；需要 `svd` op；

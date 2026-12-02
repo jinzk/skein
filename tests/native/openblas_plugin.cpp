@@ -53,6 +53,12 @@ void dpotrf_(const char *uplo, const int *n, double *a, const int *lda,
              int *info);
 void spotrf_(const char *uplo, const int *n, float *a, const int *lda,
              int *info);
+void dgels_(const char *trans, const int *m, const int *n, const int *nrhs,
+            double *a, const int *lda, double *b, const int *ldb,
+            double *work, const int *lwork, int *info);
+void sgels_(const char *trans, const int *m, const int *n, const int *nrhs,
+            float *a, const int *lda, float *b, const int *ldb,
+            float *work, const int *lwork, int *info);
 }
 
 namespace {
@@ -1947,6 +1953,190 @@ skein_tensor_status cholesky_f32(const skein_tensor_api *api,
     return SKEIN_TENSOR_OK;
 }
 
+skein_tensor_status lstsq_f64(const skein_tensor_api *api,
+                              const skein_tensor *const *inputs,
+                              size_t input_count,
+                              const skein_tensor_options *options,
+                              skein_tensor **outputs, size_t output_count,
+                              void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 2 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "lstsq expects two inputs and one output");
+    if (!inputs || !inputs[0] || !inputs[1] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "lstsq received a null tensor");
+
+    std::size_t m = 0, n = 0;
+    const void *left = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &m, &n, &left, error))
+        return fail(error, "tensor.not_contiguous",
+                    "lstsq requires a contiguous rank-2 f64 matrix");
+    if (m < n)
+        return fail(error, "linalg.shape_mismatch",
+                    "lstsq requires rows >= columns");
+    if (api->rank(inputs[1]) != 1 ||
+        api->shape(inputs[1])[0] != static_cast<std::int64_t>(m))
+        return fail(error, "tensor.shape_mismatch",
+                    "lstsq RHS length does not match");
+    const std::int64_t *rhs_strides = api->strides(inputs[1]);
+    if (!rhs_strides || rhs_strides[0] != 1)
+        return fail(error, "tensor.not_contiguous",
+                    "lstsq requires a contiguous RHS");
+    if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "lstsq dimensions exceed LAPACK limits");
+
+    const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F64, 1, shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    double *out = static_cast<double *>(api->mutable_data(result));
+    if (!out && n != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "lstsq cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = result;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<double> a(m * n);
+    const double *a_data = static_cast<const double *>(left);
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * m + i] = a_data[i * n + j];
+
+    std::vector<double> b(m);
+    const double *rhs = static_cast<const double *>(api->data(inputs[1]));
+    for (std::size_t i = 0; i < m; ++i)
+        b[i] = rhs[i];
+
+    char trans = 'N';
+    int m_i = static_cast<int>(m);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = 1;
+    int info = 0;
+    int lwork = -1;
+    double work_query = 0.0;
+    dgels_(&trans, &m_i, &n_i, &nrhs_i, a.data(), &m_i, b.data(), &m_i,
+           &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(result);
+        return fail(error, "linalg.lstsq", "dgels workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<double> work(static_cast<std::size_t>(lwork));
+    dgels_(&trans, &m_i, &n_i, &nrhs_i, a.data(), &m_i, b.data(), &m_i,
+           work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(result);
+        return fail(error, "linalg.lstsq", "dgels failed");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        out[i] = b[i];
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
+skein_tensor_status lstsq_f32(const skein_tensor_api *api,
+                              const skein_tensor *const *inputs,
+                              size_t input_count,
+                              const skein_tensor_options *options,
+                              skein_tensor **outputs, size_t output_count,
+                              void *user_data, skein_tensor_error *error) {
+    (void)options;
+    (void)user_data;
+    if (input_count != 2 || output_count != 1)
+        return fail(error, "tensor.op_arity",
+                    "lstsq_f32 expects two inputs and one output");
+    if (!inputs || !inputs[0] || !inputs[1] || !outputs)
+        return fail(error, "tensor.op_invalid",
+                    "lstsq_f32 received a null tensor");
+
+    std::size_t m = 0, n = 0;
+    const void *left = nullptr;
+    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &m, &n, &left, error))
+        return fail(error, "tensor.not_contiguous",
+                    "lstsq_f32 requires a contiguous rank-2 f32 matrix");
+    if (m < n)
+        return fail(error, "linalg.shape_mismatch",
+                    "lstsq_f32 requires rows >= columns");
+    if (api->rank(inputs[1]) != 1 ||
+        api->shape(inputs[1])[0] != static_cast<std::int64_t>(m))
+        return fail(error, "tensor.shape_mismatch",
+                    "lstsq_f32 RHS length does not match");
+    const std::int64_t *rhs_strides = api->strides(inputs[1]);
+    if (!rhs_strides || rhs_strides[0] != 1)
+        return fail(error, "tensor.not_contiguous",
+                    "lstsq_f32 requires a contiguous RHS");
+    if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "lstsq_f32 dimensions exceed LAPACK limits");
+
+    const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
+    skein_tensor *result =
+        api->create(SKEIN_TENSOR_F32, 1, shape, error);
+    if (!result)
+        return SKEIN_TENSOR_ERROR;
+    float *out = static_cast<float *>(api->mutable_data(result));
+    if (!out && n != 0) {
+        api->release(result);
+        return fail(error, "tensor.op_invalid",
+                    "lstsq_f32 cannot access output data");
+    }
+    if (n == 0) {
+        outputs[0] = result;
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<float> a(m * n);
+    const float *a_data = static_cast<const float *>(left);
+    for (std::size_t i = 0; i < m; ++i)
+        for (std::size_t j = 0; j < n; ++j)
+            a[j * m + i] = a_data[i * n + j];
+
+    std::vector<float> b(m);
+    const float *rhs = static_cast<const float *>(api->data(inputs[1]));
+    for (std::size_t i = 0; i < m; ++i)
+        b[i] = rhs[i];
+
+    char trans = 'N';
+    int m_i = static_cast<int>(m);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = 1;
+    int info = 0;
+    int lwork = -1;
+    float work_query = 0.0f;
+    sgels_(&trans, &m_i, &n_i, &nrhs_i, a.data(), &m_i, b.data(), &m_i,
+           &work_query, &lwork, &info);
+    if (info != 0) {
+        api->release(result);
+        return fail(error, "linalg.lstsq", "sgels workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query));
+    std::vector<float> work(static_cast<std::size_t>(lwork));
+    sgels_(&trans, &m_i, &n_i, &nrhs_i, a.data(), &m_i, b.data(), &m_i,
+           work.data(), &lwork, &info);
+    if (info != 0) {
+        api->release(result);
+        return fail(error, "linalg.lstsq", "sgels failed");
+    }
+
+    for (std::size_t i = 0; i < n; ++i)
+        out[i] = b[i];
+
+    outputs[0] = result;
+    return SKEIN_TENSOR_OK;
+}
+
 const skein_tensor_op g_ops[] = {
     {"openblas.matmul", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
      nullptr},
@@ -1978,6 +2168,9 @@ const skein_tensor_op g_ops[] = {
     {"cholesky", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f64,
      nullptr},
     {"cholesky_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f32,
+     nullptr},
+    {"lstsq", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f64, nullptr},
+    {"lstsq_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f32,
      nullptr},
 };
 

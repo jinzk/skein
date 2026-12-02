@@ -385,6 +385,12 @@ package linalg {
         "linalg.shape_mismatch",
         "least_squares right-hand side length mismatch"));
     }
+    let value_a = a.to_tensor();
+    let value_b = b.to_tensor();
+    let lstsq_op = _extension_name("lstsq", value_a);
+    if (std.tensor.has_op(lstsq_op)) {
+      return Vector.new(std.tensor.call(lstsq_op, [value_a, value_b]));
+    }
     let factors = qr(a);
     let q = factors[0].to_tensor();
     let r = factors[1].to_tensor();

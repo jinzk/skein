@@ -65,6 +65,10 @@
 | `std.config` 新格式 | 用户配置需要 TOML / YAML / INI | 注册式 format handler；YAML 仅受限子集；不启用 `format = "auto"` 内容嗅探 |
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
 | Tensor 高级线性代数 | 需要 `det` / `inverse` / `solve` 或 LU / QR / SVD 等分解算法 | 先实现 LU，再基于 LU 提供 `det` / `solve` / `inverse`；QR 用于最小二乘，SVD 用于伪逆、秩和低秩近似。实现前冻结 dtype、错误 kind 与数值容差；内部 kernel 放在 `std._linalg`，公开入口通过 `std.linalg` 暴露 |
+| Tensor backend 抽象 / OpenBLAS | 大规模 `f32` / `f64` matmul 或 LAPACK 分解成为瓶颈 | 抽出 `tensor_backend` 操作接口；native/AVX2 为默认，OpenBLAS 为可选后端；matmul 用 CBLAS row-major，LAPACK 优先 LAPACKE row-major；不做动态插件 ABI |
+| Tensor CUDA 后端 | 有 GPU 大规模矩阵或 ML 工作负载 | 先扩展 storage / device buffer / stream / 完成事件，再接 cuBLAS；保持前端 row-major 和 COW 语义 |
+| Tensor CPU 并行后端 | 大矩阵运算需要多核加速，且 worker pool 不足 | 优先接入现有 worker/thread pool；OpenMP 仅作为可选动态后端，不作为默认并行模型，避免与 OpenBLAS / CUDA 线程池叠加 |
+| Tensor / linalg 异步包装 | CPU/GPU 后端需要与 fiber 调度协作 | `*_async` 保持普通函数，返回同步值类型；`launch` 创建 task，`await` 等待；不在 kernel 元素循环中 yield |
 | 旧编码后端 | 有 GB18030-2022 / Big5 / Shift_JIS / EUC-JP 等真实输入 | 作为 `std` 编码后端扩展，按编码模块接入 |
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
@@ -150,6 +154,7 @@
 | --- | --- |
 | [`architecture.md`](architecture.md) | 运行时 / 解释器 / builtins 分层架构、平台矩阵、长期架构决策 |
 | [`tensor-plan.md`](tensor-plan.md) | Tensor / Vector / Matrix 的按需开发计划、里程碑与验收标准 |
+| [`linalg-plan.md`](linalg-plan.md) | 原生 LU、det、solve、inverse 的契约、dtype、错误 kind 与测试矩阵 |
 | [`bytecode.md`](bytecode.md) | 字节码与 VM 设计；“后续阶段”中的未完成项以本文为准 |
 | [`ffi.md`](ffi.md) | FFI 契约、所有权、ABI 与已知限制 |
 | [`stdlib.md`](stdlib.md) / [`SYNTAX.md`](../SYNTAX.md) | API 与语言语法权威规范 |

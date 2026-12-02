@@ -430,4 +430,63 @@ LU -> det -> solve -> inverse -> QR -> SVD
 - 主元容差、奇异判定和数值误差标准；
 - 是否允许外部 LAPACK 依赖。
 
+第一批 `LU` / `det` / `solve` / `inverse` 的契约已冻结在
+[`linalg-plan.md`](linalg-plan.md)；QR / SVD 仍只做按需触发。
+
 P1 明确不包含这些能力。
+
+## 12. 后端与异步边界
+
+以下边界是当前架构决策，不随单个后端变化。
+
+### 12.1 Tensor 与 fiber
+
+- tensor 核心保持同步、纯值语义，不设计 tensor 专用 fiber 接口；
+- 不在 kernel 内部做逐元素 `yield`，避免破坏连续循环、SIMD 和确定性；
+- 取消检查放在操作边界或分块边界，不放进元素循环；
+- CPU 密集任务使用 worker / thread pool；fiber 负责 I/O 等待和调度，不负责 CPU 并行。
+
+异步 API 遵循现有 `std.*_async` 规则：
+
+```text
+*_async 是普通函数
+返回值是同步版本的值类型
+launch 创建 task[T]
+await f() 等价于 std.task.wait!(launch f())
+```
+
+因此未来 linalg 异步接口应类似：
+
+```skein
+let c = await linalg.matmul_async(a, b); // Matrix
+let t = launch linalg.matmul_async(a, b); // task[Matrix]
+```
+
+CPU 密集的 `*_async` 只有在内部接入 worker、OpenBLAS 或 CUDA 调度后才有实际意义；否则只是阻塞当前 fiber 所在线程。
+
+### 12.2 Backend 分层
+
+```text
+前端：tensor 语义、shape、stride、dtype、COW、view、错误
+中间：tensor_backend 操作接口
+后端：native / AVX2 / OpenBLAS / CUDA
+```
+
+- backend 接口按 tensor 操作设计，不直接照搬 BLAS；
+- BLAS 只作为 OpenBLAS 后端内部实现，不作为全局 tensor ABI；
+- 默认保持 row-major，不为了 BLAS 改成 column-major；
+- matmul 使用 CBLAS `CblasRowMajor`；LAPACK 优先 LAPACKE `LAPACK_ROW_MAJOR`，否则在 adapter 内转换；
+- backend 包装层做成独立静态库 target；外部 OpenBLAS / CUDA 依赖按平台动态链接；
+- 第一阶段不做动态插件后端 ABI；只有出现第三方后端热插拔需求时再设计稳定 C ABI；
+- CUDA 需要额外扩展 storage、device buffer、stream、异步错误和完成事件，不能只加一个 kernel。
+
+### 12.3 OpenMP 与并行后端
+
+- OpenMP 不是当前默认并行模型；
+- Skein 当前使用 `std::thread`、task、fiber 和线程池，不依赖 OpenMP；
+- 不把 OpenMP 静态塞进主程序；未来如使用，只作为可选动态后端；
+- `.so` 只能隔离链接依赖，不能隔离 OpenMP 线程池、环境变量和运行时全局状态；
+- 需要严格隔离时使用独立进程，而不是共享库；
+- 大 CPU 矩阵任务优先接入现有 worker / thread pool，避免与 OpenMP / OpenBLAS / CUDA 线程池过度订阅。
+
+以上后端与异步能力均为按需实现，不属于 P1。

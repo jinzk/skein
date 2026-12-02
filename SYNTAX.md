@@ -1866,12 +1866,12 @@ let d = Point { ...p, x: 9 };
 - 普通值不允许创建环：`a.next = b; b.next = a;` 会报 `recursive value would create a cycle`；共享子结构（DAG）允许；使用 `ref` 字段的强引用环由 GC 回收，见 5.3.3；
 - 字段可以保存 `Callable` / `function` 值，作为普通回调使用，不会自动绑定 `self`；
 - 不支持继承、静态方法或动态添加方法；`std.ops` 定义的 `Add` / `Sub` / `Mul` /
-  `Div` / `Mod` / `Equatable` / `Comparable` proto 对应的 `op_*` 方法可用于用户
-  类型重载运算符：当左操作数是静态已知的 struct/enum 且定义了匹配方法时，`a + b`
-  在类型检查阶段改写为 `a.op_add(b)`，`a == b` / `a != b` 改用 `op_eq`，
-  `< <= > >=` 改用 `op_cmp` 的符号；内置类型仍走原有 fast path，泛型类型变量仍
-  使用显式方法调用。唯一例外是构造函数，见 5.3.4；泛型 `struct` / `enum` /
-  `proto` / 函数见“用户自定义泛型”；
+  `Div` / `Mod` / `Neg` / `Equatable` / `Comparable` proto 对应的 `op_*` 方法可
+  用于用户类型重载运算符：当左操作数是静态已知的 struct/enum 且定义了匹配方法时，
+  `a + b` 在类型检查阶段改写为 `a.op_add(b)`，`-a` 改写为 `a.op_neg()`，
+  `a == b` / `a != b` 改用 `op_eq`，`< <= > >=` 改用 `op_cmp` 的符号；内置类型
+  仍走原有 fast path，泛型类型变量仍使用显式方法调用。唯一例外是构造函数，见
+  5.3.4；泛型 `struct` / `enum` / `proto` / 函数见“用户自定义泛型”；
 - 内建容器的类型参数见变量类型标注章节。
 
 #### 5.3.1 方法装饰器

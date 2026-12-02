@@ -23,6 +23,10 @@ package ops {
     func op_mod(self, rhs: R): O;
   }
 
+  proto Neg[O any] {
+    func op_neg(self): O;
+  }
+
   // Convenience bundle for algorithms that need the whole arithmetic family.
   // Conformance is structural: a type must define all five op_* methods.
   // The individual Add / Sub / Mul / Div / Mod protocols are unchanged.

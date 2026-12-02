@@ -4323,6 +4323,26 @@ struct Checker : public BuiltinContext {
         return result;
     }
 
+    const TypeNode *rewrite_unary_operator_call_in_place(
+        struct ast *expr, Env &env, const char *method_name) {
+        struct ast *member =
+            newast('j', expr->l, newstr(method_name));
+        member->line = expr->line;
+        member->column = expr->column;
+        struct ufncall *call = (struct ufncall *)expr;
+        call->callee = member;
+        call->args = NULL;
+        call->launch = 0;
+        call->awaited = 0;
+        call->wait_sugar = 0;
+        call->raw_async = 0;
+        call->nodetype = 'C';
+        const TypeNode *result = type_any();
+        if (!check_call(expr, type_any(), env, result))
+            return type_any();
+        return result;
+    }
+
     const TypeNode *rewrite_comparison_call(struct ast *expr, Env &env,
                                              const char *method_name) {
         const int op = expr->nodetype;
@@ -5308,11 +5328,23 @@ struct Checker : public BuiltinContext {
                     return type_builtin(TYPE_STRING);
                 return type_any();
             }
+            case 'M': {
+                const TypeNode *operand = infer(expr->l, env);
+                if (has_user_operator_method(operand, "op_neg"))
+                    return rewrite_unary_operator_call_in_place(
+                        expr, env, "op_neg");
+                if (operand->kind == TYPE_INT)
+                    return type_builtin(TYPE_INT);
+                if (operand->kind == TYPE_FLOAT)
+                    return type_builtin(TYPE_FLOAT);
+                if (operand->kind == TYPE_NUMBER)
+                    return type_builtin(TYPE_NUMBER);
+                return type_any();
+            }
             case '-':
             case '*':
             case '/':
-            case '%':
-            case 'M': {
+            case '%': {
                 const TypeNode *left = infer(expr->l, env);
                 const TypeNode *right =
                     expr->r ? infer(expr->r, env) : NULL;

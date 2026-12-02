@@ -2866,7 +2866,7 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
         skein_lexer_finish_do_expression();
         $$ = $2;
       }
-    | '-' exp %prec UMINUS                { $$ = newast('M', $2, NULL); }
+    | '-' exp %prec UMINUS                { $$ = newunary('M', $2); }
     | '!' exp %prec NOT                   { $$ = newast('!', $2, NULL); }
     | '~' exp %prec BITNOT                { $$ = newast('~', $2, NULL); }
     | INC exp                             { $$ = newincdec($2, 1, true); }

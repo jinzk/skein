@@ -657,6 +657,8 @@ struct incdec_node {
 };
 
 struct ast *newast(int nodetype, struct ast *l, struct ast *r);
+/* Unary operator nodes may be rewritten into calls by the type checker. */
+struct ast *newunary(int nodetype, struct ast *l);
 /* Arithmetic and comparison operator nodes need room to be rewritten into
  * method calls by the type checker without replacing the node in its parent. */
 struct ast *newarith(int nodetype, struct ast *l, struct ast *r);

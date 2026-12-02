@@ -969,7 +969,7 @@ linalg.diag(v)              -> Matrix
   `Vector - Vector` 要求 shape 与 dtype 一致；
 - `Matrix * number` / `Vector * number` 是 scalar 乘法，不是矩阵乘；
   矩阵乘使用 `linalg.matmul`；
-- 一元负号使用 `m.neg()` / `v.neg()`；当前语言不重载 unary `-`；
+- 一元负号支持 `-m` / `-v`，等价于 `m.neg()` / `v.neg()`；
 - `m.transpose()` 返回共享视图；`m.trace()` 要求方阵，否则报
   `linalg.not_square`；
 - `m.norm()` 使用 Frobenius 范数，`v.norm()` 使用欧几里得范数；
@@ -1226,8 +1226,8 @@ struct User {
 ### std.ops
 
 `std.ops` 是内嵌 Skein 源码包（`lib/std/ops.skein`），提供操作符相关 proto：
-`Add[R, O]` / `Sub[R, O]` / `Mul[R, O]` / `Div[R, O]` / `Mod[R, O]`、
-组合协议 `Arithmetic[R, O]`、`Equatable[R]`、`Comparable[R]` 和组合协议
+`Add[R, O]` / `Sub[R, O]` / `Mul[R, O]` / `Div[R, O]` / `Mod[R, O]` /
+`Neg[O]`、组合协议 `Arithmetic[R, O]`、`Equatable[R]`、`Comparable[R]` 和组合协议
 `Ordered[R]`。它们是普通结构式 proto，可用在泛型约束中；组合协议只是把已有
 `op_*` 方法收在一起，不改变运算符分派、key 相等或 dict/set 语义。
 对应的 `op_*` 方法也已接入运算符表达式：当左操作数是静态已知的 struct/enum 且

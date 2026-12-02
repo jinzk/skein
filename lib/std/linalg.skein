@@ -54,6 +54,10 @@ package linalg {
       return Vector.new(std.tensor.neg(self._t));
     }
 
+    func op_neg(self): Vector {
+      return self.neg();
+    }
+
     func norm(self): number {
       let total = 0.0;
       let i = 0;
@@ -138,6 +142,10 @@ package linalg {
 
     func neg(self): Matrix {
       return Matrix.new(std.tensor.neg(self._t));
+    }
+
+    func op_neg(self): Matrix {
+      return self.neg();
     }
 
     func transpose(self): Matrix {

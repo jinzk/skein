@@ -212,6 +212,26 @@ struct ast *newast(int nodetype, struct ast *l, struct ast *r) {
     return a;
 }
 
+struct ast *newunary(int nodetype, struct ast *l) {
+    /* Allocate call-node storage so a later operator rewrite can reuse this
+     * node as a `ufncall` without overflowing the AST allocation. */
+    struct ufncall *a =
+        (struct ufncall *)ast_node_alloc(sizeof(struct ufncall));
+    if (!a) {
+        yyerror("out of space");
+        std::exit(0);
+    }
+    a->nodetype = nodetype;
+    set_loc_from(a, l);
+    a->callee = l;
+    a->args = NULL;
+    a->launch = 0;
+    a->awaited = 0;
+    a->wait_sugar = 0;
+    a->raw_async = 0;
+    return (struct ast *)a;
+}
+
 struct ast *newint(long long i) {
     struct val *a = (struct val *)ast_node_alloc(sizeof(struct val));
     if (!a) {

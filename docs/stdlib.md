@@ -934,6 +934,8 @@ m.set_col(j, v)             -> Matrix
 linalg.dot(v, w)            -> number
 linalg.matmul(a, b)         -> Matrix
 linalg.det(m)               -> number
+linalg.solve(a, b)          -> Matrix
+linalg.solve_vector(a, b)   -> Vector
 ```
 
 `import std.linalg;` 后类型名 `Vector` / `Matrix` 直接可见。
@@ -952,7 +954,10 @@ linalg.det(m)               -> number
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
   奇异矩阵返回 `0.0`，`0x0` 矩阵返回 `1.0`；
 - `det` 的非方阵报 `linalg.not_square`，整数或未知 dtype 报
-  `tensor.unsupported_dtype`，NaN / Inf 报 `linalg.invalid_value`。
+  `tensor.unsupported_dtype`，NaN / Inf 报 `linalg.invalid_value`；
+- `solve(a, b)` 要求 `a` 是 `n x n` 方阵、`b` 是 `n x k` 矩阵；
+  `solve_vector(a, b)` 要求 `b` 是长度 `n` 的 Vector；两者都要求 dtype
+  一致，奇异矩阵报 `linalg.singular`。
 
 ### std.fsm
 

@@ -3,6 +3,7 @@
 #include "tensor_linalg.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -53,6 +54,34 @@ struct value_t *call_linalg_builtin(
             if (!tensor_lu_det(factor, &determinant, &error))
                 return raise_linalg_error(error);
             return newfloatval(determinant);
+        }
+        case B_linalg_solve: {
+            if (args.size() != 2) {
+                yyerror("std._linalg.solve expects 2 arguments, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            struct tensor_value_t *left =
+                require_tensor(args[0], "std._linalg.solve");
+            struct tensor_value_t *right =
+                require_tensor(args[1], "std._linalg.solve");
+            if (!left || !right)
+                return NULL;
+            const tensor_storage_ptr &left_storage = left->value.read();
+            const tensor_storage_ptr &right_storage = right->value.read();
+            if (!left_storage || !right_storage) {
+                tensor_error error;
+                error.set("tensor.shape", "cannot solve an empty tensor");
+                return raise_linalg_error(error);
+            }
+            tensor_error error;
+            tensor_lu factor;
+            if (!tensor_lu_factor(left_storage, &factor, &error))
+                return raise_linalg_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_lu_solve(factor, right_storage, &result, &error))
+                return raise_linalg_error(error);
+            return newtensorval(std::move(result));
         }
         default:
             yyerror("unknown built-in function %d", functype);

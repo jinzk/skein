@@ -193,4 +193,52 @@ ts_test("matrix determinant dtype and shape errors", func() {
   ts_true(std.math.abs(linalg.det(f32) + 2.0) < 0.00001);
 });
 
+ts_test("matrix solve", func() {
+  let a = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]]));
+  let b = Vector.new(std.tensor.from_list([10.0, 12.0]));
+  let x = linalg.solve_vector(a, b);
+  ts_eq(std.tensor.to_list(x.to_tensor()), [1.0, 2.0]);
+
+  let rhs = Matrix.new(std.tensor.from_list(
+    [[10.0, 1.0], [12.0, 0.0]]));
+  let result = linalg.solve(a, rhs);
+  ts_eq(std.tensor.to_list(result.to_tensor()),
+        [1.0, -0.5, 2.0, 1.0]);
+
+  let af = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]], "f32"));
+  let bf = Vector.new(std.tensor.from_list([10.0, 12.0], "f32"));
+  let xf = linalg.solve_vector(af, bf);
+  ts_true(std.math.abs(std.tensor.get(xf.to_tensor(), 0) - 1.0) < 0.00001);
+  ts_true(std.math.abs(std.tensor.get(xf.to_tensor(), 1) - 2.0) < 0.00001);
+
+  let empty_a = Matrix.new(std.tensor.zeros([0, 0]));
+  ts_eq(std.tensor.to_list(
+          linalg.solve_vector(empty_a, Vector.new(std.tensor.zeros([0]))).to_tensor()),
+        []);
+  ts_eq(std.tensor.shape(
+          linalg.solve(empty_a, Matrix.new(std.tensor.zeros([0, 2]))).to_tensor()),
+        [0, 2]);
+});
+
+ts_test("matrix solve errors", func() {
+  let singular = Matrix.new(std.tensor.from_list(
+    [[1.0, 2.0], [2.0, 4.0]]));
+  ts_eq(linalg_error_kind(func() {
+    linalg.solve_vector(singular, Vector.new(std.tensor.zeros([2])));
+  }), "linalg.singular");
+
+  ts_eq(linalg_error_kind(func() {
+    linalg.solve(Matrix.new(std.tensor.zeros([2, 3])),
+                 Matrix.new(std.tensor.zeros([3, 1])));
+  }), "linalg.not_square");
+
+  let a = Matrix.new(std.tensor.zeros([2, 2]));
+  ts_eq(linalg_error_kind(func() {
+    linalg.solve(a, Matrix.new(std.tensor.zeros([3, 1])));
+  }), "tensor.shape_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    linalg.solve(a, Matrix.new(std.tensor.zeros([2, 1], "i32")));
+  }), "tensor.dtype_mismatch");
+});
+
 ts_finish();

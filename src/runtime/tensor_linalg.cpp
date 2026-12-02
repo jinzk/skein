@@ -110,3 +110,98 @@ bool tensor_lu_det(const tensor_lu &factor, double *out, tensor_error *error) {
     *out = determinant;
     return true;
 }
+
+bool tensor_lu_solve(const tensor_lu &factor, const tensor_storage_ptr &rhs,
+                     tensor_storage_ptr *out, tensor_error *error) {
+    if (!rhs) {
+        fail(error, "tensor.shape", "cannot solve an empty right-hand side");
+        return false;
+    }
+    if (rhs->dtype != factor.dtype) {
+        fail(error, "tensor.dtype_mismatch",
+             "solve operands must have the same dtype");
+        return false;
+    }
+
+    std::size_t columns = 1;
+    if (rhs->rank() == 1) {
+        if (rhs->shape[0] != factor.n) {
+            fail(error, "tensor.shape_mismatch",
+                 "solve right-hand side length does not match");
+            return false;
+        }
+    } else if (rhs->rank() == 2) {
+        if (rhs->shape[0] != factor.n) {
+            fail(error, "tensor.shape_mismatch",
+                 "solve right-hand side row count does not match");
+            return false;
+        }
+        columns = rhs->shape[1];
+    } else {
+        fail(error, "tensor.shape_mismatch",
+             "solve right-hand side must be rank 1 or 2");
+        return false;
+    }
+    if (factor.singular) {
+        fail(error, "linalg.singular", "matrix is singular");
+        return false;
+    }
+
+    const std::size_t n = factor.n;
+    std::vector<double> values(n * columns, 0.0);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = 0; j < columns; ++j) {
+            const double value =
+                tensor_read_double(*rhs, i * columns + j);
+            if (!std::isfinite(value)) {
+                fail(error, "linalg.invalid_value",
+                     "solve right-hand side contains NaN or Inf");
+                return false;
+            }
+            values[i * columns + j] = value;
+        }
+    }
+
+    /* Apply the recorded row exchanges, then solve L*y = P*b and U*x = y. */
+    for (std::size_t k = 0; k < n; ++k) {
+        const std::size_t pivot = factor.pivots[k];
+        if (pivot == k)
+            continue;
+        for (std::size_t j = 0; j < columns; ++j)
+            std::swap(values[k * columns + j],
+                      values[pivot * columns + j]);
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = 0; j < i; ++j) {
+            const double factor_value = factor.data[i * n + j];
+            for (std::size_t c = 0; c < columns; ++c)
+                values[i * columns + c] -=
+                    factor_value * values[j * columns + c];
+        }
+    }
+    for (std::size_t i = n; i-- > 0;) {
+        for (std::size_t j = i + 1; j < n; ++j) {
+            const double factor_value = factor.data[i * n + j];
+            for (std::size_t c = 0; c < columns; ++c)
+                values[i * columns + c] -=
+                    factor_value * values[j * columns + c];
+        }
+        const double pivot = factor.data[i * n + i];
+        for (std::size_t c = 0; c < columns; ++c)
+            values[i * columns + c] /= pivot;
+    }
+
+    tensor_storage_ptr result =
+        tensor_new_storage(factor.dtype, rhs->shape, error);
+    if (!result)
+        return false;
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = 0; j < columns; ++j) {
+            if (!tensor_write_double(*result, i * columns + j,
+                                     values[i * columns + j], error))
+                return false;
+        }
+    }
+    *out = std::move(result);
+    return true;
+}

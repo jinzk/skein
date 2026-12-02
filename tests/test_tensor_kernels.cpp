@@ -164,23 +164,29 @@ bool check_matmul_f64() {
     return true;
 }
 
-tensor_storage_ptr make_matrix(tensor_dtype dtype, std::size_t n,
+tensor_storage_ptr make_tensor(tensor_dtype dtype,
+                               const std::vector<std::size_t> &shape,
                                const std::vector<double> &values) {
     tensor_error error;
-    tensor_storage_ptr matrix = tensor_new_storage(dtype, {n, n}, &error);
+    tensor_storage_ptr matrix = tensor_new_storage(dtype, shape, &error);
     if (!matrix) {
-        std::fprintf(stderr, "cannot allocate test matrix: %s\n",
+        std::fprintf(stderr, "cannot allocate test tensor: %s\n",
                      error.message.c_str());
         return nullptr;
     }
     for (std::size_t i = 0; i < values.size(); ++i) {
         if (!tensor_write_double(*matrix, i, values[i], &error)) {
-            std::fprintf(stderr, "cannot write test matrix: %s\n",
+            std::fprintf(stderr, "cannot write test tensor: %s\n",
                          error.message.c_str());
             return nullptr;
         }
     }
     return matrix;
+}
+
+tensor_storage_ptr make_matrix(tensor_dtype dtype, std::size_t n,
+                               const std::vector<double> &values) {
+    return make_tensor(dtype, {n, n}, values);
 }
 
 bool check_lu_det() {
@@ -224,6 +230,48 @@ bool check_lu_det() {
     return true;
 }
 
+bool check_lu_solve() {
+    tensor_error error;
+    tensor_lu factor;
+    tensor_storage_ptr matrix =
+        make_matrix(TENSOR_F64, 2, {4.0, 3.0, 6.0, 3.0});
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error))
+        return false;
+
+    tensor_storage_ptr rhs =
+        make_tensor(TENSOR_F64, {2}, {10.0, 12.0});
+    tensor_storage_ptr result;
+    if (!rhs || !tensor_lu_solve(factor, rhs, &result, &error) ||
+        !close_enough(tensor_read_double(*result, 0), 1.0, 1e-12) ||
+        !close_enough(tensor_read_double(*result, 1), 2.0, 1e-12)) {
+        std::fprintf(stderr, "LU vector solve failed\n");
+        return false;
+    }
+
+    rhs = make_tensor(TENSOR_F64, {2, 2}, {10.0, 1.0, 12.0, 0.0});
+    if (!rhs || !tensor_lu_solve(factor, rhs, &result, &error) ||
+        !close_enough(tensor_read_double(*result, 0), 1.0, 1e-12) ||
+        !close_enough(tensor_read_double(*result, 1), -0.5, 1e-12) ||
+        !close_enough(tensor_read_double(*result, 2), 2.0, 1e-12) ||
+        !close_enough(tensor_read_double(*result, 3), 1.0, 1e-12)) {
+        std::fprintf(stderr, "LU matrix solve failed\n");
+        return false;
+    }
+
+    matrix = make_matrix(TENSOR_F64, 2, {1.0, 2.0, 2.0, 4.0});
+    if (!matrix || !tensor_lu_factor(matrix, &factor, &error) ||
+        !factor.singular) {
+        std::fprintf(stderr, "LU singular factor failed\n");
+        return false;
+    }
+    rhs = make_tensor(TENSOR_F64, {2}, {1.0, 1.0});
+    if (!rhs || tensor_lu_solve(factor, rhs, &result, &error)) {
+        std::fprintf(stderr, "LU singular solve should fail\n");
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -233,7 +281,7 @@ int main() {
             !check_reductions(count))
             return 1;
     }
-    if (!check_matmul_f64() || !check_lu_det())
+    if (!check_matmul_f64() || !check_lu_det() || !check_lu_solve())
         return 1;
     std::printf("tensor kernel tests passed\n");
     return 0;

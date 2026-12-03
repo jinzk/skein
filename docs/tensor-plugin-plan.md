@@ -1,6 +1,6 @@
 # Tensor 扩展 op 计划
 
-状态：**设计草案**。Phase 1（内部 registry）和 Phase 2（脚本入口）已实现；Phase 3（独立 C ABI / 插件加载）已实现；Phase 4 的 bound op API 已实现；后端 priority / facade 待做。
+状态：**已实现**。Phase 1（内部 registry）、Phase 2（脚本入口）、Phase 3（独立 C ABI / 插件加载）和 Phase 4（bound op、dtype-aware backend override）均已完成；OpenBLAS/LAPACK 参考插件覆盖 matmul 与主要分解。异步 op 和额外 priority 策略按需扩展。
 
 本文定义 tensor core 与外部算法/后端插件之间的 op 契约、生命周期和分阶段改造顺序。
 
@@ -159,13 +159,13 @@ tensor.abi_mismatch
 ### Phase 4：facade 与后端
 
 - `std.tensor.bind` / `call_bound` / `op_close` 已实现；
-- `std.tensor.set_backend` / `clear_backend` / `backend` 已实现，第一版支持 `matmul` 覆盖；
+- `std.tensor.set_backend` / `clear_backend` / `backend` 已实现，支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；
 - 可选 OpenBLAS 测试插件 `tests/native/openblas_plugin.cpp`，通过 `SKEIN_BUILD_OPENBLAS_PLUGIN=ON` 构建；
-- `linalg.qr` / `linalg.svd` / `linalg.eigh` / `linalg.eigvals` ??? `qr` / `svd` / `eigh` / `eigvals` op ?? OpenBLAS ???`f32` ?? `*_f32` op?????? `eig` ????f32 / f64???
-- `linalg.least_squares` ???? LAPACK `lstsq` op????? QR?`linalg.pseudo_inverse` ?? SVD ?? API ???
-- `linalg.rank` / `linalg.condition_number` ??? SVD ???`linalg.cholesky` / `cholesky_solve` / `logdet` ??? OpenBLAS/LAPACK `cholesky` op ???
+- `linalg.qr` / `linalg.svd` / `linalg.eigh` / `linalg.eigvals` 通过 `qr` / `svd` / `eigh` / `eigvals` op 接入 OpenBLAS 插件；`f32` 使用 `*_f32` op；`eig` 当前提供 f32 / f64。
+- `linalg.least_squares` 在秩亏且 SVD 可用时使用伪逆，否则优先 LAPACK `lstsq` op，最后回退 QR；`linalg.pseudo_inverse` 通过 SVD 组合 API 实现。
+- `linalg.rank` / `linalg.condition_number` 基于 SVD；`linalg.cholesky` / `cholesky_solve` / `logdet` 通过 OpenBLAS/LAPACK `cholesky` op 实现。
 - 现有 `det` / `solve` / `inverse` 保留 core 实现；
-- 之后才考虑 `matmul` 等核心 op 的后端覆盖和 priority。
+- `matmul` 等核心 op 的 backend override 已实现；priority 策略仍按需。
 
 ## 6. 约束
 

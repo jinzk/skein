@@ -440,7 +440,7 @@ OpenMP
 tensor/linalg 异步包装
 ```
 
-这些能力不在本计划内，必须重新做按需决策。
+这些能力不在本计划内，必须重新做按需决策。QR / SVD / LAPACKE 已作为可选 tensor plugin 落地；CUDA / OpenMP / 异步包装仍未实现。
 
 ## 12. 实施状态
 
@@ -454,7 +454,7 @@ L0–L5 已完成：
 - 文档、静态签名、脚本测试和原生 LU 测试
 - Windows 全量 ctest、AST / VM / JIT、ASan / UBSan 验证
 
-QR 已通过可选 tensor plugin（OpenBLAS `qr` op）提供；SVD / CUDA / OpenMP / 异步包装仍为按需能力，不在本计划内。
+QR / SVD / Eigh / eig / eigvals / Cholesky / lstsq 已通过可选 tensor plugin（OpenBLAS/LAPACK）提供；CUDA / OpenMP / 异步包装仍为按需能力，不在本计划内。
 
 ## 13. 基础矩阵库目标与 B1–B7
 
@@ -526,7 +526,7 @@ GPU / OpenBLAS / LAPACK
 tensor/linalg 异步包装
 ```
 
-这些能力仍按需决策，不能用“完整矩阵库”作为默认完成标准。
+这些能力不属于当前基础矩阵库目标；其中 QR / SVD / Cholesky / 最小二乘等已通过可选 tensor plugin 提供，其余仍按需决策，不能用“完整矩阵库”作为默认完成标准。
 
 ### 13.4 推荐顺序
 
@@ -540,4 +540,4 @@ B6 便捷构造
 B7 文档与测试
 ```
 
-B1–B7 已完成，基础矩阵库 API 收尾完成。QR 已通过可选 tensor plugin 接入；SVD / backend 仍按需评估。
+B1–B7 已完成，基础矩阵库 API 收尾完成。QR / SVD / Eigh / eig / eigvals / Cholesky / lstsq 已通过可选 tensor plugin 接入；新的 backend 或大规模并行仍按需评估。

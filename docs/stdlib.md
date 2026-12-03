@@ -1043,14 +1043,25 @@ linalg.spectral_norm(a)     -> number
 linalg.nuclear_norm(a)      -> number
 linalg.softmax(v)           -> Vector
 linalg.log_softmax(v)       -> Vector
+linalg.temperature_softmax(v, temperature) -> Vector
 linalg.argmax(v)            -> int
 linalg.argmin(v)            -> int
 linalg.top_k(v, k)          -> dict
+linalg.sample(logits[, temperature]) -> int
+linalg.sample_top_k(logits, k[, temperature]) -> int
+linalg.sample_top_p(logits, p[, temperature]) -> int
+linalg.gumbel_softmax(logits[, temperature[, hard]]) -> Vector
 linalg.one_hot(indices, classes[, dtype]) -> Matrix
 linalg.layer_norm(x[, eps]) -> Matrix
 linalg.rms_norm(x[, eps])   -> Matrix
 linalg.embedding_lookup(table, indices) -> Matrix
 linalg.linear(x, weight[, bias]) -> Matrix
+linalg.Linear { weight, bias }.forward(x) -> Matrix
+linalg.LayerNorm { eps }.forward(x) -> Matrix
+linalg.Embedding { table }.forward(indices) -> Matrix
+linalg.MultiHeadAttention { heads, causal }.forward(q, k, v) -> Matrix
+linalg.Mlp { first, second }.forward(x) -> Matrix
+linalg.relu(x) -> Matrix
 linalg.padding_mask(lengths, max_length) -> Matrix
 linalg.cross_entropy(logits, targets) -> number
 linalg.mse_loss(prediction, target) -> number
@@ -1128,10 +1139,19 @@ linalg.diag(v)              -> Matrix
   两者都需要 `svd` op；
 - `linalg.softmax` / `log_softmax` 对 Vector 做数值稳定的 softmax /
   log-softmax，保持输入 dtype；空 Vector 返回空 Vector；
+- `linalg.temperature_softmax(v, temperature)` 先按 temperature 缩放再 softmax；
+  temperature 必须为正，否则报 `linalg.invalid_value`；
 - `linalg.argmax` / `argmin` 返回 Vector 中最大值 / 最小值的首个索引；
   空 Vector 报 `linalg.shape_mismatch`；
 - `linalg.top_k(v, k)` 返回 `{"values": [...], "indices": [...]}`，按值降序；
   `k` 必须在 `0..len(v)` 范围内；
+- `linalg.sample(logits[, temperature])` 在完整 softmax 分布中采样一个索引；
+- `linalg.sample_top_k(logits, k[, temperature])` 在 top-k 概率中采样一个索引；
+  `k > 0`，temperature 必须为正；
+- `linalg.sample_top_p(logits, p[, temperature])` 在 nucleus（累计概率至少为 p）
+  集合中采样；`p` 必须在 `(0, 1]`；
+- `linalg.gumbel_softmax(logits[, temperature[, hard]])` 返回 Gumbel-softmax
+  样本；`hard = true` 时返回 one-hot；temperature 必须为正；
 - `linalg.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
   的 one-hot Matrix，索引越界报 `linalg.index`，默认 dtype 为 `"f64"`；
 - `linalg.layer_norm(x[, eps])` 按行做 layer normalization，默认 `eps = 1e-5`；
@@ -1140,6 +1160,13 @@ linalg.diag(v)              -> Matrix
   `len(indices) x table.cols()`；越界报 `linalg.index`；
 - `linalg.linear(x, weight[, bias])` 计算 `x * weight + bias`；
   `x.cols()` 必须等于 `weight.rows()`，bias 长度必须等于 `weight.cols()`；
+- `linalg.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
+  `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；
+- `linalg.MultiHeadAttention` 封装 `multi_head_attention`，通过
+  `.forward(q, k, v)` 调用；
+- `linalg.Mlp` 是两个 `Linear` 加 ReLU 的轻量前馈层：
+  `second(relu(first(x)))`；
+- `linalg.relu(x)` 返回逐元素 `max(x, 0)`；
 - `linalg.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
   的 0/1 mask，长度不足部分为 0；
 - `linalg.cross_entropy(logits, targets)` 返回平均交叉熵；targets 是每行类别索引；

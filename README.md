@@ -446,6 +446,7 @@ let folded = std.unicode.casefold("Straße");
 | [docs/bytecode.md](docs/bytecode.md) | 字节码 VM、指令和 AST 回退策略 |
 | [docs/ffi.md](docs/ffi.md) | FFI 契约、类型映射和示例 |
 | [docs/tensor-plugin-plan.md](docs/tensor-plugin-plan.md) | Tensor 扩展 op、native 插件 ABI、生命周期和分阶段计划 |
+| [docs/ml-inference-plan.md](docs/ml-inference-plan.md) | ML 推理数学、轻量层原型和训练/CUDA 边界 |
 | [docs/lsp.md](docs/lsp.md) | LSP 协议、配置和编辑器接入 |
 | [docs/key-semantics.md](docs/key-semantics.md) | dict / set key 的类型、哈希和相等规则 |
 | [docs/encoding.md](docs/encoding.md) | 源文件编码、转码和编码表 |

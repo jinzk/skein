@@ -9,6 +9,29 @@ package linalg {
     _t: tensor;
   }
 
+  export struct Linear {
+    weight: Matrix;
+    bias: Vector;
+  }
+
+  export struct LayerNorm {
+    eps: number;
+  }
+
+  export struct Embedding {
+    table: Matrix;
+  }
+
+  export struct MultiHeadAttention {
+    heads: int;
+    causal: bool;
+  }
+
+  export struct Mlp {
+    first: Linear;
+    second: Linear;
+  }
+
   func _extension_name(name, value) {
     if (std.tensor.dtype(value) == "f32") {
       return name + "_f32";
@@ -622,6 +645,27 @@ package linalg {
     return matrix(rows, dtype);
   }
 
+  export func relu(x: Matrix): Matrix {
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < x.cols()) {
+        let value = x.get(i, j);
+        row = std.list.append(row, value > 0.0 ? value : 0.0);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, x.cols()], dtype));
+    }
+    return matrix(rows, dtype);
+  }
+
   export func layer_norm(x: Matrix, eps: number = 0.00001): Matrix {
     let rows = x.rows();
     let cols = x.cols();
@@ -687,6 +731,121 @@ package linalg {
       i = i + 1;
     }
     return matrix(output, dtype);
+  }
+
+  export func temperature_softmax(v: Vector, temperature: number): Vector {
+    if (temperature <= 0.0) {
+      std.error.fail!(std.error.new(
+        "linalg.invalid_value", "temperature must be positive"));
+    }
+    let dtype = std.tensor.dtype(v.to_tensor());
+    let scaled = [];
+    for (let value in std.tensor.to_list(v.to_tensor())) {
+      scaled = std.list.append(scaled, value / temperature);
+    }
+    return softmax(vector(scaled, dtype));
+  }
+
+  export func sample_top_k(logits: Vector, k: int,
+                           temperature: number = 1.0): int {
+    if (k <= 0) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "sample_top_k requires k > 0"));
+    }
+    let top = top_k(logits, k);
+    let probabilities = temperature_softmax(logits, temperature);
+    let weights = [];
+    let total = 0.0;
+    for (let index in top["indices"]) {
+      let weight = probabilities.get(index);
+      weights = std.list.append(weights, weight);
+      total = total + weight;
+    }
+    let target = std.random.float() * total;
+    let cumulative = 0.0;
+    let i = 0;
+    while (i < (weights).length()) {
+      cumulative = cumulative + weights[i];
+      if (target <= cumulative) {
+        return top["indices"][i];
+      }
+      i = i + 1;
+    }
+    return top["indices"][(top["indices"]).length() - 1];
+  }
+
+  export func sample_top_p(logits: Vector, p: number,
+                           temperature: number = 1.0): int {
+    if (p <= 0.0 || p > 1.0) {
+      std.error.fail!(std.error.new(
+        "linalg.invalid_value", "top-p must be in (0, 1]"));
+    }
+    let probabilities = temperature_softmax(logits, temperature);
+    let ranked = top_k(logits, logits.len());
+    let weights = [];
+    let total = 0.0;
+    let i = 0;
+    while (i < (ranked["indices"]).length()) {
+      let index = ranked["indices"][i];
+      let weight = probabilities.get(index);
+      weights = std.list.append(weights, weight);
+      total = total + weight;
+      if (total >= p) {
+        i = (ranked["indices"]).length();
+      } else {
+        i = i + 1;
+      }
+    }
+    if (total <= 0.0) {
+      return ranked["indices"][0];
+    }
+    let target = std.random.float() * total;
+    let cumulative = 0.0;
+    i = 0;
+    while (i < (weights).length()) {
+      cumulative = cumulative + weights[i];
+      if (target <= cumulative) {
+        return ranked["indices"][i];
+      }
+      i = i + 1;
+    }
+    return ranked["indices"][(weights).length() - 1];
+  }
+
+  export func sample(logits: Vector, temperature: number = 1.0): int {
+    if (logits.len() == 0) {
+      std.error.fail!(std.error.new(
+        "linalg.shape_mismatch", "sample requires a non-empty vector"));
+    }
+    return sample_top_k(logits, logits.len(), temperature);
+  }
+
+  export func gumbel_softmax(logits: Vector, temperature: number = 1.0,
+                             hard: bool = false): Vector {
+    if (temperature <= 0.0) {
+      std.error.fail!(std.error.new(
+        "linalg.invalid_value", "temperature must be positive"));
+    }
+    let dtype = std.tensor.dtype(logits.to_tensor());
+    let noisy = [];
+    let eps = 0.000000000001;
+    for (let value in std.tensor.to_list(logits.to_tensor())) {
+      let u = std.random.float();
+      if (u < eps) {
+        u = eps;
+      } else if (u > 1.0 - eps) {
+        u = 1.0 - eps;
+      }
+      let gumbel = -std.math.log(-std.math.log(u));
+      noisy = std.list.append(noisy, (value + gumbel) / temperature);
+    }
+    let probabilities = softmax(vector(noisy, dtype));
+    if (!hard) {
+      return probabilities;
+    }
+    let index = argmax(probabilities);
+    let rows = one_hot(vector([float(index)]), logits.len(), dtype);
+    return Vector.new(rows.row(0).to_tensor());
   }
 
   export func cross_entropy(logits: Matrix, targets: Vector): number {
@@ -1030,5 +1189,37 @@ package linalg {
 
   export func vector(values, dtype: string = "f64"): Vector {
     return Vector.new(std.tensor.from_list(values, dtype));
+  }
+
+  impl Linear {
+    func forward(self, x: Matrix): Matrix {
+      return linear(x, self.weight, self.bias);
+    }
+  }
+
+  impl LayerNorm {
+    func forward(self, x: Matrix): Matrix {
+      return layer_norm(x, self.eps);
+    }
+  }
+
+  impl Embedding {
+    func forward(self, indices: Vector): Matrix {
+      return embedding_lookup(self.table, indices);
+    }
+  }
+
+  impl MultiHeadAttention {
+    func forward(self, query: Matrix, key: Matrix,
+                 value: Matrix): Matrix {
+      return multi_head_attention(
+        query, key, value, self.heads, self.causal);
+    }
+  }
+
+  impl Mlp {
+    func forward(self, x: Matrix): Matrix {
+      return self.second.forward(relu(self.first.forward(x)));
+    }
   }
 }

@@ -51,6 +51,7 @@
 - Tensor P1 / 基础矩阵库：`std.tensor` 的 COW 存储、视图、逐元素/归约、AVX2/标量 kernel、`matmul`，`std.linalg` 的 Vector / Matrix、`dot` / `matmul`、LU / `det` / `solve` / `inverse`、identity / diag、transpose / trace / norm、equal / all_close、运算符与 `op_neg`
 - Tensor 扩展 op：内部 registry、`std.tensor.call/has_op/ops`、独立 `skein_tensor_plugin` C ABI、`std.tensor.plugin_load/plugin_unload/plugin_list`、`std.tensor.bind/call_bound/op_close`、`std.tensor.set_backend/clear_backend/backend`（matmul override）、`linalg.qr` 通过 `qr` op 接入 OpenBLAS 插件、严格 unload 计数和 OpenBLAS 参考测试插件
 - `std.config` TOML 只读务实子集：table、dotted key、字符串、数字、bool、数组、inline table；`.toml` 路径与 `format = "toml"` 可加载
+- ML inference 原型：softmax / top-k / sampling / loss、Linear / LayerNorm / Embedding / MultiHeadAttention / Mlp 轻量层；训练、CUDA 和模型运行时明确为后续阶段，见 [`ml-inference-plan.md`](ml-inference-plan.md)
 - 平台范围收敛：仅 64 位 CPU，x86-32 / arm32 明确不支持
 
 ---

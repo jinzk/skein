@@ -723,4 +723,49 @@ ts_test("nn transformer batched generation", func() {
   ts_eq(std.tensor.to_list(none), [0, 1, 2, 3]);
 });
 
+ts_test("nn beam search length penalty and generate_beam", func() {
+  let step = func(tokens) {
+    return linalg.vector([0.0, 2.0, 1.0, 0.0]);
+  };
+  let short = nn.beam_search(
+    step, linalg.vector([0.0]), 2, 5, 1, 0.0, 0);
+  let delayed = nn.beam_search(
+    step, linalg.vector([0.0]), 2, 5, 1, 0.0, 2);
+  ts_eq(std.tensor.shape(short[0].to_tensor())[0], 2);
+  ts_eq(std.tensor.shape(delayed[0].to_tensor())[0], 3);
+  ts_eq(std.tensor.to_list(delayed[0].to_tensor())[2], 1.0);
+
+  let identity = linalg.identity(2);
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: "relu"
+  };
+  let model = Transformer {
+    embedding: linalg.matrix(
+      [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0]]),
+    blocks: [block],
+    final_norm: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    lm_head: linalg.matrix(
+      [[1.0, 0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 0.0]]),
+    position_embedding: linalg.matrix(
+      [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
+  };
+  let prompt = std.tensor.from_list([0], "i32");
+  let greedy = model.generate(prompt, 3);
+  let beam = model.generate_beam(prompt, 3, 1);
+  ts_eq(std.tensor.to_list(beam), std.tensor.to_list(greedy));
+  let none = model.generate_beam(prompt, 0, 2);
+  ts_eq(std.tensor.to_list(none), [0]);
+});
+
 ts_finish();

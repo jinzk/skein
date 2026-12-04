@@ -1986,19 +1986,31 @@ package nn {
     return linalg.matrix(rows, dtype);
   }
 
-  export func beam_search(step, prompt: Vector, beam_width: int,
-                          max_length: int, eos: int = -1): list {
-    if (beam_width <= 0 || max_length < 0) {
-      std.error.fail!(std.error.new(
-        "nn.invalid_value", "beam_search requires positive width and length"));
+  func _beam_normalized(item, prompt_len: int, alpha: number): float {
+    let generated = (item["tokens"]).length() - prompt_len;
+    if (alpha == 0.0 || generated <= 0) {
+      return item["score"];
     }
+    return item["score"] /
+           std.math.pow((5.0 + float(generated)) / 6.0, alpha);
+  }
+
+  export func beam_search(step, prompt: Vector, beam_width: int,
+                          max_length: int, eos: int = -1,
+                          length_penalty: number = 0.0,
+                          min_length: int = 0): list {
+    if (beam_width <= 0 || max_length < 0 || min_length < 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "beam_search requires valid width and lengths"));
+    }
+    let prompt_len = prompt.len();
     let beams = [{
       "tokens": std.tensor.to_list(prompt.to_tensor()),
       "score": 0.0,
       "done": false
     }];
     let finished = [];
-    let length = prompt.len();
+    let length = prompt_len;
     while (length < max_length && (beams).length() > 0) {
       let candidates = [];
       for (let beam in beams) {
@@ -2012,10 +2024,12 @@ package nn {
         let i = 0;
         while (i < (ranked["indices"]).length()) {
           let token = int(ranked["indices"][i]);
+          let extended = std.list.append(tokens, token);
+          let generated = (extended).length() - prompt_len;
           candidates = std.list.append(candidates, {
-            "tokens": std.list.append(tokens, token),
+            "tokens": extended,
             "score": beam["score"] + ranked["values"][i],
-            "done": eos >= 0 && token == eos
+            "done": eos >= 0 && token == eos && generated >= min_length
           });
           i = i + 1;
         }
@@ -2023,8 +2037,10 @@ package nn {
       if ((candidates).length() == 0) {
         break;
       }
-      candidates = std.list.sort_by(
-        candidates, func(item) { return item["score"]; }, {"desc": true});
+      candidates = std.list.sort_by(candidates,
+        func(item) {
+          return _beam_normalized(item, prompt_len, length_penalty);
+        }, {"desc": true});
       let next = [];
       let i = 0;
       while (i < (candidates).length() && i < beam_width) {
@@ -2041,8 +2057,10 @@ package nn {
     for (let beam in beams) {
       finished = std.list.append(finished, beam);
     }
-    finished = std.list.sort_by(
-      finished, func(item) { return item["score"]; }, {"desc": true});
+    finished = std.list.sort_by(finished,
+      func(item) {
+        return _beam_normalized(item, prompt_len, length_penalty);
+      }, {"desc": true});
     let result = [];
     for (let beam in finished) {
       result = std.list.append(
@@ -2739,6 +2757,49 @@ package nn {
         step = step + 1;
       }
       return std.tensor.from_list(rows, "i64");
+    }
+
+    func generate_beam(self, prompt: tensor, max_new_tokens: int,
+                       beam_width: int = 4,
+                       length_penalty: number = 0.0,
+                       min_length: int = 0, eos: int = -1): tensor {
+      let shape = std.tensor.shape(prompt);
+      if ((shape).length() != 1 || shape[0] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "Transformer.generate_beam requires a non-empty rank-1 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let prompt_tokens = [];
+      for (let value in std.tensor.to_list(
+             std.tensor.contiguous(prompt))) {
+        prompt_tokens = std.list.append(prompt_tokens, int(value));
+      }
+      let prompt_len = (prompt_tokens).length();
+      if (max_new_tokens == 0) {
+        return std.tensor.from_list(prompt_tokens, "i64");
+      }
+      let model = self;
+      let step = func(tokens) {
+        let ids = std.tensor.to_list(tokens.to_tensor());
+        let logits = model.forward(std.tensor.from_list(ids));
+        let count = std.tensor.shape(logits)[0];
+        return Vector.new(Matrix.new(logits).row(count - 1).to_tensor());
+      };
+      let beams = beam_search(
+        step, linalg.vector(prompt_tokens, "f64"), beam_width,
+        prompt_len + max_new_tokens, eos, length_penalty, min_length);
+      if ((beams).length() == 0) {
+        return std.tensor.from_list(prompt_tokens, "i64");
+      }
+      let best = [];
+      for (let value in std.tensor.to_list(beams[0].to_tensor())) {
+        best = std.list.append(best, int(value));
+      }
+      return std.tensor.from_list(best, "i64");
     }
 
     func state_dict(self): dict {

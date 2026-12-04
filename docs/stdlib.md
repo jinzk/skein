@@ -1289,7 +1289,7 @@ nn.rms_norm_last_dim(x[, eps[, weight]]) -> tensor
 nn.attention_batch(q, k, v[, causal[, mask[, causal_offset]]]) -> tensor
 nn.fused_attention(q, k, v[, causal[, mask]]) -> tensor
 nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask[, kv_heads[, causal_offset]]]]) -> tensor
-nn.beam_search(step, prompt, beam_width, max_length[, eos]) -> list[Vector]
+nn.beam_search(step, prompt, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list[Vector]
 nn.quantize_per_tensor(x[, bits]) -> dict
 nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantize_per_channel(x[, bits]) -> dict
@@ -1305,6 +1305,7 @@ nn.Transformer { ... }.new_cache(batch[, dtype]) -> list
 nn.Transformer { ... }.forward_cached(tokens, cache) -> dict
 nn.Transformer { ... }.generate(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
 nn.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
+nn.Transformer { ... }.generate_beam(prompt, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> tensor
 nn.Transformer { ... }.state_dict() / .load_state_dict(state)
 Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock
   .state_dict() / .load_state_dict(state)
@@ -1418,10 +1419,15 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   `sample` / `top_k` / `top_p`，`eos >= 0` 时遇到该 token 停止；
   `generate_batch(prompt, ...)` 接受 rank-2 `[B, T]` prompt，逐 batch 采样并
   batched decode，返回 `[B, T + max_new_tokens]` i64 tensor；已结束的序列
-  用 `eos` 补齐；`state_dict()` / `load_state_dict(state)` 保存全部子层参数；
-- `nn.beam_search(step, prompt, beam_width, max_length[, eos])` 用 `step`
-  回调逐步生成 logits，返回按分数降序的 token Vector 列表；`eos >= 0` 时
-  遇到该 token 结束该 beam；
+  用 `eos` 补齐；`generate_beam(prompt, ..., beam_width[, length_penalty[,
+  min_length[, eos]]])` 用 `beam_search` 对模型做 beam decode，返回最佳
+  i64 token tensor；`state_dict()` / `load_state_dict(state)` 保存全部子层
+  参数；
+- `nn.beam_search(step, prompt, beam_width, max_length[, eos[,
+  length_penalty[, min_length]]])` 用 `step` 回调逐步生成 logits，返回按
+  归一化分数降序的 token Vector 列表；`eos >= 0` 时遇到该 token 结束该
+  beam；`length_penalty` 用 GNMT 形式 `score / ((5+len)/6)^alpha` 归一化，
+  `min_length` 约束生成多少个 token 后才允许 `eos`；
 - `nn.quantize_per_tensor` 返回 `{"scale", "zero_point", "values"}`，
   `values` 是 i32 量化矩阵；`nn.dequantize` 还原为实数 Matrix；
 - `nn.quantize_per_channel` 按行做对称量化，返回标量/向量形式的

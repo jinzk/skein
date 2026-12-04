@@ -1259,6 +1259,10 @@ nn.top_k(v, k)          -> dict
 nn.sample(logits[, temperature]) -> int
 nn.sample_top_k(logits, k[, temperature]) -> int
 nn.sample_top_p(logits, p[, temperature]) -> int
+nn.sample_min_p(logits, min_p[, temperature]) -> int
+nn.sample_typical(logits, mass[, temperature]) -> int
+nn.no_repeat_ngram(logits, tokens, n) -> Vector
+nn.logit_bias(logits, tokens, value) -> Vector
 nn.gumbel_softmax(logits[, temperature[, hard]]) -> Vector
 nn.one_hot(indices, classes[, dtype]) -> Matrix
 nn.layer_norm(x[, eps[, weight[, bias]]]) -> Matrix
@@ -1270,8 +1274,11 @@ nn.conv2d(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tenso
 nn.conv2d_gemm(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
 nn.conv2d_naive(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
 nn.conv1d(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
+nn.conv_transpose2d(x, weight[, bias[, stride[, padding[, output_padding[, dilation[, groups]]]]]]) -> tensor
 nn.max_pool2d(x, kernel[, stride[, padding]]) -> tensor
 nn.avg_pool2d(x, kernel[, stride[, padding]]) -> tensor
+nn.adaptive_avg_pool2d(x, out_h, out_w) -> tensor
+nn.adaptive_max_pool2d(x, out_h, out_w) -> tensor
 nn.global_avg_pool2d(x) -> Matrix
 nn.embedding_lookup(table, indices) -> Matrix
 nn.linear(x, weight[, bias]) -> Matrix
@@ -1327,8 +1334,10 @@ nn.elu(x[, alpha]) -> Matrix
 nn.glu(x) -> Matrix
 nn.softmax_rows(x) / log_softmax_rows(x) -> Matrix
 nn.padding_mask(lengths, max_length) -> Matrix
-nn.cross_entropy(logits, targets) -> number
+nn.cross_entropy(logits, targets[, label_smoothing[, ignore_index[, reduction]]]) -> number
 nn.mse_loss(prediction, target) -> number
+nn.huber_loss(prediction, target[, delta]) -> number
+nn.mae_loss(prediction, target) -> number
 nn.binary_cross_entropy(probabilities, targets) -> number
 nn.binary_cross_entropy_with_logits(logits, targets) -> number
 nn.nll_loss(log_probabilities, targets[, ignore_index]) -> number
@@ -1358,6 +1367,13 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   `k > 0`，temperature 必须为正；
 - `nn.sample_top_p(logits, p[, temperature])` 在 nucleus（累计概率至少为 p）
   集合中采样；`p` 必须在 `(0, 1]`；
+- `nn.sample_min_p(logits, min_p[, temperature])` 只保留概率不低于
+  `min_p * max_prob` 的 token 再采样；`min_p` 必须在 `(0, 1]`；
+- `nn.sample_typical(logits, mass[, temperature])` 按典型采样：按
+  `| -log p - entropy |` 升序保留 token 直到累计概率达到 `mass`；
+- `nn.no_repeat_ngram(logits, tokens, n)` 将会形成重复 `n`-gram 的下一个
+  token logit 置为 `-1e308`；
+- `nn.logit_bias(logits, tokens, value)` 给指定 token 的 logit 加上 `value`；
 - `nn.gumbel_softmax(logits[, temperature[, hard]])` 返回 Gumbel-softmax
   样本；`hard = true` 时返回 one-hot；temperature 必须为正；
 - `nn.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
@@ -1377,8 +1393,14 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   两者数值一致；
 - `nn.conv1d` 接受 `[N, C, L]` 输入和 `[outC, inC/groups, K]` 权重，内部
   提升为高度 1 的 `conv2d_gemm`；
+- `nn.conv_transpose2d` 接受 `[N, Cin, H, W]` 输入和
+  `[Cin, Cout/groups, KH, KW]` 权重，支持 stride / padding /
+  output_padding / dilation / groups；输出尺寸为
+  `(H-1)*stride - 2*padding + dilation*(KH-1) + output_padding + 1`；
 - `nn.max_pool2d` / `avg_pool2d` 接受 rank-4 tensor 和方形 kernel；
   `global_avg_pool2d` 返回 `[N, C]` Matrix；
+- `nn.adaptive_avg_pool2d` / `adaptive_max_pool2d` 接受 rank-4 tensor 和
+  目标 `out_h` / `out_w`，按自适应窗口聚合；
 - `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
   `len(indices) x table.cols()`；越界报 `nn.index`；
 - `nn.linear(x, weight[, bias])` 计算 `x * weight + bias`；
@@ -1468,8 +1490,13 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   log-softmax，返回同 shape 的 Matrix；
 - `nn.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
   的 0/1 mask，长度不足部分为 0；
-- `nn.cross_entropy(logits, targets)` 返回平均交叉熵；targets 是每行类别索引；
+- `nn.cross_entropy(logits, targets[, label_smoothing[, ignore_index[,
+  reduction]]])` 返回交叉熵；targets 是每行类别索引；`label_smoothing` 在
+  `[0, 1)`；`ignore_index` 指定跳过的 target；`reduction` 支持 `mean` /
+  `sum`；
 - `nn.mse_loss(prediction, target)` 返回逐元素均方误差；
+- `nn.huber_loss(prediction, target[, delta])` 返回平均 Huber / smooth-L1
+  误差；`nn.mae_loss` 返回平均绝对误差；
 - `nn.binary_cross_entropy(probabilities, targets)` 返回平均二元交叉熵，
   概率会 clamp 到 `[1e-12, 1-1e-12]`；`binary_cross_entropy_with_logits`
   直接在 logits 上做稳定计算；`nll_loss` 接受 log-probabilities 和类别索引，

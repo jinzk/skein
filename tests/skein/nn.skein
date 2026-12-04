@@ -853,4 +853,72 @@ ts_test("nn int8 quantized linear", func() {
   }
 });
 
+ts_test("nn transposed conv and adaptive pooling", func() {
+  let x = std.tensor.from_list([[[[1.0, 2.0], [3.0, 4.0]]]]);
+  let weight = std.tensor.from_list([[[[1.0, 1.0], [1.0, 1.0]]]]);
+  let output = nn.conv_transpose2d(x, weight);
+  ts_eq(std.tensor.shape(output), [1, 1, 3, 3]);
+  ts_eq(std.tensor.to_list(output),
+        [1.0, 3.0, 2.0, 4.0, 10.0, 6.0, 3.0, 7.0, 4.0]);
+
+  let biased = nn.conv_transpose2d(
+    x, weight, linalg.vector([1.0]));
+  ts_eq(std.tensor.to_list(biased),
+        [2.0, 4.0, 3.0, 5.0, 11.0, 7.0, 4.0, 8.0, 5.0]);
+
+  let strided = nn.conv_transpose2d(x, weight, null, 2);
+  ts_eq(std.tensor.shape(strided), [1, 1, 4, 4]);
+
+  let grouped_x = std.tensor.from_list([[[[1.0]], [[2.0]]]]);
+  let grouped_w = std.tensor.from_list([[[[3.0]]], [[[5.0]]]]);
+  let grouped = nn.conv_transpose2d(grouped_x, grouped_w, null, 1, 0, 0, 1, 2);
+  ts_eq(std.tensor.shape(grouped), [1, 2, 1, 1]);
+  ts_eq(std.tensor.to_list(grouped), [3.0, 10.0]);
+
+  let image = std.tensor.from_list([[[
+    [1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0],
+    [9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]
+  ]]]);
+  let avg = nn.adaptive_avg_pool2d(image, 2, 2);
+  ts_eq(std.tensor.to_list(avg), [3.5, 5.5, 11.5, 13.5]);
+  let max = nn.adaptive_max_pool2d(image, 2, 2);
+  ts_eq(std.tensor.to_list(max), [6.0, 8.0, 14.0, 16.0]);
+  let one = nn.adaptive_avg_pool2d(image, 1, 1);
+  ts_eq(std.tensor.to_list(one), [8.5]);
+});
+
+ts_test("nn decoding helpers and loss variants", func() {
+  let logits = linalg.vector([0.0, 0.0, 0.0]);
+  let biased = nn.logit_bias(logits, linalg.vector([1.0]), 5.0);
+  ts_eq(std.tensor.to_list(biased.to_tensor()), [0.0, 5.0, 0.0]);
+
+  let banned = nn.no_repeat_ngram(
+    logits, linalg.vector([0.0, 1.0, 2.0, 1.0]), 2);
+  let banned_values = std.tensor.to_list(banned.to_tensor());
+  ts_true(banned_values[2] < -1.0e300);
+  ts_eq(banned_values[0], 0.0);
+
+  let peaked = linalg.vector([0.0, 10.0, 0.0]);
+  ts_eq(nn.sample_min_p(peaked, 1.0), 1);
+  ts_eq(nn.sample_typical(peaked, 0.5), 1);
+
+  let logits_m = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let targets = linalg.vector([0.0, 1.0]);
+  let mean = nn.cross_entropy(logits_m, targets);
+  let sum = nn.cross_entropy(logits_m, targets, 0.0, -1, "sum");
+  ts_true(std.math.abs(sum - 2.0 * mean) < 0.000000001);
+  let ignored = nn.cross_entropy(
+    logits_m, linalg.vector([0.0, -1.0]), 0.0, -1);
+  ts_true(std.math.abs(ignored - mean) < 0.000000001);
+  let smoothed = nn.cross_entropy(logits_m, targets, 0.1);
+  ts_true(smoothed > mean);
+  ts_true(smoothed < mean + 0.2);
+
+  let prediction = linalg.matrix([[0.0, 1.0]]);
+  let target = linalg.matrix([[1.0, 1.0]]);
+  ts_true(std.math.abs(nn.mae_loss(prediction, target) - 0.5) < 0.000000001);
+  ts_true(std.math.abs(nn.huber_loss(prediction, target) - 0.25) <
+          0.000000001);
+});
+
 ts_finish();

@@ -1455,6 +1455,18 @@ if(BUILD_TESTING)
         TIMEOUT 300
       )
       add_test(
+        NAME nn_bench_test
+        COMMAND $<TARGET_FILE:${PROJECT_NAME}>
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_nn.skein
+                --iterations 20
+                --check
+      )
+      set_tests_properties(nn_bench_test PROPERTIES
+        LABELS "bench"
+        RUN_SERIAL TRUE
+        TIMEOUT 120
+      )
+      add_test(
         NAME http_dispatch_bench_test
         COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_http.py

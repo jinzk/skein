@@ -2,7 +2,7 @@ import std;
 import std.linalg;
 import std.nn;
 import {Matrix, Vector} from std.linalg;
-import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential} from std.nn;
+import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential, TransformerBlock} from std.nn;
 include "_support.skein";
 
 func linalg_error_kind(thunk) {
@@ -511,6 +511,61 @@ ts_test("nn multi layer kv cache", func() {
     nn.multi_layer_kv_cache_attention(
       linalg.matrix([[1.0, 0.0]]), grown, 5);
   }), "nn.index");
+});
+
+ts_test("nn rope batch and grouped attention", func() {
+  let rope = nn.rope_batch(std.tensor.from_list(
+    [[[1.0, 0.0, 1.0, 0.0], [1.0, 0.0, 1.0, 0.0]]]));
+  ts_eq(std.tensor.shape(rope), [1, 2, 4]);
+  let values = std.tensor.to_list(rope);
+  ts_true(std.math.abs(values[0] - 1.0) < 0.000000001);
+  ts_true(std.math.abs(values[2] - 1.0) < 0.000000001);
+  ts_true(std.math.abs(values[4] - std.math.cos(1.0)) < 0.000000001);
+  ts_true(std.math.abs(values[5] - std.math.sin(1.0)) < 0.000000001);
+
+  let query = std.tensor.from_list([[[1.0, 0.0, 0.0, 0.0]]]);
+  let key = std.tensor.from_list([[[1.0, 0.0]]]);
+  let value = std.tensor.from_list([[[10.0, 20.0]]]);
+  let grouped = nn.multi_head_attention_batch(
+    query, key, value, 4, false, null, 2);
+  ts_eq(std.tensor.shape(grouped), [1, 1, 4]);
+  ts_eq(std.tensor.to_list(grouped), [10.0, 10.0, 20.0, 20.0]);
+  ts_eq(linalg_error_kind(func() {
+    nn.multi_head_attention_batch(query, key, value, 3, false, null, 2);
+  }), "nn.shape_mismatch");
+});
+
+ts_test("nn transformer block", func() {
+  let identity = linalg.identity(2);
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: "relu"
+  };
+  let x = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]);
+  let out = block.forward(x);
+  ts_eq(std.tensor.shape(out), [2, 2]);
+  let flat = std.tensor.to_list(out);
+  ts_eq((flat).length(), 4);
+
+  let batched = block.forward(std.tensor.reshape(x, [1, 2, 2]));
+  ts_eq(std.tensor.shape(batched), [1, 2, 2]);
+
+  let state = block.state_dict();
+  let restored = block.load_state_dict(state);
+  ts_true(std.tensor.all_close(restored.forward(x), out));
+  ts_eq(linalg_error_kind(func() {
+    block.forward(std.tensor.zeros([]));
+  }), "nn.rank");
 });
 
 ts_finish();

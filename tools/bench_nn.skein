@@ -1,0 +1,153 @@
+// Micro-benchmarks for the batched tensor and attention primitives.
+//
+// Prints median wall-clock milliseconds per iteration for tensor.bmm,
+// nn.attention_batch and nn.multi_head_attention_batch. In --check mode the
+// script also verifies the numeric results and exits non-zero on mismatch.
+
+import std;
+import std.nn;
+import std.linalg;
+import {Matrix} from std.linalg;
+import {LayerNorm, TransformerBlock} from std.nn;
+
+func usage_text() {
+  return "usage: bench_nn.skein [--iterations N] [--check]";
+}
+
+func die(message) {
+  std.io.flush(std.io.stdout);
+  std.io.write_text(std.io.stderr, message + "\n");
+  std.sys.exit(2);
+}
+
+func parse_args(argv) {
+  let iterations = 20;
+  let check = false;
+  let i = 0;
+  while (i < (argv).length()) {
+    let arg = argv[i];
+    if (arg == "--iterations") {
+      i = i + 1;
+      if (i >= (argv).length()) {
+        die("--iterations requires a value\n" + usage_text());
+      }
+      iterations = int(argv[i]);
+    } else if (arg == "--check") {
+      check = true;
+    } else if (arg == "-h" || arg == "--help") {
+      std.console.write_line(usage_text());
+      std.sys.exit(0);
+    } else {
+      die("unknown argument: " + arg + "\n" + usage_text());
+    }
+    i = i + 1;
+  }
+  if (iterations <= 0) {
+    die("--iterations must be positive");
+  }
+  return {"iterations": iterations, "check": check};
+}
+
+func time_ms(fn, iterations: int): float {
+  let start = std.time.monotonic_ms();
+  let i = 0;
+  while (i < iterations) {
+    fn();
+    i = i + 1;
+  }
+  let elapsed = std.time.monotonic_ms() - start;
+  return float(elapsed) / float(iterations);
+}
+
+func check_results() {
+  let a = std.tensor.from_list([
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[5.0, 6.0], [7.0, 8.0]]
+  ]);
+  let expected = std.tensor.from_list([
+    [[7.0, 10.0], [15.0, 22.0]],
+    [[67.0, 78.0], [91.0, 106.0]]
+  ]);
+  if (!std.tensor.all_close(std.tensor.bmm(a, a), expected)) {
+    die("bmm result mismatch");
+  }
+
+  let query = std.tensor.from_list([[[1.0, 0.0], [0.0, 1.0]]]);
+  let value = std.tensor.from_list([[[10.0, 20.0], [30.0, 40.0]]]);
+  let attended = nn.attention_batch(query, query, value);
+  let aflat = std.tensor.to_list(attended);
+  if (std.math.abs(aflat[0] - 16.60476901346686) > 0.000001 ||
+      std.math.abs(aflat[3] - 33.395230986533136) > 0.000001) {
+    die("attention_batch result mismatch");
+  }
+
+  let grouped = nn.multi_head_attention_batch(
+    std.tensor.from_list([[[1.0, 0.0, 0.0, 0.0]]]),
+    std.tensor.from_list([[[1.0, 0.0]]]),
+    std.tensor.from_list([[[10.0, 20.0]]]), 4, false, null, 2);
+  let gflat = std.tensor.to_list(grouped);
+  if (gflat[0] != 10.0 || gflat[1] != 10.0 ||
+      gflat[2] != 20.0 || gflat[3] != 20.0) {
+    die("grouped attention result mismatch");
+  }
+
+  let identity = linalg.identity(2);
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: "relu"
+  };
+  let out = block.forward(std.tensor.from_list([[1.0, 2.0]]));
+  if (std.tensor.shape(out)[0] != 1) {
+    die("transformer block shape mismatch");
+  }
+}
+
+func main(options) {
+  let batch = 4;
+  let seq = 32;
+  let dim = 32;
+  let heads = 4;
+  let iterations = options["iterations"];
+
+  let q = std.tensor.full([batch, seq, dim], 0.1);
+  let k = std.tensor.full([batch, seq, dim], 0.1);
+  let v = std.tensor.full([batch, seq, dim], 0.1);
+
+  let bmm_ms = time_ms(func() {
+    std.tensor.bmm(q, k);
+  }, iterations);
+  let attention_ms = time_ms(func() {
+    nn.attention_batch(q, k, v);
+  }, iterations);
+  let mha_ms = time_ms(func() {
+    nn.multi_head_attention_batch(q, k, v, heads);
+  }, iterations);
+
+  std.console.write_line("nn benchmark: batch=" + str(batch) +
+                         " seq=" + str(seq) + " dim=" + str(dim) +
+                         " heads=" + str(heads) +
+                         " iterations=" + str(iterations));
+  std.console.write_line("  tensor.bmm                     " +
+                         str(bmm_ms) + " ms");
+  std.console.write_line("  nn.attention_batch             " +
+                         str(attention_ms) + " ms");
+  std.console.write_line("  nn.multi_head_attention_batch  " + str(mha_ms) +
+                         " ms");
+
+  if (options["check"]) {
+    check_results();
+    std.console.write_line("nn benchmark: checks passed");
+  }
+}
+
+main(parse_args(std.sys.args()));

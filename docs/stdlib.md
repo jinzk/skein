@@ -1273,6 +1273,7 @@ nn.embedding_lookup(table, indices) -> Matrix
 nn.linear(x, weight[, bias]) -> Matrix
 nn.linear_batch(x, weight[, bias]) -> tensor
 nn.rope(x[, position_offset[, base]]) -> Matrix
+nn.rope_batch(x[, position_offset[, base]]) -> tensor
 nn.kv_cache_new(dim[, dtype]) -> KvCache
 nn.kv_cache_append(cache, keys, values) -> KvCache
 nn.kv_cache_len(cache) -> int
@@ -1287,7 +1288,7 @@ nn.layer_norm_last_dim(x[, eps[, weight[, bias]]]) -> tensor
 nn.rms_norm_last_dim(x[, eps[, weight]]) -> tensor
 nn.attention_batch(q, k, v[, causal[, mask]]) -> tensor
 nn.fused_attention(q, k, v[, causal[, mask]]) -> tensor
-nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask]]) -> tensor
+nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask[, kv_heads]]]) -> tensor
 nn.beam_search(step, prompt, beam_width, max_length[, eos]) -> list[Vector]
 nn.quantize_per_tensor(x[, bits]) -> dict
 nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
@@ -1296,7 +1297,8 @@ nn.dequantize_per_channel(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantized_linear(x, packed[, bias]) -> Matrix
 nn.fused_add_layer_norm(x, residual[, weight[, bias[, eps]]]) -> Matrix
 nn.Sequential { layers }.forward(x)
-Linear / LayerNorm / Embedding / Mlp / Sequential
+nn.TransformerBlock { ... }.forward(x) -> tensor
+Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock
   .state_dict() / .load_state_dict(state)
 nn.Linear { weight, bias }.forward(x) -> Matrix
 nn.LayerNorm { eps, weight, bias }.forward(x) -> Matrix
@@ -1382,7 +1384,16 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   计算 `B` 个 batch 的 scaled dot-product attention；`fused_attention` 是它的
   别名；`causal` 要求 q/k 长度相等，`mask` 是 `[Tq, Tk]` Matrix；
 - `nn.multi_head_attention_batch` 在最后一维按 `heads` 切分，对每个 head
-  调用 `attention_batch`，再沿最后一维 concat；
+  调用 `attention_batch`，再沿最后一维 concat；可选 `kv_heads` 支持
+  GQA/MQA，此时 K/V 宽度为 `kv_heads * head_dim`，query head 按组复用
+  K/V head；
+- `nn.rope_batch` 对 rank >= 2 tensor 的最后一维按 token 位置做相邻特征对
+  RoPE，位置在各序列内从 0 开始并加上 `position_offset`；
+- `nn.TransformerBlock` 组合 pre-norm attention 与 FFN：
+  `x = x + attention(norm1(x))`，`x = x + ffn(norm2(x))`；支持 rank-2
+  `[T, D]` 或 rank-3 `[B, T, D]` 输入、GQA/MQA、可选 bias 和
+  `activation`（`relu` / `silu` / `gelu` / `tanh` / `sigmoid`）；
+  `state_dict()` / `load_state_dict(state)` 保存全部配置和参数；
 - `nn.beam_search(step, prompt, beam_width, max_length[, eos])` 用 `step`
   回调逐步生成 logits，返回按分数降序的 token Vector 列表；`eos >= 0` 时
   遇到该 token 结束该 beam；
@@ -1395,9 +1406,9 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 - `fused_add_layer_norm(x, residual, ...)` 计算 `x + residual` 后做 layer
   normalization；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；
-- `Linear` / `LayerNorm` / `Embedding` / `Mlp` / `Sequential` 提供
-  `state_dict()` / `load_state_dict(state)`，用于在脚本层保存和恢复参数；
-  不负责模型文件、tokenizer 或跨进程序列化；
+- `Linear` / `LayerNorm` / `Embedding` / `Mlp` / `Sequential` /
+  `TransformerBlock` 提供 `state_dict()` / `load_state_dict(state)`，
+  用于在脚本层保存和恢复参数；不负责模型文件、tokenizer 或跨进程序列化；
 - `nn.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
   `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；
 - `nn.MultiHeadAttention` 封装 `multi_head_attention`，通过

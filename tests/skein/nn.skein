@@ -631,4 +631,50 @@ ts_test("nn transformer cached decode", func() {
                                model.forward(tokens)));
 });
 
+ts_test("nn transformer generation", func() {
+  let identity = linalg.identity(2);
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: "relu"
+  };
+  let model = Transformer {
+    embedding: linalg.matrix(
+      [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0]]),
+    blocks: [block],
+    final_norm: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    lm_head: linalg.matrix(
+      [[1.0, 0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 0.0]]),
+    position_embedding: linalg.matrix(
+      [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
+  };
+  let prompt = std.tensor.from_list([0], "i32");
+  let generated = model.generate(prompt, 3);
+  ts_eq(std.tensor.shape(generated), [4]);
+  let values = std.tensor.to_list(generated);
+  ts_eq(values[0], 0);
+
+  let stopped = model.generate(prompt, 5, "greedy", 1.0, 0, 1.0,
+                               int(values[1]));
+  ts_eq(std.tensor.shape(stopped), [2]);
+  ts_eq(std.tensor.to_list(stopped)[1], int(values[1]));
+
+  let none = model.generate(prompt, 0);
+  ts_eq(std.tensor.to_list(none), [0]);
+
+  let prefill = model.prefill(
+    std.tensor.from_list([0, 1, 2], "i32"));
+  ts_eq(std.tensor.shape(prefill["logits"]), [3, 4]);
+  ts_eq(std.tensor.shape(prefill["cache"][0]["keys"])[1], 3);
+});
+
 ts_finish();

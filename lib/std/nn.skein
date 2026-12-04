@@ -2571,6 +2571,92 @@ package nn {
       return {"logits": logits, "cache": next};
     }
 
+    func prefill(self, tokens: tensor): dict {
+      let shape = std.tensor.shape(tokens);
+      let rank = (shape).length();
+      if (rank != 1 && rank != 2) {
+        std.error.fail!(std.error.new(
+          "nn.rank", "Transformer.prefill requires rank-1 or rank-2 tokens"));
+      }
+      let batch = rank == 2 ? shape[0] : 1;
+      return self.forward_cached(tokens, self.new_cache(batch));
+    }
+
+    func _sample_token(self, logits: Vector, strategy: string,
+                       temperature: number, top_k_value: int,
+                       top_p_value: number): int {
+      if (strategy == "greedy") {
+        return argmax(logits);
+      }
+      if (temperature <= 0.0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "generate temperature must be positive"));
+      }
+      if (strategy == "sample") {
+        return sample(logits, temperature);
+      }
+      if (strategy == "top_k") {
+        if (top_k_value <= 0) {
+          std.error.fail!(std.error.new(
+            "nn.invalid_value", "top_k strategy requires top_k > 0"));
+        }
+        return sample_top_k(logits, top_k_value, temperature);
+      }
+      if (strategy == "top_p") {
+        return sample_top_p(logits, top_p_value, temperature);
+      }
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "unknown generate strategy"));
+    }
+
+    func generate(self, prompt: tensor, max_new_tokens: int,
+                  strategy: string = "greedy", temperature: number = 1.0,
+                  top_k_value: int = 0, top_p_value: number = 1.0,
+                  eos: int = -1): tensor {
+      let shape = std.tensor.shape(prompt);
+      if ((shape).length() != 1 || shape[0] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "Transformer.generate requires a non-empty rank-1 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let output = std.list.builder();
+      for (let value in std.tensor.to_list(std.tensor.contiguous(prompt))) {
+        output.push(int(value));
+      }
+      if (max_new_tokens == 0) {
+        return std.tensor.from_list(output.build(), "i64");
+      }
+      let state = self.prefill(prompt);
+      let logits = Matrix.new(state["logits"]);
+      let cache = state["cache"];
+      let last = Vector.new(logits.row(shape[0] - 1).to_tensor());
+      let next = self._sample_token(
+        last, strategy, temperature, top_k_value, top_p_value);
+      let generated = 0;
+      let running = true;
+      while (running) {
+        output.push(next);
+        generated = generated + 1;
+        if (eos >= 0 && next == eos) {
+          running = false;
+        } else if (generated >= max_new_tokens) {
+          running = false;
+        } else {
+          let step = self.forward_cached(
+            std.tensor.from_list([next], "i32"), cache);
+          cache = step["cache"];
+          last = Vector.new(Matrix.new(step["logits"]).row(0).to_tensor());
+          next = self._sample_token(
+            last, strategy, temperature, top_k_value, top_p_value);
+        }
+      }
+      return std.tensor.from_list(output.build(), "i64");
+    }
+
     func state_dict(self): dict {
       let blocks = [];
       for (let block in self.blocks) {

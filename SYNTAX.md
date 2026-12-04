@@ -3637,6 +3637,7 @@ std.math
 std.complex
 std.tensor
 std.linalg
+std.nn
 std.io
 std.console
 std.fs

@@ -24,6 +24,8 @@
 
 ### 数学与解码
 
+这些数学与层位于 `std.nn`（原 `std.linalg` 的 ML 部分已迁出）：
+
 - `softmax` / `log_softmax` / `temperature_softmax`
 - `argmax` / `argmin` / `top_k`
 - `sample` / `sample_top_k` / `sample_top_p` / `gumbel_softmax`

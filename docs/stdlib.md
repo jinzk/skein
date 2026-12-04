@@ -69,6 +69,7 @@ std.math
 std.complex
 std.tensor
 std.linalg
+std.nn
 std.io
 std.console
 std.fs
@@ -1059,34 +1060,6 @@ linalg.rank(a)              -> int
 linalg.condition_number(a)  -> number
 linalg.spectral_norm(a)     -> number
 linalg.nuclear_norm(a)      -> number
-linalg.softmax(v)           -> Vector
-linalg.log_softmax(v)       -> Vector
-linalg.temperature_softmax(v, temperature) -> Vector
-linalg.argmax(v)            -> int
-linalg.argmin(v)            -> int
-linalg.top_k(v, k)          -> dict
-linalg.sample(logits[, temperature]) -> int
-linalg.sample_top_k(logits, k[, temperature]) -> int
-linalg.sample_top_p(logits, p[, temperature]) -> int
-linalg.gumbel_softmax(logits[, temperature[, hard]]) -> Vector
-linalg.one_hot(indices, classes[, dtype]) -> Matrix
-linalg.layer_norm(x[, eps]) -> Matrix
-linalg.rms_norm(x[, eps])   -> Matrix
-linalg.embedding_lookup(table, indices) -> Matrix
-linalg.linear(x, weight[, bias]) -> Matrix
-linalg.Linear { weight, bias }.forward(x) -> Matrix
-linalg.LayerNorm { eps }.forward(x) -> Matrix
-linalg.Embedding { table }.forward(indices) -> Matrix
-linalg.MultiHeadAttention { heads, causal }.forward(q, k, v) -> Matrix
-linalg.Mlp { first, second }.forward(x) -> Matrix
-linalg.relu(x) -> Matrix
-linalg.padding_mask(lengths, max_length) -> Matrix
-linalg.cross_entropy(logits, targets) -> number
-linalg.mse_loss(prediction, target) -> number
-linalg.binary_cross_entropy(probabilities, targets) -> number
-linalg.masked_fill(x, mask, value) -> Matrix
-linalg.attention(query, key, value[, causal[, mask]]) -> Matrix
-linalg.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
@@ -1241,48 +1214,6 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
   秩亏时返回 `inf`；需要 `svd` op；
 - `linalg.spectral_norm` 返回最大奇异值；`linalg.nuclear_norm` 返回奇异值之和；
   两者都需要 `svd` op；
-- `linalg.softmax` / `log_softmax` 对 Vector 做数值稳定的 softmax /
-  log-softmax，保持输入 dtype；空 Vector 返回空 Vector；
-- `linalg.temperature_softmax(v, temperature)` 先按 temperature 缩放再 softmax；
-  temperature 必须为正，否则报 `linalg.invalid_value`；
-- `linalg.argmax` / `argmin` 返回 Vector 中最大值 / 最小值的首个索引；
-  空 Vector 报 `linalg.shape_mismatch`；
-- `linalg.top_k(v, k)` 返回 `{"values": [...], "indices": [...]}`，按值降序；
-  `k` 必须在 `0..len(v)` 范围内；
-- `linalg.sample(logits[, temperature])` 在完整 softmax 分布中采样一个索引；
-- `linalg.sample_top_k(logits, k[, temperature])` 在 top-k 概率中采样一个索引；
-  `k > 0`，temperature 必须为正；
-- `linalg.sample_top_p(logits, p[, temperature])` 在 nucleus（累计概率至少为 p）
-  集合中采样；`p` 必须在 `(0, 1]`；
-- `linalg.gumbel_softmax(logits[, temperature[, hard]])` 返回 Gumbel-softmax
-  样本；`hard = true` 时返回 one-hot；temperature 必须为正；
-- `linalg.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
-  的 one-hot Matrix，索引越界报 `linalg.index`，默认 dtype 为 `"f64"`；
-- `linalg.layer_norm(x[, eps])` 按行做 layer normalization，默认 `eps = 1e-5`；
-- `linalg.rms_norm(x[, eps])` 按行做 RMS normalization，默认 `eps = 1e-5`；
-- `linalg.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
-  `len(indices) x table.cols()`；越界报 `linalg.index`；
-- `linalg.linear(x, weight[, bias])` 计算 `x * weight + bias`；
-  `x.cols()` 必须等于 `weight.rows()`，bias 长度必须等于 `weight.cols()`；
-- `linalg.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
-  `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；
-- `linalg.MultiHeadAttention` 封装 `multi_head_attention`，通过
-  `.forward(q, k, v)` 调用；
-- `linalg.Mlp` 是两个 `Linear` 加 ReLU 的轻量前馈层：
-  `second(relu(first(x)))`；
-- `linalg.relu(x)` 返回逐元素 `max(x, 0)`；
-- `linalg.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
-  的 0/1 mask，长度不足部分为 0；
-- `linalg.cross_entropy(logits, targets)` 返回平均交叉熵；targets 是每行类别索引；
-- `linalg.mse_loss(prediction, target)` 返回逐元素均方误差；
-- `linalg.binary_cross_entropy(probabilities, targets)` 返回平均二元交叉熵，
-  概率会 clamp 到 `[1e-12, 1-1e-12]`；
-- `linalg.masked_fill(x, mask, value)` 对 mask 为 0 的位置填入 value；
-- `linalg.attention(query, key, value[, causal[, mask]])` 计算二维 scaled
-  dot-product attention：`softmax(Q K^T / sqrt(d)) V`；`causal = true` 时应用
-  下三角 mask，要求 query / key 行数一致；`mask` 是 `query.rows x key.rows`
-  的 0/1 Matrix，非正项被屏蔽；
-- `linalg.multi_head_attention(query, key, value, heads[, causal[, mask]])`
   按最后一维均分为 `heads` 个头，分别做 attention 后拼接；要求
   `query.cols()` 能被 `heads` 整除；
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；
@@ -1296,6 +1227,89 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
   奇异矩阵报 `linalg.singular`，`0x0` 矩阵返回 `0x0` 矩阵；
 - `identity(n, dtype)` 返回 `n x n` 单位矩阵，默认 `f64`；
 - `diag(v)` 返回以 Vector 为对角线的 `n x n` 矩阵，保持 Vector 的 dtype。
+
+### std.nn
+
+`std.nn` 提供神经网络前向数学、轻量层 struct、loss 和采样辅助；
+不包含模型文件、tokenizer、训练循环或三方推理运行时。
+
+API：
+
+```text
+nn.softmax(v)           -> Vector
+nn.log_softmax(v)       -> Vector
+nn.temperature_softmax(v, temperature) -> Vector
+nn.argmax(v)            -> int
+nn.argmin(v)            -> int
+nn.top_k(v, k)          -> dict
+nn.sample(logits[, temperature]) -> int
+nn.sample_top_k(logits, k[, temperature]) -> int
+nn.sample_top_p(logits, p[, temperature]) -> int
+nn.gumbel_softmax(logits[, temperature[, hard]]) -> Vector
+nn.one_hot(indices, classes[, dtype]) -> Matrix
+nn.layer_norm(x[, eps]) -> Matrix
+nn.rms_norm(x[, eps])   -> Matrix
+nn.embedding_lookup(table, indices) -> Matrix
+nn.linear(x, weight[, bias]) -> Matrix
+nn.Linear { weight, bias }.forward(x) -> Matrix
+nn.LayerNorm { eps }.forward(x) -> Matrix
+nn.Embedding { table }.forward(indices) -> Matrix
+nn.MultiHeadAttention { heads, causal }.forward(q, k, v) -> Matrix
+nn.Mlp { first, second }.forward(x) -> Matrix
+nn.relu(x) -> Matrix
+nn.padding_mask(lengths, max_length) -> Matrix
+nn.cross_entropy(logits, targets) -> number
+nn.mse_loss(prediction, target) -> number
+nn.binary_cross_entropy(probabilities, targets) -> number
+nn.masked_fill(x, mask, value) -> Matrix
+nn.attention(query, key, value[, causal[, mask]]) -> Matrix
+nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
+```
+
+规则：
+
+- `nn.softmax` / `log_softmax` 对 Vector 做数值稳定的 softmax /
+  log-softmax，保持输入 dtype；空 Vector 返回空 Vector；
+- `nn.temperature_softmax(v, temperature)` 先按 temperature 缩放再 softmax；
+  temperature 必须为正，否则报 `nn.invalid_value`；
+- `nn.argmax` / `argmin` 返回 Vector 中最大值 / 最小值的首个索引；
+  空 Vector 报 `nn.shape_mismatch`；
+- `nn.top_k(v, k)` 返回 `{"values": [...], "indices": [...]}`，按值降序；
+  `k` 必须在 `0..len(v)` 范围内；
+- `nn.sample(logits[, temperature])` 在完整 softmax 分布中采样一个索引；
+- `nn.sample_top_k(logits, k[, temperature])` 在 top-k 概率中采样一个索引；
+  `k > 0`，temperature 必须为正；
+- `nn.sample_top_p(logits, p[, temperature])` 在 nucleus（累计概率至少为 p）
+  集合中采样；`p` 必须在 `(0, 1]`；
+- `nn.gumbel_softmax(logits[, temperature[, hard]])` 返回 Gumbel-softmax
+  样本；`hard = true` 时返回 one-hot；temperature 必须为正；
+- `nn.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
+  的 one-hot Matrix，索引越界报 `nn.index`，默认 dtype 为 `"f64"`；
+- `nn.layer_norm(x[, eps])` 按行做 layer normalization，默认 `eps = 1e-5`；
+- `nn.rms_norm(x[, eps])` 按行做 RMS normalization，默认 `eps = 1e-5`；
+- `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
+  `len(indices) x table.cols()`；越界报 `nn.index`；
+- `nn.linear(x, weight[, bias])` 计算 `x * weight + bias`；
+  `x.cols()` 必须等于 `weight.rows()`，bias 长度必须等于 `weight.cols()`；
+- `nn.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
+  `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；
+- `nn.MultiHeadAttention` 封装 `multi_head_attention`，通过
+  `.forward(q, k, v)` 调用；
+- `nn.Mlp` 是两个 `Linear` 加 ReLU 的轻量前馈层：
+  `second(relu(first(x)))`；
+- `nn.relu(x)` 返回逐元素 `max(x, 0)`；
+- `nn.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
+  的 0/1 mask，长度不足部分为 0；
+- `nn.cross_entropy(logits, targets)` 返回平均交叉熵；targets 是每行类别索引；
+- `nn.mse_loss(prediction, target)` 返回逐元素均方误差；
+- `nn.binary_cross_entropy(probabilities, targets)` 返回平均二元交叉熵，
+  概率会 clamp 到 `[1e-12, 1-1e-12]`；
+- `nn.masked_fill(x, mask, value)` 对 mask 为 0 的位置填入 value；
+- `nn.attention(query, key, value[, causal[, mask]])` 计算二维 scaled
+  dot-product attention：`softmax(Q K^T / sqrt(d)) V`；`causal = true` 时应用
+  下三角 mask，要求 query / key 行数一致；`mask` 是 `query.rows x key.rows`
+  的 0/1 Matrix，非正项被屏蔽；
+- `nn.multi_head_attention(query, key, value, heads[, causal[, mask]])`
 
 ### std.fsm
 

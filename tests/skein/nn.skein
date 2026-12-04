@@ -1,0 +1,225 @@
+import std;
+import std.linalg;
+import std.nn;
+import {Matrix, Vector} from std.linalg;
+import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp} from std.nn;
+include "_support.skein";
+
+func linalg_error_kind(thunk) {
+  return thunk() on error(e) { return std.error.kind(e); };
+}
+
+func linalg_matrix() {
+  return Matrix.new(
+    std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]));
+}
+
+func linalg_near(got, want) {
+  return std.math.abs(got - want) < 0.000000001;
+}
+
+ts_test("linalg softmax helpers", func() {
+  let logits = linalg.vector([1.0, 2.0, 3.0]);
+  let probabilities = nn.softmax(logits);
+  ts_true(std.math.abs(std.tensor.sum(probabilities.to_tensor()) - 1.0) <
+          0.000000001);
+  let log_probabilities = nn.log_softmax(logits);
+  ts_true(std.math.abs(
+    std.math.log(probabilities.get(0)) - log_probabilities.get(0)) <
+    0.000000001);
+  ts_true(std.math.abs(
+    std.math.log(probabilities.get(2)) - log_probabilities.get(2)) <
+    0.000000001);
+
+  let f32_logits = linalg.vector([1.0, 2.0, 3.0], "f32");
+  ts_eq(std.tensor.dtype(nn.softmax(f32_logits).to_tensor()), "f32");
+  ts_eq(std.tensor.to_list(nn.softmax(linalg.vector([])).to_tensor()),
+        []);
+});
+
+ts_test("linalg argmax argmin one_hot", func() {
+  let values = linalg.vector([1.0, 3.0, 2.0]);
+  ts_eq(nn.argmax(values), 1);
+  ts_eq(nn.argmin(values), 0);
+  ts_eq(linalg_error_kind(func() {
+    nn.argmax(linalg.vector([]));
+  }), "nn.shape_mismatch");
+  ts_eq(std.tensor.to_list(
+          nn.one_hot(linalg.vector([0.0, 2.0]), 3).to_tensor()),
+        [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+  ts_eq(std.tensor.dtype(
+          nn.one_hot(linalg.vector([1.0]), 2, "f32").to_tensor()), "f32");
+  ts_eq(linalg_error_kind(func() {
+    nn.one_hot(linalg.vector([3.0]), 2);
+  }), "nn.index");
+  let top = nn.top_k(linalg.vector([1.0, 3.0, 2.0]), 2);
+  ts_eq(top["values"], [3.0, 2.0]);
+  ts_eq(top["indices"], [1, 2]);
+  ts_eq(nn.top_k(linalg.vector([1.0]), 0)["values"], []);
+  ts_eq(linalg_error_kind(func() {
+    nn.top_k(linalg.vector([1.0]), 2);
+  }), "nn.shape_mismatch");
+});
+
+ts_test("linalg layer and rms norm", func() {
+  let normalized = nn.layer_norm(linalg.matrix([[1.0, 2.0], [3.0, 4.0]]));
+  ts_true(std.math.abs(std.tensor.sum(normalized.to_tensor())) < 0.000001);
+  ts_true(std.math.abs(normalized.get(0, 0) + normalized.get(0, 1)) <
+          0.000001);
+  let rms = nn.rms_norm(linalg.matrix([[3.0, 4.0]]));
+  let rms_scale = std.math.sqrt(12.5 + 0.00001);
+  ts_true(std.math.abs(rms.get(0, 0) - 3.0 / rms_scale) < 0.00001);
+  ts_true(std.math.abs(rms.get(0, 1) - 4.0 / rms_scale) < 0.00001);
+  ts_eq(std.tensor.dtype(
+          nn.layer_norm(linalg.matrix([[1.0, 2.0]], "f32")).to_tensor()),
+        "f32");
+  ts_eq(std.tensor.shape(
+          nn.layer_norm(linalg.matrix([[], []])).to_tensor()), [2, 0]);
+});
+
+ts_test("linalg embedding and attention", func() {
+  let table = linalg.matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
+  ts_eq(std.tensor.to_list(
+          nn.embedding_lookup(
+            table, linalg.vector([2.0, 0.0])).to_tensor()),
+        [5.0, 6.0, 1.0, 2.0]);
+  ts_eq(std.tensor.shape(
+          nn.embedding_lookup(table, linalg.vector([])).to_tensor()),
+        [0, 2]);
+  ts_eq(linalg_error_kind(func() {
+    nn.embedding_lookup(table, linalg.vector([3.0]));
+  }), "nn.index");
+
+  let query = linalg.matrix([[1.0, 0.0]]);
+  let key = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let value = linalg.matrix([[10.0, 0.0], [0.0, 10.0]]);
+  let output = nn.attention(query, key, value);
+  ts_eq(std.tensor.shape(output.to_tensor()), [1, 2]);
+  ts_true(std.math.abs(std.tensor.sum(output.to_tensor()) - 10.0) <
+          0.000001);
+
+  let causal_query = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let causal_output = nn.attention(
+    causal_query, key, value, true);
+  ts_true(std.tensor.all_close(
+    causal_output.row(0).to_tensor(), std.tensor.from_list([10.0, 0.0])));
+  ts_true(std.math.abs(std.tensor.sum(causal_output.to_tensor()) - 20.0) <
+          0.000001);
+
+  let mask = linalg.matrix([[0.0, 1.0]]);
+  let masked = nn.attention(query, key, value, false, mask);
+  ts_true(std.tensor.all_close(
+    masked.row(0).to_tensor(), std.tensor.from_list([0.0, 10.0])));
+
+  let multi = nn.multi_head_attention(
+    query, key, value, 2);
+  ts_eq(std.tensor.shape(multi.to_tensor()), [1, 2]);
+  ts_true(std.math.abs(std.tensor.sum(multi.to_tensor()) -
+                       12.310585786300049) < 0.000001);
+
+  let attention_layer = MultiHeadAttention { heads: 2, causal: false };
+  ts_true(std.math.abs(std.tensor.sum(
+    attention_layer.forward(query, key, value).to_tensor()) -
+    12.310585786300049) < 0.000001);
+  ts_eq(std.tensor.to_list(
+          nn.relu(linalg.matrix([[-1.0, 2.0]])).to_tensor()),
+        [0.0, 2.0]);
+
+  let linear = nn.linear(
+    linalg.matrix([[1.0, 2.0]]),
+    linalg.matrix([[1.0, 0.0], [0.0, 1.0]]),
+    linalg.vector([10.0, 20.0]));
+  ts_eq(std.tensor.to_list(linear.to_tensor()), [11.0, 22.0]);
+
+  let dense = Linear {
+    weight: linalg.matrix([[1.0, 0.0], [0.0, 1.0]]),
+    bias: linalg.vector([10.0, 20.0])
+  };
+  ts_eq(std.tensor.to_list(
+          dense.forward(linalg.matrix([[1.0, 2.0]])).to_tensor()),
+        [11.0, 22.0]);
+  let normalizer = LayerNorm { eps: 0.00001 };
+  ts_eq(std.tensor.shape(
+          normalizer.forward(linalg.matrix([[1.0, 2.0]])).to_tensor()),
+        [1, 2]);
+  let identity_layer = Linear {
+    weight: linalg.matrix([[1.0, 0.0], [0.0, 1.0]]),
+    bias: linalg.vector([0.0, 0.0])
+  };
+  let mlp = Mlp { first: identity_layer, second: identity_layer };
+  ts_eq(std.tensor.to_list(
+          mlp.forward(linalg.matrix([[-1.0, 2.0]])).to_tensor()),
+        [0.0, 2.0]);
+  let embedding = Embedding { table: table };
+  ts_eq(std.tensor.to_list(
+          embedding.forward(linalg.vector([2.0])).to_tensor()),
+        [5.0, 6.0]);
+  ts_eq(std.tensor.to_list(
+          nn.padding_mask(linalg.vector([2.0, 1.0]), 3).to_tensor()),
+        [1.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
+
+  ts_true(std.math.abs(
+    nn.cross_entropy(
+      linalg.matrix([[2.0, 0.0]]), linalg.vector([0.0])) -
+    0.1269280110429725) < 0.000000001);
+  ts_eq(std.tensor.to_list(
+          nn.masked_fill(
+            linalg.matrix([[1.0, 2.0], [3.0, 4.0]]),
+            linalg.matrix([[1.0, 0.0], [0.0, 1.0]]), -1.0).to_tensor()),
+        [1.0, -1.0, -1.0, 4.0]);
+
+  ts_true(std.math.abs(nn.mse_loss(
+    linalg.matrix([[1.0, 2.0]]), linalg.matrix([[2.0, 4.0]])) - 2.5) <
+    0.000000001);
+  ts_true(std.math.abs(nn.binary_cross_entropy(
+    linalg.matrix([[0.5, 0.5]]), linalg.matrix([[0.0, 1.0]])) -
+    std.math.log(2.0)) < 0.000000001);
+
+  let tempered = nn.temperature_softmax(
+    linalg.vector([1.0, 2.0, 3.0]), 1.0);
+  ts_true(std.tensor.all_close(
+    tempered.to_tensor(),
+    nn.softmax(linalg.vector([1.0, 2.0, 3.0])).to_tensor()));
+  let sharp = nn.temperature_softmax(
+    linalg.vector([1.0, 2.0, 3.0]), 0.5);
+  ts_true(std.math.abs(std.tensor.sum(sharp.to_tensor()) - 1.0) < 0.000000001);
+  ts_eq(linalg_error_kind(func() {
+    nn.temperature_softmax(linalg.vector([1.0]), 0.0);
+  }), "nn.invalid_value");
+
+  std.random.seed(123);
+  ts_eq(nn.sample_top_k(linalg.vector([1.0, 3.0, 2.0]), 1), 1);
+  let sampled = nn.sample_top_k(linalg.vector([1.0, 3.0, 2.0]), 2);
+  ts_true(sampled == 1 || sampled == 2);
+  ts_eq(linalg_error_kind(func() {
+    nn.sample_top_k(linalg.vector([1.0]), 0);
+  }), "nn.shape_mismatch");
+  std.random.seed(123);
+  let nucleus = nn.sample_top_p(linalg.vector([1.0, 3.0, 2.0]), 0.001);
+  ts_eq(nucleus, 1);
+  let full_p = nn.sample_top_p(linalg.vector([1.0, 3.0, 2.0]), 1.0);
+  ts_true(full_p >= 0 && full_p <= 2);
+  ts_eq(linalg_error_kind(func() {
+    nn.sample_top_p(linalg.vector([1.0]), 0.0);
+  }), "nn.invalid_value");
+  std.random.seed(123);
+  let sampled_index = nn.sample(linalg.vector([1.0, 2.0, 3.0]));
+  ts_true(sampled_index >= 0 && sampled_index <= 2);
+  ts_eq(linalg_error_kind(func() {
+    nn.sample(linalg.vector([]));
+  }), "nn.shape_mismatch");
+  let gumbel = nn.gumbel_softmax(linalg.vector([1.0, 2.0, 3.0]));
+  ts_true(std.math.abs(std.tensor.sum(gumbel.to_tensor()) - 1.0) <
+          0.000000001);
+  let hard_gumbel = nn.gumbel_softmax(
+    linalg.vector([1.0, 2.0, 3.0]), 1.0, true);
+  ts_true(std.math.abs(std.tensor.sum(hard_gumbel.to_tensor()) - 1.0) <
+          0.000000001);
+  ts_true(std.math.abs(std.tensor.max(hard_gumbel.to_tensor()) - 1.0) <
+          0.000000001);
+  ts_eq(linalg_error_kind(func() {
+    nn.gumbel_softmax(linalg.vector([1.0]), 0.0);
+  }), "nn.invalid_value");
+});
+
+ts_finish();

@@ -38,6 +38,7 @@ def _find_plugin(stem):
 def run_cases():
     run_skein("tensor.skein")
     run_skein("linalg.skein")
+    run_skein("nn.skein")
 
     plugin = _find_plugin("skein_tensor_plugin")
     if plugin:

@@ -1267,6 +1267,9 @@ nn.multi_head_attention_projected(q, k, v, wq, wk, wv, wo, heads[, causal[, mask
 nn.beam_search(step, prompt, beam_width, max_length[, eos]) -> list[Vector]
 nn.quantize_per_tensor(x[, bits]) -> dict
 nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
+nn.quantize_per_channel(x[, bits]) -> dict
+nn.dequantize_per_channel(values, scale, zero_point[, dtype]) -> Matrix
+nn.quantized_linear(x, packed[, bias]) -> Matrix
 nn.Sequential { layers }.forward(x)
 nn.Linear { weight, bias }.forward(x) -> Matrix
 nn.LayerNorm { eps, weight, bias }.forward(x) -> Matrix
@@ -1346,6 +1349,10 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   遇到该 token 结束该 beam；
 - `nn.quantize_per_tensor` 返回 `{"scale", "zero_point", "values"}`，
   `values` 是 i32 量化矩阵；`nn.dequantize` 还原为实数 Matrix；
+- `nn.quantize_per_channel` 按行做对称量化，返回标量/向量形式的
+  `scale` / `zero_point` 和 i32 `values`；`dequantize_per_channel`
+  使用对应行的 scale / zero 还原；`quantized_linear` 接受该 dict，
+  还原权重后执行 `linear`；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；
 - `nn.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
   `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；

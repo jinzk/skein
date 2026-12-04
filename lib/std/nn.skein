@@ -1607,6 +1607,89 @@ package nn {
     return linalg.matrix(rows, dtype);
   }
 
+  export func quantize_per_channel(x: Matrix, bits: int = 8): dict {
+    if (bits < 1 || bits > 16) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "quantize_per_channel bits must be in 1..16"));
+    }
+    if (x.rows() == 0 || x.cols() == 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch",
+        "quantize_per_channel requires a non-empty matrix"));
+    }
+    let limit = 1;
+    let b = 0;
+    while (b < bits) {
+      limit = limit * 2;
+      b = b + 1;
+    }
+    let qmax = limit - 1;
+    let half = qmax / 2;
+    let scales = [];
+    let zeros = [];
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let maximum = 0.0;
+      let j = 0;
+      while (j < x.cols()) {
+        let magnitude = std.math.abs(x.get(i, j));
+        maximum = magnitude > maximum ? magnitude : maximum;
+        j = j + 1;
+      }
+      let scale = maximum == 0.0 ? 1.0 : maximum / float(half);
+      let zero = half;
+      scales = std.list.append(scales, scale);
+      zeros = std.list.append(zeros, zero);
+      let row = [];
+      j = 0;
+      while (j < x.cols()) {
+        let code = int(std.math.round(x.get(i, j) / scale)) + zero;
+        code = code < 0 ? 0 : (code > qmax ? qmax : code);
+        row = std.list.append(row, code);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    return {
+      "scale": linalg.vector(scales),
+      "zero_point": linalg.vector(zeros),
+      "values": linalg.matrix(rows, "i32")
+    };
+  }
+
+  export func dequantize_per_channel(values: Matrix, scale: Vector,
+                                     zero_point: Vector,
+                                     dtype: string = "f64"): Matrix {
+    if (values.rows() != scale.len() ||
+        values.rows() != zero_point.len()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "dequantize_per_channel shape mismatch"));
+    }
+    let rows = [];
+    let i = 0;
+    while (i < values.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < values.cols()) {
+        row = std.list.append(
+          row, (values.get(i, j) - zero_point.get(i)) * scale.get(i));
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func quantized_linear(x: Matrix, packed: dict,
+                               bias = null): Matrix {
+    let weight = dequantize_per_channel(
+      packed["values"], packed["scale"], packed["zero_point"]);
+    return linear(x, weight, bias);
+  }
+
   impl Linear {
     func forward(self, x: Matrix): Matrix {
       return linear(x, self.weight, self.bias);

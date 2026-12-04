@@ -388,4 +388,25 @@ ts_test("nn beam search and quantization", func() {
   ts_eq(std.tensor.shape(biased.to_tensor()), [1, 2]);
 });
 
+ts_test("nn per-channel quantization", func() {
+  let source = linalg.matrix([[-1.0, 0.0, 1.0], [10.0, 20.0, 30.0]]);
+  let packed = nn.quantize_per_channel(source, 8);
+  ts_eq(std.tensor.shape(packed["values"].to_tensor()), [2, 3]);
+  ts_eq(packed["scale"].len(), 2);
+  let restored = nn.dequantize_per_channel(
+    packed["values"], packed["scale"], packed["zero_point"]);
+  ts_true(std.math.abs(restored.get(0, 0) + 1.0) < 0.02);
+  ts_true(std.math.abs(restored.get(1, 2) - 30.0) < 0.2);
+
+  let weight = linalg.matrix([[1.0, 0.0], [0.0, 2.0]]);
+  let packed_weight = nn.quantize_per_channel(weight, 8);
+  let x = linalg.matrix([[3.0, 4.0]]);
+  let qout = nn.quantized_linear(x, packed_weight);
+  let reference = nn.linear(
+    x, nn.dequantize_per_channel(
+      packed_weight["values"], packed_weight["scale"],
+      packed_weight["zero_point"]));
+  ts_true(qout.all_close(reference));
+});
+
 ts_finish();

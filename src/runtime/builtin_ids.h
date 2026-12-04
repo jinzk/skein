@@ -37,6 +37,7 @@ enum bifs {
     B_math_radians,
     B_len,
     B_range,
+    B_utils_die,
     B_list_slice,
     B_list_contains,
     B_list_index,

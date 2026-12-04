@@ -582,6 +582,7 @@ value_t *build_namespace_impl() {
         newstrval("utils"),
         builtin_module({
             {"range", B_range},
+            {"die", B_utils_die},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("ref"),

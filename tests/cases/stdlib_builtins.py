@@ -38,6 +38,24 @@ def run_cases():
         stdout_all=["3", "[0, 1, 2]", "int"],
     )
     check(
+        "std.utils.die writes stderr and exits",
+        "import std;\n"
+        'std.console.write_line("before");\n'
+        'std.utils.die("boom", 7);\n'
+        'std.console.write_line("after");\n',
+        stdout="before",
+        not_stdout="after",
+        stderr="boom",
+        code=7,
+    )
+    check(
+        "std.utils.die defaults to exit code 2",
+        "import std;\n"
+        'std.utils.die("fatal");\n',
+        stderr="fatal",
+        code=2,
+    )
+    check(
         "selective import provides a local name",
         "import {length} from std.list;\n"
         "import {write_line as out} from std.console;\n"

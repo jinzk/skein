@@ -1016,6 +1016,12 @@ struct value_t *call_builtin_inner(int functype,
                     (int)args.size());
             return NULL;
         }
+    } else if (functype == B_utils_die) {
+        if (args.empty() || args.size() > 2) {
+            yyerror("std.utils.die expects 1 or 2 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
     } else if (functype == B_list_slice) {
         if (args.size() < 2 || args.size() > 3) {
             yyerror("std.list.slice expects 2 or 3 arguments, got %d",
@@ -1481,6 +1487,35 @@ struct value_t *call_builtin_inner(int functype,
                         typename_of(arg));
             }
             break;
+        case B_utils_die: {
+            if (!args[0] || args[0]->type != T_string) {
+                yyerror("std.utils.die expects a string message, got %s",
+                        typename_of(args[0]));
+                break;
+            }
+            long long code = 2;
+            if (args.size() == 2) {
+                if (!args[1] || args[1]->type != T_int) {
+                    yyerror("std.utils.die expects an int exit code, got %s",
+                            typename_of(args[1]));
+                    break;
+                }
+                code = ((struct int_value_t *)args[1])->value;
+                if (code < 0 || code > 255) {
+                    yyerror("std.utils.die code must be between 0 and 255, "
+                            "got %lld", code);
+                    break;
+                }
+            }
+            const char *message =
+                ((struct string_value_t *)args[0])->value;
+            std::fflush(stdout);
+            std::fputs(message ? message : "", stderr);
+            std::fputc('\n', stderr);
+            std::fflush(stderr);
+            sys_exit_request((int)code);
+            return newnull();
+        }
         case B_range: {
             long long start = 0;
             long long length = 0;

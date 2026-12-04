@@ -14,12 +14,6 @@ func usage_text() {
   return "usage: bench_nn.skein [--iterations N] [--check]";
 }
 
-func die(message) {
-  std.io.flush(std.io.stdout);
-  std.io.write_text(std.io.stderr, message + "\n");
-  std.sys.exit(2);
-}
-
 func parse_args(argv) {
   let iterations = 20;
   let check = false;
@@ -29,7 +23,7 @@ func parse_args(argv) {
     if (arg == "--iterations") {
       i = i + 1;
       if (i >= (argv).length()) {
-        die("--iterations requires a value\n" + usage_text());
+        std.utils.die("--iterations requires a value\n" + usage_text());
       }
       iterations = int(argv[i]);
     } else if (arg == "--check") {
@@ -38,12 +32,12 @@ func parse_args(argv) {
       std.console.write_line(usage_text());
       std.sys.exit(0);
     } else {
-      die("unknown argument: " + arg + "\n" + usage_text());
+      std.utils.die("unknown argument: " + arg + "\n" + usage_text());
     }
     i = i + 1;
   }
   if (iterations <= 0) {
-    die("--iterations must be positive");
+    std.utils.die("--iterations must be positive");
   }
   return {"iterations": iterations, "check": check};
 }
@@ -69,7 +63,7 @@ func check_results() {
     [[67.0, 78.0], [91.0, 106.0]]
   ]);
   if (!std.tensor.all_close(std.tensor.bmm(a, a), expected)) {
-    die("bmm result mismatch");
+    std.utils.die("bmm result mismatch");
   }
 
   let query = std.tensor.from_list([[[1.0, 0.0], [0.0, 1.0]]]);
@@ -78,7 +72,7 @@ func check_results() {
   let aflat = std.tensor.to_list(attended);
   if (std.math.abs(aflat[0] - 16.60476901346686) > 0.000001 ||
       std.math.abs(aflat[3] - 33.395230986533136) > 0.000001) {
-    die("attention_batch result mismatch");
+    std.utils.die("attention_batch result mismatch");
   }
 
   let grouped = nn.multi_head_attention_batch(
@@ -88,7 +82,7 @@ func check_results() {
   let gflat = std.tensor.to_list(grouped);
   if (gflat[0] != 10.0 || gflat[1] != 10.0 ||
       gflat[2] != 20.0 || gflat[3] != 20.0) {
-    die("grouped attention result mismatch");
+    std.utils.die("grouped attention result mismatch");
   }
 
   let identity = linalg.identity(2);
@@ -108,7 +102,7 @@ func check_results() {
   };
   let out = block.forward(std.tensor.from_list([[1.0, 2.0]]));
   if (std.tensor.shape(out)[0] != 1) {
-    die("transformer block shape mismatch");
+    std.utils.die("transformer block shape mismatch");
   }
 
   let image = std.tensor.from_list([[
@@ -117,7 +111,7 @@ func check_results() {
   let kernel = std.tensor.from_list([[[[1.0, 0.0], [0.0, -1.0]]]]);
   if (!std.tensor.all_close(
         nn.conv2d(image, kernel), nn.conv2d_naive(image, kernel))) {
-    die("conv2d_gemm result mismatch");
+    std.utils.die("conv2d_gemm result mismatch");
   }
 
   let int_a = std.tensor.from_list([[100, 100], [100, 100]], "i8");
@@ -126,7 +120,7 @@ func check_results() {
     [[100, 100], [100, 100]], "i32");
   if (!std.tensor.all_close(
         std.tensor.matmul(int_a, int_b), int_expected)) {
-    die("i8 matmul result mismatch");
+    std.utils.die("i8 matmul result mismatch");
   }
 }
 

@@ -1316,6 +1316,7 @@ nn.quantize_per_channel(x[, bits]) -> dict
 nn.dequantize_per_channel(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantized_linear(x, packed[, bias]) -> Matrix
 nn.quantized_linear_int8(x, weight[, bias[, bits]]) -> Matrix
+nn.quantized_conv2d_int8(x, weight[, bias[, stride[, padding[, dilation[, groups[, bits]]]]]]) -> tensor
 nn.fused_add_layer_norm(x, residual[, weight[, bias[, eps]]]) -> Matrix
 nn.Sequential { layers }.forward(x)
 nn.TransformerBlock { ... }.forward(x) -> tensor
@@ -2049,6 +2050,20 @@ q.push_back(3)
 
 方法调用等价于把接收者作为第一个参数传给对应的 `std.list` / `std.dict` /
 `std.set` / `std.deque` / `std.heap` 函数。
+
+### std.utils
+
+```text
+std.utils.range(length) -> list[int]
+std.utils.range(start, length[, step]) -> list[int]
+std.utils.die(message[, code]) -> null
+```
+
+- `range(start, length[, step])` 从 `start` 开始生成 `length` 个整数，步长为
+  `step`（默认 1）；
+- `die(message[, code])` 先 flush stdout，把 `message` 写到 stderr 并换行，
+  然后以 `code`（默认 2，范围 `0..255`）请求退出进程；用于 CLI /
+  benchmark 的致命错误路径，库代码通常应优先使用 `std.error` / `Result`。
 
 ## 4. I/O 与文件系统
 
@@ -5639,6 +5654,7 @@ std.type.module_name
 std.type.source
 
 std.utils.range
+std.utils.die
 
 std.ref.set
 std.ref.upgrade

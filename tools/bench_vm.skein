@@ -27,12 +27,6 @@ func usage_text() {
        + "                     [--max-ratio R] [--only NAME[,NAME...]]";
 }
 
-func die(message) {
-  std.io.flush(std.io.stdout);
-  std.io.write_text(std.io.stderr, message + "\n");
-  std.sys.exit(2);
-}
-
 func parse_args(argv) {
   let bin_path = "./build/skein";
   let repeats = 3;
@@ -45,13 +39,13 @@ func parse_args(argv) {
     if (arg == "--bin") {
       i = i + 1;
       if (i >= (argv).length()) {
-        die("--bin requires a value\n" + usage_text());
+        std.utils.die("--bin requires a value\n" + usage_text());
       }
       bin_path = argv[i];
     } else if (arg == "--repeats") {
       i = i + 1;
       if (i >= (argv).length()) {
-        die("--repeats requires a value\n" + usage_text());
+        std.utils.die("--repeats requires a value\n" + usage_text());
       }
       repeats = int(argv[i]);
     } else if (arg == "--check") {
@@ -59,25 +53,25 @@ func parse_args(argv) {
     } else if (arg == "--max-ratio") {
       i = i + 1;
       if (i >= (argv).length()) {
-        die("--max-ratio requires a value\n" + usage_text());
+        std.utils.die("--max-ratio requires a value\n" + usage_text());
       }
       max_ratio = float(argv[i]);
     } else if (arg == "--only") {
       i = i + 1;
       if (i >= (argv).length()) {
-        die("--only requires a value\n" + usage_text());
+        std.utils.die("--only requires a value\n" + usage_text());
       }
       only = argv[i];
     } else if (arg == "--help" || arg == "-h") {
       std.console.write_line(usage_text());
       std.sys.exit(0);
     } else {
-      die("unknown argument: " + arg + "\n" + usage_text());
+      std.utils.die("unknown argument: " + arg + "\n" + usage_text());
     }
     i = i + 1;
   }
   if (repeats < 1) {
-    die("--repeats must be positive");
+    std.utils.die("--repeats must be positive");
   }
   return {
     "bin": bin_path,
@@ -102,7 +96,7 @@ func selected(name, only) {
 
 func run({bin, repeats, check, max_ratio, only}) {
   if (std.fs.exists(bin) == false) {
-    die("missing binary: " + bin);
+    std.utils.die("missing binary: " + bin);
   }
   let root = bench_common.script_root();
 

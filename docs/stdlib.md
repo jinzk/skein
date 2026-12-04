@@ -1270,6 +1270,7 @@ nn.rms_norm(x[, eps[, weight]])   -> Matrix
 nn.dropout(x[, p[, training]]) -> Matrix
 nn.batch_norm(x, mean, variance[, weight[, bias[, eps]]]) -> tensor
 nn.group_norm(x, num_groups[, weight[, bias[, eps]]]) -> tensor
+nn.instance_norm(x[, weight[, bias[, eps]]]) -> tensor
 nn.conv2d(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
 nn.conv2d_gemm(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
 nn.conv2d_naive(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
@@ -1280,6 +1281,8 @@ nn.avg_pool2d(x, kernel[, stride[, padding]]) -> tensor
 nn.adaptive_avg_pool2d(x, out_h, out_w) -> tensor
 nn.adaptive_max_pool2d(x, out_h, out_w) -> tensor
 nn.global_avg_pool2d(x) -> Matrix
+nn.pad2d(x, top, bottom, left, right[, mode[, value]]) -> tensor
+nn.unfold2d(x, kernel_h, kernel_w[, stride_h[, stride_w[, padding[, dilation]]]]) -> tensor
 nn.embedding_lookup(table, indices) -> Matrix
 nn.linear(x, weight[, bias]) -> Matrix
 nn.linear_batch(x, weight[, bias]) -> tensor
@@ -1332,8 +1335,13 @@ nn.silu(x) / sigmoid(x) / tanh(x) -> Matrix
 nn.leaky_relu(x[, negative_slope]) -> Matrix
 nn.elu(x[, alpha]) -> Matrix
 nn.glu(x) -> Matrix
+nn.softplus(x[, beta[, threshold]]) -> Matrix
+nn.mish(x) -> Matrix
+nn.hardswish(x) -> Matrix
 nn.softmax_rows(x) / log_softmax_rows(x) -> Matrix
 nn.padding_mask(lengths, max_length) -> Matrix
+nn.causal_mask(q_len, k_len[, offset]) -> Matrix
+nn.sliding_window_mask(q_len, k_len, window[, offset]) -> Matrix
 nn.cross_entropy(logits, targets[, label_smoothing[, ignore_index[, reduction]]]) -> number
 nn.mse_loss(prediction, target) -> number
 nn.huber_loss(prediction, target[, delta]) -> number
@@ -1387,6 +1395,8 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   mean / variance；weight / bias 可选，长度必须等于 channel 数；
 - `nn.group_norm` 对 rank-4 `[N, C, H, W]` 按 group 归一化，
   `num_groups` 必须整除 channel 数；weight / bias 为按 channel 的可选 affine；
+- `nn.instance_norm` 对 rank-4 输入按 `(N, C)` 在空间维归一化，
+  weight / bias 为按 channel 的可选 affine；
 - `nn.conv2d` 接受 `[N, C, H, W]` 输入和 `[outC, inC/groups, KH, KW]`
   权重，支持 stride / padding / dilation / groups；默认走
   `conv2d_gemm`（im2col + matmul）路径，`conv2d_naive` 保留逐元素参考实现，
@@ -1401,6 +1411,10 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   `global_avg_pool2d` 返回 `[N, C]` Matrix；
 - `nn.adaptive_avg_pool2d` / `adaptive_max_pool2d` 接受 rank-4 tensor 和
   目标 `out_h` / `out_w`，按自适应窗口聚合；
+- `nn.pad2d(x, top, bottom, left, right[, mode[, value]])` 支持
+  `constant` / `reflect` / `replicate`；reflect 要求输入边和 padding 合法；
+- `nn.unfold2d` 返回 `[N, C*KH*KW, out_h*out_w]` 的 im2col patch tensor，
+  支持 stride / padding / dilation；
 - `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
   `len(indices) x table.cols()`；越界报 `nn.index`；
 - `nn.linear(x, weight[, bias])` 计算 `x * weight + bias`；
@@ -1486,10 +1500,15 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 - `nn.relu(x)` 返回逐元素 `max(x, 0)`；`gelu` / `silu` / `sigmoid` /
   `tanh` / `leaky_relu` / `elu` 返回同 shape 的逐元素结果；`glu` 要求列数为偶数，
   按最后一维对半切分并返回 `a * sigmoid(b)`；
+- `nn.softplus` / `mish` / `hardswish` 返回逐元素激活结果；`softplus`
+  使用 `log(1 + exp(beta*x))/beta`，`scaled > threshold` 时直接返回 `x`；
 - `nn.softmax_rows` / `log_softmax_rows` 对 Matrix 的每一行做 softmax /
   log-softmax，返回同 shape 的 Matrix；
 - `nn.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
   的 0/1 mask，长度不足部分为 0；
+- `nn.causal_mask(q_len, k_len[, offset])` 返回 0/1 mask，允许
+  `c <= offset + r`；`nn.sliding_window_mask(q_len, k_len, window[, offset])`
+  额外限制 `c > offset + r - window`；可直接传给 attention 的 `mask`；
 - `nn.cross_entropy(logits, targets[, label_smoothing[, ignore_index[,
   reduction]]])` 返回交叉熵；targets 是每行类别索引；`label_smoothing` 在
   `[0, 1)`；`ignore_index` 指定跳过的 target；`reduction` 支持 `mean` /

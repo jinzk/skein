@@ -921,4 +921,48 @@ ts_test("nn decoding helpers and loss variants", func() {
           0.000000001);
 });
 
+ts_test("nn masks padding unfold and norms", func() {
+  ts_eq(std.tensor.to_list(nn.causal_mask(2, 3).to_tensor()),
+        [1.0, 0.0, 0.0, 1.0, 1.0, 0.0]);
+  ts_eq(std.tensor.to_list(nn.sliding_window_mask(3, 3, 2).to_tensor()),
+        [1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0]);
+
+  let x = linalg.matrix([[-1.0, 0.0, 1.0]]);
+  let soft = std.tensor.to_list(nn.softplus(x).to_tensor());
+  ts_true(std.math.abs(soft[1] - std.math.log(2.0)) < 0.000000001);
+  ts_true(std.math.abs(soft[2] - std.math.log(1.0 + std.math.exp(1.0))) <
+          0.000000001);
+  let mish = std.tensor.to_list(nn.mish(x).to_tensor());
+  ts_true(std.math.abs(mish[1]) < 0.000000001);
+  let hard = std.tensor.to_list(
+    nn.hardswish(linalg.matrix([[-3.0, 0.0, 3.0]])).to_tensor());
+  ts_eq(hard, [-0.0, 0.0, 3.0]);
+
+  let image = std.tensor.from_list([[[[1.0, 2.0], [3.0, 4.0]]]]);
+  ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1)),
+        [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 0.0,
+         0.0, 3.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+  ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1, "replicate")),
+        [1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 2.0, 2.0,
+         3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 4.0, 4.0]);
+  ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1, "reflect")),
+        [4.0, 3.0, 4.0, 3.0, 2.0, 1.0, 2.0, 1.0,
+         4.0, 3.0, 4.0, 3.0, 2.0, 1.0, 2.0, 1.0]);
+
+  let unfolded = nn.unfold2d(image, 2, 2);
+  ts_eq(std.tensor.shape(unfolded), [1, 4, 1]);
+  ts_eq(std.tensor.to_list(unfolded), [1.0, 2.0, 3.0, 4.0]);
+
+  let normalized = nn.instance_norm(image);
+  ts_eq(std.tensor.shape(normalized), [1, 1, 2, 2]);
+  let values = std.tensor.to_list(normalized);
+  let total = 0.0;
+  let i = 0;
+  while (i < 4) {
+    total = total + values[i];
+    i = i + 1;
+  }
+  ts_true(std.math.abs(total) < 0.000001);
+});
+
 ts_finish();

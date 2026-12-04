@@ -233,6 +233,57 @@ package nn {
     return linalg.matrix(rows);
   }
 
+  export func causal_mask(q_len: int, k_len: int,
+                          offset: int = 0): Matrix {
+    if (q_len < 0 || k_len < 0 || offset < 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "causal_mask requires non-negative dimensions"));
+    }
+    let rows = [];
+    let r = 0;
+    while (r < q_len) {
+      let row = [];
+      let c = 0;
+      while (c < k_len) {
+        row = std.list.append(row, c <= offset + r ? 1.0 : 0.0);
+        c = c + 1;
+      }
+      rows = std.list.append(rows, row);
+      r = r + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, k_len]));
+    }
+    return linalg.matrix(rows);
+  }
+
+  export func sliding_window_mask(q_len: int, k_len: int, window: int,
+                                  offset: int = 0): Matrix {
+    if (q_len < 0 || k_len < 0 || offset < 0 || window <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value",
+        "sliding_window_mask requires non-negative dims and window > 0"));
+    }
+    let rows = [];
+    let r = 0;
+    while (r < q_len) {
+      let row = [];
+      let pivot = offset + r;
+      let c = 0;
+      while (c < k_len) {
+        let allowed = c <= pivot && c > pivot - window;
+        row = std.list.append(row, allowed ? 1.0 : 0.0);
+        c = c + 1;
+      }
+      rows = std.list.append(rows, row);
+      r = r + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, k_len]));
+    }
+    return linalg.matrix(rows);
+  }
+
   export func embedding_lookup(table: Matrix, indices: Vector): Matrix {
     let dim = table.cols();
     let dtype = std.tensor.dtype(table.to_tensor());
@@ -1438,6 +1489,36 @@ package nn {
       return Matrix.new(std.tensor.zeros([0, half], dtype));
     }
     return linalg.matrix(rows, dtype);
+  }
+
+  export func softplus(x: Matrix, beta: number = 1.0,
+                       threshold: number = 20.0): Matrix {
+    if (beta <= 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "softplus beta must be positive"));
+    }
+    return _map_matrix(x, func(value) {
+      let scaled = value * beta;
+      if (scaled > threshold) {
+        return value;
+      }
+      return std.math.log(1.0 + std.math.exp(scaled)) / beta;
+    });
+  }
+
+  export func mish(x: Matrix): Matrix {
+    return _map_matrix(x, func(value) {
+      let soft = value > 20.0 ? value : std.math.log(1.0 + std.math.exp(value));
+      return value * std.math.tanh(soft);
+    });
+  }
+
+  export func hardswish(x: Matrix): Matrix {
+    return _map_matrix(x, func(value) {
+      let shifted = value + 3.0;
+      let clamped = shifted < 0.0 ? 0.0 : (shifted > 6.0 ? 6.0 : shifted);
+      return value * clamped / 6.0;
+    });
   }
 
   export func softmax_rows(x: Matrix): Matrix {
@@ -2646,6 +2727,217 @@ package nn {
   export func adaptive_max_pool2d(x: tensor, out_h: int,
                                   out_w: int): tensor {
     return _adaptive_pool2d(x, out_h, out_w, false);
+  }
+
+  export func instance_norm(x: tensor, weight = null, bias = null,
+                            eps: number = 0.00001): tensor {
+    let shape = std.tensor.shape(x);
+    if ((shape).length() != 4) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "instance_norm requires rank-4 input"));
+    }
+    let channels = shape[1];
+    if (weight != null && weight.len() != channels) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "instance_norm weight length mismatch"));
+    }
+    if (bias != null && bias.len() != channels) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "instance_norm bias length mismatch"));
+    }
+    let dtype = std.tensor.dtype(x);
+    if (shape[0] == 0) {
+      return std.tensor.zeros(shape, dtype);
+    }
+    let height = shape[2];
+    let width = shape[3];
+    let count = height * width;
+    let flat = std.tensor.to_list(std.tensor.contiguous(x));
+    let batches = [];
+    let n = 0;
+    while (n < shape[0]) {
+      let batch = [];
+      let c = 0;
+      while (c < channels) {
+        let start = (n * channels + c) * count;
+        let total = 0.0;
+        let i = 0;
+        while (i < count) {
+          total = total + flat[start + i];
+          i = i + 1;
+        }
+        let mean = total / float(count);
+        let variance = 0.0;
+        i = 0;
+        while (i < count) {
+          let delta = flat[start + i] - mean;
+          variance = variance + delta * delta;
+          i = i + 1;
+        }
+        let scale = 1.0 / std.math.sqrt(variance / float(count) + eps);
+        let affine_scale = weight != null ? weight.get(c) : 1.0;
+        let affine_bias = bias != null ? bias.get(c) : 0.0;
+        let plane = [];
+        let h = 0;
+        while (h < height) {
+          let row = [];
+          let w = 0;
+          while (w < width) {
+            let index = start + h * width + w;
+            row = std.list.append(row,
+              (flat[index] - mean) * scale * affine_scale + affine_bias);
+            w = w + 1;
+          }
+          plane = std.list.append(plane, row);
+          h = h + 1;
+        }
+        batch = std.list.append(batch, plane);
+        c = c + 1;
+      }
+      batches = std.list.append(batches, batch);
+      n = n + 1;
+    }
+    return std.tensor.from_list(batches, dtype);
+  }
+
+  export func pad2d(x: tensor, top: int, bottom: int, left: int,
+                    right: int, mode: string = "constant",
+                    value: number = 0.0): tensor {
+    let shape = std.tensor.shape(x);
+    if ((shape).length() != 4) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "pad2d requires rank-4 input"));
+    }
+    if (top < 0 || bottom < 0 || left < 0 || right < 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "pad2d requires non-negative padding"));
+    }
+    if (mode != "constant" && mode != "reflect" && mode != "replicate") {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "pad2d mode must be constant/reflect/replicate"));
+    }
+    let height = shape[2];
+    let width = shape[3];
+    if ((mode == "reflect" && (height <= 1 || width <= 1)) ||
+        (mode == "reflect" && (top >= height || bottom >= height ||
+                               left >= width || right >= width))) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "pad2d reflect padding is too large"));
+    }
+    let out_h = height + top + bottom;
+    let out_w = width + left + right;
+    let dtype = std.tensor.dtype(x);
+    let flat = std.tensor.to_list(std.tensor.contiguous(x));
+    let batches = [];
+    let n = 0;
+    while (n < shape[0]) {
+      let batch = [];
+      let c = 0;
+      while (c < shape[1]) {
+        let plane = [];
+        let oh = 0;
+        while (oh < out_h) {
+          let row = [];
+          let ow = 0;
+          while (ow < out_w) {
+            let ih = oh - top;
+            let iw = ow - left;
+            let result = value;
+            if (ih >= 0 && ih < height && iw >= 0 && iw < width) {
+              result = flat[((n * shape[1] + c) * height + ih) * width + iw];
+            } else if (mode == "replicate") {
+              let rh = ih < 0 ? 0 : (ih >= height ? height - 1 : ih);
+              let rw = iw < 0 ? 0 : (iw >= width ? width - 1 : iw);
+              result = flat[((n * shape[1] + c) * height + rh) * width + rw];
+            } else if (mode == "reflect") {
+              let rh = ih < 0 ? -ih : (ih >= height ? 2 * (height - 1) - ih
+                                                    : ih);
+              let rw = iw < 0 ? -iw : (iw >= width ? 2 * (width - 1) - iw
+                                                   : iw);
+              result = flat[((n * shape[1] + c) * height + rh) * width + rw];
+            }
+            row = std.list.append(row, result);
+            ow = ow + 1;
+          }
+          plane = std.list.append(plane, row);
+          oh = oh + 1;
+        }
+        batch = std.list.append(batch, plane);
+        c = c + 1;
+      }
+      batches = std.list.append(batches, batch);
+      n = n + 1;
+    }
+    return std.tensor.from_list(batches, dtype);
+  }
+
+  export func unfold2d(x: tensor, kernel_h: int, kernel_w: int,
+                       stride_h: int = 1, stride_w: int = 1,
+                       padding: int = 0, dilation: int = 1): tensor {
+    let shape = std.tensor.shape(x);
+    if ((shape).length() != 4) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "unfold2d requires rank-4 input"));
+    }
+    if (kernel_h <= 0 || kernel_w <= 0 || stride_h <= 0 || stride_w <= 0 ||
+        dilation <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "unfold2d requires positive sizes"));
+    }
+    let height = shape[2];
+    let width = shape[3];
+    let out_h = (height + 2 * padding - dilation * (kernel_h - 1) - 1) /
+                stride_h + 1;
+    let out_w = (width + 2 * padding - dilation * (kernel_w - 1) - 1) /
+                stride_w + 1;
+    if (out_h <= 0 || out_w <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "unfold2d output shape is empty"));
+    }
+    let dtype = std.tensor.dtype(x);
+    if (shape[0] == 0) {
+      return std.tensor.zeros(
+        [shape[0], shape[1] * kernel_h * kernel_w, out_h * out_w], dtype);
+    }
+    let flat = std.tensor.to_list(std.tensor.contiguous(x));
+    let blocks = [];
+    let n = 0;
+    while (n < shape[0]) {
+      let patch_rows = [];
+      let c = 0;
+      while (c < shape[1]) {
+        let kh = 0;
+        while (kh < kernel_h) {
+          let kw = 0;
+          while (kw < kernel_w) {
+            let row = [];
+            let oh = 0;
+            while (oh < out_h) {
+              let ow = 0;
+              while (ow < out_w) {
+                let ih = oh * stride_h - padding + kh * dilation;
+                let iw = ow * stride_w - padding + kw * dilation;
+                let result = 0.0;
+                if (ih >= 0 && ih < height && iw >= 0 && iw < width) {
+                  result = flat[
+                    ((n * shape[1] + c) * height + ih) * width + iw];
+                }
+                row = std.list.append(row, result);
+                ow = ow + 1;
+              }
+              oh = oh + 1;
+            }
+            patch_rows = std.list.append(patch_rows, row);
+            kw = kw + 1;
+          }
+          kh = kh + 1;
+        }
+        c = c + 1;
+      }
+      blocks = std.list.append(blocks, patch_rows);
+      n = n + 1;
+    }
+    return std.tensor.from_list(blocks, dtype);
   }
 
   func _beam_normalized(item, prompt_len: int, alpha: number): float {

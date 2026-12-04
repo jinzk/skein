@@ -35,23 +35,9 @@ def _find_plugin(stem):
     return None
 
 
-def _run_without_jit(name):
-    previous = os.environ.get("SKEIN_JIT")
-    os.environ["SKEIN_JIT"] = "0"
-    try:
-        run_skein(name)
-    finally:
-        if previous is None:
-            os.environ.pop("SKEIN_JIT", None)
-        else:
-            os.environ["SKEIN_JIT"] = previous
-
-
 def run_cases():
     run_skein("tensor.skein")
-    # linalg error-kind assertions currently exercise a JIT path that flattens
-    # structured fail values.  Keep this module on the interpreter/VM path.
-    _run_without_jit("linalg.skein")
+    run_skein("linalg.skein")
 
     plugin = _find_plugin("skein_tensor_plugin")
     if plugin:

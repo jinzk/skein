@@ -1070,6 +1070,47 @@ enum structtype_lookup_status structtype_lookup_type(
     return STRUCTTYPE_LOOKUP_NOT_FOUND;
 }
 
+enum structtype_lookup_status structtype_lookup_type_fallback(
+    const char *primary_source, const char *fallback_source,
+    const char *importer_module, const char *name,
+    struct structtype_lookup_result &out, std::string &error) {
+    std::string primary_error;
+    structtype_lookup_result primary;
+    enum structtype_lookup_status primary_status = structtype_lookup_type(
+        primary_source, importer_module, name, primary, primary_error);
+    if (primary_status == STRUCTTYPE_LOOKUP_FOUND) {
+        out = primary;
+        error.clear();
+        return primary_status;
+    }
+    if (primary_source && fallback_source &&
+        std::strcmp(primary_source, fallback_source) == 0) {
+        out = primary;
+        error = std::move(primary_error);
+        return primary_status;
+    }
+
+    std::string fallback_error;
+    structtype_lookup_result fallback;
+    enum structtype_lookup_status fallback_status = structtype_lookup_type(
+        fallback_source, importer_module, name, fallback, fallback_error);
+    if (fallback_status == STRUCTTYPE_LOOKUP_FOUND) {
+        out = fallback;
+        error.clear();
+        return fallback_status;
+    }
+    if (primary_status == STRUCTTYPE_LOOKUP_AMBIGUOUS ||
+        primary_status == STRUCTTYPE_LOOKUP_NOT_VISIBLE ||
+        primary_status == STRUCTTYPE_LOOKUP_ERROR) {
+        out = primary;
+        error = std::move(primary_error);
+        return primary_status;
+    }
+    out = fallback;
+    error = std::move(fallback_error);
+    return fallback_status;
+}
+
 bool structtype_type_exists(const char *source, const char *name) {
     std::lock_guard<std::recursive_mutex> lock(type_registry_mutex);
     if (!name) return false;

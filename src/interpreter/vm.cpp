@@ -1478,10 +1478,12 @@ public:
                 } else {
                     structtype_lookup_result lookup;
                     std::string error;
-                    structtype_lookup_status status = structtype_lookup_type(
-                        diag_current_source_name().c_str(),
-                        diag_current_package_name().c_str(), desc.base.c_str(),
-                        lookup, error);
+                    structtype_lookup_status status =
+                        structtype_lookup_type_fallback(
+                            desc.source.c_str(),
+                            diag_current_source_name().c_str(),
+                            diag_current_package_name().c_str(),
+                            desc.base.c_str(), lookup, error);
                     if (status == STRUCTTYPE_LOOKUP_FOUND &&
                         lookup.kind == STRUCTTYPE_LOOKUP_ENUM) {
                         std::vector<std::pair<std::string, value_t *>> fields;

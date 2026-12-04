@@ -2254,7 +2254,7 @@ struct Compiler {
                     if (base && (!name_is_resolved(base) ||
                                  selective_bindings.contains(base))) {
                         uint32_t desc = add_field_or_enum(
-                            proto.package.c_str(), base, field);
+                            diag_current_source_name().c_str(), base, field);
                         emit(Op::GetFieldOrEnum, 0, 0, desc, here);
                         return;
                     }

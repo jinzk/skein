@@ -200,6 +200,15 @@ enum structtype_lookup_status structtype_lookup_type(
     const char *name, struct structtype_lookup_result &out,
     std::string &error, bool allow_exported_by_name = false);
 
+/* Try the descriptor's compile-time source first, then the caller's runtime
+ * source.  Nested closures can be compiled under a helper's source, while the
+ * selective-import alias is registered under the source that wrote the
+ * expression, so both candidates are needed. */
+enum structtype_lookup_status structtype_lookup_type_fallback(
+    const char *primary_source, const char *fallback_source,
+    const char *importer_module, const char *name,
+    struct structtype_lookup_result &out, std::string &error);
+
 bool structtype_create_struct(const char *source, const char *package,
                               const char *module, const char *name, bool exported,
                               std::vector<field_def> fields,

@@ -1304,6 +1304,10 @@ nn.attention_batch(q, k, v[, causal[, mask[, causal_offset]]]) -> tensor
 nn.fused_attention(q, k, v[, causal[, mask]]) -> tensor
 nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask[, kv_heads[, causal_offset]]]]) -> tensor
 nn.beam_search(step, prompt, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list[Vector]
+nn.beam_search_batch(step, prompts, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list
+nn.state_dict_tensors(state[, prefix]) -> dict
+nn.state_dict_names(state) -> list[string]
+nn.count_parameters(state) -> int
 nn.quantize_per_tensor(x[, bits]) -> dict
 nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantize_per_channel(x[, bits]) -> dict
@@ -1321,6 +1325,7 @@ nn.Transformer { ... }.forward_cached(tokens, cache) -> dict
 nn.Transformer { ... }.generate(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
 nn.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
 nn.Transformer { ... }.generate_beam(prompt, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> tensor
+nn.Transformer { ... }.generate_beam_batch(prompts, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> list
 nn.Transformer { ... }.state_dict() / .load_state_dict(state)
 Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock
   .state_dict() / .load_state_dict(state)
@@ -1356,8 +1361,9 @@ nn.frequency_penalty(logits, tokens, penalty) -> Vector
 nn.xavier_uniform(fan_in, fan_out[, dtype]) -> Matrix
 nn.kaiming_uniform(fan_in, fan_out[, dtype]) -> Matrix
 nn.masked_fill(x, mask, value) -> Matrix
-nn.attention(query, key, value[, causal[, mask]]) -> Matrix
-nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
+nn.attention(query, key, value[, causal[, mask[, bias]]]) -> Matrix
+nn.multi_head_attention(query, key, value, heads[, causal[, mask[, bias]]]) -> Matrix
+nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
 ```
 
 规则：
@@ -1468,13 +1474,20 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   batched decode，返回 `[B, T + max_new_tokens]` i64 tensor；已结束的序列
   用 `eos` 补齐；`generate_beam(prompt, ..., beam_width[, length_penalty[,
   min_length[, eos]]])` 用 `beam_search` 对模型做 beam decode，返回最佳
-  i64 token tensor；`state_dict()` / `load_state_dict(state)` 保存全部子层
-  参数；
+  i64 token tensor；`generate_beam_batch(prompts, ...)` 对 rank-2 prompt 逐行
+  做 beam decode，返回 `list[tensor]`；`state_dict()` /
+  `load_state_dict(state)` 保存全部子层参数；
 - `nn.beam_search(step, prompt, beam_width, max_length[, eos[,
   length_penalty[, min_length]]])` 用 `step` 回调逐步生成 logits，返回按
   归一化分数降序的 token Vector 列表；`eos >= 0` 时遇到该 token 结束该
   beam；`length_penalty` 用 GNMT 形式 `score / ((5+len)/6)^alpha` 归一化，
   `min_length` 约束生成多少个 token 后才允许 `eos`；
+- `nn.beam_search_batch(step, prompts, ...)` 对每个 prompt 独立运行
+  `beam_search`，返回 `list[list[Vector]]`；
+- `nn.state_dict_tensors(state[, prefix])` 把嵌套 state dict 展平成
+  `{name: tensor}`；`state_dict_names(state)` 返回排序后的参数名；
+  `count_parameters(state)` 汇总所有 tensor 的 numel；Matrix / Vector 会被
+  自动转成 tensor 统计；
 - `nn.quantize_per_tensor` 返回 `{"scale", "zero_point", "values"}`，
   `values` 是 i32 量化矩阵；`nn.dequantize` 还原为实数 Matrix；
 - `nn.quantize_per_channel` 按行做对称量化，返回标量/向量形式的
@@ -1526,11 +1539,15 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 - `nn.xavier_uniform` / `kaiming_uniform` 返回随机初始化的 Matrix，
   fan_in / fan_out 必须为正；
 - `nn.masked_fill(x, mask, value)` 对 mask 为 0 的位置填入 value；
-- `nn.attention(query, key, value[, causal[, mask]])` 计算二维 scaled
-  dot-product attention：`softmax(Q K^T / sqrt(d)) V`；`causal = true` 时应用
-  下三角 mask，要求 query / key 行数一致；`mask` 是 `query.rows x key.rows`
-  的 0/1 Matrix，非正项被屏蔽；
-- `nn.multi_head_attention(query, key, value, heads[, causal[, mask]])`
+- `nn.attention(query, key, value[, causal[, mask[, bias]]])` 计算二维 scaled
+  dot-product attention：`softmax(Q K^T / sqrt(d) + bias) V`；`causal = true`
+  时应用下三角 mask，要求 query / key 行数一致；`mask` 是
+  `query.rows x key.rows` 的 0/1 Matrix，非正项被屏蔽；`bias` 是可选
+  `query.rows x key.rows` 加性偏置（如 ALiBi / relative position bias）；
+- `nn.alibi_bias(heads, q_len, k_len[, offset])` 返回每个 head 一个
+  `q_len x k_len` 的 ALiBi 加性偏置 Matrix，可直接传给 `attention` 或
+  `multi_head_attention` 的 `bias`；
+- `nn.multi_head_attention(query, key, value, heads[, causal[, mask[, bias]]])`
 
 ### std.fsm
 

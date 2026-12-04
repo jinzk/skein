@@ -675,6 +675,16 @@ ts_test("nn transformer generation", func() {
     std.tensor.from_list([0, 1, 2], "i32"));
   ts_eq(std.tensor.shape(prefill["logits"]), [3, 4]);
   ts_eq(std.tensor.shape(prefill["cache"][0]["keys"])[1], 3);
+
+  let beam_batch = model.generate_beam_batch(
+    std.tensor.from_list([[0], [1]], "i32"), 2, 1);
+  ts_eq((beam_batch).length(), 2);
+  ts_eq(std.tensor.to_list(beam_batch[0]),
+        std.tensor.to_list(model.generate_beam(
+          std.tensor.from_list([0], "i32"), 2, 1)));
+  ts_eq(std.tensor.to_list(beam_batch[1]),
+        std.tensor.to_list(model.generate_beam(
+          std.tensor.from_list([1], "i32"), 2, 1)));
 });
 
 ts_test("nn transformer batched generation", func() {
@@ -963,6 +973,40 @@ ts_test("nn masks padding unfold and norms", func() {
     i = i + 1;
   }
   ts_true(std.math.abs(total) < 0.000001);
+});
+
+ts_test("nn alibi bias parameter traversal and beam batch", func() {
+  let alibi = nn.alibi_bias(2, 2, 2);
+  ts_eq((alibi).length(), 2);
+  ts_eq(std.tensor.to_list(alibi[0].to_tensor()),
+        [-0.0, 0.0625, -0.0625, -0.0]);
+
+  let query = linalg.matrix([[1.0, 0.0]]);
+  let key = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let value = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let bias = linalg.matrix([[0.0, 10.0]]);
+  let base = nn.attention(query, key, value);
+  let biased = nn.attention(query, key, value, false, null, bias);
+  ts_true(std.math.abs(base.get(0, 0) - biased.get(0, 0)) > 0.1);
+  ts_true(biased.get(0, 1) > 0.99);
+
+  let linear = Linear {
+    weight: linalg.identity(2),
+    bias: linalg.vector([1.0, 2.0])
+  };
+  ts_eq(nn.state_dict_names(linear.state_dict()), ["bias", "weight"]);
+  ts_eq(nn.count_parameters(linear.state_dict()), 6);
+  let sequential = Sequential { layers: [linear, linear] };
+  ts_eq(nn.count_parameters(sequential.state_dict()), 12);
+
+  let step = func(tokens) {
+    return linalg.vector([0.0, 2.0, 1.0]);
+  };
+  let batch = nn.beam_search_batch(
+    step, [linalg.vector([0.0]), linalg.vector([1.0])], 1, 3);
+  ts_eq((batch).length(), 2);
+  ts_eq(std.tensor.to_list(batch[0][0].to_tensor()), [0.0, 1.0, 1.0]);
+  ts_eq(std.tensor.to_list(batch[1][0].to_tensor()), [1.0, 1.0, 1.0]);
 });
 
 ts_finish();

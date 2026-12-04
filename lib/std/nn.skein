@@ -305,7 +305,8 @@ package nn {
   }
 
   export func attention(query: Matrix, key: Matrix, value: Matrix,
-                        causal: bool = false, mask = null): Matrix {
+                        causal: bool = false, mask = null,
+                        bias = null): Matrix {
     if (query.cols() != key.cols() || key.rows() != value.rows()) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "attention input shapes do not match"));
@@ -319,6 +320,11 @@ package nn {
         (mask.rows() != query.rows() || mask.cols() != key.rows())) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "attention mask shape does not match"));
+    }
+    if (bias != null &&
+        (bias.rows() != query.rows() || bias.cols() != key.rows())) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "attention bias shape does not match"));
     }
     let dtype = std.tensor.dtype(query.to_tensor());
     let scale = 1.0 / std.math.sqrt(float(query.cols()));
@@ -338,7 +344,11 @@ package nn {
         if (blocked) {
           scaled = std.list.append(scaled, -float("inf"));
         } else {
-          scaled = std.list.append(scaled, values[j] * scale);
+          let value = values[j] * scale;
+          if (bias != null) {
+            value = value + bias.get(i, j);
+          }
+          scaled = std.list.append(scaled, value);
         }
         j = j + 1;
       }
@@ -349,9 +359,43 @@ package nn {
     return linalg.matmul(linalg.matrix(weights, dtype), value);
   }
 
+  export func alibi_bias(heads: int, q_len: int, k_len: int,
+                         offset: int = 0): list {
+    if (heads <= 0 || q_len < 0 || k_len < 0 || offset < 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "alibi_bias requires positive heads and dims"));
+    }
+    let result = [];
+    let head = 0;
+    while (head < heads) {
+      let slope = std.math.pow(
+        2.0, -8.0 * float(head + 1) / float(heads));
+      let rows = [];
+      let r = 0;
+      while (r < q_len) {
+        let row = [];
+        let c = 0;
+        while (c < k_len) {
+          row = std.list.append(row, -slope * float(offset + r - c));
+          c = c + 1;
+        }
+        rows = std.list.append(rows, row);
+        r = r + 1;
+      }
+      if ((rows).length() == 0) {
+        result = std.list.append(
+          result, Matrix.new(std.tensor.zeros([0, k_len])));
+      } else {
+        result = std.list.append(result, linalg.matrix(rows));
+      }
+      head = head + 1;
+    }
+    return result;
+  }
+
   export func multi_head_attention(query: Matrix, key: Matrix, value: Matrix,
                                    heads: int, causal: bool = false,
-                                   mask = null): Matrix {
+                                   mask = null, bias = null): Matrix {
     if (heads <= 0 || query.cols() % heads != 0) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch",
@@ -361,6 +405,11 @@ package nn {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch",
         "multi_head_attention input shapes do not match"));
+    }
+    if (bias != null && (bias).length() != heads) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch",
+        "multi_head_attention bias count must equal heads"));
     }
     let head_dim = query.cols() / heads;
     let dtype = std.tensor.dtype(query.to_tensor());
@@ -375,8 +424,9 @@ package nn {
         std.tensor.slice(key.to_tensor(), 1, start, stop)));
       let v = Matrix.new(std.tensor.contiguous(
         std.tensor.slice(value.to_tensor(), 1, start, stop)));
+      let head_bias = bias != null ? bias[h] : null;
       head_outputs = std.list.append(
-        head_outputs, attention(q, k, v, causal, mask));
+        head_outputs, attention(q, k, v, causal, mask, head_bias));
       h = h + 1;
     }
     let rows = [];
@@ -3023,6 +3073,76 @@ package nn {
     return result;
   }
 
+  export func beam_search_batch(step, prompts: list, beam_width: int,
+                                max_length: int, eos: int = -1,
+                                length_penalty: number = 0.0,
+                                min_length: int = 0): list {
+    if ((prompts).length() == 0) {
+      return [];
+    }
+    let results = [];
+    for (let prompt in prompts) {
+      results = std.list.append(results, beam_search(
+        step, prompt, beam_width, max_length, eos, length_penalty,
+        min_length));
+    }
+    return results;
+  }
+
+  export func state_dict_tensors(state, prefix: string = ""): dict {
+    let kind = std.type.kind_of(state);
+    let name = std.type.name(state);
+    if (kind == "tensor" || name == "Matrix" || name == "Vector") {
+      let out = {};
+      out[prefix == "" ? "value" : prefix] =
+        kind == "tensor" ? state : state.to_tensor();
+      return out;
+    }
+    if (kind == "list") {
+      let out = {};
+      let i = 0;
+      for (let item in state) {
+        let key = prefix == "" ? str(i) : prefix + "." + str(i);
+        let sub = state_dict_tensors(item, key);
+        for (let name in std.dict.iter_keys(sub)) {
+          out[name] = std.dict.get(sub, name);
+        }
+        i = i + 1;
+      }
+      return out;
+    }
+    if (kind == "dict") {
+      let out = {};
+      for (k, v) in std.dict.iter(state) {
+        let key = prefix == "" ? str(k) : prefix + "." + str(k);
+        let sub = state_dict_tensors(v, key);
+        for (let name in std.dict.iter_keys(sub)) {
+          out[name] = std.dict.get(sub, name);
+        }
+      }
+      return out;
+    }
+    return {};
+  }
+
+  export func state_dict_names(state): list {
+    let tensors = state_dict_tensors(state);
+    let names = [];
+    for (let name in std.dict.iter_keys(tensors)) {
+      names = std.list.append(names, name);
+    }
+    return std.list.sort(names);
+  }
+
+  export func count_parameters(state): int {
+    let tensors = state_dict_tensors(state);
+    let total = 0;
+    for (let name in std.dict.iter_keys(tensors)) {
+      total = total + std.tensor.numel(std.dict.get(tensors, name));
+    }
+    return total;
+  }
+
   export func quantize_per_tensor(x: Matrix, bits: int = 8): dict {
     if (bits < 1 || bits > 16) {
       std.error.fail!(std.error.new(
@@ -3865,6 +3985,63 @@ package nn {
         best = std.list.append(best, int(value));
       }
       return std.tensor.from_list(best, "i64");
+    }
+
+    func generate_beam_batch(self, prompts: tensor, max_new_tokens: int,
+                             beam_width: int = 4,
+                             length_penalty: number = 0.0,
+                             min_length: int = 0, eos: int = -1): list {
+      let shape = std.tensor.shape(prompts);
+      if ((shape).length() != 2 || shape[0] == 0 || shape[1] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "generate_beam_batch requires a non-empty rank-2 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let batch = shape[0];
+      let prompt_len = shape[1];
+      let flat = std.tensor.to_list(std.tensor.contiguous(prompts));
+      let prompt_vectors = [];
+      let b = 0;
+      while (b < batch) {
+        let row = [];
+        let t = 0;
+        while (t < prompt_len) {
+          row = std.list.append(row, int(flat[b * prompt_len + t]));
+          t = t + 1;
+        }
+        prompt_vectors = std.list.append(
+          prompt_vectors, linalg.vector(row, "f64"));
+        b = b + 1;
+      }
+      let model = self;
+      let step = func(tokens) {
+        let ids = std.tensor.to_list(tokens.to_tensor());
+        let logits = model.forward(std.tensor.from_list(ids));
+        let count = std.tensor.shape(logits)[0];
+        return Vector.new(Matrix.new(logits).row(count - 1).to_tensor());
+      };
+      let results = beam_search_batch(
+        step, prompt_vectors, beam_width, prompt_len + max_new_tokens,
+        eos, length_penalty, min_length);
+      let output = [];
+      for (let beams in results) {
+        if ((beams).length() == 0) {
+          output = std.list.append(
+            output, std.tensor.from_list([], "i64"));
+        } else {
+          let best = [];
+          for (let value in std.tensor.to_list(beams[0].to_tensor())) {
+            best = std.list.append(best, int(value));
+          }
+          output = std.list.append(
+            output, std.tensor.from_list(best, "i64"));
+        }
+      }
+      return output;
     }
 
     func state_dict(self): dict {

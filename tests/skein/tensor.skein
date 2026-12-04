@@ -576,4 +576,43 @@ ts_test("tensor i8 dtype and integer matmul", func() {
   }), "tensor.overflow");
 });
 
+ts_test("tensor symmetric quantization", func() {
+  let source = std.tensor.from_list([[1.0, -2.0, 3.0], [-4.0, 5.0, -6.0]]);
+  let pair = std.tensor.quantize_symmetric(source, 8);
+  ts_eq(std.tensor.dtype(pair[0]), "i8");
+  ts_eq(std.tensor.shape(pair[0]), [2, 3]);
+  ts_eq(std.tensor.shape(pair[1]), [1]);
+  let source_flat = std.tensor.to_list(source);
+  let restored = std.tensor.dequantize_symmetric(
+    pair[0], pair[1], 0, "f64");
+  let flat = std.tensor.to_list(restored);
+  let i = 0;
+  while (i < 6) {
+    ts_true(std.math.abs(flat[i] - source_flat[i]) < 0.05);
+    i = i + 1;
+  }
+
+  let axis = std.tensor.quantize_symmetric_axis(source, 1, 8);
+  ts_eq(std.tensor.shape(axis[1]), [3]);
+  let axis_back = std.tensor.dequantize_symmetric(
+    axis[0], axis[1], 1, "f64");
+  let axis_flat = std.tensor.to_list(axis_back);
+  i = 0;
+  while (i < 6) {
+    ts_true(std.math.abs(axis_flat[i] - source_flat[i]) < 0.05);
+    i = i + 1;
+  }
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.quantize_symmetric(source, 1);
+  }), "tensor.invalid_value");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.quantize_symmetric_axis(source, 5, 8);
+  }), "tensor.rank");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.dequantize_symmetric(
+      axis[0], std.tensor.from_list([1.0, 2.0]), 1, "f64");
+  }), "tensor.shape_mismatch");
+});
+
 ts_finish();

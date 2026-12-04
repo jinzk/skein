@@ -656,7 +656,10 @@ enum bifs {
     B_tensor_broadcast_to,
     B_tensor_concat,
     B_tensor_split,
-    B_tensor_gather
+    B_tensor_gather,
+    B_tensor_quantize_symmetric,
+    B_tensor_quantize_symmetric_axis,
+    B_tensor_dequantize_symmetric
 };
 
 #endif

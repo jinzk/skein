@@ -151,6 +151,25 @@ bool tensor_index_select(const tensor_storage_ptr &src,
                          const tensor_storage_ptr &indices, std::size_t dim,
                          tensor_storage_ptr *out, tensor_error *error);
 
+/* Symmetric int8 quantization.  `values` is an i8 tensor with the source
+ * shape; `scale` is f64 rank-1 (one element for per-tensor, one per index
+ * along `dim` for axis quantization). */
+bool tensor_quantize_symmetric(const tensor_storage_ptr &src, int bits,
+                               tensor_storage_ptr *values,
+                               tensor_storage_ptr *scale, tensor_error *error);
+bool tensor_quantize_symmetric_axis(const tensor_storage_ptr &src,
+                                    std::size_t dim, int bits,
+                                    tensor_storage_ptr *values,
+                                    tensor_storage_ptr *scale,
+                                    tensor_error *error);
+
+/* Dequantize i8/i32 values with a scalar (count 1) or per-axis f64 scale.
+ * `dim` is ignored when the scale has exactly one element. */
+bool tensor_dequantize_symmetric(const tensor_storage_ptr &values,
+                                 const tensor_storage_ptr &scale, int dim,
+                                 tensor_dtype dtype, tensor_storage_ptr *out,
+                                 tensor_error *error);
+
 double tensor_read_double(const tensor_storage &storage, std::size_t flat);
 /* Complex element access.  Real dtypes read as (value, 0). */
 bool tensor_read_pair(const tensor_storage &storage, std::size_t flat,

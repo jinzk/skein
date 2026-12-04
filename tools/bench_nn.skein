@@ -122,6 +122,22 @@ func check_results() {
         std.tensor.matmul(int_a, int_b), int_expected)) {
     std.utils.die("i8 matmul result mismatch");
   }
+
+  let linear_x = Matrix.new(std.tensor.from_list([[1.0, 2.0, 3.0]]));
+  let linear_w = Matrix.new(std.tensor.from_list(
+    [[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]]));
+  let packed = nn.quantize_linear_weight(linear_w, 8);
+  let quantized = std.tensor.to_list(
+    nn.quantized_linear_packed(linear_x, packed).to_tensor());
+  let expected_values = std.tensor.to_list(
+    nn.linear(linear_x, linear_w).to_tensor());
+  let i = 0;
+  while (i < (expected_values).length()) {
+    if (std.math.abs(quantized[i] - expected_values[i]) > 0.1) {
+      std.utils.die("quantized linear result mismatch");
+    }
+    i = i + 1;
+  }
 }
 
 func main(options) {
@@ -157,6 +173,16 @@ func main(options) {
     std.tensor.matmul(int_a, int_b);
   }, iterations);
 
+  let linear_x = Matrix.new(std.tensor.full([128, 512], 0.01));
+  let linear_w = Matrix.new(std.tensor.full([512, 256], 0.02));
+  let packed_w = nn.quantize_linear_weight(linear_w, 8);
+  let linear_ms = time_ms(func() {
+    nn.linear(linear_x, linear_w);
+  }, iterations);
+  let packed_ms = time_ms(func() {
+    nn.quantized_linear_packed(linear_x, packed_w);
+  }, iterations);
+
   std.console.write_line("nn benchmark: batch=" + str(batch) +
                          " seq=" + str(seq) + " dim=" + str(dim) +
                          " heads=" + str(heads) +
@@ -170,6 +196,10 @@ func main(options) {
   std.console.write_line("  nn.conv2d_gemm                 " + str(conv_ms) +
                          " ms");
   std.console.write_line("  tensor.matmul(i8)              " + str(i8_ms) +
+                         " ms");
+  std.console.write_line("  nn.linear                      " + str(linear_ms) +
+                         " ms");
+  std.console.write_line("  nn.quantized_linear_packed     " + str(packed_ms) +
                          " ms");
 
   if (options["check"]) {

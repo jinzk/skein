@@ -1875,6 +1875,16 @@ const TypeNode *builtin_function_type(int functype) {
         case B_tensor_gather:
             return builtin_sig({tensor_type(), tensor_type(), integer()},
                                tensor_type());
+        case B_tensor_quantize_symmetric:
+            return poly_builtin({tensor_type(), integer()},
+                                poly_list(tensor_type()), 1);
+        case B_tensor_quantize_symmetric_axis:
+            return poly_builtin({tensor_type(), integer(), integer()},
+                                poly_list(tensor_type()), 2);
+        case B_tensor_dequantize_symmetric:
+            return poly_builtin(
+                {tensor_type(), tensor_type(), integer(), text()},
+                tensor_type(), 3);
         case B_tensor_to_list:
             return builtin_sig({tensor_type()}, poly_list(any_type()));
         case B_tensor_slice:

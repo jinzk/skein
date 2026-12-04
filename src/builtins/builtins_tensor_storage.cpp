@@ -596,6 +596,71 @@ struct value_t *call_tensor_storage_builtin(
                 return raise_tensor_error(error);
             return newtensorval(std::move(result));
         }
+        case B_tensor_quantize_symmetric: {
+            if (!check_arity_range(functype, args.size(), 1, 2))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            std::size_t bits = 8;
+            if (args.size() == 2 &&
+                !nonnegative_int_arg(args[1], "quantize bits", bits, error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr values;
+            tensor_storage_ptr scale;
+            if (!tensor_quantize_symmetric(
+                    tensor_storage_of(value), (int)bits, &values, &scale,
+                    &error))
+                return raise_tensor_error(error);
+            struct list_value_t *out = newlistval();
+            out->payload->items.push_back(newtensorval(std::move(values)));
+            out->payload->items.push_back(newtensorval(std::move(scale)));
+            return (struct value_t *)out;
+        }
+        case B_tensor_quantize_symmetric_axis: {
+            if (!check_arity_range(functype, args.size(), 2, 3))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            std::size_t dim = 0;
+            if (!nonnegative_int_arg(args[1], "quantize axis", dim, error))
+                return raise_tensor_error(error);
+            std::size_t bits = 8;
+            if (args.size() == 3 &&
+                !nonnegative_int_arg(args[2], "quantize bits", bits, error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr values;
+            tensor_storage_ptr scale;
+            if (!tensor_quantize_symmetric_axis(
+                    tensor_storage_of(value), dim, (int)bits, &values, &scale,
+                    &error))
+                return raise_tensor_error(error);
+            struct list_value_t *out = newlistval();
+            out->payload->items.push_back(newtensorval(std::move(values)));
+            out->payload->items.push_back(newtensorval(std::move(scale)));
+            return (struct value_t *)out;
+        }
+        case B_tensor_dequantize_symmetric: {
+            if (!check_arity_range(functype, args.size(), 3, 4))
+                return NULL;
+            struct tensor_value_t *values = require_tensor(functype, args[0]);
+            struct tensor_value_t *scale = require_tensor(functype, args[1]);
+            if (!values || !scale)
+                return NULL;
+            std::size_t dim = 0;
+            if (!nonnegative_int_arg(args[2], "dequantize axis", dim, error))
+                return raise_tensor_error(error);
+            tensor_dtype dtype = TENSOR_F64;
+            if (args.size() == 4 && !dtype_arg(args[3], dtype, error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_dequantize_symmetric(
+                    tensor_storage_of(values), tensor_storage_of(scale),
+                    (int)dim, dtype, &result, &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
         case B_tensor_to_list: {
             if (!check_arity(functype, args.size(), 1))
                 return NULL;

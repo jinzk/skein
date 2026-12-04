@@ -861,6 +861,9 @@ tensor.broadcast_to(t, shape)             -> tensor
 tensor.concat(tensors, dim)               -> tensor
 tensor.split(t, dim, parts)               -> list[tensor]
 tensor.gather(t, indices, dim)            -> tensor
+tensor.quantize_symmetric(t[, bits])      -> list[tensor]
+tensor.quantize_symmetric_axis(t, dim[, bits]) -> list[tensor]
+tensor.dequantize_symmetric(values, scale, dim[, dtype]) -> tensor
 tensor.equal(a, b)                        -> bool
 tensor.all_close(a, b)                    -> bool
 
@@ -928,6 +931,14 @@ tensor.backend(op[, options])             -> string | null
 - `split(t, dim, parts)` 要求该维可被 `parts` 整除，返回若干共享视图；
 - `gather(t, indices, dim)` 的 `indices` 是 rank-1 `i32` / `i64` tensor，
   按索引在 `dim` 上选择；越界报 `tensor.index`；
+- `quantize_symmetric(t[, bits])` 对连续张量做 per-tensor 对称量化，返回
+  `[values(i8), scale(f64 rank-1)]`；`bits` 支持 `2..8`；
+- `quantize_symmetric_axis(t, dim[, bits])` 按 `dim` 上每个索引统计
+  `max(|·|)`，返回同样 shape 的 i8 `values` 和长度 `shape[dim]` 的
+  `scale`；用于按输出通道量化 Linear / Conv 权重；
+- `dequantize_symmetric(values, scale, dim[, dtype])` 用标量 scale（长度 1）
+  或沿 `dim` 的 per-index scale 还原为 `f32` / `f64` 张量；scale 长度与
+  `shape[dim]` 不匹配报 `tensor.shape_mismatch`；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
@@ -1317,6 +1328,8 @@ nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantize_per_channel(x[, bits]) -> dict
 nn.dequantize_per_channel(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantized_linear(x, packed[, bias]) -> Matrix
+nn.quantize_linear_weight(weight[, bits]) -> dict
+nn.quantized_linear_packed(x, packed[, bias[, bits]]) -> Matrix
 nn.quantized_linear_int8(x, weight[, bias[, bits]]) -> Matrix
 nn.quantized_conv2d_int8(x, weight[, bias[, stride[, padding[, dilation[, groups[, bits]]]]]]) -> tensor
 nn.fused_add_layer_norm(x, residual[, weight[, bias[, eps]]]) -> Matrix
@@ -1518,10 +1531,15 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
   `scale` / `zero_point` 和 i32 `values`；`dequantize_per_channel`
   使用对应行的 scale / zero 还原；`quantized_linear` 接受该 dict，
   还原权重后执行 `linear`；
-- `quantized_linear_int8` 对输入做 per-tensor 对称量化、对权重按输出列做
-  per-channel 对称量化，量化码存为 `i8` tensor，用 `i8 @ i8 -> i32` matmul
-  累积整数结果（连续输入走 AVX2 int8 kernel），再按
-  `scale_x * scale_w[j]` 反量化并加 bias；`bits` 支持 `2..8`，默认 `8`；
+- `quantize_linear_weight(weight[, bits])` 用
+  `tensor.quantize_symmetric_axis(weight, 1)` 预量化权重，返回
+  `{"values": Matrix(i8), "scale": Vector}`；权重只需量化一次；
+- `quantized_linear_packed(x, packed[, bias[, bits]])` 用预量化权重做
+  `i8 @ i8 -> i32` matmul，并用 `tensor.dequantize_symmetric` 在 C++ 侧
+  反量化；输入 `x` 每次按 per-tensor 量化；
+- `quantized_linear_int8` 等价于
+  `quantized_linear_packed(x, quantize_linear_weight(weight, bits), ...)`；
+  `bits` 支持 `2..8`，默认 `8`；
 - `fused_add_layer_norm(x, residual, ...)` 计算 `x + residual` 后做 layer
   normalization；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；
@@ -5594,6 +5612,9 @@ std.tensor.broadcast_to
 std.tensor.concat
 std.tensor.split
 std.tensor.gather
+std.tensor.quantize_symmetric
+std.tensor.quantize_symmetric_axis
+std.tensor.dequantize_symmetric
 std.tensor.equal
 std.tensor.all_close
 std.tensor.call

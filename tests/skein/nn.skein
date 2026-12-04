@@ -1143,4 +1143,37 @@ ts_test("nn embedding batch and extra layers", func() {
           .to_tensor()), [1.0, 2.0]);
 });
 
+ts_test("nn packed int8 linear", func() {
+  let weight = linalg.matrix([
+    [1.0, 0.0], [0.0, 2.0], [1.0, 1.0]
+  ]);
+  let packed = nn.quantize_linear_weight(weight, 8);
+  ts_eq(std.tensor.dtype(packed["values"].to_tensor()), "i8");
+  ts_eq(std.tensor.shape(packed["values"].to_tensor()), [3, 2]);
+  ts_eq(packed["scale"].len(), 2);
+
+  let x = linalg.matrix([[1.0, 2.0, 3.0], [0.5, -1.0, 2.0]]);
+  let reference = nn.linear(x, weight);
+  let packed_out = nn.quantized_linear_packed(x, packed);
+  let ref_flat = std.tensor.to_list(reference.to_tensor());
+  let out_flat = std.tensor.to_list(packed_out.to_tensor());
+  let i = 0;
+  while (i < (ref_flat).length()) {
+    ts_true(std.math.abs(ref_flat[i] - out_flat[i]) < 0.1);
+    i = i + 1;
+  }
+
+  let biased = nn.quantized_linear_packed(
+    x, packed, linalg.vector([0.5, 0.5]));
+  let biased_flat = std.tensor.to_list(biased.to_tensor());
+  i = 0;
+  while (i < (out_flat).length()) {
+    ts_true(std.math.abs(biased_flat[i] - out_flat[i] - 0.5) < 0.000001);
+    i = i + 1;
+  }
+
+  let direct = nn.quantized_linear_int8(x, weight);
+  ts_true(std.tensor.all_close(direct.to_tensor(), packed_out.to_tensor()));
+});
+
 ts_finish();

@@ -72,7 +72,8 @@
 2. device / stream / allocator 抽象
 3. CUDA / cuBLAS / cuDNN 可选后端
 4. 如果需要训练：autograd / optimizer 独立项目
-5. 模型格式、量化、批处理和 benchmark
+5. 模型格式、批处理和 benchmark
+6. 量化加速：f16/bf16、int8 fused linear/conv、depthwise/grouped int8、KV cache 预分配
 
 ## 验证
 

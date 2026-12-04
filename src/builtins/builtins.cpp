@@ -1356,7 +1356,10 @@ struct value_t *call_builtin_inner(int functype,
                functype == B_tensor_broadcast_to ||
                functype == B_tensor_concat ||
                functype == B_tensor_split ||
-               functype == B_tensor_gather) {
+               functype == B_tensor_gather ||
+               functype == B_tensor_quantize_symmetric ||
+               functype == B_tensor_quantize_symmetric_axis ||
+               functype == B_tensor_dequantize_symmetric) {
         /* Tensor extension entry points validate their own arity. */
     } else if (functype == B_linalg_solve ||
                functype == B_linalg_identity) {
@@ -1389,7 +1392,10 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_tensor_conj || functype == B_tensor_from_parts ||
         functype == B_tensor_bmm || functype == B_tensor_broadcast_to ||
         functype == B_tensor_concat || functype == B_tensor_split ||
-        functype == B_tensor_gather)
+        functype == B_tensor_gather ||
+        functype == B_tensor_quantize_symmetric ||
+        functype == B_tensor_quantize_symmetric_axis ||
+        functype == B_tensor_dequantize_symmetric)
         return call_tensor_builtin(functype, args);
     if (functype == B_linalg_det || functype == B_linalg_solve ||
         functype == B_linalg_inverse || functype == B_linalg_identity ||

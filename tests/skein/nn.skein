@@ -337,4 +337,30 @@ ts_test("nn projected attention and sequential", func() {
   ts_eq(std.tensor.to_list(chain.forward(query).to_tensor()), [2.0, 3.0]);
 });
 
+ts_test("nn batch norm conv and pooling", func() {
+  let x = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]);
+  let bn = nn.batch_norm(
+    x, linalg.vector([0.0, 0.0]), linalg.vector([1.0, 1.0]),
+    linalg.vector([1.0, 2.0]), linalg.vector([0.0, 1.0]));
+  ts_true(std.tensor.all_close(
+    bn, std.tensor.from_list([[1.0, 5.0], [3.0, 9.0]])));
+  ts_true(std.tensor.all_close(
+    nn.dropout(linalg.matrix([[1.0, 2.0], [3.0, 4.0]])).to_tensor(), x));
+
+  let image = std.tensor.from_list(
+    [[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]);
+  let kernel = std.tensor.from_list(
+    [[[[1.0, 1.0], [1.0, 1.0]]]]);
+  let conv = nn.conv2d(image, kernel);
+  ts_true(std.tensor.all_close(
+    conv, std.tensor.from_list(
+      [[[[12.0, 16.0], [24.0, 28.0]]]])));
+  let pooled = nn.max_pool2d(image, 2);
+  ts_eq(std.tensor.to_list(pooled), [5.0, 6.0, 8.0, 9.0]);
+  let avg = nn.avg_pool2d(image, 2);
+  ts_eq(std.tensor.to_list(avg), [3.0, 4.0, 6.0, 7.0]);
+  let gap = nn.global_avg_pool2d(image);
+  ts_true(std.math.abs(gap.get(0, 0) - 5.0) < 0.000000001);
+});
+
 ts_finish();

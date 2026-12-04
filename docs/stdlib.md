@@ -1249,6 +1249,12 @@ nn.gumbel_softmax(logits[, temperature[, hard]]) -> Vector
 nn.one_hot(indices, classes[, dtype]) -> Matrix
 nn.layer_norm(x[, eps[, weight[, bias]]]) -> Matrix
 nn.rms_norm(x[, eps[, weight]])   -> Matrix
+nn.dropout(x[, p[, training]]) -> Matrix
+nn.batch_norm(x, mean, variance[, weight[, bias[, eps]]]) -> tensor
+nn.conv2d(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
+nn.max_pool2d(x, kernel[, stride[, padding]]) -> tensor
+nn.avg_pool2d(x, kernel[, stride[, padding]]) -> tensor
+nn.global_avg_pool2d(x) -> Matrix
 nn.embedding_lookup(table, indices) -> Matrix
 nn.linear(x, weight[, bias]) -> Matrix
 nn.linear_batch(x, weight[, bias]) -> tensor
@@ -1311,6 +1317,13 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   默认 `eps = 1e-5`；weight / bias 长度必须等于列数，非 null 时应用 affine；
 - `nn.rms_norm(x[, eps[, weight]])` 按行做 RMS normalization，默认
   `eps = 1e-5`；weight 长度必须等于列数；
+- `nn.dropout` 在 `training = false` 时是 no-op；训练模式使用按元素随机掩码；
+- `nn.batch_norm` 接受 rank-2 或 rank-4 tensor，按 channel 使用给定的
+  mean / variance；weight / bias 可选，长度必须等于 channel 数；
+- `nn.conv2d` 接受 `[N, C, H, W]` 输入和 `[outC, inC/groups, KH, KW]`
+  权重，支持 stride / padding / dilation / groups；当前为脚本级朴素实现；
+- `nn.max_pool2d` / `avg_pool2d` 接受 rank-4 tensor 和方形 kernel；
+  `global_avg_pool2d` 返回 `[N, C]` Matrix；
 - `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
   `len(indices) x table.cols()`；越界报 `nn.index`；
 - `nn.linear(x, weight[, bias])` 计算 `x * weight + bias`；

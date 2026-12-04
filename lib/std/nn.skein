@@ -1132,6 +1132,344 @@ package nn {
     return linear(merged, weight_o);
   }
 
+  export func dropout(x: Matrix, p: number = 0.5,
+                      training: bool = false): Matrix {
+    if (p < 0.0 || p >= 1.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "dropout p must be in [0, 1)"));
+    }
+    if (!training || p == 0.0) {
+      return x;
+    }
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < x.cols()) {
+        row = std.list.append(row,
+          std.random.float() >= p ? x.get(i, j) / (1.0 - p) : 0.0);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, x.cols()], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func batch_norm(x: tensor, mean: Vector, variance: Vector,
+                         weight = null, bias = null,
+                         eps: number = 0.00001): tensor {
+    let shape = std.tensor.shape(x);
+    if ((shape).length() != 2 && (shape).length() != 4) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "batch_norm requires rank 2 or 4"));
+    }
+    let channels = shape[1];
+    if (mean.len() != channels || variance.len() != channels) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "batch_norm channel statistics mismatch"));
+    }
+    if (weight != null && weight.len() != channels) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "batch_norm weight length mismatch"));
+    }
+    if (bias != null && bias.len() != channels) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "batch_norm bias length mismatch"));
+    }
+    let dtype = std.tensor.dtype(x);
+    if ((shape).length() == 2) {
+      let rows = [];
+      let i = 0;
+      while (i < shape[0]) {
+        let row = [];
+        let c = 0;
+        while (c < channels) {
+          let value = (std.tensor.get(x, i * channels + c) - mean.get(c)) /
+                      std.math.sqrt(variance.get(c) + eps);
+          if (weight != null) {
+            value = value * weight.get(c);
+          }
+          if (bias != null) {
+            value = value + bias.get(c);
+          }
+          row = std.list.append(row, value);
+          c = c + 1;
+        }
+        rows = std.list.append(rows, row);
+        i = i + 1;
+      }
+      if ((rows).length() == 0) {
+        return std.tensor.zeros(shape, dtype);
+      }
+      return std.tensor.from_list(rows, dtype);
+    }
+
+    let height = shape[2];
+    let width = shape[3];
+    let batches = [];
+    let n = 0;
+    while (n < shape[0]) {
+      let batch = [];
+      let c = 0;
+      while (c < channels) {
+        let plane = [];
+        let h = 0;
+        while (h < height) {
+          let row = [];
+          let w = 0;
+          while (w < width) {
+            let index = ((n * channels + c) * height + h) * width + w;
+            let value = (std.tensor.get(x, index) - mean.get(c)) /
+                        std.math.sqrt(variance.get(c) + eps);
+            if (weight != null) {
+              value = value * weight.get(c);
+            }
+            if (bias != null) {
+              value = value + bias.get(c);
+            }
+            row = std.list.append(row, value);
+            w = w + 1;
+          }
+          plane = std.list.append(plane, row);
+          h = h + 1;
+        }
+        batch = std.list.append(batch, plane);
+        c = c + 1;
+      }
+      batches = std.list.append(batches, batch);
+      n = n + 1;
+    }
+    if ((batches).length() == 0) {
+      return std.tensor.zeros(shape, dtype);
+    }
+    return std.tensor.from_list(batches, dtype);
+  }
+
+  func _tensor4_get(x: tensor, shape, n: int, c: int,
+                    h: int, w: int): number {
+    return std.tensor.get(x, ((n * shape[1] + c) * shape[2] + h) *
+                                shape[3] + w);
+  }
+
+  export func conv2d(x: tensor, weight: tensor, bias = null,
+                     stride: int = 1, padding: int = 0,
+                     dilation: int = 1, groups: int = 1): tensor {
+    let x_shape = std.tensor.shape(x);
+    let w_shape = std.tensor.shape(weight);
+    if ((x_shape).length() != 4 || (w_shape).length() != 4) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "conv2d requires rank-4 input and weight"));
+    }
+    if (stride <= 0 || dilation <= 0 || groups <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "conv2d stride/dilation/groups must be positive"));
+    }
+    let in_channels = x_shape[1];
+    let out_channels = w_shape[0];
+    if (in_channels % groups != 0 || out_channels % groups != 0 ||
+        w_shape[1] != in_channels / groups) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "conv2d channel/group mismatch"));
+    }
+    if (bias != null && bias.len() != out_channels) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "conv2d bias length mismatch"));
+    }
+    let padded_h = x_shape[2] + 2 * padding;
+    let padded_w = x_shape[3] + 2 * padding;
+    let kernel_h = w_shape[2];
+    let kernel_w = w_shape[3];
+    let out_h = (padded_h - dilation * (kernel_h - 1) - 1) / stride + 1;
+    let out_w = (padded_w - dilation * (kernel_w - 1) - 1) / stride + 1;
+    if (out_h <= 0 || out_w <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "conv2d output shape is empty"));
+    }
+    let dtype = std.tensor.dtype(x);
+    let out_group = out_channels / groups;
+    let in_group = in_channels / groups;
+    let batches = [];
+    let n = 0;
+    while (n < x_shape[0]) {
+      let batch = [];
+      let oc = 0;
+      while (oc < out_channels) {
+        let group = oc / out_group;
+        let plane = [];
+        let oh = 0;
+        while (oh < out_h) {
+          let row = [];
+          let ow = 0;
+          while (ow < out_w) {
+            let sum = 0.0;
+            let ic = 0;
+            while (ic < in_group) {
+              let kh = 0;
+              while (kh < kernel_h) {
+                let kw = 0;
+                while (kw < kernel_w) {
+                  let ih = oh * stride - padding + kh * dilation;
+                  let iw = ow * stride - padding + kw * dilation;
+                  if (ih >= 0 && ih < x_shape[2] &&
+                      iw >= 0 && iw < x_shape[3]) {
+                    let input_index =
+                      ((n * in_channels + group * in_group + ic) *
+                       x_shape[2] + ih) * x_shape[3] + iw;
+                    let weight_index =
+                      ((oc * w_shape[1] + ic) * kernel_h + kh) *
+                      kernel_w + kw;
+                    sum = sum + std.tensor.get(x, input_index) *
+                                std.tensor.get(weight, weight_index);
+                  }
+                  kw = kw + 1;
+                }
+                kh = kh + 1;
+              }
+              ic = ic + 1;
+            }
+            if (bias != null) {
+              sum = sum + bias.get(oc);
+            }
+            row = std.list.append(row, sum);
+            ow = ow + 1;
+          }
+          plane = std.list.append(plane, row);
+          oh = oh + 1;
+        }
+        batch = std.list.append(batch, plane);
+        oc = oc + 1;
+      }
+      batches = std.list.append(batches, batch);
+      n = n + 1;
+    }
+    if ((batches).length() == 0) {
+      return std.tensor.zeros(
+        [x_shape[0], out_channels, out_h, out_w], dtype);
+    }
+    return std.tensor.from_list(batches, dtype);
+  }
+
+  func _pool2d(x: tensor, kernel: int, stride: int, padding: int,
+               average: bool): tensor {
+    let shape = std.tensor.shape(x);
+    if ((shape).length() != 4 || kernel <= 0 || stride <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "pool2d expects rank-4 input and positive sizes"));
+    }
+    let out_h = (shape[2] + 2 * padding - kernel) / stride + 1;
+    let out_w = (shape[3] + 2 * padding - kernel) / stride + 1;
+    if (out_h <= 0 || out_w <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "pool2d output shape is empty"));
+    }
+    let dtype = std.tensor.dtype(x);
+    let batches = [];
+    let n = 0;
+    while (n < shape[0]) {
+      let batch = [];
+      let c = 0;
+      while (c < shape[1]) {
+        let plane = [];
+        let oh = 0;
+        while (oh < out_h) {
+          let row = [];
+          let ow = 0;
+          while (ow < out_w) {
+            let best = average ? 0.0 : -1.0e308;
+            let count = 0;
+            let kh = 0;
+            while (kh < kernel) {
+              let kw = 0;
+              while (kw < kernel) {
+                let ih = oh * stride - padding + kh;
+                let iw = ow * stride - padding + kw;
+                if (ih >= 0 && ih < shape[2] &&
+                    iw >= 0 && iw < shape[3]) {
+                  let value = _tensor4_get(x, shape, n, c, ih, iw);
+                  if (average) {
+                    best = best + value;
+                  } else if (value > best) {
+                    best = value;
+                  }
+                  count = count + 1;
+                }
+                kw = kw + 1;
+              }
+              kh = kh + 1;
+            }
+            if (average) {
+              best = count == 0 ? 0.0 : best / float(count);
+            }
+            row = std.list.append(row, best);
+            ow = ow + 1;
+          }
+          plane = std.list.append(plane, row);
+          oh = oh + 1;
+        }
+        batch = std.list.append(batch, plane);
+        c = c + 1;
+      }
+      batches = std.list.append(batches, batch);
+      n = n + 1;
+    }
+    if ((batches).length() == 0) {
+      return std.tensor.zeros(
+        [shape[0], shape[1], out_h, out_w], dtype);
+    }
+    return std.tensor.from_list(batches, dtype);
+  }
+
+  export func max_pool2d(x: tensor, kernel: int, stride: int = 1,
+                         padding: int = 0): tensor {
+    return _pool2d(x, kernel, stride, padding, false);
+  }
+
+  export func avg_pool2d(x: tensor, kernel: int, stride: int = 1,
+                         padding: int = 0): tensor {
+    return _pool2d(x, kernel, stride, padding, true);
+  }
+
+  export func global_avg_pool2d(x: tensor): Matrix {
+    let shape = std.tensor.shape(x);
+    if ((shape).length() != 4) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "global_avg_pool2d requires rank-4 input"));
+    }
+    let dtype = std.tensor.dtype(x);
+    let rows = [];
+    let n = 0;
+    while (n < shape[0]) {
+      let row = [];
+      let c = 0;
+      while (c < shape[1]) {
+        let total = 0.0;
+        let h = 0;
+        while (h < shape[2]) {
+          let w = 0;
+          while (w < shape[3]) {
+            total = total + _tensor4_get(x, shape, n, c, h, w);
+            w = w + 1;
+          }
+          h = h + 1;
+        }
+        row = std.list.append(row, total / float(shape[2] * shape[3]));
+        c = c + 1;
+      }
+      rows = std.list.append(rows, row);
+      n = n + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, shape[1]], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
   impl Linear {
     func forward(self, x: Matrix): Matrix {
       return linear(x, self.weight, self.bias);

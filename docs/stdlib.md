@@ -1247,20 +1247,42 @@ nn.sample_top_k(logits, k[, temperature]) -> int
 nn.sample_top_p(logits, p[, temperature]) -> int
 nn.gumbel_softmax(logits[, temperature[, hard]]) -> Vector
 nn.one_hot(indices, classes[, dtype]) -> Matrix
-nn.layer_norm(x[, eps]) -> Matrix
-nn.rms_norm(x[, eps])   -> Matrix
+nn.layer_norm(x[, eps[, weight[, bias]]]) -> Matrix
+nn.rms_norm(x[, eps[, weight]])   -> Matrix
 nn.embedding_lookup(table, indices) -> Matrix
 nn.linear(x, weight[, bias]) -> Matrix
+nn.linear_batch(x, weight[, bias]) -> tensor
+nn.rope(x[, position_offset[, base]]) -> Matrix
+nn.kv_cache_new(dim[, dtype]) -> KvCache
+nn.kv_cache_append(cache, keys, values) -> KvCache
+nn.kv_cache_len(cache) -> int
+nn.kv_cache_attention(query, cache[, causal[, mask]]) -> Matrix
+nn.multi_head_attention_projected(q, k, v, wq, wk, wv, wo, heads[, causal[, mask]]) -> Matrix
+nn.Sequential { layers }.forward(x)
 nn.Linear { weight, bias }.forward(x) -> Matrix
-nn.LayerNorm { eps }.forward(x) -> Matrix
+nn.LayerNorm { eps, weight, bias }.forward(x) -> Matrix
 nn.Embedding { table }.forward(indices) -> Matrix
 nn.MultiHeadAttention { heads, causal }.forward(q, k, v) -> Matrix
 nn.Mlp { first, second }.forward(x) -> Matrix
 nn.relu(x) -> Matrix
+nn.gelu(x[, approximate]) -> Matrix
+nn.silu(x) / sigmoid(x) / tanh(x) -> Matrix
+nn.leaky_relu(x[, negative_slope]) -> Matrix
+nn.elu(x[, alpha]) -> Matrix
+nn.glu(x) -> Matrix
+nn.softmax_rows(x) / log_softmax_rows(x) -> Matrix
 nn.padding_mask(lengths, max_length) -> Matrix
 nn.cross_entropy(logits, targets) -> number
 nn.mse_loss(prediction, target) -> number
 nn.binary_cross_entropy(probabilities, targets) -> number
+nn.binary_cross_entropy_with_logits(logits, targets) -> number
+nn.nll_loss(log_probabilities, targets[, ignore_index]) -> number
+nn.kl_divergence(p, q) -> number
+nn.repetition_penalty(logits, tokens, penalty) -> Vector
+nn.presence_penalty(logits, tokens, penalty) -> Vector
+nn.frequency_penalty(logits, tokens, penalty) -> Vector
+nn.xavier_uniform(fan_in, fan_out[, dtype]) -> Matrix
+nn.kaiming_uniform(fan_in, fan_out[, dtype]) -> Matrix
 nn.masked_fill(x, mask, value) -> Matrix
 nn.attention(query, key, value[, causal[, mask]]) -> Matrix
 nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
@@ -1285,25 +1307,48 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   样本；`hard = true` 时返回 one-hot；temperature 必须为正；
 - `nn.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
   的 one-hot Matrix，索引越界报 `nn.index`，默认 dtype 为 `"f64"`；
-- `nn.layer_norm(x[, eps])` 按行做 layer normalization，默认 `eps = 1e-5`；
-- `nn.rms_norm(x[, eps])` 按行做 RMS normalization，默认 `eps = 1e-5`；
+- `nn.layer_norm(x[, eps[, weight[, bias]]])` 按行做 layer normalization，
+  默认 `eps = 1e-5`；weight / bias 长度必须等于列数，非 null 时应用 affine；
+- `nn.rms_norm(x[, eps[, weight]])` 按行做 RMS normalization，默认
+  `eps = 1e-5`；weight 长度必须等于列数；
 - `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
   `len(indices) x table.cols()`；越界报 `nn.index`；
 - `nn.linear(x, weight[, bias])` 计算 `x * weight + bias`；
   `x.cols()` 必须等于 `weight.rows()`，bias 长度必须等于 `weight.cols()`；
+- `nn.linear_batch(x, weight[, bias])` 接受 rank >= 2 的 tensor，把前导维度
+  展平后做 `linear`，返回最后一维为 `weight.cols()` 的 tensor；
+- `nn.rope(x[, position_offset[, base]])` 对 `[seq, dim]` 的相邻特征对做
+  rotary position embedding；dim 必须为偶数；
+- `KvCache` 保存 `keys` / `values` 两个矩阵；`kv_cache_new` 创建空 cache，
+  `kv_cache_append` 追加同 shape 的 K/V，`kv_cache_len` 返回当前长度，
+  `kv_cache_attention` 用 query 对 cache 做 attention；
+- `nn.multi_head_attention_projected` 依次对 q/k/v 做线性投影，调用
+  `multi_head_attention`，再对输出做 `weight_o` 投影；
+- `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；
 - `nn.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
   `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；
 - `nn.MultiHeadAttention` 封装 `multi_head_attention`，通过
   `.forward(q, k, v)` 调用；
 - `nn.Mlp` 是两个 `Linear` 加 ReLU 的轻量前馈层：
   `second(relu(first(x)))`；
-- `nn.relu(x)` 返回逐元素 `max(x, 0)`；
+- `nn.relu(x)` 返回逐元素 `max(x, 0)`；`gelu` / `silu` / `sigmoid` /
+  `tanh` / `leaky_relu` / `elu` 返回同 shape 的逐元素结果；`glu` 要求列数为偶数，
+  按最后一维对半切分并返回 `a * sigmoid(b)`；
+- `nn.softmax_rows` / `log_softmax_rows` 对 Matrix 的每一行做 softmax /
+  log-softmax，返回同 shape 的 Matrix；
 - `nn.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`
   的 0/1 mask，长度不足部分为 0；
 - `nn.cross_entropy(logits, targets)` 返回平均交叉熵；targets 是每行类别索引；
 - `nn.mse_loss(prediction, target)` 返回逐元素均方误差；
 - `nn.binary_cross_entropy(probabilities, targets)` 返回平均二元交叉熵，
-  概率会 clamp 到 `[1e-12, 1-1e-12]`；
+  概率会 clamp 到 `[1e-12, 1-1e-12]`；`binary_cross_entropy_with_logits`
+  直接在 logits 上做稳定计算；`nll_loss` 接受 log-probabilities 和类别索引，
+  可忽略 `ignore_index`；`kl_divergence` 返回按行平均的 KL；
+- `nn.repetition_penalty` / `presence_penalty` / `frequency_penalty`
+  接受 logits 和历史 token Vector，返回调整后的 logits；penalty 范围分别为
+  正数 / 非负数 / 非负数；
+- `nn.xavier_uniform` / `kaiming_uniform` 返回随机初始化的 Matrix，
+  fan_in / fan_out 必须为正；
 - `nn.masked_fill(x, mask, value)` 对 mask 为 0 的位置填入 value；
 - `nn.attention(query, key, value[, causal[, mask]])` 计算二维 scaled
   dot-product attention：`softmax(Q K^T / sqrt(d)) V`；`causal = true` 时应用

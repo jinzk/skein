@@ -2,7 +2,7 @@ import std;
 import std.linalg;
 import std.nn;
 import {Matrix, Vector} from std.linalg;
-import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp} from std.nn;
+import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential} from std.nn;
 include "_support.skein";
 
 func linalg_error_kind(thunk) {
@@ -220,6 +220,121 @@ ts_test("linalg embedding and attention", func() {
   ts_eq(linalg_error_kind(func() {
     nn.gumbel_softmax(linalg.vector([1.0]), 0.0);
   }), "nn.invalid_value");
+});
+
+ts_test("nn activations and row softmax", func() {
+  let x = linalg.matrix([[-1.0, 0.0], [1.0, 2.0]]);
+  ts_true(std.math.abs(nn.sigmoid(linalg.matrix([[0.0]])).get(0, 0) -
+                       0.5) < 0.000000001);
+  ts_true(std.math.abs(nn.tanh(linalg.matrix([[0.0]])).get(0, 0)) <
+          0.000000001);
+  ts_true(std.math.abs(nn.leaky_relu(linalg.matrix([[-1.0]])).get(0, 0) +
+                       0.01) < 0.000000001);
+  ts_true(std.math.abs(nn.elu(linalg.matrix([[0.0]])).get(0, 0)) <
+          0.000000001);
+  ts_true(std.math.abs(nn.silu(linalg.matrix([[0.0]])).get(0, 0)) <
+          0.000000001);
+  ts_true(std.math.abs(nn.gelu(linalg.matrix([[0.0]])).get(0, 0)) <
+          0.000000001);
+  ts_eq(std.tensor.shape(nn.gelu(x, true).to_tensor()), [2, 2]);
+  ts_eq(std.tensor.shape(nn.gelu(x).to_tensor()), [2, 2]);
+
+  let rows = nn.softmax_rows(x);
+  ts_true(std.math.abs(std.tensor.sum(rows.row(0).to_tensor()) - 1.0) <
+          0.000000001);
+  ts_true(std.math.abs(std.tensor.sum(rows.row(1).to_tensor()) - 1.0) <
+          0.000000001);
+  let log_rows = nn.log_softmax_rows(x);
+  ts_true(std.math.abs(std.math.log(rows.get(0, 0)) -
+                       log_rows.get(0, 0)) < 0.000000001);
+
+  let glu_input = linalg.matrix([[1.0, 2.0, 0.0, 0.0]]);
+  ts_eq(std.tensor.shape(nn.glu(glu_input).to_tensor()), [1, 2]);
+});
+
+ts_test("nn affine norm and losses", func() {
+  let x = linalg.matrix([[1.0, 3.0]]);
+  let normalized = nn.layer_norm(x, 0.00001,
+    linalg.vector([1.0, 2.0]), linalg.vector([0.0, 1.0]));
+  ts_eq(std.tensor.shape(normalized.to_tensor()), [1, 2]);
+  let rms = nn.rms_norm(x, 0.00001, linalg.vector([1.0, 2.0]));
+  ts_eq(std.tensor.shape(rms.to_tensor()), [1, 2]);
+  let layer = LayerNorm {
+    eps: 0.00001,
+    weight: linalg.vector([1.0, 2.0]),
+    bias: linalg.vector([0.0, 1.0])
+  };
+  ts_eq(std.tensor.shape(
+          layer.forward(x).to_tensor()), [1, 2]);
+
+  let logits = linalg.matrix([[0.0, 0.0]]);
+  ts_true(std.math.abs(nn.binary_cross_entropy_with_logits(
+    logits, linalg.matrix([[0.0, 1.0]])) -
+    (std.math.log(2.0) + std.math.log(2.0)) / 2.0) < 0.000000001);
+  let log_probs = nn.log_softmax_rows(logits);
+  ts_true(std.math.abs(nn.nll_loss(log_probs, linalg.vector([0.0])) -
+    std.math.log(2.0)) < 0.000000001);
+  ts_true(std.math.abs(nn.kl_divergence(
+    nn.softmax_rows(logits), nn.softmax_rows(logits))) < 0.000000001);
+});
+
+ts_test("nn penalties and initialization", func() {
+  let logits = linalg.vector([1.0, 2.0]);
+  ts_true(std.math.abs(nn.repetition_penalty(
+    logits, linalg.vector([1.0]), 2.0).get(1) - 1.0) < 0.000000001);
+  ts_true(std.math.abs(nn.presence_penalty(
+    logits, linalg.vector([1.0]), 1.0).get(1) - 1.0) < 0.000000001);
+  ts_true(std.math.abs(nn.frequency_penalty(
+    logits, linalg.vector([1.0, 1.0]), 0.5).get(1) - 1.0) < 0.000000001);
+
+  std.random.seed(7);
+  let xavier = nn.xavier_uniform(4, 3);
+  ts_eq(std.tensor.shape(xavier.to_tensor()), [3, 4]);
+  let kaiming = nn.kaiming_uniform(4, 3, "f32");
+  ts_eq(std.tensor.dtype(kaiming.to_tensor()), "f32");
+  ts_eq(std.tensor.shape(kaiming.to_tensor()), [3, 4]);
+});
+
+ts_test("nn batch linear rope and cache", func() {
+  let x = std.tensor.from_list([[[1.0, 2.0], [3.0, 4.0]],
+                                [[5.0, 6.0], [7.0, 8.0]]]);
+  let weight = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
+  let projected = nn.linear_batch(x, weight);
+  ts_eq(std.tensor.shape(projected), [2, 2, 2]);
+  let flat = nn.linear(
+    linalg.matrix([[1.0, 2.0]]), weight);
+  ts_eq(std.tensor.to_list(flat.to_tensor()), [1.0, 2.0]);
+
+  let positions = linalg.matrix([[1.0, 2.0], [3.0, 4.0]]);
+  let rotated = nn.rope(positions);
+  ts_eq(std.tensor.shape(rotated.to_tensor()), [2, 2]);
+  ts_true(std.math.abs(rotated.get(0, 0) - 1.0) < 0.000000001);
+  ts_true(std.math.abs(rotated.get(0, 1) - 2.0) < 0.000000001);
+
+  let cache = nn.kv_cache_new(2);
+  ts_eq(nn.kv_cache_len(cache), 0);
+  cache = nn.kv_cache_append(
+    cache, linalg.matrix([[1.0, 2.0]]), linalg.matrix([[3.0, 4.0]]));
+  ts_eq(nn.kv_cache_len(cache), 1);
+  cache = nn.kv_cache_append(
+    cache, linalg.matrix([[5.0, 6.0]]), linalg.matrix([[7.0, 8.0]]));
+  ts_eq(nn.kv_cache_len(cache), 2);
+  let attended = nn.kv_cache_attention(
+    linalg.matrix([[1.0, 0.0]]), cache);
+  ts_eq(std.tensor.shape(attended.to_tensor()), [1, 2]);
+});
+
+ts_test("nn projected attention and sequential", func() {
+  let identity = linalg.identity(2);
+  let query = linalg.matrix([[1.0, 2.0]]);
+  let projected = nn.multi_head_attention_projected(
+    query, query, query, identity, identity, identity, identity, 1);
+  ts_eq(std.tensor.shape(projected.to_tensor()), [1, 2]);
+
+  let first = Linear { weight: identity, bias: linalg.vector([0.0, 0.0]) };
+  let second = Linear { weight: identity, bias: linalg.vector([1.0, 1.0]) };
+  let chain = Sequential { layers: [first, second] };
+  ts_eq(std.tensor.to_list(chain.forward(query).to_tensor()), [2.0, 3.0]);
 });
 
 ts_finish();

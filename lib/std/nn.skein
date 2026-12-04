@@ -10,6 +10,8 @@ package nn {
 
   export struct LayerNorm {
     eps: number;
+    weight: any = null;
+    bias: any = null;
   }
 
   export struct Embedding {
@@ -24,6 +26,15 @@ package nn {
   export struct Mlp {
     first: Linear;
     second: Linear;
+  }
+
+  export struct KvCache {
+    keys: Matrix;
+    values: Matrix;
+  }
+
+  export struct Sequential {
+    layers: list;
   }
 
   export func top_k(v: Vector, k: int) {
@@ -322,10 +333,19 @@ package nn {
     return linalg.matrix(rows, dtype);
   }
 
-  export func layer_norm(x: Matrix, eps: number = 0.00001): Matrix {
+  export func layer_norm(x: Matrix, eps: number = 0.00001,
+                         weight = null, bias = null): Matrix {
     let rows = x.rows();
     let cols = x.cols();
     let dtype = std.tensor.dtype(x.to_tensor());
+    if (weight != null && weight.len() != cols) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "layer_norm weight length mismatch"));
+    }
+    if (bias != null && bias.len() != cols) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "layer_norm bias length mismatch"));
+    }
     if (rows == 0 || cols == 0) {
       return Matrix.new(std.tensor.zeros([rows, cols], dtype));
     }
@@ -350,8 +370,17 @@ package nn {
       variance = variance / float(cols);
       let scale = 1.0 / std.math.sqrt(variance + eps);
       let row = [];
-      for (let value in values) {
-        row = std.list.append(row, (value - mean) * scale);
+      j = 0;
+      while (j < cols) {
+        let normalized = (values[j] - mean) * scale;
+        if (weight != null) {
+          normalized = normalized * weight.get(j);
+        }
+        if (bias != null) {
+          normalized = normalized + bias.get(j);
+        }
+        row = std.list.append(row, normalized);
+        j = j + 1;
       }
       output = std.list.append(output, row);
       i = i + 1;
@@ -359,10 +388,15 @@ package nn {
     return linalg.matrix(output, dtype);
   }
 
-  export func rms_norm(x: Matrix, eps: number = 0.00001): Matrix {
+  export func rms_norm(x: Matrix, eps: number = 0.00001,
+                       weight = null): Matrix {
     let rows = x.rows();
     let cols = x.cols();
     let dtype = std.tensor.dtype(x.to_tensor());
+    if (weight != null && weight.len() != cols) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "rms_norm weight length mismatch"));
+    }
     if (rows == 0 || cols == 0) {
       return Matrix.new(std.tensor.zeros([rows, cols], dtype));
     }
@@ -380,8 +414,14 @@ package nn {
       }
       let scale = 1.0 / std.math.sqrt(total / float(cols) + eps);
       let row = [];
-      for (let value in values) {
-        row = std.list.append(row, value * scale);
+      j = 0;
+      while (j < cols) {
+        let normalized = values[j] * scale;
+        if (weight != null) {
+          normalized = normalized * weight.get(j);
+        }
+        row = std.list.append(row, normalized);
+        j = j + 1;
       }
       output = std.list.append(output, row);
       i = i + 1;
@@ -660,6 +700,438 @@ package nn {
     return linalg.vector(out, std.tensor.dtype(v.to_tensor()));
   }
 
+  func _map_matrix(x: Matrix, fn) {
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < x.cols()) {
+        row = std.list.append(row, fn(x.get(i, j)));
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, x.cols()], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func sigmoid(x: Matrix): Matrix {
+    return _map_matrix(x, func(value) {
+      return 1.0 / (1.0 + std.math.exp(-value));
+    });
+  }
+
+  export func tanh(x: Matrix): Matrix {
+    return _map_matrix(x, func(value) { return std.math.tanh(value); });
+  }
+
+  export func gelu(x: Matrix, approximate: bool = false): Matrix {
+    if (approximate) {
+      return _map_matrix(x, func(value) {
+        let cube = value * value * value;
+        let inner = std.math.sqrt(2.0 / std.math.pi) *
+                    (value + 0.044715 * cube);
+        return 0.5 * value * (1.0 + std.math.tanh(inner));
+      });
+    }
+    return _map_matrix(x, func(value) {
+      return 0.5 * value *
+             (1.0 + std.math.erf(value / std.math.sqrt(2.0)));
+    });
+  }
+
+  export func silu(x: Matrix): Matrix {
+    return _map_matrix(x, func(value) {
+      return value / (1.0 + std.math.exp(-value));
+    });
+  }
+
+  export func leaky_relu(x: Matrix,
+                         negative_slope: number = 0.01): Matrix {
+    return _map_matrix(x, func(value) {
+      return value >= 0.0 ? value : value * negative_slope;
+    });
+  }
+
+  export func elu(x: Matrix, alpha: number = 1.0): Matrix {
+    return _map_matrix(x, func(value) {
+      return value >= 0.0 ? value : alpha * (std.math.exp(value) - 1.0);
+    });
+  }
+
+  export func glu(x: Matrix): Matrix {
+    if (x.cols() % 2 != 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "glu requires an even column count"));
+    }
+    let half = x.cols() / 2;
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < half) {
+        let gate = 1.0 / (1.0 + std.math.exp(-x.get(i, half + j)));
+        row = std.list.append(row, x.get(i, j) * gate);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, half], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func softmax_rows(x: Matrix): Matrix {
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let row = softmax(x.row(i));
+      rows = std.list.append(rows, std.tensor.to_list(row.to_tensor()));
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, x.cols()], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func log_softmax_rows(x: Matrix): Matrix {
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < x.rows()) {
+      let row = log_softmax(x.row(i));
+      rows = std.list.append(rows, std.tensor.to_list(row.to_tensor()));
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, x.cols()], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func binary_cross_entropy_with_logits(logits: Matrix,
+                                               targets: Matrix): number {
+    if (logits.rows() != targets.rows() ||
+        logits.cols() != targets.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "binary_cross_entropy_with_logits shape mismatch"));
+    }
+    let count = logits.rows() * logits.cols();
+    if (count == 0) {
+      return 0.0;
+    }
+    let total = 0.0;
+    let i = 0;
+    while (i < logits.rows()) {
+      let j = 0;
+      while (j < logits.cols()) {
+        let value = logits.get(i, j);
+        let target = targets.get(i, j);
+        let positive = value > 0.0 ? value : 0.0;
+        total = total + positive - value * target +
+                std.math.log(1.0 + std.math.exp(-std.math.abs(value)));
+        j = j + 1;
+      }
+      i = i + 1;
+    }
+    return total / float(count);
+  }
+
+  export func nll_loss(log_probabilities: Matrix, targets: Vector,
+                       ignore_index: int = -1): number {
+    if (targets.len() != log_probabilities.rows()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "nll_loss target count does not match rows"));
+    }
+    let total = 0.0;
+    let count = 0;
+    let i = 0;
+    while (i < log_probabilities.rows()) {
+      let target = int(targets.get(i));
+      if (target != ignore_index) {
+        if (target < 0 || target >= log_probabilities.cols()) {
+          std.error.fail!(std.error.new(
+            "nn.index", "nll_loss target out of range"));
+        }
+        total = total - log_probabilities.get(i, target);
+        count = count + 1;
+      }
+      i = i + 1;
+    }
+    if (count == 0) {
+      return 0.0;
+    }
+    return total / float(count);
+  }
+
+  export func kl_divergence(p: Matrix, q: Matrix): number {
+    if (p.rows() != q.rows() || p.cols() != q.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "kl_divergence shape mismatch"));
+    }
+    if (p.rows() == 0) {
+      return 0.0;
+    }
+    let total = 0.0;
+    let i = 0;
+    while (i < p.rows()) {
+      let j = 0;
+      while (j < p.cols()) {
+        let pv = p.get(i, j);
+        if (pv > 0.0) {
+          let qv = q.get(i, j);
+          if (qv <= 0.0) {
+            std.error.fail!(std.error.new(
+              "nn.invalid_value", "kl_divergence expects positive q"));
+          }
+          total = total + pv * (std.math.log(pv) - std.math.log(qv));
+        }
+        j = j + 1;
+      }
+      i = i + 1;
+    }
+    return total / float(p.rows());
+  }
+
+  func _penalty_values(logits: Vector): list {
+    return std.tensor.to_list(logits.to_tensor());
+  }
+
+  export func repetition_penalty(logits: Vector, tokens: Vector,
+                                 penalty: number): Vector {
+    if (penalty <= 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "repetition_penalty must be positive"));
+    }
+    let dtype = std.tensor.dtype(logits.to_tensor());
+    let values = _penalty_values(logits);
+    for (let raw in std.tensor.to_list(tokens.to_tensor())) {
+      let token = int(raw);
+      if (token >= 0 && token < (values).length()) {
+        values[token] = values[token] > 0.0
+                            ? values[token] / penalty
+                            : values[token] * penalty;
+      }
+    }
+    return linalg.vector(values, dtype);
+  }
+
+  export func presence_penalty(logits: Vector, tokens: Vector,
+                               penalty: number): Vector {
+    if (penalty < 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "presence_penalty must be non-negative"));
+    }
+    let dtype = std.tensor.dtype(logits.to_tensor());
+    let values = _penalty_values(logits);
+    let seen = {};
+    for (let raw in std.tensor.to_list(tokens.to_tensor())) {
+      let token = int(raw);
+      if (token >= 0 && token < (values).length() && !std.dict.has(seen, token)) {
+        seen[token] = true;
+        values[token] = values[token] - penalty;
+      }
+    }
+    return linalg.vector(values, dtype);
+  }
+
+  export func frequency_penalty(logits: Vector, tokens: Vector,
+                                penalty: number): Vector {
+    if (penalty < 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "frequency_penalty must be non-negative"));
+    }
+    let dtype = std.tensor.dtype(logits.to_tensor());
+    let values = _penalty_values(logits);
+    let counts = {};
+    for (let raw in std.tensor.to_list(tokens.to_tensor())) {
+      let token = int(raw);
+      if (token >= 0 && token < (values).length()) {
+        counts[token] = std.dict.get(counts, token, 0) + 1;
+      }
+    }
+    for (let token in std.dict.keys(counts)) {
+      values[token] = values[token] - penalty * float(counts[token]);
+    }
+    return linalg.vector(values, dtype);
+  }
+
+  export func xavier_uniform(fan_in: int, fan_out: int,
+                             dtype: string = "f64"): Matrix {
+    if (fan_in <= 0 || fan_out <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "xavier_uniform fan sizes must be positive"));
+    }
+    let limit = std.math.sqrt(6.0 / float(fan_in + fan_out));
+    let rows = [];
+    let i = 0;
+    while (i < fan_out) {
+      let row = [];
+      let j = 0;
+      while (j < fan_in) {
+        row = std.list.append(row, (std.random.float() * 2.0 - 1.0) * limit);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func kaiming_uniform(fan_in: int, fan_out: int,
+                              dtype: string = "f64"): Matrix {
+    if (fan_in <= 0 || fan_out <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "kaiming_uniform fan sizes must be positive"));
+    }
+    let limit = std.math.sqrt(6.0 / float(fan_in));
+    let rows = [];
+    let i = 0;
+    while (i < fan_out) {
+      let row = [];
+      let j = 0;
+      while (j < fan_in) {
+        row = std.list.append(row, (std.random.float() * 2.0 - 1.0) * limit);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func linear_batch(x: tensor, weight: Matrix,
+                           bias = null): tensor {
+    let shape = std.tensor.shape(x);
+    if ((shape).length() < 2) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "linear_batch requires rank >= 2"));
+    }
+    let width = shape[(shape).length() - 1];
+    if (width != weight.rows()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "linear_batch input/weight shapes do not match"));
+    }
+    let rows = std.tensor.numel(x) / width;
+    let flat = std.tensor.reshape(
+      std.tensor.contiguous(x), [rows, width]);
+    let projected = linear(Matrix.new(flat), weight, bias).to_tensor();
+    let out_shape = [];
+    let i = 0;
+    while (i + 1 < (shape).length()) {
+      out_shape = std.list.append(out_shape, shape[i]);
+      i = i + 1;
+    }
+    out_shape = std.list.append(out_shape, weight.cols());
+    return std.tensor.reshape(projected, out_shape);
+  }
+
+  export func rope(x: Matrix, position_offset: int = 0,
+                   base: number = 10000.0): Matrix {
+    let dim = x.cols();
+    if (dim % 2 != 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "rope requires an even feature dimension"));
+    }
+    let dtype = std.tensor.dtype(x.to_tensor());
+    let rows = [];
+    let pos = 0;
+    while (pos < x.rows()) {
+      let row = [];
+      let i = 0;
+      while (i < dim) {
+        let theta = float(pos + position_offset) /
+                    std.math.pow(base, float(i) / float(dim));
+        let c = std.math.cos(theta);
+        let s = std.math.sin(theta);
+        let a = x.get(pos, i);
+        let b = x.get(pos, i + 1);
+        row = std.list.append(row, a * c - b * s);
+        row = std.list.append(row, a * s + b * c);
+        i = i + 2;
+      }
+      rows = std.list.append(rows, row);
+      pos = pos + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, dim], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  func _concat_rows(a: Matrix, b: Matrix): Matrix {
+    if (a.cols() != b.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "cache append shape mismatch"));
+    }
+    let dtype = std.tensor.dtype(a.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < a.rows()) {
+      rows = std.list.append(rows, std.tensor.to_list(a.row(i).to_tensor()));
+      i = i + 1;
+    }
+    i = 0;
+    while (i < b.rows()) {
+      rows = std.list.append(rows, std.tensor.to_list(b.row(i).to_tensor()));
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, a.cols()], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func kv_cache_new(dim: int, dtype: string = "f64"): KvCache {
+    return KvCache {
+      keys: Matrix.new(std.tensor.zeros([0, dim], dtype)),
+      values: Matrix.new(std.tensor.zeros([0, dim], dtype))
+    };
+  }
+
+  export func kv_cache_append(cache: KvCache, keys: Matrix,
+                              values: Matrix): KvCache {
+    if (keys.rows() != values.rows() || keys.cols() != values.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "kv_cache_append key/value shape mismatch"));
+    }
+    return KvCache {
+      keys: _concat_rows(cache.keys, keys),
+      values: _concat_rows(cache.values, values)
+    };
+  }
+
+  export func kv_cache_len(cache: KvCache): int {
+    return cache.keys.rows();
+  }
+
+  export func kv_cache_attention(query: Matrix, cache: KvCache,
+                                 causal: bool = false, mask = null): Matrix {
+    return attention(query, cache.keys, cache.values, causal, mask);
+  }
+
+  export func multi_head_attention_projected(
+    query: Matrix, key: Matrix, value: Matrix,
+    weight_q: Matrix, weight_k: Matrix, weight_v: Matrix, weight_o: Matrix,
+    heads: int, causal: bool = false, mask = null): Matrix {
+    let q = linear(query, weight_q);
+    let k = linear(key, weight_k);
+    let v = linear(value, weight_v);
+    let merged = multi_head_attention(q, k, v, heads, causal, mask);
+    return linear(merged, weight_o);
+  }
+
   impl Linear {
     func forward(self, x: Matrix): Matrix {
       return linear(x, self.weight, self.bias);
@@ -668,7 +1140,7 @@ package nn {
 
   impl LayerNorm {
     func forward(self, x: Matrix): Matrix {
-      return layer_norm(x, self.eps);
+      return layer_norm(x, self.eps, self.weight, self.bias);
     }
   }
 
@@ -689,6 +1161,16 @@ package nn {
   impl Mlp {
     func forward(self, x: Matrix): Matrix {
       return self.second.forward(relu(self.first.forward(x)));
+    }
+  }
+
+  impl Sequential {
+    func forward(self, x) {
+      let current = x;
+      for (let layer in self.layers) {
+        current = layer.forward(current);
+      }
+      return current;
     }
   }
 }

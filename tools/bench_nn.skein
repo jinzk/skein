@@ -110,6 +110,15 @@ func check_results() {
   if (std.tensor.shape(out)[0] != 1) {
     die("transformer block shape mismatch");
   }
+
+  let image = std.tensor.from_list([[
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]
+  ]]);
+  let kernel = std.tensor.from_list([[[[1.0, 0.0], [0.0, -1.0]]]]);
+  if (!std.tensor.all_close(
+        nn.conv2d(image, kernel), nn.conv2d_naive(image, kernel))) {
+    die("conv2d_gemm result mismatch");
+  }
 }
 
 func main(options) {
@@ -133,6 +142,12 @@ func main(options) {
     nn.multi_head_attention_batch(q, k, v, heads);
   }, iterations);
 
+  let image = std.tensor.full([1, 4, 16, 16], 0.1);
+  let kernel = std.tensor.full([8, 4, 3, 3], 0.05);
+  let conv_ms = time_ms(func() {
+    nn.conv2d_gemm(image, kernel, null, 1, 1);
+  }, iterations);
+
   std.console.write_line("nn benchmark: batch=" + str(batch) +
                          " seq=" + str(seq) + " dim=" + str(dim) +
                          " heads=" + str(heads) +
@@ -142,6 +157,8 @@ func main(options) {
   std.console.write_line("  nn.attention_batch             " +
                          str(attention_ms) + " ms");
   std.console.write_line("  nn.multi_head_attention_batch  " + str(mha_ms) +
+                         " ms");
+  std.console.write_line("  nn.conv2d_gemm                 " + str(conv_ms) +
                          " ms");
 
   if (options["check"]) {

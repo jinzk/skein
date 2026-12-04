@@ -1265,7 +1265,11 @@ nn.layer_norm(x[, eps[, weight[, bias]]]) -> Matrix
 nn.rms_norm(x[, eps[, weight]])   -> Matrix
 nn.dropout(x[, p[, training]]) -> Matrix
 nn.batch_norm(x, mean, variance[, weight[, bias[, eps]]]) -> tensor
+nn.group_norm(x, num_groups[, weight[, bias[, eps]]]) -> tensor
 nn.conv2d(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
+nn.conv2d_gemm(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
+nn.conv2d_naive(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
+nn.conv1d(x, weight[, bias[, stride[, padding[, dilation[, groups]]]]]) -> tensor
 nn.max_pool2d(x, kernel[, stride[, padding]]) -> tensor
 nn.avg_pool2d(x, kernel[, stride[, padding]]) -> tensor
 nn.global_avg_pool2d(x) -> Matrix
@@ -1364,8 +1368,14 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 - `nn.dropout` 在 `training = false` 时是 no-op；训练模式使用按元素随机掩码；
 - `nn.batch_norm` 接受 rank-2 或 rank-4 tensor，按 channel 使用给定的
   mean / variance；weight / bias 可选，长度必须等于 channel 数；
+- `nn.group_norm` 对 rank-4 `[N, C, H, W]` 按 group 归一化，
+  `num_groups` 必须整除 channel 数；weight / bias 为按 channel 的可选 affine；
 - `nn.conv2d` 接受 `[N, C, H, W]` 输入和 `[outC, inC/groups, KH, KW]`
-  权重，支持 stride / padding / dilation / groups；当前为脚本级朴素实现；
+  权重，支持 stride / padding / dilation / groups；默认走
+  `conv2d_gemm`（im2col + matmul）路径，`conv2d_naive` 保留逐元素参考实现，
+  两者数值一致；
+- `nn.conv1d` 接受 `[N, C, L]` 输入和 `[outC, inC/groups, K]` 权重，内部
+  提升为高度 1 的 `conv2d_gemm`；
 - `nn.max_pool2d` / `avg_pool2d` 接受 rank-4 tensor 和方形 kernel；
   `global_avg_pool2d` 返回 `[N, C]` Matrix；
 - `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回

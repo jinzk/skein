@@ -768,4 +768,67 @@ ts_test("nn beam search length penalty and generate_beam", func() {
   ts_eq(std.tensor.to_list(none), [0]);
 });
 
+ts_test("nn gemm conv group norm and conv1d", func() {
+  let single = std.tensor.from_list([[[
+    [1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0],
+    [9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]
+  ]]]);
+  let image = std.tensor.from_list([[
+    [[1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0],
+     [9.0, 10.0, 11.0, 12.0], [13.0, 14.0, 15.0, 16.0]],
+    [[16.0, 15.0, 14.0, 13.0], [12.0, 11.0, 10.0, 9.0],
+     [8.0, 7.0, 6.0, 5.0], [4.0, 3.0, 2.0, 1.0]]
+  ]]);
+  let kernel = std.tensor.from_list([[[[1.0, 0.0], [0.0, -1.0]]]]);
+  let bias = linalg.vector([0.5]);
+
+  ts_true(std.tensor.all_close(
+    nn.conv2d(single, kernel, bias),
+    nn.conv2d_naive(single, kernel, bias)));
+  ts_true(std.tensor.all_close(
+    nn.conv2d(single, kernel, bias, 2, 1),
+    nn.conv2d_naive(single, kernel, bias, 2, 1)));
+  ts_true(std.tensor.all_close(
+    nn.conv2d_gemm(single, kernel, bias, 2, 1),
+    nn.conv2d_naive(single, kernel, bias, 2, 1)));
+
+  let kernel3 = std.tensor.from_list([[[
+    [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]
+  ]]]);
+  ts_true(std.tensor.all_close(
+    nn.conv2d(single, kernel3, null, 1, 2, 2),
+    nn.conv2d_naive(single, kernel3, null, 1, 2, 2)));
+
+  let gkernel = std.tensor.from_list([
+    [[[1.0, 0.0], [0.0, 0.0]]],
+    [[[0.0, 0.0], [0.0, 1.0]]]
+  ]);
+  ts_true(std.tensor.all_close(
+    nn.conv2d(image, gkernel, null, 1, 0, 1, 2),
+    nn.conv2d_naive(image, gkernel, null, 1, 0, 1, 2)));
+
+  let signal = std.tensor.from_list([[
+    [1.0, 2.0, 3.0, 4.0], [4.0, 3.0, 2.0, 1.0]
+  ]]);
+  let w1 = std.tensor.from_list([[[1.0, 1.0], [1.0, -1.0]]]);
+  let conv = nn.conv1d(signal, w1);
+  ts_eq(std.tensor.shape(conv), [1, 1, 3]);
+  ts_eq(std.tensor.to_list(conv), [4.0, 6.0, 8.0]);
+
+  let gn = nn.group_norm(image, 2,
+    linalg.vector([1.0, 1.0]), linalg.vector([0.0, 0.0]));
+  ts_eq(std.tensor.shape(gn), [1, 2, 4, 4]);
+  let gflat = std.tensor.to_list(gn);
+  let first = 0.0;
+  let second = 0.0;
+  let i = 0;
+  while (i < 16) {
+    first = first + gflat[i];
+    second = second + gflat[16 + i];
+    i = i + 1;
+  }
+  ts_true(std.math.abs(first) < 0.000001);
+  ts_true(std.math.abs(second) < 0.000001);
+});
+
 ts_finish();

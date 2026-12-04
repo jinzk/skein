@@ -1304,6 +1304,7 @@ nn.Transformer { ... }.prefill(tokens) -> dict
 nn.Transformer { ... }.new_cache(batch[, dtype]) -> list
 nn.Transformer { ... }.forward_cached(tokens, cache) -> dict
 nn.Transformer { ... }.generate(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
+nn.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
 nn.Transformer { ... }.state_dict() / .load_state_dict(state)
 Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock
   .state_dict() / .load_state_dict(state)
@@ -1415,7 +1416,9 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   做增量 decode 并返回 `{"logits", "cache"}`；`generate` 复用 prefill cache
   逐 token 增量生成，返回 `i64` token tensor；`strategy` 支持 `greedy` /
   `sample` / `top_k` / `top_p`，`eos >= 0` 时遇到该 token 停止；
-  `state_dict()` / `load_state_dict(state)` 保存全部子层参数；
+  `generate_batch(prompt, ...)` 接受 rank-2 `[B, T]` prompt，逐 batch 采样并
+  batched decode，返回 `[B, T + max_new_tokens]` i64 tensor；已结束的序列
+  用 `eos` 补齐；`state_dict()` / `load_state_dict(state)` 保存全部子层参数；
 - `nn.beam_search(step, prompt, beam_width, max_length[, eos])` 用 `step`
   回调逐步生成 logits，返回按分数降序的 token Vector 列表；`eos >= 0` 时
   遇到该 token 结束该 beam；

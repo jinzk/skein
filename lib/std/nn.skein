@@ -2657,6 +2657,90 @@ package nn {
       return std.tensor.from_list(output.build(), "i64");
     }
 
+    func generate_batch(self, prompt: tensor, max_new_tokens: int,
+                        strategy: string = "greedy",
+                        temperature: number = 1.0,
+                        top_k_value: int = 0, top_p_value: number = 1.0,
+                        eos: int = -1): tensor {
+      let shape = std.tensor.shape(prompt);
+      if ((shape).length() != 2 || shape[0] == 0 || shape[1] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "Transformer.generate_batch requires a non-empty rank-2 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let batch = shape[0];
+      let prompt_len = shape[1];
+      let vocab = self.lm_head.cols();
+      let flat = std.tensor.to_list(std.tensor.contiguous(prompt));
+      let rows = [];
+      let b = 0;
+      while (b < batch) {
+        let row = [];
+        let t = 0;
+        while (t < prompt_len) {
+          row = std.list.append(row, int(flat[b * prompt_len + t]));
+          t = t + 1;
+        }
+        rows = std.list.append(rows, row);
+        b = b + 1;
+      }
+      if (max_new_tokens == 0) {
+        return std.tensor.from_list(rows, "i64");
+      }
+      let state = self.prefill(prompt);
+      let last = Matrix.new(std.tensor.reshape(
+        std.tensor.slice(state["logits"], 1, prompt_len - 1, prompt_len),
+        [batch, vocab]));
+      let next = [];
+      let finished = [];
+      b = 0;
+      while (b < batch) {
+        next = std.list.append(next, self._sample_token(
+          Vector.new(last.row(b).to_tensor()), strategy, temperature,
+          top_k_value, top_p_value));
+        finished = std.list.append(finished, 0);
+        b = b + 1;
+      }
+      let step = 0;
+      while (step < max_new_tokens) {
+        let feed = [];
+        b = 0;
+        while (b < batch) {
+          rows[b] = std.list.append(rows[b], next[b]);
+          if (eos >= 0 && next[b] == eos) {
+            finished[b] = 1;
+          }
+          let pad = finished[b] == 1 ? (eos >= 0 ? eos : next[b]) : next[b];
+          feed = std.list.append(feed, [pad]);
+          b = b + 1;
+        }
+        if (step + 1 < max_new_tokens) {
+          let advanced = self.forward_cached(
+            std.tensor.from_list(feed, "i32"), state["cache"]);
+          state = {"logits": advanced["logits"], "cache": advanced["cache"]};
+          last = Matrix.new(
+            std.tensor.reshape(advanced["logits"], [batch, vocab]));
+          b = 0;
+          while (b < batch) {
+            if (finished[b] == 0) {
+              next[b] = self._sample_token(
+                Vector.new(last.row(b).to_tensor()), strategy, temperature,
+                top_k_value, top_p_value);
+            } else {
+              next[b] = eos >= 0 ? eos : next[b];
+            }
+            b = b + 1;
+          }
+        }
+        step = step + 1;
+      }
+      return std.tensor.from_list(rows, "i64");
+    }
+
     func state_dict(self): dict {
       let blocks = [];
       for (let block in self.blocks) {

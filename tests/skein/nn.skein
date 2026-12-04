@@ -677,4 +677,50 @@ ts_test("nn transformer generation", func() {
   ts_eq(std.tensor.shape(prefill["cache"][0]["keys"])[1], 3);
 });
 
+ts_test("nn transformer batched generation", func() {
+  let identity = linalg.identity(2);
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: "relu"
+  };
+  let model = Transformer {
+    embedding: linalg.matrix(
+      [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0]]),
+    blocks: [block],
+    final_norm: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    lm_head: linalg.matrix(
+      [[1.0, 0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 0.0]]),
+    position_embedding: linalg.matrix(
+      [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
+  };
+  let prompt = std.tensor.from_list([[0, 1], [2, 3]], "i32");
+  let batched = model.generate_batch(prompt, 2);
+  ts_eq(std.tensor.shape(batched), [2, 4]);
+
+  let single0 = std.tensor.to_list(model.generate(
+    std.tensor.from_list([0, 1], "i32"), 2));
+  let single1 = std.tensor.to_list(model.generate(
+    std.tensor.from_list([2, 3], "i32"), 2));
+  let flat = std.tensor.to_list(batched);
+  let i = 0;
+  while (i < 4) {
+    ts_eq(flat[i], single0[i]);
+    ts_eq(flat[4 + i], single1[i]);
+    i = i + 1;
+  }
+
+  let none = model.generate_batch(prompt, 0);
+  ts_eq(std.tensor.to_list(none), [0, 1, 2, 3]);
+});
+
 ts_finish();

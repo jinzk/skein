@@ -1124,12 +1124,13 @@ package nn {
   export func multi_head_attention_projected(
     query: Matrix, key: Matrix, value: Matrix,
     weight_q: Matrix, weight_k: Matrix, weight_v: Matrix, weight_o: Matrix,
-    heads: int, causal: bool = false, mask = null): Matrix {
-    let q = linear(query, weight_q);
-    let k = linear(key, weight_k);
-    let v = linear(value, weight_v);
+    heads: int, causal: bool = false, mask = null,
+    bias_q = null, bias_k = null, bias_v = null, bias_o = null): Matrix {
+    let q = linear(query, weight_q, bias_q);
+    let k = linear(key, weight_k, bias_k);
+    let v = linear(value, weight_v, bias_v);
     let merged = multi_head_attention(q, k, v, heads, causal, mask);
-    return linear(merged, weight_o);
+    return linear(merged, weight_o, bias_o);
   }
 
   export func dropout(x: Matrix, p: number = 0.5,
@@ -1466,6 +1467,142 @@ package nn {
     }
     if ((rows).length() == 0) {
       return Matrix.new(std.tensor.zeros([0, shape[1]], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func beam_search(step, prompt: Vector, beam_width: int,
+                          max_length: int, eos: int = -1): list {
+    if (beam_width <= 0 || max_length < 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "beam_search requires positive width and length"));
+    }
+    let beams = [{
+      "tokens": std.tensor.to_list(prompt.to_tensor()),
+      "score": 0.0,
+      "done": false
+    }];
+    let finished = [];
+    let length = prompt.len();
+    while (length < max_length && (beams).length() > 0) {
+      let candidates = [];
+      for (let beam in beams) {
+        if (beam["done"]) {
+          finished = std.list.append(finished, beam);
+          continue;
+        }
+        let tokens = beam["tokens"];
+        let logits = step(linalg.vector(tokens));
+        let ranked = top_k(log_softmax(logits), beam_width);
+        let i = 0;
+        while (i < (ranked["indices"]).length()) {
+          let token = int(ranked["indices"][i]);
+          candidates = std.list.append(candidates, {
+            "tokens": std.list.append(tokens, token),
+            "score": beam["score"] + ranked["values"][i],
+            "done": eos >= 0 && token == eos
+          });
+          i = i + 1;
+        }
+      }
+      if ((candidates).length() == 0) {
+        break;
+      }
+      candidates = std.list.sort_by(
+        candidates, func(item) { return item["score"]; }, {"desc": true});
+      let next = [];
+      let i = 0;
+      while (i < (candidates).length() && i < beam_width) {
+        if (candidates[i]["done"]) {
+          finished = std.list.append(finished, candidates[i]);
+        } else {
+          next = std.list.append(next, candidates[i]);
+        }
+        i = i + 1;
+      }
+      beams = next;
+      length = length + 1;
+    }
+    for (let beam in beams) {
+      finished = std.list.append(finished, beam);
+    }
+    finished = std.list.sort_by(
+      finished, func(item) { return item["score"]; }, {"desc": true});
+    let result = [];
+    for (let beam in finished) {
+      result = std.list.append(
+        result, linalg.vector(beam["tokens"], "f64"));
+    }
+    return result;
+  }
+
+  export func quantize_per_tensor(x: Matrix, bits: int = 8): dict {
+    if (bits < 1 || bits > 16) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "quantize_per_tensor bits must be in 1..16"));
+    }
+    if (x.rows() == 0 || x.cols() == 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "quantize_per_tensor requires a non-empty matrix"));
+    }
+    let minimum = x.get(0, 0);
+    let maximum = x.get(0, 0);
+    let i = 0;
+    while (i < x.rows()) {
+      let j = 0;
+      while (j < x.cols()) {
+        let value = x.get(i, j);
+        minimum = value < minimum ? value : minimum;
+        maximum = value > maximum ? value : maximum;
+        j = j + 1;
+      }
+      i = i + 1;
+    }
+    let limit = 1;
+    let b = 0;
+    while (b < bits) {
+      limit = limit * 2;
+      b = b + 1;
+    }
+    let qmax = limit - 1;
+    let scale = maximum == minimum ? 1.0 : (maximum - minimum) / float(qmax);
+    let zero = int(std.math.round(-minimum / scale));
+    zero = zero < 0 ? 0 : (zero > qmax ? qmax : zero);
+    let rows = [];
+    i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < x.cols()) {
+        let code = int(std.math.round(x.get(i, j) / scale)) + zero;
+        code = code < 0 ? 0 : (code > qmax ? qmax : code);
+        row = std.list.append(row, code);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
+    }
+    return {
+      "scale": scale,
+      "zero_point": zero,
+      "values": linalg.matrix(rows, "i32")
+    };
+  }
+
+  export func dequantize(values: Matrix, scale: number,
+                         zero_point: number, dtype: string = "f64"): Matrix {
+    let rows = [];
+    let i = 0;
+    while (i < values.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < values.cols()) {
+        row = std.list.append(
+          row, (values.get(i, j) - float(zero_point)) * scale);
+        j = j + 1;
+      }
+      rows = std.list.append(rows, row);
+      i = i + 1;
     }
     return linalg.matrix(rows, dtype);
   }

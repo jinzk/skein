@@ -1263,7 +1263,10 @@ nn.kv_cache_new(dim[, dtype]) -> KvCache
 nn.kv_cache_append(cache, keys, values) -> KvCache
 nn.kv_cache_len(cache) -> int
 nn.kv_cache_attention(query, cache[, causal[, mask]]) -> Matrix
-nn.multi_head_attention_projected(q, k, v, wq, wk, wv, wo, heads[, causal[, mask]]) -> Matrix
+nn.multi_head_attention_projected(q, k, v, wq, wk, wv, wo, heads[, causal[, mask[, bq[, bk[, bv[, bo]]]]]]) -> Matrix
+nn.beam_search(step, prompt, beam_width, max_length[, eos]) -> list[Vector]
+nn.quantize_per_tensor(x[, bits]) -> dict
+nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
 nn.Sequential { layers }.forward(x)
 nn.Linear { weight, bias }.forward(x) -> Matrix
 nn.LayerNorm { eps, weight, bias }.forward(x) -> Matrix
@@ -1336,7 +1339,13 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   `kv_cache_append` 追加同 shape 的 K/V，`kv_cache_len` 返回当前长度，
   `kv_cache_attention` 用 query 对 cache 做 attention；
 - `nn.multi_head_attention_projected` 依次对 q/k/v 做线性投影，调用
-  `multi_head_attention`，再对输出做 `weight_o` 投影；
+  `multi_head_attention`，再对输出做 `weight_o` 投影；可选 `bq` / `bk` /
+  `bv` / `bo` 是各投影的 bias；
+- `nn.beam_search(step, prompt, beam_width, max_length[, eos])` 用 `step`
+  回调逐步生成 logits，返回按分数降序的 token Vector 列表；`eos >= 0` 时
+  遇到该 token 结束该 beam；
+- `nn.quantize_per_tensor` 返回 `{"scale", "zero_point", "values"}`，
+  `values` 是 i32 量化矩阵；`nn.dequantize` 还原为实数 Matrix；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；
 - `nn.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
   `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；

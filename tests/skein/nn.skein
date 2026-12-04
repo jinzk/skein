@@ -363,4 +363,29 @@ ts_test("nn batch norm conv and pooling", func() {
   ts_true(std.math.abs(gap.get(0, 0) - 5.0) < 0.000000001);
 });
 
+ts_test("nn beam search and quantization", func() {
+  let step = func(tokens) { return linalg.vector([0.0, 1.0, 0.0]); };
+  let beams = nn.beam_search(step, linalg.vector([]), 2, 3);
+  ts_true((beams).length() > 0);
+  ts_eq(std.tensor.to_list(beams[0].to_tensor()), [1.0, 1.0, 1.0]);
+  let stopped = nn.beam_search(step, linalg.vector([]), 1, 3, 1);
+  ts_eq(std.tensor.to_list(stopped[0].to_tensor()), [1.0]);
+
+  let source = linalg.matrix([[-1.0, 0.0, 1.0]]);
+  let packed = nn.quantize_per_tensor(source, 8);
+  let restored = nn.dequantize(
+    packed["values"], packed["scale"], packed["zero_point"]);
+  ts_eq(std.tensor.shape(restored.to_tensor()), [1, 3]);
+  ts_true(std.math.abs(restored.get(0, 0) + 1.0) < 0.01);
+  ts_true(std.math.abs(restored.get(0, 2) - 1.0) < 0.01);
+
+  let identity = linalg.identity(2);
+  let zero = linalg.vector([0.0, 0.0]);
+  let biased = nn.multi_head_attention_projected(
+    linalg.matrix([[1.0, 2.0]]), linalg.matrix([[1.0, 2.0]]),
+    linalg.matrix([[1.0, 2.0]]), identity, identity, identity, identity,
+    1, false, null, zero, zero, zero, zero);
+  ts_eq(std.tensor.shape(biased.to_tensor()), [1, 2]);
+});
+
 ts_finish();

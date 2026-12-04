@@ -1270,7 +1270,10 @@ nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantize_per_channel(x[, bits]) -> dict
 nn.dequantize_per_channel(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantized_linear(x, packed[, bias]) -> Matrix
+nn.fused_add_layer_norm(x, residual[, weight[, bias[, eps]]]) -> Matrix
 nn.Sequential { layers }.forward(x)
+Linear / LayerNorm / Embedding / Mlp / Sequential
+  .state_dict() / .load_state_dict(state)
 nn.Linear { weight, bias }.forward(x) -> Matrix
 nn.LayerNorm { eps, weight, bias }.forward(x) -> Matrix
 nn.Embedding { table }.forward(indices) -> Matrix
@@ -1353,7 +1356,12 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   `scale` / `zero_point` 和 i32 `values`；`dequantize_per_channel`
   使用对应行的 scale / zero 还原；`quantized_linear` 接受该 dict，
   还原权重后执行 `linear`；
+- `fused_add_layer_norm(x, residual, ...)` 计算 `x + residual` 后做 layer
+  normalization；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；
+- `Linear` / `LayerNorm` / `Embedding` / `Mlp` / `Sequential` 提供
+  `state_dict()` / `load_state_dict(state)`，用于在脚本层保存和恢复参数；
+  不负责模型文件、tokenizer 或跨进程序列化；
 - `nn.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
   `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；
 - `nn.MultiHeadAttention` 封装 `multi_head_attention`，通过

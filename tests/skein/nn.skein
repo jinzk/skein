@@ -409,4 +409,50 @@ ts_test("nn per-channel quantization", func() {
   ts_true(qout.all_close(reference));
 });
 
+ts_test("nn state dict and fused helpers", func() {
+  let identity = linalg.identity(2);
+  let linear_layer = Linear {
+    weight: identity,
+    bias: linalg.vector([1.0, 2.0])
+  };
+  let state = linear_layer.state_dict();
+  let restored = Linear {
+    weight: identity,
+    bias: linalg.vector([0.0, 0.0])
+  }.load_state_dict(state);
+  ts_eq(std.tensor.to_list(restored.forward(linalg.matrix([[1.0, 2.0]]))
+    .to_tensor()), [2.0, 4.0]);
+
+  let normalizer = LayerNorm {
+    eps: 0.00001,
+    weight: linalg.vector([1.0, 1.0]),
+    bias: linalg.vector([0.0, 0.0])
+  };
+  let norm_state = normalizer.state_dict();
+  let norm_restored = LayerNorm { eps: 0.1 }.load_state_dict(norm_state);
+  ts_true(norm_restored.forward(linalg.matrix([[1.0, 2.0]])).all_close(
+    normalizer.forward(linalg.matrix([[1.0, 2.0]]))));
+
+  let sequential = Sequential {
+    layers: [
+      Linear { weight: identity, bias: linalg.vector([0.0, 0.0]) },
+      Linear { weight: identity, bias: linalg.vector([1.0, 1.0]) }
+    ]
+  };
+  let sequential_state = sequential.state_dict();
+  let sequential_restored = Sequential {
+    layers: [
+      Linear { weight: identity, bias: linalg.vector([0.0, 0.0]) },
+      Linear { weight: identity, bias: linalg.vector([0.0, 0.0]) }
+    ]
+  }.load_state_dict(sequential_state);
+  ts_eq(std.tensor.to_list(sequential_restored.forward(
+    linalg.matrix([[1.0, 2.0]])).to_tensor()), [2.0, 3.0]);
+
+  let residual = linalg.matrix([[1.0, 1.0]]);
+  ts_eq(std.tensor.shape(nn.fused_add_layer_norm(
+    linalg.matrix([[1.0, 2.0]]), residual).to_tensor()), [1, 2]);
+
+});
+
 ts_finish();

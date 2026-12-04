@@ -1690,9 +1690,28 @@ package nn {
     return linear(x, weight, bias);
   }
 
+  export func fused_add_layer_norm(x: Matrix, residual: Matrix,
+                                   weight = null, bias = null,
+                                   eps: number = 0.00001): Matrix {
+    let sum = Matrix.new(std.tensor.add(
+      x.to_tensor(), residual.to_tensor()));
+    return layer_norm(sum, eps, weight, bias);
+  }
+
   impl Linear {
     func forward(self, x: Matrix): Matrix {
       return linear(x, self.weight, self.bias);
+    }
+
+    func state_dict(self): dict {
+      return {"weight": self.weight, "bias": self.bias};
+    }
+
+    func load_state_dict(self, state: dict): Linear {
+      return Linear {
+        weight: state["weight"],
+        bias: state["bias"]
+      };
     }
   }
 
@@ -1700,11 +1719,35 @@ package nn {
     func forward(self, x: Matrix): Matrix {
       return layer_norm(x, self.eps, self.weight, self.bias);
     }
+
+    func state_dict(self): dict {
+      return {
+        "eps": self.eps,
+        "weight": self.weight,
+        "bias": self.bias
+      };
+    }
+
+    func load_state_dict(self, state: dict): LayerNorm {
+      return LayerNorm {
+        eps: state["eps"],
+        weight: state["weight"],
+        bias: state["bias"]
+      };
+    }
   }
 
   impl Embedding {
     func forward(self, indices: Vector): Matrix {
       return embedding_lookup(self.table, indices);
+    }
+
+    func state_dict(self): dict {
+      return {"table": self.table};
+    }
+
+    func load_state_dict(self, state: dict): Embedding {
+      return Embedding { table: state["table"] };
     }
   }
 
@@ -1720,6 +1763,26 @@ package nn {
     func forward(self, x: Matrix): Matrix {
       return self.second.forward(relu(self.first.forward(x)));
     }
+
+    func state_dict(self): dict {
+      return {
+        "first": self.first.state_dict(),
+        "second": self.second.state_dict()
+      };
+    }
+
+    func load_state_dict(self, state: dict): Mlp {
+      return Mlp {
+        first: Linear {
+          weight: state["first"]["weight"],
+          bias: state["first"]["bias"]
+        },
+        second: Linear {
+          weight: state["second"]["weight"],
+          bias: state["second"]["bias"]
+        }
+      };
+    }
   }
 
   impl Sequential {
@@ -1729,6 +1792,29 @@ package nn {
         current = layer.forward(current);
       }
       return current;
+    }
+
+    func state_dict(self): list {
+      let states = [];
+      for (let layer in self.layers) {
+        states = std.list.append(states, layer.state_dict());
+      }
+      return states;
+    }
+
+    func load_state_dict(self, states: list): Sequential {
+      if ((states).length() != (self.layers).length()) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch", "Sequential state length mismatch"));
+      }
+      let layers = [];
+      let i = 0;
+      while (i < (self.layers).length()) {
+        layers = std.list.append(
+          layers, self.layers[i].load_state_dict(states[i]));
+        i = i + 1;
+      }
+      return Sequential { layers: layers };
     }
   }
 }

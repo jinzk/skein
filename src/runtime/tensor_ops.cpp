@@ -619,3 +619,285 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
     return true;
 }
 
+namespace {
+
+bool mul_size(std::size_t a, std::size_t b, std::size_t *out) {
+    if (a != 0 && b > std::numeric_limits<std::size_t>::max() / a)
+        return false;
+    *out = a * b;
+    return true;
+}
+
+bool add_size(std::size_t a, std::size_t b, std::size_t *out) {
+    if (a > std::numeric_limits<std::size_t>::max() - b)
+        return false;
+    *out = a + b;
+    return true;
+}
+
+bool product_size(const std::vector<std::size_t> &shape, std::size_t begin,
+                  std::size_t end, std::size_t *out) {
+    std::size_t value = 1;
+    for (std::size_t i = begin; i < end; ++i) {
+        if (shape[i] != 0 &&
+            value > std::numeric_limits<std::size_t>::max() / shape[i])
+            return false;
+        value *= shape[i];
+    }
+    *out = value;
+    return true;
+}
+
+} // namespace
+
+bool tensor_broadcast_to(const tensor_storage_ptr &src,
+                         const std::vector<std::size_t> &shape,
+                         tensor_storage_ptr *out, tensor_error *error) {
+    if (!src) {
+        fail(error, "tensor.shape", "cannot broadcast an empty tensor");
+        return false;
+    }
+    if (shape.size() < src->rank() || shape.size() > 8) {
+        fail(error, "tensor.rank", "broadcast target rank is invalid");
+        return false;
+    }
+    if (!src->is_contiguous()) {
+        fail(error, "tensor.not_contiguous",
+             "broadcast_to requires a contiguous source");
+        return false;
+    }
+    const std::size_t shift = shape.size() - src->rank();
+    for (std::size_t i = 0; i < src->rank(); ++i) {
+        const std::size_t target = shape[shift + i];
+        if (src->shape[i] != 1 && src->shape[i] != target) {
+            fail(error, "tensor.shape_mismatch",
+                 "broadcast_to cannot expand this dimension");
+            return false;
+        }
+    }
+    tensor_storage_ptr dst = tensor_new_storage(src->dtype, shape, error);
+    if (!dst)
+        return false;
+    const std::size_t count = dst->count();
+    const std::size_t itemsize = src->itemsize();
+    for (std::size_t flat = 0; flat < count; ++flat) {
+        std::size_t remaining = flat;
+        std::size_t src_flat = 0;
+        std::size_t stride = 1;
+        for (std::size_t d = shape.size(); d-- > 0;) {
+            const std::size_t coord = remaining % shape[d];
+            remaining /= shape[d];
+            if (d >= shift) {
+                const std::size_t sd = d - shift;
+                const std::size_t index =
+                    src->shape[sd] == 1 ? 0 : coord;
+                src_flat += index * stride;
+                stride *= src->shape[sd];
+            }
+        }
+        std::memcpy(dst->bytes() + flat * itemsize,
+                    src->bytes() + src->offset + src_flat * itemsize,
+                    itemsize);
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_concat(const std::vector<tensor_storage_ptr> &inputs,
+                   std::size_t dim, tensor_storage_ptr *out,
+                   tensor_error *error) {
+    if (inputs.empty()) {
+        fail(error, "tensor.shape", "concat requires at least one tensor");
+        return false;
+    }
+    const tensor_storage_ptr &first = inputs.front();
+    if (!first || dim >= first->rank()) {
+        fail(error, "tensor.rank", "concat dimension is out of range");
+        return false;
+    }
+    std::vector<std::size_t> shape = first->shape;
+    shape[dim] = 0;
+    for (const auto &input : inputs) {
+        if (!input || input->dtype != first->dtype ||
+            input->rank() != first->rank()) {
+            fail(error, "tensor.dtype_mismatch",
+                 "concat inputs must share rank and dtype");
+            return false;
+        }
+        if (!input->is_contiguous()) {
+            fail(error, "tensor.not_contiguous",
+                 "concat requires contiguous inputs");
+            return false;
+        }
+        for (std::size_t d = 0; d < first->rank(); ++d) {
+            if (d != dim && input->shape[d] != first->shape[d]) {
+                fail(error, "tensor.shape_mismatch",
+                     "concat shapes differ outside the concat dimension");
+                return false;
+            }
+        }
+        shape[dim] += input->shape[dim];
+    }
+    tensor_storage_ptr dst = tensor_new_storage(first->dtype, shape, error);
+    if (!dst)
+        return false;
+    std::size_t outer = 0;
+    std::size_t inner = 0;
+    if (!product_size(first->shape, 0, dim, &outer) ||
+        !product_size(first->shape, dim + 1, first->rank(), &inner)) {
+        fail(error, "tensor.overflow", "concat shape overflows");
+        return false;
+    }
+    const std::size_t itemsize = first->itemsize();
+    std::size_t offset = 0;
+    for (const auto &input : inputs) {
+        const std::size_t block = input->shape[dim] * inner;
+        for (std::size_t o = 0; o < outer; ++o) {
+            std::memcpy(dst->bytes() +
+                            (o * shape[dim] + offset) * inner * itemsize,
+                        input->bytes() + input->offset +
+                            o * block * itemsize,
+                        block * itemsize);
+        }
+        offset += input->shape[dim];
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_split(const tensor_storage_ptr &src, std::size_t dim,
+                  std::size_t parts, std::vector<tensor_storage_ptr> *out,
+                  tensor_error *error) {
+    if (!src || dim >= src->rank() || parts == 0 ||
+        src->shape[dim] % parts != 0) {
+        fail(error, "tensor.shape_mismatch",
+             "split requires an evenly divisible dimension");
+        return false;
+    }
+    const std::size_t part = src->shape[dim] / parts;
+    std::vector<tensor_storage_ptr> result;
+    result.reserve(parts);
+    for (std::size_t i = 0; i < parts; ++i) {
+        std::vector<std::size_t> shape = src->shape;
+        shape[dim] = part;
+        std::size_t offset = src->offset;
+        std::size_t delta = 0;
+        if (!mul_size(i * part, src->strides[dim], &delta) ||
+            !mul_size(delta, src->itemsize(), &delta) ||
+            !add_size(offset, delta, &offset)) {
+            fail(error, "tensor.overflow", "split offset overflows");
+            return false;
+        }
+        tensor_storage_ptr view = tensor_make_view(
+            src, std::move(shape), src->strides, offset, error);
+        if (!view)
+            return false;
+        result.push_back(std::move(view));
+    }
+    if (out)
+        *out = std::move(result);
+    return true;
+}
+
+bool tensor_index_select(const tensor_storage_ptr &src,
+                         const tensor_storage_ptr &indices, std::size_t dim,
+                         tensor_storage_ptr *out, tensor_error *error) {
+    if (!src || !indices || dim >= src->rank() || indices->rank() != 1) {
+        fail(error, "tensor.rank",
+             "index_select requires a vector of indices");
+        return false;
+    }
+    if (indices->dtype != TENSOR_I32 && indices->dtype != TENSOR_I64) {
+        fail(error, "tensor.dtype_mismatch",
+             "index_select indices must be i32 or i64");
+        return false;
+    }
+    if (!src->is_contiguous() || !indices->is_contiguous()) {
+        fail(error, "tensor.not_contiguous",
+             "index_select requires contiguous inputs");
+        return false;
+    }
+    std::vector<std::size_t> shape = src->shape;
+    shape[dim] = indices->count();
+    tensor_storage_ptr dst = tensor_new_storage(src->dtype, shape, error);
+    if (!dst)
+        return false;
+    std::size_t outer = 0;
+    std::size_t inner = 0;
+    if (!product_size(src->shape, 0, dim, &outer) ||
+        !product_size(src->shape, dim + 1, src->rank(), &inner)) {
+        fail(error, "tensor.overflow", "index_select shape overflows");
+        return false;
+    }
+    const std::size_t itemsize = src->itemsize();
+    const std::size_t src_dim = src->shape[dim];
+    for (std::size_t o = 0; o < outer; ++o) {
+        for (std::size_t k = 0; k < indices->count(); ++k) {
+            std::int64_t index = 0;
+            if (indices->dtype == TENSOR_I32) {
+                std::int32_t narrow = 0;
+                std::memcpy(&narrow, indices->bytes() + indices->offset +
+                                        k * sizeof(narrow), sizeof(narrow));
+                index = narrow;
+            } else {
+                std::memcpy(&index, indices->bytes() + indices->offset +
+                                       k * sizeof(index), sizeof(index));
+            }
+            if (index < 0 || static_cast<std::size_t>(index) >= src_dim) {
+                fail(error, "tensor.index", "index_select index out of range");
+                return false;
+            }
+            std::memcpy(dst->bytes() + (o * shape[dim] + k) * inner * itemsize,
+                        src->bytes() + src->offset +
+                            (o * src_dim + static_cast<std::size_t>(index)) *
+                                inner * itemsize,
+                        inner * itemsize);
+        }
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_bmm(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                tensor_storage_ptr *out, tensor_error *error) {
+    if (!a || !b || a->rank() != 3 || b->rank() != 3) {
+        fail(error, "tensor.rank", "bmm requires rank-3 operands");
+        return false;
+    }
+    if (a->dtype != b->dtype || a->shape[0] != b->shape[0] ||
+        a->shape[2] != b->shape[1]) {
+        fail(error, "tensor.shape_mismatch", "bmm operand shapes do not match");
+        return false;
+    }
+    if (!a->is_contiguous() || !b->is_contiguous()) {
+        fail(error, "tensor.not_contiguous", "bmm requires contiguous operands");
+        return false;
+    }
+    const std::size_t batches = a->shape[0];
+    const std::size_t m = a->shape[1];
+    const std::size_t k = a->shape[2];
+    const std::size_t n = b->shape[2];
+    tensor_storage_ptr dst =
+        tensor_new_storage(a->dtype, {batches, m, n}, error);
+    if (!dst)
+        return false;
+    const std::size_t itemsize = a->itemsize();
+    for (std::size_t batch = 0; batch < batches; ++batch) {
+        tensor_storage_ptr av = tensor_make_view(
+            a, {m, k}, {k, 1}, a->offset + batch * m * k * itemsize, error);
+        tensor_storage_ptr bv = tensor_make_view(
+            b, {k, n}, {n, 1}, b->offset + batch * k * n * itemsize, error);
+        if (!av || !bv) {
+            fail(error, "tensor.shape", "bmm view creation failed");
+            return false;
+        }
+        tensor_storage_ptr product;
+        if (!tensor_matmul(av, bv, &product, error))
+            return false;
+        std::memcpy(dst->bytes() + batch * m * n * itemsize,
+                    product->bytes() + product->offset, m * n * itemsize);
+    }
+    *out = std::move(dst);
+    return true;
+}
+

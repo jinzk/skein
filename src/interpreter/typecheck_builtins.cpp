@@ -1861,6 +1861,20 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({tensor_type()}, tensor_type());
         case B_tensor_from_parts:
             return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
+        case B_tensor_bmm:
+            return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
+        case B_tensor_broadcast_to:
+            return builtin_sig({tensor_type(), poly_list(integer())},
+                               tensor_type());
+        case B_tensor_concat:
+            return builtin_sig({poly_list(tensor_type()), integer()},
+                               tensor_type());
+        case B_tensor_split:
+            return builtin_sig({tensor_type(), integer(), integer()},
+                               poly_list(tensor_type()));
+        case B_tensor_gather:
+            return builtin_sig({tensor_type(), tensor_type(), integer()},
+                               tensor_type());
         case B_tensor_to_list:
             return builtin_sig({tensor_type()}, poly_list(any_type()));
         case B_tensor_slice:

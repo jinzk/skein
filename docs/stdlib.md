@@ -856,6 +856,11 @@ tensor.add(a, b) / sub / mul / div        -> tensor
 tensor.neg(t) / scale(t, factor)          -> tensor
 tensor.sum(t) / mean(t) / min(t) / max(t) -> number
 tensor.matmul(a, b)                       -> tensor
+tensor.bmm(a, b)                          -> tensor
+tensor.broadcast_to(t, shape)             -> tensor
+tensor.concat(tensors, dim)               -> tensor
+tensor.split(t, dim, parts)               -> list[tensor]
+tensor.gather(t, indices, dim)            -> tensor
 tensor.equal(a, b)                        -> bool
 tensor.all_close(a, b)                    -> bool
 
@@ -912,6 +917,15 @@ tensor.backend(op[, options])             -> string | null
 - `matmul` 只接受 rank 2，内维必须匹配，结果为 `(m, n)`；非连续输入在
   入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；complex dtype
   使用复数乘法，实部和虚部分别累加；
+- `bmm` 接受 rank-3 `(B, M, K)` 与 `(B, K, N)`，逐 batch 复用 `matmul`，
+  结果为 `(B, M, N)`；
+- `broadcast_to` 从右侧对齐维度，源维度为 1 时扩展到目标维度，其余不匹配报
+  `tensor.shape_mismatch`；只接受连续源 tensor；
+- `concat` 要求所有输入 rank、dtype 一致，除拼接维度外其余维度相同；返回
+  新的 dense tensor；
+- `split(t, dim, parts)` 要求该维可被 `parts` 整除，返回若干共享视图；
+- `gather(t, indices, dim)` 的 `indices` 是 rank-1 `i32` / `i64` tensor，
+  按索引在 `dim` 上选择；越界报 `tensor.index`；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
@@ -1263,7 +1277,17 @@ nn.kv_cache_new(dim[, dtype]) -> KvCache
 nn.kv_cache_append(cache, keys, values) -> KvCache
 nn.kv_cache_len(cache) -> int
 nn.kv_cache_attention(query, cache[, causal[, mask]]) -> Matrix
+nn.multi_layer_kv_cache_new(layers, dim[, dtype]) -> MultiLayerKvCache
+nn.multi_layer_kv_cache_append(cache, keys, values) -> MultiLayerKvCache
+nn.multi_layer_kv_cache_len(cache) -> int
+nn.multi_layer_kv_cache_attention(query, cache, layer[, causal[, mask]]) -> Matrix
 nn.multi_head_attention_projected(q, k, v, wq, wk, wv, wo, heads[, causal[, mask[, bq[, bk[, bv[, bo]]]]]]) -> Matrix
+nn.softmax_last_dim(x) / log_softmax_last_dim(x) -> tensor
+nn.layer_norm_last_dim(x[, eps[, weight[, bias]]]) -> tensor
+nn.rms_norm_last_dim(x[, eps[, weight]]) -> tensor
+nn.attention_batch(q, k, v[, causal[, mask]]) -> tensor
+nn.fused_attention(q, k, v[, causal[, mask]]) -> tensor
+nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask]]) -> tensor
 nn.beam_search(step, prompt, beam_width, max_length[, eos]) -> list[Vector]
 nn.quantize_per_tensor(x[, bits]) -> dict
 nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
@@ -1342,11 +1366,23 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
 - `nn.rope(x[, position_offset[, base]])` 对 `[seq, dim]` 的相邻特征对做
   rotary position embedding；dim 必须为偶数；
 - `KvCache` 保存 `keys` / `values` 两个矩阵；`kv_cache_new` 创建空 cache，
-  `kv_cache_append` 追加同 shape 的 K/V，`kv_cache_len` 返回当前长度，
-  `kv_cache_attention` 用 query 对 cache 做 attention；
+  `kv_cache_append` 用 `tensor.concat` 追加同 shape 的 K/V，`kv_cache_len`
+  返回当前长度，`kv_cache_attention` 用 query 对 cache 做 attention；
+- `MultiLayerKvCache` 保存多层 `KvCache`；`multi_layer_kv_cache_new` 创建
+  `layers` 层空 cache，`multi_layer_kv_cache_append` 接收每层 K/V 列表并
+  逐层追加，`multi_layer_kv_cache_len` 返回层长度，
+  `multi_layer_kv_cache_attention` 对指定 layer 做 attention；
 - `nn.multi_head_attention_projected` 依次对 q/k/v 做线性投影，调用
   `multi_head_attention`，再对输出做 `weight_o` 投影；可选 `bq` / `bk` /
   `bv` / `bo` 是各投影的 bias；
+- `nn.softmax_last_dim` / `log_softmax_last_dim` 对任意 rank tensor 的最后一维
+  做 softmax，保持原 shape；`layer_norm_last_dim` / `rms_norm_last_dim`
+  同样按最后一维归一化，可带 affine weight / bias；
+- `nn.attention_batch` 接受 rank-3 `[B, T, D]` 的 q/k/v，内部用 `tensor.bmm`
+  计算 `B` 个 batch 的 scaled dot-product attention；`fused_attention` 是它的
+  别名；`causal` 要求 q/k 长度相等，`mask` 是 `[Tq, Tk]` Matrix；
+- `nn.multi_head_attention_batch` 在最后一维按 `heads` 切分，对每个 head
+  调用 `attention_batch`，再沿最后一维 concat；
 - `nn.beam_search(step, prompt, beam_width, max_length[, eos])` 用 `step`
   回调逐步生成 logits，返回按分数降序的 token Vector 列表；`eos >= 0` 时
   遇到该 token 结束该 beam；
@@ -5383,6 +5419,11 @@ std.tensor.mean
 std.tensor.min
 std.tensor.max
 std.tensor.matmul
+std.tensor.bmm
+std.tensor.broadcast_to
+std.tensor.concat
+std.tensor.split
+std.tensor.gather
 std.tensor.equal
 std.tensor.all_close
 std.tensor.call

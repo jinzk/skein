@@ -501,6 +501,96 @@ struct value_t *call_tensor_storage_builtin(
                 return raise_tensor_error(error);
             return newtensorval(std::move(storage));
         }
+        case B_tensor_bmm: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            struct tensor_value_t *left = require_tensor(functype, args[0]);
+            struct tensor_value_t *right = require_tensor(functype, args[1]);
+            if (!left || !right)
+                return NULL;
+            tensor_storage_ptr result;
+            if (!tensor_bmm(tensor_storage_of(left), tensor_storage_of(right),
+                            &result, &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_tensor_broadcast_to: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            std::vector<std::size_t> shape;
+            if (!shape_arg(args[1], shape, error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_broadcast_to(tensor_storage_of(value), shape, &result,
+                                     &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_tensor_concat: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            if (!args[0] || args[0]->type != T_list) {
+                yyerror("%s expects a list of tensors",
+                        tensor_builtin_name(functype));
+                return NULL;
+            }
+            std::size_t dim = 0;
+            if (!nonnegative_int_arg(args[1], "concat dimension", dim, error))
+                return raise_tensor_error(error);
+            std::vector<tensor_storage_ptr> inputs;
+            for (struct value_t *item :
+                 ((struct list_value_t *)args[0])->payload->items) {
+                struct tensor_value_t *tensor =
+                    require_tensor(functype, item);
+                if (!tensor)
+                    return NULL;
+                inputs.push_back(tensor_storage_of(tensor));
+            }
+            tensor_storage_ptr result;
+            if (!tensor_concat(inputs, dim, &result, &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_tensor_split: {
+            if (!check_arity(functype, args.size(), 3))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            std::size_t dim = 0;
+            std::size_t parts = 0;
+            if (!nonnegative_int_arg(args[1], "split dimension", dim, error) ||
+                !nonnegative_int_arg(args[2], "split parts", parts, error))
+                return raise_tensor_error(error);
+            std::vector<tensor_storage_ptr> pieces;
+            if (!tensor_split(tensor_storage_of(value), dim, parts, &pieces,
+                              &error))
+                return raise_tensor_error(error);
+            struct list_value_t *out = newlistval();
+            for (auto &piece : pieces)
+                out->payload->items.push_back(newtensorval(std::move(piece)));
+            return (struct value_t *)out;
+        }
+        case B_tensor_gather: {
+            if (!check_arity(functype, args.size(), 3))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            struct tensor_value_t *indices = require_tensor(functype, args[1]);
+            if (!value || !indices)
+                return NULL;
+            std::size_t dim = 0;
+            if (!nonnegative_int_arg(args[2], "gather dimension", dim, error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_index_select(tensor_storage_of(value),
+                                     tensor_storage_of(indices), dim, &result,
+                                     &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
         case B_tensor_to_list: {
             if (!check_arity(functype, args.size(), 1))
                 return NULL;

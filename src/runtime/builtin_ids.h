@@ -649,7 +649,13 @@ enum bifs {
     B_tensor_real,
     B_tensor_imag,
     B_tensor_conj,
-    B_tensor_from_parts
+    B_tensor_from_parts,
+    /* Appended batched/layout tensor primitives. */
+    B_tensor_bmm,
+    B_tensor_broadcast_to,
+    B_tensor_concat,
+    B_tensor_split,
+    B_tensor_gather
 };
 
 #endif

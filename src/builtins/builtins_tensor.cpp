@@ -22,6 +22,11 @@ const char *tensor_builtin_name(int functype) {
         case B_tensor_imag: return "std.tensor.imag";
         case B_tensor_conj: return "std.tensor.conj";
         case B_tensor_from_parts: return "std.tensor.from_parts";
+        case B_tensor_bmm: return "std.tensor.bmm";
+        case B_tensor_broadcast_to: return "std.tensor.broadcast_to";
+        case B_tensor_concat: return "std.tensor.concat";
+        case B_tensor_split: return "std.tensor.split";
+        case B_tensor_gather: return "std.tensor.gather";
         case B_tensor_to_list: return "std.tensor.to_list";
         case B_tensor_slice: return "std.tensor.slice";
         case B_tensor_transpose: return "std.tensor.transpose";
@@ -64,7 +69,10 @@ struct value_t *call_tensor_builtin(
         return call_tensor_storage_builtin(functype, args);
     if (functype == B_tensor_get_pair || functype == B_tensor_set_pair ||
         functype == B_tensor_real || functype == B_tensor_imag ||
-        functype == B_tensor_conj || functype == B_tensor_from_parts)
+        functype == B_tensor_conj || functype == B_tensor_from_parts ||
+        functype == B_tensor_bmm || functype == B_tensor_broadcast_to ||
+        functype == B_tensor_concat || functype == B_tensor_split ||
+        functype == B_tensor_gather)
         return call_tensor_storage_builtin(functype, args);
     if (functype >= B_tensor_add && functype <= B_tensor_all_close)
         return call_tensor_ops_builtin(functype, args);

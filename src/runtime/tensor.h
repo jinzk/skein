@@ -135,6 +135,20 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
                    tensor_number *out, tensor_error *error);
 bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
                    tensor_storage_ptr *out, tensor_error *error);
+bool tensor_bmm(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                tensor_storage_ptr *out, tensor_error *error);
+bool tensor_broadcast_to(const tensor_storage_ptr &src,
+                         const std::vector<std::size_t> &shape,
+                         tensor_storage_ptr *out, tensor_error *error);
+bool tensor_concat(const std::vector<tensor_storage_ptr> &inputs,
+                   std::size_t dim, tensor_storage_ptr *out,
+                   tensor_error *error);
+bool tensor_split(const tensor_storage_ptr &src, std::size_t dim,
+                  std::size_t parts, std::vector<tensor_storage_ptr> *out,
+                  tensor_error *error);
+bool tensor_index_select(const tensor_storage_ptr &src,
+                         const tensor_storage_ptr &indices, std::size_t dim,
+                         tensor_storage_ptr *out, tensor_error *error);
 
 double tensor_read_double(const tensor_storage &storage, std::size_t flat);
 /* Complex element access.  Real dtypes read as (value, 0). */

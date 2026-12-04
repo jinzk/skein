@@ -455,4 +455,62 @@ ts_test("nn state dict and fused helpers", func() {
 
 });
 
+ts_test("nn batched softmax norm and attention", func() {
+  let x = std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
+  let probs = nn.softmax_last_dim(x);
+  ts_eq(std.tensor.shape(probs), [2, 3]);
+  let flat = std.tensor.to_list(probs);
+  ts_true(std.math.abs(flat[0] + flat[1] + flat[2] - 1.0) < 0.000000001);
+  ts_true(std.math.abs(flat[3] + flat[4] + flat[5] - 1.0) < 0.000000001);
+
+  let logs = nn.log_softmax_last_dim(x);
+  ts_true(std.math.abs(std.tensor.to_list(logs)[0] -
+                       std.math.log(flat[0])) < 0.000000001);
+
+  let norm = nn.layer_norm_last_dim(x);
+  let nflat = std.tensor.to_list(norm);
+  ts_true(std.math.abs(nflat[0] + nflat[1] + nflat[2]) < 0.000000001);
+  ts_true(std.math.abs(nflat[3] + nflat[4] + nflat[5]) < 0.000000001);
+
+  let rms = nn.rms_norm_last_dim(x);
+  ts_eq(std.tensor.shape(rms), [2, 3]);
+
+  let rank3 = std.tensor.from_list(
+    [[[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0], [7.0, 8.0]]]);
+  ts_eq(std.tensor.shape(nn.softmax_last_dim(rank3)), [2, 2, 2]);
+
+  let q = std.tensor.from_list([[[1.0, 0.0], [0.0, 1.0]]]);
+  let v = std.tensor.from_list([[[10.0, 20.0], [30.0, 40.0]]]);
+  let attended = nn.attention_batch(q, q, v);
+  ts_eq(std.tensor.shape(attended), [1, 2, 2]);
+  let aflat = std.tensor.to_list(attended);
+  ts_true(std.math.abs(aflat[0] - 16.60476901346686) < 0.000001);
+  ts_true(std.math.abs(aflat[3] - 33.395230986533136) < 0.000001);
+  ts_eq(std.tensor.shape(nn.fused_attention(q, q, v)), [1, 2, 2]);
+
+  let mh = nn.multi_head_attention_batch(q, q, v, 2);
+  ts_eq(std.tensor.shape(mh), [1, 2, 2]);
+});
+
+ts_test("nn multi layer kv cache", func() {
+  let cache = nn.multi_layer_kv_cache_new(2, 2);
+  ts_eq(nn.multi_layer_kv_cache_len(cache), 0);
+  let keys = linalg.matrix([[1.0, 0.0]]);
+  let values = linalg.matrix([[2.0, 3.0]]);
+  let appended = nn.multi_layer_kv_cache_append(
+    cache, [keys, keys], [values, values]);
+  ts_eq(nn.multi_layer_kv_cache_len(appended), 1);
+  let grown = nn.multi_layer_kv_cache_append(
+    appended, [keys, keys], [values, values]);
+  ts_eq(nn.multi_layer_kv_cache_len(grown), 2);
+  let out = nn.multi_layer_kv_cache_attention(
+    linalg.matrix([[1.0, 0.0]]), grown, 0);
+  ts_eq(std.tensor.shape(out.to_tensor()), [1, 2]);
+  ts_eq(std.tensor.to_list(out.to_tensor()), [2.0, 3.0]);
+  ts_eq(linalg_error_kind(func() {
+    nn.multi_layer_kv_cache_attention(
+      linalg.matrix([[1.0, 0.0]]), grown, 5);
+  }), "nn.index");
+});
+
 ts_finish();

@@ -2463,6 +2463,117 @@ package nn {
     return linear(x, weight, bias);
   }
 
+  export func quantized_linear_int8(x: Matrix, weight: Matrix,
+                                    bias = null,
+                                    bits: int = 8): Matrix {
+    if (bits < 2 || bits > 16) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "quantized_linear_int8 bits must be in 2..16"));
+    }
+    if (x.rows() == 0 || x.cols() == 0 || weight.cols() == 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch",
+        "quantized_linear_int8 requires non-empty matrices"));
+    }
+    if (x.cols() != weight.rows()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch",
+        "quantized_linear_int8 input/weight shapes do not match"));
+    }
+    if (bias != null && bias.len() != weight.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "quantized_linear_int8 bias length mismatch"));
+    }
+    let limit = 1;
+    let b = 0;
+    while (b < bits - 1) {
+      limit = limit * 2;
+      b = b + 1;
+    }
+    let qmax = limit - 1;
+
+    let xmax = 0.0;
+    let i = 0;
+    while (i < x.rows()) {
+      let j = 0;
+      while (j < x.cols()) {
+        let magnitude = std.math.abs(x.get(i, j));
+        xmax = magnitude > xmax ? magnitude : xmax;
+        j = j + 1;
+      }
+      i = i + 1;
+    }
+    let scale_x = xmax == 0.0 ? 1.0 : xmax / float(qmax);
+    let x_rows = [];
+    i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < x.cols()) {
+        let code = int(std.math.round(x.get(i, j) / scale_x));
+        code = code > qmax ? qmax : (code < -qmax ? -qmax : code);
+        row = std.list.append(row, code);
+        j = j + 1;
+      }
+      x_rows = std.list.append(x_rows, row);
+      i = i + 1;
+    }
+
+    let scales = [];
+    let j = 0;
+    while (j < weight.cols()) {
+      let column_max = 0.0;
+      let i = 0;
+      while (i < weight.rows()) {
+        let magnitude = std.math.abs(weight.get(i, j));
+        column_max = magnitude > column_max ? magnitude : column_max;
+        i = i + 1;
+      }
+      scales = std.list.append(
+        scales, column_max == 0.0 ? 1.0 : column_max / float(qmax));
+      j = j + 1;
+    }
+    let w_rows = [];
+    i = 0;
+    while (i < weight.rows()) {
+      let row = [];
+      j = 0;
+      while (j < weight.cols()) {
+        let code = int(std.math.round(weight.get(i, j) / scales[j]));
+        code = code > qmax ? qmax : (code < -qmax ? -qmax : code);
+        row = std.list.append(row, code);
+        j = j + 1;
+      }
+      w_rows = std.list.append(w_rows, row);
+      i = i + 1;
+    }
+
+    let x_quant = linalg.matrix(x_rows, "i64");
+    let w_quant = linalg.matrix(w_rows, "i64");
+    let product = linalg.matmul(x_quant, w_quant);
+    let dtype = std.tensor.dtype(x.to_tensor());
+    if (dtype != "f32") {
+      dtype = "f64";
+    }
+    let out_rows = [];
+    i = 0;
+    while (i < x.rows()) {
+      let row = [];
+      let j = 0;
+      while (j < weight.cols()) {
+        let value = float(product.get(i, j)) * scale_x * scales[j];
+        if (bias != null) {
+          value = value + bias.get(j);
+        }
+        row = std.list.append(row, value);
+        j = j + 1;
+      }
+      out_rows = std.list.append(out_rows, row);
+      i = i + 1;
+    }
+    return linalg.matrix(out_rows, dtype);
+  }
+
   export func fused_add_layer_norm(x: Matrix, residual: Matrix,
                                    weight = null, bias = null,
                                    eps: number = 0.00001): Matrix {

@@ -831,4 +831,26 @@ ts_test("nn gemm conv group norm and conv1d", func() {
   ts_true(std.math.abs(second) < 0.000001);
 });
 
+ts_test("nn int8 quantized linear", func() {
+  let x = linalg.matrix([[1.0, 2.0, 3.0], [0.5, -1.0, 2.0]]);
+  let weight = linalg.matrix([[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]]);
+  let reference = nn.linear(x, weight);
+  let quantized = nn.quantized_linear_int8(x, weight);
+  let ref_flat = std.tensor.to_list(reference.to_tensor());
+  let q_flat = std.tensor.to_list(quantized.to_tensor());
+  let i = 0;
+  while (i < (ref_flat).length()) {
+    ts_true(std.math.abs(ref_flat[i] - q_flat[i]) < 0.1);
+    i = i + 1;
+  }
+  let biased = nn.quantized_linear_int8(
+    x, weight, linalg.vector([0.5, 0.5]));
+  let b_flat = std.tensor.to_list(biased.to_tensor());
+  i = 0;
+  while (i < (b_flat).length()) {
+    ts_true(std.math.abs(b_flat[i] - q_flat[i] - 0.5) < 0.000001);
+    i = i + 1;
+  }
+});
+
 ts_finish();

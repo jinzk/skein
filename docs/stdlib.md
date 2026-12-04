@@ -1299,6 +1299,7 @@ nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantize_per_channel(x[, bits]) -> dict
 nn.dequantize_per_channel(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantized_linear(x, packed[, bias]) -> Matrix
+nn.quantized_linear_int8(x, weight[, bias[, bits]]) -> Matrix
 nn.fused_add_layer_norm(x, residual[, weight[, bias[, eps]]]) -> Matrix
 nn.Sequential { layers }.forward(x)
 nn.TransformerBlock { ... }.forward(x) -> tensor
@@ -1444,6 +1445,10 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   `scale` / `zero_point` 和 i32 `values`；`dequantize_per_channel`
   使用对应行的 scale / zero 还原；`quantized_linear` 接受该 dict，
   还原权重后执行 `linear`；
+- `quantized_linear_int8` 对输入做 per-tensor 对称量化、对权重按输出列做
+  per-channel 对称量化，用 `i64` matmul 累积整数结果，再按
+  `scale_x * scale_w[j]` 反量化并加 bias；这是真正走整数累积的参考实现，
+  默认 `bits = 8`；
 - `fused_add_layer_norm(x, residual, ...)` 计算 `x + residual` 后做 layer
   normalization；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；

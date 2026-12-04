@@ -1,6 +1,6 @@
 import std;
 import std.linalg;
-import {Matrix} from std.linalg;
+import {Matrix, ComplexMatrix, ComplexVector} from std.linalg;
 include "_support.skein";
 
 let plugin_path = std.env.get("SKEIN_TEST_OPENBLAS_PLUGIN", "");
@@ -219,6 +219,63 @@ ts_test("OpenBLAS tensor plugin", func() {
          "det", "openblas.det_f32", {"dtype": "f32"}),
        "openblas.det_f32");
   ts_true(std.math.abs(linalg.det(system32) + 6.0) < 0.00001);
+
+  ts_true(std.tensor.has_op("complex_solve"));
+  let ca = linalg.complex_matrix(
+    [[2.0, 1.0], [0.0, 1.0]],
+    [[1.0, 0.0], [0.0, -1.0]]);
+  let known = linalg.complex_matrix(
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[0.5, -1.0], [2.0, 1.5]]);
+  let cb = ca.matmul(known);
+  let solved = linalg.complex_solve(ca, cb);
+  ts_true(solved.all_close(known));
+  let known_vector = linalg.complex_vector([1.0, 2.0], [0.5, -1.0]);
+  ts_true(linalg.complex_solve_vector(
+    linalg.complex_identity(2), known_vector).all_close(known_vector));
+  let cinv = linalg.complex_inverse(ca);
+  ts_true(ca.matmul(cinv).all_close(linalg.complex_identity(2)));
+  let cdet = linalg.complex_det(linalg.complex_matrix(
+    [[1.0, 0.0], [0.0, 3.0]],
+    [[2.0, 0.0], [0.0, -1.0]]));
+  ts_true(std.math.abs(cdet.re - 5.0) < 0.000000001);
+  ts_true(std.math.abs(cdet.im - 5.0) < 0.000000001);
+
+  ts_true(std.tensor.has_op("complex_eigvals"));
+  let diagonal_complex = linalg.complex_matrix(
+    [[1.0, 0.0], [0.0, 3.0]],
+    [[2.0, 0.0], [0.0, -1.0]]);
+  let ceigvals = linalg.complex_eigvals(diagonal_complex);
+  ts_true(std.math.abs(std.math.abs(ceigvals.get(0).re) - 1.0) <
+            0.000000001 ||
+          std.math.abs(std.math.abs(ceigvals.get(0).re) - 3.0) <
+            0.000000001);
+  ts_true(std.math.abs(std.math.abs(ceigvals.get(1).re) - 1.0) <
+            0.000000001 ||
+          std.math.abs(std.math.abs(ceigvals.get(1).re) - 3.0) <
+            0.000000001);
+
+  let ceig = linalg.complex_eig(diagonal_complex);
+  ts_eq(ceig[0].len(), 2);
+  ts_eq(ceig[1].rows(), 2);
+  let ceig_product = diagonal_complex.matmul(ceig[1]);
+  let ceig_right = ComplexMatrix.new(
+    linalg.matrix([[ceig[0].get(0).re, 0.0], [0.0, ceig[0].get(1).re]]),
+    linalg.matrix([[ceig[0].get(0).im, 0.0], [0.0, ceig[0].get(1).im]]));
+  ts_true(ceig_product.all_close(ceig[1].matmul(ceig_right)));
+
+  let ca32 = linalg.complex_matrix(
+    [[2.0, 1.0], [0.0, 1.0]],
+    [[1.0, 0.0], [0.0, -1.0]], "f32");
+  let known32 = linalg.complex_matrix(
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[0.5, -1.0], [2.0, 1.5]], "f32");
+  ts_true(linalg.complex_solve(ca32, ca32.matmul(known32))
+    .all_close(known32));
+  let cdet32 = linalg.complex_det(linalg.complex_matrix(
+    [[1.0, 0.0], [0.0, 3.0]], [[2.0, 0.0], [0.0, -1.0]], "f32"));
+  ts_true(std.math.abs(cdet32.re - 5.0) < 0.00001);
+  ts_true(std.math.abs(cdet32.im - 5.0) < 0.00001);
 
   let spd = linalg.matrix([[4.0, 2.0], [2.0, 3.0]]);
   let lower = linalg.cholesky(spd);

@@ -1090,6 +1090,12 @@ linalg.complex_zeros(rows, cols[, dtype]) -> ComplexMatrix
 linalg.complex_identity(n[, dtype]) -> ComplexMatrix
 linalg.complex_dot(a, b) -> Complex
 linalg.complex_matmul(a, b) -> ComplexMatrix
+linalg.complex_solve(a, b) -> ComplexMatrix
+linalg.complex_solve_vector(a, b) -> ComplexVector
+linalg.complex_inverse(a) -> ComplexMatrix
+linalg.complex_det(a) -> Complex
+linalg.complex_eig(a) -> [ComplexVector, ComplexMatrix]
+linalg.complex_eigvals(a) -> ComplexVector
 
 v.len() / v.real() / v.imag() / v.to_tensors() / v.contiguous()
 v.get(i)                    -> Complex
@@ -1182,8 +1188,13 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
   模长；
 - `equal` 对实部和虚部分别精确比较；`all_close` 对两部分分别使用 tensor 的
   `rtol = 1e-5`、`atol = 1e-8` 规则；
-- 当前 Complex 封装只提供构造、访问、逐元素运算、矩阵乘和比较；复数
-  `det` / `solve` / `inverse` / 特征分解仍通过后续插件或实数 `eig` 结果处理；
+- `complex_solve` / `complex_solve_vector` / `complex_inverse` / `complex_det` /
+  `complex_eig` / `complex_eigvals` 要求插件注册同名 op（f32 使用 `*_f32`）；
+  参考 OpenBLAS 插件在边界把 re/im 打包为交错复数 buffer，调用 LAPACK
+  `zgesv` / `zgetrf` / `zgeev` 后解包；没有插件时报 `linalg.unsupported`；
+- `complex_eig` 返回 `[values, vectors]`，其中 `values` 是 ComplexVector，
+  `vectors` 的列是复特征向量；`complex_det` 返回完整复数行列式，
+  `complex_eigvals` 只返回特征值；
 - `linalg.qr` 要求已加载注册 `qr` op 的 tensor 插件，返回约化 QR 的
   `[Q, R]`；没有插件时报 `linalg.unsupported`；参考 OpenBLAS 插件支持
   `f64`；

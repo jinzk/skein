@@ -3,9 +3,11 @@
 #include <cblas.h>
 
 #include <algorithm>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <type_traits>
 #include <vector>
 
 extern "C" {
@@ -59,6 +61,22 @@ void dgels_(const char *trans, const int *m, const int *n, const int *nrhs,
 void sgels_(const char *trans, const int *m, const int *n, const int *nrhs,
             float *a, const int *lda, float *b, const int *ldb,
             float *work, const int *lwork, int *info);
+void zgesv_(const int *n, const int *nrhs, void *a, const int *lda,
+            int *ipiv, void *b, const int *ldb, int *info);
+void cgesv_(const int *n, const int *nrhs, void *a, const int *lda,
+            int *ipiv, void *b, const int *ldb, int *info);
+void zgetrf_(const int *m, const int *n, void *a, const int *lda,
+             int *ipiv, int *info);
+void cgetrf_(const int *m, const int *n, void *a, const int *lda,
+             int *ipiv, int *info);
+void zgeev_(const char *jobvl, const char *jobvr, const int *n, void *a,
+            const int *lda, void *w, void *vl, const int *ldvl, void *vr,
+            const int *ldvr, void *work, const int *lwork, double *rwork,
+            int *info);
+void cgeev_(const char *jobvl, const char *jobvr, const int *n, void *a,
+            const int *lda, void *w, void *vl, const int *ldvl, void *vr,
+            const int *ldvr, void *work, const int *lwork, float *rwork,
+            int *info);
 }
 
 namespace {
@@ -2137,6 +2155,558 @@ skein_tensor_status lstsq_f32(const skein_tensor_api *api,
     return SKEIN_TENSOR_OK;
 }
 
+template <typename T>
+bool complex_pair_info(const skein_tensor_api *api,
+                       const skein_tensor *real_tensor,
+                       const skein_tensor *imag_tensor, int dtype,
+                       std::size_t *rows, std::size_t *cols, const T **real,
+                       const T **imag, skein_tensor_error *error) {
+    std::size_t rr = 0, rc = 0, ir = 0, ic = 0;
+    const void *real_data = nullptr;
+    const void *imag_data = nullptr;
+    if (!matrix_info(api, real_tensor, dtype, &rr, &rc, &real_data, error) ||
+        !matrix_info(api, imag_tensor, dtype, &ir, &ic, &imag_data, error))
+        return false;
+    if (rr != ir || rc != ic) {
+        fail(error, "tensor.shape_mismatch",
+             "complex operands must have matching shape");
+        return false;
+    }
+    *rows = rr;
+    *cols = rc;
+    *real = static_cast<const T *>(real_data);
+    *imag = static_cast<const T *>(imag_data);
+    return true;
+}
+
+template <typename T>
+std::vector<std::complex<T>> pack_complex(const T *real, const T *imag,
+                                          std::size_t rows,
+                                          std::size_t cols) {
+    std::vector<std::complex<T>> packed(rows * cols);
+    for (std::size_t i = 0; i < rows; ++i)
+        for (std::size_t j = 0; j < cols; ++j)
+            packed[j * rows + i] =
+                std::complex<T>(real[i * cols + j], imag[i * cols + j]);
+    return packed;
+}
+
+template <typename T>
+void unpack_complex(const std::vector<std::complex<T>> &packed,
+                    std::size_t rows, std::size_t cols, T *real, T *imag) {
+    for (std::size_t i = 0; i < rows; ++i)
+        for (std::size_t j = 0; j < cols; ++j) {
+            const std::complex<T> value = packed[j * rows + i];
+            real[i * cols + j] = value.real();
+            imag[i * cols + j] = value.imag();
+        }
+}
+
+template <typename T>
+skein_tensor_status create_complex_outputs(
+    const skein_tensor_api *api, int dtype, int rank,
+    const std::int64_t *shape, std::size_t count, skein_tensor **out_real,
+    skein_tensor **out_imag, T **real, T **imag, skein_tensor_error *error) {
+    *out_real = api->create(dtype, rank, shape, error);
+    if (!*out_real)
+        return SKEIN_TENSOR_ERROR;
+    *out_imag = api->create(dtype, rank, shape, error);
+    if (!*out_imag) {
+        api->release(*out_real);
+        *out_real = nullptr;
+        return SKEIN_TENSOR_ERROR;
+    }
+    *real = static_cast<T *>(api->mutable_data(*out_real));
+    *imag = static_cast<T *>(api->mutable_data(*out_imag));
+    if (count != 0 && (!*real || !*imag)) {
+        api->release(*out_real);
+        api->release(*out_imag);
+        *out_real = nullptr;
+        *out_imag = nullptr;
+        return fail(error, "tensor.op_invalid",
+                    "complex output data is unavailable");
+    }
+    return SKEIN_TENSOR_OK;
+}
+
+template <typename T>
+skein_tensor_status complex_solve_impl(
+    const skein_tensor_api *api, const skein_tensor *const *inputs,
+    size_t input_count, const skein_tensor_options *options,
+    skein_tensor **outputs, size_t output_count, int dtype,
+    const char *name, skein_tensor_error *error) {
+    (void)options;
+    if (input_count != 4 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "complex_solve expects four inputs and two outputs");
+    if (!inputs || !outputs || !inputs[0] || !inputs[1] || !inputs[2] ||
+        !inputs[3])
+        return fail(error, "tensor.op_invalid",
+                    "complex_solve received a null tensor");
+
+    std::size_t n = 0, ncols = 0, rhs_rows = 0, rhs_cols = 0;
+    const T *ar = nullptr;
+    const T *ai = nullptr;
+    const T *br = nullptr;
+    const T *bi = nullptr;
+    if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &ncols,
+                              &ar, &ai, error))
+        return SKEIN_TENSOR_ERROR;
+    if (n != ncols)
+        return fail(error, "linalg.not_square",
+                    "complex_solve requires a square matrix");
+    if (!complex_pair_info<T>(api, inputs[2], inputs[3], dtype, &rhs_rows,
+                              &rhs_cols, &br, &bi, error))
+        return SKEIN_TENSOR_ERROR;
+    if (rhs_rows != n)
+        return fail(error, "tensor.shape_mismatch",
+                    "complex_solve RHS row count does not match");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+        rhs_cols >
+            static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "complex_solve dimension exceeds LAPACK limits");
+
+    const std::int64_t *rhs_shape = api->shape(inputs[2]);
+    T *out_real = nullptr;
+    T *out_imag = nullptr;
+    skein_tensor_status status = create_complex_outputs<T>(
+        api, dtype, 2, rhs_shape, n * rhs_cols, &outputs[0], &outputs[1],
+        &out_real, &out_imag, error);
+    if (status != SKEIN_TENSOR_OK)
+        return status;
+
+    std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
+    std::vector<std::complex<T>> b = pack_complex(br, bi, n, rhs_cols);
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = static_cast<int>(rhs_cols);
+    int info = 0;
+    if constexpr (std::is_same_v<T, double>) {
+        (void)name;
+        zgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+               &info);
+    } else {
+        (void)name;
+        cgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+               &info);
+    }
+    if (info > 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.singular", "complex_solve singular matrix");
+    }
+    if (info < 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.solve", "complex_solve invalid argument");
+    }
+    unpack_complex(b, n, rhs_cols, out_real, out_imag);
+    return SKEIN_TENSOR_OK;
+}
+
+template <typename T>
+skein_tensor_status complex_inverse_impl(
+    const skein_tensor_api *api, const skein_tensor *const *inputs,
+    size_t input_count, const skein_tensor_options *options,
+    skein_tensor **outputs, size_t output_count, int dtype,
+    const char *name, skein_tensor_error *error) {
+    (void)options;
+    if (input_count != 2 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "complex_inverse expects two inputs and two outputs");
+    if (!inputs || !outputs || !inputs[0] || !inputs[1])
+        return fail(error, "tensor.op_invalid",
+                    "complex_inverse received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const T *ar = nullptr;
+    const T *ai = nullptr;
+    if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
+                              &ai, error))
+        return SKEIN_TENSOR_ERROR;
+    if (n != cols)
+        return fail(error, "linalg.not_square",
+                    "complex_inverse requires a square matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "complex_inverse dimension exceeds LAPACK limits");
+
+    const std::int64_t shape[2] = {static_cast<std::int64_t>(n),
+                                   static_cast<std::int64_t>(n)};
+    T *out_real = nullptr;
+    T *out_imag = nullptr;
+    skein_tensor_status status = create_complex_outputs<T>(
+        api, dtype, 2, shape, n * n, &outputs[0], &outputs[1], &out_real,
+        &out_imag, error);
+    if (status != SKEIN_TENSOR_OK)
+        return status;
+
+    std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
+    std::vector<std::complex<T>> b(n * n, std::complex<T>(0, 0));
+    for (std::size_t i = 0; i < n; ++i)
+        b[i * n + i] = std::complex<T>(1, 0);
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int nrhs_i = n_i;
+    int info = 0;
+    if constexpr (std::is_same_v<T, double>) {
+        (void)name;
+        zgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+               &info);
+    } else {
+        (void)name;
+        cgesv_(&n_i, &nrhs_i, a.data(), &n_i, pivots.data(), b.data(), &n_i,
+               &info);
+    }
+    if (info > 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.singular",
+                    "complex_inverse singular matrix");
+    }
+    if (info < 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.inverse",
+                    "complex_inverse invalid argument");
+    }
+    unpack_complex(b, n, n, out_real, out_imag);
+    return SKEIN_TENSOR_OK;
+}
+
+template <typename T>
+skein_tensor_status complex_det_impl(
+    const skein_tensor_api *api, const skein_tensor *const *inputs,
+    size_t input_count, const skein_tensor_options *options,
+    skein_tensor **outputs, size_t output_count, int dtype,
+    const char *name, skein_tensor_error *error) {
+    (void)options;
+    if (input_count != 2 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "complex_det expects two inputs and two outputs");
+    if (!inputs || !outputs || !inputs[0] || !inputs[1])
+        return fail(error, "tensor.op_invalid",
+                    "complex_det received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const T *ar = nullptr;
+    const T *ai = nullptr;
+    if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
+                              &ai, error))
+        return SKEIN_TENSOR_ERROR;
+    if (n != cols)
+        return fail(error, "linalg.not_square",
+                    "complex_det requires a square matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "complex_det dimension exceeds LAPACK limits");
+
+    const std::int64_t shape[1] = {1};
+    T *out_real = nullptr;
+    T *out_imag = nullptr;
+    skein_tensor_status status = create_complex_outputs<T>(
+        api, dtype, 1, shape, 1, &outputs[0], &outputs[1], &out_real,
+        &out_imag, error);
+    if (status != SKEIN_TENSOR_OK)
+        return status;
+
+    if (n == 0) {
+        out_real[0] = static_cast<T>(1);
+        out_imag[0] = static_cast<T>(0);
+        return SKEIN_TENSOR_OK;
+    }
+
+    std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
+    std::vector<int> pivots(n);
+    int n_i = static_cast<int>(n);
+    int info = 0;
+    if constexpr (std::is_same_v<T, double>) {
+        (void)name;
+        zgetrf_(&n_i, &n_i, a.data(), &n_i, pivots.data(), &info);
+    } else {
+        (void)name;
+        cgetrf_(&n_i, &n_i, a.data(), &n_i, pivots.data(), &info);
+    }
+    if (info < 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.det", "complex_det invalid argument");
+    }
+
+    std::complex<T> determinant =
+        info > 0 ? std::complex<T>(0, 0) : std::complex<T>(1, 0);
+    if (info == 0) {
+        for (std::size_t i = 0; i < n; ++i) {
+            determinant *= a[i * n + i];
+            if (pivots[i] != static_cast<int>(i) + 1)
+                determinant = -determinant;
+        }
+    }
+    out_real[0] = determinant.real();
+    out_imag[0] = determinant.imag();
+    return SKEIN_TENSOR_OK;
+}
+
+template <typename T>
+skein_tensor_status complex_eig_impl(
+    const skein_tensor_api *api, const skein_tensor *const *inputs,
+    size_t input_count, const skein_tensor_options *options,
+    skein_tensor **outputs, size_t output_count, int dtype,
+    const char *name, skein_tensor_error *error) {
+    (void)options;
+    if (input_count != 2 || output_count != 4)
+        return fail(error, "tensor.op_arity",
+                    "complex_eig expects two inputs and four outputs");
+    if (!inputs || !outputs || !inputs[0] || !inputs[1])
+        return fail(error, "tensor.op_invalid",
+                    "complex_eig received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const T *ar = nullptr;
+    const T *ai = nullptr;
+    if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
+                              &ai, error))
+        return SKEIN_TENSOR_ERROR;
+    if (n != cols)
+        return fail(error, "linalg.not_square",
+                    "complex_eig requires a square matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "complex_eig dimension exceeds LAPACK limits");
+
+    const std::int64_t vec_shape[1] = {static_cast<std::int64_t>(n)};
+    const std::int64_t mat_shape[2] = {static_cast<std::int64_t>(n),
+                                       static_cast<std::int64_t>(n)};
+    T *value_real = nullptr;
+    T *value_imag = nullptr;
+    T *vector_real = nullptr;
+    T *vector_imag = nullptr;
+    skein_tensor_status status = create_complex_outputs<T>(
+        api, dtype, 1, vec_shape, n, &outputs[0], &outputs[1], &value_real,
+        &value_imag, error);
+    if (status != SKEIN_TENSOR_OK)
+        return status;
+    status = create_complex_outputs<T>(
+        api, dtype, 2, mat_shape, n * n, &outputs[2], &outputs[3],
+        &vector_real, &vector_imag, error);
+    if (status != SKEIN_TENSOR_OK) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return status;
+    }
+
+    if (n == 0)
+        return SKEIN_TENSOR_OK;
+
+    std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
+    std::vector<std::complex<T>> values(n);
+    std::vector<std::complex<T>> vectors(n * n);
+    std::vector<std::complex<T>> vl(1);
+    std::vector<T> rwork(2 * n > 0 ? 2 * n : 1);
+    std::complex<T> work_query;
+    int n_i = static_cast<int>(n);
+    int one = 1;
+    int lwork = -1;
+    int info = 0;
+    char jobvl = 'N';
+    char jobvr = 'V';
+    if constexpr (std::is_same_v<T, double>) {
+        (void)name;
+        zgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vectors.data(), &n_i, &work_query, &lwork,
+               rwork.data(), &info);
+    } else {
+        (void)name;
+        cgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vectors.data(), &n_i, &work_query, &lwork,
+               rwork.data(), &info);
+    }
+    if (info != 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        api->release(outputs[2]);
+        api->release(outputs[3]);
+        outputs[0] = outputs[1] = outputs[2] = outputs[3] = nullptr;
+        return fail(error, "linalg.convergence",
+                    "complex_eig workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query.real()));
+    std::vector<std::complex<T>> work(static_cast<std::size_t>(lwork));
+    if constexpr (std::is_same_v<T, double>) {
+        zgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vectors.data(), &n_i, work.data(), &lwork,
+               rwork.data(), &info);
+    } else {
+        cgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vectors.data(), &n_i, work.data(), &lwork,
+               rwork.data(), &info);
+    }
+    if (info > 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        api->release(outputs[2]);
+        api->release(outputs[3]);
+        outputs[0] = outputs[1] = outputs[2] = outputs[3] = nullptr;
+        return fail(error, "linalg.convergence", "complex_eig did not converge");
+    }
+    if (info < 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        api->release(outputs[2]);
+        api->release(outputs[3]);
+        outputs[0] = outputs[1] = outputs[2] = outputs[3] = nullptr;
+        return fail(error, "linalg.eig", "complex_eig invalid argument");
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        value_real[i] = values[i].real();
+        value_imag[i] = values[i].imag();
+    }
+    unpack_complex(vectors, n, n, vector_real, vector_imag);
+    return SKEIN_TENSOR_OK;
+}
+
+template <typename T>
+skein_tensor_status complex_eigvals_impl(
+    const skein_tensor_api *api, const skein_tensor *const *inputs,
+    size_t input_count, const skein_tensor_options *options,
+    skein_tensor **outputs, size_t output_count, int dtype,
+    const char *name, skein_tensor_error *error) {
+    (void)options;
+    if (input_count != 2 || output_count != 2)
+        return fail(error, "tensor.op_arity",
+                    "complex_eigvals expects two inputs and two outputs");
+    if (!inputs || !outputs || !inputs[0] || !inputs[1])
+        return fail(error, "tensor.op_invalid",
+                    "complex_eigvals received a null tensor");
+
+    std::size_t n = 0, cols = 0;
+    const T *ar = nullptr;
+    const T *ai = nullptr;
+    if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
+                              &ai, error))
+        return SKEIN_TENSOR_ERROR;
+    if (n != cols)
+        return fail(error, "linalg.not_square",
+                    "complex_eigvals requires a square matrix");
+    if (n > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return fail(error, "tensor.overflow",
+                    "complex_eigvals dimension exceeds LAPACK limits");
+
+    const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
+    T *out_real = nullptr;
+    T *out_imag = nullptr;
+    skein_tensor_status status = create_complex_outputs<T>(
+        api, dtype, 1, shape, n, &outputs[0], &outputs[1], &out_real,
+        &out_imag, error);
+    if (status != SKEIN_TENSOR_OK)
+        return status;
+
+    if (n == 0)
+        return SKEIN_TENSOR_OK;
+
+    std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
+    std::vector<std::complex<T>> values(n);
+    std::vector<std::complex<T>> vl(1);
+    std::vector<std::complex<T>> vr(1);
+    std::vector<T> rwork(2 * n > 0 ? 2 * n : 1);
+    std::complex<T> work_query;
+    int n_i = static_cast<int>(n);
+    int one = 1;
+    int lwork = -1;
+    int info = 0;
+    char jobvl = 'N';
+    char jobvr = 'N';
+    if constexpr (std::is_same_v<T, double>) {
+        (void)name;
+        zgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vr.data(), &one, &work_query, &lwork,
+               rwork.data(), &info);
+    } else {
+        (void)name;
+        cgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vr.data(), &one, &work_query, &lwork,
+               rwork.data(), &info);
+    }
+    if (info != 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.convergence",
+                    "complex_eigvals workspace query failed");
+    }
+    lwork = std::max(1, static_cast<int>(work_query.real()));
+    std::vector<std::complex<T>> work(static_cast<std::size_t>(lwork));
+    if constexpr (std::is_same_v<T, double>) {
+        zgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vr.data(), &one, work.data(), &lwork,
+               rwork.data(), &info);
+    } else {
+        cgeev_(&jobvl, &jobvr, &n_i, a.data(), &n_i, values.data(),
+               vl.data(), &one, vr.data(), &one, work.data(), &lwork,
+               rwork.data(), &info);
+    }
+    if (info > 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.convergence",
+                    "complex_eigvals did not converge");
+    }
+    if (info < 0) {
+        api->release(outputs[0]);
+        api->release(outputs[1]);
+        outputs[0] = outputs[1] = nullptr;
+        return fail(error, "linalg.eig", "complex_eigvals invalid argument");
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        out_real[i] = values[i].real();
+        out_imag[i] = values[i].imag();
+    }
+    return SKEIN_TENSOR_OK;
+}
+
+#define SKEIN_COMPLEX_OP(NAME, TYPE, DTYPE, IMPL, IN, OUT)                 \
+    skein_tensor_status NAME(const skein_tensor_api *api,                  \
+                             const skein_tensor *const *inputs,            \
+                             size_t input_count,                           \
+                             const skein_tensor_options *options,          \
+                             skein_tensor **outputs, size_t output_count,  \
+                             void *user_data, skein_tensor_error *error) { \
+        (void)user_data;                                                   \
+        return IMPL<TYPE>(api, inputs, input_count, options, outputs,      \
+                          output_count, DTYPE, #NAME, error);              \
+    }
+
+SKEIN_COMPLEX_OP(complex_solve, double, SKEIN_TENSOR_F64, complex_solve_impl,
+                 4, 2)
+SKEIN_COMPLEX_OP(complex_solve_f32, float, SKEIN_TENSOR_F32,
+                 complex_solve_impl, 4, 2)
+SKEIN_COMPLEX_OP(complex_inverse, double, SKEIN_TENSOR_F64,
+                 complex_inverse_impl, 2, 2)
+SKEIN_COMPLEX_OP(complex_inverse_f32, float, SKEIN_TENSOR_F32,
+                 complex_inverse_impl, 2, 2)
+SKEIN_COMPLEX_OP(complex_det, double, SKEIN_TENSOR_F64, complex_det_impl, 2,
+                 2)
+SKEIN_COMPLEX_OP(complex_det_f32, float, SKEIN_TENSOR_F32, complex_det_impl,
+                 2, 2)
+SKEIN_COMPLEX_OP(complex_eig, double, SKEIN_TENSOR_F64, complex_eig_impl, 2,
+                 4)
+SKEIN_COMPLEX_OP(complex_eig_f32, float, SKEIN_TENSOR_F32, complex_eig_impl,
+                 2, 4)
+SKEIN_COMPLEX_OP(complex_eigvals, double, SKEIN_TENSOR_F64,
+                 complex_eigvals_impl, 2, 2)
+SKEIN_COMPLEX_OP(complex_eigvals_f32, float, SKEIN_TENSOR_F32,
+                 complex_eigvals_impl, 2, 2)
+
+#undef SKEIN_COMPLEX_OP
+
 const skein_tensor_op g_ops[] = {
     {"openblas.matmul", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
      nullptr},
@@ -2172,6 +2742,26 @@ const skein_tensor_op g_ops[] = {
     {"lstsq", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f64, nullptr},
     {"lstsq_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f32,
      nullptr},
+    {"complex_solve", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 4, 2, complex_solve,
+     nullptr},
+    {"complex_solve_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 4, 2,
+     complex_solve_f32, nullptr},
+    {"complex_inverse", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+     complex_inverse, nullptr},
+    {"complex_inverse_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+     complex_inverse_f32, nullptr},
+    {"complex_det", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2, complex_det,
+     nullptr},
+    {"complex_det_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+     complex_det_f32, nullptr},
+    {"complex_eig", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 4, complex_eig,
+     nullptr},
+    {"complex_eig_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 4,
+     complex_eig_f32, nullptr},
+    {"complex_eigvals", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+     complex_eigvals, nullptr},
+    {"complex_eigvals_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+     complex_eigvals_f32, nullptr},
 };
 
 skein_tensor_status plugin_init(const skein_tensor_api *api,

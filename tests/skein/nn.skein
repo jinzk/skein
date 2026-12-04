@@ -2,7 +2,7 @@ import std;
 import std.linalg;
 import std.nn;
 import {Matrix, Vector} from std.linalg;
-import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential, TransformerBlock} from std.nn;
+import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential, TransformerBlock, Transformer} from std.nn;
 include "_support.skein";
 
 func linalg_error_kind(thunk) {
@@ -566,6 +566,69 @@ ts_test("nn transformer block", func() {
   ts_eq(linalg_error_kind(func() {
     block.forward(std.tensor.zeros([]));
   }), "nn.rank");
+});
+
+ts_test("nn transformer cached decode", func() {
+  let identity = linalg.identity(2);
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: "relu"
+  };
+  let model = Transformer {
+    embedding: linalg.matrix(
+      [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0]]),
+    blocks: [block],
+    final_norm: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    lm_head: linalg.matrix(
+      [[1.0, 0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 0.0]]),
+    position_embedding: linalg.matrix(
+      [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
+  };
+  let tokens = std.tensor.from_list([0, 1, 2], "i32");
+  let full = std.tensor.to_list(model.forward(tokens));
+
+  let cache = model.new_cache(1);
+  ts_eq((cache).length(), 1);
+  ts_eq(std.tensor.shape(cache[0]["keys"])[1], 0);
+
+  let step0 = model.forward_cached(
+    std.tensor.from_list([0], "i32"), cache);
+  let step1 = model.forward_cached(
+    std.tensor.from_list([1], "i32"), step0["cache"]);
+  ts_eq(std.tensor.shape(step1["cache"][0]["keys"])[1], 2);
+  let decoded = std.tensor.to_list(step0["logits"]);
+  let expected = [full[0], full[1], full[2], full[3]];
+  let i = 0;
+  while (i < 4) {
+    ts_true(std.math.abs(decoded[i] - expected[i]) < 0.000001);
+    i = i + 1;
+  }
+  let decoded1 = std.tensor.to_list(step1["logits"]);
+  let expected1 = [full[4], full[5], full[6], full[7]];
+  i = 0;
+  while (i < 4) {
+    ts_true(std.math.abs(decoded1[i] - expected1[i]) < 0.000001);
+    i = i + 1;
+  }
+
+  let batched = model.forward(
+    std.tensor.from_list([[0, 1], [2, 3]], "i32"));
+  ts_eq(std.tensor.shape(batched), [2, 2, 4]);
+
+  let state = model.state_dict();
+  let restored = model.load_state_dict(state);
+  ts_true(std.tensor.all_close(restored.forward(tokens),
+                               model.forward(tokens)));
 });
 
 ts_finish();

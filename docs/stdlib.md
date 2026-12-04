@@ -1286,9 +1286,9 @@ nn.multi_head_attention_projected(q, k, v, wq, wk, wv, wo, heads[, causal[, mask
 nn.softmax_last_dim(x) / log_softmax_last_dim(x) -> tensor
 nn.layer_norm_last_dim(x[, eps[, weight[, bias]]]) -> tensor
 nn.rms_norm_last_dim(x[, eps[, weight]]) -> tensor
-nn.attention_batch(q, k, v[, causal[, mask]]) -> tensor
+nn.attention_batch(q, k, v[, causal[, mask[, causal_offset]]]) -> tensor
 nn.fused_attention(q, k, v[, causal[, mask]]) -> tensor
-nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask[, kv_heads]]]) -> tensor
+nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask[, kv_heads[, causal_offset]]]]) -> tensor
 nn.beam_search(step, prompt, beam_width, max_length[, eos]) -> list[Vector]
 nn.quantize_per_tensor(x[, bits]) -> dict
 nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
@@ -1298,6 +1298,11 @@ nn.quantized_linear(x, packed[, bias]) -> Matrix
 nn.fused_add_layer_norm(x, residual[, weight[, bias[, eps]]]) -> Matrix
 nn.Sequential { layers }.forward(x)
 nn.TransformerBlock { ... }.forward(x) -> tensor
+nn.TransformerBlock { ... }.forward_cached(x, keys, values) -> dict
+nn.Transformer { ... }.forward(tokens) -> tensor
+nn.Transformer { ... }.new_cache(batch[, dtype]) -> list
+nn.Transformer { ... }.forward_cached(tokens, cache) -> dict
+nn.Transformer { ... }.state_dict() / .load_state_dict(state)
 Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock
   .state_dict() / .load_state_dict(state)
 nn.Linear { weight, bias }.forward(x) -> Matrix
@@ -1382,7 +1387,9 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   同样按最后一维归一化，可带 affine weight / bias；
 - `nn.attention_batch` 接受 rank-3 `[B, T, D]` 的 q/k/v，内部用 `tensor.bmm`
   计算 `B` 个 batch 的 scaled dot-product attention；`fused_attention` 是它的
-  别名；`causal` 要求 q/k 长度相等，`mask` 是 `[Tq, Tk]` Matrix；
+  别名；`mask` 是 `[Tq, Tk]` Matrix；`causal_offset` 表示 query 第 0 行对应的
+  绝对位置（prefill 为 0，decode 时为 cache 长度），`causal` 时允许
+  `offset + Tq <= Tk`；
 - `nn.multi_head_attention_batch` 在最后一维按 `heads` 切分，对每个 head
   调用 `attention_batch`，再沿最后一维 concat；可选 `kv_heads` 支持
   GQA/MQA，此时 K/V 宽度为 `kv_heads * head_dim`，query head 按组复用
@@ -1394,6 +1401,16 @@ nn.multi_head_attention(query, key, value, heads[, causal[, mask]]) -> Matrix
   `[T, D]` 或 rank-3 `[B, T, D]` 输入、GQA/MQA、可选 bias 和
   `activation`（`relu` / `silu` / `gelu` / `tanh` / `sigmoid`）；
   `state_dict()` / `load_state_dict(state)` 保存全部配置和参数；
+- `nn.TransformerBlock.forward_cached(x, keys, values)` 在已有 K/V cache 上
+  计算一个 block，返回 `{"output", "keys", "values"}`；`keys` / `values`
+  是 rank-3 `[B, Tprev, kv_dim]`，causal 时自动用 `Tprev` 作为
+  `causal_offset`；
+- `nn.Transformer` 组合 embedding、可选 position embedding、若干
+  `TransformerBlock`、final norm 和 LM head；`forward(tokens)` 接受 rank-1
+  `[T]` 或 rank-2 `[B, T]` token，返回 `[T, vocab]` 或 `[B, T, vocab]`
+  logits；`new_cache(batch)` 创建每层空 cache，`forward_cached(tokens, cache)`
+  做增量 decode 并返回 `{"logits", "cache"}`；`state_dict()` /
+  `load_state_dict(state)` 保存全部子层参数；
 - `nn.beam_search(step, prompt, beam_width, max_length[, eos])` 用 `step`
   回调逐步生成 logits，返回按分数降序的 token Vector 列表；`eos >= 0` 时
   遇到该 token 结束该 beam；

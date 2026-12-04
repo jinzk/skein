@@ -62,6 +62,15 @@ package nn {
     activation: string = "gelu";
   }
 
+  export struct Transformer {
+    embedding: Matrix;
+    blocks: list;
+    final_norm: LayerNorm;
+    lm_head: Matrix;
+    position_embedding: any = null;
+    lm_bias: any = null;
+  }
+
   export func top_k(v: Vector, k: int) {
     if (k < 0 || k > v.len()) {
       std.error.fail!(std.error.new(
@@ -530,7 +539,8 @@ package nn {
   }
 
   export func attention_batch(query: tensor, key: tensor, value: tensor,
-                              causal: bool = false, mask = null): tensor {
+                              causal: bool = false, mask = null,
+                              causal_offset: int = 0): tensor {
     let qshape = std.tensor.shape(query);
     let kshape = std.tensor.shape(key);
     let vshape = std.tensor.shape(value);
@@ -548,10 +558,11 @@ package nn {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "attention_batch input shapes do not match"));
     }
-    if (causal && q_len != k_len) {
+    if (causal_offset < 0 ||
+        (causal && causal_offset + q_len > k_len)) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch",
-        "causal attention_batch requires equal query/key lengths"));
+        "causal attention_batch has incompatible offset and key length"));
     }
     if (mask != null && (mask.rows() != q_len || mask.cols() != k_len)) {
       std.error.fail!(std.error.new(
@@ -590,7 +601,7 @@ package nn {
         while (r < q_len) {
           let c = 0;
           while (c < k_len) {
-            let blocked = causal && c > r;
+            let blocked = causal && c > causal_offset + r;
             if (!blocked && mask != null && mask.get(r, c) <= 0) {
               blocked = true;
             }
@@ -623,7 +634,8 @@ package nn {
                                          value: tensor, heads: int,
                                          causal: bool = false,
                                          mask = null,
-                                         kv_heads: int = -1): tensor {
+                                         kv_heads: int = -1,
+                                         causal_offset: int = 0): tensor {
     let shape = std.tensor.shape(query);
     let kshape = std.tensor.shape(key);
     let vshape = std.tensor.shape(value);
@@ -663,7 +675,7 @@ package nn {
       let v = std.tensor.contiguous(
         std.tensor.slice(value, 2, kv_start, kv_start + head_dim));
       parts = std.list.append(
-        parts, attention_batch(q, k, v, causal, mask));
+        parts, attention_batch(q, k, v, causal, mask, causal_offset));
       h = h + 1;
     }
     return std.tensor.concat(parts, 2);
@@ -2354,6 +2366,53 @@ package nn {
       return out;
     }
 
+    func forward_cached(self, x: tensor, keys: tensor,
+                        values: tensor): dict {
+      let shape = std.tensor.shape(x);
+      if ((shape).length() != 3) {
+        std.error.fail!(std.error.new(
+          "nn.rank", "TransformerBlock.forward_cached requires rank-3 input"));
+      }
+      let kshape = std.tensor.shape(keys);
+      let vshape = std.tensor.shape(values);
+      if ((kshape).length() != 3 || (vshape).length() != 3 ||
+          kshape[0] != shape[0] || vshape[0] != shape[0] ||
+          kshape[1] != vshape[1]) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "TransformerBlock.forward_cached cache shapes do not match"));
+      }
+      let offset = self.causal ? kshape[1] : 0;
+      let normed = layer_norm_last_dim(
+        x, self.norm1.eps, self.norm1.weight, self.norm1.bias);
+      let query = linear_batch(normed, self.weight_q, self.bias_q);
+      let key = linear_batch(normed, self.weight_k, self.bias_k);
+      let value = linear_batch(normed, self.weight_v, self.bias_v);
+      if (std.tensor.shape(key)[2] != kshape[2] ||
+          std.tensor.shape(value)[2] != vshape[2]) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "TransformerBlock.forward_cached cache width mismatch"));
+      }
+      let full_keys = std.tensor.concat([keys, key], 1);
+      let full_values = std.tensor.concat([values, value], 1);
+      let attended = multi_head_attention_batch(
+        query, full_keys, full_values, self.heads, self.causal, null,
+        self.kv_heads, offset);
+      let projected = linear_batch(attended, self.weight_o, self.bias_o);
+      let residual = std.tensor.add(x, projected);
+      let normed2 = layer_norm_last_dim(
+        residual, self.norm2.eps, self.norm2.weight, self.norm2.bias);
+      let hidden = _activate_tensor(
+        linear_batch(normed2, self.weight_1, self.bias_1), self.activation);
+      let ffn = linear_batch(hidden, self.weight_2, self.bias_2);
+      return {
+        "output": std.tensor.add(residual, ffn),
+        "keys": full_keys,
+        "values": full_values
+      };
+    }
+
     func state_dict(self): dict {
       return {
         "heads": self.heads,
@@ -2397,6 +2456,155 @@ package nn {
         bias_o: state["bias_o"],
         bias_1: state["bias_1"],
         bias_2: state["bias_2"]
+      };
+    }
+  }
+
+  impl Transformer {
+    func _embed(self, tokens: tensor, batch: int, seq: int,
+                position_offset: int): tensor {
+      if (std.tensor.numel(tokens) != batch * seq) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch", "Transformer token shape mismatch"));
+      }
+      let flat = std.tensor.reshape(
+        std.tensor.contiguous(tokens), [batch * seq]);
+      let embedded = embedding_lookup(
+        self.embedding, Vector.new(flat)).to_tensor();
+      let dim = self.embedding.cols();
+      let x = std.tensor.reshape(embedded, [batch, seq, dim]);
+      if (self.position_embedding != null) {
+        if (position_offset + seq > self.position_embedding.rows()) {
+          std.error.fail!(std.error.new(
+            "nn.index", "Transformer position embedding out of range"));
+        }
+        let positions = std.tensor.contiguous(std.tensor.slice(
+          self.position_embedding.to_tensor(), 0, position_offset,
+          position_offset + seq));
+        let shaped = std.tensor.reshape(positions, [1, seq, dim]);
+        x = std.tensor.add(
+          x, std.tensor.broadcast_to(shaped, [batch, seq, dim]));
+      }
+      return x;
+    }
+
+    func forward(self, tokens: tensor): tensor {
+      let shape = std.tensor.shape(tokens);
+      let rank = (shape).length();
+      if (rank != 1 && rank != 2) {
+        std.error.fail!(std.error.new(
+          "nn.rank", "Transformer.forward requires rank-1 or rank-2 tokens"));
+      }
+      let batch = rank == 2 ? shape[0] : 1;
+      let seq = rank == 2 ? shape[1] : shape[0];
+      let x = self._embed(tokens, batch, seq, 0);
+      for (let block in self.blocks) {
+        x = block.forward(x);
+      }
+      let normed = layer_norm_last_dim(
+        x, self.final_norm.eps, self.final_norm.weight, self.final_norm.bias);
+      let logits = linear_batch(normed, self.lm_head, self.lm_bias);
+      if (rank == 1) {
+        return std.tensor.reshape(
+          logits, [seq, self.lm_head.cols()]);
+      }
+      return logits;
+    }
+
+    func new_cache(self, batch: int, dtype: string = "f64"): list {
+      if (batch <= 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "Transformer.new_cache requires batch > 0"));
+      }
+      let caches = [];
+      for (let block in self.blocks) {
+        let kv_dim = block.weight_k.cols();
+        caches = std.list.append(caches, {
+          "keys": std.tensor.zeros([batch, 0, kv_dim], dtype),
+          "values": std.tensor.zeros([batch, 0, kv_dim], dtype)
+        });
+      }
+      return caches;
+    }
+
+    func forward_cached(self, tokens: tensor, cache: list): dict {
+      let shape = std.tensor.shape(tokens);
+      let rank = (shape).length();
+      if (rank != 1 && rank != 2) {
+        std.error.fail!(std.error.new(
+          "nn.rank",
+          "Transformer.forward_cached requires rank-1 or rank-2 tokens"));
+      }
+      if ((cache).length() != (self.blocks).length()) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch", "Transformer cache layer count mismatch"));
+      }
+      let batch = rank == 2 ? shape[0] : 1;
+      let seq = rank == 2 ? shape[1] : shape[0];
+      let offset = (cache).length() > 0
+                       ? std.tensor.shape(cache[0]["keys"])[1]
+                       : 0;
+      let x = self._embed(tokens, batch, seq, offset);
+      let next = [];
+      let i = 0;
+      while (i < (self.blocks).length()) {
+        let entry = cache[i];
+        let result = self.blocks[i].forward_cached(
+          x, entry["keys"], entry["values"]);
+        x = result["output"];
+        next = std.list.append(next, {
+          "keys": result["keys"],
+          "values": result["values"]
+        });
+        i = i + 1;
+      }
+      let normed = layer_norm_last_dim(
+        x, self.final_norm.eps, self.final_norm.weight, self.final_norm.bias);
+      let logits = linear_batch(normed, self.lm_head, self.lm_bias);
+      if (rank == 1) {
+        return {
+          "logits": std.tensor.reshape(
+            logits, [seq, self.lm_head.cols()]),
+          "cache": next
+        };
+      }
+      return {"logits": logits, "cache": next};
+    }
+
+    func state_dict(self): dict {
+      let blocks = [];
+      for (let block in self.blocks) {
+        blocks = std.list.append(blocks, block.state_dict());
+      }
+      return {
+        "embedding": self.embedding,
+        "position_embedding": self.position_embedding,
+        "lm_head": self.lm_head,
+        "lm_bias": self.lm_bias,
+        "final_norm": self.final_norm.state_dict(),
+        "blocks": blocks
+      };
+    }
+
+    func load_state_dict(self, state: dict): Transformer {
+      if ((state["blocks"]).length() != (self.blocks).length()) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch", "Transformer state block count mismatch"));
+      }
+      let blocks = [];
+      let i = 0;
+      while (i < (self.blocks).length()) {
+        blocks = std.list.append(
+          blocks, self.blocks[i].load_state_dict(state["blocks"][i]));
+        i = i + 1;
+      }
+      return Transformer {
+        embedding: state["embedding"],
+        blocks: blocks,
+        final_norm: self.final_norm.load_state_dict(state["final_norm"]),
+        lm_head: state["lm_head"],
+        position_embedding: state["position_embedding"],
+        lm_bias: state["lm_bias"]
       };
     }
   }

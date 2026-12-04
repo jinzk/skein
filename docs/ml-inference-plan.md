@@ -33,13 +33,21 @@
 
 ### 层与推理组合
 
-- `linear` / `Linear`
-- `layer_norm` / `rms_norm` / `LayerNorm`
-- `embedding_lookup` / `Embedding`
+- `linear` / `Linear` / `linear_batch`
+- `layer_norm` / `rms_norm` / `LayerNorm` / `RMSNorm`
+- `embedding_lookup` / `embedding_batch` / `Embedding`
 - `attention` / `multi_head_attention` / `MultiHeadAttention`
-- causal mask / custom mask
-- `relu`
-- `Mlp`
+- `multi_head_attention_batch`（含 GQA / MQA、causal offset）
+- causal / sliding-window / padding mask
+- `rope` / `rope_batch` / `sinusoidal_position_encoding` / `alibi_bias`
+- `relu` / `gelu` / `silu` / `sigmoid` / `tanh` / `softplus` / `mish` /
+  `hardswish` / `hardsigmoid` / `logsigmoid` / `prelu` / `selu` / `glu`
+- `Mlp` / `SwiGlu` / `Sequential` / `TransformerBlock` / `Transformer`
+- `conv2d` / `conv2d_gemm` / `conv1d` / `conv_transpose2d`
+- `max_pool2d` / `avg_pool2d` / `adaptive_*_pool2d` / `global_avg_pool2d`
+- `batch_norm` / `group_norm` / `instance_norm` / `dropout`
+- `KvCache` / `MultiLayerKvCache` / prefill / cached decode
+- `generate` / `generate_batch` / `generate_beam` / `generate_beam_batch`
 
 ### 线性代数后端
 

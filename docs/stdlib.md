@@ -1286,6 +1286,8 @@ nn.global_avg_pool2d(x) -> Matrix
 nn.pad2d(x, top, bottom, left, right[, mode[, value]]) -> tensor
 nn.unfold2d(x, kernel_h, kernel_w[, stride_h[, stride_w[, padding[, dilation]]]]) -> tensor
 nn.embedding_lookup(table, indices) -> Matrix
+nn.embedding_batch(table, indices) -> tensor
+nn.sinusoidal_position_encoding(seq_len, dim[, base]) -> Matrix
 nn.linear(x, weight[, bias]) -> Matrix
 nn.linear_batch(x, weight[, bias]) -> tensor
 nn.rope(x[, position_offset[, base]]) -> Matrix
@@ -1330,13 +1332,24 @@ nn.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temper
 nn.Transformer { ... }.generate_beam(prompt, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> tensor
 nn.Transformer { ... }.generate_beam_batch(prompts, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> list
 nn.Transformer { ... }.state_dict() / .load_state_dict(state)
-Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock
+Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock /
+  RMSNorm / Conv2d / ConvTranspose2d / GroupNorm / SwiGlu
   .state_dict() / .load_state_dict(state)
 nn.Linear { weight, bias }.forward(x) -> Matrix
 nn.LayerNorm { eps, weight, bias }.forward(x) -> Matrix
-nn.Embedding { table }.forward(indices) -> Matrix
+nn.RMSNorm { eps, weight }.forward(x) -> tensor
+nn.Embedding { table }.forward(indices) / .forward_batch(indices) -> tensor | Matrix
+nn.Dropout { p, training }.forward(x) -> Matrix
 nn.MultiHeadAttention { heads, causal }.forward(q, k, v) -> Matrix
 nn.Mlp { first, second }.forward(x) -> Matrix
+nn.Conv2d { weight, bias, stride, padding, dilation, groups }.forward(x) -> tensor
+nn.ConvTranspose2d { weight, bias, stride, padding, output_padding, dilation, groups }.forward(x) -> tensor
+nn.MaxPool2d { kernel, stride, padding }.forward(x) -> tensor
+nn.AvgPool2d { kernel, stride, padding }.forward(x) -> tensor
+nn.AdaptiveAvgPool2d { out_h, out_w }.forward(x) -> tensor
+nn.AdaptiveMaxPool2d { out_h, out_w }.forward(x) -> tensor
+nn.GroupNorm { num_groups, weight, bias, eps }.forward(x) -> tensor
+nn.SwiGlu { weight_1, weight_2, weight_3, bias_1, bias_2, bias_3 }.forward(x) -> tensor
 nn.relu(x) -> Matrix
 nn.gelu(x[, approximate]) -> Matrix
 nn.silu(x) / sigmoid(x) / tanh(x) -> Matrix
@@ -1346,6 +1359,10 @@ nn.glu(x) -> Matrix
 nn.softplus(x[, beta[, threshold]]) -> Matrix
 nn.mish(x) -> Matrix
 nn.hardswish(x) -> Matrix
+nn.hardsigmoid(x) -> Matrix
+nn.logsigmoid(x) -> Matrix
+nn.prelu(x[, slope]) -> Matrix
+nn.selu(x[, alpha[, scale]]) -> Matrix
 nn.softmax_rows(x) / log_softmax_rows(x) -> Matrix
 nn.padding_mask(lengths, max_length) -> Matrix
 nn.causal_mask(q_len, k_len[, offset]) -> Matrix
@@ -1426,6 +1443,10 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
   支持 stride / padding / dilation；
 - `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
   `len(indices) x table.cols()`；越界报 `nn.index`；
+- `nn.embedding_batch(table, indices)` 接受任意 rank 的整数索引 tensor，
+  返回 `indices.shape + [table.cols()]` 的 tensor；
+- `nn.sinusoidal_position_encoding(seq_len, dim[, base])` 返回
+  `[seq_len, dim]` 的正弦/余弦位置编码 Matrix；偶数下标用 sin，奇数用 cos；
 - `nn.linear(x, weight[, bias])` 计算 `x * weight + bias`；
   `x.cols()` 必须等于 `weight.rows()`，bias 长度必须等于 `weight.cols()`；
 - `nn.linear_batch(x, weight[, bias])` 接受 rank >= 2 的 tensor，把前导维度
@@ -1509,15 +1530,27 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
   用于在脚本层保存和恢复参数；不负责模型文件、tokenizer 或跨进程序列化；
 - `nn.Linear` / `LayerNorm` / `Embedding` 是轻量推理层 struct，分别封装
   `linear` / `layer_norm` / `embedding_lookup`，通过 `.forward(...)` 调用；
+  `Embedding.forward_batch` 接受任意 rank 的索引 tensor；
+- `nn.RMSNorm` 封装 `rms_norm_last_dim`，支持 rank >= 2 tensor；
+  `nn.Dropout` 在 `training = false` 时是 no-op；
 - `nn.MultiHeadAttention` 封装 `multi_head_attention`，通过
   `.forward(q, k, v)` 调用；
 - `nn.Mlp` 是两个 `Linear` 加 ReLU 的轻量前馈层：
   `second(relu(first(x)))`；
+- `nn.Conv2d` / `ConvTranspose2d` 的 `weight` 是 rank-4 tensor，分别封装
+  `conv2d` / `conv_transpose2d`；
+- `nn.MaxPool2d` / `AvgPool2d` / `AdaptiveAvgPool2d` / `AdaptiveMaxPool2d`
+  封装对应池化函数；`nn.GroupNorm` 封装 `group_norm`；
+- `nn.SwiGlu` 计算
+  `linear(linear(x, w1) * silu(linear(x, w3)), w2)`，支持可选三段 bias，
+  并可保存/恢复 state；
 - `nn.relu(x)` 返回逐元素 `max(x, 0)`；`gelu` / `silu` / `sigmoid` /
   `tanh` / `leaky_relu` / `elu` 返回同 shape 的逐元素结果；`glu` 要求列数为偶数，
   按最后一维对半切分并返回 `a * sigmoid(b)`；
-- `nn.softplus` / `mish` / `hardswish` 返回逐元素激活结果；`softplus`
-  使用 `log(1 + exp(beta*x))/beta`，`scaled > threshold` 时直接返回 `x`；
+- `nn.softplus` / `mish` / `hardswish` / `hardsigmoid` / `logsigmoid` /
+  `prelu` / `selu` 返回逐元素激活结果；`softplus` 使用
+  `log(1 + exp(beta*x))/beta`，`scaled > threshold` 时直接返回 `x`；
+  `prelu` 对负值乘 `slope`，`selu` 使用 `scale * alpha * (exp(x) - 1)`；
 - `nn.softmax_rows` / `log_softmax_rows` 对 Matrix 的每一行做 softmax /
   log-softmax，返回同 shape 的 Matrix；
 - `nn.padding_mask(lengths, max_length)` 返回 `len(lengths) x max_length`

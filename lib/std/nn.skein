@@ -71,6 +71,73 @@ package nn {
     lm_bias: any = null;
   }
 
+  export struct RMSNorm {
+    eps: number;
+    weight: any = null;
+  }
+
+  export struct Dropout {
+    p: number = 0.5;
+    training: bool = false;
+  }
+
+  export struct Conv2d {
+    weight: tensor;
+    bias: any = null;
+    stride: int = 1;
+    padding: int = 0;
+    dilation: int = 1;
+    groups: int = 1;
+  }
+
+  export struct ConvTranspose2d {
+    weight: tensor;
+    bias: any = null;
+    stride: int = 1;
+    padding: int = 0;
+    output_padding: int = 0;
+    dilation: int = 1;
+    groups: int = 1;
+  }
+
+  export struct MaxPool2d {
+    kernel: int;
+    stride: int = 1;
+    padding: int = 0;
+  }
+
+  export struct AvgPool2d {
+    kernel: int;
+    stride: int = 1;
+    padding: int = 0;
+  }
+
+  export struct AdaptiveAvgPool2d {
+    out_h: int;
+    out_w: int;
+  }
+
+  export struct AdaptiveMaxPool2d {
+    out_h: int;
+    out_w: int;
+  }
+
+  export struct GroupNorm {
+    num_groups: int;
+    weight: any = null;
+    bias: any = null;
+    eps: number = 0.00001;
+  }
+
+  export struct SwiGlu {
+    weight_1: Matrix;
+    weight_2: Matrix;
+    weight_3: Matrix;
+    bias_1: any = null;
+    bias_2: any = null;
+    bias_3: any = null;
+  }
+
   export func top_k(v: Vector, k: int) {
     if (k < 0 || k > v.len()) {
       std.error.fail!(std.error.new(
@@ -302,6 +369,48 @@ package nn {
         std.tensor.to_list(table.row(index).to_tensor()));
     }
     return linalg.matrix(rows, dtype);
+  }
+
+  export func embedding_batch(table: Matrix, indices: tensor): tensor {
+    let shape = std.tensor.shape(indices);
+    let count = std.tensor.numel(indices);
+    let flat = std.tensor.reshape(
+      std.tensor.contiguous(indices), [count]);
+    let looked = embedding_lookup(table, Vector.new(flat)).to_tensor();
+    let out_shape = std.list.append(shape, table.cols());
+    return std.tensor.reshape(looked, out_shape);
+  }
+
+  export func sinusoidal_position_encoding(seq_len: int, dim: int,
+                                           base: number = 10000.0): Matrix {
+    if (seq_len < 0 || dim <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value",
+        "sinusoidal_position_encoding requires non-negative seq and dim > 0"));
+    }
+    if (base <= 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "sinusoidal_position_encoding base must be positive"));
+    }
+    let rows = [];
+    let pos = 0;
+    while (pos < seq_len) {
+      let row = [];
+      let i = 0;
+      while (i < dim) {
+        let exponent = float(2 * (i / 2)) / float(dim);
+        let angle = float(pos) / std.math.pow(base, exponent);
+        row = std.list.append(row,
+          i % 2 == 0 ? std.math.sin(angle) : std.math.cos(angle));
+        i = i + 1;
+      }
+      rows = std.list.append(rows, row);
+      pos = pos + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, dim]));
+    }
+    return linalg.matrix(rows);
   }
 
   export func attention(query: Matrix, key: Matrix, value: Matrix,
@@ -1568,6 +1677,40 @@ package nn {
       let shifted = value + 3.0;
       let clamped = shifted < 0.0 ? 0.0 : (shifted > 6.0 ? 6.0 : shifted);
       return value * clamped / 6.0;
+    });
+  }
+
+  export func hardsigmoid(x: Matrix): Matrix {
+    return _map_matrix(x, func(value) {
+      let shifted = value + 3.0;
+      let clamped = shifted < 0.0 ? 0.0 : (shifted > 6.0 ? 6.0 : shifted);
+      return clamped / 6.0;
+    });
+  }
+
+  export func logsigmoid(x: Matrix): Matrix {
+    return _map_matrix(x, func(value) {
+      if (value < -20.0) {
+        return value;
+      }
+      return -std.math.log(1.0 + std.math.exp(-value));
+    });
+  }
+
+  export func prelu(x: Matrix, slope: number = 0.25): Matrix {
+    return _map_matrix(x, func(value) {
+      return value >= 0.0 ? value : value * slope;
+    });
+  }
+
+  export func selu(x: Matrix,
+                   alpha: number = 1.6732632423543772,
+                   scale: number = 1.0507009873554805): Matrix {
+    return _map_matrix(x, func(value) {
+      if (value > 0.0) {
+        return scale * value;
+      }
+      return scale * alpha * (std.math.exp(value) - 1.0);
     });
   }
 
@@ -3644,6 +3787,10 @@ package nn {
       return embedding_lookup(self.table, indices);
     }
 
+    func forward_batch(self, indices: tensor): tensor {
+      return embedding_batch(self.table, indices);
+    }
+
     func state_dict(self): dict {
       return {"table": self.table};
     }
@@ -4262,6 +4409,153 @@ package nn {
         lm_head: state["lm_head"],
         position_embedding: state["position_embedding"],
         lm_bias: state["lm_bias"]
+      };
+    }
+  }
+
+  impl RMSNorm {
+    func forward(self, x: tensor): tensor {
+      return rms_norm_last_dim(x, self.eps, self.weight);
+    }
+
+    func state_dict(self): dict {
+      return {"eps": self.eps, "weight": self.weight};
+    }
+
+    func load_state_dict(self, state: dict): RMSNorm {
+      return RMSNorm { eps: state["eps"], weight: state["weight"] };
+    }
+  }
+
+  impl Dropout {
+    func forward(self, x: Matrix): Matrix {
+      return dropout(x, self.p, self.training);
+    }
+  }
+
+  impl Conv2d {
+    func forward(self, x: tensor): tensor {
+      return conv2d(x, self.weight, self.bias, self.stride,
+                    self.padding, self.dilation, self.groups);
+    }
+
+    func state_dict(self): dict {
+      return {"weight": self.weight, "bias": self.bias};
+    }
+
+    func load_state_dict(self, state: dict): Conv2d {
+      return Conv2d {
+        weight: state["weight"],
+        bias: state["bias"],
+        stride: self.stride,
+        padding: self.padding,
+        dilation: self.dilation,
+        groups: self.groups
+      };
+    }
+  }
+
+  impl ConvTranspose2d {
+    func forward(self, x: tensor): tensor {
+      return conv_transpose2d(
+        x, self.weight, self.bias, self.stride, self.padding,
+        self.output_padding, self.dilation, self.groups);
+    }
+
+    func state_dict(self): dict {
+      return {"weight": self.weight, "bias": self.bias};
+    }
+
+    func load_state_dict(self, state: dict): ConvTranspose2d {
+      return ConvTranspose2d {
+        weight: state["weight"],
+        bias: state["bias"],
+        stride: self.stride,
+        padding: self.padding,
+        output_padding: self.output_padding,
+        dilation: self.dilation,
+        groups: self.groups
+      };
+    }
+  }
+
+  impl MaxPool2d {
+    func forward(self, x: tensor): tensor {
+      return max_pool2d(x, self.kernel, self.stride, self.padding);
+    }
+  }
+
+  impl AvgPool2d {
+    func forward(self, x: tensor): tensor {
+      return avg_pool2d(x, self.kernel, self.stride, self.padding);
+    }
+  }
+
+  impl AdaptiveAvgPool2d {
+    func forward(self, x: tensor): tensor {
+      return adaptive_avg_pool2d(x, self.out_h, self.out_w);
+    }
+  }
+
+  impl AdaptiveMaxPool2d {
+    func forward(self, x: tensor): tensor {
+      return adaptive_max_pool2d(x, self.out_h, self.out_w);
+    }
+  }
+
+  impl GroupNorm {
+    func forward(self, x: tensor): tensor {
+      return group_norm(x, self.num_groups, self.weight, self.bias, self.eps);
+    }
+
+    func state_dict(self): dict {
+      return {
+        "num_groups": self.num_groups,
+        "weight": self.weight,
+        "bias": self.bias,
+        "eps": self.eps
+      };
+    }
+
+    func load_state_dict(self, state: dict): GroupNorm {
+      return GroupNorm {
+        num_groups: state["num_groups"],
+        weight: state["weight"],
+        bias: state["bias"],
+        eps: state["eps"]
+      };
+    }
+  }
+
+  impl SwiGlu {
+    func forward(self, x: tensor): tensor {
+      let hidden = linear_batch(x, self.weight_1, self.bias_1);
+      let gate = _activate_tensor(
+        linear_batch(x, self.weight_3, self.bias_3), "silu");
+      let merged = std.tensor.mul(
+        std.tensor.contiguous(hidden), std.tensor.contiguous(gate));
+      return linear_batch(merged, self.weight_2, self.bias_2);
+    }
+
+    func state_dict(self): dict {
+      return {
+        "weight_1": self.weight_1,
+        "weight_2": self.weight_2,
+        "weight_3": self.weight_3,
+        "bias_1": self.bias_1,
+        "bias_2": self.bias_2,
+        "bias_3": self.bias_3
+      };
+    }
+
+    func load_state_dict(self, state: dict): SwiGlu {
+      return SwiGlu {
+        weight_1: state["weight_1"],
+        weight_2: state["weight_2"],
+        weight_3: state["weight_3"],
+        bias_1: state["bias_1"],
+        bias_2: state["bias_2"],
+        bias_3: state["bias_3"]
       };
     }
   }

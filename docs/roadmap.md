@@ -38,6 +38,7 @@
 | 向量 / 矩阵 / 张量（P1 + 基础矩阵库 + 高级线代） | 已完成 | `tensor` / `std.tensor` / `std.linalg` 的核心 API、LU / `det` / `solve` / `inverse`、QR / SVD / Eigh / eig / eigvals、Cholesky、lstsq、`least_squares` / `pseudo_inverse`、rank / condition / norms，以及双实数 tensor 封装的 `ComplexVector` / `ComplexMatrix` 和可选 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`；OpenBLAS/LAPACK 参考插件提供可选后端；CUDA / device 后续；ML 推理层见下一行 |
 | ML inference 原型 | 已完成 | `std.nn` 提供 softmax / top-k / sampling / loss / 解密原语、`Linear` / `LayerNorm` / `MultiHeadAttention` / `TransformerBlock` / `Transformer` 轻量层，以及 GQA、KV cache、批量 attention、CNN 与量化接口；只做 forward，不含 autograd / optimizer / 训练；训练继续交给 PyTorch/Python，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
 | 低精度张量 | 进行中 | tensor 新增 `i8` dtype；`i8 @ i8 -> i32` matmul 走 AVX2 int8 kernel（`SKEIN_SIMD_LEVEL=scalar` 回退标量）；`nn.quantized_linear_int8` 已改用 i8 存储与整数累积；f16/bf16 与 int8 conv 待补 |
+| 统一模块导出机制 | 待实现 | 所有 module 的导出面统一由 `module.skein` / 脚本包声明，builtin 通过 `native func` 暴露；先以 `std.utils` 试点，见 2.1 |
 
 ### 1.2 最近完成
 
@@ -65,7 +66,30 @@
 
 ## 2. 按需触发条件
 
-当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
+除 2.1 的已排期计划外，当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
+
+### 2.1 统一模块导出机制（待实现）
+
+目标：所有 module 的公共导出面统一由 `module.skein` / 脚本包声明；builtin 实现继续保留在 C++，通过 `native func` 声明暴露。统一的是**导出层**，不要求把实现脚本化。
+
+阶段：
+
+1. **native 声明**：新增 `native func name(args...) -> T;` 语法，C++ 侧提供 `register_native("std.utils.range", B_range)` 之类的 dotted-name 绑定；调用直接解析到 builtin id，不引入脚本 wrapper 调用帧。
+2. **manifest 导出**：`module.skein` 支持导出 native 符号或 native 虚拟包；`std` 改为 module manifest，只做 re-export。
+3. **逐模块迁移**：`std.utils` → `std.list` / `std.dict` → `std.math` / `std.string` / `std.fs` → …；每个模块删除 `std_namespace.cpp` 手写注册，改为 `lib/std/<name>.skein` 中的 `native func` 声明 + 脚本函数。
+4. **收敛**：`std_namespace.cpp` 只保留最小 kernel（IO、list/dict、字符串、错误、类型等引导必需能力）；文档、类型检查、registry 全部从 `module.skein` + native 声明派生。
+
+试点：把 `std.utils` 变成脚本包，`range` / `die` 用 `native func` 绑定现有 builtin，再加一个纯脚本函数验证混合导出。
+
+约束与风险：
+
+- **引导顺序**：module 加载依赖最小 kernel，kernel 必须早于脚本 module 可用；不能把 list/dict/IO/错误全部搬走。
+- **重载**：`range(length)` 与 `range(start, length, step)` 需要可变参数或按签名分派。
+- **特殊 native module**：`std.deque` / `std.set` / `std.heap` 等当前走 `module_registered`，需要统一为 native package 或保留明确特例。
+- **性能**：native 声明必须直接绑定 builtin id，不能退化成脚本 wrapper 转发。
+- **迁移面**：builtin 数量多，必须按模块灰度迁移，避免一次性切换导致文档、类型检查、JIT/FFI 同时失配。
+
+下列为按需触发事项：
 
 | 事项 | 触发条件 | 形态 |
 | --- | --- | --- |

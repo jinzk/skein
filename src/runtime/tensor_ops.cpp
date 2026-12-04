@@ -125,13 +125,47 @@ bool tensor_binary_op(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
     }
     if (op == TENSOR_DIV && is_integer_dtype(a->dtype)) {
         fail(error, "tensor.unsupported_dtype",
-             "tensor.div requires f32 or f64");
+             "tensor.div requires real or complex floating dtypes");
         return false;
     }
     tensor_storage_ptr dst = tensor_new_storage(a->dtype, a->shape, error);
     if (!dst)
         return false;
     const std::size_t count = a->count();
+    if (tensor_dtype_is_complex(a->dtype)) {
+        for (std::size_t i = 0; i < count; ++i) {
+            double ar = 0.0, ai = 0.0, br = 0.0, bi = 0.0;
+            if (!tensor_read_pair(*a, i, &ar, &ai) ||
+                !tensor_read_pair(*b, i, &br, &bi)) {
+                fail(error, "tensor.index", "invalid tensor element index");
+                return false;
+            }
+            double rr = 0.0, ri = 0.0;
+            switch (op) {
+                case TENSOR_ADD: rr = ar + br; ri = ai + bi; break;
+                case TENSOR_SUB: rr = ar - br; ri = ai - bi; break;
+                case TENSOR_MUL:
+                    rr = ar * br - ai * bi;
+                    ri = ar * bi + ai * br;
+                    break;
+                case TENSOR_DIV: {
+                    const double denom = br * br + bi * bi;
+                    if (denom == 0.0) {
+                        fail(error, "tensor.invalid_value",
+                             "complex division by zero");
+                        return false;
+                    }
+                    rr = (ar * br + ai * bi) / denom;
+                    ri = (ai * br - ar * bi) / denom;
+                    break;
+                }
+            }
+            if (!tensor_write_pair(*dst, i, rr, ri, error))
+                return false;
+        }
+        *out = std::move(dst);
+        return true;
+    }
     if (is_integer_dtype(a->dtype)) {
         for (std::size_t i = 0; i < count; ++i) {
             std::int64_t left = 0;
@@ -272,6 +306,20 @@ bool tensor_scale(const tensor_storage_ptr &a, double factor,
         return true;
     }
 
+    if (tensor_dtype_is_complex(a->dtype)) {
+        for (std::size_t i = 0; i < count; ++i) {
+            double re = 0.0, im = 0.0;
+            if (!tensor_read_pair(*a, i, &re, &im)) {
+                fail(error, "tensor.index", "invalid tensor element index");
+                return false;
+            }
+            if (!tensor_write_pair(*dst, i, re * factor, im * factor, error))
+                return false;
+        }
+        *out = std::move(dst);
+        return true;
+    }
+
     if (a->is_contiguous()) {
         if (a->dtype == TENSOR_F32) {
             const float *source = reinterpret_cast<const float *>(
@@ -327,6 +375,11 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
         return false;
     }
     const std::size_t count = a->count();
+    if (tensor_dtype_is_complex(a->dtype)) {
+        fail(error, "tensor.unsupported_dtype",
+             "complex reductions require an explicit real/imag component");
+        return false;
+    }
     const bool integer = is_integer_dtype(a->dtype);
     if (count == 0) {
         if (op == TENSOR_SUM) {
@@ -486,6 +539,31 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
         tensor_new_storage(a->dtype, {m, n}, error);
     if (!dst)
         return false;
+
+    if (tensor_dtype_is_complex(a->dtype)) {
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t j = 0; j < n; ++j) {
+                double sum_re = 0.0;
+                double sum_im = 0.0;
+                for (std::size_t p = 0; p < k; ++p) {
+                    double lr = 0.0, li = 0.0, rr = 0.0, ri = 0.0;
+                    if (!tensor_read_pair(*left, i * k + p, &lr, &li) ||
+                        !tensor_read_pair(*right, p * n + j, &rr, &ri)) {
+                        fail(error, "tensor.index",
+                             "invalid tensor element index");
+                        return false;
+                    }
+                    sum_re += lr * rr - li * ri;
+                    sum_im += lr * ri + li * rr;
+                }
+                if (!tensor_write_pair(*dst, i * n + j, sum_re, sum_im,
+                                       error))
+                    return false;
+            }
+        }
+        *out = std::move(dst);
+        return true;
+    }
 
     if (is_integer_dtype(a->dtype)) {
         for (std::size_t i = 0; i < m; ++i) {

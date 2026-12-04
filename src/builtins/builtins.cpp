@@ -1339,7 +1339,13 @@ struct value_t *call_builtin_inner(int functype,
                functype == B_tensor_op_close ||
                functype == B_tensor_set_backend ||
                functype == B_tensor_clear_backend ||
-               functype == B_tensor_backend) {
+               functype == B_tensor_backend ||
+               functype == B_tensor_get_pair ||
+               functype == B_tensor_set_pair ||
+               functype == B_tensor_real ||
+               functype == B_tensor_imag ||
+               functype == B_tensor_conj ||
+               functype == B_tensor_from_parts) {
         /* Tensor extension entry points validate their own arity. */
     } else if (functype == B_linalg_solve ||
                functype == B_linalg_identity) {
@@ -1366,7 +1372,10 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_tensor_plugin_list || functype == B_tensor_bind ||
         functype == B_tensor_call_bound || functype == B_tensor_op_close ||
         functype == B_tensor_set_backend ||
-        functype == B_tensor_clear_backend || functype == B_tensor_backend)
+        functype == B_tensor_clear_backend || functype == B_tensor_backend ||
+        functype == B_tensor_get_pair || functype == B_tensor_set_pair ||
+        functype == B_tensor_real || functype == B_tensor_imag ||
+        functype == B_tensor_conj || functype == B_tensor_from_parts)
         return call_tensor_builtin(functype, args);
     if (functype == B_linalg_det || functype == B_linalg_solve ||
         functype == B_linalg_inverse || functype == B_linalg_identity ||

@@ -54,7 +54,7 @@
 - `std.config` TOML 只读务实子集：table、dotted key、字符串、数字、bool、数组、inline table；`.toml` 路径与 `format = "toml"` 可加载
 - ML inference 原型：softmax / top-k / sampling / loss、Linear / LayerNorm / Embedding / MultiHeadAttention / Mlp 轻量层；训练、CUDA 和模型运行时明确为后续阶段，见 [`ml-inference-plan.md`](ml-inference-plan.md)
 - 高级线性代数：QR / SVD / 对称 Eigh / 通用 eig / eigvals / Cholesky / lstsq / least_squares / pseudo_inverse / rank / condition_number / spectral_norm / nuclear_norm；f32 / f64 通过对应 `*_f32` / f64 op 提供
-- Complex 矩阵封装：`ComplexVector` / `ComplexMatrix`、`complex_vector` / `complex_matrix` 构造、Hermitian `complex_dot`、复数矩阵乘、共轭 / 伴随和逐元素运算；内部用两个实数 tensor，不扩展 tensor dtype；参考 OpenBLAS 插件提供 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`，在插件边界打包为交错复数 buffer 后调用 LAPACK
+- Complex 矩阵封装：`ComplexVector` / `ComplexMatrix`、`complex_vector` / `complex_matrix` 构造、Hermitian `complex_dot`、复数矩阵乘、共轭 / 伴随和逐元素运算；Complex 包装当前用两个实数 tensor，tensor 核心同时提供交错 `complex64` / `complex128` 和 `get_pair` / `set_pair` / `real` / `imag` / `conj` / `from_parts`；参考 OpenBLAS 插件提供 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`，在插件边界打包为交错复数 buffer 后调用 LAPACK
 - CI 稳定化：Linux thread benchmark 基线按 GitHub runner 重新校准，保留 60% regression 门槛
 - 平台范围收敛：仅 64 位 CPU，x86-32 / arm32 明确不支持
 
@@ -73,7 +73,7 @@
 | XML 支持 | 需要读取 XML 数据或 XML 配置 | 单列 `std.xml` / 数据交换能力；默认禁用 DTD 与外部实体；不直接加入 `std.config` 默认格式矩阵 |
 | Tensor 高级线性代数 | LU / `det` / `solve` / `inverse`、QR / SVD / Eigh / eig / eigvals、Cholesky、lstsq 已完成；需要新的分解或大规模后端时继续 | 参考 OpenBLAS/LAPACK 插件已覆盖 `qr` / `svd` / `eigh` / `eig` / `eigvals` / `cholesky` / `lstsq` 及 f32 变体；契约见 [`linalg-plan.md`](linalg-plan.md)；SVD / QR 也可通过 `std.linalg` 组合出 `least_squares` / `pseudo_inverse` / `rank` / `condition_number` |
 | Tensor 基础矩阵库收尾 | 已完成 B1–B7；后续仅在 Matrix / Vector API 需要扩展时继续 | B1 get/set、B2 运算符、B3 identity/diag、B4 transpose/trace/norm、B5 equal/all_close、B6 便捷构造、B7 文档测试已完成；QR / SVD 不属于基础范围 |
-| Complex 矩阵封装 | 基础封装和可选 LAPACK 后端已完成；需要新的复数分解时继续 | 当前 `ComplexVector` / `ComplexMatrix` 用双实数 tensor 表示实部/虚部，不扩展 tensor dtype；复数线代 op 由可选 tensor plugin 注册，OpenBLAS 参考插件通过交错 buffer 调用 LAPACK |
+| Complex 矩阵封装 | 基础封装、tensor complex dtype 和可选 LAPACK 后端已完成；需要新的复数分解时继续 | 当前 `ComplexVector` / `ComplexMatrix` 仍用双实数 tensor 表示实部/虚部，tensor 核心已提供交错 `complex64` / `complex128`；复数线代 op 由可选 tensor plugin 注册，OpenBLAS 参考插件通过交错 buffer 调用 LAPACK |
 | Tensor 扩展 op / backend / OpenBLAS | 已有独立 tensor plugin ABI、加载器、bound op、dtype-aware backend；新增算法或后端时继续 | 主程序保留 tensor core 和默认 kernel；算法/后端通过 `skein_tensor_plugin` 注册；`std.tensor.set_backend` / `clear_backend` 支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；`std.linalg` 绑定抽象 op 名；OpenBLAS 作为可选参考插件，CBLAS matmul + LAPACK 分解；插件生命周期和 unload 契约见 [`tensor-plugin-plan.md`](tensor-plugin-plan.md) |
 | Tensor CUDA 后端 | 有 GPU 大规模矩阵或 ML 工作负载 | 先扩展 storage / device buffer / stream / 完成事件，再接 cuBLAS；保持前端 row-major 和 COW 语义 |
 | Tensor CPU 并行后端 | 大矩阵运算需要多核加速，且 worker pool 不足 | 优先接入现有 worker/thread pool；OpenMP 仅作为可选动态后端，不作为默认并行模型，避免与 OpenBLAS / CUDA 线程池叠加 |

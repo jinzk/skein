@@ -421,4 +421,50 @@ ts_test("tensor matmul errors", func() {
   }), "tensor.overflow");
 });
 
+ts_test("tensor complex components", func() {
+  let re = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]);
+  let im = std.tensor.from_list([[5.0, 6.0], [7.0, 8.0]]);
+  let a = std.tensor.from_parts(re, im);
+  ts_eq(std.tensor.dtype(a), "complex128");
+  ts_eq(std.tensor.shape(a), [2, 2]);
+  ts_eq(std.tensor.get_pair(a, 1)[0], 2.0);
+  ts_eq(std.tensor.get_pair(a, 1)[1], 6.0);
+  ts_eq(std.tensor.to_list(a),
+        [[1.0, 5.0], [2.0, 6.0], [3.0, 7.0], [4.0, 8.0]]);
+  ts_eq(std.tensor.to_list(std.tensor.real(a)), [1.0, 2.0, 3.0, 4.0]);
+  ts_eq(std.tensor.to_list(std.tensor.imag(a)), [5.0, 6.0, 7.0, 8.0]);
+  ts_eq(std.tensor.to_list(std.tensor.conj(a)),
+        [[1.0, -5.0], [2.0, -6.0], [3.0, -7.0], [4.0, -8.0]]);
+
+  let changed = std.tensor.set_pair(a, 0, 9.0, 10.0);
+  ts_eq(std.tensor.get_pair(changed, 0)[0], 9.0);
+  ts_eq(std.tensor.get_pair(changed, 0)[1], 10.0);
+  ts_eq(std.tensor.get_pair(a, 0)[0], 1.0);
+
+  let b = std.tensor.from_parts(
+    std.tensor.from_list([[2.0, 3.0], [4.0, 5.0]]),
+    std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
+  ts_eq(std.tensor.to_list(std.tensor.add(a, b)),
+        [[3.0, 6.0], [5.0, 8.0], [7.0, 10.0], [9.0, 12.0]]);
+  ts_eq(std.tensor.to_list(std.tensor.mul(a, b)),
+        [[-3.0, 11.0], [-6.0, 22.0], [-9.0, 37.0], [-12.0, 56.0]]);
+  ts_eq(std.tensor.to_list(std.tensor.matmul(a, b)),
+        [[-13.0, 41.0], [-21.0, 55.0], [-9.0, 61.0], [-17.0, 83.0]]);
+  ts_true(std.tensor.all_close(
+    std.tensor.astype(a, "complex64"), std.tensor.astype(a, "complex64")));
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.get(a, 0);
+  }), "tensor.unsupported_dtype");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set(a, 0, 1.0);
+  }), "tensor.unsupported_dtype");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.sum(a);
+  }), "tensor.unsupported_dtype");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.astype(a, "f64");
+  }), "tensor.unsupported_dtype");
+});
+
 ts_finish();

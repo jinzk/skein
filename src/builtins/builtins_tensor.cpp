@@ -16,6 +16,12 @@ const char *tensor_builtin_name(int functype) {
         case B_tensor_is_contiguous: return "std.tensor.is_contiguous";
         case B_tensor_get: return "std.tensor.get";
         case B_tensor_set: return "std.tensor.set";
+        case B_tensor_get_pair: return "std.tensor.get_pair";
+        case B_tensor_set_pair: return "std.tensor.set_pair";
+        case B_tensor_real: return "std.tensor.real";
+        case B_tensor_imag: return "std.tensor.imag";
+        case B_tensor_conj: return "std.tensor.conj";
+        case B_tensor_from_parts: return "std.tensor.from_parts";
         case B_tensor_to_list: return "std.tensor.to_list";
         case B_tensor_slice: return "std.tensor.slice";
         case B_tensor_transpose: return "std.tensor.transpose";
@@ -55,6 +61,10 @@ const char *tensor_builtin_name(int functype) {
 struct value_t *call_tensor_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     if (functype >= B_tensor_zeros && functype <= B_tensor_astype)
+        return call_tensor_storage_builtin(functype, args);
+    if (functype == B_tensor_get_pair || functype == B_tensor_set_pair ||
+        functype == B_tensor_real || functype == B_tensor_imag ||
+        functype == B_tensor_conj || functype == B_tensor_from_parts)
         return call_tensor_storage_builtin(functype, args);
     if (functype >= B_tensor_add && functype <= B_tensor_all_close)
         return call_tensor_ops_builtin(functype, args);

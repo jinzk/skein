@@ -839,6 +839,10 @@ tensor.is_contiguous(t)                   -> bool
 
 tensor.get(t, i)                          -> number
 tensor.set(t, i, value)                   -> tensor
+tensor.get_pair(t, i)                     -> pair[float, float]
+tensor.set_pair(t, i, real, imag)         -> tensor
+tensor.real(t) / imag(t) / conj(t)        -> tensor
+tensor.from_parts(real, imag)             -> tensor
 tensor.to_list(t)                         -> list
 
 tensor.slice(t, dim, start, stop)         -> tensor
@@ -873,10 +877,15 @@ tensor.backend(op[, options])             -> string | null
 
 规则：
 
-- dtype 为 `"f32"` / `"f64"` / `"i32"` / `"i64"`，默认 `"f64"`；
+- dtype 为 `"f32"` / `"f64"` / `"i32"` / `"i64"`，以及交错的
+  `"complex64"` / `"complex128"`（`"c64"` / `"c128"` 为别名），默认 `"f64"`；
 - shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
 - 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
 - `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
+- complex dtype 使用 `get_pair` / `set_pair` 读写实部/虚部；`get` / `set`
+  对 complex dtype 报 `tensor.unsupported_dtype`；`from_parts` 要求两个
+  shape 相同、同为 `f32` 或同为 `f64` 的实数 tensor，输出对应的
+  `complex64` / `complex128`；
 - `set` 始终返回新的 dense tensor，父 tensor 和别名不会改变；对视图 `set`
   返回该视图 shape 的 dense 新值，不会隐式写回父 tensor；
 - `from_list` 接受矩形嵌套列表，例如 `[[1, 2], [3, 4]]`；
@@ -886,17 +895,22 @@ tensor.backend(op[, options])             -> string | null
   strided 视图）；其他非连续布局报 `tensor.not_contiguous`，元素数不匹配报
   `tensor.shape_mismatch`；
 - `contiguous` 已连续时返回自身，否则返回 dense 副本；
-- `astype` 总是生成 dense 副本；整数越界报 `tensor.overflow`；
+- `astype` 总是生成 dense 副本；整数越界报 `tensor.overflow`；实数可转为
+  complex（虚部为 0），complex 转实数因有损而报 `tensor.unsupported_dtype`，
+  应使用 `real()` / `imag()`；
 - `add` / `sub` / `mul` 要求 shape 与 dtype 一致；整数溢出报
   `tensor.overflow`；
-- `div` 只接受 `f32` / `f64`，整数 tensor 需先 `astype`；
+- `div` 接受浮点或 complex dtype，整数 tensor 需先 `astype`；complex 除零
+  报 `tensor.invalid_value`；
 - `scale` 对整数 tensor 要求整数 factor；浮点 tensor 接受任意 number；
 - 浮点归约使用 `f64` 累加；整数归约使用 `i64` 累加，溢出报
   `tensor.overflow`；`mean` 返回浮点值；
 - 空 tensor 的 `sum` 返回 0；`mean` / `min` / `max` 对空 tensor 报
-  `tensor.shape`；
+  `tensor.shape`；complex dtype 的 `sum` / `mean` / `min` / `max` 当前报
+  `tensor.unsupported_dtype`，需要显式取 `real()` / `imag()` 后再归约；
 - `matmul` 只接受 rank 2，内维必须匹配，结果为 `(m, n)`；非连续输入在
-  入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；
+  入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；complex dtype
+  使用复数乘法，实部和虚部分别累加；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
@@ -969,8 +983,9 @@ Backend override：
 
 `std.linalg` 是内嵌 Skein 源码包，提供基于 `tensor` 的 `Vector` / `Matrix`
 rank 1 / rank 2 包装类型。包装只保存 tensor handle，不复制底层数据。
-同一包还提供可选的 `ComplexVector` / `ComplexMatrix` 封装；复数不是 tensor
-的新 dtype，而是由一对实数 tensor 表示。
+同一包还提供可选的 `ComplexVector` / `ComplexMatrix` 封装；tensor 核心已支持
+交错的 `complex64` / `complex128` dtype，当前 Complex 包装仍用一对实数
+tensor 表示，后续可迁移到单 complex tensor。
 
 ```skein
 import std;
@@ -1167,9 +1182,10 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
 - `linalg.matmul` 要求两个 Matrix，委托 `tensor.matmul`，返回新的 Matrix；
 - `matmul` 的输入 shape 必须满足 `(m, k) * (k, n) -> (m, n)`；非连续输入
   在算法入口显式连续化；
-- `ComplexVector` / `ComplexMatrix` 内部由两个同 shape、同 dtype 的实数
-  `Vector` / `Matrix` 表示；tensor 核心仍只有 `f32` / `f64` / `i32` / `i64`，
-  不新增 complex dtype；
+- `ComplexVector` / `ComplexMatrix` 当前内部由两个同 shape、同 dtype 的实数
+  `Vector` / `Matrix` 表示；tensor 核心同时提供 `complex64` / `complex128`
+  交错 dtype 和 `get_pair` / `set_pair` / `real` / `imag` / `conj` /
+  `from_parts`，Complex 包装迁移到单 tensor 表示不属于当前兼容范围；
 - `ComplexVector.new` / `ComplexMatrix.new` 校验实部与虚部的 shape 和 dtype，
   不匹配分别报 `tensor.shape_mismatch` / `tensor.dtype_mismatch`；
 - `linalg.complex_vector` / `linalg.complex_matrix` 接受成对的实数 list，
@@ -5248,6 +5264,12 @@ std.tensor.numel
 std.tensor.is_contiguous
 std.tensor.get
 std.tensor.set
+std.tensor.get_pair
+std.tensor.set_pair
+std.tensor.real
+std.tensor.imag
+std.tensor.conj
+std.tensor.from_parts
 std.tensor.to_list
 std.tensor.slice
 std.tensor.transpose

@@ -15,12 +15,16 @@ enum tensor_dtype {
     TENSOR_F32 = 0,
     TENSOR_F64,
     TENSOR_I32,
-    TENSOR_I64
+    TENSOR_I64,
+    /* Append-only: existing numeric values are part of the plugin ABI. */
+    TENSOR_C64,
+    TENSOR_C128
 };
 
 const char *tensor_dtype_name(tensor_dtype dtype);
 bool tensor_dtype_parse(const char *name, tensor_dtype *out);
 std::size_t tensor_dtype_size(tensor_dtype dtype);
+bool tensor_dtype_is_complex(tensor_dtype dtype);
 
 /* Structured validation error.  `kind` is the public Skein error kind and
  * `message` is the human-readable detail. */
@@ -133,13 +137,29 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
                    tensor_storage_ptr *out, tensor_error *error);
 
 double tensor_read_double(const tensor_storage &storage, std::size_t flat);
-/* Converts and stores one logical element.  Integer overflow and non-finite
- * integer writes are rejected. */
+/* Complex element access.  Real dtypes read as (value, 0). */
+bool tensor_read_pair(const tensor_storage &storage, std::size_t flat,
+                      double *real, double *imag);
+/* Writes one logical element.  Complex dtypes require write_pair; the scalar
+ * helpers write the real component and zero the imaginary component. */
 bool tensor_write_double(tensor_storage &storage, std::size_t flat, double value,
                          tensor_error *error);
+bool tensor_write_pair(tensor_storage &storage, std::size_t flat, double real,
+                       double imag, tensor_error *error);
 /* Exact integer write path; float dtypes convert through double. */
 bool tensor_write_int64(tensor_storage &storage, std::size_t flat,
                         std::int64_t value, tensor_error *error);
+/* Creates a complex tensor from same-shape real parts. */
+bool tensor_from_parts(const tensor_storage_ptr &real,
+                       const tensor_storage_ptr &imag,
+                       tensor_storage_ptr *out, tensor_error *error);
+/* Complex/real component extraction; the result is always dense. */
+bool tensor_real_part(const tensor_storage_ptr &src, tensor_storage_ptr *out,
+                      tensor_error *error);
+bool tensor_imag_part(const tensor_storage_ptr &src, tensor_storage_ptr *out,
+                      tensor_error *error);
+bool tensor_conj(const tensor_storage_ptr &src, tensor_storage_ptr *out,
+                 tensor_error *error);
 
 /* Raw element comparison, independent of stride layout. */
 bool tensor_equal(const tensor_storage &a, const tensor_storage &b);

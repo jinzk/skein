@@ -642,7 +642,14 @@ enum bifs {
     B_tensor_op_close,
     B_tensor_set_backend,
     B_tensor_clear_backend,
-    B_tensor_backend
+    B_tensor_backend,
+    /* Appended complex tensor component interfaces. */
+    B_tensor_get_pair,
+    B_tensor_set_pair,
+    B_tensor_real,
+    B_tensor_imag,
+    B_tensor_conj,
+    B_tensor_from_parts
 };
 
 #endif

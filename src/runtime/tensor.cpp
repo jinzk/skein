@@ -42,8 +42,14 @@ const char *tensor_dtype_name(tensor_dtype dtype) {
         case TENSOR_F64: return "f64";
         case TENSOR_I32: return "i32";
         case TENSOR_I64: return "i64";
+        case TENSOR_C64: return "complex64";
+        case TENSOR_C128: return "complex128";
     }
     return "unknown";
+}
+
+bool tensor_dtype_is_complex(tensor_dtype dtype) {
+    return dtype == TENSOR_C64 || dtype == TENSOR_C128;
 }
 
 bool tensor_dtype_parse(const char *name, tensor_dtype *out) {
@@ -65,6 +71,15 @@ bool tensor_dtype_parse(const char *name, tensor_dtype *out) {
         if (out) *out = TENSOR_I64;
         return true;
     }
+    if (std::strcmp(name, "complex64") == 0 || std::strcmp(name, "c64") == 0) {
+        if (out) *out = TENSOR_C64;
+        return true;
+    }
+    if (std::strcmp(name, "complex128") == 0 ||
+        std::strcmp(name, "c128") == 0) {
+        if (out) *out = TENSOR_C128;
+        return true;
+    }
     return false;
 }
 
@@ -76,6 +91,10 @@ std::size_t tensor_dtype_size(tensor_dtype dtype) {
         case TENSOR_F64:
         case TENSOR_I64:
             return 8;
+        case TENSOR_C64:
+            return 8;
+        case TENSOR_C128:
+            return 16;
     }
     return 0;
 }
@@ -293,7 +312,28 @@ tensor_storage_ptr tensor_astype_copy(const tensor_storage_ptr &src,
         src->dtype == TENSOR_I32 || src->dtype == TENSOR_I64;
     const bool target_is_int =
         dst->dtype == TENSOR_I32 || dst->dtype == TENSOR_I64;
+    const bool source_is_complex = tensor_dtype_is_complex(src->dtype);
+    const bool target_is_complex = tensor_dtype_is_complex(dst->dtype);
+    if (source_is_complex && !target_is_complex) {
+        fail(error, "tensor.unsupported_dtype",
+             "complex astype to a real dtype is not supported; use real() or imag()");
+        return nullptr;
+    }
     const std::size_t count = src->count();
+    if (source_is_complex || target_is_complex) {
+        for (std::size_t i = 0; i < count; ++i) {
+            double re = 0.0;
+            double im = 0.0;
+            if (!tensor_read_pair(*src, i, &re, &im)) {
+                fail(error, "tensor.index",
+                     "invalid tensor index during astype");
+                return nullptr;
+            }
+            if (!tensor_write_pair(*dst, i, re, im, error))
+                return nullptr;
+        }
+        return dst;
+    }
     for (std::size_t i = 0; i < count; ++i) {
         if (source_is_int) {
             std::size_t from = 0;
@@ -442,8 +482,47 @@ double tensor_read_double(const tensor_storage &storage, std::size_t flat) {
             std::memcpy(&value, p, sizeof(value));
             return static_cast<double>(value);
         }
+        case TENSOR_C64: {
+            float value = 0.0f;
+            std::memcpy(&value, p, sizeof(value));
+            return static_cast<double>(value);
+        }
+        case TENSOR_C128: {
+            double value = 0.0;
+            std::memcpy(&value, p, sizeof(value));
+            return value;
+        }
     }
     return 0.0;
+}
+
+bool tensor_read_pair(const tensor_storage &storage, std::size_t flat,
+                      double *real, double *imag) {
+    std::size_t byte_offset = 0;
+    if (!storage.flat_byte_offset(flat, &byte_offset))
+        return false;
+    const unsigned char *p = storage.bytes() + byte_offset;
+    switch (storage.dtype) {
+        case TENSOR_C64: {
+            float pair[2] = {0.0f, 0.0f};
+            std::memcpy(pair, p, sizeof(pair));
+            if (real) *real = static_cast<double>(pair[0]);
+            if (imag) *imag = static_cast<double>(pair[1]);
+            return true;
+        }
+        case TENSOR_C128: {
+            double pair[2] = {0.0, 0.0};
+            std::memcpy(pair, p, sizeof(pair));
+            if (real) *real = pair[0];
+            if (imag) *imag = pair[1];
+            return true;
+        }
+        default:
+            break;
+    }
+    if (real) *real = tensor_read_double(storage, flat);
+    if (imag) *imag = 0.0;
+    return true;
 }
 
 bool tensor_write_double(tensor_storage &storage, std::size_t flat,
@@ -485,7 +564,49 @@ bool tensor_write_double(tensor_storage &storage, std::size_t flat,
             std::memcpy(p, &converted, sizeof(converted));
             return true;
         }
+        case TENSOR_C64: {
+            float pair[2] = {static_cast<float>(value), 0.0f};
+            std::memcpy(p, pair, sizeof(pair));
+            return true;
+        }
+        case TENSOR_C128: {
+            double pair[2] = {value, 0.0};
+            std::memcpy(p, pair, sizeof(pair));
+            return true;
+        }
     }
+    fail(error, "tensor.unsupported_dtype", "unsupported tensor dtype");
+    return false;
+}
+
+bool tensor_write_pair(tensor_storage &storage, std::size_t flat, double real,
+                       double imag, tensor_error *error) {
+    std::size_t byte_offset = 0;
+    if (!storage.flat_byte_offset(flat, &byte_offset)) {
+        fail(error, "tensor.index", "tensor index out of range");
+        return false;
+    }
+    unsigned char *p = storage.bytes() + byte_offset;
+    if (storage.dtype == TENSOR_C64) {
+        float pair[2] = {static_cast<float>(real), static_cast<float>(imag)};
+        std::memcpy(p, pair, sizeof(pair));
+        return true;
+    }
+    if (storage.dtype == TENSOR_C128) {
+        double pair[2] = {real, imag};
+        std::memcpy(p, pair, sizeof(pair));
+        return true;
+    }
+    if (imag != 0.0) {
+        fail(error, "tensor.dtype_mismatch",
+             "cannot write an imaginary component to a real tensor");
+        return false;
+    }
+    if (storage.dtype == TENSOR_F32 || storage.dtype == TENSOR_F64)
+        return tensor_write_double(storage, flat, real, error);
+    if (storage.dtype == TENSOR_I32 || storage.dtype == TENSOR_I64)
+        return tensor_write_int64(storage, flat,
+                                  static_cast<std::int64_t>(real), error);
     fail(error, "tensor.unsupported_dtype", "unsupported tensor dtype");
     return false;
 }
@@ -522,9 +643,145 @@ bool tensor_write_int64(tensor_storage &storage, std::size_t flat,
             std::memcpy(p, &converted, sizeof(converted));
             return true;
         }
+        case TENSOR_C64: {
+            float pair[2] = {static_cast<float>(value), 0.0f};
+            std::memcpy(p, pair, sizeof(pair));
+            return true;
+        }
+        case TENSOR_C128: {
+            double pair[2] = {static_cast<double>(value), 0.0};
+            std::memcpy(p, pair, sizeof(pair));
+            return true;
+        }
     }
     fail(error, "tensor.unsupported_dtype", "unsupported tensor dtype");
     return false;
+}
+
+bool tensor_from_parts(const tensor_storage_ptr &real,
+                       const tensor_storage_ptr &imag,
+                       tensor_storage_ptr *out, tensor_error *error) {
+    if (!real || !imag) {
+        fail(error, "tensor.shape", "complex parts must not be empty");
+        return false;
+    }
+    if (real->shape != imag->shape) {
+        fail(error, "tensor.shape_mismatch",
+             "complex real and imaginary parts must have the same shape");
+        return false;
+    }
+    if (real->dtype != imag->dtype ||
+        (real->dtype != TENSOR_F32 && real->dtype != TENSOR_F64)) {
+        fail(error, "tensor.dtype_mismatch",
+             "complex parts must both be f32 or both be f64");
+        return false;
+    }
+    const tensor_dtype dtype =
+        real->dtype == TENSOR_F32 ? TENSOR_C64 : TENSOR_C128;
+    tensor_storage_ptr dst = tensor_new_storage(dtype, real->shape, error);
+    if (!dst)
+        return false;
+    const std::size_t count = real->count();
+    for (std::size_t i = 0; i < count; ++i) {
+        double re = 0.0;
+        double im = 0.0;
+        if (!tensor_read_pair(*real, i, &re, &im)) {
+            fail(error, "tensor.index", "invalid real component index");
+            return false;
+        }
+        if (!tensor_read_pair(*imag, i, &im, nullptr)) {
+            fail(error, "tensor.index", "invalid imaginary component index");
+            return false;
+        }
+        if (!tensor_write_pair(*dst, i, re, im, error))
+            return false;
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_real_part(const tensor_storage_ptr &src, tensor_storage_ptr *out,
+                      tensor_error *error) {
+    if (!src) {
+        fail(error, "tensor.shape", "cannot read an empty tensor");
+        return false;
+    }
+    tensor_dtype dtype = src->dtype;
+    if (dtype == TENSOR_C64) dtype = TENSOR_F32;
+    if (dtype == TENSOR_C128) dtype = TENSOR_F64;
+    tensor_storage_ptr dst = tensor_new_storage(dtype, src->shape, error);
+    if (!dst)
+        return false;
+    for (std::size_t i = 0; i < src->count(); ++i) {
+        double re = 0.0;
+        double im = 0.0;
+        if (!tensor_read_pair(*src, i, &re, &im)) {
+            fail(error, "tensor.index", "invalid tensor component index");
+            return false;
+        }
+        if (!tensor_write_double(*dst, i, re, error))
+            return false;
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_imag_part(const tensor_storage_ptr &src, tensor_storage_ptr *out,
+                      tensor_error *error) {
+    if (!src) {
+        fail(error, "tensor.shape", "cannot read an empty tensor");
+        return false;
+    }
+    tensor_dtype dtype = src->dtype;
+    if (dtype == TENSOR_C64) dtype = TENSOR_F32;
+    if (dtype == TENSOR_C128) dtype = TENSOR_F64;
+    if (dtype != TENSOR_F32 && dtype != TENSOR_F64)
+        dtype = TENSOR_F64;
+    tensor_storage_ptr dst = tensor_new_storage(dtype, src->shape, error);
+    if (!dst)
+        return false;
+    for (std::size_t i = 0; i < src->count(); ++i) {
+        double re = 0.0;
+        double im = 0.0;
+        if (!tensor_read_pair(*src, i, &re, &im)) {
+            fail(error, "tensor.index", "invalid tensor component index");
+            return false;
+        }
+        if (!tensor_write_double(*dst, i, im, error))
+            return false;
+    }
+    *out = std::move(dst);
+    return true;
+}
+
+bool tensor_conj(const tensor_storage_ptr &src, tensor_storage_ptr *out,
+                 tensor_error *error) {
+    if (!src) {
+        fail(error, "tensor.shape", "cannot conjugate an empty tensor");
+        return false;
+    }
+    if (!tensor_dtype_is_complex(src->dtype)) {
+        tensor_storage_ptr copy = tensor_contiguous_copy(src, error);
+        if (!copy)
+            return false;
+        *out = std::move(copy);
+        return true;
+    }
+    tensor_storage_ptr dst = tensor_new_storage(src->dtype, src->shape, error);
+    if (!dst)
+        return false;
+    for (std::size_t i = 0; i < src->count(); ++i) {
+        double re = 0.0;
+        double im = 0.0;
+        if (!tensor_read_pair(*src, i, &re, &im)) {
+            fail(error, "tensor.index", "invalid tensor component index");
+            return false;
+        }
+        if (!tensor_write_pair(*dst, i, re, -im, error))
+            return false;
+    }
+    *out = std::move(dst);
+    return true;
 }
 
 bool tensor_equal(const tensor_storage &a, const tensor_storage &b) {
@@ -575,6 +832,24 @@ bool tensor_equal(const tensor_storage &a, const tensor_storage &b) {
                     return false;
                 break;
             }
+            case TENSOR_C64: {
+                float x[2] = {0.0f, 0.0f};
+                float y[2] = {0.0f, 0.0f};
+                std::memcpy(x, p, sizeof(x));
+                std::memcpy(y, q, sizeof(y));
+                if (!(x[0] == y[0] && x[1] == y[1]))
+                    return false;
+                break;
+            }
+            case TENSOR_C128: {
+                double x[2] = {0.0, 0.0};
+                double y[2] = {0.0, 0.0};
+                std::memcpy(x, p, sizeof(x));
+                std::memcpy(y, q, sizeof(y));
+                if (!(x[0] == y[0] && x[1] == y[1]))
+                    return false;
+                break;
+            }
         }
     }
     return true;
@@ -588,13 +863,30 @@ bool tensor_all_close(const tensor_storage &a, const tensor_storage &b,
         return tensor_equal(a, b);
     const std::size_t count = a.count();
     for (std::size_t i = 0; i < count; ++i) {
-        const double left = tensor_read_double(a, i);
-        const double right = tensor_read_double(b, i);
-        if (left == right)
-            continue;
-        if (std::isnan(left) || std::isnan(right))
+        double left_re = 0.0, left_im = 0.0;
+        double right_re = 0.0, right_im = 0.0;
+        if (!tensor_read_pair(a, i, &left_re, &left_im) ||
+            !tensor_read_pair(b, i, &right_re, &right_im))
             return false;
-        if (std::fabs(left - right) > atol + rtol * std::fabs(right))
+        if (tensor_dtype_is_complex(a.dtype)) {
+            const double dr = left_re - right_re;
+            const double di = left_im - right_im;
+            const double distance = std::hypot(dr, di);
+            const double scale = std::hypot(right_re, right_im);
+            if (distance == 0.0)
+                continue;
+            if (std::isnan(distance) || std::isnan(scale))
+                return false;
+            if (distance > atol + rtol * scale)
+                return false;
+            continue;
+        }
+        if (left_re == right_re)
+            continue;
+        if (std::isnan(left_re) || std::isnan(right_re))
+            return false;
+        if (std::fabs(left_re - right_re) >
+            atol + rtol * std::fabs(right_re))
             return false;
     }
     return true;

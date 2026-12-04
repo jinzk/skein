@@ -130,6 +130,16 @@ struct value_t *number_at(const tensor_storage &storage, std::size_t index) {
             std::memcpy(&value, p, sizeof(value));
             return newintval((long long)value);
         }
+        case TENSOR_C64: {
+            float pair[2] = {0.0f, 0.0f};
+            std::memcpy(pair, p, sizeof(pair));
+            return newfloatval((double)pair[0]);
+        }
+        case TENSOR_C128: {
+            double pair[2] = {0.0, 0.0};
+            std::memcpy(pair, p, sizeof(pair));
+            return newfloatval(pair[0]);
+        }
     }
     return newfloatval(0.0);
 }
@@ -323,6 +333,11 @@ struct value_t *call_tensor_storage_builtin(
             const tensor_storage_ptr &storage = tensor_storage_of(value);
             if (!storage)
                 return raise_tensor_error(error);
+            if (tensor_dtype_is_complex(storage->dtype)) {
+                error.set("tensor.unsupported_dtype",
+                          "tensor.get cannot return a complex scalar; use get_pair");
+                return raise_tensor_error(error);
+            }
             const unsigned long long index =
                 (unsigned long long)((struct int_value_t *)args[1])->value;
             if (index >= storage->count()) {
@@ -330,6 +345,122 @@ struct value_t *call_tensor_storage_builtin(
                 return raise_tensor_error(error);
             }
             return number_at(*storage, (std::size_t)index);
+        }
+        case B_tensor_get_pair: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            if (!args[1] || args[1]->type != T_int ||
+                ((struct int_value_t *)args[1])->value < 0) {
+                error.set("tensor.index",
+                          "tensor index must be a non-negative integer");
+                return raise_tensor_error(error);
+            }
+            const tensor_storage_ptr &storage = tensor_storage_of(value);
+            if (!storage)
+                return raise_tensor_error(error);
+            const unsigned long long index =
+                (unsigned long long)((struct int_value_t *)args[1])->value;
+            if (index >= storage->count()) {
+                error.set("tensor.index", "tensor index out of range");
+                return raise_tensor_error(error);
+            }
+            double re = 0.0;
+            double im = 0.0;
+            if (!tensor_read_pair(*storage, (std::size_t)index, &re, &im)) {
+                error.set("tensor.index", "invalid tensor element index");
+                return raise_tensor_error(error);
+            }
+            struct list_value_t *pair = newtupleval();
+            pair->payload->items.push_back(newfloatval(re));
+            pair->payload->items.push_back(newfloatval(im));
+            return (struct value_t *)pair;
+        }
+        case B_tensor_set_pair: {
+            if (!check_arity(functype, args.size(), 4))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            if (!args[1] || args[1]->type != T_int ||
+                ((struct int_value_t *)args[1])->value < 0) {
+                error.set("tensor.index",
+                          "tensor index must be a non-negative integer");
+                return raise_tensor_error(error);
+            }
+            if (!is_numeric(args[2]) || !is_numeric(args[3])) {
+                yyerror("%s expects numeric real and imaginary components",
+                        tensor_builtin_name(functype));
+                return NULL;
+            }
+            const tensor_storage_ptr &source = tensor_storage_of(value);
+            if (!source)
+                return raise_tensor_error(error);
+            const unsigned long long index =
+                (unsigned long long)((struct int_value_t *)args[1])->value;
+            if (index >= source->count()) {
+                error.set("tensor.index", "tensor index out of range");
+                return raise_tensor_error(error);
+            }
+            tensor_storage_ptr storage =
+                tensor_contiguous_copy(source, &error);
+            if (!storage)
+                return raise_tensor_error(error);
+            if (!tensor_write_pair(*storage, (std::size_t)index,
+                                   as_double(args[2]), as_double(args[3]),
+                                   &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(storage));
+        }
+        case B_tensor_real:
+        case B_tensor_imag: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &storage = tensor_storage_of(value);
+            if (!storage)
+                return raise_tensor_error(error);
+            tensor_storage_ptr result;
+            bool ok = functype == B_tensor_real
+                          ? tensor_real_part(storage, &result, &error)
+                          : tensor_imag_part(storage, &result, &error);
+            if (!ok)
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_tensor_conj: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &storage = tensor_storage_of(value);
+            if (!storage)
+                return raise_tensor_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_conj(storage, &result, &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_tensor_from_parts: {
+            if (!check_arity(functype, args.size(), 2))
+                return NULL;
+            struct tensor_value_t *real_value =
+                require_tensor(functype, args[0]);
+            struct tensor_value_t *imag_value =
+                require_tensor(functype, args[1]);
+            if (!real_value || !imag_value)
+                return NULL;
+            const tensor_storage_ptr &real = tensor_storage_of(real_value);
+            const tensor_storage_ptr &imag = tensor_storage_of(imag_value);
+            tensor_storage_ptr result;
+            if (!tensor_from_parts(real, imag, &result, &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
         }
         case B_tensor_set: {
             if (!check_arity(functype, args.size(), 3))
@@ -351,6 +482,11 @@ struct value_t *call_tensor_storage_builtin(
             const tensor_storage_ptr &source = tensor_storage_of(value);
             if (!source)
                 return raise_tensor_error(error);
+            if (tensor_dtype_is_complex(source->dtype)) {
+                error.set("tensor.unsupported_dtype",
+                          "tensor.set cannot write a complex scalar; use set_pair");
+                return raise_tensor_error(error);
+            }
             const unsigned long long index =
                 (unsigned long long)((struct int_value_t *)args[1])->value;
             if (index >= source->count()) {
@@ -375,8 +511,25 @@ struct value_t *call_tensor_storage_builtin(
             if (!storage)
                 return raise_tensor_error(error);
             struct list_value_t *out = newlistval();
-            for (std::size_t i = 0; i < storage->count(); ++i)
-                out->payload->items.push_back(number_at(*storage, i));
+            if (tensor_dtype_is_complex(storage->dtype)) {
+                for (std::size_t i = 0; i < storage->count(); ++i) {
+                    double re = 0.0;
+                    double im = 0.0;
+                    if (!tensor_read_pair(*storage, i, &re, &im)) {
+                        error.set("tensor.index",
+                                  "invalid tensor element index");
+                        freeval((struct value_t *)out);
+                        return raise_tensor_error(error);
+                    }
+                    struct list_value_t *pair = newtupleval();
+                    pair->payload->items.push_back(newfloatval(re));
+                    pair->payload->items.push_back(newfloatval(im));
+                    out->payload->items.push_back((struct value_t *)pair);
+                }
+            } else {
+                for (std::size_t i = 0; i < storage->count(); ++i)
+                    out->payload->items.push_back(number_at(*storage, i));
+            }
             return (struct value_t *)out;
         }
         case B_tensor_slice: {

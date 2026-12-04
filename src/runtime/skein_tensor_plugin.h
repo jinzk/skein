@@ -32,7 +32,10 @@ typedef enum skein_tensor_dtype {
     SKEIN_TENSOR_F32 = 0,
     SKEIN_TENSOR_F64 = 1,
     SKEIN_TENSOR_I32 = 2,
-    SKEIN_TENSOR_I64 = 3
+    SKEIN_TENSOR_I64 = 3,
+    /* Interleaved [real, imag] pairs.  Appended for ABI compatibility. */
+    SKEIN_TENSOR_C64 = 4,
+    SKEIN_TENSOR_C128 = 5
 } skein_tensor_dtype;
 
 typedef enum skein_tensor_status {

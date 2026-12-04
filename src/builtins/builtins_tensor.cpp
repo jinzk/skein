@@ -33,6 +33,7 @@ const char *tensor_builtin_name(int functype) {
             return "std.tensor.quantize_symmetric_axis";
         case B_tensor_dequantize_symmetric:
             return "std.tensor.dequantize_symmetric";
+        case B_tensor_unfold2d: return "std.tensor.unfold2d";
         case B_tensor_to_list: return "std.tensor.to_list";
         case B_tensor_slice: return "std.tensor.slice";
         case B_tensor_transpose: return "std.tensor.transpose";
@@ -81,7 +82,8 @@ struct value_t *call_tensor_builtin(
         functype == B_tensor_gather ||
         functype == B_tensor_quantize_symmetric ||
         functype == B_tensor_quantize_symmetric_axis ||
-        functype == B_tensor_dequantize_symmetric)
+        functype == B_tensor_dequantize_symmetric ||
+        functype == B_tensor_unfold2d)
         return call_tensor_storage_builtin(functype, args);
     if (functype >= B_tensor_add && functype <= B_tensor_all_close)
         return call_tensor_ops_builtin(functype, args);

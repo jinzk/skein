@@ -330,6 +330,7 @@ value_t *build_namespace_impl() {
         {"quantize_symmetric", B_tensor_quantize_symmetric},
         {"quantize_symmetric_axis", B_tensor_quantize_symmetric_axis},
         {"dequantize_symmetric", B_tensor_dequantize_symmetric},
+        {"unfold2d", B_tensor_unfold2d},
         {"to_list", B_tensor_to_list},
         {"slice", B_tensor_slice},
         {"transpose", B_tensor_transpose},

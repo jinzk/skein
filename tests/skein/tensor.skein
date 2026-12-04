@@ -615,4 +615,28 @@ ts_test("tensor symmetric quantization", func() {
   }), "tensor.shape_mismatch");
 });
 
+ts_test("tensor unfold2d", func() {
+  let image = std.tensor.from_list([[[
+    [1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]
+  ]]]);
+  let patches = std.tensor.unfold2d(image, 2, 2);
+  ts_eq(std.tensor.shape(patches), [1, 4, 4]);
+  ts_eq(std.tensor.to_list(patches),
+        [1.0, 2.0, 4.0, 5.0, 2.0, 3.0, 5.0, 6.0,
+         4.0, 5.0, 7.0, 8.0, 5.0, 6.0, 8.0, 9.0]);
+
+  let padded = std.tensor.unfold2d(image, 2, 2, 1, 1, 1, 1);
+  ts_eq(std.tensor.shape(padded), [1, 4, 16]);
+  let strided = std.tensor.unfold2d(image, 2, 2, 2, 2);
+  ts_eq(std.tensor.shape(strided), [1, 4, 1]);
+  ts_eq(std.tensor.to_list(strided), [1.0, 2.0, 4.0, 5.0]);
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.unfold2d(std.tensor.zeros([3]), 2, 2);
+  }), "tensor.rank");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.unfold2d(image, 0, 2);
+  }), "tensor.invalid_value");
+});
+
 ts_finish();

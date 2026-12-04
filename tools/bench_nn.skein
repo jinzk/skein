@@ -166,6 +166,9 @@ func main(options) {
   let conv_ms = time_ms(func() {
     nn.conv2d_gemm(image, kernel, null, 1, 1);
   }, iterations);
+  let qconv_ms = time_ms(func() {
+    nn.quantized_conv2d_int8(image, kernel, null, 1, 1);
+  }, iterations);
 
   let int_a = std.tensor.full([128, 512], 1, "i8");
   let int_b = std.tensor.full([512, 128], 1, "i8");
@@ -194,6 +197,8 @@ func main(options) {
   std.console.write_line("  nn.multi_head_attention_batch  " + str(mha_ms) +
                          " ms");
   std.console.write_line("  nn.conv2d_gemm                 " + str(conv_ms) +
+                         " ms");
+  std.console.write_line("  nn.quantized_conv2d_int8       " + str(qconv_ms) +
                          " ms");
   std.console.write_line("  tensor.matmul(i8)              " + str(i8_ms) +
                          " ms");

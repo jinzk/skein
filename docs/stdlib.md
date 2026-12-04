@@ -864,6 +864,7 @@ tensor.gather(t, indices, dim)            -> tensor
 tensor.quantize_symmetric(t[, bits])      -> list[tensor]
 tensor.quantize_symmetric_axis(t, dim[, bits]) -> list[tensor]
 tensor.dequantize_symmetric(values, scale, dim[, dtype]) -> tensor
+tensor.unfold2d(t, kernel_h, kernel_w[, stride_h[, stride_w[, padding[, dilation]]]]) -> tensor
 tensor.equal(a, b)                        -> bool
 tensor.all_close(a, b)                    -> bool
 
@@ -939,6 +940,10 @@ tensor.backend(op[, options])             -> string | null
 - `dequantize_symmetric(values, scale, dim[, dtype])` 用标量 scale（长度 1）
   或沿 `dim` 的 per-index scale 还原为 `f32` / `f64` 张量；scale 长度与
   `shape[dim]` 不匹配报 `tensor.shape_mismatch`；
+- `unfold2d(t, kernel_h, kernel_w[, stride_h[, stride_w[, padding[,
+  dilation]]]])` 对 rank-4 输入做 im2col，返回
+  `[N, C*KH*KW, out_h*out_w]`；支持 padding / dilation / stride，非连续
+  输入自动连续化；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
@@ -1453,7 +1458,8 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
 - `nn.pad2d(x, top, bottom, left, right[, mode[, value]])` 支持
   `constant` / `reflect` / `replicate`；reflect 要求输入边和 padding 合法；
 - `nn.unfold2d` 返回 `[N, C*KH*KW, out_h*out_w]` 的 im2col patch tensor，
-  支持 stride / padding / dilation；
+  支持 stride / padding / dilation；内部委托 C++ `tensor.unfold2d`；
+  `conv2d_gemm` / `quantized_conv2d_int8` 也复用它；
 - `nn.embedding_lookup(table, indices)` 按索引取 `table` 行，返回
   `len(indices) x table.cols()`；越界报 `nn.index`；
 - `nn.embedding_batch(table, indices)` 接受任意 rank 的整数索引 tensor，
@@ -5615,6 +5621,7 @@ std.tensor.gather
 std.tensor.quantize_symmetric
 std.tensor.quantize_symmetric_axis
 std.tensor.dequantize_symmetric
+std.tensor.unfold2d
 std.tensor.equal
 std.tensor.all_close
 std.tensor.call

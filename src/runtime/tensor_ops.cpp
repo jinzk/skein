@@ -1223,3 +1223,92 @@ bool tensor_dequantize_symmetric(const tensor_storage_ptr &values,
     *out = std::move(dst);
     return true;
 }
+
+bool tensor_unfold2d(const tensor_storage_ptr &src, std::size_t kernel_h,
+                     std::size_t kernel_w, std::size_t stride_h,
+                     std::size_t stride_w, std::size_t padding,
+                     std::size_t dilation, tensor_storage_ptr *out,
+                     tensor_error *error) {
+    if (!src || src->rank() != 4) {
+        fail(error, "tensor.rank", "unfold2d requires a rank-4 tensor");
+        return false;
+    }
+    if (kernel_h == 0 || kernel_w == 0 || stride_h == 0 || stride_w == 0 ||
+        dilation == 0) {
+        fail(error, "tensor.invalid_value",
+             "unfold2d requires positive kernel/stride/dilation");
+        return false;
+    }
+    const std::size_t batches = src->shape[0];
+    const std::size_t channels = src->shape[1];
+    const std::size_t height = src->shape[2];
+    const std::size_t width = src->shape[3];
+    const std::size_t padded_h = height + 2 * padding;
+    const std::size_t padded_w = width + 2 * padding;
+    const std::size_t span_h = dilation * (kernel_h - 1) + 1;
+    const std::size_t span_w = dilation * (kernel_w - 1) + 1;
+    if (padded_h < span_h || padded_w < span_w) {
+        fail(error, "tensor.shape_mismatch", "unfold2d output shape is empty");
+        return false;
+    }
+    const std::size_t out_h = (padded_h - span_h) / stride_h + 1;
+    const std::size_t out_w = (padded_w - span_w) / stride_w + 1;
+    tensor_storage_ptr source = src;
+    if (!source->is_contiguous()) {
+        source = tensor_contiguous_copy(src, error);
+        if (!source)
+            return false;
+    }
+    const std::size_t rows = channels * kernel_h * kernel_w;
+    const std::size_t columns = out_h * out_w;
+    tensor_storage_ptr dst = tensor_new_storage(
+        source->dtype, {batches, rows, columns}, error);
+    if (!dst)
+        return false;
+    const std::size_t itemsize = source->itemsize();
+    const unsigned char *src_bytes = source->bytes() + source->offset;
+    unsigned char *dst_bytes = dst->bytes();
+    for (std::size_t n = 0; n < batches; ++n) {
+        for (std::size_t c = 0; c < channels; ++c) {
+            for (std::size_t kh = 0; kh < kernel_h; ++kh) {
+                for (std::size_t kw = 0; kw < kernel_w; ++kw) {
+                    const std::size_t row =
+                        (c * kernel_h + kh) * kernel_w + kw;
+                    for (std::size_t oh = 0; oh < out_h; ++oh) {
+                        const long long ih = static_cast<long long>(
+                            oh * stride_h + kh * dilation) -
+                            static_cast<long long>(padding);
+                        for (std::size_t ow = 0; ow < out_w; ++ow) {
+                            const long long iw = static_cast<long long>(
+                                ow * stride_w + kw * dilation) -
+                                static_cast<long long>(padding);
+                            const std::size_t flat =
+                                (n * rows + row) * columns +
+                                oh * out_w + ow;
+                            unsigned char *target =
+                                dst_bytes + flat * itemsize;
+                            if (ih >= 0 &&
+                                static_cast<std::size_t>(ih) < height &&
+                                iw >= 0 &&
+                                static_cast<std::size_t>(iw) < width) {
+                                const std::size_t source_flat =
+                                    ((n * channels + c) * height +
+                                     static_cast<std::size_t>(ih)) *
+                                        width +
+                                    static_cast<std::size_t>(iw);
+                                std::memcpy(
+                                    target,
+                                    src_bytes + source_flat * itemsize,
+                                    itemsize);
+                            } else {
+                                std::memset(target, 0, itemsize);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    *out = std::move(dst);
+    return true;
+}

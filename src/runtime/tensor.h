@@ -170,6 +170,13 @@ bool tensor_dequantize_symmetric(const tensor_storage_ptr &values,
                                  tensor_dtype dtype, tensor_storage_ptr *out,
                                  tensor_error *error);
 
+/* im2col layout: [N, C, H, W] -> [N, C*KH*KW, out_h*out_w]. */
+bool tensor_unfold2d(const tensor_storage_ptr &src, std::size_t kernel_h,
+                     std::size_t kernel_w, std::size_t stride_h,
+                     std::size_t stride_w, std::size_t padding,
+                     std::size_t dilation, tensor_storage_ptr *out,
+                     tensor_error *error);
+
 double tensor_read_double(const tensor_storage &storage, std::size_t flat);
 /* Complex element access.  Real dtypes read as (value, 0). */
 bool tensor_read_pair(const tensor_storage &storage, std::size_t flat,

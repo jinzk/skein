@@ -661,6 +661,46 @@ struct value_t *call_tensor_storage_builtin(
                 return raise_tensor_error(error);
             return newtensorval(std::move(result));
         }
+        case B_tensor_unfold2d: {
+            if (!check_arity_range(functype, args.size(), 3, 7))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            std::size_t kernel_h = 0;
+            std::size_t kernel_w = 0;
+            std::size_t stride_h = 1;
+            std::size_t stride_w = 1;
+            std::size_t padding = 0;
+            std::size_t dilation = 1;
+            if (!nonnegative_int_arg(args[1], "unfold2d kernel_h", kernel_h,
+                                     error) ||
+                !nonnegative_int_arg(args[2], "unfold2d kernel_w", kernel_w,
+                                     error))
+                return raise_tensor_error(error);
+            if (args.size() >= 4 &&
+                !nonnegative_int_arg(args[3], "unfold2d stride_h", stride_h,
+                                     error))
+                return raise_tensor_error(error);
+            if (args.size() >= 5 &&
+                !nonnegative_int_arg(args[4], "unfold2d stride_w", stride_w,
+                                     error))
+                return raise_tensor_error(error);
+            if (args.size() >= 6 &&
+                !nonnegative_int_arg(args[5], "unfold2d padding", padding,
+                                     error))
+                return raise_tensor_error(error);
+            if (args.size() >= 7 &&
+                !nonnegative_int_arg(args[6], "unfold2d dilation", dilation,
+                                     error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_unfold2d(tensor_storage_of(value), kernel_h,
+                                 kernel_w, stride_h, stride_w, padding,
+                                 dilation, &result, &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
         case B_tensor_to_list: {
             if (!check_arity(functype, args.size(), 1))
                 return NULL;

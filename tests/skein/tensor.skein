@@ -98,7 +98,7 @@ ts_test("tensor rank zero and empty shapes", func() {
 
 ts_test("tensor dtype conversion rejects unsupported names", func() {
   ts_eq(tensor_error_kind(func() {
-    std.tensor.zeros([1], "i8");
+    std.tensor.zeros([1], "u8");
   }), "tensor.unsupported_dtype");
 });
 
@@ -529,6 +529,51 @@ ts_test("tensor bmm broadcast concat split gather", func() {
   ts_eq(tensor_error_kind(func() {
     std.tensor.gather(source, std.tensor.from_list([9], "i32"), 0);
   }), "tensor.index");
+});
+
+ts_test("tensor i8 dtype and integer matmul", func() {
+  let a = std.tensor.from_list([[1, 2], [3, 4]], "i8");
+  ts_eq(std.tensor.dtype(a), "i8");
+  ts_eq(std.tensor.shape(a), [2, 2]);
+  ts_eq(std.tensor.to_list(a), [1, 2, 3, 4]);
+  ts_same(std.tensor.get(a, 0), 1);
+
+  let identity = std.tensor.from_list([[1, 0], [0, 1]], "i8");
+  let product = std.tensor.matmul(a, identity);
+  ts_eq(std.tensor.dtype(product), "i32");
+  ts_eq(std.tensor.to_list(product), [1, 2, 3, 4]);
+
+  let big = std.tensor.from_list([[100, 100], [100, 100]], "i8");
+  ts_eq(std.tensor.to_list(std.tensor.matmul(big, big)),
+        [20000, 20000, 20000, 20000]);
+
+  let batched = std.tensor.bmm(
+    std.tensor.from_list([[[1, 2], [3, 4]], [[2, 0], [0, 2]]], "i8"),
+    std.tensor.from_list(
+      [[[1, 0], [0, 1]], [[1, 0], [0, 1]]], "i8"));
+  ts_eq(std.tensor.dtype(batched), "i32");
+  ts_eq(std.tensor.to_list(batched), [1, 2, 3, 4, 2, 0, 0, 2]);
+
+  let wide = std.tensor.from_list(
+    [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]], "i8");
+  let ones = std.tensor.from_list(
+    [[1], [1], [1], [1], [1], [1], [1], [1],
+     [1], [1], [1], [1], [1], [1], [1], [1]], "i8");
+  ts_eq(std.tensor.to_list(std.tensor.matmul(wide, ones)), [136]);
+
+  ts_eq(std.tensor.to_list(std.tensor.astype(a, "f64")),
+        [1.0, 2.0, 3.0, 4.0]);
+  ts_eq(std.tensor.to_list(
+          std.tensor.astype(std.tensor.astype(a, "f64"), "i8")),
+        [1, 2, 3, 4]);
+  ts_eq(std.tensor.to_list(std.tensor.set(
+          std.tensor.zeros([2], "i8"), 0, 7)), [7, 0]);
+  ts_eq(std.tensor.sum(a), 10);
+  ts_true(std.tensor.equal(a, a));
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.from_list([128], "i8");
+  }), "tensor.overflow");
 });
 
 ts_finish();

@@ -16,7 +16,7 @@ void fail(tensor_error *error, const char *kind, const std::string &message) {
 }
 
 bool is_integer_dtype(tensor_dtype dtype) {
-    return dtype == TENSOR_I32 || dtype == TENSOR_I64;
+    return dtype == TENSOR_I8 || dtype == TENSOR_I32 || dtype == TENSOR_I64;
 }
 
 bool checked_add_i64(std::int64_t a, std::int64_t b, std::int64_t *out) {
@@ -90,6 +90,12 @@ bool read_integer(const tensor_storage &storage, std::size_t flat,
     if (!storage.flat_byte_offset(flat, &offset))
         return false;
     const unsigned char *p = storage.bytes() + offset;
+    if (storage.dtype == TENSOR_I8) {
+        std::int8_t value = 0;
+        std::memcpy(&value, p, sizeof(value));
+        *out = value;
+        return true;
+    }
     if (storage.dtype == TENSOR_I32) {
         std::int32_t value = 0;
         std::memcpy(&value, p, sizeof(value));
@@ -535,8 +541,10 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
     const std::size_t m = a->shape[0];
     const std::size_t k = a->shape[1];
     const std::size_t n = b->shape[1];
+    const tensor_dtype result_dtype =
+        a->dtype == TENSOR_I8 ? TENSOR_I32 : a->dtype;
     tensor_storage_ptr dst =
-        tensor_new_storage(a->dtype, {m, n}, error);
+        tensor_new_storage(result_dtype, {m, n}, error);
     if (!dst)
         return false;
 
@@ -561,6 +569,18 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
                     return false;
             }
         }
+        *out = std::move(dst);
+        return true;
+    }
+
+    if (a->dtype == TENSOR_I8) {
+        const std::int8_t *l = reinterpret_cast<const std::int8_t *>(
+            left->bytes() + left->offset);
+        const std::int8_t *r = reinterpret_cast<const std::int8_t *>(
+            right->bytes() + right->offset);
+        std::int32_t *target =
+            reinterpret_cast<std::int32_t *>(dst->bytes());
+        tensor_simd_matmul_i8(l, r, target, m, k, n);
         *out = std::move(dst);
         return true;
     }
@@ -877,16 +897,21 @@ bool tensor_bmm(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
     const std::size_t m = a->shape[1];
     const std::size_t k = a->shape[2];
     const std::size_t n = b->shape[2];
+    const tensor_dtype result_dtype =
+        a->dtype == TENSOR_I8 ? TENSOR_I32 : a->dtype;
     tensor_storage_ptr dst =
-        tensor_new_storage(a->dtype, {batches, m, n}, error);
+        tensor_new_storage(result_dtype, {batches, m, n}, error);
     if (!dst)
         return false;
-    const std::size_t itemsize = a->itemsize();
+    const std::size_t input_itemsize = a->itemsize();
+    const std::size_t output_itemsize = dst->itemsize();
     for (std::size_t batch = 0; batch < batches; ++batch) {
         tensor_storage_ptr av = tensor_make_view(
-            a, {m, k}, {k, 1}, a->offset + batch * m * k * itemsize, error);
+            a, {m, k}, {k, 1},
+            a->offset + batch * m * k * input_itemsize, error);
         tensor_storage_ptr bv = tensor_make_view(
-            b, {k, n}, {n, 1}, b->offset + batch * k * n * itemsize, error);
+            b, {k, n}, {n, 1},
+            b->offset + batch * k * n * input_itemsize, error);
         if (!av || !bv) {
             fail(error, "tensor.shape", "bmm view creation failed");
             return false;
@@ -894,8 +919,10 @@ bool tensor_bmm(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
         tensor_storage_ptr product;
         if (!tensor_matmul(av, bv, &product, error))
             return false;
-        std::memcpy(dst->bytes() + batch * m * n * itemsize,
-                    product->bytes() + product->offset, m * n * itemsize);
+        std::memcpy(
+            dst->bytes() + batch * m * n * output_itemsize,
+            product->bytes() + product->offset,
+            m * n * output_itemsize);
     }
     *out = std::move(dst);
     return true;

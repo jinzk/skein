@@ -18,7 +18,8 @@ enum tensor_dtype {
     TENSOR_I64,
     /* Append-only: existing numeric values are part of the plugin ABI. */
     TENSOR_C64,
-    TENSOR_C128
+    TENSOR_C128,
+    TENSOR_I8
 };
 
 const char *tensor_dtype_name(tensor_dtype dtype);

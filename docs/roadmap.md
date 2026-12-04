@@ -36,7 +36,8 @@
 | `std.config` 格式矩阵 | 部分完成 | JSON 已内置；TOML 只读务实子集已内置；TOML 写入、YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列独立计划，不进入默认格式矩阵 |
 | FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |
 | 向量 / 矩阵 / 张量（P1 + 基础矩阵库 + 高级线代） | 已完成 | `tensor` / `std.tensor` / `std.linalg` 的核心 API、LU / `det` / `solve` / `inverse`、QR / SVD / Eigh / eig / eigvals、Cholesky、lstsq、`least_squares` / `pseudo_inverse`、rank / condition / norms，以及双实数 tensor 封装的 `ComplexVector` / `ComplexMatrix` 和可选 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`；OpenBLAS/LAPACK 参考插件提供可选后端；CUDA / device 后续；ML 推理层见下一行 |
-| ML inference 原型 | 已完成 | `std.nn` 提供 softmax / top-k / sampling / loss、`Linear` / `LayerNorm` / `Embedding` / `MultiHeadAttention` / `Mlp` 轻量层；只做 forward，不含 autograd / optimizer / 训练；训练继续交给 PyTorch/Python，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
+| ML inference 原型 | 已完成 | `std.nn` 提供 softmax / top-k / sampling / loss / 解密原语、`Linear` / `LayerNorm` / `MultiHeadAttention` / `TransformerBlock` / `Transformer` 轻量层，以及 GQA、KV cache、批量 attention、CNN 与量化接口；只做 forward，不含 autograd / optimizer / 训练；训练继续交给 PyTorch/Python，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
+| 低精度张量 | 进行中 | tensor 新增 `i8` dtype；`i8 @ i8 -> i32` matmul 走 AVX2 int8 kernel（`SKEIN_SIMD_LEVEL=scalar` 回退标量）；`nn.quantized_linear_int8` 已改用 i8 存储与整数累积；f16/bf16 与 int8 conv 待补 |
 
 ### 1.2 最近完成
 
@@ -53,6 +54,8 @@
 - Tensor 扩展 op / backend：内部 registry、`std.tensor.call/has_op/ops`、独立 `skein_tensor_plugin` C ABI、加载器、bound op、严格 unload 计数；`set_backend` 支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；OpenBLAS 参考插件覆盖 CBLAS matmul 与 LAPACK solve / inverse / det / QR / SVD / Eigh / eig / eigvals / Cholesky / lstsq
 - `std.config` TOML 只读务实子集：table、dotted key、字符串、数字、bool、数组、inline table；`.toml` 路径与 `format = "toml"` 可加载
 - ML inference 原型：`std.nn` 的 softmax / top-k / sampling / loss、Linear / LayerNorm / Embedding / MultiHeadAttention / Mlp 轻量层；训练、CUDA 和模型运行时明确为后续阶段，见 [`ml-inference-plan.md`](ml-inference-plan.md)
+- ML inference 扩展：GQA/MQA、批量 attention、RoPE batch、KV cache/prefill/generate、TransformerBlock/Transformer、ALiBi、CNN（GEMM conv / conv1d / conv_transpose2d / adaptive pooling）、量化接口
+- 低精度张量：新增 `i8` dtype、`i8 @ i8 -> i32` matmul 与 AVX2 int8 kernel，`nn.quantized_linear_int8` 改走 i8 存储与整数累积
 - 高级线性代数：QR / SVD / 对称 Eigh / 通用 eig / eigvals / Cholesky / lstsq / least_squares / pseudo_inverse / rank / condition_number / spectral_norm / nuclear_norm；f32 / f64 通过对应 `*_f32` / f64 op 提供
 - Complex 矩阵封装：`ComplexVector` / `ComplexMatrix`、`complex_vector` / `complex_matrix` 构造、Hermitian `complex_dot`、复数矩阵乘、共轭 / 伴随和逐元素运算；Complex 包装当前用两个实数 tensor，tensor 核心同时提供交错 `complex64` / `complex128` 和 `get_pair` / `set_pair` / `real` / `imag` / `conj` / `from_parts`；参考 OpenBLAS 插件提供 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`，在插件边界打包为交错复数 buffer 后调用 LAPACK
 - CI 稳定化：Linux thread benchmark 基线按 GitHub runner 重新校准，保留 60% regression 门槛

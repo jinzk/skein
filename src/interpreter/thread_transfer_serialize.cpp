@@ -591,7 +591,7 @@ bool read_value_inner(reader &in, value_owner &value, int depth,
                 error = in.error;
                 return false;
             }
-            if (rank > 8 || dtype_raw > (uint8_t)TENSOR_I64) {
+            if (rank > 8 || dtype_raw > (uint8_t)TENSOR_I8) {
                 error = "invalid tensor payload metadata";
                 return false;
             }

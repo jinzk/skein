@@ -3302,7 +3302,7 @@ package nn {
                                     bits: int = 8): Matrix {
     if (bits < 2 || bits > 16) {
       std.error.fail!(std.error.new(
-        "nn.invalid_value", "quantized_linear_int8 bits must be in 2..16"));
+        "nn.invalid_value", "quantized_linear_int8 bits must be in 2..8"));
     }
     if (x.rows() == 0 || x.cols() == 0 || weight.cols() == 0) {
       std.error.fail!(std.error.new(
@@ -3382,8 +3382,8 @@ package nn {
       i = i + 1;
     }
 
-    let x_quant = linalg.matrix(x_rows, "i64");
-    let w_quant = linalg.matrix(w_rows, "i64");
+    let x_quant = linalg.matrix(x_rows, "i8");
+    let w_quant = linalg.matrix(w_rows, "i8");
     let product = linalg.matmul(x_quant, w_quant);
     let dtype = std.tensor.dtype(x.to_tensor());
     if (dtype != "f32") {

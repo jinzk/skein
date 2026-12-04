@@ -296,7 +296,58 @@ SKEIN_AVX2_TARGET void matmul_f64(const double *a, const double *b,
         std::copy(row.begin(), row.end(), out + i * n);
     }
 }
+
+SKEIN_AVX2_TARGET void matmul_i8(const std::int8_t *a, const std::int8_t *b,
+                                 std::int32_t *out, std::size_t m,
+                                 std::size_t k, std::size_t n) {
+    for (std::size_t i = 0; i < m; ++i) {
+        std::size_t j = 0;
+        for (; j + 16 <= n; j += 16) {
+            __m256i acc0 = _mm256_setzero_si256();
+            __m256i acc1 = _mm256_setzero_si256();
+            for (std::size_t p = 0; p < k; ++p) {
+                const __m128i bytes = _mm_loadu_si128(
+                    reinterpret_cast<const __m128i *>(b + p * n + j));
+                const __m256i b16 = _mm256_cvtepi8_epi16(bytes);
+                const __m256i a16 =
+                    _mm256_set1_epi16(static_cast<short>(a[i * k + p]));
+                const __m256i product = _mm256_mullo_epi16(a16, b16);
+                acc0 = _mm256_add_epi32(
+                    acc0, _mm256_cvtepi16_epi32(
+                              _mm256_castsi256_si128(product)));
+                acc1 = _mm256_add_epi32(
+                    acc1, _mm256_cvtepi16_epi32(
+                              _mm256_extracti128_si256(product, 1)));
+            }
+            _mm256_storeu_si256(
+                reinterpret_cast<__m256i *>(out + i * n + j), acc0);
+            _mm256_storeu_si256(
+                reinterpret_cast<__m256i *>(out + i * n + j + 8), acc1);
+        }
+        for (; j < n; ++j) {
+            std::int32_t sum = 0;
+            for (std::size_t p = 0; p < k; ++p)
+                sum += static_cast<std::int32_t>(a[i * k + p]) *
+                       static_cast<std::int32_t>(b[p * n + j]);
+            out[i * n + j] = sum;
+        }
+    }
+}
 #endif // SKEIN_TENSOR_AVX2
+
+void matmul_i8_scalar(const std::int8_t *a, const std::int8_t *b,
+                      std::int32_t *out, std::size_t m, std::size_t k,
+                      std::size_t n) {
+    for (std::size_t i = 0; i < m; ++i) {
+        for (std::size_t j = 0; j < n; ++j) {
+            std::int32_t sum = 0;
+            for (std::size_t p = 0; p < k; ++p)
+                sum += static_cast<std::int32_t>(a[i * k + p]) *
+                       static_cast<std::int32_t>(b[p * n + j]);
+            out[i * n + j] = sum;
+        }
+    }
+}
 
 } // namespace
 
@@ -451,4 +502,16 @@ void tensor_simd_matmul_f64(const double *a, const double *b, double *out,
 #else
     tensor_kernel_matmul_f64(a, b, out, m, k, n);
 #endif
+}
+
+void tensor_simd_matmul_i8(const std::int8_t *a, const std::int8_t *b,
+                           std::int32_t *out, std::size_t m, std::size_t k,
+                           std::size_t n) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled()) {
+        matmul_i8(a, b, out, m, k, n);
+        return;
+    }
+#endif
+    matmul_i8_scalar(a, b, out, m, k, n);
 }

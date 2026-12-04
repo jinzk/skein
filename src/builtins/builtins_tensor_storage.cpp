@@ -120,6 +120,11 @@ struct value_t *number_at(const tensor_storage &storage, std::size_t index) {
             std::memcpy(&value, p, sizeof(value));
             return newfloatval(value);
         }
+        case TENSOR_I8: {
+            std::int8_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            return newintval((long long)value);
+        }
         case TENSOR_I32: {
             std::int32_t value = 0;
             std::memcpy(&value, p, sizeof(value));

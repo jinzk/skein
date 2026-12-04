@@ -119,6 +119,15 @@ func check_results() {
         nn.conv2d(image, kernel), nn.conv2d_naive(image, kernel))) {
     die("conv2d_gemm result mismatch");
   }
+
+  let int_a = std.tensor.from_list([[100, 100], [100, 100]], "i8");
+  let int_b = std.tensor.from_list([[1, 0], [0, 1]], "i8");
+  let int_expected = std.tensor.from_list(
+    [[100, 100], [100, 100]], "i32");
+  if (!std.tensor.all_close(
+        std.tensor.matmul(int_a, int_b), int_expected)) {
+    die("i8 matmul result mismatch");
+  }
 }
 
 func main(options) {
@@ -148,6 +157,12 @@ func main(options) {
     nn.conv2d_gemm(image, kernel, null, 1, 1);
   }, iterations);
 
+  let int_a = std.tensor.full([128, 512], 1, "i8");
+  let int_b = std.tensor.full([512, 128], 1, "i8");
+  let i8_ms = time_ms(func() {
+    std.tensor.matmul(int_a, int_b);
+  }, iterations);
+
   std.console.write_line("nn benchmark: batch=" + str(batch) +
                          " seq=" + str(seq) + " dim=" + str(dim) +
                          " heads=" + str(heads) +
@@ -159,6 +174,8 @@ func main(options) {
   std.console.write_line("  nn.multi_head_attention_batch  " + str(mha_ms) +
                          " ms");
   std.console.write_line("  nn.conv2d_gemm                 " + str(conv_ms) +
+                         " ms");
+  std.console.write_line("  tensor.matmul(i8)              " + str(i8_ms) +
                          " ms");
 
   if (options["check"]) {

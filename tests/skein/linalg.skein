@@ -85,8 +85,9 @@ ts_test("matrix identity errors", func() {
     linalg.identity(-1);
   }), "tensor.shape");
   ts_eq(linalg_error_kind(func() {
-    linalg.identity(2, "i8");
+    linalg.identity(2, "u8");
   }), "tensor.unsupported_dtype");
+  ts_eq(std.tensor.dtype(linalg.identity(2, "i8").to_tensor()), "i8");
 });
 
 ts_test("matrix and vector operators", func() {

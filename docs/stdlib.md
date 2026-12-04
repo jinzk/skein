@@ -883,8 +883,9 @@ tensor.backend(op[, options])             -> string | null
 
 规则：
 
-- dtype 为 `"f32"` / `"f64"` / `"i32"` / `"i64"`，以及交错的
-  `"complex64"` / `"complex128"`（`"c64"` / `"c128"` 为别名），默认 `"f64"`；
+- dtype 为 `"f32"` / `"f64"` / `"i8"` / `"i32"` / `"i64"`，以及交错的
+  `"complex64"` / `"complex128"`（`"c64"` / `"c128"` 为别名，`"int8"` 为
+  `"i8"` 别名），默认 `"f64"`；
 - shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
 - 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
 - `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
@@ -916,9 +917,10 @@ tensor.backend(op[, options])             -> string | null
   `tensor.unsupported_dtype`，需要显式取 `real()` / `imag()` 后再归约；
 - `matmul` 只接受 rank 2，内维必须匹配，结果为 `(m, n)`；非连续输入在
   入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；complex dtype
-  使用复数乘法，实部和虚部分别累加；
+  使用复数乘法，实部和虚部分别累加；`i8` × `i8` 使用 `int32` 累加并返回
+  `i32`，连续输入走 AVX2 int8 kernel，`SKEIN_SIMD_LEVEL=scalar` 时回退标量；
 - `bmm` 接受 rank-3 `(B, M, K)` 与 `(B, K, N)`，逐 batch 复用 `matmul`，
-  结果为 `(B, M, N)`；
+  结果为 `(B, M, N)`；`i8` 输入同样返回 `i32`；
 - `broadcast_to` 从右侧对齐维度，源维度为 1 时扩展到目标维度，其余不匹配报
   `tensor.shape_mismatch`；只接受连续源 tensor；
 - `concat` 要求所有输入 rank、dtype 一致，除拼接维度外其余维度相同；返回
@@ -1495,9 +1497,9 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
   使用对应行的 scale / zero 还原；`quantized_linear` 接受该 dict，
   还原权重后执行 `linear`；
 - `quantized_linear_int8` 对输入做 per-tensor 对称量化、对权重按输出列做
-  per-channel 对称量化，用 `i64` matmul 累积整数结果，再按
-  `scale_x * scale_w[j]` 反量化并加 bias；这是真正走整数累积的参考实现，
-  默认 `bits = 8`；
+  per-channel 对称量化，量化码存为 `i8` tensor，用 `i8 @ i8 -> i32` matmul
+  累积整数结果（连续输入走 AVX2 int8 kernel），再按
+  `scale_x * scale_w[j]` 反量化并加 bias；`bits` 支持 `2..8`，默认 `8`；
 - `fused_add_layer_norm(x, residual, ...)` 计算 `x + residual` 后做 layer
   normalization；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；

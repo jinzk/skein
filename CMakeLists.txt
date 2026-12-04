@@ -304,6 +304,7 @@ add_library(skein_value_runtime STATIC
   src/interpreter/gc_roots.cpp
   src/interpreter/diagnostics.cpp
   src/interpreter/diag_collect.cpp
+  src/interpreter/import_runtime.cpp
 )
 set_target_properties(skein_value_runtime PROPERTIES
   POSITION_INDEPENDENT_CODE ON)

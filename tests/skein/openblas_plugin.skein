@@ -1,5 +1,6 @@
 import std;
 import std.linalg;
+import {Matrix} from std.linalg;
 include "_support.skein";
 
 let plugin_path = std.env.get("SKEIN_TEST_OPENBLAS_PLUGIN", "");

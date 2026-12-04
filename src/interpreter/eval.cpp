@@ -6,6 +6,7 @@
 #include "eval_helpers.h"
 #include "fiber.h"
 #include "format.h"
+#include "import_runtime.h"
 #include "package.h"
 #include "pattern.h"
 #include "refvalue.h"
@@ -25,6 +26,8 @@
 
 #include "eval_internal.h"
 
+namespace import_runtime = skein::import_runtime;
+
 static const char *literal_field_name(const struct ast *node) {
     if (!node || node->nodetype != 'V')
         return NULL;
@@ -32,27 +35,6 @@ static const char *literal_field_name(const struct ast *node) {
     if (!value->val || value->val->type != T_string)
         return NULL;
     return ((const struct string_value_t *)value->val)->value;
-}
-
-static struct value_t *import_selection_value(struct value_t *ns,
-                                              const char *name) {
-    if (!ns || ns->type != T_dict || !name)
-        return NULL;
-    struct string_value_t key;
-    key.type = T_string;
-    key.value = const_cast<char *>(name);
-    int found = dict_find_index((struct dict_value_t *)ns,
-                                (struct value_t *)&key);
-    if (found < 0)
-        return NULL;
-    return dupval(((struct dict_value_t *)ns)->payload->items[(size_t)found]
-                      .second);
-}
-
-static bool import_selection_is_type(const char *package, const char *name) {
-    if (!package || !*package || !name || !*name)
-        return false;
-    return structtype_is_exported_type(package, name);
 }
 
 static struct value_t *eval_optional_chain(struct optional_chain_node *chain) {
@@ -224,107 +206,73 @@ struct value_t *eval(struct ast *a) {
 
         case 'J': {
             struct import_node *imp = (struct import_node *)a;
-            std::string error;
-            std::string imported_package;
-            std::string display_path = imp->path ? imp->path : "";
-            if (!display_path.empty() && display_path[0] == '\x02')
-                display_path.erase(0, 1);
-            int errors_before = diag_error_count();
-            struct value_t *ns = package_import(
-                imp->path, imp->base, &imported_package, error);
-            if (!ns) {
-                if (diag_error_count() == errors_before)
-                    yyerror("import %s: %s", display_path.c_str(),
-                            error.c_str());
-                else
-                    diag_mark_script_failure();
-                break;
+            import_runtime::request request;
+            request.path = imp->path ? imp->path : "";
+            request.base = imp->base ? imp->base : "";
+            request.alias = imp->alias ? imp->alias : "";
+            for (const struct import_selection *sel = imp->selections;
+                 sel; sel = sel->next) {
+                import_runtime::selection item;
+                item.name = sel->name ? sel->name : "";
+                item.alias = sel->alias ? sel->alias : "";
+                request.selections.push_back(std::move(item));
             }
-            if (imp->selections) {
-                const char *import_target = imported_package.empty()
-                                                ? (imp->path ? imp->path : "")
-                                                : imported_package.c_str();
-                if (*import_target == '\x02')
-                    ++import_target;
+
+            import_runtime::result resolved;
+            if (!import_runtime::prepare(request, package_import, resolved))
+                break;
+
+            if (!resolved.bindings.empty()) {
                 bool ok = true;
-                for (const struct import_selection *sel = imp->selections;
-                     sel; sel = sel->next) {
-                    struct value_t *value = import_selection_value(
-                        ns, sel->name ? sel->name : "");
-                    bool type_only = false;
-                    if (!value) {
-                        type_only = import_selection_is_type(import_target,
-                                                             sel->name);
-                        if (!type_only) {
-                            yyerror("import name not found: %s",
-                                    sel->name ? sel->name : "");
-                            ok = false;
-                            break;
-                        }
-                        value = newnull();
+                for (import_runtime::binding &bound : resolved.bindings) {
+                    if (bound.type_only) {
+                        freeval(bound.value);
+                        bound.value = nullptr;
+                        continue;
                     }
-                    const char *binding = sel->alias ? sel->alias : sel->name;
-                    if (isrepeated(binding)) {
+                    if (isrepeated(bound.name.c_str())) {
                         yyerror("import name already exists: %s",
-                                binding ? binding : "");
-                        freeval(value);
+                                bound.name.c_str());
+                        freeval(bound.value);
+                        bound.value = nullptr;
                         ok = false;
                         break;
                     }
-                    if (type_only) {
-                        freeval(value);
-                    } else {
-                        struct symbol *sym = newsym(binding);
-                        sym->val = value;
-                        savesym(sym);
-                    }
+                    struct symbol *sym = newsym(bound.name.c_str());
+                    sym->val = bound.value;
+                    bound.value = nullptr;
+                    savesym(sym);
                 }
-                if (*import_target) {
-                    for (const struct import_selection *sel = imp->selections;
-                         sel; sel = sel->next) {
-                        const char *binding =
-                            sel->alias ? sel->alias : sel->name;
-                        structtype_register_type_alias(
-                            diag_current_source_name().c_str(), binding,
-                            import_target, sel->name);
-                    }
-                }
-                freeval(ns);
-                if (!ok)
+                if (ok)
+                    import_runtime::register_selection_aliases(resolved);
+                else
                     diag_mark_script_failure();
+                import_runtime::release(resolved);
                 break;
             }
-            const char *name = imp->alias
-                                   ? imp->alias
-                                   : import_binding_name(imp->path);
+
+            bool installed = false;
+            const char *name = resolved.package_binding.c_str();
             if (isrepeated(name)) {
                 struct symbol *existing = lookupsym(name);
                 bool same_namespace =
-                    existing && existing->val && ns &&
-                    existing->val->type == T_dict && ns->type == T_dict &&
+                    existing && existing->val && resolved.ns &&
+                    existing->val->type == T_dict &&
+                    resolved.ns->type == T_dict &&
                     ((struct dict_value_t *)existing->val)->payload ==
-                        ((struct dict_value_t *)ns)->payload;
-                if (!same_namespace) {
+                        ((struct dict_value_t *)resolved.ns)->payload;
+                if (!same_namespace)
                     yyerror("import name already exists: %s", name);
-                }
-                freeval(ns);
             } else {
                 struct symbol *sym = newsym(name);
-                sym->val = ns;
+                sym->val = resolved.ns;
+                resolved.ns = nullptr;
                 savesym(sym);
-                const char *path = imp->path;
-                if (path && *path && path[0] != '.' && path[0] != '@') {
-                    const char *alias = imp->alias;
-                    if (!alias) {
-                        const char *dot = std::strrchr(path, '.');
-                        alias = dot ? dot + 1 : path;
-                    }
-                    structtype_register_alias(
-                        diag_current_source_name().c_str(), alias,
-                        imported_package.empty() ? path
-                                                 : imported_package.c_str());
-                }
+                installed = true;
             }
+            if (installed)
+                import_runtime::register_package_alias(request, resolved);
+            import_runtime::release(resolved);
             break;
         }
 

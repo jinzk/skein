@@ -767,7 +767,7 @@ static bool lookup_protocol_visible(const char *importer_source,
 enum structtype_lookup_status structtype_lookup_type(
     const char *importer_source, const char *importer_package,
     const char *name, struct structtype_lookup_result &out,
-    std::string &error) {
+    std::string &error, bool allow_exported_by_name) {
     std::lock_guard<std::recursive_mutex> lock(type_registry_mutex);
     out = structtype_lookup_result();
     error.clear();
@@ -838,6 +838,38 @@ enum structtype_lookup_status structtype_lookup_type(
         struct_def *structure = structtype_find_struct(importer_source, name);
         enum_def *enumeration = structtype_find_enum(importer_source, name);
         protocol_def *protocol = structtype_find_protocol(importer_source, name);
+        int found = (structure ? 1 : 0) + (enumeration ? 1 : 0) +
+                    (protocol ? 1 : 0);
+        if (found > 1) {
+            error = "ambiguous type " + text;
+            return STRUCTTYPE_LOOKUP_AMBIGUOUS;
+        }
+        if (found == 1) {
+            if (structure) {
+                out.kind = STRUCTTYPE_LOOKUP_STRUCT;
+                out.structure = structure;
+            } else if (enumeration) {
+                out.kind = STRUCTTYPE_LOOKUP_ENUM;
+                out.enumeration = enumeration;
+            } else {
+                out.kind = STRUCTTYPE_LOOKUP_PROTOCOL;
+                out.protocol = protocol;
+            }
+            return STRUCTTYPE_LOOKUP_FOUND;
+        }
+    }
+
+    /* Resolve a bare type through the caller's source when the source is
+     * itself a logical package name (for example "std.linalg").  This keeps
+     * type names inside their declaring package while still requiring
+     * pkg.Type or a selective import at external use sites. */
+    if (importer_source && *importer_source) {
+        struct_def *structure =
+            structtype_find_struct_by_name(importer_source, name);
+        enum_def *enumeration =
+            structtype_find_enum_by_name(importer_source, name, NULL);
+        protocol_def *protocol =
+            structtype_find_protocol_by_name(importer_source, name, NULL);
         int found = (structure ? 1 : 0) + (enumeration ? 1 : 0) +
                     (protocol ? 1 : 0);
         if (found > 1) {
@@ -947,69 +979,95 @@ enum structtype_lookup_status structtype_lookup_type(
         }
     }
 
-    /* Finally, an unqualified name may refer to one visible exported type. */
-    struct_def *structure = NULL;
-    enum_def *enumeration = NULL;
-    protocol_def *protocol = NULL;
-    int found = 0;
-    for (auto &entry : logical_structs) {
-        struct_def *candidate = entry.second;
-        if (!candidate || candidate->name != name || !candidate->exported)
-            continue;
-        if (structure && structure != candidate) {
-            error = "ambiguous type " + text +
-                    "; use a package-qualified name";
-            return STRUCTTYPE_LOOKUP_AMBIGUOUS;
+    /* Built-in prelude protocols are language-level names, not package
+     * exports.  Keep them globally visible without restoring the general
+     * exported-type fallback above. */
+    if (std::strcmp(name, "Callable") == 0 ||
+        std::strcmp(name, "Hashable") == 0 ||
+        std::strcmp(name, "Iterable") == 0 ||
+        std::strcmp(name, "RpcClient") == 0 ||
+        std::strcmp(name, "RpcJob") == 0 ||
+        std::strcmp(name, "RpcServer") == 0) {
+        auto prelude = logical_protocols.find(type_key("std.traits", name));
+        if (prelude != logical_protocols.end() && prelude->second &&
+            prelude->second->builtin_kind != PROTOCOL_BUILTIN_NONE) {
+            out.kind = STRUCTTYPE_LOOKUP_PROTOCOL;
+            out.protocol = prelude->second;
+            return STRUCTTYPE_LOOKUP_FOUND;
         }
-        structure = candidate;
-        ++found;
-    }
-    for (auto &entry : logical_enums) {
-        enum_def *candidate = entry.second;
-        if (!candidate || candidate->name != name || !candidate->exported)
-            continue;
-        if (enumeration && enumeration != candidate) {
-            error = "ambiguous type " + text +
-                    "; use a package-qualified name";
-            return STRUCTTYPE_LOOKUP_AMBIGUOUS;
-        }
-        enumeration = candidate;
-        ++found;
-    }
-    for (auto &entry : logical_protocols) {
-        protocol_def *candidate = entry.second;
-        if (!candidate || candidate->name != name)
-            continue;
-        if (protocol && protocol != candidate) {
-            error = "ambiguous type " + text +
-                    "; use a package-qualified name";
-            return STRUCTTYPE_LOOKUP_AMBIGUOUS;
-        }
-        protocol = candidate;
-        ++found;
     }
 
-    if (found > 1) {
-        error = "ambiguous type " + text +
-                "; use a package-qualified name";
-        return STRUCTTYPE_LOOKUP_AMBIGUOUS;
-    }
-    if (found == 0) {
-        error = "unknown type " + text;
-        return STRUCTTYPE_LOOKUP_NOT_FOUND;
+    /* Reflection APIs such as std.meta.type_info intentionally resolve an
+     * exported type by its unqualified name.  Normal value/type lookup does
+     * not opt into this fallback. */
+    if (allow_exported_by_name) {
+        struct_def *structure = NULL;
+        enum_def *enumeration = NULL;
+        protocol_def *protocol = NULL;
+        int found = 0;
+        for (auto &entry : logical_structs) {
+            struct_def *candidate = entry.second;
+            if (!candidate || candidate->name != name || !candidate->exported)
+                continue;
+            if (structure && structure != candidate) {
+                error = "ambiguous type " + text +
+                        "; use a package-qualified name";
+                return STRUCTTYPE_LOOKUP_AMBIGUOUS;
+            }
+            structure = candidate;
+            ++found;
+        }
+        for (auto &entry : logical_enums) {
+            enum_def *candidate = entry.second;
+            if (!candidate || candidate->name != name || !candidate->exported)
+                continue;
+            if (enumeration && enumeration != candidate) {
+                error = "ambiguous type " + text +
+                        "; use a package-qualified name";
+                return STRUCTTYPE_LOOKUP_AMBIGUOUS;
+            }
+            enumeration = candidate;
+            ++found;
+        }
+        for (auto &entry : logical_protocols) {
+            protocol_def *candidate = entry.second;
+            if (!candidate || candidate->name != name)
+                continue;
+            if (protocol && protocol != candidate) {
+                error = "ambiguous type " + text +
+                        "; use a package-qualified name";
+                return STRUCTTYPE_LOOKUP_AMBIGUOUS;
+            }
+            protocol = candidate;
+            ++found;
+        }
+        if (found > 1) {
+            error = "ambiguous type " + text +
+                    "; use a package-qualified name";
+            return STRUCTTYPE_LOOKUP_AMBIGUOUS;
+        }
+        if (found == 1) {
+            if (structure) {
+                out.kind = STRUCTTYPE_LOOKUP_STRUCT;
+                out.structure = structure;
+            } else if (enumeration) {
+                out.kind = STRUCTTYPE_LOOKUP_ENUM;
+                out.enumeration = enumeration;
+            } else {
+                out.kind = STRUCTTYPE_LOOKUP_PROTOCOL;
+                out.protocol = protocol;
+            }
+            return STRUCTTYPE_LOOKUP_FOUND;
+        }
     }
 
-    if (structure) {
-        out.kind = STRUCTTYPE_LOOKUP_STRUCT;
-        out.structure = structure;
-    } else if (enumeration) {
-        out.kind = STRUCTTYPE_LOOKUP_ENUM;
-        out.enumeration = enumeration;
-    } else {
-        out.kind = STRUCTTYPE_LOOKUP_PROTOCOL;
-        out.protocol = protocol;
-    }
-    return STRUCTTYPE_LOOKUP_FOUND;
+    /* Package imports bind only the package name.  Exported types must be
+     * referenced as pkg.Type or bound explicitly with
+     * `import {Type} from pkg;`; never leak a bare exported type into every
+     * importer's value/type scope. */
+    error = "unknown type " + text +
+            "; use a package-qualified name or selective import";
+    return STRUCTTYPE_LOOKUP_NOT_FOUND;
 }
 
 bool structtype_type_exists(const char *source, const char *name) {

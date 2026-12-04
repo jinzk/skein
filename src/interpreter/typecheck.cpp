@@ -578,6 +578,14 @@ struct Checker : public BuiltinContext {
         return false;
     }
 
+    bool is_selective_type_name(const char *name) {
+        if (!name || !*name)
+            return false;
+        auto it = g_selective_imports.find(source);
+        return it != g_selective_imports.end() &&
+               it->second.contains(name);
+    }
+
     /*
      * Implicit struct-to-ref conversion is limited to fresh values: a struct
      * literal or a Type.new(...) constructor call.  A variable that already
@@ -605,7 +613,8 @@ struct Checker : public BuiltinContext {
                         "new") != 0)
             return false;
         const char *base_name = ((const struct symref *)base)->name;
-        return base_name && env.owner_of(base_name) == nullptr;
+        return base_name && (env.owner_of(base_name) == nullptr ||
+                             is_selective_type_name(base_name));
     }
 
     bool check_expr(struct ast *expr, const TypeNode *expected, Env &env,
@@ -5169,7 +5178,9 @@ struct Checker : public BuiltinContext {
                             const char *base_name =
                                 ((const struct symref *)expr->l)->name;
                             const TypeNode *named =
-                                base_name && env.owner_of(base_name) == nullptr
+                                base_name &&
+                                        (env.owner_of(base_name) == nullptr ||
+                                         is_selective_type_name(base_name))
                                     ? type_named(source.c_str(), base_name)
                                     : nullptr;
                             structtype_lookup_result lookup;

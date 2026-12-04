@@ -3304,6 +3304,9 @@ import {retry! as r} from util;        // 宏别名 r，调用时写 r!(...)
 - `import aa.bb;` 绑定 `bb`，子包通过 `bb.cc` 访问；
 - `import aa;` 绑定 `aa`，子包通过 `aa.bb` 访问；
 - `import aa.bb.cc as c;` 使用别名 `c` 绑定，后续通过 `c.value` 访问；
+- 普通包导入只绑定包名；导出类型必须写成 `pkg.Type`，或通过
+  `import {Type} from pkg;` 显式绑定。裸 `Type.new(...)`、`Type { ... }`
+  和裸 enum variant 只在 selective import 后可用；
 - `.name` 相对于导入语句所在文件目录；
 - `..name` 相对于该目录的上一级；
 - `import aa.bb` 的普通包基准是主脚本目录；

@@ -93,7 +93,7 @@ resolve_status resolve_type_name_text(const char *importer_source,
 
     structtype_lookup_result lookup;
     enum structtype_lookup_status status = structtype_lookup_type(
-        importer_source, importer_package, text.c_str(), lookup, error);
+        importer_source, importer_package, text.c_str(), lookup, error, true);
     switch (status) {
         case STRUCTTYPE_LOOKUP_FOUND:
             break;
@@ -210,7 +210,7 @@ resolve_status resolve_protocol_arg(const char *importer_source,
 
     structtype_lookup_result lookup;
     enum structtype_lookup_status status = structtype_lookup_type(
-        importer_source, importer_package, text.c_str(), lookup, error);
+        importer_source, importer_package, text.c_str(), lookup, error, true);
     switch (status) {
         case STRUCTTYPE_LOOKUP_FOUND:
             break;

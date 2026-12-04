@@ -1,13 +1,11 @@
 import std;
 import std.linalg;
+import {Matrix, Vector, Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, ComplexMatrix, ComplexVector} from std.linalg;
+import std.complex;
 include "_support.skein";
 
 func linalg_error_kind(thunk) {
-  let result = std.result.capture(thunk);
-  if (std.result.is_ok(result)) {
-    return "";
-  }
-  return std.error.kind(std.result.error(result));
+  return thunk() on error(e) { return std.error.kind(e); };
 }
 
 func linalg_matrix() {
@@ -672,6 +670,141 @@ ts_test("linalg embedding and attention", func() {
   ts_eq(linalg_error_kind(func() {
     linalg.gumbel_softmax(linalg.vector([1.0]), 0.0);
   }), "linalg.invalid_value");
+});
+
+ts_test("complex matrix construction and access", func() {
+  let a = linalg.complex_matrix(
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[5.0, 6.0], [7.0, 8.0]]);
+  ts_eq(a.rows(), 2);
+  ts_eq(a.cols(), 2);
+  ts_eq(a.get(0, 1).re, 2.0);
+  ts_eq(a.get(0, 1).im, 6.0);
+  ts_eq(std.tensor.to_list(a.real().to_tensor()),
+        [1.0, 2.0, 3.0, 4.0]);
+  ts_eq(std.tensor.to_list(a.imag().to_tensor()),
+        [5.0, 6.0, 7.0, 8.0]);
+
+  let changed = a.set(0, 0, complex.new(9.0, 10.0));
+  ts_eq(changed.get(0, 0).re, 9.0);
+  ts_eq(changed.get(0, 0).im, 10.0);
+  ts_eq(a.get(0, 0).re, 1.0);
+  ts_eq(a.get(0, 0).im, 5.0);
+});
+
+ts_test("complex matrix arithmetic and matmul", func() {
+  let a = linalg.complex_matrix(
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[5.0, 6.0], [7.0, 8.0]]);
+  let sum = a + a;
+  ts_eq(sum.get(1, 0).re, 6.0);
+  ts_eq(sum.get(1, 0).im, 14.0);
+  ts_eq((a - a).get(0, 0).re, 0.0);
+  ts_eq((a * 2.0).get(0, 1).re, 4.0);
+  ts_eq((-a).get(0, 1).im, -6.0);
+  ts_eq(a.conj().get(0, 1).im, -6.0);
+
+  let product = a.matmul(a);
+  ts_eq(linalg.complex_matmul(a, a).get(0, 0).re, -60.0);
+  ts_eq(product.get(0, 0).re, -60.0);
+  ts_eq(product.get(0, 0).im, 42.0);
+  ts_eq(product.get(0, 1).re, -68.0);
+  ts_eq(product.get(0, 1).im, 56.0);
+  ts_eq(product.get(1, 0).re, -76.0);
+  ts_eq(product.get(1, 0).im, 74.0);
+  ts_eq(product.get(1, 1).re, -84.0);
+  ts_eq(product.get(1, 1).im, 96.0);
+
+  let transposed = a.transpose();
+  ts_eq(transposed.get(1, 0).re, 2.0);
+  ts_eq(transposed.get(1, 0).im, 6.0);
+  let adjoint = a.adjoint();
+  ts_eq(adjoint.get(1, 0).re, 2.0);
+  ts_eq(adjoint.get(1, 0).im, -6.0);
+  ts_eq(a.trace().re, 5.0);
+  ts_eq(a.trace().im, 13.0);
+  ts_true(linalg_near(a.norm(), std.math.sqrt(204.0)));
+});
+
+ts_test("complex vector arithmetic and dot", func() {
+  let a = linalg.complex_vector([1.0, 2.0], [3.0, 4.0]);
+  let b = linalg.complex_vector([2.0, 1.0], [1.0, 2.0]);
+  ts_eq(a.len(), 2);
+  ts_eq((a + b).get(0).re, 3.0);
+  ts_eq((a + b).get(0).im, 4.0);
+  ts_eq((a * 2.0).get(1).re, 4.0);
+  ts_eq(a.conj().get(1).im, -4.0);
+
+  let hadamard = a.hadamard(b);
+  ts_eq(hadamard.get(0).re, -1.0);
+  ts_eq(hadamard.get(0).im, 7.0);
+  ts_eq(hadamard.get(1).re, -6.0);
+  ts_eq(hadamard.get(1).im, 8.0);
+
+  let inner = a.dot(a);
+  ts_eq(inner.re, 30.0);
+  ts_eq(inner.im, 0.0);
+  ts_true(linalg_near(a.norm(), std.math.sqrt(30.0)));
+  ts_true(a.equal(a));
+  ts_true(a.all_close(a));
+});
+
+ts_test("complex constructors and views", func() {
+  let identity = linalg.complex_identity(2);
+  ts_eq(identity.get(0, 0).re, 1.0);
+  ts_eq(identity.get(0, 0).im, 0.0);
+  ts_eq(identity.get(1, 0).re, 0.0);
+
+  let zeros = linalg.complex_zeros(2, 3);
+  ts_eq(zeros.rows(), 2);
+  ts_eq(zeros.cols(), 3);
+  ts_eq(zeros.get(1, 2).im, 0.0);
+
+  let from_real = linalg.complex_from_real(linalg.matrix([[1.0, 2.0]]));
+  ts_eq(from_real.get(0, 1).re, 2.0);
+  ts_eq(from_real.get(0, 1).im, 0.0);
+
+  let vector = linalg.complex_vector_from_real(linalg.vector([3.0, 4.0]));
+  ts_eq(vector.get(1).re, 4.0);
+  ts_eq(vector.get(1).im, 0.0);
+  ts_eq(linalg.complex_vector_zeros(3).len(), 3);
+
+  let narrow = linalg.complex_matrix([[1.0]], [[2.0]], "f32");
+  ts_eq(std.tensor.dtype(narrow.real().to_tensor()), "f32");
+  ts_eq(narrow.get(0, 0).im, 2.0);
+
+  let a = linalg.complex_matrix(
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[5.0, 6.0], [7.0, 8.0]]);
+  ts_eq(a.row(1).get(0).re, 3.0);
+  ts_eq(a.col(1).get(0).im, 6.0);
+  let replaced = a.set_row(
+    0, linalg.complex_vector([9.0, 10.0], [11.0, 12.0]));
+  ts_eq(replaced.get(0, 0).re, 9.0);
+  ts_eq(replaced.get(0, 1).im, 12.0);
+});
+
+ts_test("complex shape and dtype errors", func() {
+  ts_eq(linalg_error_kind(func() {
+    ComplexMatrix.new(
+      linalg.matrix([[1.0]]),
+      linalg.matrix([[1.0, 2.0]]));
+  }), "tensor.shape_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    ComplexMatrix.new(
+      linalg.matrix([[1.0]]),
+      linalg.matrix([[1]], "i32"));
+  }), "tensor.dtype_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    ComplexVector.new(
+      linalg.vector([1.0]),
+      linalg.vector([1.0, 2.0]));
+  }), "tensor.shape_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    linalg.complex_dot(
+      linalg.complex_vector([1.0], [1.0]),
+      linalg.complex_vector([1.0, 2.0], [1.0, 2.0]));
+  }), "tensor.shape_mismatch");
 });
 
 ts_finish();

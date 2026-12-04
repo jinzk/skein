@@ -969,10 +969,13 @@ Backend override：
 
 `std.linalg` 是内嵌 Skein 源码包，提供基于 `tensor` 的 `Vector` / `Matrix`
 rank 1 / rank 2 包装类型。包装只保存 tensor handle，不复制底层数据。
+同一包还提供可选的 `ComplexVector` / `ComplexMatrix` 封装；复数不是 tensor
+的新 dtype，而是由一对实数 tensor 表示。
 
 ```skein
 import std;
 import std.linalg;
+import {Matrix, Vector} from std.linalg;
 
 let m = Matrix.new(
   std.tensor.from_list([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]));
@@ -1075,9 +1078,60 @@ linalg.solve_vector(a, b)   -> Vector
 linalg.inverse(a)           -> Matrix
 linalg.identity(n, dtype = "f64") -> Matrix
 linalg.diag(v)              -> Matrix
+
+ComplexVector.new(re: Vector, im: Vector) -> ComplexVector
+ComplexMatrix.new(re: Matrix, im: Matrix) -> ComplexMatrix
+linalg.complex_vector(real_values, imag_values[, dtype]) -> ComplexVector
+linalg.complex_matrix(real_rows, imag_rows[, dtype]) -> ComplexMatrix
+linalg.complex_vector_from_real(v) -> ComplexVector
+linalg.complex_from_real(m) -> ComplexMatrix
+linalg.complex_vector_zeros(n[, dtype]) -> ComplexVector
+linalg.complex_zeros(rows, cols[, dtype]) -> ComplexMatrix
+linalg.complex_identity(n[, dtype]) -> ComplexMatrix
+linalg.complex_dot(a, b) -> Complex
+linalg.complex_matmul(a, b) -> ComplexMatrix
+
+v.len() / v.real() / v.imag() / v.to_tensors() / v.contiguous()
+v.get(i)                    -> Complex
+v.set(i, z)                 -> ComplexVector
+v.conj() / v.neg() / -v
+v.scale(factor) / v * number
+v.hadamard(w)               -> ComplexVector
+v.dot(w)                    -> Complex
+v.norm()                    -> number
+v.equal(w) / v.all_close(w) -> bool
+
+m.rows() / m.cols() / m.real() / m.imag() / m.to_tensors() / m.contiguous()
+m.get(i, j)                 -> Complex
+m.set(i, j, z)              -> ComplexMatrix
+m.conj() / m.neg() / -m
+m.scale(factor) / m * number
+m.hadamard(n)               -> ComplexMatrix
+m.transpose() / m.adjoint()
+m.matmul(n)                 -> ComplexMatrix
+m.trace()                   -> Complex
+m.norm()                    -> number
+m.equal(n) / m.all_close(n) -> bool
+m.row(i)                    -> ComplexVector
+m.col(j)                    -> ComplexVector
+m.set_row(i, v) / m.set_col(j, v) -> ComplexMatrix
 ```
 
-`import std.linalg;` 后类型名 `Vector` / `Matrix` 直接可见。
+`import std.linalg;` 只绑定包命名空间；类型标注写 `linalg.Vector` /
+`linalg.Matrix` / `linalg.ComplexVector` / `linalg.ComplexMatrix`。
+要使用裸类型名和 `Type.new(...)`，必须选择导入类型：
+
+```skein
+import {Vector, Matrix, ComplexVector, ComplexMatrix} from std.linalg;
+
+let m = Matrix.new(std.tensor.zeros([2, 2]));
+```
+
+普通 `import std.linalg;` 不再把导出类型泄漏到当前值/类型作用域。
+
+这是 `std.linalg` 的构造 API 约定，不是所有包的统一规则：有的包使用
+`pkg.new(...)`（如 `complex.new`），有的使用 struct literal，`Type.new`
+并不是语言为所有类型自动生成的。
 
 规则：
 
@@ -1107,6 +1161,29 @@ linalg.diag(v)              -> Matrix
 - `linalg.matmul` 要求两个 Matrix，委托 `tensor.matmul`，返回新的 Matrix；
 - `matmul` 的输入 shape 必须满足 `(m, k) * (k, n) -> (m, n)`；非连续输入
   在算法入口显式连续化；
+- `ComplexVector` / `ComplexMatrix` 内部由两个同 shape、同 dtype 的实数
+  `Vector` / `Matrix` 表示；tensor 核心仍只有 `f32` / `f64` / `i32` / `i64`，
+  不新增 complex dtype；
+- `ComplexVector.new` / `ComplexMatrix.new` 校验实部与虚部的 shape 和 dtype，
+  不匹配分别报 `tensor.shape_mismatch` / `tensor.dtype_mismatch`；
+- `linalg.complex_vector` / `linalg.complex_matrix` 接受成对的实数 list，
+  可选 dtype 同时应用于实部和虚部；
+- `get` 返回 `std.complex.Complex`，`set` 接受 `std.complex.Complex`；
+  使用元素读写或构造标量时需 `import std.complex;`；`real()` / `imag()`
+  返回共享底层 tensor 的实数包装，`to_tensors()` 返回
+  `[real, imag]`；写入仍返回新的 Complex 包装，不隐式修改原值；
+- `complex_dot` 是 Hermitian 内积 `sum(conj(a[i]) * b[i])`，返回
+  `Complex`；`dot` / `hadamard` 的 shape 或长度不匹配报
+  `tensor.shape_mismatch`；
+- `m.transpose()` 只交换实部和虚部矩阵的轴；`m.adjoint()` 等价于
+  `m.transpose().conj()`；
+- `ComplexMatrix.matmul` 使用四次实数 `tensor.matmul` 组合复数乘法；
+  `ComplexVector` / `ComplexMatrix` 的 `norm()` 分别返回欧几里得 / Frobenius
+  模长；
+- `equal` 对实部和虚部分别精确比较；`all_close` 对两部分分别使用 tensor 的
+  `rtol = 1e-5`、`atol = 1e-8` 规则；
+- 当前 Complex 封装只提供构造、访问、逐元素运算、矩阵乘和比较；复数
+  `det` / `solve` / `inverse` / 特征分解仍通过后续插件或实数 `eig` 结果处理；
 - `linalg.qr` 要求已加载注册 `qr` op 的 tensor 插件，返回约化 QR 的
   `[Q, R]`；没有插件时报 `linalg.unsupported`；参考 OpenBLAS 插件支持
   `f64`；

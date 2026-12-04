@@ -13,6 +13,7 @@
 #include "fiber.h"
 #include "gc.h"
 #include "gc_roots.h"
+#include "import_runtime.h"
 #include "package.h"
 #include "pattern.h"
 #include "platform.h"
@@ -48,30 +49,12 @@
 #include <utility>
 #include <vector>
 
+namespace import_runtime = skein::import_runtime;
+
 thread_local vm_stats_data vm_stats;
 std::atomic<bool> vm_stats_enabled{false};
 
 namespace {
-
-value_t *import_selection_value(value_t *ns, const char *name) {
-    if (!ns || ns->type != T_dict || !name)
-        return NULL;
-    struct string_value_t key;
-    key.type = T_string;
-    key.value = const_cast<char *>(name);
-    int found = dict_find_index((struct dict_value_t *)ns,
-                                (struct value_t *)&key);
-    if (found < 0)
-        return NULL;
-    return dupval(((struct dict_value_t *)ns)->payload->items[(size_t)found]
-                      .second);
-}
-
-bool import_selection_is_type(const char *package, const char *name) {
-    if (!package || !*package || !name || !*name)
-        return false;
-    return structtype_is_exported_type(package, name);
-}
 
 std::mutex vm_stats_total_mutex;
 vm_stats_data vm_stats_total;
@@ -558,143 +541,102 @@ public:
                     return OpResult::Abort;
                 }
                 const skein::bc::ImportDesc &desc = proto().imports[ins.a];
-                std::string error;
-                std::string imported_package;
-                std::string display_path = desc.path;
-                if (!display_path.empty() && display_path[0] == '\x02')
-                    display_path.erase(0, 1);
-                int errors_before_import = diag_error_count();
-                value_t *ns = package_import(
-                    desc.path.c_str(),
-                    desc.base.empty() ? NULL : desc.base.c_str(),
-                    &imported_package, error);
-                if (!ns) {
-                    if (diag_error_count() == errors_before_import) {
-                        yyerror("import %s: %s", display_path.c_str(),
-                                error.c_str());
-                    } else {
-                        diag_mark_script_failure();
-                    }
-                    return OpResult::Abort;
+                import_runtime::request request;
+                request.path = desc.path;
+                request.base = desc.base;
+                request.alias = desc.alias;
+                for (const skein::bc::ImportSelectionDesc &sel :
+                     desc.selections) {
+                    import_runtime::selection item;
+                    item.name = sel.name;
+                    item.alias = sel.alias;
+                    item.slot = sel.slot == UINT32_MAX
+                                    ? -1
+                                    : static_cast<int32_t>(sel.slot);
+                    request.selections.push_back(std::move(item));
                 }
 
-                if (!desc.selections.empty()) {
-                    const std::string &path = desc.path;
-                    const char *import_target =
-                        imported_package.empty() ? path.c_str()
-                                                 : imported_package.c_str();
-                    if (import_target && *import_target == '\x02')
-                        ++import_target;
+                import_runtime::result resolved;
+                if (!import_runtime::prepare(request, package_import,
+                                             resolved))
+                    return OpResult::Abort;
+
+                if (!resolved.bindings.empty()) {
                     bool ok = true;
-                    for (const skein::bc::ImportSelectionDesc &sel :
-                         desc.selections) {
-                        value_t *value = import_selection_value(
-                            ns, sel.name.c_str());
-                        bool type_only = false;
-                        if (!value) {
-                            type_only = import_selection_is_type(
-                                import_target, sel.name.c_str());
-                            if (!type_only) {
-                                yyerror("import name not found: %s",
-                                        sel.name.c_str());
-                                ok = false;
-                                break;
-                            }
-                            value = newnull();
-                        }
-                        const char *binding = sel.alias.c_str();
-                        if (sel.slot != UINT32_MAX && direct_slots_ &&
-                            sel.slot < slot_values_.size()) {
-                            freeval(slot_values_[sel.slot]);
-                            slot_values_[sel.slot] = value;
-                            if (sel.slot < slot_const_.size())
-                                slot_const_[sel.slot] = 0;
-                        } else if (isrepeated(binding)) {
-                            yyerror("import name already exists: %s", binding);
-                            freeval(value);
+                    for (import_runtime::binding &bound : resolved.bindings) {
+                        if (bound.slot >= 0 && direct_slots_ &&
+                            (size_t)bound.slot < slot_values_.size()) {
+                            freeval(slot_values_[(size_t)bound.slot]);
+                            slot_values_[(size_t)bound.slot] = bound.value;
+                            bound.value = nullptr;
+                            if ((size_t)bound.slot < slot_const_.size())
+                                slot_const_[(size_t)bound.slot] = 0;
+                        } else if (isrepeated(bound.name.c_str())) {
+                            yyerror("import name already exists: %s",
+                                    bound.name.c_str());
+                            freeval(bound.value);
+                            bound.value = nullptr;
                             ok = false;
                             break;
-                        } else if (!type_only) {
-                            struct symbol *sym = newsym(binding);
-                            sym->val = value;
+                        } else if (!bound.type_only) {
+                            struct symbol *sym = newsym(bound.name.c_str());
+                            sym->val = bound.value;
+                            bound.value = nullptr;
                             savesym(sym);
-                            if (sel.slot != UINT32_MAX &&
-                                sel.slot < slot_symbols_.size())
-                                slot_symbols_[sel.slot] = sym;
-                            invalidate_name_cache(binding);
-                        } else if (type_only) {
-                            freeval(value);
+                            if (bound.slot >= 0 &&
+                                (size_t)bound.slot < slot_symbols_.size())
+                                slot_symbols_[(size_t)bound.slot] = sym;
+                            invalidate_name_cache(bound.name.c_str());
+                        } else {
+                            freeval(bound.value);
+                            bound.value = nullptr;
                         }
                     }
-                    freeval(ns);
                     if (!ok) {
+                        import_runtime::release(resolved);
                         diag_mark_script_failure();
                         return OpResult::Abort;
                     }
-                    if (import_target && *import_target) {
-                        for (const skein::bc::ImportSelectionDesc &sel :
-                             desc.selections) {
-                            structtype_register_type_alias(
-                                diag_current_source_name().c_str(),
-                                sel.alias.c_str(), import_target,
-                                sel.name.c_str());
-                        }
-                    }
+                    import_runtime::register_selection_aliases(resolved);
+                    import_runtime::release(resolved);
                     push(newnull());
                     return OpResult::Continue;
                 }
 
-                const char *name =
-                    desc.alias.empty()
-                        ? skein_vm_import_binding_name(desc.path.c_str())
-                        : desc.alias.c_str();
+                const char *name = resolved.package_binding.c_str();
                 if (direct_slots_ && ins.b != UINT32_MAX &&
                     ins.b < slot_values_.size()) {
                     freeval(slot_values_[ins.b]);
-                    slot_values_[ins.b] = ns;
+                    slot_values_[ins.b] = resolved.ns;
+                    resolved.ns = nullptr;
                     if (ins.b < slot_const_.size())
                         slot_const_[ins.b] = 0;
-                } else {
-                    if (isrepeated(name)) {
-                        struct symbol *existing = lookupsym(name);
-                        bool same_namespace =
-                            existing && existing->val && ns &&
-                            existing->val->type == T_dict &&
-                            ns->type == T_dict &&
-                            ((struct dict_value_t *)existing->val)->payload ==
-                                ((struct dict_value_t *)ns)->payload;
-                        if (!same_namespace) {
-                            yyerror("import name already exists: %s", name);
-                            freeval(ns);
-                            return OpResult::Abort;
-                        }
-                        freeval(ns);
-                    } else {
-                        struct symbol *sym = newsym(name);
-                        sym->val = ns;
-                        savesym(sym);
-                        if (ins.b != UINT32_MAX &&
-                            ins.b < slot_symbols_.size())
-                            slot_symbols_[ins.b] = sym;
-                        invalidate_name_cache(name);
+                } else if (isrepeated(name)) {
+                    struct symbol *existing = lookupsym(name);
+                    bool same_namespace =
+                        existing && existing->val && resolved.ns &&
+                        existing->val->type == T_dict &&
+                        resolved.ns->type == T_dict &&
+                        ((struct dict_value_t *)existing->val)->payload ==
+                            ((struct dict_value_t *)resolved.ns)->payload;
+                    if (!same_namespace) {
+                        yyerror("import name already exists: %s", name);
+                        import_runtime::release(resolved);
+                        return OpResult::Abort;
                     }
+                } else {
+                    struct symbol *sym = newsym(name);
+                    sym->val = resolved.ns;
+                    resolved.ns = nullptr;
+                    savesym(sym);
+                    if (ins.b != UINT32_MAX &&
+                        ins.b < slot_symbols_.size())
+                        slot_symbols_[ins.b] = sym;
+                    invalidate_name_cache(name);
                 }
 
-                const std::string &path = desc.path;
-                if (!path.empty() && path[0] != '.' && path[0] != '@') {
-                    const char *alias =
-                        desc.alias.empty() ? NULL : desc.alias.c_str();
-                    if (!alias) {
-                        size_t dot = path.rfind('.');
-                        alias = dot == std::string::npos
-                                    ? path.c_str()
-                                    : path.c_str() + dot + 1;
-                    }
-                    structtype_register_alias(
-                        diag_current_source_name().c_str(), alias,
-                        imported_package.empty() ? path.c_str()
-                                                 : imported_package.c_str());
-                }
+                import_runtime::register_package_alias(request, resolved);
+                import_runtime::release(resolved);
                 push(newnull());
                 return OpResult::Continue;
             }

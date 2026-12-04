@@ -198,7 +198,7 @@ struct structtype_lookup_result {
 enum structtype_lookup_status structtype_lookup_type(
     const char *importer_source, const char *importer_module,
     const char *name, struct structtype_lookup_result &out,
-    std::string &error);
+    std::string &error, bool allow_exported_by_name = false);
 
 bool structtype_create_struct(const char *source, const char *package,
                               const char *module, const char *name, bool exported,

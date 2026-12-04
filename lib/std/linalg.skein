@@ -1,5 +1,6 @@
 package linalg {
   import std;
+  import std.complex as cx;
 
   export struct Vector {
     _t: tensor;
@@ -7,6 +8,18 @@ package linalg {
 
   export struct Matrix {
     _t: tensor;
+  }
+
+  // Real/imaginary pair backing the optional complex wrappers.  The tensor
+  // core stays real-only; complex arithmetic is composed from real kernels.
+  export struct ComplexVector {
+    _re: Vector;
+    _im: Vector;
+  }
+
+  export struct ComplexMatrix {
+    _re: Matrix;
+    _im: Matrix;
   }
 
   export struct Linear {
@@ -295,6 +308,288 @@ package linalg {
         i = i + 1;
       }
       return Matrix.new(out);
+    }
+  }
+
+  impl ComplexVector {
+    func new(re: Vector, im: Vector) {
+      if (re.len() != im.len()) {
+        std.error.fail!(std.error.new(
+          "tensor.shape_mismatch",
+          "complex vector real and imaginary lengths differ"));
+      }
+      if (std.tensor.dtype(re.to_tensor()) !=
+          std.tensor.dtype(im.to_tensor())) {
+        std.error.fail!(std.error.new(
+          "tensor.dtype_mismatch",
+          "complex vector real and imaginary dtypes differ"));
+      }
+      return ComplexVector { _re: re, _im: im };
+    }
+
+    func len(self): int {
+      return self._re.len();
+    }
+
+    func get(self, i: int): cx.Complex {
+      return cx.new(float(self._re.get(i)), float(self._im.get(i)));
+    }
+
+    func set(self, i: int, value: cx.Complex): ComplexVector {
+      return ComplexVector.new(
+        self._re.set(i, value.re), self._im.set(i, value.im));
+    }
+
+    func op_add(self, rhs: ComplexVector): ComplexVector {
+      return ComplexVector.new(
+        Vector.new(std.tensor.add(self._re.to_tensor(), rhs._re.to_tensor())),
+        Vector.new(std.tensor.add(self._im.to_tensor(), rhs._im.to_tensor())));
+    }
+
+    func op_sub(self, rhs: ComplexVector): ComplexVector {
+      return ComplexVector.new(
+        Vector.new(std.tensor.sub(self._re.to_tensor(), rhs._re.to_tensor())),
+        Vector.new(std.tensor.sub(self._im.to_tensor(), rhs._im.to_tensor())));
+    }
+
+    func op_mul(self, rhs: number): ComplexVector {
+      return ComplexVector.new(
+        Vector.new(std.tensor.scale(self._re.to_tensor(), rhs)),
+        Vector.new(std.tensor.scale(self._im.to_tensor(), rhs)));
+    }
+
+    func scale(self, factor: number): ComplexVector {
+      return self * factor;
+    }
+
+    func hadamard(self, rhs: ComplexVector): ComplexVector {
+      let re = std.tensor.sub(
+        std.tensor.mul(self._re.to_tensor(), rhs._re.to_tensor()),
+        std.tensor.mul(self._im.to_tensor(), rhs._im.to_tensor()));
+      let im = std.tensor.add(
+        std.tensor.mul(self._re.to_tensor(), rhs._im.to_tensor()),
+        std.tensor.mul(self._im.to_tensor(), rhs._re.to_tensor()));
+      return ComplexVector.new(Vector.new(re), Vector.new(im));
+    }
+
+    func neg(self): ComplexVector {
+      return ComplexVector.new(
+        Vector.new(std.tensor.neg(self._re.to_tensor())),
+        Vector.new(std.tensor.neg(self._im.to_tensor())));
+    }
+
+    func op_neg(self): ComplexVector {
+      return self.neg();
+    }
+
+    func conj(self): ComplexVector {
+      return ComplexVector.new(
+        self._re, Vector.new(std.tensor.neg(self._im.to_tensor())));
+    }
+
+    // Hermitian inner product: sum(conj(a[i]) * b[i]).
+    func dot(self, rhs: ComplexVector): cx.Complex {
+      if (self.len() != rhs.len()) {
+        std.error.fail!(std.error.new(
+          "tensor.shape_mismatch",
+          "complex dot operands must have the same length"));
+      }
+      let ar = self._re.to_tensor();
+      let ai = self._im.to_tensor();
+      let br = rhs._re.to_tensor();
+      let bi = rhs._im.to_tensor();
+      let real = std.tensor.sum(std.tensor.add(
+        std.tensor.mul(ar, br), std.tensor.mul(ai, bi)));
+      let imag = std.tensor.sum(std.tensor.sub(
+        std.tensor.mul(ar, bi), std.tensor.mul(ai, br)));
+      return cx.new(real, imag);
+    }
+
+    func norm(self): number {
+      let re = self._re.norm();
+      let im = self._im.norm();
+      return std.math.sqrt(re * re + im * im);
+    }
+
+    func equal(self, rhs: ComplexVector): bool {
+      return self._re.equal(rhs._re) && self._im.equal(rhs._im);
+    }
+
+    func all_close(self, rhs: ComplexVector): bool {
+      return self._re.all_close(rhs._re) && self._im.all_close(rhs._im);
+    }
+
+    func real(self): Vector {
+      return self._re;
+    }
+
+    func imag(self): Vector {
+      return self._im;
+    }
+
+    func to_tensors(self): list[tensor] {
+      return [self._re.to_tensor(), self._im.to_tensor()];
+    }
+
+    func contiguous(self): ComplexVector {
+      return ComplexVector.new(self._re.contiguous(), self._im.contiguous());
+    }
+  }
+
+  impl ComplexMatrix {
+    func new(re: Matrix, im: Matrix) {
+      if (re.rows() != im.rows() || re.cols() != im.cols()) {
+        std.error.fail!(std.error.new(
+          "tensor.shape_mismatch",
+          "complex matrix real and imaginary shapes differ"));
+      }
+      if (std.tensor.dtype(re.to_tensor()) !=
+          std.tensor.dtype(im.to_tensor())) {
+        std.error.fail!(std.error.new(
+          "tensor.dtype_mismatch",
+          "complex matrix real and imaginary dtypes differ"));
+      }
+      return ComplexMatrix { _re: re, _im: im };
+    }
+
+    func rows(self): int {
+      return self._re.rows();
+    }
+
+    func cols(self): int {
+      return self._re.cols();
+    }
+
+    func get(self, i: int, j: int): cx.Complex {
+      return cx.new(float(self._re.get(i, j)), float(self._im.get(i, j)));
+    }
+
+    func set(self, i: int, j: int, value: cx.Complex): ComplexMatrix {
+      return ComplexMatrix.new(
+        self._re.set(i, j, value.re), self._im.set(i, j, value.im));
+    }
+
+    func op_add(self, rhs: ComplexMatrix): ComplexMatrix {
+      return ComplexMatrix.new(
+        Matrix.new(std.tensor.add(self._re.to_tensor(), rhs._re.to_tensor())),
+        Matrix.new(std.tensor.add(self._im.to_tensor(), rhs._im.to_tensor())));
+    }
+
+    func op_sub(self, rhs: ComplexMatrix): ComplexMatrix {
+      return ComplexMatrix.new(
+        Matrix.new(std.tensor.sub(self._re.to_tensor(), rhs._re.to_tensor())),
+        Matrix.new(std.tensor.sub(self._im.to_tensor(), rhs._im.to_tensor())));
+    }
+
+    func op_mul(self, rhs: number): ComplexMatrix {
+      return ComplexMatrix.new(
+        Matrix.new(std.tensor.scale(self._re.to_tensor(), rhs)),
+        Matrix.new(std.tensor.scale(self._im.to_tensor(), rhs)));
+    }
+
+    func scale(self, factor: number): ComplexMatrix {
+      return self * factor;
+    }
+
+    func hadamard(self, rhs: ComplexMatrix): ComplexMatrix {
+      let re = std.tensor.sub(
+        std.tensor.mul(self._re.to_tensor(), rhs._re.to_tensor()),
+        std.tensor.mul(self._im.to_tensor(), rhs._im.to_tensor()));
+      let im = std.tensor.add(
+        std.tensor.mul(self._re.to_tensor(), rhs._im.to_tensor()),
+        std.tensor.mul(self._im.to_tensor(), rhs._re.to_tensor()));
+      return ComplexMatrix.new(Matrix.new(re), Matrix.new(im));
+    }
+
+    func neg(self): ComplexMatrix {
+      return ComplexMatrix.new(
+        Matrix.new(std.tensor.neg(self._re.to_tensor())),
+        Matrix.new(std.tensor.neg(self._im.to_tensor())));
+    }
+
+    func op_neg(self): ComplexMatrix {
+      return self.neg();
+    }
+
+    func conj(self): ComplexMatrix {
+      return ComplexMatrix.new(
+        self._re, Matrix.new(std.tensor.neg(self._im.to_tensor())));
+    }
+
+    func transpose(self): ComplexMatrix {
+      return ComplexMatrix.new(self._re.transpose(), self._im.transpose());
+    }
+
+    func adjoint(self): ComplexMatrix {
+      return self.transpose().conj();
+    }
+
+    func matmul(self, rhs: ComplexMatrix): ComplexMatrix {
+      let rr = std.tensor.matmul(
+        self._re.to_tensor(), rhs._re.to_tensor());
+      let ii = std.tensor.matmul(
+        self._im.to_tensor(), rhs._im.to_tensor());
+      let ri = std.tensor.matmul(
+        self._re.to_tensor(), rhs._im.to_tensor());
+      let ir = std.tensor.matmul(
+        self._im.to_tensor(), rhs._re.to_tensor());
+      return ComplexMatrix.new(
+        Matrix.new(std.tensor.sub(rr, ii)),
+        Matrix.new(std.tensor.add(ri, ir)));
+    }
+
+    func trace(self): cx.Complex {
+      return cx.new(float(self._re.trace()), float(self._im.trace()));
+    }
+
+    func norm(self): number {
+      let re = self._re.norm();
+      let im = self._im.norm();
+      return std.math.sqrt(re * re + im * im);
+    }
+
+    func equal(self, rhs: ComplexMatrix): bool {
+      return self._re.equal(rhs._re) && self._im.equal(rhs._im);
+    }
+
+    func all_close(self, rhs: ComplexMatrix): bool {
+      return self._re.all_close(rhs._re) && self._im.all_close(rhs._im);
+    }
+
+    func row(self, i: int): ComplexVector {
+      return ComplexVector.new(self._re.row(i), self._im.row(i));
+    }
+
+    func col(self, j: int): ComplexVector {
+      return ComplexVector.new(self._re.col(j), self._im.col(j));
+    }
+
+    func set_row(self, i: int, value: ComplexVector): ComplexMatrix {
+      return ComplexMatrix.new(
+        self._re.set_row(i, value.real()),
+        self._im.set_row(i, value.imag()));
+    }
+
+    func set_col(self, j: int, value: ComplexVector): ComplexMatrix {
+      return ComplexMatrix.new(
+        self._re.set_col(j, value.real()),
+        self._im.set_col(j, value.imag()));
+    }
+
+    func real(self): Matrix {
+      return self._re;
+    }
+
+    func imag(self): Matrix {
+      return self._im;
+    }
+
+    func to_tensors(self): list[tensor] {
+      return [self._re.to_tensor(), self._im.to_tensor()];
+    }
+
+    func contiguous(self): ComplexMatrix {
+      return ComplexMatrix.new(self._re.contiguous(), self._im.contiguous());
     }
   }
 
@@ -1189,6 +1484,61 @@ package linalg {
 
   export func vector(values, dtype: string = "f64"): Vector {
     return Vector.new(std.tensor.from_list(values, dtype));
+  }
+
+  export func complex_matrix(real_rows, imag_rows,
+                             dtype: string = "f64"): ComplexMatrix {
+    return ComplexMatrix.new(
+      matrix(real_rows, dtype), matrix(imag_rows, dtype));
+  }
+
+  export func complex_vector(real_values, imag_values,
+                             dtype: string = "f64"): ComplexVector {
+    return ComplexVector.new(
+      vector(real_values, dtype), vector(imag_values, dtype));
+  }
+
+  export func complex_identity(n: int,
+                               dtype: string = "f64"): ComplexMatrix {
+    return ComplexMatrix.new(
+      Matrix.new(std._linalg.identity(n, dtype)),
+      Matrix.new(std.tensor.zeros([n, n], dtype)));
+  }
+
+  export func complex_from_real(value: Matrix): ComplexMatrix {
+    let zeros = Matrix.new(std.tensor.zeros(
+      [value.rows(), value.cols()],
+      std.tensor.dtype(value.to_tensor())));
+    return ComplexMatrix.new(value, zeros);
+  }
+
+  export func complex_vector_from_real(value: Vector): ComplexVector {
+    let zeros = Vector.new(std.tensor.zeros(
+      [value.len()], std.tensor.dtype(value.to_tensor())));
+    return ComplexVector.new(value, zeros);
+  }
+
+  export func complex_zeros(rows: int, cols: int,
+                            dtype: string = "f64"): ComplexMatrix {
+    return ComplexMatrix.new(
+      Matrix.new(std.tensor.zeros([rows, cols], dtype)),
+      Matrix.new(std.tensor.zeros([rows, cols], dtype)));
+  }
+
+  export func complex_vector_zeros(n: int,
+                                   dtype: string = "f64"): ComplexVector {
+    return ComplexVector.new(
+      Vector.new(std.tensor.zeros([n], dtype)),
+      Vector.new(std.tensor.zeros([n], dtype)));
+  }
+
+  export func complex_matmul(a: ComplexMatrix,
+                             b: ComplexMatrix): ComplexMatrix {
+    return a.matmul(b);
+  }
+
+  export func complex_dot(a: ComplexVector, b: ComplexVector): cx.Complex {
+    return a.dot(b);
   }
 
   impl Linear {

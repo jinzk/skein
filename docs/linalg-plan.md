@@ -528,6 +528,8 @@ tensor/linalg 异步包装
 
 这些能力不属于当前基础矩阵库目标；其中 QR / SVD / Cholesky / 最小二乘等已通过可选 tensor plugin 提供，其余仍按需决策，不能用“完整矩阵库”作为默认完成标准。
 
+`std.linalg` 另提供可选的 `ComplexVector` / `ComplexMatrix` 脚本封装，内部使用两个实数 `Vector` / `Matrix` 表示实部和虚部，不扩展 tensor 的 dtype。它是复数运算的轻量入口，不属于基础矩阵库核心；复数 `det` / `solve` / `inverse` 和复数特征分解仍留给后续插件。
+
 ### 13.4 推荐顺序
 
 ```text

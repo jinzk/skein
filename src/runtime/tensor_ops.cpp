@@ -483,17 +483,28 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
     if (op == TENSOR_SUM || op == TENSOR_MEAN) {
         double sum = 0.0;
         if (a->is_contiguous() &&
-            (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
+            (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64 ||
+             a->dtype == TENSOR_F16 || a->dtype == TENSOR_BF16)) {
             if (a->dtype == TENSOR_F32) {
                 const float *source = reinterpret_cast<const float *>(
                     a->bytes() + a->offset);
                 sum = simd ? tensor_simd_sum_f32(source, count)
                            : tensor_kernel_sum_f32(source, count);
-            } else {
+            } else if (a->dtype == TENSOR_F64) {
                 const double *source = reinterpret_cast<const double *>(
                     a->bytes() + a->offset);
                 sum = simd ? tensor_simd_sum_f64(source, count)
                            : tensor_kernel_sum_f64(source, count);
+            } else if (a->dtype == TENSOR_F16) {
+                sum = tensor_simd_sum_f16(
+                    reinterpret_cast<const std::uint16_t *>(
+                        a->bytes() + a->offset),
+                    count);
+            } else {
+                sum = tensor_simd_sum_bf16(
+                    reinterpret_cast<const std::uint16_t *>(
+                        a->bytes() + a->offset),
+                    count);
             }
         } else {
             for (std::size_t i = 0; i < count; ++i)
@@ -506,7 +517,8 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
 
     double best = 0.0;
     if (a->is_contiguous() &&
-        (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
+        (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64 ||
+         a->dtype == TENSOR_F16 || a->dtype == TENSOR_BF16)) {
         if (a->dtype == TENSOR_F32) {
             const float *source = reinterpret_cast<const float *>(
                 a->bytes() + a->offset);
@@ -517,7 +529,7 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
                        : (op == TENSOR_MIN
                               ? tensor_kernel_min_f32(source, count)
                               : tensor_kernel_max_f32(source, count));
-        } else {
+        } else if (a->dtype == TENSOR_F64) {
             const double *source = reinterpret_cast<const double *>(
                 a->bytes() + a->offset);
             best = simd
@@ -527,6 +539,18 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
                        : (op == TENSOR_MIN
                               ? tensor_kernel_min_f64(source, count)
                               : tensor_kernel_max_f64(source, count));
+        } else if (a->dtype == TENSOR_F16) {
+            const std::uint16_t *source =
+                reinterpret_cast<const std::uint16_t *>(
+                    a->bytes() + a->offset);
+            best = op == TENSOR_MIN ? tensor_simd_min_f16(source, count)
+                                    : tensor_simd_max_f16(source, count);
+        } else {
+            const std::uint16_t *source =
+                reinterpret_cast<const std::uint16_t *>(
+                    a->bytes() + a->offset);
+            best = op == TENSOR_MIN ? tensor_simd_min_bf16(source, count)
+                                    : tensor_simd_max_bf16(source, count);
         }
     } else {
         best = tensor_read_double(*a, 0);

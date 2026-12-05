@@ -721,6 +721,9 @@ ts_test("tensor f16 and bf16", func() {
         [3.0, -4.5, 6.0]);
   ts_eq(std.tensor.to_list(std.tensor.scale(bf_matrix, 2.0)),
         [2.0, 4.0, 6.0, 8.0]);
+  ts_true(std.math.abs(std.tensor.sum(bflat) + 0.75) < 0.000001);
+  ts_same(std.tensor.min(bflat), -2.25);
+  ts_same(std.tensor.max(bflat), 1.5);
   ts_same(std.tensor.get(half, 1), -2.25);
   ts_true(std.tensor.equal(half, half));
 });

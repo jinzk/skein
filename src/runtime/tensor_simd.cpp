@@ -595,6 +595,115 @@ SKEIN_AVX2_FMA_TARGET void scale_bf16(const std::uint16_t *a, float factor,
     for (; i < count; ++i)
         out[i] = tensor_float_to_bf16(tensor_bf16_to_float(a[i]) * factor);
 }
+
+SKEIN_AVX2_TARGET double horizontal_sum_f32(__m256 values) {
+    const __m256d low = _mm256_cvtps_pd(_mm256_castps256_ps128(values));
+    const __m256d high = _mm256_cvtps_pd(_mm256_extractf128_ps(values, 1));
+    double lanes[4];
+    _mm256_storeu_pd(lanes, _mm256_add_pd(low, high));
+    return lanes[0] + lanes[1] + lanes[2] + lanes[3];
+}
+
+SKEIN_AVX2_F16C_TARGET double sum_f16(const std::uint16_t *a,
+                                      std::size_t count) {
+    double sum = 0.0;
+    std::size_t i = 0;
+    for (; i + 8 <= count; i += 8)
+        sum += horizontal_sum_f32(_mm256_cvtph_ps(_mm_loadu_si128(
+            reinterpret_cast<const __m128i *>(a + i))));
+    for (; i < count; ++i)
+        sum += static_cast<double>(tensor_half_to_float(a[i]));
+    return sum;
+}
+
+SKEIN_AVX2_FMA_TARGET double sum_bf16(const std::uint16_t *a,
+                                      std::size_t count) {
+    double sum = 0.0;
+    std::size_t i = 0;
+    for (; i + 8 <= count; i += 8)
+        sum += horizontal_sum_f32(load_bf16(a + i));
+    for (; i < count; ++i)
+        sum += static_cast<double>(tensor_bf16_to_float(a[i]));
+    return sum;
+}
+
+SKEIN_AVX2_F16C_TARGET double min_f16(const std::uint16_t *a,
+                                      std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    __m256 acc = _mm256_set1_ps(tensor_half_to_float(a[0]));
+    std::size_t i = 1;
+    for (; i + 8 <= count; i += 8)
+        acc = _mm256_min_ps(acc, _mm256_cvtph_ps(_mm_loadu_si128(
+                                     reinterpret_cast<const __m128i *>(a + i))));
+    float lanes[8];
+    _mm256_storeu_ps(lanes, acc);
+    double result = static_cast<double>(tensor_half_to_float(a[0]));
+    for (float value : lanes)
+        result = std::fmin(result, static_cast<double>(value));
+    for (; i < count; ++i)
+        result = std::fmin(
+            result, static_cast<double>(tensor_half_to_float(a[i])));
+    return result;
+}
+
+SKEIN_AVX2_F16C_TARGET double max_f16(const std::uint16_t *a,
+                                      std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    __m256 acc = _mm256_set1_ps(tensor_half_to_float(a[0]));
+    std::size_t i = 1;
+    for (; i + 8 <= count; i += 8)
+        acc = _mm256_max_ps(acc, _mm256_cvtph_ps(_mm_loadu_si128(
+                                     reinterpret_cast<const __m128i *>(a + i))));
+    float lanes[8];
+    _mm256_storeu_ps(lanes, acc);
+    double result = static_cast<double>(tensor_half_to_float(a[0]));
+    for (float value : lanes)
+        result = std::fmax(result, static_cast<double>(value));
+    for (; i < count; ++i)
+        result = std::fmax(
+            result, static_cast<double>(tensor_half_to_float(a[i])));
+    return result;
+}
+
+SKEIN_AVX2_FMA_TARGET double min_bf16(const std::uint16_t *a,
+                                      std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    __m256 acc = _mm256_set1_ps(tensor_bf16_to_float(a[0]));
+    std::size_t i = 1;
+    for (; i + 8 <= count; i += 8)
+        acc = _mm256_min_ps(acc, load_bf16(a + i));
+    float lanes[8];
+    _mm256_storeu_ps(lanes, acc);
+    double result = static_cast<double>(tensor_bf16_to_float(a[0]));
+    for (float value : lanes)
+        result = std::fmin(result, static_cast<double>(value));
+    for (; i < count; ++i)
+        result = std::fmin(
+            result, static_cast<double>(tensor_bf16_to_float(a[i])));
+    return result;
+}
+
+SKEIN_AVX2_FMA_TARGET double max_bf16(const std::uint16_t *a,
+                                      std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    __m256 acc = _mm256_set1_ps(tensor_bf16_to_float(a[0]));
+    std::size_t i = 1;
+    for (; i + 8 <= count; i += 8)
+        acc = _mm256_max_ps(acc, load_bf16(a + i));
+    float lanes[8];
+    _mm256_storeu_ps(lanes, acc);
+    double result = static_cast<double>(tensor_bf16_to_float(a[0]));
+    for (float value : lanes)
+        result = std::fmax(result, static_cast<double>(value));
+    for (; i < count; ++i)
+        result = std::fmax(
+            result, static_cast<double>(tensor_bf16_to_float(a[i])));
+    return result;
+}
 #endif // SKEIN_TENSOR_AVX2
 
 void matmul_i8_scalar(const std::int8_t *a, const std::int8_t *b,
@@ -673,6 +782,60 @@ void scale_bf16_scalar(const std::uint16_t *a, float factor,
                        std::uint16_t *out, std::size_t count) {
     for (std::size_t i = 0; i < count; ++i)
         out[i] = tensor_float_to_bf16(tensor_bf16_to_float(a[i]) * factor);
+}
+
+double sum_f16_scalar(const std::uint16_t *a, std::size_t count) {
+    double sum = 0.0;
+    for (std::size_t i = 0; i < count; ++i)
+        sum += static_cast<double>(tensor_half_to_float(a[i]));
+    return sum;
+}
+
+double sum_bf16_scalar(const std::uint16_t *a, std::size_t count) {
+    double sum = 0.0;
+    for (std::size_t i = 0; i < count; ++i)
+        sum += static_cast<double>(tensor_bf16_to_float(a[i]));
+    return sum;
+}
+
+double min_f16_scalar(const std::uint16_t *a, std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    double result = static_cast<double>(tensor_half_to_float(a[0]));
+    for (std::size_t i = 1; i < count; ++i)
+        result = std::fmin(
+            result, static_cast<double>(tensor_half_to_float(a[i])));
+    return result;
+}
+
+double max_f16_scalar(const std::uint16_t *a, std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    double result = static_cast<double>(tensor_half_to_float(a[0]));
+    for (std::size_t i = 1; i < count; ++i)
+        result = std::fmax(
+            result, static_cast<double>(tensor_half_to_float(a[i])));
+    return result;
+}
+
+double min_bf16_scalar(const std::uint16_t *a, std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    double result = static_cast<double>(tensor_bf16_to_float(a[0]));
+    for (std::size_t i = 1; i < count; ++i)
+        result = std::fmin(
+            result, static_cast<double>(tensor_bf16_to_float(a[i])));
+    return result;
+}
+
+double max_bf16_scalar(const std::uint16_t *a, std::size_t count) {
+    if (count == 0)
+        return 0.0;
+    double result = static_cast<double>(tensor_bf16_to_float(a[0]));
+    for (std::size_t i = 1; i < count; ++i)
+        result = std::fmax(
+            result, static_cast<double>(tensor_bf16_to_float(a[i])));
+    return result;
 }
 
 } // namespace
@@ -908,4 +1071,52 @@ void tensor_simd_scale_bf16(const std::uint16_t *a, float factor,
     }
 #endif
     scale_bf16_scalar(a, factor, out, count);
+}
+
+double tensor_simd_sum_f16(const std::uint16_t *a, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && f16c_available())
+        return sum_f16(a, count);
+#endif
+    return sum_f16_scalar(a, count);
+}
+
+double tensor_simd_sum_bf16(const std::uint16_t *a, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && fma_available())
+        return sum_bf16(a, count);
+#endif
+    return sum_bf16_scalar(a, count);
+}
+
+double tensor_simd_min_f16(const std::uint16_t *a, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && f16c_available())
+        return min_f16(a, count);
+#endif
+    return min_f16_scalar(a, count);
+}
+
+double tensor_simd_max_f16(const std::uint16_t *a, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && f16c_available())
+        return max_f16(a, count);
+#endif
+    return max_f16_scalar(a, count);
+}
+
+double tensor_simd_min_bf16(const std::uint16_t *a, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && fma_available())
+        return min_bf16(a, count);
+#endif
+    return min_bf16_scalar(a, count);
+}
+
+double tensor_simd_max_bf16(const std::uint16_t *a, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && fma_available())
+        return max_bf16(a, count);
+#endif
+    return max_bf16_scalar(a, count);
 }

@@ -58,5 +58,11 @@ void tensor_simd_scale_f16(const std::uint16_t *a, float factor,
                            std::uint16_t *out, std::size_t count);
 void tensor_simd_scale_bf16(const std::uint16_t *a, float factor,
                             std::uint16_t *out, std::size_t count);
+double tensor_simd_sum_f16(const std::uint16_t *a, std::size_t count);
+double tensor_simd_sum_bf16(const std::uint16_t *a, std::size_t count);
+double tensor_simd_min_f16(const std::uint16_t *a, std::size_t count);
+double tensor_simd_min_bf16(const std::uint16_t *a, std::size_t count);
+double tensor_simd_max_f16(const std::uint16_t *a, std::size_t count);
+double tensor_simd_max_bf16(const std::uint16_t *a, std::size_t count);
 
 #endif

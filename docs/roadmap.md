@@ -37,7 +37,7 @@
 | FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |
 | 向量 / 矩阵 / 张量（P1 + 基础矩阵库 + 高级线代） | 已完成 | `tensor` / `std.tensor` / `std.linalg` 的核心 API、LU / `det` / `solve` / `inverse`、QR / SVD / Eigh / eig / eigvals、Cholesky、lstsq、`least_squares` / `pseudo_inverse`、rank / condition / norms，以及双实数 tensor 封装的 `ComplexVector` / `ComplexMatrix` 和可选 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`；OpenBLAS/LAPACK 参考插件提供可选后端；CUDA / device 后续；ML 推理层见下一行 |
 | ML inference 原型 | 已完成 | `std.nn` 提供 softmax / top-k / sampling / loss / 解密原语、`Linear` / `LayerNorm` / `MultiHeadAttention` / `TransformerBlock` / `Transformer` 轻量层，以及 GQA、KV cache、批量 attention、CNN 与量化接口；只做 forward，不含 autograd / optimizer / 训练；训练继续交给 PyTorch/Python，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
-| 低精度张量 | 进行中 | tensor 新增 `i8` dtype；`i8 @ i8 -> i32` matmul 走 AVX2 int8 kernel（32 列并行，`SKEIN_SIMD_LEVEL=scalar` 回退标量）；C++ `tensor.quantize_symmetric*` / `dequantize_symmetric` 提供快速量化/反量化；`nn.quantize_linear_weight` + `quantized_linear_packed` 复用预量化权重；int8 conv 已改用 C++ 量化与反量化；新增 C++ `tensor.unfold2d`，`conv2d_gemm` / `quantized_conv2d_int8` 共用 C++ im2col；新增 fused `tensor.matmul_i8_scaled`（整数乘 + scale + bias）；新增 `f16` / `bf16` dtype；matmul、连续逐元素/scale、sum/min/max 归约均走 AVX2（f16 用 F16C，bf16 用位拼接）；`std.nn` 各层保留输入 dtype，f16/bf16 模型可直接 forward/generate；int8 量化层与 conv 融合待补 |
+| 低精度张量 | 核心完成 | `i8` / `f16` / `bf16` dtype；AVX2 int8 matmul（32 列并行）、f16 F16C+FMA、bf16 位拼接+FMA；连续逐元素/scale/归约 SIMD；C++ quantize/dequantize、fused `matmul_i8_scaled`、`unfold2d`；`nn.quantized_linear_packed` 与 int8 conv 已接入；`std.nn` 层保留 f16/bf16 dtype；剩余 int8 量化层、fully fused conv、KV cache 预分配按需推进 |
 | 统一模块导出机制 | 待实现 | 所有 module 的导出面统一由 `module.skein` / 脚本包声明，builtin 通过 `native func` 暴露；先以 `std.utils` 试点，见 2.1 |
 
 ### 1.2 最近完成
@@ -226,6 +226,11 @@ python tools/bench_threads.py --bin ./build/skein --check
 SKEIN_SIMD_LEVEL=scalar ./build/skein tools/bench_tensor.skein
 SKEIN_SIMD_LEVEL=avx2 ./build/skein tools/bench_tensor.skein
 
+# 低精度 matmul / conv / quantized linear（--check 同时校验数值）
+./build/skein tools/bench_nn.skein --iterations 10 --check
+SKEIN_SIMD_LEVEL=scalar ./build/skein tools/bench_nn.skein \
+  --iterations 10 --check
+
 # 冷启动各阶段（wall / main / import / span）
 python3 tools/startup_profile.py --bin ./build/skein --runs 12
 ```
@@ -246,6 +251,23 @@ Tensor M3 参考数据（Windows MinGW-w64，`RelWithDebInfo`，单次运行，m
 
 连续路径主要受内存带宽限制；非连续路径按设计走标量。测试环境改变了缓存与
 CPU 频率时，以同一机器上的 scalar / AVX2 相对结果为准。
+
+低精度 matmul 参考数据（Windows MinGW-w64，`RelWithDebInfo`，
+`tools/bench_nn.skein --iterations 10`，ms 粒度）：
+
+| 用例 | 时间 |
+| --- | ---: |
+| `matmul f64` 256×1024×256 | 4.7 ms |
+| `matmul i8` 256×1024×256 | 2.1 ms |
+| `matmul f16` 256×1024×256 | 3.4 ms |
+| `matmul bf16` 256×1024×256 | 3.3 ms |
+| `nn.linear` 128×512×256 | 1.2 ms |
+| `nn.quantized_linear_packed` 128×512×256 | 0.9 ms |
+| `nn.conv2d_gemm` 1×4×16×16 | 1.8 ms |
+| `nn.quantized_conv2d_int8` 1×4×16×16 | 1.9 ms |
+
+低精度路径的收益取决于 shape：大 `k` 的 matmul 更明显；int8 conv 仍受
+脚本级输出组装限制，进一步加速需要 fully fused conv。
 
 冻结基线：
 

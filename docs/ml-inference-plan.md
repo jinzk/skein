@@ -49,6 +49,19 @@
 - `KvCache` / `MultiLayerKvCache` / prefill / cached decode
 - `generate` / `generate_batch` / `generate_beam` / `generate_beam_batch`
 
+### 低精度与 dtype
+
+- `i8` / `f16` / `bf16` tensor dtype
+- `i8 @ i8 -> i32` matmul，AVX2 32 列并行
+- `f16` matmul（AVX2 + F16C + FMA）、`bf16` matmul（AVX2 位拼接 + FMA）
+- f16/bf16 连续逐元素、`scale`、`sum` / `min` / `max` SIMD
+- C++ `tensor.quantize_symmetric*` / `dequantize_symmetric`
+- fused `tensor.matmul_i8_scaled`（`i8` matmul + scale + bias）
+- `tensor.unfold2d` / C++ im2col
+- `nn.quantize_linear_weight` / `quantized_linear_packed` / `quantized_linear_int8`
+- `nn.quantized_conv2d_int8`
+- `std.nn` 各层保留输入 dtype，f16/bf16 模型可直接 forward/generate
+
 ### 线性代数后端
 
 - `std.linalg` 基于 `std.tensor`
@@ -73,7 +86,7 @@
 3. CUDA / cuBLAS / cuDNN 可选后端
 4. 如果需要训练：autograd / optimizer 独立项目
 5. 模型格式、批处理和 benchmark
-6. 量化加速：f16/bf16、int8 fused linear/conv、depthwise/grouped int8、KV cache 预分配
+6. 低精度收尾：int8 `QuantizedLinear` / `QuantizedTransformerBlock`、fully fused int8 conv、depthwise/grouped int8、KV cache 预分配
 
 ## 验证
 

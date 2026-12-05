@@ -191,6 +191,30 @@ func main(options) {
     std.tensor.matmul(bf_a, bf_b);
   }, iterations);
 
+  let wide_m = 256;
+  let wide_k = 1024;
+  let wide_n = 256;
+  let wide_f64_a = std.tensor.full([wide_m, wide_k], 0.5);
+  let wide_f64_b = std.tensor.full([wide_k, wide_n], 0.5);
+  let wide_i8_a = std.tensor.full([wide_m, wide_k], 1, "i8");
+  let wide_i8_b = std.tensor.full([wide_k, wide_n], 1, "i8");
+  let wide_f16_a = std.tensor.astype(wide_f64_a, "f16");
+  let wide_f16_b = std.tensor.astype(wide_f64_b, "f16");
+  let wide_bf16_a = std.tensor.astype(wide_f64_a, "bf16");
+  let wide_bf16_b = std.tensor.astype(wide_f64_b, "bf16");
+  let wide_f64_ms = time_ms(func() {
+    std.tensor.matmul(wide_f64_a, wide_f64_b);
+  }, iterations);
+  let wide_i8_ms = time_ms(func() {
+    std.tensor.matmul(wide_i8_a, wide_i8_b);
+  }, iterations);
+  let wide_f16_ms = time_ms(func() {
+    std.tensor.matmul(wide_f16_a, wide_f16_b);
+  }, iterations);
+  let wide_bf16_ms = time_ms(func() {
+    std.tensor.matmul(wide_bf16_a, wide_bf16_b);
+  }, iterations);
+
   let linear_x = Matrix.new(std.tensor.full([128, 512], 0.01));
   let linear_w = Matrix.new(std.tensor.full([512, 256], 0.02));
   let packed_w = nn.quantize_linear_weight(linear_w, 8);
@@ -225,6 +249,14 @@ func main(options) {
                          " ms");
   std.console.write_line("  nn.quantized_linear_packed     " + str(packed_ms) +
                          " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 f64        " + str(wide_f64_ms) + " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 i8         " + str(wide_i8_ms) + " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 f16        " + str(wide_f16_ms) + " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 bf16       " + str(wide_bf16_ms) + " ms");
 
   if (options["check"]) {
     check_results();

@@ -1,4 +1,5 @@
 #include "tensor_simd.h"
+#include "tensor.h"
 #include "tensor_kernels.h"
 
 #include <algorithm>
@@ -16,6 +17,7 @@
 #define SKEIN_TENSOR_AVX2 1
 #include <immintrin.h>
 #define SKEIN_AVX2_TARGET __attribute__((target("avx2")))
+#define SKEIN_AVX2_F16C_TARGET __attribute__((target("avx2,f16c,fma")))
 #else
 #define SKEIN_TENSOR_AVX2 0
 #define SKEIN_AVX2_TARGET
@@ -28,6 +30,15 @@ bool avx2_available() {
     static const bool available = [] {
         __builtin_cpu_init();
         return __builtin_cpu_supports("avx2") != 0;
+    }();
+    return available;
+}
+
+bool f16c_available() {
+    static const bool available = [] {
+        __builtin_cpu_init();
+        return __builtin_cpu_supports("f16c") != 0 &&
+               __builtin_cpu_supports("fma") != 0;
     }();
     return available;
 }
@@ -371,6 +382,58 @@ SKEIN_AVX2_TARGET void matmul_i8(const std::int8_t *a, const std::int8_t *b,
         }
     }
 }
+
+SKEIN_AVX2_F16C_TARGET void matmul_f16(const std::uint16_t *a,
+                                       const std::uint16_t *b,
+                                       std::uint16_t *out, std::size_t m,
+                                       std::size_t k, std::size_t n) {
+    std::vector<float> row(k, 0.0f);
+    for (std::size_t i = 0; i < m; ++i) {
+        for (std::size_t p = 0; p < k; ++p)
+            row[p] = tensor_half_to_float(a[i * k + p]);
+        std::size_t j = 0;
+        for (; j + 16 <= n; j += 16) {
+            __m256 acc0 = _mm256_setzero_ps();
+            __m256 acc1 = _mm256_setzero_ps();
+            for (std::size_t p = 0; p < k; ++p) {
+                const __m256 factor = _mm256_set1_ps(row[p]);
+                const __m128i bytes0 = _mm_loadu_si128(
+                    reinterpret_cast<const __m128i *>(b + p * n + j));
+                const __m128i bytes1 = _mm_loadu_si128(
+                    reinterpret_cast<const __m128i *>(b + p * n + j + 8));
+                acc0 = _mm256_fmadd_ps(factor, _mm256_cvtph_ps(bytes0), acc0);
+                acc1 = _mm256_fmadd_ps(factor, _mm256_cvtph_ps(bytes1), acc1);
+            }
+            _mm_storeu_si128(
+                reinterpret_cast<__m128i *>(out + i * n + j),
+                _mm256_cvtps_ph(
+                    acc0, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
+            _mm_storeu_si128(
+                reinterpret_cast<__m128i *>(out + i * n + j + 8),
+                _mm256_cvtps_ph(
+                    acc1, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
+        }
+        for (; j + 8 <= n; j += 8) {
+            __m256 acc = _mm256_setzero_ps();
+            for (std::size_t p = 0; p < k; ++p) {
+                const __m128i bytes = _mm_loadu_si128(
+                    reinterpret_cast<const __m128i *>(b + p * n + j));
+                const __m256 values = _mm256_cvtph_ps(bytes);
+                acc = _mm256_fmadd_ps(_mm256_set1_ps(row[p]), values, acc);
+            }
+            const __m128i packed = _mm256_cvtps_ph(
+                acc, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+            _mm_storeu_si128(
+                reinterpret_cast<__m128i *>(out + i * n + j), packed);
+        }
+        for (; j < n; ++j) {
+            float sum = 0.0f;
+            for (std::size_t p = 0; p < k; ++p)
+                sum += row[p] * tensor_half_to_float(b[p * n + j]);
+            out[i * n + j] = tensor_float_to_half(sum);
+        }
+    }
+}
 #endif // SKEIN_TENSOR_AVX2
 
 void matmul_i8_scalar(const std::int8_t *a, const std::int8_t *b,
@@ -383,6 +446,20 @@ void matmul_i8_scalar(const std::int8_t *a, const std::int8_t *b,
                 sum += static_cast<std::int32_t>(a[i * k + p]) *
                        static_cast<std::int32_t>(b[p * n + j]);
             out[i * n + j] = sum;
+        }
+    }
+}
+
+void matmul_f16_scalar(const std::uint16_t *a, const std::uint16_t *b,
+                       std::uint16_t *out, std::size_t m, std::size_t k,
+                       std::size_t n) {
+    for (std::size_t i = 0; i < m; ++i) {
+        for (std::size_t j = 0; j < n; ++j) {
+            double sum = 0.0;
+            for (std::size_t p = 0; p < k; ++p)
+                sum += static_cast<double>(tensor_half_to_float(a[i * k + p])) *
+                       static_cast<double>(tensor_half_to_float(b[p * n + j]));
+            out[i * n + j] = tensor_float_to_half(static_cast<float>(sum));
         }
     }
 }
@@ -552,4 +629,16 @@ void tensor_simd_matmul_i8(const std::int8_t *a, const std::int8_t *b,
     }
 #endif
     matmul_i8_scalar(a, b, out, m, k, n);
+}
+
+void tensor_simd_matmul_f16(const std::uint16_t *a, const std::uint16_t *b,
+                            std::uint16_t *out, std::size_t m, std::size_t k,
+                            std::size_t n) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && f16c_available()) {
+        matmul_f16(a, b, out, m, k, n);
+        return;
+    }
+#endif
+    matmul_f16_scalar(a, b, out, m, k, n);
 }

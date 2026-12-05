@@ -176,6 +176,14 @@ func main(options) {
     std.tensor.matmul(int_a, int_b);
   }, iterations);
 
+  let half_a = std.tensor.astype(
+    std.tensor.full([128, 512], 0.5), "f16");
+  let half_b = std.tensor.astype(
+    std.tensor.full([512, 128], 0.5), "f16");
+  let f16_ms = time_ms(func() {
+    std.tensor.matmul(half_a, half_b);
+  }, iterations);
+
   let linear_x = Matrix.new(std.tensor.full([128, 512], 0.01));
   let linear_w = Matrix.new(std.tensor.full([512, 256], 0.02));
   let packed_w = nn.quantize_linear_weight(linear_w, 8);
@@ -201,6 +209,8 @@ func main(options) {
   std.console.write_line("  nn.quantized_conv2d_int8       " + str(qconv_ms) +
                          " ms");
   std.console.write_line("  tensor.matmul(i8)              " + str(i8_ms) +
+                         " ms");
+  std.console.write_line("  tensor.matmul(f16)             " + str(f16_ms) +
                          " ms");
   std.console.write_line("  nn.linear                      " + str(linear_ms) +
                          " ms");

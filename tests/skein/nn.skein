@@ -1176,4 +1176,71 @@ ts_test("nn packed int8 linear", func() {
   ts_true(std.tensor.all_close(direct.to_tensor(), packed_out.to_tensor()));
 });
 
+ts_test("nn low precision layers", func() {
+  let x = Matrix.new(std.tensor.from_list(
+    [[1.0, 2.0], [3.0, 4.0]], "f16"));
+  let weight = Matrix.new(std.tensor.from_list(
+    [[1.0, 0.0], [0.0, 2.0]], "f16"));
+  let bias = Vector.new(std.tensor.from_list([0.5, 0.5], "f16"));
+  let projected = nn.linear(x, weight, bias);
+  ts_eq(std.tensor.dtype(projected.to_tensor()), "f16");
+  ts_eq(std.tensor.to_list(projected.to_tensor()),
+        [1.5, 4.5, 3.5, 8.5]);
+
+  let normalized = nn.layer_norm(x);
+  ts_eq(std.tensor.dtype(normalized.to_tensor()), "f16");
+
+  let image = std.tensor.from_list(
+    [[[[1.0, 2.0], [3.0, 4.0]]]], "f16");
+  let kernel = std.tensor.from_list(
+    [[[[1.0, 0.0], [0.0, 1.0]]]], "f16");
+  let conv = nn.conv2d(image, kernel);
+  ts_eq(std.tensor.dtype(conv), "f16");
+  ts_eq(std.tensor.to_list(conv), [5.0]);
+
+  let bf_x = Matrix.new(std.tensor.from_list(
+    [[1.0, 2.0]], "bf16"));
+  let bf_w = Matrix.new(std.tensor.from_list(
+    [[1.0, 0.0], [0.0, 2.0]], "bf16"));
+  let bf_out = nn.linear(bf_x, bf_w);
+  ts_eq(std.tensor.dtype(bf_out.to_tensor()), "bf16");
+  ts_eq(std.tensor.to_list(bf_out.to_tensor()), [1.0, 4.0]);
+
+  let identity = Matrix.new(std.tensor.from_list(
+    [[1.0, 0.0], [0.0, 1.0]], "f16"));
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: "relu"
+  };
+  let model = Transformer {
+    embedding: Matrix.new(std.tensor.from_list(
+      [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0]], "f16")),
+    blocks: [block],
+    final_norm: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    lm_head: Matrix.new(std.tensor.from_list(
+      [[1.0, 0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 0.0]], "f16")),
+    position_embedding: Matrix.new(std.tensor.from_list(
+      [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]], "f16"))
+  };
+  let logits = model.forward(std.tensor.from_list([0, 1, 2], "i32"));
+  ts_eq(std.tensor.dtype(logits), "f16");
+  ts_eq(std.tensor.shape(logits), [3, 4]);
+  let cache = model.new_cache(1);
+  ts_eq(std.tensor.dtype(cache[0]["keys"]), "f16");
+  let generated = model.generate(
+    std.tensor.from_list([0], "i32"), 2);
+  ts_eq(std.tensor.shape(generated), [3]);
+  ts_eq(std.tensor.to_list(generated)[0], 0);
+});
+
 ts_finish();

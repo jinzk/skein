@@ -3853,17 +3853,21 @@ package nn {
       return logits;
     }
 
-    func new_cache(self, batch: int, dtype: string = "f64"): list {
+    func new_cache(self, batch: int, dtype: string = ""): list {
       if (batch <= 0) {
         std.error.fail!(std.error.new(
           "nn.invalid_value", "Transformer.new_cache requires batch > 0"));
+      }
+      let resolved = dtype;
+      if (resolved == "") {
+        resolved = std.tensor.dtype(self.embedding.to_tensor());
       }
       let caches = [];
       for (let block in self.blocks) {
         let kv_dim = block.weight_k.cols();
         caches = std.list.append(caches, {
-          "keys": std.tensor.zeros([batch, 0, kv_dim], dtype),
-          "values": std.tensor.zeros([batch, 0, kv_dim], dtype)
+          "keys": std.tensor.zeros([batch, 0, kv_dim], resolved),
+          "values": std.tensor.zeros([batch, 0, kv_dim], resolved)
         });
       }
       return caches;

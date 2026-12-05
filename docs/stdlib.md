@@ -1520,7 +1520,8 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
 - `nn.Transformer` 组合 embedding、可选 position embedding、若干
   `TransformerBlock`、final norm 和 LM head；`forward(tokens)` 接受 rank-1
   `[T]` 或 rank-2 `[B, T]` token，返回 `[T, vocab]` 或 `[B, T, vocab]`
-  logits；`new_cache(batch)` 创建每层空 cache，`prefill(tokens)` 在空 cache
+  logits；`new_cache(batch[, dtype])` 创建每层空 cache，`dtype` 省略时使用
+  `embedding` 的 dtype；`prefill(tokens)` 在空 cache
   上跑完整 prompt 并返回 `{"logits", "cache"}`，`forward_cached(tokens, cache)`
   做增量 decode 并返回 `{"logits", "cache"}`；`generate` 复用 prefill cache
   逐 token 增量生成，返回 `i64` token tensor；`strategy` 支持 `greedy` /
@@ -1532,6 +1533,9 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
   i64 token tensor；`generate_beam_batch(prompts, ...)` 对 rank-2 prompt 逐行
   做 beam decode，返回 `list[tensor]`；`state_dict()` /
   `load_state_dict(state)` 保存全部子层参数；
+- `std.nn` 的 `linear` / `layer_norm` / `rms_norm` / `attention` / `conv2d` /
+  `Transformer` 等层保留输入 dtype；权重、bias 与输入使用 `f16` / `bf16`
+  时，forward 直接在这些 dtype 上计算；
 - `nn.beam_search(step, prompt, beam_width, max_length[, eos[,
   length_penalty[, min_length]]])` 用 `step` 回调逐步生成 logits，返回按
   归一化分数降序的 token Vector 列表；`eos >= 0` 时遇到该 token 结束该

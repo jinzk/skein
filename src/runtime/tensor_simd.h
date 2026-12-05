@@ -50,5 +50,13 @@ void tensor_simd_matmul_f16(const std::uint16_t *a, const std::uint16_t *b,
 void tensor_simd_matmul_bf16(const std::uint16_t *a,
                              const std::uint16_t *b, std::uint16_t *out,
                              std::size_t m, std::size_t k, std::size_t n);
+void tensor_simd_binary_f16(const std::uint16_t *a, const std::uint16_t *b,
+                            std::uint16_t *out, std::size_t count, int op);
+void tensor_simd_binary_bf16(const std::uint16_t *a, const std::uint16_t *b,
+                             std::uint16_t *out, std::size_t count, int op);
+void tensor_simd_scale_f16(const std::uint16_t *a, float factor,
+                           std::uint16_t *out, std::size_t count);
+void tensor_simd_scale_bf16(const std::uint16_t *a, float factor,
+                            std::uint16_t *out, std::size_t count);
 
 #endif

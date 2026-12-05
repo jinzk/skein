@@ -208,9 +208,24 @@ bool tensor_binary_op(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
         return true;
     }
 
-    if (a->is_contiguous() && b->is_contiguous() &&
-        (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
-        if (a->dtype == TENSOR_F32) {
+    if (a->is_contiguous() && b->is_contiguous()) {
+        if (a->dtype == TENSOR_F16) {
+            tensor_simd_binary_f16(
+                reinterpret_cast<const std::uint16_t *>(
+                    a->bytes() + a->offset),
+                reinterpret_cast<const std::uint16_t *>(
+                    b->bytes() + b->offset),
+                reinterpret_cast<std::uint16_t *>(dst->bytes()), count,
+                (int)op);
+        } else if (a->dtype == TENSOR_BF16) {
+            tensor_simd_binary_bf16(
+                reinterpret_cast<const std::uint16_t *>(
+                    a->bytes() + a->offset),
+                reinterpret_cast<const std::uint16_t *>(
+                    b->bytes() + b->offset),
+                reinterpret_cast<std::uint16_t *>(dst->bytes()), count,
+                (int)op);
+        } else if (a->dtype == TENSOR_F32) {
             const float *left = reinterpret_cast<const float *>(
                 a->bytes() + a->offset);
             const float *right = reinterpret_cast<const float *>(
@@ -327,8 +342,25 @@ bool tensor_scale(const tensor_storage_ptr &a, double factor,
         return true;
     }
 
-    if (a->is_contiguous() &&
-        (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
+    if (a->is_contiguous()) {
+        if (a->dtype == TENSOR_F16) {
+            tensor_simd_scale_f16(
+                reinterpret_cast<const std::uint16_t *>(
+                    a->bytes() + a->offset),
+                (float)factor,
+                reinterpret_cast<std::uint16_t *>(dst->bytes()), count);
+            *out = std::move(dst);
+            return true;
+        }
+        if (a->dtype == TENSOR_BF16) {
+            tensor_simd_scale_bf16(
+                reinterpret_cast<const std::uint16_t *>(
+                    a->bytes() + a->offset),
+                (float)factor,
+                reinterpret_cast<std::uint16_t *>(dst->bytes()), count);
+            *out = std::move(dst);
+            return true;
+        }
         if (a->dtype == TENSOR_F32) {
             const float *source = reinterpret_cast<const float *>(
                 a->bytes() + a->offset);

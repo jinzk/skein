@@ -502,6 +502,99 @@ SKEIN_AVX2_FMA_TARGET void matmul_bf16(const std::uint16_t *a,
         }
     }
 }
+
+SKEIN_AVX2_TARGET inline __m256 apply_binary(__m256 left, __m256 right,
+                                             int op) {
+    switch (op) {
+        case TENSOR_ADD: return _mm256_add_ps(left, right);
+        case TENSOR_SUB: return _mm256_sub_ps(left, right);
+        case TENSOR_MUL: return _mm256_mul_ps(left, right);
+        case TENSOR_DIV: return _mm256_div_ps(left, right);
+    }
+    return left;
+}
+
+SKEIN_AVX2_F16C_TARGET void binary_f16(const std::uint16_t *a,
+                                       const std::uint16_t *b,
+                                       std::uint16_t *out,
+                                       std::size_t count, int op) {
+    std::size_t i = 0;
+    for (; i + 8 <= count; i += 8) {
+        const __m256 left = _mm256_cvtph_ps(_mm_loadu_si128(
+            reinterpret_cast<const __m128i *>(a + i)));
+        const __m256 right = _mm256_cvtph_ps(_mm_loadu_si128(
+            reinterpret_cast<const __m128i *>(b + i)));
+        const __m256 result = apply_binary(left, right, op);
+        _mm_storeu_si128(
+            reinterpret_cast<__m128i *>(out + i),
+            _mm256_cvtps_ph(result,
+                            _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
+    }
+    for (; i < count; ++i) {
+        const float left = tensor_half_to_float(a[i]);
+        const float right = tensor_half_to_float(b[i]);
+        float result = left;
+        switch (op) {
+            case TENSOR_ADD: result = left + right; break;
+            case TENSOR_SUB: result = left - right; break;
+            case TENSOR_MUL: result = left * right; break;
+            case TENSOR_DIV: result = left / right; break;
+        }
+        out[i] = tensor_float_to_half(result);
+    }
+}
+
+SKEIN_AVX2_FMA_TARGET void binary_bf16(const std::uint16_t *a,
+                                       const std::uint16_t *b,
+                                       std::uint16_t *out,
+                                       std::size_t count, int op) {
+    std::size_t i = 0;
+    for (; i + 8 <= count; i += 8) {
+        const __m256 left = load_bf16(a + i);
+        const __m256 right = load_bf16(b + i);
+        store_bf16(out + i, apply_binary(left, right, op));
+    }
+    for (; i < count; ++i) {
+        const float left = tensor_bf16_to_float(a[i]);
+        const float right = tensor_bf16_to_float(b[i]);
+        float result = left;
+        switch (op) {
+            case TENSOR_ADD: result = left + right; break;
+            case TENSOR_SUB: result = left - right; break;
+            case TENSOR_MUL: result = left * right; break;
+            case TENSOR_DIV: result = left / right; break;
+        }
+        out[i] = tensor_float_to_bf16(result);
+    }
+}
+
+SKEIN_AVX2_F16C_TARGET void scale_f16(const std::uint16_t *a, float factor,
+                                      std::uint16_t *out,
+                                      std::size_t count) {
+    const __m256 scale = _mm256_set1_ps(factor);
+    std::size_t i = 0;
+    for (; i + 8 <= count; i += 8) {
+        const __m256 values = _mm256_cvtph_ps(_mm_loadu_si128(
+            reinterpret_cast<const __m128i *>(a + i)));
+        _mm_storeu_si128(
+            reinterpret_cast<__m128i *>(out + i),
+            _mm256_cvtps_ph(_mm256_mul_ps(values, scale),
+                            _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
+    }
+    for (; i < count; ++i)
+        out[i] = tensor_float_to_half(tensor_half_to_float(a[i]) * factor);
+}
+
+SKEIN_AVX2_FMA_TARGET void scale_bf16(const std::uint16_t *a, float factor,
+                                      std::uint16_t *out,
+                                      std::size_t count) {
+    const __m256 scale = _mm256_set1_ps(factor);
+    std::size_t i = 0;
+    for (; i + 8 <= count; i += 8)
+        store_bf16(out + i, _mm256_mul_ps(load_bf16(a + i), scale));
+    for (; i < count; ++i)
+        out[i] = tensor_float_to_bf16(tensor_bf16_to_float(a[i]) * factor);
+}
 #endif // SKEIN_TENSOR_AVX2
 
 void matmul_i8_scalar(const std::int8_t *a, const std::int8_t *b,
@@ -544,6 +637,42 @@ void matmul_bf16_scalar(const std::uint16_t *a, const std::uint16_t *b,
             out[i * n + j] = tensor_float_to_bf16(static_cast<float>(sum));
         }
     }
+}
+
+float apply_binary_scalar(float left, float right, int op) {
+    switch (op) {
+        case TENSOR_ADD: return left + right;
+        case TENSOR_SUB: return left - right;
+        case TENSOR_MUL: return left * right;
+        case TENSOR_DIV: return left / right;
+    }
+    return left;
+}
+
+void binary_f16_scalar(const std::uint16_t *a, const std::uint16_t *b,
+                       std::uint16_t *out, std::size_t count, int op) {
+    for (std::size_t i = 0; i < count; ++i)
+        out[i] = tensor_float_to_half(apply_binary_scalar(
+            tensor_half_to_float(a[i]), tensor_half_to_float(b[i]), op));
+}
+
+void binary_bf16_scalar(const std::uint16_t *a, const std::uint16_t *b,
+                        std::uint16_t *out, std::size_t count, int op) {
+    for (std::size_t i = 0; i < count; ++i)
+        out[i] = tensor_float_to_bf16(apply_binary_scalar(
+            tensor_bf16_to_float(a[i]), tensor_bf16_to_float(b[i]), op));
+}
+
+void scale_f16_scalar(const std::uint16_t *a, float factor,
+                      std::uint16_t *out, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i)
+        out[i] = tensor_float_to_half(tensor_half_to_float(a[i]) * factor);
+}
+
+void scale_bf16_scalar(const std::uint16_t *a, float factor,
+                       std::uint16_t *out, std::size_t count) {
+    for (std::size_t i = 0; i < count; ++i)
+        out[i] = tensor_float_to_bf16(tensor_bf16_to_float(a[i]) * factor);
 }
 
 } // namespace
@@ -735,4 +864,48 @@ void tensor_simd_matmul_bf16(const std::uint16_t *a,
     }
 #endif
     matmul_bf16_scalar(a, b, out, m, k, n);
+}
+
+void tensor_simd_binary_f16(const std::uint16_t *a, const std::uint16_t *b,
+                            std::uint16_t *out, std::size_t count, int op) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && f16c_available()) {
+        binary_f16(a, b, out, count, op);
+        return;
+    }
+#endif
+    binary_f16_scalar(a, b, out, count, op);
+}
+
+void tensor_simd_binary_bf16(const std::uint16_t *a, const std::uint16_t *b,
+                             std::uint16_t *out, std::size_t count, int op) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && fma_available()) {
+        binary_bf16(a, b, out, count, op);
+        return;
+    }
+#endif
+    binary_bf16_scalar(a, b, out, count, op);
+}
+
+void tensor_simd_scale_f16(const std::uint16_t *a, float factor,
+                           std::uint16_t *out, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && f16c_available()) {
+        scale_f16(a, factor, out, count);
+        return;
+    }
+#endif
+    scale_f16_scalar(a, factor, out, count);
+}
+
+void tensor_simd_scale_bf16(const std::uint16_t *a, float factor,
+                            std::uint16_t *out, std::size_t count) {
+#if SKEIN_TENSOR_AVX2
+    if (tensor_simd_avx2_enabled() && fma_available()) {
+        scale_bf16(a, factor, out, count);
+        return;
+    }
+#endif
+    scale_bf16_scalar(a, factor, out, count);
 }

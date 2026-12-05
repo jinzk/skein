@@ -45,12 +45,102 @@ const char *tensor_dtype_name(tensor_dtype dtype) {
         case TENSOR_C64: return "complex64";
         case TENSOR_C128: return "complex128";
         case TENSOR_I8: return "i8";
+        case TENSOR_F16: return "f16";
+        case TENSOR_BF16: return "bf16";
     }
     return "unknown";
 }
 
 bool tensor_dtype_is_complex(tensor_dtype dtype) {
     return dtype == TENSOR_C64 || dtype == TENSOR_C128;
+}
+
+float tensor_half_to_float(std::uint16_t value) {
+    const std::uint32_t sign =
+        static_cast<std::uint32_t>(value & 0x8000u) << 16;
+    const std::uint32_t exponent = (value >> 10) & 0x1Fu;
+    std::uint32_t mantissa = value & 0x3FFu;
+    std::uint32_t bits = 0;
+    if (exponent == 0) {
+        if (mantissa == 0) {
+            bits = sign;
+        } else {
+            int e = -14;
+            while ((mantissa & 0x400u) == 0) {
+                mantissa <<= 1;
+                --e;
+            }
+            mantissa &= 0x3FFu;
+            bits = sign | (static_cast<std::uint32_t>(e + 127) << 23) |
+                   (mantissa << 13);
+        }
+    } else if (exponent == 31) {
+        bits = sign | 0x7F800000u | (mantissa << 13);
+    } else {
+        bits = sign |
+               ((exponent - 15 + 127) << 23) | (mantissa << 13);
+    }
+    float result = 0.0f;
+    std::memcpy(&result, &bits, sizeof(result));
+    return result;
+}
+
+std::uint16_t tensor_float_to_half(float value) {
+    std::uint32_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(bits));
+    const std::uint32_t sign = (bits >> 16) & 0x8000u;
+    const std::int32_t exponent =
+        static_cast<std::int32_t>((bits >> 23) & 0xFFu);
+    const std::uint32_t mantissa = bits & 0x7FFFFFu;
+    if (exponent == 0xFF) {
+        if (mantissa == 0)
+            return static_cast<std::uint16_t>(sign | 0x7C00u);
+        std::uint16_t payload =
+            static_cast<std::uint16_t>(mantissa >> 13);
+        if (payload == 0)
+            payload = 1;
+        return static_cast<std::uint16_t>(sign | 0x7C00u | payload);
+    }
+    const std::int32_t target = exponent - 127 + 15;
+    if (target >= 31)
+        return static_cast<std::uint16_t>(sign | 0x7C00u);
+    if (target <= 0) {
+        if (target < -10)
+            return static_cast<std::uint16_t>(sign);
+        std::uint32_t mant = mantissa | 0x800000u;
+        const int shift = 14 - target;
+        std::uint32_t half = mant >> shift;
+        const std::uint32_t round = 1u << (shift - 1);
+        if ((mant & round) != 0 &&
+            ((mant & (round - 1)) != 0 || (half & 1u) != 0))
+            ++half;
+        return static_cast<std::uint16_t>(sign | half);
+    }
+    std::uint32_t half =
+        sign | (static_cast<std::uint32_t>(target) << 10) |
+        (mantissa >> 13);
+    const std::uint32_t round = 1u << 12;
+    if ((mantissa & round) != 0 &&
+        ((mantissa & (round - 1)) != 0 || (half & 1u) != 0))
+        ++half;
+    return static_cast<std::uint16_t>(half);
+}
+
+float tensor_bf16_to_float(std::uint16_t value) {
+    const std::uint32_t bits = static_cast<std::uint32_t>(value) << 16;
+    float result = 0.0f;
+    std::memcpy(&result, &bits, sizeof(result));
+    return result;
+}
+
+std::uint16_t tensor_float_to_bf16(float value) {
+    std::uint32_t bits = 0;
+    std::memcpy(&bits, &value, sizeof(bits));
+    if ((bits & 0x7F800000u) == 0x7F800000u)
+        return static_cast<std::uint16_t>(bits >> 16);
+    const std::uint32_t lsb = (bits >> 16) & 1u;
+    bits += 0x7FFFu + lsb;
+    return static_cast<std::uint16_t>(bits >> 16);
 }
 
 bool tensor_dtype_parse(const char *name, tensor_dtype *out) {
@@ -85,6 +175,15 @@ bool tensor_dtype_parse(const char *name, tensor_dtype *out) {
         if (out) *out = TENSOR_I8;
         return true;
     }
+    if (std::strcmp(name, "f16") == 0 || std::strcmp(name, "float16") == 0 ||
+        std::strcmp(name, "half") == 0) {
+        if (out) *out = TENSOR_F16;
+        return true;
+    }
+    if (std::strcmp(name, "bf16") == 0 || std::strcmp(name, "bfloat16") == 0) {
+        if (out) *out = TENSOR_BF16;
+        return true;
+    }
     return false;
 }
 
@@ -102,6 +201,9 @@ std::size_t tensor_dtype_size(tensor_dtype dtype) {
             return 16;
         case TENSOR_I8:
             return 1;
+        case TENSOR_F16:
+        case TENSOR_BF16:
+            return 2;
     }
     return 0;
 }
@@ -490,6 +592,16 @@ double tensor_read_double(const tensor_storage &storage, std::size_t flat) {
             std::memcpy(&value, p, sizeof(value));
             return static_cast<double>(value);
         }
+        case TENSOR_F16: {
+            std::uint16_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            return static_cast<double>(tensor_half_to_float(value));
+        }
+        case TENSOR_BF16: {
+            std::uint16_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            return static_cast<double>(tensor_bf16_to_float(value));
+        }
         case TENSOR_I32: {
             std::int32_t value = 0;
             std::memcpy(&value, p, sizeof(value));
@@ -569,6 +681,18 @@ bool tensor_write_double(tensor_storage &storage, std::size_t flat,
                 return false;
             }
             std::int8_t converted = static_cast<std::int8_t>(value);
+            std::memcpy(p, &converted, sizeof(converted));
+            return true;
+        }
+        case TENSOR_F16: {
+            std::uint16_t converted =
+                tensor_float_to_half(static_cast<float>(value));
+            std::memcpy(p, &converted, sizeof(converted));
+            return true;
+        }
+        case TENSOR_BF16: {
+            std::uint16_t converted =
+                tensor_float_to_bf16(static_cast<float>(value));
             std::memcpy(p, &converted, sizeof(converted));
             return true;
         }
@@ -657,6 +781,18 @@ bool tensor_write_int64(tensor_storage &storage, std::size_t flat,
                 return false;
             }
             std::int8_t converted = static_cast<std::int8_t>(value);
+            std::memcpy(p, &converted, sizeof(converted));
+            return true;
+        }
+        case TENSOR_F16: {
+            std::uint16_t converted = tensor_float_to_half(
+                static_cast<float>(value));
+            std::memcpy(p, &converted, sizeof(converted));
+            return true;
+        }
+        case TENSOR_BF16: {
+            std::uint16_t converted = tensor_float_to_bf16(
+                static_cast<float>(value));
             std::memcpy(p, &converted, sizeof(converted));
             return true;
         }
@@ -860,6 +996,24 @@ bool tensor_equal(const tensor_storage &a, const tensor_storage &b) {
                 std::memcpy(&x, p, sizeof(x));
                 std::memcpy(&y, q, sizeof(y));
                 if (x != y)
+                    return false;
+                break;
+            }
+            case TENSOR_F16: {
+                std::uint16_t x = 0;
+                std::uint16_t y = 0;
+                std::memcpy(&x, p, sizeof(x));
+                std::memcpy(&y, q, sizeof(y));
+                if (!(tensor_half_to_float(x) == tensor_half_to_float(y)))
+                    return false;
+                break;
+            }
+            case TENSOR_BF16: {
+                std::uint16_t x = 0;
+                std::uint16_t y = 0;
+                std::memcpy(&x, p, sizeof(x));
+                std::memcpy(&y, q, sizeof(y));
+                if (!(tensor_bf16_to_float(x) == tensor_bf16_to_float(y)))
                     return false;
                 break;
             }

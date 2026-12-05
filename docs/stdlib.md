@@ -888,9 +888,10 @@ tensor.backend(op[, options])             -> string | null
 
 规则：
 
-- dtype 为 `"f32"` / `"f64"` / `"i8"` / `"i32"` / `"i64"`，以及交错的
-  `"complex64"` / `"complex128"`（`"c64"` / `"c128"` 为别名，`"int8"` 为
-  `"i8"` 别名），默认 `"f64"`；
+- dtype 为 `"f32"` / `"f64"` / `"f16"` / `"bf16"` / `"i8"` / `"i32"` /
+  `"i64"`，以及交错的 `"complex64"` / `"complex128"`（`"c64"` / `"c128"`、
+  `"int8"` / `"half"` / `"float16"` / `"bfloat16"` 为别名），默认 `"f64"`；
+  `f16` / `bf16` 使用 2 字节存储，读写经浮点转换；
 - shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
 - 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
 - `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
@@ -949,6 +950,9 @@ tensor.backend(op[, options])             -> string | null
   张量做整数 matmul，并在同一次 C++ 调用中按 `dim`（0=行，1=列）应用
   `scale` 和可选 `bias`，直接输出 `f32` / `f64`；`scale` 长度必须为 1 或
   对应轴长度，`bias` 长度必须等于对应轴长度；
+- `f16` / `bf16` 当前走逐元素标量转换路径：读取时转 `double`，写入时
+  按 IEEE binary16 / bfloat16 舍入；`matmul` / 归约使用 `f64` 累加后写回；
+  暂不启用 AVX2 半精度 kernel；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`

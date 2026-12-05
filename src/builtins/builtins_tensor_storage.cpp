@@ -145,6 +145,9 @@ struct value_t *number_at(const tensor_storage &storage, std::size_t index) {
             std::memcpy(pair, p, sizeof(pair));
             return newfloatval(pair[0]);
         }
+        case TENSOR_F16:
+        case TENSOR_BF16:
+            return newfloatval(tensor_read_double(storage, index));
     }
     return newfloatval(0.0);
 }

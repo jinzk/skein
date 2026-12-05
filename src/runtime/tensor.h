@@ -19,13 +19,21 @@ enum tensor_dtype {
     /* Append-only: existing numeric values are part of the plugin ABI. */
     TENSOR_C64,
     TENSOR_C128,
-    TENSOR_I8
+    TENSOR_I8,
+    TENSOR_F16,
+    TENSOR_BF16
 };
 
 const char *tensor_dtype_name(tensor_dtype dtype);
 bool tensor_dtype_parse(const char *name, tensor_dtype *out);
 std::size_t tensor_dtype_size(tensor_dtype dtype);
 bool tensor_dtype_is_complex(tensor_dtype dtype);
+
+/* IEEE binary16 / bfloat16 conversion helpers. */
+float tensor_half_to_float(std::uint16_t value);
+std::uint16_t tensor_float_to_half(float value);
+float tensor_bf16_to_float(std::uint16_t value);
+std::uint16_t tensor_float_to_bf16(float value);
 
 /* Structured validation error.  `kind` is the public Skein error kind and
  * `message` is the human-readable detail. */

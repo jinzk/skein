@@ -681,4 +681,37 @@ ts_test("tensor fused i8 matmul scale bias", func() {
   }), "tensor.shape_mismatch");
 });
 
+ts_test("tensor f16 and bf16", func() {
+  let half = std.tensor.from_list([[1.5, -2.25, 3.0]], "f16");
+  ts_eq(std.tensor.dtype(half), "f16");
+  ts_eq(std.tensor.to_list(half), [1.5, -2.25, 3.0]);
+  let bflat = std.tensor.from_list([[1.5, -2.25]], "bfloat16");
+  ts_eq(std.tensor.dtype(bflat), "bf16");
+  ts_eq(std.tensor.to_list(bflat), [1.5, -2.25]);
+
+  let source = std.tensor.from_list([[1.1, 2.2], [3.3, 4.4]]);
+  let half_round = std.tensor.astype(
+    std.tensor.astype(source, "f16"), "f64");
+  let hflat = std.tensor.to_list(half_round);
+  ts_true(std.math.abs(hflat[0] - 1.1) < 0.01);
+  ts_true(std.math.abs(hflat[3] - 4.4) < 0.01);
+  let bf_round = std.tensor.to_list(std.tensor.astype(
+    std.tensor.astype(source, "bf16"), "f64"));
+  ts_true(std.math.abs(bf_round[0] - 1.1) < 0.02);
+  ts_true(std.math.abs(bf_round[3] - 4.4) < 0.02);
+
+  ts_eq(std.tensor.to_list(std.tensor.add(half, half)),
+        [3.0, -4.5, 6.0]);
+  ts_eq(std.tensor.to_list(std.tensor.mul(half, half)),
+        [2.25, 5.0625, 9.0]);
+  ts_true(std.math.abs(std.tensor.sum(half) - 2.25) < 0.000001);
+
+  let matrix = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]], "f16");
+  let product = std.tensor.matmul(matrix, matrix);
+  ts_eq(std.tensor.dtype(product), "f16");
+  ts_eq(std.tensor.to_list(product), [7.0, 10.0, 15.0, 22.0]);
+  ts_same(std.tensor.get(half, 1), -2.25);
+  ts_true(std.tensor.equal(half, half));
+});
+
 ts_finish();

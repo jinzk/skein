@@ -208,7 +208,8 @@ bool tensor_binary_op(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
         return true;
     }
 
-    if (a->is_contiguous() && b->is_contiguous()) {
+    if (a->is_contiguous() && b->is_contiguous() &&
+        (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
         if (a->dtype == TENSOR_F32) {
             const float *left = reinterpret_cast<const float *>(
                 a->bytes() + a->offset);
@@ -326,7 +327,8 @@ bool tensor_scale(const tensor_storage_ptr &a, double factor,
         return true;
     }
 
-    if (a->is_contiguous()) {
+    if (a->is_contiguous() &&
+        (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
         if (a->dtype == TENSOR_F32) {
             const float *source = reinterpret_cast<const float *>(
                 a->bytes() + a->offset);
@@ -448,7 +450,8 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
     const bool simd = tensor_simd_avx2_enabled();
     if (op == TENSOR_SUM || op == TENSOR_MEAN) {
         double sum = 0.0;
-        if (a->is_contiguous()) {
+        if (a->is_contiguous() &&
+            (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
             if (a->dtype == TENSOR_F32) {
                 const float *source = reinterpret_cast<const float *>(
                     a->bytes() + a->offset);
@@ -470,7 +473,8 @@ bool tensor_reduce(const tensor_storage_ptr &a, tensor_reduction_op op,
     }
 
     double best = 0.0;
-    if (a->is_contiguous()) {
+    if (a->is_contiguous() &&
+        (a->dtype == TENSOR_F32 || a->dtype == TENSOR_F64)) {
         if (a->dtype == TENSOR_F32) {
             const float *source = reinterpret_cast<const float *>(
                 a->bytes() + a->offset);
@@ -624,7 +628,7 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
             tensor_simd_matmul_f32(l, r, target, m, k, n);
         else
             tensor_kernel_matmul_f32(l, r, target, m, k, n);
-    } else {
+    } else if (a->dtype == TENSOR_F64) {
         const double *l = reinterpret_cast<const double *>(
             left->bytes() + left->offset);
         const double *r = reinterpret_cast<const double *>(
@@ -634,6 +638,17 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
             tensor_simd_matmul_f64(l, r, target, m, k, n);
         else
             tensor_kernel_matmul_f64(l, r, target, m, k, n);
+    } else {
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t j = 0; j < n; ++j) {
+                double sum = 0.0;
+                for (std::size_t p = 0; p < k; ++p)
+                    sum += tensor_read_double(*left, i * k + p) *
+                           tensor_read_double(*right, p * n + j);
+                if (!tensor_write_double(*dst, i * n + j, sum, error))
+                    return false;
+            }
+        }
     }
     *out = std::move(dst);
     return true;

@@ -646,6 +646,14 @@ bool tensor_matmul(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
         std::uint16_t *target =
             reinterpret_cast<std::uint16_t *>(dst->bytes());
         tensor_simd_matmul_f16(l, r, target, m, k, n);
+    } else if (a->dtype == TENSOR_BF16) {
+        const std::uint16_t *l = reinterpret_cast<const std::uint16_t *>(
+            left->bytes() + left->offset);
+        const std::uint16_t *r = reinterpret_cast<const std::uint16_t *>(
+            right->bytes() + right->offset);
+        std::uint16_t *target =
+            reinterpret_cast<std::uint16_t *>(dst->bytes());
+        tensor_simd_matmul_bf16(l, r, target, m, k, n);
     } else {
         for (std::size_t i = 0; i < m; ++i) {
             for (std::size_t j = 0; j < n; ++j) {

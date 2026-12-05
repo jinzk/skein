@@ -47,5 +47,8 @@ void tensor_simd_matmul_i8(const std::int8_t *a, const std::int8_t *b,
 void tensor_simd_matmul_f16(const std::uint16_t *a, const std::uint16_t *b,
                             std::uint16_t *out, std::size_t m, std::size_t k,
                             std::size_t n);
+void tensor_simd_matmul_bf16(const std::uint16_t *a,
+                             const std::uint16_t *b, std::uint16_t *out,
+                             std::size_t m, std::size_t k, std::size_t n);
 
 #endif

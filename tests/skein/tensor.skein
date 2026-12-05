@@ -710,6 +710,11 @@ ts_test("tensor f16 and bf16", func() {
   let product = std.tensor.matmul(matrix, matrix);
   ts_eq(std.tensor.dtype(product), "f16");
   ts_eq(std.tensor.to_list(product), [7.0, 10.0, 15.0, 22.0]);
+  let bf_matrix = std.tensor.from_list(
+    [[1.0, 2.0], [3.0, 4.0]], "bf16");
+  let bf_product = std.tensor.matmul(bf_matrix, bf_matrix);
+  ts_eq(std.tensor.dtype(bf_product), "bf16");
+  ts_eq(std.tensor.to_list(bf_product), [7.0, 10.0, 15.0, 22.0]);
   ts_same(std.tensor.get(half, 1), -2.25);
   ts_true(std.tensor.equal(half, half));
 });

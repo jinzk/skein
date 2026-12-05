@@ -951,9 +951,9 @@ tensor.backend(op[, options])             -> string | null
   `scale` 和可选 `bias`，直接输出 `f32` / `f64`；`scale` 长度必须为 1 或
   对应轴长度，`bias` 长度必须等于对应轴长度；
 - `f16` / `bf16` 读取时转 `double`，写入时按 IEEE binary16 / bfloat16
-  舍入；`f16` matmul 在连续输入上走 AVX2 + F16C + FMA kernel（16 列并行，
-  `f32` 累加），其他情况或 `bf16` 走标量转换与 `f64` 累加；逐元素与归约
-  暂为标量路径；
+  舍入；连续输入的 matmul 使用 AVX2：`f16` 走 F16C + FMA，`bf16` 走
+  位拼接转换 + FMA，均 16 列并行、`f32` 累加；无对应 CPU 特性或非连续
+  时回退标量转换与 `f64` 累加；逐元素与归约暂为标量路径；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`

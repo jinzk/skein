@@ -3393,21 +3393,14 @@ package nn {
         "quantized_linear_packed bias length mismatch"));
     }
     let pair = std.tensor.quantize_symmetric(x.to_tensor(), bits);
-    let x_quant = Matrix.new(pair[0]);
     let input_scale = std.tensor.get(pair[1], 0);
     let combined = std.tensor.scale(
       packed["scale"].to_tensor(), input_scale);
-    let product = linalg.matmul(x_quant, packed["values"]);
     let dtype = std.tensor.dtype(x.to_tensor()) == "f32" ? "f32" : "f64";
-    let output = std.tensor.dequantize_symmetric(
-      product.to_tensor(), combined, 1, dtype);
-    if (bias != null) {
-      let rows = x.rows();
-      let cols = packed["values"].cols();
-      let row = std.tensor.reshape(bias.to_tensor(), [1, cols]);
-      let broadcast = std.tensor.broadcast_to(row, [rows, cols]);
-      output = std.tensor.add(output, broadcast);
-    }
+    let bias_tensor = bias != null ? bias.to_tensor() : null;
+    let output = std.tensor.matmul_i8_scaled(
+      pair[0], packed["values"].to_tensor(), combined, 1, bias_tensor,
+      dtype);
     return Matrix.new(output);
   }
 
@@ -3507,7 +3500,6 @@ package nn {
           o = o + 1;
         }
         let block = linalg.matrix(block_rows, "i8");
-        let product = linalg.matmul(block, col);
         let combined = [];
         o = 0;
         while (o < out_group) {
@@ -3515,9 +3507,14 @@ package nn {
             combined, scales[g * out_group + o] * scale_x);
           o = o + 1;
         }
-        let dequantized = std.tensor.dequantize_symmetric(
-          product.to_tensor(),
-          std.tensor.from_list(combined, "f64"), 0, dtype);
+        let bias_segment = null;
+        if (bias != null) {
+          bias_segment = std.tensor.contiguous(std.tensor.slice(
+            bias.to_tensor(), 0, g * out_group, (g + 1) * out_group));
+        }
+        let dequantized = std.tensor.matmul_i8_scaled(
+          block.to_tensor(), col.to_tensor(),
+          std.tensor.from_list(combined, "f64"), 0, bias_segment, dtype);
         let values = std.tensor.to_list(dequantized);
         o = 0;
         while (o < out_group) {
@@ -3529,9 +3526,6 @@ package nn {
             let ow = 0;
             while (ow < out_w) {
               let value = values[o * positions + oh * out_w + ow];
-              if (bias != null) {
-                value = value + bias.get(global);
-              }
               row = std.list.append(row, value);
               ow = ow + 1;
             }

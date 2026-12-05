@@ -554,6 +554,23 @@ ts_test("tensor i8 dtype and integer matmul", func() {
   ts_eq(std.tensor.dtype(batched), "i32");
   ts_eq(std.tensor.to_list(batched), [1, 2, 3, 4, 2, 0, 0, 2]);
 
+  let ones_wide = std.tensor.matmul(
+    std.tensor.full([2, 34], 1, "i8"),
+    std.tensor.full([34, 40], 1, "i8"));
+  ts_eq(std.tensor.shape(ones_wide), [2, 40]);
+  ts_eq(std.tensor.dtype(ones_wide), "i32");
+  let wide_values = std.tensor.to_list(ones_wide);
+  let w = 0;
+  while (w < (wide_values).length()) {
+    ts_eq(wide_values[w], 34);
+    w = w + 1;
+  }
+  let tail = std.tensor.matmul(
+    std.tensor.full([1, 17], 1, "i8"),
+    std.tensor.full([17, 17], 1, "i8"));
+  ts_eq(std.tensor.shape(tail), [1, 17]);
+  ts_eq(std.tensor.to_list(tail)[0], 17);
+
   let wide = std.tensor.from_list(
     [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]], "i8");
   let ones = std.tensor.from_list(
@@ -637,6 +654,31 @@ ts_test("tensor unfold2d", func() {
   ts_eq(tensor_error_kind(func() {
     std.tensor.unfold2d(image, 0, 2);
   }), "tensor.invalid_value");
+});
+
+ts_test("tensor fused i8 matmul scale bias", func() {
+  let a = std.tensor.from_list([[1, 2], [3, 4]], "i8");
+  let identity = std.tensor.from_list([[1, 0], [0, 1]], "i8");
+  let scaled = std.tensor.matmul_i8_scaled(
+    a, identity, std.tensor.from_list([2.0, 3.0]), 1,
+    std.tensor.from_list([1.0, 1.0]), "f64");
+  ts_eq(std.tensor.dtype(scaled), "f64");
+  ts_eq(std.tensor.to_list(scaled), [3.0, 7.0, 7.0, 13.0]);
+
+  let row_scaled = std.tensor.matmul_i8_scaled(
+    a, identity, std.tensor.from_list([2.0, 3.0]), 0, null, "f32");
+  ts_eq(std.tensor.dtype(row_scaled), "f32");
+  ts_eq(std.tensor.to_list(row_scaled), [2.0, 4.0, 9.0, 12.0]);
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.matmul_i8_scaled(
+      std.tensor.from_list([[1]], "i32"), identity,
+      std.tensor.from_list([1.0]), 1, null, "f64");
+  }), "tensor.dtype_mismatch");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.matmul_i8_scaled(
+      a, identity, std.tensor.from_list([1.0, 2.0, 3.0]), 1, null, "f64");
+  }), "tensor.shape_mismatch");
 });
 
 ts_finish();

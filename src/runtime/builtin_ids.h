@@ -660,7 +660,8 @@ enum bifs {
     B_tensor_quantize_symmetric,
     B_tensor_quantize_symmetric_axis,
     B_tensor_dequantize_symmetric,
-    B_tensor_unfold2d
+    B_tensor_unfold2d,
+    B_tensor_matmul_i8_scaled
 };
 
 #endif

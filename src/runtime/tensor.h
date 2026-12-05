@@ -177,6 +177,15 @@ bool tensor_unfold2d(const tensor_storage_ptr &src, std::size_t kernel_h,
                      std::size_t dilation, tensor_storage_ptr *out,
                      tensor_error *error);
 
+/* Fused i8 x i8 matmul with per-axis scale and optional bias, producing
+ * f32/f64 directly: out[i,j] = (a @ b)[i,j] * scale[j or i] + bias[j or i]. */
+bool tensor_matmul_i8_scaled(const tensor_storage_ptr &a,
+                             const tensor_storage_ptr &b,
+                             const tensor_storage_ptr &scale, int dim,
+                             const tensor_storage_ptr &bias,
+                             tensor_dtype dtype, tensor_storage_ptr *out,
+                             tensor_error *error);
+
 double tensor_read_double(const tensor_storage &storage, std::size_t flat);
 /* Complex element access.  Real dtypes read as (value, 0). */
 bool tensor_read_pair(const tensor_storage &storage, std::size_t flat,

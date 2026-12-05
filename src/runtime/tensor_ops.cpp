@@ -1312,3 +1312,113 @@ bool tensor_unfold2d(const tensor_storage_ptr &src, std::size_t kernel_h,
     *out = std::move(dst);
     return true;
 }
+
+bool tensor_matmul_i8_scaled(const tensor_storage_ptr &a,
+                             const tensor_storage_ptr &b,
+                             const tensor_storage_ptr &scale, int dim,
+                             const tensor_storage_ptr &bias,
+                             tensor_dtype dtype, tensor_storage_ptr *out,
+                             tensor_error *error) {
+    if (!a || !b || !scale) {
+        fail(error, "tensor.shape", "matmul_i8_scaled requires operands");
+        return false;
+    }
+    if (a->rank() != 2 || b->rank() != 2) {
+        fail(error, "tensor.rank", "matmul_i8_scaled requires rank-2 operands");
+        return false;
+    }
+    if (a->dtype != TENSOR_I8 || b->dtype != TENSOR_I8) {
+        fail(error, "tensor.dtype_mismatch",
+             "matmul_i8_scaled requires i8 operands");
+        return false;
+    }
+    if (a->shape[1] != b->shape[0]) {
+        fail(error, "tensor.shape_mismatch",
+             "matmul_i8_scaled inner dimensions do not match");
+        return false;
+    }
+    if (dtype != TENSOR_F32 && dtype != TENSOR_F64) {
+        fail(error, "tensor.unsupported_dtype",
+             "matmul_i8_scaled output dtype must be f32 or f64");
+        return false;
+    }
+    if (dim != 0 && dim != 1) {
+        fail(error, "tensor.rank", "matmul_i8_scaled axis must be 0 or 1");
+        return false;
+    }
+    const std::size_t m = a->shape[0];
+    const std::size_t k = a->shape[1];
+    const std::size_t n = b->shape[1];
+    const std::size_t axis_len = dim == 0 ? m : n;
+    tensor_storage_ptr scales = scale;
+    if (!scales->is_contiguous()) {
+        scales = tensor_contiguous_copy(scale, error);
+        if (!scales)
+            return false;
+    }
+    const bool scalar_scale = scales->count() == 1;
+    if (!scalar_scale && scales->count() != axis_len) {
+        fail(error, "tensor.shape_mismatch",
+             "matmul_i8_scaled scale length does not match axis");
+        return false;
+    }
+    if (bias) {
+        if (bias->rank() != 1 || bias->count() != axis_len) {
+            fail(error, "tensor.shape_mismatch",
+                 "matmul_i8_scaled bias length does not match axis");
+            return false;
+        }
+    }
+    tensor_storage_ptr left = a;
+    tensor_storage_ptr right = b;
+    if (!left->is_contiguous()) {
+        left = tensor_contiguous_copy(a, error);
+        if (!left)
+            return false;
+    }
+    if (!right->is_contiguous()) {
+        right = tensor_contiguous_copy(b, error);
+        if (!right)
+            return false;
+    }
+    const std::int8_t *lp = reinterpret_cast<const std::int8_t *>(
+        left->bytes() + left->offset);
+    const std::int8_t *rp = reinterpret_cast<const std::int8_t *>(
+        right->bytes() + right->offset);
+    std::vector<std::int32_t> product(m * n, 0);
+    tensor_simd_matmul_i8(lp, rp, product.data(), m, k, n);
+    tensor_storage_ptr dst = tensor_new_storage(dtype, {m, n}, error);
+    if (!dst)
+        return false;
+    auto factor_at = [&](std::size_t index) {
+        return scalar_scale ? tensor_read_double(*scales, 0)
+                            : tensor_read_double(*scales, index);
+    };
+    if (dtype == TENSOR_F64) {
+        double *target = reinterpret_cast<double *>(dst->bytes());
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t j = 0; j < n; ++j) {
+                const std::size_t axis = dim == 0 ? i : j;
+                double value = static_cast<double>(product[i * n + j]) *
+                               factor_at(axis);
+                if (bias)
+                    value += tensor_read_double(*bias, axis);
+                target[i * n + j] = value;
+            }
+        }
+    } else {
+        float *target = reinterpret_cast<float *>(dst->bytes());
+        for (std::size_t i = 0; i < m; ++i) {
+            for (std::size_t j = 0; j < n; ++j) {
+                const std::size_t axis = dim == 0 ? i : j;
+                double value = static_cast<double>(product[i * n + j]) *
+                               factor_at(axis);
+                if (bias)
+                    value += tensor_read_double(*bias, axis);
+                target[i * n + j] = static_cast<float>(value);
+            }
+        }
+    }
+    *out = std::move(dst);
+    return true;
+}

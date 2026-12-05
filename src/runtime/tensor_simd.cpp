@@ -302,6 +302,44 @@ SKEIN_AVX2_TARGET void matmul_i8(const std::int8_t *a, const std::int8_t *b,
                                  std::size_t k, std::size_t n) {
     for (std::size_t i = 0; i < m; ++i) {
         std::size_t j = 0;
+        for (; j + 32 <= n; j += 32) {
+            __m256i acc0 = _mm256_setzero_si256();
+            __m256i acc1 = _mm256_setzero_si256();
+            __m256i acc2 = _mm256_setzero_si256();
+            __m256i acc3 = _mm256_setzero_si256();
+            for (std::size_t p = 0; p < k; ++p) {
+                const __m256i a16 =
+                    _mm256_set1_epi16(static_cast<short>(a[i * k + p]));
+                const __m128i bytes0 = _mm_loadu_si128(
+                    reinterpret_cast<const __m128i *>(b + p * n + j));
+                const __m128i bytes1 = _mm_loadu_si128(
+                    reinterpret_cast<const __m128i *>(b + p * n + j + 16));
+                const __m256i product0 =
+                    _mm256_mullo_epi16(a16, _mm256_cvtepi8_epi16(bytes0));
+                const __m256i product1 =
+                    _mm256_mullo_epi16(a16, _mm256_cvtepi8_epi16(bytes1));
+                acc0 = _mm256_add_epi32(
+                    acc0, _mm256_cvtepi16_epi32(
+                              _mm256_castsi256_si128(product0)));
+                acc1 = _mm256_add_epi32(
+                    acc1, _mm256_cvtepi16_epi32(
+                              _mm256_extracti128_si256(product0, 1)));
+                acc2 = _mm256_add_epi32(
+                    acc2, _mm256_cvtepi16_epi32(
+                              _mm256_castsi256_si128(product1)));
+                acc3 = _mm256_add_epi32(
+                    acc3, _mm256_cvtepi16_epi32(
+                              _mm256_extracti128_si256(product1, 1)));
+            }
+            _mm256_storeu_si256(
+                reinterpret_cast<__m256i *>(out + i * n + j), acc0);
+            _mm256_storeu_si256(
+                reinterpret_cast<__m256i *>(out + i * n + j + 8), acc1);
+            _mm256_storeu_si256(
+                reinterpret_cast<__m256i *>(out + i * n + j + 16), acc2);
+            _mm256_storeu_si256(
+                reinterpret_cast<__m256i *>(out + i * n + j + 24), acc3);
+        }
         for (; j + 16 <= n; j += 16) {
             __m256i acc0 = _mm256_setzero_si256();
             __m256i acc1 = _mm256_setzero_si256();

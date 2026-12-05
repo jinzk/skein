@@ -701,6 +701,37 @@ struct value_t *call_tensor_storage_builtin(
                 return raise_tensor_error(error);
             return newtensorval(std::move(result));
         }
+        case B_tensor_matmul_i8_scaled: {
+            if (!check_arity_range(functype, args.size(), 4, 6))
+                return NULL;
+            struct tensor_value_t *left = require_tensor(functype, args[0]);
+            struct tensor_value_t *right = require_tensor(functype, args[1]);
+            struct tensor_value_t *scale = require_tensor(functype, args[2]);
+            if (!left || !right || !scale)
+                return NULL;
+            std::size_t dim = 0;
+            if (!nonnegative_int_arg(args[3], "matmul_i8_scaled axis", dim,
+                                     error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr bias;
+            if (args.size() >= 5 && args[4] && args[4]->type != T_null) {
+                struct tensor_value_t *bias_value =
+                    require_tensor(functype, args[4]);
+                if (!bias_value)
+                    return NULL;
+                bias = tensor_storage_of(bias_value);
+            }
+            tensor_dtype dtype = TENSOR_F64;
+            if (args.size() == 6 && !dtype_arg(args[5], dtype, error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr result;
+            if (!tensor_matmul_i8_scaled(
+                    tensor_storage_of(left), tensor_storage_of(right),
+                    tensor_storage_of(scale), (int)dim, bias, dtype, &result,
+                    &error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(result));
+        }
         case B_tensor_to_list: {
             if (!check_arity(functype, args.size(), 1))
                 return NULL;

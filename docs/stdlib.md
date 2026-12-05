@@ -865,6 +865,7 @@ tensor.quantize_symmetric(t[, bits])      -> list[tensor]
 tensor.quantize_symmetric_axis(t, dim[, bits]) -> list[tensor]
 tensor.dequantize_symmetric(values, scale, dim[, dtype]) -> tensor
 tensor.unfold2d(t, kernel_h, kernel_w[, stride_h[, stride_w[, padding[, dilation]]]]) -> tensor
+tensor.matmul_i8_scaled(a, b, scale, dim[, bias[, dtype]]) -> tensor
 tensor.equal(a, b)                        -> bool
 tensor.all_close(a, b)                    -> bool
 
@@ -944,6 +945,10 @@ tensor.backend(op[, options])             -> string | null
   dilation]]]])` 对 rank-4 输入做 im2col，返回
   `[N, C*KH*KW, out_h*out_w]`；支持 padding / dilation / stride，非连续
   输入自动连续化；
+- `matmul_i8_scaled(a, b, scale, dim[, bias[, dtype]])` 对两个 rank-2 i8
+  张量做整数 matmul，并在同一次 C++ 调用中按 `dim`（0=行，1=列）应用
+  `scale` 和可选 `bias`，直接输出 `f32` / `f64`；`scale` 长度必须为 1 或
+  对应轴长度，`bias` 长度必须等于对应轴长度；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
   `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
@@ -5622,6 +5627,7 @@ std.tensor.quantize_symmetric
 std.tensor.quantize_symmetric_axis
 std.tensor.dequantize_symmetric
 std.tensor.unfold2d
+std.tensor.matmul_i8_scaled
 std.tensor.equal
 std.tensor.all_close
 std.tensor.call

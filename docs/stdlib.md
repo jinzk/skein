@@ -11,8 +11,9 @@
 3. 数据、类型与容器
 4. I/O 与文件系统
 5. 网络与服务
-6. FFI 与原生模块
-7. API 清单
+6. 进程 IPC 与 RPC
+7. FFI 与原生模块
+8. API 清单
 
 ## 1. 总览与约定
 
@@ -3992,342 +3993,7 @@ std.tls.alpn(tls)   // "h2" / "http/1.1" / ""
 - 统一 server 的 `threads` / `processes` 模型与 `reuse_port` 策略使用同一套
   证书上下文缓存，轮换对所有 worker 生效；
 
-### 5.5 RPC、配置与服务
-
-#### std.worker 与 RPC prelude
-
-`RpcClient` / `RpcJob` / `RpcServer` 是默认导入的结构式 prelude proto：
-
-```text
-proto RpcJob {
-  func wait(self, timeout_ms: int);
-}
-
-proto RpcClient {
-  func call(self, method: string, args: list);
-  func submit(self, method: string, args: list);
-}
-
-proto RpcServer {
-  func serve(self): int;
-}
-```
-
-内置实现自动满足：
-
-```text
-worker_pool -> RpcClient
-worker_job  -> RpcJob
-rpc.Server  -> RpcServer
-```
-
-用户 struct 只要方法签名匹配也自动满足：
-
-```text
-struct Client {
-  base: int;
-  func call(self, method: string, args: list) { return self.base; }
-  func submit(self, method: string, args: list) { return self.base; }
-}
-
-Client { base: 4 } is RpcClient;   // true
-Other { x: 1 } is RpcClient;       // false
-```
-
-`worker_pool` / `worker_job` 同时提供方法式接口：
-
-```text
-pool.call(method, args[, timeout_ms])
-pool.call_bytes(method, args, body[, timeout_ms])
-pool.submit(method, args)
-pool.submit_bytes(method, args, body)
-pool.map(method, items[, timeout_ms])
-pool.shutdown()
-pool.stats()
-
-job.wait([timeout_ms])
-job.id
-job.done
-```
-
-#### std.ipc
-
-`std.ipc` 是内嵌 Skein 源码包，提供进程间通信的传输/分帧层。它建立在
-`std.process.spawn_pipe` 的 `process_io` 和 `std.io` 流之上，不依赖
-`std.net` / `std.http`，也不是网络协议。
-
-```skein
-import std;
-import std.ipc;
-
-let channel = ipc.spawn("worker", {"args": ["worker.skein"]});
-channel.send({"op": "ping"});
-let reply = channel.receive(5000);
-std.console.write(str(reply["frame"]));
-channel.close();
-```
-
-API：
-
-```text
-ipc.connect(io[, options]) -> Channel
-ipc.spawn(command[, options]) -> Channel
-channel.send(frame[, body])
-channel.receive([timeout_ms]) -> {frame, body}
-channel.close()
-channel.reconnect() -> result
-channel.pid() -> int
-channel.stats() -> dict
-
-ipc.encode_frame(frame[, options]) -> string
-ipc.decode_frame(line[, options]) -> dict
-ipc.write_frame(output, frame[, body[, options]])
-ipc.read_frame(input[, options[, timeout_ms]]) -> {frame, body} | null
-```
-
-`options`：
-
-```text
-protocol   "jsonl"（默认）或 "hybrid"
-encode     func(frame) -> string，自定义编码
-decode     func(string) -> dict，自定义解码
-```
-
-规则：
-
-- `jsonl` 每个 frame 一行 JSON；`hybrid` 在 frame 后追加可选二进制 body，
-  通过 `body_len` 描述长度。
-- `Channel` 封装 `process_io`；`connect` 借用调用方的流，`spawn` 拥有子进程
-  并负责 `close` 时回收。
-- `Channel.reconnect()` 只对 `spawn` 创建的 Channel 可用，返回 `result`。
-- `read_frame` / `write_frame` 面向 `std.io` 流，供 IPC server 或自定义
-  传输使用；`read_frame` 在 EOF 返回 `null`。
-- `std.rpc` 构建在 `std.ipc` 之上；RPC 负责请求 id、handler、pool 和
-  错误 envelope，IPC 只负责 transport/framing。
-- IPC 不提供序列化格式、认证或网络加密；这些由上层协议或 `std.rpc` 处理。
-
-#### std.rpc
-
-`std.rpc` 在 `std.ipc` 之上提供 worker RPC 请求循环，支持 `jsonl` 和 `hybrid`；IPC 负责 transport/framing，RPC 负责 请求 id、handler、pool 和错误 envelope。
-
-```text
-import std;
-import std.rpc;
-
-rpc.serve(func(method, params) {
-  if (method == "add") {
-    return params[0] + params[1];
-  }
-  std.error.fail!("unknown method " + method);
-}) -> served
-```
-
-hybrid：
-
-```text
-rpc.serve(func(method, params, body) {
-  if (method == "echo") {
-    return {"value": params[0], "body": body};
-  }
-  std.error.fail!("unknown method " + method);
-}, {"protocol": "hybrid"}) -> served
-```
-
-- 自动发送 ready 帧；hybrid 额外带 `"protocol":"hybrid"`；
-- 默认从 stdin 读取请求，从 stdout 写响应；
-- jsonl handler 参数为 `(method, params)`；
-- hybrid handler 参数为 `(method, params, body)`，可返回普通值或 `{value, body}`；
-- handler 抛错时返回 `ok:false`，循环继续；
-- 输入关闭时返回已处理请求数。
-
-`options` 支持自定义传输流：
-
-```text
-import std;
-rpc.serve(handler[, options])
-rpc.server(handler[, options]) -> rpc.Server
-rpc.spawn(command[, options]) -> rpc.Connection
-rpc.connect(io[, options]) -> rpc.Connection
-rpc.pool(clients[, options]) -> rpc.Pool
-
-pool options:
-  failure_limit: int      // 连续失败熔断阈值，默认 3，0 关闭
-  cooldown_ms: int        // 熔断冷却时间，默认 5000
-
-options:
-  protocol: "jsonl" | "hybrid"   // 默认 "jsonl"
-  input: readable stream          // 默认 std.io.stdin
-  output: writable stream         // 默认 std.io.stdout
-  ready: bool                     // 默认 true，是否发送 ready 帧
-  encode: func(dict) -> string    // 默认 std.json.stringify
-  decode: func(string) -> dict    // 默认 std.json.parse
-```
-
-可以配合文件句柄、socket 或进程 pipe 使用：
-
-```text
-import std;
-let input = std.fs.open("requests.jsonl", "r");
-let output = std.fs.open("responses.jsonl", "w+");
-
-let server = rpc.server(handler, {
-  "input": input,
-  "output": output,
-  "ready": false
-});
-server.serve();
-```
-
-自定义 framing：
-
-```text
-import std;
-func enc(frame: dict): string {
-  return "RPC1 " + std.json.stringify(frame);
-}
-
-func dec(line: string): dict {
-  return std.json.parse(std.string.substr(line, 5));
-}
-
-let server = rpc.server(handler, {"encode": enc, "decode": dec});
-let conn = rpc.spawn("skein", {
-  "args": ["worker.skein"],
-  "encode": enc,
-  "decode": dec
-});
-```
-
-- `encode` 把 frame dict 编码成一行字符串；
-- `decode` 把一行字符串解码成 frame dict；
-- 两者同时作用于 ready 帧、请求和响应；
-- `hybrid` 的二进制 body 不经过 encode/decode，仍按 `body_len` 原样读写。
-
-也可以先构造 `RpcServer` 对象，再启动循环：
-
-```text
-let server = rpc.server(func(method, params) {
-  return params[0] + params[1];
-});
-
-server is RpcServer;   // true
-server.serve();        // 阻塞运行服务端循环
-server.stats();        // {"served": ..., "errors": ..., "protocol": "jsonl"}
-```
-
-`rpc.server(handler[, options])` 返回 `rpc.Server`，它通过结构式 `RpcServer` proto；`rpc.serve(handler[, options])` 等价于直接调用该循环。
-
-`server.stats()` 返回计数器快照：
-
-```text
-{
-  "served": int,      // 已处理请求数
-  "errors": int,      // handler 错误 + 解析错误数
-  "protocol": string  // "jsonl" 或 "hybrid"
-}
-```
-
-客户端也可以不经过 worker pool，直接建立单连接：
-
-```text
-import std;
-let conn = rpc.spawn("skein", {"args": ["worker.skein"]});
-
-// 或复用已有管道：
-let io = std.process.spawn_pipe("skein", {"args": ["worker.skein"]});
-let conn2 = rpc.connect(io, {"protocol": "jsonl"});
-
-conn is RpcClient;   // true
-
-let one = conn.call("add", [2, 3]);              // ok(5)
-let slow = conn.call_timeout("add", [2, 3], 1000);
-let bin = conn.call_bytes("echo", [], body);      // ok({value, body})
-let job = conn.submit("add", [4, 5]);
-let raw = conn.submit_bytes("echo", [], body);
-
-job is RpcJob;       // true
-job.wait(5000);      // ok(9)
-job.done();          // true
-job.id();
-
-conn.stats();        // {calls, errors, reconnects, protocol, closed, owns, pending}
-conn.pid();
-conn.reconnect();    // ok(true)，重新 spawn 子进程（仅 rpc.spawn 创建的连接）
-conn.close();
-```
-
-流水线（pipelining）：
-
-```text
-let a = conn.submit("add", [1, 2]);   // 立即发送
-let b = conn.submit("add", [3, 4]);   // 立即发送
-
-b.wait(5000);        // ok(7)，同时缓存 a 的响应
-a.done();            // true
-a.wait(5000);        // ok(3)，直接取缓存
-```
-
-- `rpc.spawn(command[, options])` 用 `std.process.spawn_pipe` 启动子进程并持有其生命周期；
-- `Connection.reconnect()` 关闭当前子进程，用相同的 command/options 重新 spawn 并完成握手，然后清空 `pending` 并解除 closed；`rpc.connect` 借用的连接没有 command，调用返回 `err`；
-- `rpc.connect(io[, options])` 复用已有 `process_io`，只借用，不接管进程；
-- 两者支持 `protocol`、`ready`、`timeout_ms`、`encode`、`decode` 选项；
-- `call` / `call_timeout` / `call_bytes` 返回 `ok(result)` 或 `err(error(kind, message))`；
-- `submit` / `submit_bytes` 立即发送请求并返回 `rpc.Job`；
-- `Job.wait()` 读取自己的响应，期间会把其他 job 的响应缓存到 `pending`，支持乱序等待；
-- `Connection.stats()` 返回 `{calls, errors, reconnects, protocol, closed, owns, pending}`，`pending` 是已缓存但尚未取走的响应数。
-
-连接池 `rpc.pool(clients)` 把多个 `RpcClient` 包装成 round-robin 客户端。传入的 clients 可以是 `rpc.Connection`、`std.worker.pool` 或任何满足 `RpcClient` 的对象：
-
-```text
-let a = rpc.spawn("skein", {"args": ["worker.skein"]});
-let b = rpc.spawn("skein", {"args": ["worker.skein"]});
-let pool = rpc.pool([a, b]);
-
-pool is RpcClient;   // true
-
-let one = pool.call("add", [1, 2]);                // ok(3)
-let two = pool.call_timeout("add", [10, 20], 5000);
-let raw = pool.call_bytes("echo", [], body);
-let job = pool.submit("add", [4, 5]);
-
-job is RpcJob;       // true
-job.wait(5000);      // ok(9)
-job.id();
-job.done();
-
-let results = pool.map("double", [1, 2, 3, 4]);   // list[result]，按 round-robin 派发
-let timed = pool.map_timeout("double", [1, 2, 3, 4], 5000);
-
-pool.stats();        // {clients, calls, errors, reconnects, closed, healthy}
-pool.health();       // [{index, failures, open}, ...]
-pool.reset();        // 清除失败计数并重新闭合所有熔断
-pool.close();
-```
-
-`pool.submit` 返回 `rpc.PoolJob`，它满足 `RpcJob` 协议，方法是 `wait` / `id` / `done`；字段是实现细节，不作为公开 API。
-
-- `call` / `submit` 按 round-robin 顺序选择客户端；
-- `call_timeout` / `call_bytes_timeout` 优先调用客户端的 timeout 方法，不存在时回退到基础接口（因此 `worker_pool` 和 `rpc.Connection` 都可用）；
-- `map(method, items)` / `map_timeout(method, items, timeout_ms)` 按 round-robin 逐项派发，每项返回 `ok(result)` 或 `err(error)`；同一 `rpc.Connection` 只有一条响应流，因此池不做并发调用。
-- `pool.stats()` 返回聚合计数，`healthy` 是未熔断的客户端数；
-- `close()` 尝试关闭所有支持 `close()` 的客户端；
-- 关闭后的池调用返回 `ok`/`err` 结果，不会直接抛出。
-
-熔断器默认开启，可通过选项调整：
-
-```text
-rpc.pool(clients, {
-  "failure_limit": 3,      // 连续失败次数，0 表示关闭熔断
-  "cooldown_ms": 5000      // 熔断后禁止使用该客户端的时间
-})
-```
-
-- 客户端连续失败达到 `failure_limit` 后，其熔断打开，`stats().healthy` 减一；
-- 熔断打开时，池会尝试调用客户端的 `reconnect()`（如果存在）。重连成功会清空该客户端的失败计数并立即闭合熔断，`stats().reconnects` 加一；显式 `close()` 过的客户端会被跳过，`worker_pool` 等没有 `reconnect()` 的客户端也不受影响；
-- `pick` 会跳过熔断中的客户端；如果全部熔断，则按 round-robin 选一个做半开探测；
-- 超过 `cooldown_ms` 后熔断自动闭合，下一次调用会重新探测该客户端；
-- 调用成功后对应客户端的失败计数清零，熔断闭合；
-- `health()` 返回每个客户端的 `{index, failures, open}`；`reset()` 清除所有失败计数并闭合所有熔断。
+### 5.5 配置与服务
 
 #### std.config
 
@@ -5139,7 +4805,365 @@ drive-relative 的 `C:foo` 和普通相对路径为 `false`。
   `std.path.AUTO` / `detect` / `join_list` 与宿主原生 `std.fs.path_*` 均已移除，
   路径字符串处理请使用本节 API。
 
-## 6. FFI 与原生模块
+## 6. 进程 IPC 与 RPC
+
+`std.ipc` 与 `std.rpc` 属于进程间通信层，不属于网络协议：
+
+```text
+std.ipc   transport / framing
+std.rpc   request/response semantics
+```
+
+两者都构建在 `std.process` 的 `process_io` 与 `std.io` 流之上，不依赖
+`std.net` / `std.http`。
+
+### std.worker 与 RPC prelude
+
+`RpcClient` / `RpcJob` / `RpcServer` 是默认导入的结构式 prelude proto：
+
+```text
+proto RpcJob {
+  func wait(self, timeout_ms: int);
+}
+
+proto RpcClient {
+  func call(self, method: string, args: list);
+  func submit(self, method: string, args: list);
+}
+
+proto RpcServer {
+  func serve(self): int;
+}
+```
+
+内置实现自动满足：
+
+```text
+worker_pool -> RpcClient
+worker_job  -> RpcJob
+rpc.Server  -> RpcServer
+```
+
+用户 struct 只要方法签名匹配也自动满足：
+
+```text
+struct Client {
+  base: int;
+  func call(self, method: string, args: list) { return self.base; }
+  func submit(self, method: string, args: list) { return self.base; }
+}
+
+Client { base: 4 } is RpcClient;   // true
+Other { x: 1 } is RpcClient;       // false
+```
+
+`worker_pool` / `worker_job` 同时提供方法式接口：
+
+```text
+pool.call(method, args[, timeout_ms])
+pool.call_bytes(method, args, body[, timeout_ms])
+pool.submit(method, args)
+pool.submit_bytes(method, args, body)
+pool.map(method, items[, timeout_ms])
+pool.shutdown()
+pool.stats()
+
+job.wait([timeout_ms])
+job.id
+job.done
+```
+
+### std.ipc
+
+`std.ipc` 是内嵌 Skein 源码包，提供进程间通信的传输/分帧层。它建立在
+`std.process.spawn_pipe` 的 `process_io` 和 `std.io` 流之上，不依赖
+`std.net` / `std.http`，也不是网络协议。
+
+```skein
+import std;
+import std.ipc;
+
+let channel = ipc.spawn("worker", {"args": ["worker.skein"]});
+channel.send({"op": "ping"});
+let reply = channel.receive(5000);
+std.console.write(str(reply["frame"]));
+channel.close();
+```
+
+API：
+
+```text
+ipc.connect(io[, options]) -> Channel
+ipc.spawn(command[, options]) -> Channel
+channel.send(frame[, body])
+channel.receive([timeout_ms]) -> {frame, body}
+channel.close()
+channel.reconnect() -> result
+channel.pid() -> int
+channel.stats() -> dict
+
+ipc.encode_frame(frame[, options]) -> string
+ipc.decode_frame(line[, options]) -> dict
+ipc.write_frame(output, frame[, body[, options]])
+ipc.read_frame(input[, options[, timeout_ms]]) -> {frame, body} | null
+```
+
+`options`：
+
+```text
+protocol   "jsonl"（默认）或 "hybrid"
+encode     func(frame) -> string，自定义编码
+decode     func(string) -> dict，自定义解码
+```
+
+规则：
+
+- `jsonl` 每个 frame 一行 JSON；`hybrid` 在 frame 后追加可选二进制 body，
+  通过 `body_len` 描述长度。
+- `Channel` 封装 `process_io`；`connect` 借用调用方的流，`spawn` 拥有子进程
+  并负责 `close` 时回收。`channel.stats()["owns"]` 反映当前通道是否拥有
+  子进程。
+- `close()` 幂等；关闭后 `send` / `receive` 抛出 `ipc channel is closed`。
+- `spawn` 通道的 `close()` 会结束并回收子进程；`connect` 通道只关闭借用流，
+  不动调用方的进程。
+- `Channel.reconnect()` 只对 `spawn` 创建的 Channel 可用，返回 `result`；
+  `connect` 通道调用时返回 `err`。
+- `write_frame` 在 `hybrid` 模式下根据 `body` 自动写入 `body_len`；
+  `read_frame` 把缺失的 `body_len` 视为 0，并用 `read_exact` 读取 body。
+  `timeout_ms` 同时约束 frame 行和 body 读取。
+- 分帧层不设置额外硬编码长度上限；单行长度与 `body_len` 受内存和底层流
+  限制，调用方需要在业务层自行校验。
+- `read_frame` / `write_frame` 面向 `std.io` 流，供 IPC server 或自定义
+  传输使用；`read_frame` 在 EOF 返回 `null`。
+- `std.rpc` 构建在 `std.ipc` 之上；RPC 负责请求 id、handler、pool 和
+  错误 envelope，IPC 只负责 transport/framing。
+- IPC 不提供序列化格式、认证或网络加密；这些由上层协议或 `std.rpc` 处理。
+
+### std.rpc
+
+`std.rpc` 在 `std.ipc` 之上提供 worker RPC 请求循环，支持 `jsonl` 和 `hybrid`；IPC 负责 transport/framing，RPC 负责 请求 id、handler、pool 和错误 envelope。
+
+```text
+import std;
+import std.rpc;
+
+rpc.serve(func(method, params) {
+  if (method == "add") {
+    return params[0] + params[1];
+  }
+  std.error.fail!("unknown method " + method);
+}) -> served
+```
+
+hybrid：
+
+```text
+rpc.serve(func(method, params, body) {
+  if (method == "echo") {
+    return {"value": params[0], "body": body};
+  }
+  std.error.fail!("unknown method " + method);
+}, {"protocol": "hybrid"}) -> served
+```
+
+- 自动发送 ready 帧；hybrid 额外带 `"protocol":"hybrid"`；
+- 默认从 stdin 读取请求，从 stdout 写响应；
+- jsonl handler 参数为 `(method, params)`；
+- hybrid handler 参数为 `(method, params, body)`，可返回普通值或 `{value, body}`；
+- handler 抛错时返回 `ok:false`，循环继续；
+- 输入关闭时返回已处理请求数。
+
+`options` 支持自定义传输流：
+
+```text
+import std;
+rpc.serve(handler[, options])
+rpc.server(handler[, options]) -> rpc.Server
+rpc.spawn(command[, options]) -> rpc.Connection
+rpc.connect(io[, options]) -> rpc.Connection
+rpc.pool(clients[, options]) -> rpc.Pool
+
+pool options:
+  failure_limit: int      // 连续失败熔断阈值，默认 3，0 关闭
+  cooldown_ms: int        // 熔断冷却时间，默认 5000
+
+options:
+  protocol: "jsonl" | "hybrid"   // 默认 "jsonl"
+  input: readable stream          // 默认 std.io.stdin
+  output: writable stream         // 默认 std.io.stdout
+  ready: bool                     // 默认 true，是否发送 ready 帧
+  encode: func(dict) -> string    // 默认 std.json.stringify
+  decode: func(string) -> dict    // 默认 std.json.parse
+```
+
+可以配合文件句柄、socket 或进程 pipe 使用：
+
+```text
+import std;
+let input = std.fs.open("requests.jsonl", "r");
+let output = std.fs.open("responses.jsonl", "w+");
+
+let server = rpc.server(handler, {
+  "input": input,
+  "output": output,
+  "ready": false
+});
+server.serve();
+```
+
+自定义 framing：
+
+```text
+import std;
+func enc(frame: dict): string {
+  return "RPC1 " + std.json.stringify(frame);
+}
+
+func dec(line: string): dict {
+  return std.json.parse(std.string.substr(line, 5));
+}
+
+let server = rpc.server(handler, {"encode": enc, "decode": dec});
+let conn = rpc.spawn("skein", {
+  "args": ["worker.skein"],
+  "encode": enc,
+  "decode": dec
+});
+```
+
+- `encode` 把 frame dict 编码成一行字符串；
+- `decode` 把一行字符串解码成 frame dict；
+- 两者同时作用于 ready 帧、请求和响应；
+- `hybrid` 的二进制 body 不经过 encode/decode，仍按 `body_len` 原样读写。
+
+也可以先构造 `RpcServer` 对象，再启动循环：
+
+```text
+let server = rpc.server(func(method, params) {
+  return params[0] + params[1];
+});
+
+server is RpcServer;   // true
+server.serve();        // 阻塞运行服务端循环
+server.stats();        // {"served": ..., "errors": ..., "protocol": "jsonl"}
+```
+
+`rpc.server(handler[, options])` 返回 `rpc.Server`，它通过结构式 `RpcServer` proto；`rpc.serve(handler[, options])` 等价于直接调用该循环。
+
+`server.stats()` 返回计数器快照：
+
+```text
+{
+  "served": int,      // 已处理请求数
+  "errors": int,      // handler 错误 + 解析错误数
+  "protocol": string  // "jsonl" 或 "hybrid"
+}
+```
+
+客户端也可以不经过 worker pool，直接建立单连接：
+
+```text
+import std;
+let conn = rpc.spawn("skein", {"args": ["worker.skein"]});
+
+// 或复用已有管道：
+let io = std.process.spawn_pipe("skein", {"args": ["worker.skein"]});
+let conn2 = rpc.connect(io, {"protocol": "jsonl"});
+
+conn is RpcClient;   // true
+
+let one = conn.call("add", [2, 3]);              // ok(5)
+let slow = conn.call_timeout("add", [2, 3], 1000);
+let bin = conn.call_bytes("echo", [], body);      // ok({value, body})
+let job = conn.submit("add", [4, 5]);
+let raw = conn.submit_bytes("echo", [], body);
+
+job is RpcJob;       // true
+job.wait(5000);      // ok(9)
+job.done();          // true
+job.id();
+
+conn.stats();        // {calls, errors, reconnects, protocol, closed, owns, pending}
+conn.pid();
+conn.reconnect();    // ok(true)，重新 spawn 子进程（仅 rpc.spawn 创建的连接）
+conn.close();
+```
+
+流水线（pipelining）：
+
+```text
+let a = conn.submit("add", [1, 2]);   // 立即发送
+let b = conn.submit("add", [3, 4]);   // 立即发送
+
+b.wait(5000);        // ok(7)，同时缓存 a 的响应
+a.done();            // true
+a.wait(5000);        // ok(3)，直接取缓存
+```
+
+- `rpc.spawn(command[, options])` 用 `std.process.spawn_pipe` 启动子进程并持有其生命周期；
+- `Connection.reconnect()` 关闭当前子进程，用相同的 command/options 重新 spawn 并完成握手，然后清空 `pending` 并解除 closed；`rpc.connect` 借用的连接没有 command，调用返回 `err`；
+- `rpc.connect(io[, options])` 复用已有 `process_io`，只借用，不接管进程；
+- 两者支持 `protocol`、`ready`、`timeout_ms`、`encode`、`decode` 选项；
+- `call` / `call_timeout` / `call_bytes` 返回 `ok(result)` 或 `err(error(kind, message))`；
+- `submit` / `submit_bytes` 立即发送请求并返回 `rpc.Job`；
+- `Job.wait()` 读取自己的响应，期间会把其他 job 的响应缓存到 `pending`，支持乱序等待；
+- `Connection.stats()` 返回 `{calls, errors, reconnects, protocol, closed, owns, pending}`，`pending` 是已缓存但尚未取走的响应数。
+
+连接池 `rpc.pool(clients)` 把多个 `RpcClient` 包装成 round-robin 客户端。传入的 clients 可以是 `rpc.Connection`、`std.worker.pool` 或任何满足 `RpcClient` 的对象：
+
+```text
+let a = rpc.spawn("skein", {"args": ["worker.skein"]});
+let b = rpc.spawn("skein", {"args": ["worker.skein"]});
+let pool = rpc.pool([a, b]);
+
+pool is RpcClient;   // true
+
+let one = pool.call("add", [1, 2]);                // ok(3)
+let two = pool.call_timeout("add", [10, 20], 5000);
+let raw = pool.call_bytes("echo", [], body);
+let job = pool.submit("add", [4, 5]);
+
+job is RpcJob;       // true
+job.wait(5000);      // ok(9)
+job.id();
+job.done();
+
+let results = pool.map("double", [1, 2, 3, 4]);   // list[result]，按 round-robin 派发
+let timed = pool.map_timeout("double", [1, 2, 3, 4], 5000);
+
+pool.stats();        // {clients, calls, errors, reconnects, closed, healthy}
+pool.health();       // [{index, failures, open}, ...]
+pool.reset();        // 清除失败计数并重新闭合所有熔断
+pool.close();
+```
+
+`pool.submit` 返回 `rpc.PoolJob`，它满足 `RpcJob` 协议，方法是 `wait` / `id` / `done`；字段是实现细节，不作为公开 API。
+
+- `call` / `submit` 按 round-robin 顺序选择客户端；
+- `call_timeout` / `call_bytes_timeout` 优先调用客户端的 timeout 方法，不存在时回退到基础接口（因此 `worker_pool` 和 `rpc.Connection` 都可用）；
+- `map(method, items)` / `map_timeout(method, items, timeout_ms)` 按 round-robin 逐项派发，每项返回 `ok(result)` 或 `err(error)`；同一 `rpc.Connection` 只有一条响应流，因此池不做并发调用。
+- `pool.stats()` 返回聚合计数，`healthy` 是未熔断的客户端数；
+- `close()` 尝试关闭所有支持 `close()` 的客户端；
+- 关闭后的池调用返回 `ok`/`err` 结果，不会直接抛出。
+
+熔断器默认开启，可通过选项调整：
+
+```text
+rpc.pool(clients, {
+  "failure_limit": 3,      // 连续失败次数，0 表示关闭熔断
+  "cooldown_ms": 5000      // 熔断后禁止使用该客户端的时间
+})
+```
+
+- 客户端连续失败达到 `failure_limit` 后，其熔断打开，`stats().healthy` 减一；
+- 熔断打开时，池会尝试调用客户端的 `reconnect()`（如果存在）。重连成功会清空该客户端的失败计数并立即闭合熔断，`stats().reconnects` 加一；显式 `close()` 过的客户端会被跳过，`worker_pool` 等没有 `reconnect()` 的客户端也不受影响；
+- `pick` 会跳过熔断中的客户端；如果全部熔断，则按 round-robin 选一个做半开探测；
+- 超过 `cooldown_ms` 后熔断自动闭合，下一次调用会重新探测该客户端；
+- 调用成功后对应客户端的失败计数清零，熔断闭合；
+- `health()` 返回每个客户端的 `{index, failures, open}`；`reset()` 清除所有失败计数并闭合所有熔断。
+
+
+## 7. FFI 与原生模块
 
 ### std.ffi 与 std.native
 
@@ -5604,7 +5628,7 @@ skein --check-ffi ./libshape.so shape.ffi.json
 - 缺失符号会逐条列出并以非零状态退出；
 - 适合作为构建/发布前的检查。
 
-## 7. API 清单
+## 8. API 清单
 
 当前提供的函数：
 

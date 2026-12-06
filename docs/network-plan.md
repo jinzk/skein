@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N2b2b2b2b2a、N3 已完成**。fiber serve loops 因协议层耦合暂缓；当前公开 API 保持兼容。
+状态：**N0、N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N2b2b2b2b2a、N3、N5 已完成**。下一步 N6；N2c（fiber loop 迁移）与 N4 按条件触发。
 
 ## 1. 现状
 
@@ -92,7 +92,7 @@ rate limit。先保持单模块，等实际增长或复用压力出现再拆。
 
 ## 4. 实施阶段
 
-### N0：盘点与兼容冻结
+### N0：盘点与兼容冻结（已完成）
 
 产出：
 
@@ -209,23 +209,30 @@ N2b2b2b2b2a 已完成：`http_serve_processes` 及 worker bootstrap 循环已移
 `http_server.cpp`，并通过 `http_server_body_value` 等 adapter 调用协议层。
 `worker_bootstrap_file` 的临时文件清理也随之下移。
 
-剩余 N2b2b2b2b2b（暂缓，协议层耦合）：
+可选 N2c（fiber loop 迁移，暂不推进）：
 
 ```text
 fiber server 的 handle_connection / start_http_server / http_serve
 ```
 
 这些函数直接依赖 `make_http_protocol_config`、`http_protocol_config`、
-连接跟踪与 TLS 握手，继续迁移需要新增协议配置 adapter；在边界稳定前保留在
-`http.cpp`。
+连接跟踪与 TLS 握手。继续迁移需要先抽一层协议配置 adapter，收益低于
+N5 / N6，因此暂缓。
+
+触发条件：
+
+```text
+出现第二个 stream 协议需要复用 fiber server 运行时
+或 fiber serve loop 需要独立测试 / 独立替换
+```
 
 目标文件布局：
 
 ```text
-src/builtins/http.cpp            HTTP 协议 / 低层 server
+src/builtins/http.cpp            HTTP 协议 / 低层 server / fiber serve loop
 src/builtins/http_client.cpp     已独立
 src/builtins/http2.cpp           已独立
-src/builtins/http_server.cpp     配置入口 + 统一 server 对象
+src/builtins/http_server.cpp     配置入口 + 统一 server 对象 + thread/process runtime
 ```
 
 验收：
@@ -305,7 +312,7 @@ std.web_limit  rate limit / limiter
 
 不强制在本计划内完成。
 
-### N5：RPC / IPC 分类收尾
+### N5：RPC / IPC 分类收尾（已完成）
 
 - 文档把 `std.ipc` / `std.rpc` 从网络章节移到进程 IPC 章节。
 - 明确：
@@ -318,7 +325,39 @@ std.rpc   request/response semantics
 - 补充 `std.ipc` 的 buffer/frame 限制、owner 和 close 规则。
 - 不把 RPC 塞回 `std.http` 或 `std.net`。
 
+已完成：
+
+```text
+docs/stdlib.md 新增“6. 进程 IPC 与 RPC”章节
+std.worker RPC prelude / std.ipc / std.rpc 从“网络与服务”移出
+网络章节只保留 std.net / HTTP / std.server / TLS / 配置服务
+补充 owner / close / framing / body_len / timeout 规则
+```
+
+验收：
+
+```text
+目录与章节标题一致
+std.ipc / std.rpc 不再出现在网络章节
+owner / close / framing 规则完整
+```
+
 ### N6：测试、基准、文档
+
+现状：
+
+```text
+tests/cases/net.py               TCP / UDP / DNS / timeout 基线
+tests/cases/http_api.py          HTTP / TLS / server 模型基线
+tests/cases/route.py             route 基线
+tests/cases/web.py               web 基线
+benchmarks/bench_http_baseline.json
+benchmarks/bench_threads_baseline.json
+benchmarks/route_bench.skein
+```
+
+剩余缺口：server conformance 矩阵（fiber / threads / processes ×
+dispatch / reuse_port）与基准说明文档化。
 
 新增/扩展：
 
@@ -341,6 +380,36 @@ TLS handshake overhead
 ```
 
 基准只做 smoke 与基线文件，不在 CI 中设置机器相关硬阈值。
+
+### N7：内部 adapter 收敛（可选）
+
+目标：把 `http.cpp` 与 `http_server.cpp` 之间的双向转发收敛成单向协议
+服务接口。
+
+当前问题：
+
+```text
+http.cpp         dispatch 调用 http_server_serve_processes
+http_server.cpp  serve loop 通过 http_server_* adapter 回调 http.cpp
+```
+
+收敛方式：
+
+```text
+统一 http_server_protocol_* 命名
+删除只为转发存在的 wrapper
+协议层只暴露一组稳定的 service 函数
+```
+
+触发条件：
+
+```text
+新增 server 模型
+新增 stream 协议入口
+adapter 数量继续增长
+```
+
+公开 API 不变。
 
 ## 5. API 迁移表
 
@@ -369,14 +438,16 @@ TLS handshake overhead
 ## 7. 建议顺序
 
 ```text
-N0  盘点与兼容冻结
-N1  std.server 门面
-N2  native namespace 迁移
-N2b C++ http_server 拆分（可延后）
-N3  TLS options 归一化
-N6  测试 / 基准补齐
-N5  RPC/IPC 文档收尾
-N4  std.web 按需拆分
+N0  盘点与兼容冻结                 已完成
+N1  std.server 门面                已完成
+N2  native namespace 迁移          已完成
+N2b C++ http_server 拆分           已完成（N2c fiber loop 可选，暂缓）
+N3  TLS options 归一化             已完成
+N5  RPC/IPC 文档分类               已完成
+N6  测试 / 基准补齐                下一步
+N7  内部 adapter 收敛              可选
+N4  std.web 按需拆分               条件触发
 ```
 
-完成 N1–N3 后，网络库的主要边界问题即可收敛；N2b、N4 可以按实际维护压力推进。
+完成 N1–N3 与 N5 后，网络库的边界与文档分类已经收敛；剩余主线是 N6，
+N2c / N7 / N4 按实际维护压力与复用需求推进。

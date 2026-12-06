@@ -2,7 +2,7 @@
 
 长期分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)。本文件记录推理原语与参考层的现状；新的 NN 原语收口按目标文档 P3 执行。
 
-状态：**推理数学与轻量层原型完成**。训练、CUDA、模型运行时属于后续独立阶段。
+状态：**推理数学、轻量层与 P3 原语收口完成**。训练、CUDA、模型运行时属于后续独立阶段。
 
 ## 目标
 
@@ -63,6 +63,17 @@
 - `nn.quantize_linear_weight` / `quantized_linear_packed` / `quantized_linear_int8`
 - `nn.quantized_conv2d_int8`
 - `std.nn` 各层保留输入 dtype，f16/bf16 模型可直接 forward/generate
+
+### P3 原语收口
+
+- tensor-first：`linear_tensor` / `activation_tensor` / `cross_entropy_tensor` /
+  `mse_loss_tensor` / `mae_loss_tensor` / `binary_cross_entropy_tensor`
+- 层入口：`Linear` / `LayerNorm` / `Embedding` / `Mlp` 提供 `forward_tensor`
+- dtype：mask、sinusoidal / ALiBi 位置编码接受可选 dtype；量化层在边界
+  保持输入 `f16` / `bf16` / `f32`
+- 量化层：`QuantizedLinear`、`QuantizedTransformerBlock`（含 cached decode）
+- 参数遍历：`state_dict_tensors` 支持层 struct；新增 `parameters` /
+  `named_parameters` 与对应层方法
 
 ### 线性代数后端
 

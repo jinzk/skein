@@ -2,7 +2,7 @@ import std;
 import std.linalg;
 import std.nn;
 import {Matrix, Vector} from std.linalg;
-import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential, TransformerBlock, Transformer, RMSNorm, Dropout, Conv2d, ConvTranspose2d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, AdaptiveMaxPool2d, GroupNorm, SwiGlu} from std.nn;
+import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential, TransformerBlock, Transformer, RMSNorm, Dropout, Conv2d, ConvTranspose2d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, AdaptiveMaxPool2d, GroupNorm, SwiGlu, QuantizedLinear, QuantizedTransformerBlock} from std.nn;
 include "_support.skein";
 
 func linalg_error_kind(thunk) {
@@ -1241,6 +1241,132 @@ ts_test("nn low precision layers", func() {
     std.tensor.from_list([0], "i32"), 2);
   ts_eq(std.tensor.shape(generated), [3]);
   ts_eq(std.tensor.to_list(generated)[0], 0);
+});
+
+ts_test("nn parameter traversal and tensor primitives", func() {
+  let linear = Linear {
+    weight: linalg.matrix([[1.0, 0.0], [0.0, 2.0]]),
+    bias: linalg.vector([1.0, 2.0])
+  };
+  ts_eq(nn.state_dict_names(linear), ["bias", "weight"]);
+  ts_eq(nn.count_parameters(linear), 6);
+  ts_eq((nn.parameters(linear)).length(), 2);
+  ts_eq((linear.parameters()).length(), 2);
+  ts_eq(nn.state_dict_names(linear.named_parameters()), ["bias", "weight"]);
+
+  let x = std.tensor.from_list([[1.0, 2.0]]);
+  let weight = std.tensor.from_list([[1.0, 0.0], [0.0, 2.0]]);
+  ts_eq(std.tensor.to_list(nn.linear_tensor(x, weight)), [1.0, 4.0]);
+  ts_eq(std.tensor.to_list(linear.forward_tensor(x)), [2.0, 6.0]);
+
+  let norm = LayerNorm { eps: 0.00001, weight: null, bias: null };
+  ts_eq(std.tensor.shape(norm.forward_tensor(
+    std.tensor.from_list([[[1.0, 2.0], [3.0, 4.0]]]))), [1, 2, 2]);
+
+  let mlp = Mlp {
+    first: Linear { weight: linalg.identity(2), bias: linalg.vector([0.0, 0.0]) },
+    second: Linear { weight: linalg.identity(2), bias: linalg.vector([0.0, 0.0]) }
+  };
+  ts_eq(std.tensor.to_list(mlp.forward_tensor(
+    std.tensor.from_list([[-1.0, 2.0]]))), [0.0, 2.0]);
+  ts_eq((mlp.parameters()).length(), 4);
+
+  ts_eq(std.tensor.to_list(nn.activation_tensor(
+    std.tensor.from_list([[-1.0, 2.0]]), "relu")), [0.0, 2.0]);
+  ts_true(linalg_error_kind(func() {
+    nn.activation_tensor(std.tensor.from_list([1.0]), "unknown");
+  }) == "nn.invalid_value");
+});
+
+ts_test("nn tensor losses and dtype masks", func() {
+  let prediction = std.tensor.from_list([[1.0, 2.0]]);
+  let target = std.tensor.from_list([[0.0, 0.0]]);
+  ts_true(linalg_near(nn.mse_loss_tensor(prediction, target), 2.5));
+  ts_true(linalg_near(nn.mae_loss_tensor(prediction, target), 1.5));
+
+  let probabilities = std.tensor.from_list([[0.5, 0.5]]);
+  let binary_targets = std.tensor.from_list([[1.0, 0.0]]);
+  ts_true(linalg_near(
+    nn.binary_cross_entropy_tensor(probabilities, binary_targets),
+    std.math.log(2.0)));
+
+  let logits = std.tensor.from_list([[1.0, 2.0], [3.0, 1.0]]);
+  let labels = std.tensor.from_list([1, 0], "i32");
+  ts_true(nn.cross_entropy_tensor(logits, labels) > 0.0);
+
+  ts_eq(std.tensor.dtype(
+          nn.padding_mask(linalg.vector([2, 1]), 2, "f16").to_tensor()),
+        "f16");
+  ts_eq(std.tensor.dtype(
+          nn.causal_mask(2, 2, 0, "bf16").to_tensor()), "bf16");
+  ts_eq(std.tensor.dtype(
+          nn.sliding_window_mask(2, 2, 1, 0, "f32").to_tensor()), "f32");
+  ts_eq(std.tensor.dtype(
+          nn.sinusoidal_position_encoding(2, 4, 10000.0, "f16")
+            .to_tensor()), "f16");
+  ts_eq(std.tensor.dtype(
+          (nn.alibi_bias(1, 2, 2, 0, "f32"))[0].to_tensor()), "f32");
+});
+
+ts_test("nn quantized layers", func() {
+  let weight = linalg.matrix([[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]]);
+  let quantized = nn.quantize_linear(
+    weight, linalg.vector([0.5, 0.5]), 8);
+  let x = linalg.matrix([[1.0, 2.0, 3.0]]);
+  ts_eq(std.tensor.shape(quantized.forward(x).to_tensor()), [1, 2]);
+  ts_true(std.tensor.all_close(
+    quantized.forward(x).to_tensor(), nn.quantized_linear_int8(
+      x, weight, linalg.vector([0.5, 0.5])).to_tensor()));
+
+  let batched = quantized.forward_tensor(
+    std.tensor.from_list([[[1.0, 2.0, 3.0]]], "f16"));
+  ts_eq(std.tensor.shape(batched), [1, 1, 2]);
+  ts_eq(std.tensor.dtype(batched), "f16");
+
+  let state = quantized.state_dict();
+  let restored = quantized.load_state_dict(state);
+  ts_true(std.tensor.all_close(
+    restored.forward_tensor(std.tensor.from_list([[[1.0, 2.0, 3.0]]])),
+    quantized.forward_tensor(std.tensor.from_list([[[1.0, 2.0, 3.0]]]))));
+  ts_eq((quantized.parameters()).length(), 3);
+});
+
+ts_test("nn quantized transformer block", func() {
+  let identity = linalg.identity(2);
+  let quantized = nn.quantize_linear(identity);
+  let block = QuantizedTransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    q: quantized,
+    k: quantized,
+    v: quantized,
+    o: quantized,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    ffn1: quantized,
+    ffn2: quantized,
+    activation: "relu"
+  };
+  let x = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]);
+  let out = block.forward(x);
+  ts_eq(std.tensor.shape(out), [2, 2]);
+  ts_eq(std.tensor.dtype(out), "f64");
+  ts_eq(std.tensor.shape(
+          block.forward(std.tensor.reshape(x, [1, 2, 2]))), [1, 2, 2]);
+
+  let state = block.state_dict();
+  let restored = block.load_state_dict(state);
+  ts_true(std.tensor.all_close(restored.forward(x), out));
+
+  let cached = block.forward_cached(
+    std.tensor.reshape(x, [1, 2, 2]), std.tensor.zeros([1, 0, 2]),
+    std.tensor.zeros([1, 0, 2]));
+  ts_eq(std.tensor.shape(cached["output"]), [1, 2, 2]);
+  ts_eq((block.parameters()).length(), 12);
+  ts_eq(linalg_error_kind(func() {
+    block.forward(std.tensor.zeros([]));
+  }), "nn.rank");
 });
 
 ts_finish();

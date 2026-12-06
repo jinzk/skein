@@ -1,6 +1,6 @@
 # 线性代数与 ML 目标状态
 
-状态：P2 完成；P3 待推进。
+状态：P3 完成；后续为可选后端 / 文档收尾。
 
 本文件定义 tensor / linalg / nn 的长期边界。目标是提供**足够完备的基础功能**，
 让用户可以在上层实现自己的 layer、model、runtime 和训练系统；核心不追求成为
@@ -196,14 +196,19 @@ rank / condition / pseudo_inverse / spectral_norm / nuclear_norm：默认可用
 插件注册对应 op 时优先使用插件；`eigh` / `eig` / `eigvals` 仍需要插件。
 原生 fallback 覆盖 `f32` / `f64` 实矩阵；complex 高级分解继续由插件提供。
 
-### P3 NN 原语收口
+### P3 NN 原语收口（已完成）
 
 ```text
-统一 tensor 输入
-dtype 保持规则
-量化层收尾
-state_dict / 参数遍历
+tensor-first：linear_tensor / activation_tensor / *_loss_tensor
+层入口：Linear / LayerNorm / Embedding / Mlp 的 forward_tensor
+dtype：f16 / bf16 / f32 在层、mask、位置编码、量化层中保持
+量化：QuantizedLinear / QuantizedTransformerBlock
+参数：state_dict / load_state_dict / parameters / named_parameters
 ```
+
+`state_dict_tensors` 现在可以直接接受带 `state_dict()` 的层 struct；
+`parameters(state)` 与 `named_parameters(state)` 提供稳定的参数遍历。
+量化层内部使用 f32/f64 累加，边界处按输入低精度 dtype 转回。
 
 ### P4 可选后端
 

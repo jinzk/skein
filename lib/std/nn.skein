@@ -3,6 +3,13 @@ package nn {
   import std.linalg;
   import {Matrix, Vector} from std.linalg;
 
+  func _as_vector(value) {
+    if (value != null && std.type.kind_of(value) == "tensor") {
+      return Vector.new(value);
+    }
+    return value;
+  }
+
   export struct Linear {
     weight: Matrix;
     bias: Vector;
@@ -136,6 +143,28 @@ package nn {
     bias_1: any = null;
     bias_2: any = null;
     bias_3: any = null;
+  }
+
+  export struct QuantizedLinear {
+    values: Matrix;
+    scale: Vector;
+    bias: any = null;
+    bits: int = 8;
+  }
+
+  export struct QuantizedTransformerBlock {
+    heads: int;
+    kv_heads: int;
+    causal: bool;
+    norm1: LayerNorm;
+    q: QuantizedLinear;
+    k: QuantizedLinear;
+    v: QuantizedLinear;
+    o: QuantizedLinear;
+    norm2: LayerNorm;
+    ffn1: QuantizedLinear;
+    ffn2: QuantizedLinear;
+    activation: string = "gelu";
   }
 
   export func top_k(v: Vector, k: int) {
@@ -273,14 +302,15 @@ package nn {
     return linalg.matrix(rows, dtype);
   }
 
-  export func padding_mask(lengths: Vector, max_length: int): Matrix {
+  export func padding_mask(lengths: Vector, max_length: int,
+                           dtype: string = "f64"): Matrix {
     if (max_length < 0) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "padding_mask requires non-negative length"));
     }
     let values = std.tensor.to_list(lengths.to_tensor());
     if ((values).length() == 0) {
-      return Matrix.new(std.tensor.zeros([0, max_length]));
+      return Matrix.new(std.tensor.zeros([0, max_length], dtype));
     }
     let rows = [];
     for (let value in values) {
@@ -297,11 +327,12 @@ package nn {
       }
       rows = std.list.append(rows, row);
     }
-    return linalg.matrix(rows);
+    return linalg.matrix(rows, dtype);
   }
 
   export func causal_mask(q_len: int, k_len: int,
-                          offset: int = 0): Matrix {
+                          offset: int = 0,
+                          dtype: string = "f64"): Matrix {
     if (q_len < 0 || k_len < 0 || offset < 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "causal_mask requires non-negative dimensions"));
@@ -319,13 +350,14 @@ package nn {
       r = r + 1;
     }
     if ((rows).length() == 0) {
-      return Matrix.new(std.tensor.zeros([0, k_len]));
+      return Matrix.new(std.tensor.zeros([0, k_len], dtype));
     }
-    return linalg.matrix(rows);
+    return linalg.matrix(rows, dtype);
   }
 
   export func sliding_window_mask(q_len: int, k_len: int, window: int,
-                                  offset: int = 0): Matrix {
+                                  offset: int = 0,
+                                  dtype: string = "f64"): Matrix {
     if (q_len < 0 || k_len < 0 || offset < 0 || window <= 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value",
@@ -346,9 +378,9 @@ package nn {
       r = r + 1;
     }
     if ((rows).length() == 0) {
-      return Matrix.new(std.tensor.zeros([0, k_len]));
+      return Matrix.new(std.tensor.zeros([0, k_len], dtype));
     }
-    return linalg.matrix(rows);
+    return linalg.matrix(rows, dtype);
   }
 
   export func embedding_lookup(table: Matrix, indices: Vector): Matrix {
@@ -382,7 +414,8 @@ package nn {
   }
 
   export func sinusoidal_position_encoding(seq_len: int, dim: int,
-                                           base: number = 10000.0): Matrix {
+                                           base: number = 10000.0,
+                                           dtype: string = "f64"): Matrix {
     if (seq_len < 0 || dim <= 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value",
@@ -408,9 +441,9 @@ package nn {
       pos = pos + 1;
     }
     if ((rows).length() == 0) {
-      return Matrix.new(std.tensor.zeros([0, dim]));
+      return Matrix.new(std.tensor.zeros([0, dim], dtype));
     }
-    return linalg.matrix(rows);
+    return linalg.matrix(rows, dtype);
   }
 
   export func attention(query: Matrix, key: Matrix, value: Matrix,
@@ -469,7 +502,8 @@ package nn {
   }
 
   export func alibi_bias(heads: int, q_len: int, k_len: int,
-                         offset: int = 0): list {
+                         offset: int = 0,
+                         dtype: string = "f64"): list {
     if (heads <= 0 || q_len < 0 || k_len < 0 || offset < 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "alibi_bias requires positive heads and dims"));
@@ -493,9 +527,9 @@ package nn {
       }
       if ((rows).length() == 0) {
         result = std.list.append(
-          result, Matrix.new(std.tensor.zeros([0, k_len])));
+          result, Matrix.new(std.tensor.zeros([0, k_len], dtype)));
       } else {
-        result = std.list.append(result, linalg.matrix(rows));
+        result = std.list.append(result, linalg.matrix(rows, dtype));
       }
       head = head + 1;
     }
@@ -1441,6 +1475,72 @@ package nn {
     return total / float(count);
   }
 
+  export func cross_entropy_tensor(logits: tensor, targets: tensor,
+                                   label_smoothing: number = 0.0,
+                                   ignore_index: int = -1,
+                                   reduction: string = "mean"): number {
+    if (std.tensor.rank(logits) != 2) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "cross_entropy_tensor logits must be rank 2"));
+    }
+    if (std.tensor.rank(targets) != 1) {
+      std.error.fail!(std.error.new(
+        "nn.rank", "cross_entropy_tensor targets must be rank 1"));
+    }
+    return cross_entropy(
+      Matrix.new(logits), Vector.new(targets), label_smoothing,
+      ignore_index, reduction);
+  }
+
+  export func mse_loss_tensor(prediction: tensor, target: tensor): number {
+    if (std.tensor.shape(prediction) != std.tensor.shape(target)) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "mse_loss_tensor shape mismatch"));
+    }
+    let count = std.tensor.numel(prediction);
+    if (count == 0) {
+      return 0.0;
+    }
+    let difference = std.tensor.sub(prediction, target);
+    return float(std.tensor.sum(std.tensor.mul(difference, difference))) /
+           float(count);
+  }
+
+  export func mae_loss_tensor(prediction: tensor, target: tensor): number {
+    if (std.tensor.shape(prediction) != std.tensor.shape(target)) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "mae_loss_tensor shape mismatch"));
+    }
+    let count = std.tensor.numel(prediction);
+    if (count == 0) {
+      return 0.0;
+    }
+    return float(std.tensor.sum(std.tensor.abs(
+             std.tensor.sub(prediction, target)))) / float(count);
+  }
+
+  export func binary_cross_entropy_tensor(probabilities: tensor,
+                                          targets: tensor): number {
+    if (std.tensor.shape(probabilities) != std.tensor.shape(targets)) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "binary_cross_entropy_tensor shape mismatch"));
+    }
+    let count = std.tensor.numel(probabilities);
+    if (count == 0) {
+      return 0.0;
+    }
+    let shape = std.tensor.shape(probabilities);
+    let dtype = std.tensor.dtype(probabilities);
+    let eps = 0.000000000001;
+    let p = std.tensor.clamp(probabilities, eps, 1.0 - eps);
+    let ones = std.tensor.full(shape, 1.0, dtype);
+    let positive = std.tensor.mul(targets, std.tensor.log(p));
+    let negative = std.tensor.mul(
+      std.tensor.sub(ones, targets), std.tensor.log(std.tensor.sub(ones, p)));
+    return -(float(std.tensor.sum(positive)) +
+             float(std.tensor.sum(negative))) / float(count);
+  }
+
   export func masked_fill(x: Matrix, mask: Matrix, value: number): Matrix {
     if (x.rows() != mask.rows() || x.cols() != mask.cols()) {
       std.error.fail!(std.error.new(
@@ -1959,6 +2059,16 @@ package nn {
     }
     out_shape = std.list.append(out_shape, weight.cols());
     return std.tensor.reshape(projected, out_shape);
+  }
+
+  export func linear_tensor(x: tensor, weight: tensor,
+                            bias = null): tensor {
+    return linear_batch(x, Matrix.new(weight), _as_vector(bias));
+  }
+
+  export func activation_tensor(x: tensor,
+                                name: string = "relu"): tensor {
+    return _activate_tensor(x, name);
   }
 
   export func rope(x: Matrix, position_offset: int = 0,
@@ -3143,9 +3253,21 @@ package nn {
     return results;
   }
 
+  func _has_method(state, method): bool {
+    for (let info in std.meta.methods(state)) {
+      if (info["name"] == method) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   export func state_dict_tensors(state, prefix: string = ""): dict {
     let kind = std.type.kind_of(state);
     let name = std.type.name(state);
+    if (kind == "struct" && _has_method(state, "state_dict")) {
+      return state_dict_tensors(state.state_dict(), prefix);
+    }
     if (kind == "tensor" || name == "Matrix" || name == "Vector") {
       let out = {};
       out[prefix == "" ? "value" : prefix] =
@@ -3195,6 +3317,24 @@ package nn {
       total = total + std.tensor.numel(std.dict.get(tensors, name));
     }
     return total;
+  }
+
+  export func named_parameters(state): dict {
+    return state_dict_tensors(state);
+  }
+
+  export func parameters(state): list {
+    let tensors = state_dict_tensors(state);
+    let names = [];
+    for (let name in std.dict.iter_keys(tensors)) {
+      names = std.list.append(names, name);
+    }
+    names = std.list.sort(names);
+    let values = [];
+    for (let name in names) {
+      values = std.list.append(values, std.dict.get(tensors, name));
+    }
+    return values;
   }
 
   export func quantize_per_tensor(x: Matrix, bits: int = 8): dict {
@@ -3367,6 +3507,18 @@ package nn {
     return {
       "values": Matrix.new(pair[0]),
       "scale": Vector.new(pair[1])
+    };
+  }
+
+  export func quantize_linear(weight: Matrix,
+                              bias = null,
+                              bits: int = 8): QuantizedLinear {
+    let packed = quantize_linear_weight(weight, bits);
+    return QuantizedLinear {
+      values: packed["values"],
+      scale: packed["scale"],
+      bias: bias,
+      bits: bits
     };
   }
 
@@ -3556,6 +3708,10 @@ package nn {
       return linear(x, self.weight, self.bias);
     }
 
+    func forward_tensor(self, x: tensor): tensor {
+      return linear_batch(x, self.weight, self.bias);
+    }
+
     func state_dict(self): dict {
       return {"weight": self.weight, "bias": self.bias};
     }
@@ -3571,6 +3727,10 @@ package nn {
   impl LayerNorm {
     func forward(self, x: Matrix): Matrix {
       return layer_norm(x, self.eps, self.weight, self.bias);
+    }
+
+    func forward_tensor(self, x: tensor): tensor {
+      return layer_norm_last_dim(x, self.eps, self.weight, self.bias);
     }
 
     func state_dict(self): dict {
@@ -3593,6 +3753,10 @@ package nn {
   impl Embedding {
     func forward(self, indices: Vector): Matrix {
       return embedding_lookup(self.table, indices);
+    }
+
+    func forward_tensor(self, indices: tensor): tensor {
+      return embedding_batch(self.table, indices);
     }
 
     func forward_batch(self, indices: tensor): tensor {
@@ -3619,6 +3783,11 @@ package nn {
   impl Mlp {
     func forward(self, x: Matrix): Matrix {
       return self.second.forward(relu(self.first.forward(x)));
+    }
+
+    func forward_tensor(self, x: tensor): tensor {
+      return self.second.forward_tensor(
+        _activate_tensor(self.first.forward_tensor(x), "relu"));
     }
 
     func state_dict(self): dict {
@@ -4369,6 +4538,303 @@ package nn {
         bias_2: state["bias_2"],
         bias_3: state["bias_3"]
       };
+    }
+  }
+
+  impl QuantizedLinear {
+    func _packed(self): dict {
+      return {"values": self.values, "scale": self.scale};
+    }
+
+    func forward(self, x: Matrix): Matrix {
+      return quantized_linear_packed(
+        x, self._packed(), _as_vector(self.bias), self.bits);
+    }
+
+    func forward_tensor(self, x: tensor): tensor {
+      let shape = std.tensor.shape(x);
+      let rank = (shape).length();
+      if (rank < 2) {
+        std.error.fail!(std.error.new(
+          "nn.rank", "QuantizedLinear.forward_tensor requires rank >= 2"));
+      }
+      let width = shape[rank - 1];
+      if (width != self.values.rows()) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "QuantizedLinear input/weight shapes do not match"));
+      }
+      let input_dtype = std.tensor.dtype(x);
+      let rows = std.tensor.numel(x) / width;
+      let flat = std.tensor.reshape(
+        std.tensor.contiguous(x), [rows, width]);
+      let projected = self.forward(Matrix.new(flat)).to_tensor();
+      let out_shape = [];
+      let i = 0;
+      while (i + 1 < rank) {
+        out_shape = std.list.append(out_shape, shape[i]);
+        i = i + 1;
+      }
+      out_shape = std.list.append(out_shape, self.values.cols());
+      let output = std.tensor.reshape(projected, out_shape);
+      if (input_dtype == "f16" || input_dtype == "bf16" ||
+          input_dtype == "f32") {
+        return std.tensor.astype(output, input_dtype);
+      }
+      return output;
+    }
+
+    func state_dict(self): dict {
+      return {
+        "values": self.values,
+        "scale": self.scale,
+        "bias": self.bias,
+        "bits": self.bits
+      };
+    }
+
+    func load_state_dict(self, state: dict): QuantizedLinear {
+      return QuantizedLinear {
+        values: state["values"],
+        scale: state["scale"],
+        bias: state["bias"],
+        bits: state["bits"]
+      };
+    }
+
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl QuantizedTransformerBlock {
+    func forward(self, x: tensor): tensor {
+      let shape = std.tensor.shape(x);
+      let rank = (shape).length();
+      if (rank != 2 && rank != 3) {
+        std.error.fail!(std.error.new(
+          "nn.rank",
+          "QuantizedTransformerBlock.forward requires rank 2 or 3"));
+      }
+      let batched = std.tensor.contiguous(x);
+      if (rank == 2) {
+        batched = std.tensor.reshape(batched, [1, shape[0], shape[1]]);
+      }
+      let normed = layer_norm_last_dim(
+        batched, self.norm1.eps, self.norm1.weight, self.norm1.bias);
+      let query = self.q.forward_tensor(normed);
+      let key = self.k.forward_tensor(normed);
+      let value = self.v.forward_tensor(normed);
+      let attended = multi_head_attention_batch(
+        query, key, value, self.heads, self.causal, null, self.kv_heads);
+      let projected = self.o.forward_tensor(attended);
+      let residual = std.tensor.add(batched, projected);
+      let normed2 = layer_norm_last_dim(
+        residual, self.norm2.eps, self.norm2.weight, self.norm2.bias);
+      let hidden = _activate_tensor(
+        self.ffn1.forward_tensor(normed2), self.activation);
+      let ffn = self.ffn2.forward_tensor(hidden);
+      let out = std.tensor.add(residual, ffn);
+      if (rank == 2) {
+        return std.tensor.reshape(out, [shape[0], shape[1]]);
+      }
+      return out;
+    }
+
+    func forward_cached(self, x: tensor, keys: tensor,
+                        values: tensor): dict {
+      let shape = std.tensor.shape(x);
+      if ((shape).length() != 3) {
+        std.error.fail!(std.error.new(
+          "nn.rank",
+          "QuantizedTransformerBlock.forward_cached requires rank-3 input"));
+      }
+      let kshape = std.tensor.shape(keys);
+      let vshape = std.tensor.shape(values);
+      if ((kshape).length() != 3 || (vshape).length() != 3 ||
+          kshape[0] != shape[0] || vshape[0] != shape[0] ||
+          kshape[1] != vshape[1]) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "QuantizedTransformerBlock cache shapes do not match"));
+      }
+      let offset = self.causal ? kshape[1] : 0;
+      let normed = layer_norm_last_dim(
+        x, self.norm1.eps, self.norm1.weight, self.norm1.bias);
+      let query = self.q.forward_tensor(normed);
+      let key = self.k.forward_tensor(normed);
+      let value = self.v.forward_tensor(normed);
+      let full_keys = std.tensor.concat([keys, key], 1);
+      let full_values = std.tensor.concat([values, value], 1);
+      let attended = multi_head_attention_batch(
+        query, full_keys, full_values, self.heads, self.causal, null,
+        self.kv_heads, offset);
+      let projected = self.o.forward_tensor(attended);
+      let residual = std.tensor.add(x, projected);
+      let normed2 = layer_norm_last_dim(
+        residual, self.norm2.eps, self.norm2.weight, self.norm2.bias);
+      let hidden = _activate_tensor(
+        self.ffn1.forward_tensor(normed2), self.activation);
+      let ffn = self.ffn2.forward_tensor(hidden);
+      return {
+        "output": std.tensor.add(residual, ffn),
+        "keys": full_keys,
+        "values": full_values
+      };
+    }
+
+    func state_dict(self): dict {
+      return {
+        "heads": self.heads,
+        "kv_heads": self.kv_heads,
+        "causal": self.causal,
+        "activation": self.activation,
+        "norm1": self.norm1.state_dict(),
+        "norm2": self.norm2.state_dict(),
+        "q": self.q.state_dict(),
+        "k": self.k.state_dict(),
+        "v": self.v.state_dict(),
+        "o": self.o.state_dict(),
+        "ffn1": self.ffn1.state_dict(),
+        "ffn2": self.ffn2.state_dict()
+      };
+    }
+
+    func load_state_dict(self, state: dict): QuantizedTransformerBlock {
+      return QuantizedTransformerBlock {
+        heads: state["heads"],
+        kv_heads: state["kv_heads"],
+        causal: state["causal"],
+        activation: state["activation"],
+        norm1: self.norm1.load_state_dict(state["norm1"]),
+        norm2: self.norm2.load_state_dict(state["norm2"]),
+        q: self.q.load_state_dict(state["q"]),
+        k: self.k.load_state_dict(state["k"]),
+        v: self.v.load_state_dict(state["v"]),
+        o: self.o.load_state_dict(state["o"]),
+        ffn1: self.ffn1.load_state_dict(state["ffn1"]),
+        ffn2: self.ffn2.load_state_dict(state["ffn2"])
+      };
+    }
+
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl Linear {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl LayerNorm {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl Embedding {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl Mlp {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl Sequential {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl TransformerBlock {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl Transformer {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl RMSNorm {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl Conv2d {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl ConvTranspose2d {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl GroupNorm {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
+    }
+  }
+
+  impl SwiGlu {
+    func parameters(self): list {
+      return parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return named_parameters(self.state_dict());
     }
   }
 }

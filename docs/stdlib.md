@@ -1374,9 +1374,11 @@ nn.pad2d(x, top, bottom, left, right[, mode[, value]]) -> tensor
 nn.unfold2d(x, kernel_h, kernel_w[, stride_h[, stride_w[, padding[, dilation]]]]) -> tensor
 nn.embedding_lookup(table, indices) -> Matrix
 nn.embedding_batch(table, indices) -> tensor
-nn.sinusoidal_position_encoding(seq_len, dim[, base]) -> Matrix
+nn.sinusoidal_position_encoding(seq_len, dim[, base[, dtype]]) -> Matrix
 nn.linear(x, weight[, bias]) -> Matrix
 nn.linear_batch(x, weight[, bias]) -> tensor
+nn.linear_tensor(x, weight, bias = null) -> tensor
+nn.activation_tensor(x[, name]) -> tensor
 nn.rope(x[, position_offset[, base]]) -> Matrix
 nn.rope_batch(x[, position_offset[, base]]) -> tensor
 nn.kv_cache_new(dim[, dtype]) -> KvCache
@@ -1398,6 +1400,8 @@ nn.beam_search(step, prompt, beam_width, max_length[, eos[, length_penalty[, min
 nn.beam_search_batch(step, prompts, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list
 nn.state_dict_tensors(state[, prefix]) -> dict
 nn.state_dict_names(state) -> list[string]
+nn.named_parameters(state) -> dict
+nn.parameters(state) -> list[tensor]
 nn.count_parameters(state) -> int
 nn.quantize_per_tensor(x[, bits]) -> dict
 nn.dequantize(values, scale, zero_point[, dtype]) -> Matrix
@@ -1405,6 +1409,7 @@ nn.quantize_per_channel(x[, bits]) -> dict
 nn.dequantize_per_channel(values, scale, zero_point[, dtype]) -> Matrix
 nn.quantized_linear(x, packed[, bias]) -> Matrix
 nn.quantize_linear_weight(weight[, bits]) -> dict
+nn.quantize_linear(weight[, bias[, bits]]) -> QuantizedLinear
 nn.quantized_linear_packed(x, packed[, bias[, bits]]) -> Matrix
 nn.quantized_linear_int8(x, weight[, bias[, bits]]) -> Matrix
 nn.quantized_conv2d_int8(x, weight[, bias[, stride[, padding[, dilation[, groups[, bits]]]]]]) -> tensor
@@ -1421,13 +1426,22 @@ nn.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temper
 nn.Transformer { ... }.generate_beam(prompt, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> tensor
 nn.Transformer { ... }.generate_beam_batch(prompts, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> list
 nn.Transformer { ... }.state_dict() / .load_state_dict(state)
+nn.QuantizedLinear { values, scale, bias, bits }.forward(x) -> Matrix
+nn.QuantizedLinear { ... }.forward_tensor(x) -> tensor
+nn.QuantizedTransformerBlock { ... }.forward(x) -> tensor
+nn.QuantizedTransformerBlock { ... }.forward_cached(x, keys, values) -> dict
+nn.QuantizedTransformerBlock { ... }.state_dict() / .load_state_dict(state)
 Linear / LayerNorm / Embedding / Mlp / Sequential / TransformerBlock /
-  RMSNorm / Conv2d / ConvTranspose2d / GroupNorm / SwiGlu
-  .state_dict() / .load_state_dict(state)
+  Transformer / RMSNorm / Conv2d / ConvTranspose2d / GroupNorm / SwiGlu /
+  QuantizedLinear / QuantizedTransformerBlock
+  .state_dict() / .load_state_dict(state) / .parameters() / .named_parameters()
 nn.Linear { weight, bias }.forward(x) -> Matrix
+nn.Linear { weight, bias }.forward_tensor(x) -> tensor
 nn.LayerNorm { eps, weight, bias }.forward(x) -> Matrix
+nn.LayerNorm { eps, weight, bias }.forward_tensor(x) -> tensor
 nn.RMSNorm { eps, weight }.forward(x) -> tensor
-nn.Embedding { table }.forward(indices) / .forward_batch(indices) -> tensor | Matrix
+nn.Embedding { table }.forward(indices) / .forward_batch(indices)
+  / .forward_tensor(indices) -> tensor | Matrix
 nn.Dropout { p, training }.forward(x) -> Matrix
 nn.MultiHeadAttention { heads, causal }.forward(q, k, v) -> Matrix
 nn.Mlp { first, second }.forward(x) -> Matrix
@@ -1453,14 +1467,18 @@ nn.logsigmoid(x) -> Matrix
 nn.prelu(x[, slope]) -> Matrix
 nn.selu(x[, alpha[, scale]]) -> Matrix
 nn.softmax_rows(x) / log_softmax_rows(x) -> Matrix
-nn.padding_mask(lengths, max_length) -> Matrix
-nn.causal_mask(q_len, k_len[, offset]) -> Matrix
-nn.sliding_window_mask(q_len, k_len, window[, offset]) -> Matrix
+nn.padding_mask(lengths, max_length[, dtype]) -> Matrix
+nn.causal_mask(q_len, k_len[, offset[, dtype]]) -> Matrix
+nn.sliding_window_mask(q_len, k_len, window[, offset[, dtype]]) -> Matrix
 nn.cross_entropy(logits, targets[, label_smoothing[, ignore_index[, reduction]]]) -> number
+nn.cross_entropy_tensor(logits, targets[, label_smoothing[, ignore_index[, reduction]]]) -> number
 nn.mse_loss(prediction, target) -> number
+nn.mse_loss_tensor(prediction, target) -> number
 nn.huber_loss(prediction, target[, delta]) -> number
 nn.mae_loss(prediction, target) -> number
+nn.mae_loss_tensor(prediction, target) -> number
 nn.binary_cross_entropy(probabilities, targets) -> number
+nn.binary_cross_entropy_tensor(probabilities, targets) -> number
 nn.binary_cross_entropy_with_logits(logits, targets) -> number
 nn.nll_loss(log_probabilities, targets[, ignore_index]) -> number
 nn.kl_divergence(p, q) -> number
@@ -1472,7 +1490,7 @@ nn.kaiming_uniform(fan_in, fan_out[, dtype]) -> Matrix
 nn.masked_fill(x, mask, value) -> Matrix
 nn.attention(query, key, value[, causal[, mask[, bias]]]) -> Matrix
 nn.multi_head_attention(query, key, value, heads[, causal[, mask[, bias]]]) -> Matrix
-nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
+nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
 ```
 
 规则：
@@ -1603,9 +1621,14 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
 - `nn.beam_search_batch(step, prompts, ...)` 对每个 prompt 独立运行
   `beam_search`，返回 `list[list[Vector]]`；
 - `nn.state_dict_tensors(state[, prefix])` 把嵌套 state dict 展平成
-  `{name: tensor}`；`state_dict_names(state)` 返回排序后的参数名；
-  `count_parameters(state)` 汇总所有 tensor 的 numel；Matrix / Vector 会被
-  自动转成 tensor 统计；
+  `{name: tensor}`；`state` 可以是 tensor / Matrix / Vector / list / dict，
+  也可以是带 `state_dict()` 的层 struct；`state_dict_names(state)` 返回排序后
+  的参数名；`named_parameters(state)` 返回 `{name: tensor}`，`parameters(state)`
+  按参数名顺序返回 tensor list；`count_parameters(state)` 汇总所有 tensor 的
+  numel；Matrix / Vector 会被自动转成 tensor 统计；
+- 所有参数化层都提供 `state_dict()` / `load_state_dict(state)`，以及
+  `parameters()` / `named_parameters()` 参数遍历方法；这些方法只遍历
+  tensor 参数，不包含 `eps` / `heads` 等配置字段；
 - `nn.quantize_per_tensor` 返回 `{"scale", "zero_point", "values"}`，
   `values` 是 i32 量化矩阵；`nn.dequantize` 还原为实数 Matrix；
 - `nn.quantize_per_channel` 按行做对称量化，返回标量/向量形式的
@@ -1621,6 +1644,23 @@ nn.alibi_bias(heads, q_len, k_len[, offset]) -> list[Matrix]
 - `quantized_linear_int8` 等价于
   `quantized_linear_packed(x, quantize_linear_weight(weight, bits), ...)`；
   `bits` 支持 `2..8`，默认 `8`；
+- `nn.quantize_linear(weight[, bias[, bits]])` 返回 `QuantizedLinear` 层，
+  预量化权重并保留 bias；`forward(x)` 接受 Matrix，`forward_tensor(x)` 接受
+  rank >= 2 tensor 并保持输入 `f32` / `f16` / `bf16` dtype；
+- `nn.QuantizedTransformerBlock` 用 `QuantizedLinear` 组合 pre-norm
+  attention 与 FFN，支持 rank-2 / rank-3 输入和 `forward_cached`；
+  量化 matmul 内部使用 f32/f64 累加，输出再转回输入低精度 dtype；
+- `nn.cross_entropy_tensor` / `mse_loss_tensor` / `mae_loss_tensor` /
+  `binary_cross_entropy_tensor` 是 tensor-first loss，接受任意 shape 的
+  tensor；`cross_entropy_tensor` 要求 logits rank-2、targets rank-1；
+- `padding_mask` / `causal_mask` / `sliding_window_mask` /
+  `sinusoidal_position_encoding` / `alibi_bias` 接受可选 `dtype`，默认
+  `"f64"`，便于低精度模型复用同 dtype 的 mask / bias；
+- `linear_tensor(x, weight[, bias])` 接受 tensor 权重并复用
+  `linear_batch`；`activation_tensor(x[, name])` 提供 tensor-first
+  `relu` / `silu` / `gelu` / `tanh` / `sigmoid`；
+- `Linear` / `LayerNorm` / `Embedding` / `Mlp` 额外提供 `forward_tensor`
+  入口，避免用户在上层手动包装 `Matrix` / `Vector`；
 - `fused_add_layer_norm(x, residual, ...)` 计算 `x + residual` 后做 layer
   normalization；
 - `Sequential` 保存 `layers: list`，按顺序调用每层的 `forward`；

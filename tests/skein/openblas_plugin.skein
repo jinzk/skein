@@ -329,18 +329,34 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_false(std.tensor.has_op("openblas.matmul"));
 });
 
-ts_test("OpenBLAS tensor plugin errors", func() {
+ts_test("native linalg fallback after plugin unload", func() {
   ts_error(func() {
     std.tensor.call("openblas.matmul", [std.tensor.zeros([2, 3]),
                                         std.tensor.zeros([2, 3])]);
   }, "unknown tensor op");
 
-  ts_error(func() {
-    linalg.qr(linalg.matrix([[1.0]]));
-  }, "requires a tensor plugin");
-  ts_error(func() {
-    linalg.svd(linalg.matrix([[1.0]]));
-  }, "requires a tensor plugin");
+  let a = linalg.matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
+  let factors = linalg.qr(a);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(factors[0].to_tensor(), factors[1].to_tensor()),
+    a.to_tensor()));
+
+  let decomp = linalg.svd(a);
+  let sigma = linalg.diag(decomp[1]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(
+      std.tensor.matmul(decomp[0].to_tensor(), sigma.to_tensor()),
+      decomp[2].to_tensor()),
+    a.to_tensor()));
+
+  let spd = linalg.matrix([[4.0, 2.0], [2.0, 3.0]]);
+  let lower = linalg.cholesky(spd);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(
+      lower.to_tensor(),
+      std.tensor.contiguous(std.tensor.transpose(lower.to_tensor()))),
+    spd.to_tensor()));
+
   ts_error(func() {
     linalg.eigh(linalg.matrix([[1.0]]));
   }, "requires a tensor plugin");
@@ -349,9 +365,6 @@ ts_test("OpenBLAS tensor plugin errors", func() {
   }, "requires a tensor plugin");
   ts_error(func() {
     linalg.eig(linalg.matrix([[1.0]]));
-  }, "requires a tensor plugin");
-  ts_error(func() {
-    linalg.cholesky(linalg.matrix([[1.0]]));
   }, "requires a tensor plugin");
 });
 

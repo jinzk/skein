@@ -29,4 +29,18 @@ bool tensor_identity(tensor_dtype dtype, std::size_t n,
 bool tensor_diag(const tensor_storage_ptr &vector, tensor_storage_ptr *out,
                  tensor_error *error);
 
+/* Native f32/f64 fallbacks for the decompositions that used to require a
+ * tensor plugin.  QR returns reduced Q (m x k) and R (k x n); SVD returns
+ * reduced U (m x k), singular values (k) and Vt (k x n), where k = min(m,n);
+ * Cholesky returns the lower triangular factor. */
+bool tensor_qr(const tensor_storage_ptr &src, tensor_storage_ptr *q,
+               tensor_storage_ptr *r, tensor_error *error);
+bool tensor_svd(const tensor_storage_ptr &src, tensor_storage_ptr *u,
+                tensor_storage_ptr *s, tensor_storage_ptr *vt,
+                tensor_error *error);
+bool tensor_cholesky(const tensor_storage_ptr &src, tensor_storage_ptr *out,
+                     tensor_error *error);
+bool tensor_lstsq(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                  tensor_storage_ptr *out, tensor_error *error);
+
 #endif

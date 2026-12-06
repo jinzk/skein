@@ -1366,7 +1366,11 @@ struct value_t *call_builtin_inner(int functype,
                functype == B_tensor_matmul_i8_scaled) {
         /* Tensor extension entry points validate their own arity. */
     } else if (functype == B_linalg_solve ||
-               functype == B_linalg_identity) {
+               functype == B_linalg_identity ||
+               functype == B_linalg_qr ||
+               functype == B_linalg_svd ||
+               functype == B_linalg_cholesky ||
+               functype == B_linalg_lstsq) {
         /* Internal linalg builtins validate their own arity. */
     } else if (args.size() != 1) {
         yyerror("built-in function expects 1 argument, got %d", (int)args.size());
@@ -1407,7 +1411,9 @@ struct value_t *call_builtin_inner(int functype,
         return call_tensor_builtin(functype, args);
     if (functype == B_linalg_det || functype == B_linalg_solve ||
         functype == B_linalg_inverse || functype == B_linalg_identity ||
-        functype == B_linalg_diag)
+        functype == B_linalg_diag || functype == B_linalg_qr ||
+        functype == B_linalg_svd || functype == B_linalg_cholesky ||
+        functype == B_linalg_lstsq)
         return call_linalg_builtin(functype, args);
     if (functype >= B_list_slice && functype <= B_list_binary_search)
         return call_list_builtin(functype, args);

@@ -1287,12 +1287,12 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
 - `complex_eig` 返回 `[values, vectors]`，其中 `values` 是 ComplexVector，
   `vectors` 的列是复特征向量；`complex_det` 返回完整复数行列式，
   `complex_eigvals` 只返回特征值；
-- `linalg.qr` 要求已加载注册 `qr` op 的 tensor 插件，返回约化 QR 的
-  `[Q, R]`；没有插件时报 `linalg.unsupported`；参考 OpenBLAS 插件支持
-  `f64`；
-- `linalg.svd` 要求已加载注册 `svd` op 的 tensor 插件，返回约化 SVD 的
-  `[U, S, Vt]`，`S` 是降序奇异值 Vector；没有插件时报
-  `linalg.unsupported`；参考 OpenBLAS 插件支持 `f32` / `f64`；
+- `linalg.qr` 返回约化 QR 的 `[Q, R]`；插件注册 `qr` / `qr_f32` op 时优先
+  使用插件，否则使用内建 `f32` / `f64` CPU fallback；`Q` 为 `m x k`，
+  `R` 为 `k x n`，`k = min(m, n)`；
+- `linalg.svd` 返回约化 SVD 的 `[U, S, Vt]`，`S` 是降序奇异值 Vector；
+  插件注册 `svd` / `svd_f32` op 时优先使用插件，否则使用内建 one-sided
+  Jacobi fallback；`U` 为 `m x k`，`Vt` 为 `k x n`；
 - `linalg.eigh` 要求已加载注册 `eigh` op 的 tensor 插件，输入必须是对称方阵；
   返回 `[values, vectors]`，特征值升序，特征向量按列存储；没有插件时报
   `linalg.unsupported`；参考 OpenBLAS 插件支持 `f32` / `f64`；
@@ -1303,20 +1303,20 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
   `[values_real, values_imag, vectors_real, vectors_imag]`；特征向量按列存储，
   复共轭对分别写入实部/虚部矩阵；参考 OpenBLAS 插件当前只提供 `f64`；
 - `linalg.cholesky` 要求对称正定方阵，返回下三角因子 `L`，满足
-  `L * L^T = A`；非正定报 `linalg.not_positive_definite`；需要 `cholesky` op；
+  `L * L^T = A`；非正定报 `linalg.not_positive_definite`；插件注册
+  `cholesky` / `cholesky_f32` op 时优先使用插件，否则使用内建 CPU fallback；
 - `linalg.cholesky_solve` / `cholesky_solve_vector` 通过 Cholesky 因子求解
   `A x = b`，要求 `A` 对称正定；
 - `linalg.logdet` 通过 Cholesky 对角线计算 `log(det(A))`，要求 `A` 对称正定；
 - `linalg.least_squares` 要求 `rows >= cols`，求解
-  `min ||A x - b||`，返回长度 `cols` 的 Vector；秩亏时优先使用 SVD 伪逆，
-  满秩时使用 `lstsq` op，缺失时回退 `qr` op；
+  `min ||A x - b||`，返回长度 `cols` 的 Vector；秩亏时使用 SVD 伪逆，
+  满秩时优先使用 `lstsq` op，否则使用内建 QR / SVD CPU fallback；
 - `linalg.pseudo_inverse` 通过 SVD 计算 Moore-Penrose 伪逆，返回
-  `cols x rows` 的 Matrix；小于容差的奇异值按 0 处理；需要 `svd` op；
-- `linalg.rank` 通过 SVD 统计大于容差的奇异值数量，返回矩阵秩；需要 `svd` op；
+  `cols x rows` 的 Matrix；小于容差的奇异值按 0 处理；
+- `linalg.rank` 通过 SVD 统计大于容差的奇异值数量，返回矩阵秩；
 - `linalg.condition_number` 通过 SVD 返回最大/最小非零奇异值之比；
-  秩亏时返回 `inf`；需要 `svd` op；
+  秩亏时返回 `inf`；
 - `linalg.spectral_norm` 返回最大奇异值；`linalg.nuclear_norm` 返回奇异值之和；
-  两者都需要 `svd` op；
   按最后一维均分为 `heads` 个头，分别做 attention 后拼接；要求
   `query.cols()` 能被 `heads` 整除；
 - `det` 只接受 `f32` / `f64` 方阵，内部用 `f64` 计算，返回 `float`；

@@ -2023,6 +2023,13 @@ const TypeNode *builtin_function_type(int functype) {
             return poly_builtin({integer(), text()}, tensor_type(), 1);
         case B_linalg_diag:
             return builtin_sig({tensor_type()}, tensor_type());
+        case B_linalg_qr:
+        case B_linalg_svd:
+            return builtin_sig({tensor_type()}, poly_list(tensor_type()));
+        case B_linalg_cholesky:
+            return builtin_sig({tensor_type()}, tensor_type());
+        case B_linalg_lstsq:
+            return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
         case B_math_gcd:
         case B_math_lcm:
             return builtin_sig({integer(), integer()}, integer());

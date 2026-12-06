@@ -693,7 +693,12 @@ enum bifs {
     B_tensor_seed,
     B_tensor_sort,
     B_tensor_argsort,
-    B_tensor_top_k
+    B_tensor_top_k,
+    /* Appended native linalg fallbacks. */
+    B_linalg_qr,
+    B_linalg_svd,
+    B_linalg_cholesky,
+    B_linalg_lstsq
 };
 
 #endif

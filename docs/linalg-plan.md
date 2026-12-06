@@ -442,7 +442,7 @@ OpenMP
 tensor/linalg 异步包装
 ```
 
-这些能力不在本计划内，必须重新做按需决策。QR / SVD / LAPACKE 已作为可选 tensor plugin 落地；CUDA / OpenMP / 异步包装仍未实现。
+这些能力不在本计划内，按需触发。QR / SVD / Cholesky / lstsq 已提供内建 CPU fallback；OpenBLAS/LAPACK 插件作为可选高性能后端；CUDA / OpenMP / 异步包装未实现。
 
 ## 12. 实施状态
 
@@ -456,7 +456,7 @@ L0–L5 已完成：
 - 文档、静态签名、脚本测试和原生 LU 测试
 - Windows 全量 ctest、AST / VM / JIT、ASan / UBSan 验证
 
-QR / SVD / Eigh / eig / eigvals / Cholesky / lstsq 已通过可选 tensor plugin（OpenBLAS/LAPACK）提供；CUDA / OpenMP / 异步包装仍为按需能力，不在本计划内。
+QR / SVD / Cholesky / lstsq 已提供内建 f32 / f64 CPU fallback；OpenBLAS/LAPACK 插件作为可选高性能后端；Eigh / eig / eigvals 与 complex 高级分解仍依赖插件。
 
 ## 13. 基础矩阵库目标与 B1–B7
 
@@ -528,7 +528,7 @@ GPU / OpenBLAS / LAPACK
 tensor/linalg 异步包装
 ```
 
-这些能力不属于当前基础矩阵库目标；其中 QR / SVD / Cholesky / 最小二乘等已通过可选 tensor plugin 提供，其余仍按需决策，不能用“完整矩阵库”作为默认完成标准。
+这些能力不属于当前基础矩阵库目标；其中 QR / SVD / Cholesky / 最小二乘已提供内建 CPU fallback，OpenBLAS/LAPACK 插件仍作为可选高性能后端；Eigh / eig / eigvals 继续依赖可选插件，不能用“完整矩阵库”作为默认完成标准。
 
 `std.linalg` 另提供可选的 `ComplexVector` / `ComplexMatrix` 脚本封装，内部当前使用两个实数 `Vector` / `Matrix` 表示实部和虚部；tensor 核心已支持交错的 `complex64` / `complex128`，包装层迁移到单 complex tensor 另行评估。参考 OpenBLAS 插件通过 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals` op 在插件边界打包为交错复数 buffer 后调用 LAPACK。
 
@@ -544,4 +544,20 @@ B6 便捷构造
 B7 文档与测试
 ```
 
-B1–B7 已完成，基础矩阵库 API 收尾完成。QR / SVD / Eigh / eig / eigvals / Cholesky / lstsq 已通过可选 tensor plugin 接入；新的 backend 或大规模并行仍按需评估。
+QR / SVD / Cholesky / lstsq 已提供内建 f32 / f64 CPU fallback；OpenBLAS/LAPACK 插件作为可选高性能后端；Eigh / eig / eigvals 与 complex 高级分解仍依赖插件。
+
+### 13.5 P2 原生 fallback
+
+已实现：
+
+```text
+QR          Householder，f32 / f64，约化 Q(m,k) / R(k,n)
+Cholesky    下三角分解，非正定报 linalg.not_positive_definite
+SVD         one-sided Jacobi，f32 / f64，约化 U(m,k) / S(k) / Vt(k,n)
+lstsq       m >= n；满秩与秩亏均可用，秩亏返回最小范数解
+rank / condition / pseudo_inverse / spectral_norm / nuclear_norm
+            通过默认 SVD 可用
+```
+
+插件注册对应 op 时优先使用插件；没有插件时 `qr` / `svd` / `cholesky` /
+`lstsq` 不再报 `linalg.unsupported`。

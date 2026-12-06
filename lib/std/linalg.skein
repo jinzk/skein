@@ -585,24 +585,23 @@ package linalg {
   export func qr(a: Matrix) {
     let value = a.to_tensor();
     let op = _extension_name("qr", value);
-    if (!std.tensor.has_op(op)) {
-      std.error.fail!(std.error.new(
-        "linalg.unsupported",
-        "qr requires a tensor plugin registering the qr op"));
+    if (std.tensor.has_op(op)) {
+      let outputs = std.tensor.call(op, [value]);
+      return [Matrix.new(outputs[0]), Matrix.new(outputs[1])];
     }
-    let outputs = std.tensor.call(op, [value]);
+    let outputs = std._linalg.qr(value);
     return [Matrix.new(outputs[0]), Matrix.new(outputs[1])];
   }
 
   export func svd(a: Matrix) {
     let value = a.to_tensor();
     let op = _extension_name("svd", value);
-    if (!std.tensor.has_op(op)) {
-      std.error.fail!(std.error.new(
-        "linalg.unsupported",
-        "svd requires a tensor plugin registering the svd op"));
+    if (std.tensor.has_op(op)) {
+      let outputs = std.tensor.call(op, [value]);
+      return [Matrix.new(outputs[0]), Vector.new(outputs[1]),
+              Matrix.new(outputs[2])];
     }
-    let outputs = std.tensor.call(op, [value]);
+    let outputs = std._linalg.svd(value);
     return [Matrix.new(outputs[0]), Vector.new(outputs[1]),
             Matrix.new(outputs[2])];
   }
@@ -634,12 +633,10 @@ package linalg {
   export func cholesky(a: Matrix): Matrix {
     let value = a.to_tensor();
     let op = _extension_name("cholesky", value);
-    if (!std.tensor.has_op(op)) {
-      std.error.fail!(std.error.new(
-        "linalg.unsupported",
-        "cholesky requires a tensor plugin registering the cholesky op"));
+    if (std.tensor.has_op(op)) {
+      return Matrix.new(std.tensor.call(op, [value]));
     }
-    return Matrix.new(std.tensor.call(op, [value]));
+    return Matrix.new(std._linalg.cholesky(value));
   }
 
   export func spectral_norm(a: Matrix): number {
@@ -716,24 +713,17 @@ package linalg {
     }
     let value_a = a.to_tensor();
     let value_b = b.to_tensor();
-    let svd_op = _extension_name("svd", value_a);
-    if (std.tensor.has_op(svd_op) && rank(a) < a.cols()) {
-      let b_column = std.tensor.reshape(value_b, [b.len(), 1]);
-      let x = std.tensor.matmul(
-        pseudo_inverse(a).to_tensor(), b_column);
-      return Vector.new(std.tensor.reshape(x, [a.cols()]));
-    }
     let lstsq_op = _extension_name("lstsq", value_a);
     if (std.tensor.has_op(lstsq_op)) {
+      if (rank(a) < a.cols()) {
+        let b_column = std.tensor.reshape(value_b, [b.len(), 1]);
+        let x = std.tensor.matmul(
+          pseudo_inverse(a).to_tensor(), b_column);
+        return Vector.new(std.tensor.reshape(x, [a.cols()]));
+      }
       return Vector.new(std.tensor.call(lstsq_op, [value_a, value_b]));
     }
-    let factors = qr(a);
-    let q = factors[0].to_tensor();
-    let r = factors[1].to_tensor();
-    let b_column = std.tensor.reshape(b.to_tensor(), [b.len(), 1]);
-    let qtb = std.tensor.matmul(std.tensor.transpose(q), b_column);
-    let x = std._linalg.solve(r, qtb);
-    return Vector.new(std.tensor.reshape(x, [a.cols()]));
+    return Vector.new(std._linalg.lstsq(value_a, value_b));
   }
 
   export func pseudo_inverse(a: Matrix): Matrix {

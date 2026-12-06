@@ -1,6 +1,6 @@
 # 线性代数与 ML 目标状态
 
-状态：P1 完成；P2 / P3 待推进。
+状态：P2 完成；P3 待推进。
 
 本文件定义 tensor / linalg / nn 的长期边界。目标是提供**足够完备的基础功能**，
 让用户可以在上层实现自己的 layer、model、runtime 和训练系统；核心不追求成为
@@ -36,8 +36,10 @@ L4 User / Model Libraries
 
 - `Vector` / `Matrix` 是 `tensor` 的薄包装；
 - 默认 CPU 实现：LU / det / solve / inverse / QR / Cholesky / lstsq；
+- 原生 SVD（one-sided Jacobi）作为 rank / condition / pseudo_inverse /
+  spectral_norm / nuclear_norm 的默认后端；插件注册 `svd` op 时优先使用插件；
+- Eigh / eig / eigvals 由可选插件提供；
 - norm / rank / condition number；
-- SVD / Eigh / eig 等高级分解可由可选插件提供；
 - 没有插件时，高级 op 报明确的 unavailable 错误，而不是静默失败。
 
 ### L3 NN Primitives
@@ -181,16 +183,18 @@ axis 归约通过可选 `keepdim` 保留长度 1 的轴；`*_axis` 与 flat `arg
 命名用于避免破坏既有 `sum(t) -> number` 的静态类型。元素逐元素广播仍要求
 shape 一致，需要广播时先显式 `broadcast_to`。
 
-### P2 Linalg 默认 fallback
+### P2 Linalg 默认 fallback（已完成）
 
 ```text
-QR
-Cholesky
-lstsq
-rank / condition
+QR：内建 Householder，f32 / f64
+Cholesky：内建下三角分解，非正定报 linalg.not_positive_definite
+SVD：内建 one-sided Jacobi，f32 / f64
+lstsq：满秩走 QR / SVD，秩亏走 SVD 伪逆
+rank / condition / pseudo_inverse / spectral_norm / nuclear_norm：默认可用
 ```
 
-SVD / eig 继续作为可选插件能力。
+插件注册对应 op 时优先使用插件；`eigh` / `eig` / `eigvals` 仍需要插件。
+原生 fallback 覆盖 `f32` / `f64` 实矩阵；complex 高级分解继续由插件提供。
 
 ### P3 NN 原语收口
 

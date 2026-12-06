@@ -404,6 +404,10 @@ value_t *build_namespace_impl() {
             {"inverse", B_linalg_inverse},
             {"identity", B_linalg_identity},
             {"diag", B_linalg_diag},
+            {"qr", B_linalg_qr},
+            {"svd", B_linalg_svd},
+            {"cholesky", B_linalg_cholesky},
+            {"lstsq", B_linalg_lstsq},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("_console"),

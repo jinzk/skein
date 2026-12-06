@@ -161,6 +161,83 @@ struct value_t *call_linalg_builtin(
                 return raise_linalg_error(error);
             return newtensorval(std::move(result));
         }
+        case B_linalg_qr: {
+            if (args.size() != 1) {
+                yyerror("std._linalg.qr expects 1 argument, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            struct tensor_value_t *value =
+                require_tensor(args[0], "std._linalg.qr");
+            if (!value)
+                return NULL;
+            tensor_storage_ptr q;
+            tensor_storage_ptr r;
+            tensor_error error;
+            if (!tensor_qr(value->value.read(), &q, &r, &error))
+                return raise_linalg_error(error);
+            struct list_value_t *out = newlistval();
+            out->payload->items.push_back(newtensorval(std::move(q)));
+            out->payload->items.push_back(newtensorval(std::move(r)));
+            return (struct value_t *)out;
+        }
+        case B_linalg_svd: {
+            if (args.size() != 1) {
+                yyerror("std._linalg.svd expects 1 argument, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            struct tensor_value_t *value =
+                require_tensor(args[0], "std._linalg.svd");
+            if (!value)
+                return NULL;
+            tensor_storage_ptr u;
+            tensor_storage_ptr s;
+            tensor_storage_ptr vt;
+            tensor_error error;
+            if (!tensor_svd(value->value.read(), &u, &s, &vt, &error))
+                return raise_linalg_error(error);
+            struct list_value_t *out = newlistval();
+            out->payload->items.push_back(newtensorval(std::move(u)));
+            out->payload->items.push_back(newtensorval(std::move(s)));
+            out->payload->items.push_back(newtensorval(std::move(vt)));
+            return (struct value_t *)out;
+        }
+        case B_linalg_cholesky: {
+            if (args.size() != 1) {
+                yyerror("std._linalg.cholesky expects 1 argument, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            struct tensor_value_t *value =
+                require_tensor(args[0], "std._linalg.cholesky");
+            if (!value)
+                return NULL;
+            tensor_storage_ptr result;
+            tensor_error error;
+            if (!tensor_cholesky(value->value.read(), &result, &error))
+                return raise_linalg_error(error);
+            return newtensorval(std::move(result));
+        }
+        case B_linalg_lstsq: {
+            if (args.size() != 2) {
+                yyerror("std._linalg.lstsq expects 2 arguments, got %d",
+                        (int)args.size());
+                return NULL;
+            }
+            struct tensor_value_t *left =
+                require_tensor(args[0], "std._linalg.lstsq");
+            struct tensor_value_t *right =
+                require_tensor(args[1], "std._linalg.lstsq");
+            if (!left || !right)
+                return NULL;
+            tensor_storage_ptr result;
+            tensor_error error;
+            if (!tensor_lstsq(left->value.read(), right->value.read(),
+                              &result, &error))
+                return raise_linalg_error(error);
+            return newtensorval(std::move(result));
+        }
         case B_linalg_identity: {
             if (args.size() < 1 || args.size() > 2) {
                 yyerror("std._linalg.identity expects 1 or 2 arguments, got %d",

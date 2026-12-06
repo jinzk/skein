@@ -605,4 +605,165 @@ ts_test("complex shape and dtype errors", func() {
   }), "tensor.shape_mismatch");
 });
 
+ts_test("native qr fallback", func() {
+  let tall = linalg.matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
+  let factors = linalg.qr(tall);
+  ts_eq(std.tensor.shape(factors[0].to_tensor()), [3, 2]);
+  ts_eq(std.tensor.shape(factors[1].to_tensor()), [2, 2]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(factors[0].to_tensor(), factors[1].to_tensor()),
+    tall.to_tensor()));
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(std.tensor.transpose(factors[0].to_tensor()),
+                      factors[0].to_tensor()),
+    linalg.identity(2).to_tensor()));
+
+  let wide = linalg.matrix([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
+  let wf = linalg.qr(wide);
+  ts_eq(std.tensor.shape(wf[0].to_tensor()), [2, 2]);
+  ts_eq(std.tensor.shape(wf[1].to_tensor()), [2, 3]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(wf[0].to_tensor(), wf[1].to_tensor()),
+    wide.to_tensor()));
+
+  let tall32 = linalg.matrix(
+    [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], "f32");
+  let qf = linalg.qr(tall32);
+  ts_eq(std.tensor.dtype(qf[0].to_tensor()), "f32");
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(qf[0].to_tensor(), qf[1].to_tensor()),
+    tall32.to_tensor()));
+
+  let empty = Matrix.new(std.tensor.zeros([0, 0]));
+  let ef = linalg.qr(empty);
+  ts_eq(std.tensor.shape(ef[0].to_tensor()), [0, 0]);
+  ts_eq(std.tensor.shape(ef[1].to_tensor()), [0, 0]);
+});
+
+ts_test("native svd fallback", func() {
+  let tall = linalg.matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
+  let factors = linalg.svd(tall);
+  let u = factors[0].to_tensor();
+  let s = factors[1].to_tensor();
+  let vt = factors[2].to_tensor();
+  ts_eq(std.tensor.shape(u), [3, 2]);
+  ts_eq(std.tensor.shape(s), [2]);
+  ts_eq(std.tensor.shape(vt), [2, 2]);
+  let singular = std.tensor.to_list(s);
+  ts_true(singular[0] >= singular[1]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(
+      std.tensor.matmul(u, linalg.diag(factors[1]).to_tensor()), vt),
+    tall.to_tensor()));
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(std.tensor.transpose(u), u),
+    linalg.identity(2).to_tensor()));
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(vt, std.tensor.transpose(vt)),
+    linalg.identity(2).to_tensor()));
+
+  let wide = linalg.matrix([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
+  let wf = linalg.svd(wide);
+  ts_eq(std.tensor.shape(wf[0].to_tensor()), [2, 2]);
+  ts_eq(std.tensor.shape(wf[1].to_tensor()), [2]);
+  ts_eq(std.tensor.shape(wf[2].to_tensor()), [2, 3]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(
+      std.tensor.matmul(wf[0].to_tensor(),
+                        linalg.diag(wf[1]).to_tensor()),
+      wf[2].to_tensor()),
+    wide.to_tensor()));
+
+  let deficient = linalg.matrix(
+    [[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]]);
+  let df = linalg.svd(deficient);
+  ts_true(std.math.abs(std.tensor.get(df[1].to_tensor(), 1)) < 0.000000001);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(std.tensor.transpose(df[0].to_tensor()),
+                      df[0].to_tensor()),
+    linalg.identity(2).to_tensor()));
+
+  let zero = Matrix.new(std.tensor.zeros([2, 2]));
+  let zf = linalg.svd(zero);
+  ts_eq(std.tensor.to_list(zf[1].to_tensor()), [0.0, 0.0]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(std.tensor.transpose(zf[0].to_tensor()),
+                      zf[0].to_tensor()),
+    linalg.identity(2).to_tensor()));
+});
+
+ts_test("native cholesky fallback", func() {
+  let spd = linalg.matrix([[4.0, 2.0], [2.0, 3.0]]);
+  let lower = linalg.cholesky(spd).to_tensor();
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(
+      lower, std.tensor.contiguous(std.tensor.transpose(lower))),
+    spd.to_tensor()));
+
+  let spd32 = linalg.matrix([[4.0, 2.0], [2.0, 3.0]], "f32");
+  let lower32 = linalg.cholesky(spd32).to_tensor();
+  ts_eq(std.tensor.dtype(lower32), "f32");
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(
+      lower32, std.tensor.contiguous(std.tensor.transpose(lower32))),
+    spd32.to_tensor()));
+
+  ts_eq(linalg_error_kind(func() {
+    linalg.cholesky(linalg.matrix([[1.0, 2.0], [2.0, 1.0]]));
+  }), "linalg.not_positive_definite");
+  ts_eq(linalg_error_kind(func() {
+    linalg.cholesky(linalg.matrix([[1.0, 2.0, 3.0]]));
+  }), "linalg.not_square");
+});
+
+ts_test("native least squares fallback", func() {
+  let a = linalg.matrix([[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]]);
+  let b = linalg.vector([1.0, 2.0, 2.0]);
+  ts_true(linalg_near(linalg.least_squares(a, b).get(0), 2.0 / 3.0));
+  ts_true(linalg_near(linalg.least_squares(a, b).get(1), 0.5));
+
+  let deficient = linalg.matrix(
+    [[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]]);
+  let minimum_norm = linalg.least_squares(
+    deficient, linalg.vector([1.0, 2.0, 3.0]));
+  ts_true(linalg_near(minimum_norm.get(0), 0.2));
+  ts_true(linalg_near(minimum_norm.get(1), 0.4));
+
+  let a32 = linalg.matrix(
+    [[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]], "f32");
+  let b32 = linalg.vector([1.0, 2.0, 2.0], "f32");
+  ts_eq(std.tensor.dtype(
+          linalg.least_squares(a32, b32).to_tensor()), "f32");
+
+  ts_eq(linalg_error_kind(func() {
+    linalg.least_squares(
+      linalg.matrix([[1.0, 2.0, 3.0]]), linalg.vector([1.0]));
+  }), "linalg.shape_mismatch");
+  ts_eq(linalg_error_kind(func() {
+    linalg.least_squares(
+      linalg.matrix([[1.0], [2.0]]), linalg.vector([1.0, 2.0, 3.0]));
+  }), "linalg.shape_mismatch");
+});
+
+ts_test("native rank condition and norms", func() {
+  let a = linalg.matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
+  ts_eq(linalg.rank(a), 2);
+  let singular = linalg.matrix([[1.0, 2.0], [2.0, 4.0]]);
+  ts_eq(linalg.rank(singular), 1);
+  ts_true(std.math.is_inf(linalg.condition_number(singular)));
+
+  let diagonal = linalg.matrix([[1.0, 0.0], [0.0, 2.0]]);
+  ts_true(linalg_near(linalg.condition_number(diagonal), 2.0));
+  ts_true(linalg_near(linalg.spectral_norm(diagonal), 2.0));
+  ts_true(linalg_near(linalg.nuclear_norm(diagonal), 3.0));
+
+  let pinv = linalg.pseudo_inverse(a);
+  ts_eq(std.tensor.shape(pinv.to_tensor()), [2, 3]);
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(
+      std.tensor.matmul(a.to_tensor(), pinv.to_tensor()),
+      a.to_tensor()),
+    a.to_tensor()));
+});
+
 ts_finish();

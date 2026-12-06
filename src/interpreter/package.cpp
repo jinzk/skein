@@ -1369,6 +1369,12 @@ struct std_module_entry {
     bool script = false;
 };
 
+bool std_feature_known(const std::string &name) {
+    static const std::set<std::string> known = {
+        "SKEIN_ENABLE_FFI", "SKEIN_ENABLE_DB", "SKEIN_ENABLE_TLS"};
+    return known.count(name) != 0;
+}
+
 bool std_feature_enabled(const std::string &name) {
     static const std::set<std::string> features = [] {
         std::set<std::string> enabled;
@@ -1389,6 +1395,7 @@ bool std_feature_enabled(const std::string &name) {
 bool parse_std_modules(std::vector<std_module_entry> &entries,
                        std::string &error) {
     std::string text(kStdModulesSource);
+    std::set<std::string> seen;
     std::size_t pos = 0;
     int line_number = 0;
     while (pos <= text.size()) {
@@ -1430,6 +1437,11 @@ bool parse_std_modules(std::vector<std_module_entry> &entries,
         }
         std_module_entry entry;
         entry.name = parts[1];
+        if (!seen.insert(entry.name).second) {
+            error = "duplicate std module '" + entry.name + "' at line " +
+                    std::to_string(line_number);
+            return false;
+        }
         if (parts[3] == "native") {
             entry.script = false;
         } else if (parts[3] == "script") {
@@ -1443,6 +1455,11 @@ bool parse_std_modules(std::vector<std_module_entry> &entries,
             if (parts.size() != 6 || parts[4] != "if") {
                 error = "invalid std module condition at line " +
                         std::to_string(line_number);
+                return false;
+            }
+            if (!std_feature_known(parts[5])) {
+                error = "unknown std module condition '" + parts[5] +
+                        "' at line " + std::to_string(line_number);
                 return false;
             }
             if (!std_feature_enabled(parts[5]))

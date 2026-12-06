@@ -3644,10 +3644,12 @@ static http_protocol_config make_http_protocol_config(
         result.connection = [force_h2](value_t *stream, value_t *handler,
                                        http_server_state *st) {
             std::string negotiated;
+#ifdef SKEIN_ENABLE_TLS
             value_t *selected = call_tls(B_tls_alpn, {dupval(stream)});
             if (selected && selected->type == T_string)
                 negotiated = ((string_value_t *)selected)->value;
             freeval(selected);
+#endif
             if (negotiated == "h2") {
                 serve_http2_connection(stream, handler, st);
                 return;

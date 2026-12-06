@@ -176,16 +176,35 @@ def module_list(text, label):
 STD_MODULE_MANIFEST = STD_SOURCE_DIR / "modules.skein"
 
 
+STD_MODULE_FEATURES = {
+    "SKEIN_ENABLE_FFI", "SKEIN_ENABLE_DB", "SKEIN_ENABLE_TLS",
+}
+
+
 def std_manifest_modules():
     modules = {}
-    for line in read(STD_MODULE_MANIFEST).splitlines():
+    for line_number, line in enumerate(
+            read(STD_MODULE_MANIFEST).splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
         parts = line.split()
-        if len(parts) < 4 or parts[0] != "module" or parts[2] != "=":
+        if (len(parts) < 4 or parts[0] != "module" or parts[2] != "=" or
+                parts[3].rstrip(";") not in ("native", "script")):
+            fail(f"lib/std/modules.skein:{line_number}: invalid entry")
             continue
-        modules[parts[1]] = parts[3].rstrip(";")
+        name = parts[1]
+        kind = parts[3].rstrip(";")
+        if name in modules:
+            fail(f"lib/std/modules.skein:{line_number}: duplicate module "
+                 f"'{name}'")
+            continue
+        if len(parts) > 4:
+            if (len(parts) != 6 or parts[4] != "if" or
+                    parts[5].rstrip(";") not in STD_MODULE_FEATURES):
+                fail(f"lib/std/modules.skein:{line_number}: invalid condition")
+                continue
+        modules[name] = kind
     return modules
 
 

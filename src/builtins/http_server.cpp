@@ -8,6 +8,7 @@
 #include "platform.h"
 #include "process_spawn.h"
 #include "runtime_context.h"
+#include "thread_channel.h"
 #include "runtime_state.h"
 #include "worker_pool.h"
 
@@ -485,6 +486,335 @@ const native_type kProcessServerType = {
 value_t *new_process_server_value(
     const std::shared_ptr<process_server_state> &server) {
     return newuserdataval(&kProcessServerType, server);
+}
+
+std::string thread_server_describe(const void *) {
+    return "<thread_server>";
+}
+
+bool thread_server_wait(thread_server_state *server, long long timeout_ms) {
+#if SKEIN_HAS_REUSE_PORT
+    if (server->reuse)
+        return server->reuse->wait_server(timeout_ms);
+#endif
+    if (!server->server_task)
+        return true;
+    return http_server_await_timeout(server->server_task, timeout_ms);
+}
+
+void thread_server_finish(thread_server_state *server) {
+#if SKEIN_HAS_REUSE_PORT
+    if (server->reuse) {
+        server->reuse->join_server();
+        return;
+    }
+#endif
+    server->server_task = nullptr;
+    thread_pool_link_join(server->pool);
+}
+
+void thread_server_force(thread_server_state *server) {
+    if (server->http && server->http->force_stop)
+        server->http->force_stop->store(true);
+#if SKEIN_HAS_REUSE_PORT
+    if (server->reuse)
+        return;
+#endif
+    http_server_close_tracked_connections(server->http);
+}
+
+bool thread_server_shutdown(thread_server_state *server, long long timeout_ms,
+                            long long &served) {
+    {
+        std::lock_guard<std::mutex> lock(server->mutex);
+        if (server->joined) {
+            served = server->http && server->http->shared
+                         ? server->http->shared->served.load()
+                         : 0;
+            return true;
+        }
+    }
+    if (server->http && server->http->shared)
+        server->http->shared->stopping.store(true);
+    timeout_ms = http_server_drain_effective_timeout(timeout_ms);
+    if (!thread_server_wait(server, timeout_ms)) {
+        thread_server_force(server);
+        if (!thread_server_wait(server, http_server_shutdown_force_grace_ms()))
+            return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(server->mutex);
+        server->joined = true;
+    }
+    thread_server_finish(server);
+    served = server->http && server->http->shared
+                 ? server->http->shared->served.load()
+                 : 0;
+    return true;
+}
+
+value_t *thread_server_get_field(value_t *self, void *data,
+                                 const char *name) {
+    thread_server_state *raw = static_cast<thread_server_state *>(data);
+    if (!raw || !name) {
+        yyerror("std.http.ThreadServer has no such field");
+        return nullptr;
+    }
+    std::shared_ptr<thread_server_state> server = raw->shared_from_this();
+    auto method = [server, self](
+        std::function<value_t *(const std::vector<value_t *> &)> call) {
+        value_t *fn = newnativeval(std::move(call), server);
+        native_add_child(fn, self);
+        return fn;
+    };
+
+    if (std::strcmp(name, "stop") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                if (!args.empty()) {
+                    yyerror("ThreadServer.stop expects no arguments");
+                    return (value_t *)nullptr;
+                }
+                std::lock_guard<std::mutex> lock(server->mutex);
+                if (server->http && server->http->shared)
+                    server->http->shared->stopping.store(true);
+                return newnull();
+            });
+    }
+    if (std::strcmp(name, "join") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                long long timeout_ms = 0;
+                if (args.size() > 1) {
+                    yyerror("ThreadServer.join expects 0 or 1 argument");
+                    return (value_t *)nullptr;
+                }
+                if (args.size() == 1) {
+                    if (args[0]->type != T_int ||
+                        ((int_value_t *)args[0])->value < 0) {
+                        yyerror("ThreadServer.join timeout must be a "
+                                "non-negative integer");
+                        return (value_t *)nullptr;
+                    }
+                    timeout_ms = ((int_value_t *)args[0])->value;
+                }
+                bool should_join = false;
+                {
+                    std::lock_guard<std::mutex> lock(server->mutex);
+                    should_join = !server->joined;
+                }
+                if (should_join) {
+                    if (!thread_server_wait(server.get(), timeout_ms)) {
+                        yyerror("std.http.ThreadServer.join timed out");
+                        return (value_t *)nullptr;
+                    }
+                    {
+                        std::lock_guard<std::mutex> lock(server->mutex);
+                        server->joined = true;
+                    }
+                    thread_server_finish(server.get());
+                }
+                long long served =
+                    server->http && server->http->shared
+                        ? server->http->shared->served.load()
+                        : 0;
+                return newintval(served);
+            });
+    }
+    if (std::strcmp(name, "shutdown") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                long long timeout_ms = 0;
+                if (args.size() > 1) {
+                    yyerror("ThreadServer.shutdown expects 0 or 1 argument");
+                    return (value_t *)nullptr;
+                }
+                if (args.size() == 1) {
+                    if (args[0]->type != T_int ||
+                        ((int_value_t *)args[0])->value < 0) {
+                        yyerror("ThreadServer.shutdown timeout must be a "
+                                "non-negative integer");
+                        return (value_t *)nullptr;
+                    }
+                    timeout_ms = ((int_value_t *)args[0])->value;
+                }
+                long long served = 0;
+                if (!thread_server_shutdown(server.get(), timeout_ms,
+                                            served)) {
+                    yyerror("std.http.ThreadServer.shutdown timed out");
+                    return (value_t *)nullptr;
+                }
+                return newintval(served);
+            });
+    }
+    if (std::strcmp(name, "stats") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                if (!args.empty()) {
+                    yyerror("ThreadServer.stats expects no arguments");
+                    return (value_t *)nullptr;
+                }
+                value_t *stats = nullptr;
+#if SKEIN_HAS_REUSE_PORT
+                if (server->reuse) {
+                    std::shared_ptr<http_shared_state> shared =
+                        server->reuse->shared_state();
+                    long long workers =
+                        (long long)server->reuse->workers();
+                    long long alive = server->reuse->alive_workers();
+                    stats = (value_t *)newdictval();
+                    dict_set(stats, "size", newintval(workers));
+                    dict_set(stats, "workers", newintval(workers));
+                    dict_set(stats, "ready", newintval(alive));
+                    dict_set(stats, "alive", newintval(alive));
+                    dict_set(stats, "dead",
+                             newintval(workers > alive ? workers - alive : 0));
+                    dict_set(stats, "restarts", newintval(0));
+                    dict_set(stats, "restart_limit", newintval(0));
+                    dict_set(stats, "submitted",
+                             newintval(shared
+                                           ? shared->claimed.load()
+                                           : 0));
+                    dict_set(stats, "completed",
+                             newintval(
+                                 server->reuse->completed_requests()));
+                    dict_set(stats, "failed",
+                             newintval(server->reuse->failed_requests()));
+                    dict_set(stats, "active",
+                             newintval(server->reuse->active_requests()));
+                    dict_set(stats, "queued", newintval(0));
+                    dict_set(stats, "served",
+                             newintval(shared
+                                           ? shared->served.load()
+                                           : 0));
+                    dict_set(stats, "stopping",
+                             newboolval(shared
+                                            ? shared->stopping.load()
+                                            : false));
+                    dict_set(stats, "connections",
+                             newintval(shared
+                                           ? shared->active_connections.load()
+                                           : 0));
+                    dict_set(stats, "strategy",
+                             newstrval(server->strategy.c_str()));
+                    dict_set(stats, "max_requests",
+                             newintval(
+                                 (long long)server->reuse->max_requests()));
+                    return stats;
+                }
+#endif
+                stats = thread_pool_link_stats(server->pool);
+                if (!stats)
+                    return (value_t *)nullptr;
+                dict_set(stats, "served",
+                         newintval(server->http && server->http->shared
+                                       ? server->http->shared->served.load()
+                                       : 0));
+                dict_set(stats, "stopping",
+                         newboolval(server->http && server->http->shared
+                                        ? server->http->shared->stopping.load()
+                                        : false));
+                dict_set(stats, "connections",
+                         newintval(server->http && server->http->shared
+                                       ? server->http->shared
+                                             ->active_connections.load()
+                                       : 0));
+                dict_set(stats, "strategy",
+                         newstrval(server->strategy.c_str()));
+                dict_set(stats, "max_requests",
+                         newintval(server->http
+                                       ? server->http->max_requests
+                                       : 0));
+                return stats;
+            });
+    }
+    if (std::strcmp(name, "strategy") == 0)
+        return newstrval(server->strategy.c_str());
+    if (std::strcmp(name, "served") == 0)
+        return newintval(server->http && server->http->shared
+                             ? server->http->shared->served.load()
+                             : 0);
+    if (std::strcmp(name, "capabilities") == 0) {
+        bool http2 =
+            server->http && server->http->http2_enabled;
+        bool stream_body =
+            server->strategy == "reuse_port" && server->http &&
+            server->http->stream_request_body;
+        return http_server_capabilities_value(http_server_make_capabilities(
+            server->strategy, server->tls, http2, stream_body));
+    }
+
+    yyerror("std.http.ThreadServer has no field %s", name);
+    return nullptr;
+}
+
+void thread_server_for_each_child(
+    const void *data,
+    const std::function<void(const struct value_t *child)> &visit) {
+    const thread_server_state *server =
+        static_cast<const thread_server_state *>(data);
+    if (server && server->on_request_body)
+        visit(server->on_request_body);
+}
+
+/* Compatibility entry point for callers that only hold the payload. */
+value_t *thread_server_get_field_plain(void *data, const char *name) {
+    return thread_server_get_field(nullptr, data, name);
+}
+
+const native_type kThreadServerType = {
+    "thread_server",
+    thread_server_describe,
+    nullptr,
+    thread_server_get_field_plain,
+    nullptr,
+    thread_server_for_each_child,
+    thread_server_get_field,
+};
+
+value_t *new_thread_server_value(
+    const std::shared_ptr<thread_server_state> &server) {
+    return newuserdataval(&kThreadServerType, server);
+}
+
+std::shared_ptr<http_shared_state> map_shared_state_file(
+    const std::string &path, bool create, std::string &error) {
+#if defined(_WIN32)
+    (void)path;
+    (void)create;
+    error = "shared state is not supported on this platform";
+    return nullptr;
+#else
+    int fd = ::open(path.c_str(), O_RDWR | O_CREAT, 0600);
+    if (fd < 0) {
+        error = "cannot open shared state: " +
+                std::string(std::strerror(errno));
+        return nullptr;
+    }
+    if (::ftruncate(fd, (off_t)sizeof(http_shared_state)) != 0) {
+        int saved = errno;
+        ::close(fd);
+        error = "cannot size shared state: " +
+                std::string(std::strerror(saved));
+        return nullptr;
+    }
+    void *memory = ::mmap(nullptr, sizeof(http_shared_state),
+                          PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    int saved = errno;
+    ::close(fd);
+    if (memory == MAP_FAILED) {
+        error = "cannot map shared state: " +
+                std::string(std::strerror(saved));
+        return nullptr;
+    }
+    auto *state = reinterpret_cast<http_shared_state *>(memory);
+    if (create)
+        new (state) http_shared_state();
+    return std::shared_ptr<http_shared_state>(
+        state, [](http_shared_state *value) {
+            ::munmap(value, sizeof(http_shared_state));
+        });
+#endif
 }
 
 static std::string unified_server_describe(const void *data) {
@@ -1324,3 +1654,7 @@ value_t *http_server_create(
     return http_server_wrap_state(st);
 }
 
+std::shared_ptr<http_shared_state> http_server_map_shared_state_file(
+    const std::string &path, bool create, std::string &error) {
+    return map_shared_state_file(path, create, error);
+}

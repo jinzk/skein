@@ -1,5 +1,6 @@
 ﻿#include "http.h"
 #include "http_server_internal.h"
+#include "tls_server_options.h"
 #include "io_options.h"
 
 #include "net_internal.h"
@@ -2698,69 +2699,23 @@ value_t *http_listen(const std::vector<value_t *> &args) {
     return server;
 }
 
-#ifdef SKEIN_ENABLE_TLS
-std::string escape_skein_string(const std::string &text);
-
-struct tls_sni_cert {
-    std::string server_name;
-    std::string cert_file;
-    std::string key_file;
-};
-
-std::string dict_string_field(value_t *dict, const char *key) {
-    value_t *value = dict ? dict_get(dict, key) : NULL;
-    if (!value || value->type != T_string)
-        return std::string();
-    return ((string_value_t *)value)->value;
-}
+using tls_sni_cert = skein_tls_server_options::sni_cert;
 
 bool parse_tls_certs(value_t *dict, const char *who,
                      std::vector<tls_sni_cert> &out) {
-    value_t *value = dict ? dict_get(dict, "certs") : NULL;
-    if (!value || value->type == T_null)
-        return true;
-    if (value->type != T_list) {
-        yyerror("%s certs must be a list", who);
+    std::string parse_error;
+    skein_tls_server_options::options parsed;
+    if (!skein_tls_server_options::parse(dict, who, parsed, parse_error)) {
+        if (!parse_error.empty())
+            yyerror("%s", parse_error.c_str());
         return false;
     }
-    list_value_t *list = (list_value_t *)value;
-    for (size_t i = 0; i < list->payload->items.size(); ++i) {
-        value_t *item = list->payload->items[i];
-        if (!item || item->type != T_dict) {
-            yyerror("%s certs entries must be dicts", who);
-            return false;
-        }
-        tls_sni_cert entry;
-        entry.server_name = dict_string_field(item, "server_name");
-        entry.cert_file =
-            skein_path::resolve(dict_string_field(item, "cert_path"));
-        entry.key_file =
-            skein_path::resolve(dict_string_field(item, "key_path"));
-        if (entry.server_name.empty() || entry.cert_file.empty() ||
-            entry.key_file.empty()) {
-            yyerror("%s certs entries require server_name, cert_path and "
-                    "key_path", who);
-            return false;
-        }
-        if (!skein_path::require_existing_file(entry.cert_file, who) ||
-            !skein_path::require_existing_file(entry.key_file, who))
-            return false;
-        if (entry.server_name.find('*') != std::string::npos &&
-            entry.server_name.rfind("*.", 0) != 0) {
-            yyerror("%s certs wildcard server_name must start with \"*.\"",
-                    who);
-            return false;
-        }
-        for (const tls_sni_cert &existing : out) {
-            if (existing.server_name == entry.server_name) {
-                yyerror("%s certs contains duplicate server_name", who);
-                return false;
-            }
-        }
-        out.push_back(std::move(entry));
-    }
+    out = std::move(parsed.certs);
     return true;
 }
+
+#ifdef SKEIN_ENABLE_TLS
+std::string escape_skein_string(const std::string &text);
 
 #if SKEIN_HAS_REUSE_PORT
 std::string tls_certs_source(const std::vector<tls_sni_cert> &certs) {
@@ -2810,20 +2765,6 @@ value_t *tls_certs_value(const std::vector<tls_sni_cert> &certs) {
     }
     return list;
 }
-#else
-struct tls_sni_cert {
-    std::string server_name;
-    std::string cert_file;
-    std::string key_file;
-};
-bool parse_tls_certs(value_t *, const char *, std::vector<tls_sni_cert> &) {
-    return true;
-}
-#if SKEIN_HAS_REUSE_PORT
-std::string tls_certs_source(const std::vector<tls_sni_cert> &) {
-    return "[]";
-}
-#endif
 #endif
 
 value_t *http_listen_tls(const std::vector<value_t *> &args) {

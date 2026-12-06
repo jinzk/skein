@@ -3827,8 +3827,8 @@ server.serve(config)        -> int
 - `config` 形状与 `std.http.server` 相同，迁移期两者行为一致；
 - `std.http.server` 保留兼容，文档和示例优先使用 `std.server`；
 - server runtime builtin 已注册到 `std._server`；`std.http.server` 仍保留兼容别名；
-  后续 N2b 会把 C++ 实现从 `http.cpp` 拆到独立的 `http_server.cpp`；
-  公开方法保持不变。
+  `http_server.cpp` 已承接 `std.server` 配置解析与入口构造，后续 N2b2 继续拆
+  runtime 实现；公开方法保持不变。
 
 ### 5.4 TLS
 
@@ -3898,6 +3898,12 @@ certs           // 服务端 SNI 证书列表，见下节
 cwd 解析。非字符串抛 `fs.invalid_path`，文件不存在抛 `fs.not_found`，
 权限不足抛 `fs.permission`。URI、`std.config` 的配置键路径和 HTTP request
 `path` 保持原语义，不做本地路径解析。
+
+服务端 TLS 配置在 `std.tls.server`、`std.http.listen_tls`、
+`std.http.serve*` 与 `std.server` 中共享同一套校验：
+`client_auth` 只能是 `none` / `optional` / `required`，非 `none` 时必须提供
+`client_ca_path`；`alpn` 必须是非空短字符串列表；`certs[]` 每项必须包含
+`server_name`、`cert_path`、`key_path`，支持 `*.` 通配符且不允许重复。
 
 mTLS：
 

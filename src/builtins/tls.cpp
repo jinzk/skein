@@ -1,6 +1,7 @@
 #include "tls.h"
 #include "io_options.h"
 #include "path_option.h"
+#include "tls_server_options.h"
 
 #include "ast.h"
 #include "diagnostics.h"
@@ -866,29 +867,6 @@ bool validate_client_paths(value_t *options) {
                                         "std.tls.client", cert_path, key_path);
 }
 
-bool validate_server_paths(value_t *options) {
-    std::string ignored;
-    if (!skein_path::option_file(options, "client_ca_path", "std.tls.server",
-                                 ignored))
-        return false;
-    value_t *certs = dict_get(options, "certs");
-    if (!certs || certs->type != T_list)
-        return true;
-    list_value_t *list = (list_value_t *)certs;
-    for (size_t i = 0; i < list->payload->items.size(); ++i) {
-        value_t *item = list->payload->items[i];
-        if (!item || item->type != T_dict)
-            continue;
-        std::string cert_path;
-        std::string key_path;
-        if (!skein_path::option_file_pair(item, "cert_path", "key_path",
-                                          "std.tls.server", cert_path,
-                                          key_path))
-            return false;
-    }
-    return true;
-}
-
 bool build_alpn_wire(value_t *options, std::string &wire) {
     value_t *value = dict_get(options, "alpn");
     if (!value || value->type == T_null)
@@ -923,12 +901,6 @@ bool build_alpn_wire(value_t *options, std::string &wire) {
  * same listener options, and the servername callback switches the connection
  * to the matching context before the handshake continues.
  * ------------------------------------------------------------------------- */
-
-struct sni_cert_spec {
-    std::string server_name;
-    std::string cert_file;
-    std::string key_file;
-};
 
 struct sni_bundle {
     std::map<std::string, std::shared_ptr<SSL_CTX>> exact;
@@ -990,50 +962,6 @@ int select_sni_cert(SSL *ssl, int *, void *) {
     if (selected)
         SSL_set_SSL_CTX(ssl, selected.get());
     return SSL_TLSEXT_ERR_OK;
-}
-
-bool parse_sni_certs(value_t *options, std::vector<sni_cert_spec> &out,
-                     std::string &error) {
-    value_t *value = dict_get(options, "certs");
-    if (!value || value->type == T_null)
-        return true;
-    if (value->type != T_list) {
-        error = "std.tls.server: certs must be a list";
-        return false;
-    }
-    list_value_t *list = (list_value_t *)value;
-    for (size_t i = 0; i < list->payload->items.size(); ++i) {
-        value_t *item = list->payload->items[i];
-        if (!item || item->type != T_dict) {
-            error = "std.tls.server: certs entries must be dicts";
-            return false;
-        }
-        sni_cert_spec spec;
-        spec.server_name =
-            lowercase_ascii(option_string(item, "server_name"));
-        spec.cert_file = skein_path::resolve(option_string(item, "cert_path"));
-        spec.key_file = skein_path::resolve(option_string(item, "key_path"));
-        if (spec.server_name.empty() || spec.cert_file.empty() ||
-            spec.key_file.empty()) {
-            error = "std.tls.server: certs entries require server_name, "
-                    "cert_path and key_path";
-            return false;
-        }
-        if (spec.server_name.find('*') != std::string::npos &&
-            spec.server_name.rfind("*.", 0) != 0) {
-            error = "std.tls.server: wildcard server_name must start with "
-                    "\"*.\"";
-            return false;
-        }
-        for (const sni_cert_spec &existing : out) {
-            if (existing.server_name == spec.server_name) {
-                error = "std.tls.server: duplicate server_name in certs";
-                return false;
-            }
-        }
-        out.push_back(std::move(spec));
-    }
-    return true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1219,16 +1147,23 @@ SSL_CTX *build_server_ctx(const std::string &cert_file,
     if (!ctx)
         return NULL;
 
-    std::vector<sni_cert_spec> specs;
-    if (!parse_sni_certs(options, specs, error)) {
-        SSL_CTX_free(ctx);
-        return NULL;
+    std::vector<skein_tls_server_options::sni_cert> specs;
+    {
+        std::string parse_error;
+        skein_tls_server_options::options parsed;
+        if (!skein_tls_server_options::parse(
+                options, "std.tls.server", parsed, parse_error)) {
+            error = parse_error;
+            SSL_CTX_free(ctx);
+            return NULL;
+        }
+        specs = std::move(parsed.certs);
     }
     if (specs.empty())
         return ctx;
 
     std::shared_ptr<sni_bundle> bundle = std::make_shared<sni_bundle>();
-    for (const sni_cert_spec &spec : specs) {
+    for (const auto &spec : specs) {
         SSL_CTX *child = build_base_server_ctx(
             spec.cert_file, spec.key_file, options, error);
         if (!child) {
@@ -1268,9 +1203,17 @@ std::map<std::string, server_ctx_entry> g_server_ctx_cache;
 SSL_CTX *acquire_server_ctx(const std::string &cert_file,
                             const std::string &key_file, value_t *options,
                             std::string &error) {
-    std::vector<sni_cert_spec> specs;
-    if (!parse_sni_certs(options, specs, error))
-        return NULL;
+    std::vector<skein_tls_server_options::sni_cert> specs;
+    {
+        std::string parse_error;
+        skein_tls_server_options::options parsed;
+        if (!skein_tls_server_options::parse(
+                options, "std.tls.server", parsed, parse_error)) {
+            error = parse_error;
+            return NULL;
+        }
+        specs = std::move(parsed.certs);
+    }
 
     std::string key = cert_file;
     key.push_back('\0');
@@ -1286,7 +1229,7 @@ SSL_CTX *acquire_server_ctx(const std::string &cert_file,
     };
     add_stamp(cert_file);
     add_stamp(key_file);
-    for (const sni_cert_spec &spec : specs) {
+    for (const skein_tls_server_options::sni_cert &spec : specs) {
         add_stamp(spec.cert_file);
         add_stamp(spec.key_file);
     }
@@ -1505,8 +1448,15 @@ value_t *tls_server(const std::vector<value_t *> &args) {
         yyerror("std.tls.server options must be a dict");
         return NULL;
     }
-    if (!validate_server_paths(options))
+    skein_tls_server_options::options parsed_options;
+    std::string tls_option_error;
+    if (!skein_tls_server_options::parse(
+            options, "std.tls.server", parsed_options,
+            tls_option_error)) {
+        if (!tls_option_error.empty())
+            yyerror("%s", tls_option_error.c_str());
         return NULL;
+    }
     std::string cert_path;
     std::string key_path;
     if (!skein_path::value_file(((string_value_t *)args[1])->value,

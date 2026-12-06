@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a、N2b1 已完成**。N2b2（runtime 实现拆分）及后续阶段按本文推进；当前公开 API 保持兼容。
+状态：**N1、N2a、N2b1、N3 已完成**。N2b2（runtime 实现拆分）及后续阶段按本文推进；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -204,7 +204,7 @@ src/builtins/http_server.cpp     配置入口 + 后续 runtime
 - server runtime 与 HTTP 协议代码的 include 边界清晰。
 - 新增 server 配置测试不依赖 `std.http` 内部布局。
 
-### N3：TLS server options 归一化
+### N3：TLS server options 归一化（已完成）
 
 统一以下入口的 TLS 配置：
 
@@ -227,16 +227,32 @@ std.server config.tls
 }
 ```
 
-产出：
+已完成：
 
-- 共享校验函数 / 文档契约。
-- 错误 kind 统一为 `tls.invalid_option` / `tls.certificate` 等。
-- 三个入口不再各自解释同名字段。
+```text
+src/builtins/tls_server_options.h
+```
+
+共享解析覆盖：
+
+```text
+cert_path / key_path 成对校验
+client_ca_path
+client_auth = none / optional / required
+alpn 列表校验
+certs SNI 条目、通配符、重复 server_name
+路径解析与 fs.* 错误
+```
+
+`std.tls.server`、`std.http.listen_tls`、`std.http.serve*` 和
+`std.server` 的 TLS 配置现在共用同一套字段校验；OpenSSL 上下文构建仍由
+`tls.cpp` 负责。
 
 验收：
 
-- 同一份 TLS 配置在三个入口行为一致。
+- 同一份 TLS 配置在各入口行为一致。
 - mTLS / SNI / ALPN 测试覆盖。
+- TLS off 构建通过。
 
 ### N4：`std.web` 可选拆分
 

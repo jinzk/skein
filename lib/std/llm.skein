@@ -1,0 +1,968 @@
+package llm {
+  import std;
+  import std.linalg;
+  import std.nn;
+  import {Matrix, Vector} from std.linalg;
+  import {LayerNorm} from std.nn;
+
+  export struct KvCache {
+    keys: Matrix;
+    values: Matrix;
+  }
+
+  export struct MultiLayerKvCache {
+    layers: list;
+  }
+
+  export struct Transformer {
+    embedding: Matrix;
+    blocks: list;
+    final_norm: LayerNorm;
+    lm_head: Matrix;
+    position_embedding: any = null;
+    lm_bias: any = null;
+  }
+
+  export func temperature_softmax(v: Vector, temperature: number): Vector {
+    if (temperature <= 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "temperature must be positive"));
+    }
+    let dtype = std.tensor.dtype(v.to_tensor());
+    let scaled = [];
+    for (let value in std.tensor.to_list(v.to_tensor())) {
+      scaled = std.list.append(scaled, value / temperature);
+    }
+    return nn.softmax(linalg.vector(scaled, dtype));
+  }
+
+  export func sample_top_k(logits: Vector, k: int,
+                           temperature: number = 1.0): int {
+    if (k <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "sample_top_k requires k > 0"));
+    }
+    let top = nn.top_k(logits, k);
+    let probabilities = temperature_softmax(logits, temperature);
+    let weights = [];
+    let total = 0.0;
+    for (let index in top["indices"]) {
+      let weight = probabilities.get(index);
+      weights = std.list.append(weights, weight);
+      total = total + weight;
+    }
+    let target = std.random.float() * total;
+    let cumulative = 0.0;
+    let i = 0;
+    while (i < (weights).length()) {
+      cumulative = cumulative + weights[i];
+      if (target <= cumulative) {
+        return top["indices"][i];
+      }
+      i = i + 1;
+    }
+    return top["indices"][(top["indices"]).length() - 1];
+  }
+
+  export func sample_top_p(logits: Vector, p: number,
+                           temperature: number = 1.0): int {
+    if (p <= 0.0 || p > 1.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "top-p must be in (0, 1]"));
+    }
+    let probabilities = temperature_softmax(logits, temperature);
+    let ranked = nn.top_k(logits, logits.len());
+    let weights = [];
+    let total = 0.0;
+    let i = 0;
+    while (i < (ranked["indices"]).length()) {
+      let index = ranked["indices"][i];
+      let weight = probabilities.get(index);
+      weights = std.list.append(weights, weight);
+      total = total + weight;
+      if (total >= p) {
+        i = (ranked["indices"]).length();
+      } else {
+        i = i + 1;
+      }
+    }
+    if (total <= 0.0) {
+      return ranked["indices"][0];
+    }
+    let target = std.random.float() * total;
+    let cumulative = 0.0;
+    i = 0;
+    while (i < (weights).length()) {
+      cumulative = cumulative + weights[i];
+      if (target <= cumulative) {
+        return ranked["indices"][i];
+      }
+      i = i + 1;
+    }
+    return ranked["indices"][(weights).length() - 1];
+  }
+
+  export func sample(logits: Vector, temperature: number = 1.0): int {
+    if (logits.len() == 0) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "sample requires a non-empty vector"));
+    }
+    return sample_top_k(logits, logits.len(), temperature);
+  }
+
+  export func sample_min_p(logits: Vector, min_p: number,
+                           temperature: number = 1.0): int {
+    if (min_p <= 0.0 || min_p > 1.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "min_p must be in (0, 1]"));
+    }
+    let probabilities = temperature_softmax(logits, temperature);
+    let values = std.tensor.to_list(probabilities.to_tensor());
+    let largest = values[0];
+    for (let value in values) {
+      largest = value > largest ? value : largest;
+    }
+    let threshold = largest * min_p;
+    let kept = [];
+    let weights = [];
+    let total = 0.0;
+    let i = 0;
+    while (i < (values).length()) {
+      if (values[i] >= threshold) {
+        kept = std.list.append(kept, i);
+        weights = std.list.append(weights, values[i]);
+        total = total + values[i];
+      }
+      i = i + 1;
+    }
+    if (total <= 0.0) {
+      return nn.argmax(logits);
+    }
+    let target = std.random.float() * total;
+    let cumulative = 0.0;
+    i = 0;
+    while (i < (weights).length()) {
+      cumulative = cumulative + weights[i];
+      if (target <= cumulative) {
+        return kept[i];
+      }
+      i = i + 1;
+    }
+    return kept[(kept).length() - 1];
+  }
+
+  export func sample_typical(logits: Vector, mass: number,
+                             temperature: number = 1.0): int {
+    if (mass <= 0.0 || mass > 1.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "typical mass must be in (0, 1]"));
+    }
+    let probabilities = temperature_softmax(logits, temperature);
+    let values = std.tensor.to_list(probabilities.to_tensor());
+    let entropy = 0.0;
+    for (let value in values) {
+      if (value > 0.0) {
+        entropy = entropy - value * std.math.log(value);
+      }
+    }
+    let scored = [];
+    let i = 0;
+    while (i < (values).length()) {
+      let probability = values[i] > 0.000000000001
+                            ? values[i]
+                            : 0.000000000001;
+      scored = std.list.append(scored, {
+        "index": i,
+        "deviation": std.math.abs(-std.math.log(probability) - entropy),
+        "probability": values[i]
+      });
+      i = i + 1;
+    }
+    scored = std.list.sort_by(
+      scored, func(item) { return item["deviation"]; });
+    let kept = [];
+    let weights = [];
+    let total = 0.0;
+    i = 0;
+    while (i < (scored).length()) {
+      kept = std.list.append(kept, int(scored[i]["index"]));
+      weights = std.list.append(weights, scored[i]["probability"]);
+      total = total + scored[i]["probability"];
+      if (total >= mass) {
+        i = (scored).length();
+      } else {
+        i = i + 1;
+      }
+    }
+    if (total <= 0.0) {
+      return nn.argmax(logits);
+    }
+    let target = std.random.float() * total;
+    let cumulative = 0.0;
+    i = 0;
+    while (i < (weights).length()) {
+      cumulative = cumulative + weights[i];
+      if (target <= cumulative) {
+        return kept[i];
+      }
+      i = i + 1;
+    }
+    return kept[(kept).length() - 1];
+  }
+
+  export func no_repeat_ngram(logits: Vector, tokens: Vector,
+                              n: int): Vector {
+    if (n < 1) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "no_repeat_ngram requires n >= 1"));
+    }
+    let history = std.tensor.to_list(tokens.to_tensor());
+    let values = std.tensor.to_list(logits.to_tensor());
+    let length = (history).length();
+    if (length < n) {
+      return logits;
+    }
+    let start = 0;
+    while (start + n <= length) {
+      let matched = true;
+      let k = 0;
+      while (k < n - 1) {
+        if (int(history[start + k]) != int(history[length - n + 1 + k])) {
+          matched = false;
+        }
+        k = k + 1;
+      }
+      if (matched) {
+        let token = int(history[start + n - 1]);
+        if (token >= 0 && token < (values).length()) {
+          values[token] = -1.0e308;
+        }
+      }
+      start = start + 1;
+    }
+    return linalg.vector(values, std.tensor.dtype(logits.to_tensor()));
+  }
+
+  export func logit_bias(logits: Vector, tokens: Vector,
+                         value: number): Vector {
+    let values = std.tensor.to_list(logits.to_tensor());
+    let indices = std.tensor.to_list(tokens.to_tensor());
+    for (let raw in indices) {
+      let index = int(raw);
+      if (index < 0 || index >= (values).length()) {
+        std.error.fail!(std.error.new(
+          "nn.index", "logit_bias token out of range"));
+      }
+      values[index] = values[index] + value;
+    }
+    return linalg.vector(values, std.tensor.dtype(logits.to_tensor()));
+  }
+
+  func _penalty_values(logits: Vector): list {
+    return std.tensor.to_list(logits.to_tensor());
+  }
+
+  export func repetition_penalty(logits: Vector, tokens: Vector,
+                                 penalty: number): Vector {
+    if (penalty <= 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "repetition_penalty must be positive"));
+    }
+    let dtype = std.tensor.dtype(logits.to_tensor());
+    let values = _penalty_values(logits);
+    for (let raw in std.tensor.to_list(tokens.to_tensor())) {
+      let token = int(raw);
+      if (token >= 0 && token < (values).length()) {
+        values[token] = values[token] > 0.0
+                            ? values[token] / penalty
+                            : values[token] * penalty;
+      }
+    }
+    return linalg.vector(values, dtype);
+  }
+
+  export func presence_penalty(logits: Vector, tokens: Vector,
+                               penalty: number): Vector {
+    if (penalty < 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "presence_penalty must be non-negative"));
+    }
+    let dtype = std.tensor.dtype(logits.to_tensor());
+    let values = _penalty_values(logits);
+    let seen = {};
+    for (let raw in std.tensor.to_list(tokens.to_tensor())) {
+      let token = int(raw);
+      if (token >= 0 && token < (values).length() && !std.dict.has(seen, token)) {
+        seen[token] = true;
+        values[token] = values[token] - penalty;
+      }
+    }
+    return linalg.vector(values, dtype);
+  }
+
+  export func frequency_penalty(logits: Vector, tokens: Vector,
+                                penalty: number): Vector {
+    if (penalty < 0.0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "frequency_penalty must be non-negative"));
+    }
+    let dtype = std.tensor.dtype(logits.to_tensor());
+    let values = _penalty_values(logits);
+    let counts = {};
+    for (let raw in std.tensor.to_list(tokens.to_tensor())) {
+      let token = int(raw);
+      if (token >= 0 && token < (values).length()) {
+        counts[token] = std.dict.get(counts, token, 0) + 1;
+      }
+    }
+    for (let token in std.dict.keys(counts)) {
+      values[token] = values[token] - penalty * float(counts[token]);
+    }
+    return linalg.vector(values, dtype);
+  }
+
+  func _concat_rows(a: Matrix, b: Matrix): Matrix {
+    if (a.cols() != b.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "cache append shape mismatch"));
+    }
+    let dtype = std.tensor.dtype(a.to_tensor());
+    let rows = [];
+    let i = 0;
+    while (i < a.rows()) {
+      rows = std.list.append(rows, std.tensor.to_list(a.row(i).to_tensor()));
+      i = i + 1;
+    }
+    i = 0;
+    while (i < b.rows()) {
+      rows = std.list.append(rows, std.tensor.to_list(b.row(i).to_tensor()));
+      i = i + 1;
+    }
+    if ((rows).length() == 0) {
+      return Matrix.new(std.tensor.zeros([0, a.cols()], dtype));
+    }
+    return linalg.matrix(rows, dtype);
+  }
+
+  export func kv_cache_new(dim: int, dtype: string = "f64"): KvCache {
+    return KvCache {
+      keys: Matrix.new(std.tensor.zeros([0, dim], dtype)),
+      values: Matrix.new(std.tensor.zeros([0, dim], dtype))
+    };
+  }
+
+  export func kv_cache_append(cache: KvCache, keys: Matrix,
+                              values: Matrix): KvCache {
+    if (keys.rows() != values.rows() || keys.cols() != values.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "kv_cache_append key/value shape mismatch"));
+    }
+    if (keys.cols() != cache.keys.cols()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch", "kv_cache_append width mismatch"));
+    }
+    return KvCache {
+      keys: Matrix.new(std.tensor.concat(
+        [cache.keys.to_tensor(), std.tensor.contiguous(keys.to_tensor())], 0)),
+      values: Matrix.new(std.tensor.concat(
+        [cache.values.to_tensor(), std.tensor.contiguous(values.to_tensor())],
+        0))
+    };
+  }
+
+  export func kv_cache_len(cache: KvCache): int {
+    return cache.keys.rows();
+  }
+
+  export func kv_cache_attention(query: Matrix, cache: KvCache,
+                                 causal: bool = false, mask = null): Matrix {
+    return nn.attention(query, cache.keys, cache.values, causal, mask);
+  }
+
+  export func multi_layer_kv_cache_new(layers: int, dim: int,
+                                       dtype: string = "f64"): MultiLayerKvCache {
+    if (layers <= 0 || dim <= 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value",
+        "multi_layer_kv_cache_new requires positive layers and dim"));
+    }
+    let caches = [];
+    let i = 0;
+    while (i < layers) {
+      caches = std.list.append(caches, kv_cache_new(dim, dtype));
+      i = i + 1;
+    }
+    return MultiLayerKvCache { layers: caches };
+  }
+
+  export func multi_layer_kv_cache_append(cache: MultiLayerKvCache,
+                                          keys: list,
+                                          values: list): MultiLayerKvCache {
+    if ((keys).length() != (cache.layers).length() ||
+        (values).length() != (cache.layers).length()) {
+      std.error.fail!(std.error.new(
+        "nn.shape_mismatch",
+        "multi_layer_kv_cache_append layer count mismatch"));
+    }
+    let layers = [];
+    let i = 0;
+    while (i < (cache.layers).length()) {
+      layers = std.list.append(layers,
+        kv_cache_append(cache.layers[i], keys[i], values[i]));
+      i = i + 1;
+    }
+    return MultiLayerKvCache { layers: layers };
+  }
+
+  export func multi_layer_kv_cache_len(cache: MultiLayerKvCache): int {
+    if ((cache.layers).length() == 0) {
+      return 0;
+    }
+    return kv_cache_len(cache.layers[0]);
+  }
+
+  export func multi_layer_kv_cache_attention(query: Matrix,
+                                             cache: MultiLayerKvCache,
+                                             layer: int,
+                                             causal: bool = false,
+                                             mask = null): Matrix {
+    if (layer < 0 || layer >= (cache.layers).length()) {
+      std.error.fail!(std.error.new(
+        "nn.index", "multi_layer_kv_cache_attention layer out of range"));
+    }
+    return kv_cache_attention(query, cache.layers[layer], causal, mask);
+  }
+
+  func _beam_normalized(item, prompt_len: int, alpha: number): float {
+    let generated = (item["tokens"]).length() - prompt_len;
+    if (alpha == 0.0 || generated <= 0) {
+      return item["score"];
+    }
+    return item["score"] /
+           std.math.pow((5.0 + float(generated)) / 6.0, alpha);
+  }
+
+  export func beam_search(step, prompt: Vector, beam_width: int,
+                          max_length: int, eos: int = -1,
+                          length_penalty: number = 0.0,
+                          min_length: int = 0): list {
+    if (beam_width <= 0 || max_length < 0 || min_length < 0) {
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "beam_search requires valid width and lengths"));
+    }
+    let prompt_len = prompt.len();
+    let beams = [{
+      "tokens": std.tensor.to_list(prompt.to_tensor()),
+      "score": 0.0,
+      "done": false
+    }];
+    let finished = [];
+    let length = prompt_len;
+    while (length < max_length && (beams).length() > 0) {
+      let candidates = [];
+      for (let beam in beams) {
+        if (beam["done"]) {
+          finished = std.list.append(finished, beam);
+          continue;
+        }
+        let tokens = beam["tokens"];
+        let logits = step(linalg.vector(tokens));
+        let ranked = nn.top_k(nn.log_softmax(logits), beam_width);
+        let i = 0;
+        while (i < (ranked["indices"]).length()) {
+          let token = int(ranked["indices"][i]);
+          let extended = std.list.append(tokens, token);
+          let generated = (extended).length() - prompt_len;
+          candidates = std.list.append(candidates, {
+            "tokens": extended,
+            "score": beam["score"] + ranked["values"][i],
+            "done": eos >= 0 && token == eos && generated >= min_length
+          });
+          i = i + 1;
+        }
+      }
+      if ((candidates).length() == 0) {
+        break;
+      }
+      candidates = std.list.sort_by(candidates,
+        func(item) {
+          return _beam_normalized(item, prompt_len, length_penalty);
+        }, {"desc": true});
+      let next = [];
+      let i = 0;
+      while (i < (candidates).length() && i < beam_width) {
+        if (candidates[i]["done"]) {
+          finished = std.list.append(finished, candidates[i]);
+        } else {
+          next = std.list.append(next, candidates[i]);
+        }
+        i = i + 1;
+      }
+      beams = next;
+      length = length + 1;
+    }
+    for (let beam in beams) {
+      finished = std.list.append(finished, beam);
+    }
+    finished = std.list.sort_by(finished,
+      func(item) {
+        return _beam_normalized(item, prompt_len, length_penalty);
+      }, {"desc": true});
+    let result = [];
+    for (let beam in finished) {
+      result = std.list.append(
+        result, linalg.vector(beam["tokens"], "f64"));
+    }
+    return result;
+  }
+
+  export func beam_search_batch(step, prompts: list, beam_width: int,
+                                max_length: int, eos: int = -1,
+                                length_penalty: number = 0.0,
+                                min_length: int = 0): list {
+    if ((prompts).length() == 0) {
+      return [];
+    }
+    let results = [];
+    for (let prompt in prompts) {
+      results = std.list.append(results, beam_search(
+        step, prompt, beam_width, max_length, eos, length_penalty,
+        min_length));
+    }
+    return results;
+  }
+
+  impl Transformer {
+    func _embed(self, tokens: tensor, batch: int, seq: int,
+                position_offset: int): tensor {
+      if (std.tensor.numel(tokens) != batch * seq) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch", "Transformer token shape mismatch"));
+      }
+      let flat = std.tensor.reshape(
+        std.tensor.contiguous(tokens), [batch * seq]);
+      let embedded = nn.embedding_lookup(
+        self.embedding, Vector.new(flat)).to_tensor();
+      let dim = self.embedding.cols();
+      let x = std.tensor.reshape(embedded, [batch, seq, dim]);
+      if (self.position_embedding != null) {
+        if (position_offset + seq > self.position_embedding.rows()) {
+          std.error.fail!(std.error.new(
+            "nn.index", "Transformer position embedding out of range"));
+        }
+        let positions = std.tensor.contiguous(std.tensor.slice(
+          self.position_embedding.to_tensor(), 0, position_offset,
+          position_offset + seq));
+        let shaped = std.tensor.reshape(positions, [1, seq, dim]);
+        x = std.tensor.add(
+          x, std.tensor.broadcast_to(shaped, [batch, seq, dim]));
+      }
+      return x;
+    }
+
+    func forward(self, tokens: tensor): tensor {
+      let shape = std.tensor.shape(tokens);
+      let rank = (shape).length();
+      if (rank != 1 && rank != 2) {
+        std.error.fail!(std.error.new(
+          "nn.rank", "Transformer.forward requires rank-1 or rank-2 tokens"));
+      }
+      let batch = rank == 2 ? shape[0] : 1;
+      let seq = rank == 2 ? shape[1] : shape[0];
+      let x = self._embed(tokens, batch, seq, 0);
+      for (let block in self.blocks) {
+        x = block.forward(x);
+      }
+      let normed = nn.layer_norm_last_dim(
+        x, self.final_norm.eps, self.final_norm.weight, self.final_norm.bias);
+      let logits = nn.linear_batch(normed, self.lm_head, self.lm_bias);
+      if (rank == 1) {
+        return std.tensor.reshape(
+          logits, [seq, self.lm_head.cols()]);
+      }
+      return logits;
+    }
+
+    func new_cache(self, batch: int, dtype: string = ""): list {
+      if (batch <= 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "Transformer.new_cache requires batch > 0"));
+      }
+      let resolved = dtype;
+      if (resolved == "") {
+        resolved = std.tensor.dtype(self.embedding.to_tensor());
+      }
+      let caches = [];
+      for (let block in self.blocks) {
+        let kv_dim = block.weight_k.cols();
+        caches = std.list.append(caches, {
+          "keys": std.tensor.zeros([batch, 0, kv_dim], resolved),
+          "values": std.tensor.zeros([batch, 0, kv_dim], resolved)
+        });
+      }
+      return caches;
+    }
+
+    func forward_cached(self, tokens: tensor, cache: list): dict {
+      let shape = std.tensor.shape(tokens);
+      let rank = (shape).length();
+      if (rank != 1 && rank != 2) {
+        std.error.fail!(std.error.new(
+          "nn.rank",
+          "Transformer.forward_cached requires rank-1 or rank-2 tokens"));
+      }
+      if ((cache).length() != (self.blocks).length()) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch", "Transformer cache layer count mismatch"));
+      }
+      let batch = rank == 2 ? shape[0] : 1;
+      let seq = rank == 2 ? shape[1] : shape[0];
+      let offset = (cache).length() > 0
+                       ? std.tensor.shape(cache[0]["keys"])[1]
+                       : 0;
+      let x = self._embed(tokens, batch, seq, offset);
+      let next = [];
+      let i = 0;
+      while (i < (self.blocks).length()) {
+        let entry = cache[i];
+        let result = self.blocks[i].forward_cached(
+          x, entry["keys"], entry["values"]);
+        x = result["output"];
+        next = std.list.append(next, {
+          "keys": result["keys"],
+          "values": result["values"]
+        });
+        i = i + 1;
+      }
+      let normed = nn.layer_norm_last_dim(
+        x, self.final_norm.eps, self.final_norm.weight, self.final_norm.bias);
+      let logits = nn.linear_batch(normed, self.lm_head, self.lm_bias);
+      if (rank == 1) {
+        return {
+          "logits": std.tensor.reshape(
+            logits, [seq, self.lm_head.cols()]),
+          "cache": next
+        };
+      }
+      return {"logits": logits, "cache": next};
+    }
+
+    func prefill(self, tokens: tensor): dict {
+      let shape = std.tensor.shape(tokens);
+      let rank = (shape).length();
+      if (rank != 1 && rank != 2) {
+        std.error.fail!(std.error.new(
+          "nn.rank", "Transformer.prefill requires rank-1 or rank-2 tokens"));
+      }
+      let batch = rank == 2 ? shape[0] : 1;
+      return self.forward_cached(tokens, self.new_cache(batch));
+    }
+
+    func _sample_token(self, logits: Vector, strategy: string,
+                       temperature: number, top_k_value: int,
+                       top_p_value: number): int {
+      if (strategy == "greedy") {
+        return nn.argmax(logits);
+      }
+      if (temperature <= 0.0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "generate temperature must be positive"));
+      }
+      if (strategy == "sample") {
+        return sample(logits, temperature);
+      }
+      if (strategy == "top_k") {
+        if (top_k_value <= 0) {
+          std.error.fail!(std.error.new(
+            "nn.invalid_value", "top_k strategy requires top_k > 0"));
+        }
+        return sample_top_k(logits, top_k_value, temperature);
+      }
+      if (strategy == "top_p") {
+        return sample_top_p(logits, top_p_value, temperature);
+      }
+      std.error.fail!(std.error.new(
+        "nn.invalid_value", "unknown generate strategy"));
+    }
+
+    func generate(self, prompt: tensor, max_new_tokens: int,
+                  strategy: string = "greedy", temperature: number = 1.0,
+                  top_k_value: int = 0, top_p_value: number = 1.0,
+                  eos: int = -1): tensor {
+      let shape = std.tensor.shape(prompt);
+      if ((shape).length() != 1 || shape[0] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "Transformer.generate requires a non-empty rank-1 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let output = std.list.builder();
+      for (let value in std.tensor.to_list(std.tensor.contiguous(prompt))) {
+        output.push(int(value));
+      }
+      if (max_new_tokens == 0) {
+        return std.tensor.from_list(output.build(), "i64");
+      }
+      let state = self.prefill(prompt);
+      let logits = Matrix.new(state["logits"]);
+      let cache = state["cache"];
+      let last = Vector.new(logits.row(shape[0] - 1).to_tensor());
+      let next = self._sample_token(
+        last, strategy, temperature, top_k_value, top_p_value);
+      let generated = 0;
+      let running = true;
+      while (running) {
+        output.push(next);
+        generated = generated + 1;
+        if (eos >= 0 && next == eos) {
+          running = false;
+        } else if (generated >= max_new_tokens) {
+          running = false;
+        } else {
+          let step = self.forward_cached(
+            std.tensor.from_list([next], "i32"), cache);
+          cache = step["cache"];
+          last = Vector.new(Matrix.new(step["logits"]).row(0).to_tensor());
+          next = self._sample_token(
+            last, strategy, temperature, top_k_value, top_p_value);
+        }
+      }
+      return std.tensor.from_list(output.build(), "i64");
+    }
+
+    func generate_batch(self, prompt: tensor, max_new_tokens: int,
+                        strategy: string = "greedy",
+                        temperature: number = 1.0,
+                        top_k_value: int = 0, top_p_value: number = 1.0,
+                        eos: int = -1): tensor {
+      let shape = std.tensor.shape(prompt);
+      if ((shape).length() != 2 || shape[0] == 0 || shape[1] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "Transformer.generate_batch requires a non-empty rank-2 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let batch = shape[0];
+      let prompt_len = shape[1];
+      let vocab = self.lm_head.cols();
+      let flat = std.tensor.to_list(std.tensor.contiguous(prompt));
+      let rows = [];
+      let b = 0;
+      while (b < batch) {
+        let row = [];
+        let t = 0;
+        while (t < prompt_len) {
+          row = std.list.append(row, int(flat[b * prompt_len + t]));
+          t = t + 1;
+        }
+        rows = std.list.append(rows, row);
+        b = b + 1;
+      }
+      if (max_new_tokens == 0) {
+        return std.tensor.from_list(rows, "i64");
+      }
+      let state = self.prefill(prompt);
+      let last = Matrix.new(std.tensor.reshape(
+        std.tensor.slice(state["logits"], 1, prompt_len - 1, prompt_len),
+        [batch, vocab]));
+      let next = [];
+      let finished = [];
+      b = 0;
+      while (b < batch) {
+        next = std.list.append(next, self._sample_token(
+          Vector.new(last.row(b).to_tensor()), strategy, temperature,
+          top_k_value, top_p_value));
+        finished = std.list.append(finished, 0);
+        b = b + 1;
+      }
+      let step = 0;
+      while (step < max_new_tokens) {
+        let feed = [];
+        b = 0;
+        while (b < batch) {
+          rows[b] = std.list.append(rows[b], next[b]);
+          if (eos >= 0 && next[b] == eos) {
+            finished[b] = 1;
+          }
+          let pad = finished[b] == 1 ? (eos >= 0 ? eos : next[b]) : next[b];
+          feed = std.list.append(feed, [pad]);
+          b = b + 1;
+        }
+        if (step + 1 < max_new_tokens) {
+          let advanced = self.forward_cached(
+            std.tensor.from_list(feed, "i32"), state["cache"]);
+          state = {"logits": advanced["logits"], "cache": advanced["cache"]};
+          last = Matrix.new(
+            std.tensor.reshape(advanced["logits"], [batch, vocab]));
+          b = 0;
+          while (b < batch) {
+            if (finished[b] == 0) {
+              next[b] = self._sample_token(
+                Vector.new(last.row(b).to_tensor()), strategy, temperature,
+                top_k_value, top_p_value);
+            } else {
+              next[b] = eos >= 0 ? eos : next[b];
+            }
+            b = b + 1;
+          }
+        }
+        step = step + 1;
+      }
+      return std.tensor.from_list(rows, "i64");
+    }
+
+    func generate_beam(self, prompt: tensor, max_new_tokens: int,
+                       beam_width: int = 4,
+                       length_penalty: number = 0.0,
+                       min_length: int = 0, eos: int = -1): tensor {
+      let shape = std.tensor.shape(prompt);
+      if ((shape).length() != 1 || shape[0] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "Transformer.generate_beam requires a non-empty rank-1 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let prompt_tokens = [];
+      for (let value in std.tensor.to_list(
+             std.tensor.contiguous(prompt))) {
+        prompt_tokens = std.list.append(prompt_tokens, int(value));
+      }
+      let prompt_len = (prompt_tokens).length();
+      if (max_new_tokens == 0) {
+        return std.tensor.from_list(prompt_tokens, "i64");
+      }
+      let model = self;
+      let step = func(tokens) {
+        let ids = std.tensor.to_list(tokens.to_tensor());
+        let logits = model.forward(std.tensor.from_list(ids));
+        let count = std.tensor.shape(logits)[0];
+        return Vector.new(Matrix.new(logits).row(count - 1).to_tensor());
+      };
+      let beams = beam_search(
+        step, linalg.vector(prompt_tokens, "f64"), beam_width,
+        prompt_len + max_new_tokens, eos, length_penalty, min_length);
+      if ((beams).length() == 0) {
+        return std.tensor.from_list(prompt_tokens, "i64");
+      }
+      let best = [];
+      for (let value in std.tensor.to_list(beams[0].to_tensor())) {
+        best = std.list.append(best, int(value));
+      }
+      return std.tensor.from_list(best, "i64");
+    }
+
+    func generate_beam_batch(self, prompts: tensor, max_new_tokens: int,
+                             beam_width: int = 4,
+                             length_penalty: number = 0.0,
+                             min_length: int = 0, eos: int = -1): list {
+      let shape = std.tensor.shape(prompts);
+      if ((shape).length() != 2 || shape[0] == 0 || shape[1] == 0) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch",
+          "generate_beam_batch requires a non-empty rank-2 prompt"));
+      }
+      if (max_new_tokens < 0) {
+        std.error.fail!(std.error.new(
+          "nn.invalid_value", "max_new_tokens must be non-negative"));
+      }
+      let batch = shape[0];
+      let prompt_len = shape[1];
+      let flat = std.tensor.to_list(std.tensor.contiguous(prompts));
+      let prompt_vectors = [];
+      let b = 0;
+      while (b < batch) {
+        let row = [];
+        let t = 0;
+        while (t < prompt_len) {
+          row = std.list.append(row, int(flat[b * prompt_len + t]));
+          t = t + 1;
+        }
+        prompt_vectors = std.list.append(
+          prompt_vectors, linalg.vector(row, "f64"));
+        b = b + 1;
+      }
+      let model = self;
+      let step = func(tokens) {
+        let ids = std.tensor.to_list(tokens.to_tensor());
+        let logits = model.forward(std.tensor.from_list(ids));
+        let count = std.tensor.shape(logits)[0];
+        return Vector.new(Matrix.new(logits).row(count - 1).to_tensor());
+      };
+      let results = beam_search_batch(
+        step, prompt_vectors, beam_width, prompt_len + max_new_tokens,
+        eos, length_penalty, min_length);
+      let output = [];
+      for (let beams in results) {
+        if ((beams).length() == 0) {
+          output = std.list.append(
+            output, std.tensor.from_list([], "i64"));
+        } else {
+          let best = [];
+          for (let value in std.tensor.to_list(beams[0].to_tensor())) {
+            best = std.list.append(best, int(value));
+          }
+          output = std.list.append(
+            output, std.tensor.from_list(best, "i64"));
+        }
+      }
+      return output;
+    }
+
+    func state_dict(self): dict {
+      let blocks = [];
+      for (let block in self.blocks) {
+        blocks = std.list.append(blocks, block.state_dict());
+      }
+      return {
+        "embedding": self.embedding,
+        "position_embedding": self.position_embedding,
+        "lm_head": self.lm_head,
+        "lm_bias": self.lm_bias,
+        "final_norm": self.final_norm.state_dict(),
+        "blocks": blocks
+      };
+    }
+
+    func load_state_dict(self, state: dict): Transformer {
+      if ((state["blocks"]).length() != (self.blocks).length()) {
+        std.error.fail!(std.error.new(
+          "nn.shape_mismatch", "Transformer state block count mismatch"));
+      }
+      let blocks = [];
+      let i = 0;
+      while (i < (self.blocks).length()) {
+        blocks = std.list.append(
+          blocks, self.blocks[i].load_state_dict(state["blocks"][i]));
+        i = i + 1;
+      }
+      return Transformer {
+        embedding: state["embedding"],
+        blocks: blocks,
+        final_norm: self.final_norm.load_state_dict(state["final_norm"]),
+        lm_head: state["lm_head"],
+        position_embedding: state["position_embedding"],
+        lm_bias: state["lm_bias"]
+      };
+    }
+  }
+
+
+  impl Transformer {
+    func parameters(self): list {
+      return nn.parameters(self.state_dict());
+    }
+    func named_parameters(self): dict {
+      return nn.named_parameters(self.state_dict());
+    }
+  }
+
+}

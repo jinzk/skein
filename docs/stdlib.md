@@ -71,6 +71,7 @@ std.complex
 std.tensor
 std.linalg
 std.nn
+std.llm
 std.io
 std.console
 std.fs
@@ -1349,17 +1350,9 @@ API：
 ```text
 nn.softmax(v)           -> Vector
 nn.log_softmax(v)       -> Vector
-nn.temperature_softmax(v, temperature) -> Vector
 nn.argmax(v)            -> int
 nn.argmin(v)            -> int
 nn.top_k(v, k)          -> dict
-nn.sample(logits[, temperature]) -> int
-nn.sample_top_k(logits, k[, temperature]) -> int
-nn.sample_top_p(logits, p[, temperature]) -> int
-nn.sample_min_p(logits, min_p[, temperature]) -> int
-nn.sample_typical(logits, mass[, temperature]) -> int
-nn.no_repeat_ngram(logits, tokens, n) -> Vector
-nn.logit_bias(logits, tokens, value) -> Vector
 nn.gumbel_softmax(logits[, temperature[, hard]]) -> Vector
 nn.one_hot(indices, classes[, dtype]) -> Matrix
 nn.layer_norm(x[, eps[, weight[, bias]]]) -> Matrix
@@ -1389,14 +1382,6 @@ nn.linear_tensor(x, weight, bias = null) -> tensor
 nn.activation_tensor(x[, name]) -> tensor
 nn.rope(x[, position_offset[, base]]) -> Matrix
 nn.rope_batch(x[, position_offset[, base]]) -> tensor
-nn.kv_cache_new(dim[, dtype]) -> KvCache
-nn.kv_cache_append(cache, keys, values) -> KvCache
-nn.kv_cache_len(cache) -> int
-nn.kv_cache_attention(query, cache[, causal[, mask]]) -> Matrix
-nn.multi_layer_kv_cache_new(layers, dim[, dtype]) -> MultiLayerKvCache
-nn.multi_layer_kv_cache_append(cache, keys, values) -> MultiLayerKvCache
-nn.multi_layer_kv_cache_len(cache) -> int
-nn.multi_layer_kv_cache_attention(query, cache, layer[, causal[, mask]]) -> Matrix
 nn.multi_head_attention_projected(q, k, v, wq, wk, wv, wo, heads[, causal[, mask[, bq[, bk[, bv[, bo]]]]]]) -> Matrix
 nn.softmax_last_dim(x) / log_softmax_last_dim(x) -> tensor
 nn.layer_norm_last_dim(x[, eps[, weight[, bias]]]) -> tensor
@@ -1404,8 +1389,6 @@ nn.rms_norm_last_dim(x[, eps[, weight]]) -> tensor
 nn.attention_batch(q, k, v[, causal[, mask[, causal_offset]]]) -> tensor
 nn.fused_attention(q, k, v[, causal[, mask]]) -> tensor
 nn.multi_head_attention_batch(q, k, v, heads[, causal[, mask[, kv_heads[, causal_offset]]]]) -> tensor
-nn.beam_search(step, prompt, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list[Vector]
-nn.beam_search_batch(step, prompts, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list
 nn.state_dict_tensors(state[, prefix]) -> dict
 nn.state_dict_names(state) -> list[string]
 nn.named_parameters(state) -> dict
@@ -1425,15 +1408,6 @@ nn.fused_add_layer_norm(x, residual[, weight[, bias[, eps]]]) -> Matrix
 nn.Sequential { layers }.forward(x)
 nn.TransformerBlock { ... }.forward(x) -> tensor
 nn.TransformerBlock { ... }.forward_cached(x, keys, values) -> dict
-nn.Transformer { ... }.forward(tokens) -> tensor
-nn.Transformer { ... }.prefill(tokens) -> dict
-nn.Transformer { ... }.new_cache(batch[, dtype]) -> list
-nn.Transformer { ... }.forward_cached(tokens, cache) -> dict
-nn.Transformer { ... }.generate(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
-nn.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
-nn.Transformer { ... }.generate_beam(prompt, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> tensor
-nn.Transformer { ... }.generate_beam_batch(prompts, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> list
-nn.Transformer { ... }.state_dict() / .load_state_dict(state)
 nn.QuantizedLinear { values, scale, bias, bits }.forward(x) -> Matrix
 nn.QuantizedLinear { ... }.forward_tensor(x) -> tensor
 nn.QuantizedTransformerBlock { ... }.forward(x) -> tensor
@@ -1490,9 +1464,6 @@ nn.binary_cross_entropy_tensor(probabilities, targets) -> number
 nn.binary_cross_entropy_with_logits(logits, targets) -> number
 nn.nll_loss(log_probabilities, targets[, ignore_index]) -> number
 nn.kl_divergence(p, q) -> number
-nn.repetition_penalty(logits, tokens, penalty) -> Vector
-nn.presence_penalty(logits, tokens, penalty) -> Vector
-nn.frequency_penalty(logits, tokens, penalty) -> Vector
 nn.xavier_uniform(fan_in, fan_out[, dtype]) -> Matrix
 nn.kaiming_uniform(fan_in, fan_out[, dtype]) -> Matrix
 nn.masked_fill(x, mask, value) -> Matrix
@@ -1505,24 +1476,10 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
 
 - `nn.softmax` / `log_softmax` 对 Vector 做数值稳定的 softmax /
   log-softmax，保持输入 dtype；空 Vector 返回空 Vector；
-- `nn.temperature_softmax(v, temperature)` 先按 temperature 缩放再 softmax；
-  temperature 必须为正，否则报 `nn.invalid_value`；
 - `nn.argmax` / `argmin` 返回 Vector 中最大值 / 最小值的首个索引；
   空 Vector 报 `nn.shape_mismatch`；
 - `nn.top_k(v, k)` 返回 `{"values": [...], "indices": [...]}`，按值降序；
   `k` 必须在 `0..len(v)` 范围内；
-- `nn.sample(logits[, temperature])` 在完整 softmax 分布中采样一个索引；
-- `nn.sample_top_k(logits, k[, temperature])` 在 top-k 概率中采样一个索引；
-  `k > 0`，temperature 必须为正；
-- `nn.sample_top_p(logits, p[, temperature])` 在 nucleus（累计概率至少为 p）
-  集合中采样；`p` 必须在 `(0, 1]`；
-- `nn.sample_min_p(logits, min_p[, temperature])` 只保留概率不低于
-  `min_p * max_prob` 的 token 再采样；`min_p` 必须在 `(0, 1]`；
-- `nn.sample_typical(logits, mass[, temperature])` 按典型采样：按
-  `| -log p - entropy |` 升序保留 token 直到累计概率达到 `mass`；
-- `nn.no_repeat_ngram(logits, tokens, n)` 将会形成重复 `n`-gram 的下一个
-  token logit 置为 `-1e308`；
-- `nn.logit_bias(logits, tokens, value)` 给指定 token 的 logit 加上 `value`；
 - `nn.gumbel_softmax(logits[, temperature[, hard]])` 返回 Gumbel-softmax
   样本；`hard = true` 时返回 one-hot；temperature 必须为正；
 - `nn.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
@@ -1569,13 +1526,6 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   展平后做 `linear`，返回最后一维为 `weight.cols()` 的 tensor；
 - `nn.rope(x[, position_offset[, base]])` 对 `[seq, dim]` 的相邻特征对做
   rotary position embedding；dim 必须为偶数；
-- `KvCache` 保存 `keys` / `values` 两个矩阵；`kv_cache_new` 创建空 cache，
-  `kv_cache_append` 用 `tensor.concat` 追加同 shape 的 K/V，`kv_cache_len`
-  返回当前长度，`kv_cache_attention` 用 query 对 cache 做 attention；
-- `MultiLayerKvCache` 保存多层 `KvCache`；`multi_layer_kv_cache_new` 创建
-  `layers` 层空 cache，`multi_layer_kv_cache_append` 接收每层 K/V 列表并
-  逐层追加，`multi_layer_kv_cache_len` 返回层长度，
-  `multi_layer_kv_cache_attention` 对指定 layer 做 attention；
 - `nn.multi_head_attention_projected` 依次对 q/k/v 做线性投影，调用
   `multi_head_attention`，再对输出做 `weight_o` 投影；可选 `bq` / `bk` /
   `bv` / `bo` 是各投影的 bias；
@@ -1602,32 +1552,9 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   计算一个 block，返回 `{"output", "keys", "values"}`；`keys` / `values`
   是 rank-3 `[B, Tprev, kv_dim]`，causal 时自动用 `Tprev` 作为
   `causal_offset`；
-- `nn.Transformer` 组合 embedding、可选 position embedding、若干
-  `TransformerBlock`、final norm 和 LM head；`forward(tokens)` 接受 rank-1
-  `[T]` 或 rank-2 `[B, T]` token，返回 `[T, vocab]` 或 `[B, T, vocab]`
-  logits；`new_cache(batch[, dtype])` 创建每层空 cache，`dtype` 省略时使用
-  `embedding` 的 dtype；`prefill(tokens)` 在空 cache
-  上跑完整 prompt 并返回 `{"logits", "cache"}`，`forward_cached(tokens, cache)`
-  做增量 decode 并返回 `{"logits", "cache"}`；`generate` 复用 prefill cache
-  逐 token 增量生成，返回 `i64` token tensor；`strategy` 支持 `greedy` /
-  `sample` / `top_k` / `top_p`，`eos >= 0` 时遇到该 token 停止；
-  `generate_batch(prompt, ...)` 接受 rank-2 `[B, T]` prompt，逐 batch 采样并
-  batched decode，返回 `[B, T + max_new_tokens]` i64 tensor；已结束的序列
-  用 `eos` 补齐；`generate_beam(prompt, ..., beam_width[, length_penalty[,
-  min_length[, eos]]])` 用 `beam_search` 对模型做 beam decode，返回最佳
-  i64 token tensor；`generate_beam_batch(prompts, ...)` 对 rank-2 prompt 逐行
-  做 beam decode，返回 `list[tensor]`；`state_dict()` /
-  `load_state_dict(state)` 保存全部子层参数；
 - `std.nn` 的 `linear` / `layer_norm` / `rms_norm` / `attention` / `conv2d` /
   `Transformer` 等层保留输入 dtype；权重、bias 与输入使用 `f16` / `bf16`
   时，forward 直接在这些 dtype 上计算；
-- `nn.beam_search(step, prompt, beam_width, max_length[, eos[,
-  length_penalty[, min_length]]])` 用 `step` 回调逐步生成 logits，返回按
-  归一化分数降序的 token Vector 列表；`eos >= 0` 时遇到该 token 结束该
-  beam；`length_penalty` 用 GNMT 形式 `score / ((5+len)/6)^alpha` 归一化，
-  `min_length` 约束生成多少个 token 后才允许 `eos`；
-- `nn.beam_search_batch(step, prompts, ...)` 对每个 prompt 独立运行
-  `beam_search`，返回 `list[list[Vector]]`；
 - `nn.state_dict_tensors(state[, prefix])` 把嵌套 state dict 展平成
   `{name: tensor}`；`state` 可以是 tensor / Matrix / Vector / list / dict，
   也可以是带 `state_dict()` 的层 struct；`state_dict_names(state)` 返回排序后
@@ -1716,9 +1643,6 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   概率会 clamp 到 `[1e-12, 1-1e-12]`；`binary_cross_entropy_with_logits`
   直接在 logits 上做稳定计算；`nll_loss` 接受 log-probabilities 和类别索引，
   可忽略 `ignore_index`；`kl_divergence` 返回按行平均的 KL；
-- `nn.repetition_penalty` / `presence_penalty` / `frequency_penalty`
-  接受 logits 和历史 token Vector，返回调整后的 logits；penalty 范围分别为
-  正数 / 非负数 / 非负数；
 - `nn.xavier_uniform` / `kaiming_uniform` 返回随机初始化的 Matrix，
   fan_in / fan_out 必须为正；
 - `nn.masked_fill(x, mask, value)` 对 mask 为 0 的位置填入 value；
@@ -1731,6 +1655,69 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   `q_len x k_len` 的 ALiBi 加性偏置 Matrix，可直接传给 `attention` 或
   `multi_head_attention` 的 `bias`；
 - `nn.multi_head_attention(query, key, value, heads[, causal[, mask[, bias]]])`
+
+### std.llm
+
+`std.llm` 是内嵌 Skein 源码包，承载推理运行时、KV cache、采样策略和生成循环。
+`std.nn` 保留基础原语和 forward-only 参考层；依赖方向为
+`std.llm -> std.nn -> std.tensor / std.linalg`。
+
+```skein
+import std;
+import std.llm;
+import {Matrix, Vector} from std.linalg;
+import {Transformer} from std.llm;
+```
+
+API：
+
+```text
+llm.temperature_softmax(v, temperature) -> Vector
+llm.sample(logits[, temperature]) -> int
+llm.sample_top_k(logits, k[, temperature]) -> int
+llm.sample_top_p(logits, p[, temperature]) -> int
+llm.sample_min_p(logits, min_p[, temperature]) -> int
+llm.sample_typical(logits, mass[, temperature]) -> int
+llm.no_repeat_ngram(logits, tokens, n) -> Vector
+llm.logit_bias(logits, tokens, value) -> Vector
+llm.repetition_penalty(logits, tokens, penalty) -> Vector
+llm.presence_penalty(logits, tokens, penalty) -> Vector
+llm.frequency_penalty(logits, tokens, penalty) -> Vector
+llm.beam_search(step, prompt, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list[Vector]
+llm.beam_search_batch(step, prompts, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list
+
+llm.kv_cache_new(dim[, dtype]) -> KvCache
+llm.kv_cache_append(cache, keys, values) -> KvCache
+llm.kv_cache_len(cache) -> int
+llm.kv_cache_attention(query, cache[, causal[, mask]]) -> Matrix
+llm.multi_layer_kv_cache_new(layers, dim[, dtype]) -> MultiLayerKvCache
+llm.multi_layer_kv_cache_append(cache, keys, values) -> MultiLayerKvCache
+llm.multi_layer_kv_cache_len(cache) -> int
+llm.multi_layer_kv_cache_attention(query, cache, layer[, causal[, mask]]) -> Matrix
+
+llm.Transformer { ... }.forward(tokens) -> tensor
+llm.Transformer { ... }.prefill(tokens) -> dict
+llm.Transformer { ... }.new_cache(batch[, dtype]) -> list
+llm.Transformer { ... }.forward_cached(tokens, cache) -> dict
+llm.Transformer { ... }.generate(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
+llm.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
+llm.Transformer { ... }.generate_beam(prompt, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> tensor
+llm.Transformer { ... }.generate_beam_batch(prompts, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> list
+llm.Transformer { ... }.state_dict() / .load_state_dict(state)
+```
+
+规则：
+
+- `std.llm` 依赖 `std.nn`；`std.nn` 不依赖 `std.llm`。
+- `TransformerBlock.forward` 仍属于 `std.nn` 的参考层；`Transformer`、cache 和
+  `forward_cached` / `prefill` / `generate*` 属于 `std.llm`。
+- 采样策略与惩罚只修改 logits 或返回 token 索引，不改变模型权重。
+- `beam_search` 使用 `step(tokens) -> Vector` 回调，返回按归一化分数排序的
+  候选序列。
+- KV cache 是推理运行时状态；`kv_cache_append` / `multi_layer_kv_cache_append`
+  返回新的 cache 值，不隐式修改旧 cache。
+- 生成接口返回 `i64` token tensor；`eos >= 0` 时遇到该 token 停止。
+- 训练、autograd、optimizer、模型文件和 tokenizer 不属于 `std.llm`。
 
 ### std.fsm
 

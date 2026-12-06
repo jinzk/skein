@@ -1,8 +1,10 @@
 import std;
 import std.linalg;
 import std.nn;
+import std.llm;
 import {Matrix, Vector} from std.linalg;
-import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, KvCache, Sequential, TransformerBlock, Transformer, RMSNorm, Dropout, Conv2d, ConvTranspose2d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, AdaptiveMaxPool2d, GroupNorm, SwiGlu, QuantizedLinear, QuantizedTransformerBlock} from std.nn;
+import {Linear, LayerNorm, Embedding, MultiHeadAttention, Mlp, Sequential, TransformerBlock, RMSNorm, Dropout, Conv2d, ConvTranspose2d, MaxPool2d, AvgPool2d, AdaptiveAvgPool2d, AdaptiveMaxPool2d, GroupNorm, SwiGlu, QuantizedLinear, QuantizedTransformerBlock} from std.nn;
+import {KvCache, MultiLayerKvCache, Transformer} from std.llm;
 include "_support.skein";
 
 func linalg_error_kind(thunk) {
@@ -175,38 +177,38 @@ ts_test("linalg embedding and attention", func() {
     linalg.matrix([[0.5, 0.5]]), linalg.matrix([[0.0, 1.0]])) -
     std.math.log(2.0)) < 0.000000001);
 
-  let tempered = nn.temperature_softmax(
+  let tempered = llm.temperature_softmax(
     linalg.vector([1.0, 2.0, 3.0]), 1.0);
   ts_true(std.tensor.all_close(
     tempered.to_tensor(),
     nn.softmax(linalg.vector([1.0, 2.0, 3.0])).to_tensor()));
-  let sharp = nn.temperature_softmax(
+  let sharp = llm.temperature_softmax(
     linalg.vector([1.0, 2.0, 3.0]), 0.5);
   ts_true(std.math.abs(std.tensor.sum(sharp.to_tensor()) - 1.0) < 0.000000001);
   ts_eq(linalg_error_kind(func() {
-    nn.temperature_softmax(linalg.vector([1.0]), 0.0);
+    llm.temperature_softmax(linalg.vector([1.0]), 0.0);
   }), "nn.invalid_value");
 
   std.random.seed(123);
-  ts_eq(nn.sample_top_k(linalg.vector([1.0, 3.0, 2.0]), 1), 1);
-  let sampled = nn.sample_top_k(linalg.vector([1.0, 3.0, 2.0]), 2);
+  ts_eq(llm.sample_top_k(linalg.vector([1.0, 3.0, 2.0]), 1), 1);
+  let sampled = llm.sample_top_k(linalg.vector([1.0, 3.0, 2.0]), 2);
   ts_true(sampled == 1 || sampled == 2);
   ts_eq(linalg_error_kind(func() {
-    nn.sample_top_k(linalg.vector([1.0]), 0);
+    llm.sample_top_k(linalg.vector([1.0]), 0);
   }), "nn.shape_mismatch");
   std.random.seed(123);
-  let nucleus = nn.sample_top_p(linalg.vector([1.0, 3.0, 2.0]), 0.001);
+  let nucleus = llm.sample_top_p(linalg.vector([1.0, 3.0, 2.0]), 0.001);
   ts_eq(nucleus, 1);
-  let full_p = nn.sample_top_p(linalg.vector([1.0, 3.0, 2.0]), 1.0);
+  let full_p = llm.sample_top_p(linalg.vector([1.0, 3.0, 2.0]), 1.0);
   ts_true(full_p >= 0 && full_p <= 2);
   ts_eq(linalg_error_kind(func() {
-    nn.sample_top_p(linalg.vector([1.0]), 0.0);
+    llm.sample_top_p(linalg.vector([1.0]), 0.0);
   }), "nn.invalid_value");
   std.random.seed(123);
-  let sampled_index = nn.sample(linalg.vector([1.0, 2.0, 3.0]));
+  let sampled_index = llm.sample(linalg.vector([1.0, 2.0, 3.0]));
   ts_true(sampled_index >= 0 && sampled_index <= 2);
   ts_eq(linalg_error_kind(func() {
-    nn.sample(linalg.vector([]));
+    llm.sample(linalg.vector([]));
   }), "nn.shape_mismatch");
   let gumbel = nn.gumbel_softmax(linalg.vector([1.0, 2.0, 3.0]));
   ts_true(std.math.abs(std.tensor.sum(gumbel.to_tensor()) - 1.0) <
@@ -280,11 +282,11 @@ ts_test("nn affine norm and losses", func() {
 
 ts_test("nn penalties and initialization", func() {
   let logits = linalg.vector([1.0, 2.0]);
-  ts_true(std.math.abs(nn.repetition_penalty(
+  ts_true(std.math.abs(llm.repetition_penalty(
     logits, linalg.vector([1.0]), 2.0).get(1) - 1.0) < 0.000000001);
-  ts_true(std.math.abs(nn.presence_penalty(
+  ts_true(std.math.abs(llm.presence_penalty(
     logits, linalg.vector([1.0]), 1.0).get(1) - 1.0) < 0.000000001);
-  ts_true(std.math.abs(nn.frequency_penalty(
+  ts_true(std.math.abs(llm.frequency_penalty(
     logits, linalg.vector([1.0, 1.0]), 0.5).get(1) - 1.0) < 0.000000001);
 
   std.random.seed(7);
@@ -311,15 +313,15 @@ ts_test("nn batch linear rope and cache", func() {
   ts_true(std.math.abs(rotated.get(0, 0) - 1.0) < 0.000000001);
   ts_true(std.math.abs(rotated.get(0, 1) - 2.0) < 0.000000001);
 
-  let cache = nn.kv_cache_new(2);
-  ts_eq(nn.kv_cache_len(cache), 0);
-  cache = nn.kv_cache_append(
+  let cache = llm.kv_cache_new(2);
+  ts_eq(llm.kv_cache_len(cache), 0);
+  cache = llm.kv_cache_append(
     cache, linalg.matrix([[1.0, 2.0]]), linalg.matrix([[3.0, 4.0]]));
-  ts_eq(nn.kv_cache_len(cache), 1);
-  cache = nn.kv_cache_append(
+  ts_eq(llm.kv_cache_len(cache), 1);
+  cache = llm.kv_cache_append(
     cache, linalg.matrix([[5.0, 6.0]]), linalg.matrix([[7.0, 8.0]]));
-  ts_eq(nn.kv_cache_len(cache), 2);
-  let attended = nn.kv_cache_attention(
+  ts_eq(llm.kv_cache_len(cache), 2);
+  let attended = llm.kv_cache_attention(
     linalg.matrix([[1.0, 0.0]]), cache);
   ts_eq(std.tensor.shape(attended.to_tensor()), [1, 2]);
 });
@@ -365,10 +367,10 @@ ts_test("nn batch norm conv and pooling", func() {
 
 ts_test("nn beam search and quantization", func() {
   let step = func(tokens) { return linalg.vector([0.0, 1.0, 0.0]); };
-  let beams = nn.beam_search(step, linalg.vector([]), 2, 3);
+  let beams = llm.beam_search(step, linalg.vector([]), 2, 3);
   ts_true((beams).length() > 0);
   ts_eq(std.tensor.to_list(beams[0].to_tensor()), [1.0, 1.0, 1.0]);
-  let stopped = nn.beam_search(step, linalg.vector([]), 1, 3, 1);
+  let stopped = llm.beam_search(step, linalg.vector([]), 1, 3, 1);
   ts_eq(std.tensor.to_list(stopped[0].to_tensor()), [1.0]);
 
   let source = linalg.matrix([[-1.0, 0.0, 1.0]]);
@@ -493,22 +495,22 @@ ts_test("nn batched softmax norm and attention", func() {
 });
 
 ts_test("nn multi layer kv cache", func() {
-  let cache = nn.multi_layer_kv_cache_new(2, 2);
-  ts_eq(nn.multi_layer_kv_cache_len(cache), 0);
+  let cache = llm.multi_layer_kv_cache_new(2, 2);
+  ts_eq(llm.multi_layer_kv_cache_len(cache), 0);
   let keys = linalg.matrix([[1.0, 0.0]]);
   let values = linalg.matrix([[2.0, 3.0]]);
-  let appended = nn.multi_layer_kv_cache_append(
+  let appended = llm.multi_layer_kv_cache_append(
     cache, [keys, keys], [values, values]);
-  ts_eq(nn.multi_layer_kv_cache_len(appended), 1);
-  let grown = nn.multi_layer_kv_cache_append(
+  ts_eq(llm.multi_layer_kv_cache_len(appended), 1);
+  let grown = llm.multi_layer_kv_cache_append(
     appended, [keys, keys], [values, values]);
-  ts_eq(nn.multi_layer_kv_cache_len(grown), 2);
-  let out = nn.multi_layer_kv_cache_attention(
+  ts_eq(llm.multi_layer_kv_cache_len(grown), 2);
+  let out = llm.multi_layer_kv_cache_attention(
     linalg.matrix([[1.0, 0.0]]), grown, 0);
   ts_eq(std.tensor.shape(out.to_tensor()), [1, 2]);
   ts_eq(std.tensor.to_list(out.to_tensor()), [2.0, 3.0]);
   ts_eq(linalg_error_kind(func() {
-    nn.multi_layer_kv_cache_attention(
+    llm.multi_layer_kv_cache_attention(
       linalg.matrix([[1.0, 0.0]]), grown, 5);
   }), "nn.index");
 });
@@ -737,9 +739,9 @@ ts_test("nn beam search length penalty and generate_beam", func() {
   let step = func(tokens) {
     return linalg.vector([0.0, 2.0, 1.0, 0.0]);
   };
-  let short = nn.beam_search(
+  let short = llm.beam_search(
     step, linalg.vector([0.0]), 2, 5, 1, 0.0, 0);
-  let delayed = nn.beam_search(
+  let delayed = llm.beam_search(
     step, linalg.vector([0.0]), 2, 5, 1, 0.0, 2);
   ts_eq(std.tensor.shape(short[0].to_tensor())[0], 2);
   ts_eq(std.tensor.shape(delayed[0].to_tensor())[0], 3);
@@ -899,18 +901,18 @@ ts_test("nn transposed conv and adaptive pooling", func() {
 
 ts_test("nn decoding helpers and loss variants", func() {
   let logits = linalg.vector([0.0, 0.0, 0.0]);
-  let biased = nn.logit_bias(logits, linalg.vector([1.0]), 5.0);
+  let biased = llm.logit_bias(logits, linalg.vector([1.0]), 5.0);
   ts_eq(std.tensor.to_list(biased.to_tensor()), [0.0, 5.0, 0.0]);
 
-  let banned = nn.no_repeat_ngram(
+  let banned = llm.no_repeat_ngram(
     logits, linalg.vector([0.0, 1.0, 2.0, 1.0]), 2);
   let banned_values = std.tensor.to_list(banned.to_tensor());
   ts_true(banned_values[2] < -1.0e300);
   ts_eq(banned_values[0], 0.0);
 
   let peaked = linalg.vector([0.0, 10.0, 0.0]);
-  ts_eq(nn.sample_min_p(peaked, 1.0), 1);
-  ts_eq(nn.sample_typical(peaked, 0.5), 1);
+  ts_eq(llm.sample_min_p(peaked, 1.0), 1);
+  ts_eq(llm.sample_typical(peaked, 0.5), 1);
 
   let logits_m = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
   let targets = linalg.vector([0.0, 1.0]);
@@ -1002,7 +1004,7 @@ ts_test("nn alibi bias parameter traversal and beam batch", func() {
   let step = func(tokens) {
     return linalg.vector([0.0, 2.0, 1.0]);
   };
-  let batch = nn.beam_search_batch(
+  let batch = llm.beam_search_batch(
     step, [linalg.vector([0.0]), linalg.vector([1.0])], 1, 3);
   ts_eq((batch).length(), 2);
   ts_eq(std.tensor.to_list(batch[0][0].to_tensor()), [0.0, 1.0, 1.0]);

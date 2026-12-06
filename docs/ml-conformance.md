@@ -9,7 +9,8 @@ L0 Runtime           docs/stdlib.md
 L1 Tensor Core       docs/stdlib.md#stdtensor, docs/tensor-plan.md
 L2 Linalg Foundation docs/stdlib.md#stdlinalg, docs/linalg-plan.md
 L3 NN Primitives     docs/stdlib.md#stdnn, docs/ml-inference-plan.md
-L4 User / Models     用户包；核心不提供模型运行时
+L4 Inference Runtime docs/stdlib.md#stdllm（std.llm：解码、cache、generate）
+L5 User / Models     用户包；核心不提供模型运行时
 可选后端             docs/backends.md, docs/tensor-plugin-plan.md
 长期边界             docs/linalg-ml-target.md
 ```
@@ -31,6 +32,7 @@ L4 User / Models     用户包；核心不提供模型运行时
 tests/skein/tensor.skein        tensor core、布局、逐元素、排序、序列化
 tests/skein/linalg.skein        LU / QR / SVD / Cholesky / lstsq / 复数封装
 tests/skein/nn.skein            NN 原语、参考层、量化、state_dict
+tests/skein/llm.skein           std.llm 解码、KV cache、beam search、Transformer 运行时
 tests/skein/ml_conformance.skein dtype / stride / error / 后端默认语义矩阵
 tests/skein/tensor_plugin.skein 插件 ABI、bound op、backend 列表
 tests/skein/openblas_plugin.skein OpenBLAS/LAPACK 后端选择

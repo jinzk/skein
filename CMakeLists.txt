@@ -638,6 +638,7 @@ set(SKEIN_EMBEDDED_SOURCES
   complex.skein:kStdComplexSource:std_complex_source.inc
   linalg.skein:kStdLinalgSource:std_linalg_source.inc
   nn.skein:kStdNnSource:std_nn_source.inc
+  llm.skein:kStdLlmSource:std_llm_source.inc
   config.skein:kStdConfigSource:std_config_source.inc
 )
 set(SKEIN_EMBEDDED_OUTPUTS)

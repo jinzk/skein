@@ -13,7 +13,8 @@ L0 Runtime
 L1 Tensor Core
 L2 Linalg Foundation
 L3 NN Primitives
-L4 User / Model Libraries
+L4 Inference Runtime
+L5 User / Model Libraries
 ```
 
 ### L0 Runtime
@@ -52,8 +53,24 @@ reference layers  forward-only 参考封装：Linear、LayerNorm、TransformerBl
 ```
 
 高层 layer 只做 forward，不提供训练状态、autograd 或 optimizer。
+推理运行时、KV cache、采样策略、beam search 和 `Transformer.generate*`
+位于 `std.llm`，依赖方向为 `std.llm -> std.nn`。
 
-### L4 User / Model Libraries
+### L4 Inference Runtime
+
+`std.llm` 提供推理运行时、KV cache、采样策略和生成循环：
+
+```text
+KvCache / MultiLayerKvCache
+sample / sample_top_k / sample_top_p / sample_min_p / sample_typical
+penalties / no_repeat_ngram / logit_bias
+beam_search
+Transformer / prefill / forward_cached / generate*
+```
+
+依赖方向固定为 `std.llm -> std.nn`；基础 NN 包不反向依赖运行时。
+
+### L5 User / Model Libraries
 
 用户或第三方实现：
 
@@ -209,6 +226,9 @@ dtype：f16 / bf16 / f32 在层、mask、位置编码、量化层中保持
 `state_dict_tensors` 现在可以直接接受带 `state_dict()` 的层 struct；
 `parameters(state)` 与 `named_parameters(state)` 提供稳定的参数遍历。
 量化层内部使用 f32/f64 累加，边界处按输入低精度 dtype 转回。
+
+生成运行时、KV cache、采样策略和 beam search 已移到 `std.llm`；
+`std.nn` 只保留可组合原语和 forward-only 参考层。
 
 ### P4 可选后端（已完成）
 

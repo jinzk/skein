@@ -26,11 +26,12 @@
 
 ### 数学与解码
 
-这些数学与层位于 `std.nn`（原 `std.linalg` 的 ML 部分已迁出）：
+这些数学原语和 forward-only 层位于 `std.nn`；解码策略与推理运行时位于
+`std.llm`（原 `std.linalg` 的 ML 部分已迁出）：
 
-- `softmax` / `log_softmax` / `temperature_softmax`
+- `softmax` / `log_softmax`
 - `argmax` / `argmin` / `top_k`
-- `sample` / `sample_top_k` / `sample_top_p` / `gumbel_softmax`
+- `gumbel_softmax`
 - `cross_entropy` / `mse_loss` / `binary_cross_entropy`
 
 ### 层与推理组合
@@ -44,12 +45,21 @@
 - `rope` / `rope_batch` / `sinusoidal_position_encoding` / `alibi_bias`
 - `relu` / `gelu` / `silu` / `sigmoid` / `tanh` / `softplus` / `mish` /
   `hardswish` / `hardsigmoid` / `logsigmoid` / `prelu` / `selu` / `glu`
-- `Mlp` / `SwiGlu` / `Sequential` / `TransformerBlock` / `Transformer`
+- `Mlp` / `SwiGlu` / `Sequential` / `TransformerBlock`
 - `conv2d` / `conv2d_gemm` / `conv1d` / `conv_transpose2d`
 - `max_pool2d` / `avg_pool2d` / `adaptive_*_pool2d` / `global_avg_pool2d`
 - `batch_norm` / `group_norm` / `instance_norm` / `dropout`
+
+### 推理运行时（std.llm）
+
+- `temperature_softmax` / `sample` / `sample_top_k` / `sample_top_p` /
+  `sample_min_p` / `sample_typical`
+- `no_repeat_ngram` / `logit_bias` / repetition / presence / frequency penalty
+- `beam_search` / `beam_search_batch`
 - `KvCache` / `MultiLayerKvCache` / prefill / cached decode
-- `generate` / `generate_batch` / `generate_beam` / `generate_beam_batch`
+- `Transformer` / `generate` / `generate_batch` / `generate_beam` /
+  `generate_beam_batch`
+- `std.llm` 依赖 `std.nn`；基础 NN 包不反向依赖生成运行时
 
 ### 低精度与 dtype
 
@@ -62,7 +72,7 @@
 - `tensor.unfold2d` / C++ im2col
 - `nn.quantize_linear_weight` / `quantized_linear_packed` / `quantized_linear_int8`
 - `nn.quantized_conv2d_int8`
-- `std.nn` 各层保留输入 dtype，f16/bf16 模型可直接 forward/generate
+- `std.nn` / `std.llm` 各层保留输入 dtype，f16/bf16 模型可直接 forward/generate
 
 ### P3 原语收口
 

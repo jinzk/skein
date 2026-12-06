@@ -2713,7 +2713,7 @@ bool parse_tls_certs(value_t *dict, const char *who,
 }
 
 #ifdef SKEIN_ENABLE_TLS
-std::string escape_skein_string(const std::string &text);
+std::string http_server_escape_skein_string(const std::string &text);
 
 #if SKEIN_HAS_REUSE_PORT
 std::string tls_certs_source(const std::vector<tls_sni_cert> &certs) {
@@ -2722,11 +2722,11 @@ std::string tls_certs_source(const std::vector<tls_sni_cert> &certs) {
         if (i > 0)
             out += ", ";
         out += "{\"server_name\": \"" +
-               escape_skein_string(certs[i].server_name) +
+               http_server_escape_skein_string(certs[i].server_name) +
                "\", \"cert_path\": \"" +
-               escape_skein_string(certs[i].cert_file) +
+               http_server_escape_skein_string(certs[i].cert_file) +
                "\", \"key_path\": \"" +
-               escape_skein_string(certs[i].key_file) + "\"}";
+               http_server_escape_skein_string(certs[i].key_file) + "\"}";
     }
     out += "]";
     return out;
@@ -4043,137 +4043,6 @@ value_t *http_serve(const std::vector<value_t *> &args,
     return await_task_value(new_task_value(std::move(server_task)));
 }
 
-std::string escape_skein_string(const std::string &text) {
-    std::string out;
-    for (char c : text) {
-        switch (c) {
-            case '\\': out += "\\\\"; break;
-            case '"': out += "\\\""; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            default: out += c; break;
-        }
-    }
-    return out;
-}
-
-std::string make_worker_bootstrap(const std::string &script,
-                                  const std::string &entry) {
-    std::string source = R"(import std;
-
-let pool = std.thread.pool(1, "@SCRIPT@", {"entry": "@ENTRY@"});
-std.io.write_all(std.io.stdout, std.bytes.from_string(
-    "{\"ready\":true,\"version\":1,\"protocol\":\"hybrid\"}\n"));
-std.io.flush(std.io.stdout);
-
-while (true) {
-    let line: any = std.io.read_line(std.io.stdin);
-    if (line == null) { break; }
-    let request = std.json.parse(std.bytes.to_string(line));
-    let body = std.bytes.from_string("");
-    if (request["body_len"] > 0) {
-        body = std.io.read_exact(std.io.stdin, request["body_len"]);
-    }
-    let req = {
-        "method": request["params"][0],
-        "path": request["params"][1],
-        "headers": request["params"][2],
-        "body": body,
-        "http_major": 0,
-        "http_minor": 0,
-        "keep_alive": false,
-        "remote_addr": null,
-        "remote_port": 0
-    };
-    if ((request["params"]).length() > 3) {
-        req["http_major"] = request["params"][3];
-    }
-    if ((request["params"]).length() > 4) {
-        req["http_minor"] = request["params"][4];
-    }
-    if ((request["params"]).length() > 5) {
-        req["keep_alive"] = request["params"][5];
-    }
-    if ((request["params"]).length() > 6) {
-        req["remote_addr"] = request["params"][6];
-    }
-    if ((request["params"]).length() > 7) {
-        req["remote_port"] = request["params"][7];
-    }
-    if ((request["params"]).length() > 8 &&
-        std.type.kind_of(request["params"][8]) == "dict") {
-        let context = request["params"][8];
-        for (let key in std.dict.keys(context)) {
-            req[key] = context[key];
-        }
-    }
-    let future = pool.submit(req);
-    let result = future.wait();
-    if (result["ok"]) {
-        let response = result["value"];
-        let body_value = response["body"];
-        let response_body = std.bytes.from_string("");
-        if (std.type.name(body_value) == "bytes") {
-            response_body = body_value;
-        } else if (body_value != null) {
-            response_body = std.bytes.from_string(str(body_value));
-        }
-        let reply = {"id": request["id"], "ok": true,
-                     "result": {"status": response["status"],
-                                "headers": response["headers"]},
-                     "body_len": (response_body).length()};
-        std.io.write_all(std.io.stdout,
-            std.bytes.from_string(std.json.stringify(reply) + "\n"));
-        std.io.write_all(std.io.stdout, response_body);
-        std.io.flush(std.io.stdout);
-    } else {
-        let error_text = "worker handler failed";
-        if (result["error"] != null) {
-            error_text = str(result["error"]);
-        }
-        let reply = {"id": request["id"], "ok": false,
-                     "error": error_text};
-        std.io.write_all(std.io.stdout,
-            std.bytes.from_string(std.json.stringify(reply) + "\n"));
-        std.io.flush(std.io.stdout);
-    }
-}
-)";
-    const std::string script_marker = "@SCRIPT@";
-    const std::string entry_marker = "@ENTRY@";
-    auto replace_all = [&source](const std::string &marker,
-                                 const std::string &value) {
-        size_t pos = 0;
-        while ((pos = source.find(marker, pos)) != std::string::npos) {
-            source.replace(pos, marker.size(), value);
-            pos += value.size();
-        }
-    };
-    replace_all(script_marker, escape_skein_string(script));
-    replace_all(entry_marker, escape_skein_string(entry));
-    return source;
-}
-
-bool write_worker_bootstrap(const std::string &source, std::string &path,
-                            std::string &error) {
-    std::string directory;
-    if (!platform_get_env("TEMP", directory) &&
-        !platform_get_env("TMPDIR", directory))
-        directory = ".";
-    static std::atomic<unsigned long long> counter{0};
-    unsigned long long serial = counter.fetch_add(1);
-    unsigned long long stamp =
-        (unsigned long long)std::chrono::steady_clock::now()
-            .time_since_epoch()
-            .count();
-    path = directory + "/skein-http-worker-" + std::to_string(stamp) +
-           "-" + std::to_string(serial) + ".skein";
-    if (!platform_write_file(path, source, false, error))
-        return false;
-    return true;
-}
-
 struct worker_bootstrap_file {
     std::string path;
     ~worker_bootstrap_file() {
@@ -4200,29 +4069,29 @@ std::string make_reuse_port_bootstrap(
     bool unsupported_501, const std::string &unsupported_message) {
     std::string source = "import std;\n";
     source += "let srv = std.http.server({\n";
-    source += "  \"listen\": {\"host\": \"" + escape_skein_string(host) +
+    source += "  \"listen\": {\"host\": \"" + http_server_escape_skein_string(host) +
               "\", \"port\": " + std::to_string(port) + "},\n";
     if (!cert_file.empty()) {
         source += "  \"tls\": {\"cert_path\": \"" +
-                  escape_skein_string(cert_file) + "\", \"key_path\": \"" +
-                  escape_skein_string(key_file) + "\"";
+                  http_server_escape_skein_string(cert_file) + "\", \"key_path\": \"" +
+                  http_server_escape_skein_string(key_file) + "\"";
         if (!client_ca_file.empty())
             source += ", \"client_ca_path\": \"" +
-                      escape_skein_string(client_ca_file) + "\"";
+                      http_server_escape_skein_string(client_ca_file) + "\"";
         if (!client_auth.empty())
             source += ", \"client_auth\": \"" +
-                      escape_skein_string(client_auth) + "\"";
+                      http_server_escape_skein_string(client_auth) + "\"";
         if (!sni_certs.empty())
             source += ", \"certs\": " + tls_certs_source(sni_certs);
         source += "},\n";
     }
     source += "  \"model\": \"threads\",\n";
     source += "  \"strategy\": \"reuse_port\",\n";
-    source += "  \"protocol\": \"" + escape_skein_string(protocol) +
+    source += "  \"protocol\": \"" + http_server_escape_skein_string(protocol) +
               "\",\n";
     source += "  \"entry\": {\"script\": \"" +
-              escape_skein_string(script) + "\", \"func\": \"" +
-              escape_skein_string(entry) + "\"},\n";
+              http_server_escape_skein_string(script) + "\", \"func\": \"" +
+              http_server_escape_skein_string(entry) + "\"},\n";
     source += "  \"workers\": 1,\n";
     source += "  \"limits\": {\n";
     source += "    \"max_requests\": " + std::to_string(max_requests) +
@@ -4246,10 +4115,10 @@ std::string make_reuse_port_bootstrap(
     source += stream_request_body ? "true" : "false";
     source += ",\n";
     source += "  \"options\": {\"defer_listen\": true, \"shared_state_path\": \"" +
-              escape_skein_string(shared_path) + "\", \"unsupported_501\": ";
+              http_server_escape_skein_string(shared_path) + "\", \"unsupported_501\": ";
     source += unsupported_501 ? "true" : "false";
     source += ", \"unsupported_message\": \"" +
-              escape_skein_string(unsupported_message) + "\"}\n";
+              http_server_escape_skein_string(unsupported_message) + "\"}\n";
     source += "});\n";
     source += "srv.start();\n";
     source += "std.console.write_line(\"ready\");\n";
@@ -4894,10 +4763,10 @@ value_t *http_serve_processes(const std::vector<value_t *> &args) {
 #endif
 
     std::string bootstrap_source =
-        make_worker_bootstrap(user_script, entry);
+        http_server_make_worker_bootstrap(user_script, entry);
     worker_bootstrap_file bootstrap;
     std::string bootstrap_error;
-    if (!write_worker_bootstrap(bootstrap_source, bootstrap.path,
+    if (!http_server_write_worker_bootstrap(bootstrap_source, bootstrap.path,
                                 bootstrap_error)) {
         yyerror("std.http.serve_processes: cannot write worker bootstrap: "
                 "%s", bootstrap_error.c_str());

@@ -493,5 +493,11 @@ value_t *new_thread_server_value(
     const std::shared_ptr<thread_server_state> &server);
 std::shared_ptr<http_shared_state> http_server_map_shared_state_file(
     const std::string &path, bool create, std::string &error);
+std::string http_server_escape_skein_string(const std::string &text);
+std::string http_server_make_worker_bootstrap(const std::string &script,
+                                              const std::string &entry);
+bool http_server_write_worker_bootstrap(const std::string &source,
+                                        std::string &path,
+                                        std::string &error);
 
 #endif

@@ -12,7 +12,10 @@
 #include "runtime_state.h"
 #include "worker_pool.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <thread>
 #include <vector>
@@ -1657,4 +1660,150 @@ value_t *http_server_create(
 std::shared_ptr<http_shared_state> http_server_map_shared_state_file(
     const std::string &path, bool create, std::string &error) {
     return map_shared_state_file(path, create, error);
+}
+
+std::string escape_skein_string(const std::string &text) {
+    std::string out;
+    for (char c : text) {
+        switch (c) {
+            case '\\': out += "\\\\"; break;
+            case '"': out += "\\\""; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default: out += c; break;
+        }
+    }
+    return out;
+}
+
+std::string make_worker_bootstrap(const std::string &script,
+                                  const std::string &entry) {
+    std::string source = R"(import std;
+
+let pool = std.thread.pool(1, "@SCRIPT@", {"entry": "@ENTRY@"});
+std.io.write_all(std.io.stdout, std.bytes.from_string(
+    "{\"ready\":true,\"version\":1,\"protocol\":\"hybrid\"}\n"));
+std.io.flush(std.io.stdout);
+
+while (true) {
+    let line: any = std.io.read_line(std.io.stdin);
+    if (line == null) { break; }
+    let request = std.json.parse(std.bytes.to_string(line));
+    let body = std.bytes.from_string("");
+    if (request["body_len"] > 0) {
+        body = std.io.read_exact(std.io.stdin, request["body_len"]);
+    }
+    let req = {
+        "method": request["params"][0],
+        "path": request["params"][1],
+        "headers": request["params"][2],
+        "body": body,
+        "http_major": 0,
+        "http_minor": 0,
+        "keep_alive": false,
+        "remote_addr": null,
+        "remote_port": 0
+    };
+    if ((request["params"]).length() > 3) {
+        req["http_major"] = request["params"][3];
+    }
+    if ((request["params"]).length() > 4) {
+        req["http_minor"] = request["params"][4];
+    }
+    if ((request["params"]).length() > 5) {
+        req["keep_alive"] = request["params"][5];
+    }
+    if ((request["params"]).length() > 6) {
+        req["remote_addr"] = request["params"][6];
+    }
+    if ((request["params"]).length() > 7) {
+        req["remote_port"] = request["params"][7];
+    }
+    if ((request["params"]).length() > 8 &&
+        std.type.kind_of(request["params"][8]) == "dict") {
+        let context = request["params"][8];
+        for (let key in std.dict.keys(context)) {
+            req[key] = context[key];
+        }
+    }
+    let future = pool.submit(req);
+    let result = future.wait();
+    if (result["ok"]) {
+        let response = result["value"];
+        let body_value = response["body"];
+        let response_body = std.bytes.from_string("");
+        if (std.type.name(body_value) == "bytes") {
+            response_body = body_value;
+        } else if (body_value != null) {
+            response_body = std.bytes.from_string(str(body_value));
+        }
+        let reply = {"id": request["id"], "ok": true,
+                     "result": {"status": response["status"],
+                                "headers": response["headers"]},
+                     "body_len": (response_body).length()};
+        std.io.write_all(std.io.stdout,
+            std.bytes.from_string(std.json.stringify(reply) + "\n"));
+        std.io.write_all(std.io.stdout, response_body);
+        std.io.flush(std.io.stdout);
+    } else {
+        let error_text = "worker handler failed";
+        if (result["error"] != null) {
+            error_text = str(result["error"]);
+        }
+        let reply = {"id": request["id"], "ok": false,
+                     "error": error_text};
+        std.io.write_all(std.io.stdout,
+            std.bytes.from_string(std.json.stringify(reply) + "\n"));
+        std.io.flush(std.io.stdout);
+    }
+}
+)";
+    const std::string script_marker = "@SCRIPT@";
+    const std::string entry_marker = "@ENTRY@";
+    auto replace_all = [&source](const std::string &marker,
+                                 const std::string &value) {
+        size_t pos = 0;
+        while ((pos = source.find(marker, pos)) != std::string::npos) {
+            source.replace(pos, marker.size(), value);
+            pos += value.size();
+        }
+    };
+    replace_all(script_marker, escape_skein_string(script));
+    replace_all(entry_marker, escape_skein_string(entry));
+    return source;
+}
+
+bool write_worker_bootstrap(const std::string &source, std::string &path,
+                            std::string &error) {
+    std::string directory;
+    if (!platform_get_env("TEMP", directory) &&
+        !platform_get_env("TMPDIR", directory))
+        directory = ".";
+    static std::atomic<unsigned long long> counter{0};
+    unsigned long long serial = counter.fetch_add(1);
+    unsigned long long stamp =
+        (unsigned long long)std::chrono::steady_clock::now()
+            .time_since_epoch()
+            .count();
+    path = directory + "/skein-http-worker-" + std::to_string(stamp) +
+           "-" + std::to_string(serial) + ".skein";
+    if (!platform_write_file(path, source, false, error))
+        return false;
+    return true;
+}
+
+std::string http_server_escape_skein_string(const std::string &text) {
+    return escape_skein_string(text);
+}
+
+std::string http_server_make_worker_bootstrap(const std::string &script,
+                                              const std::string &entry) {
+    return make_worker_bootstrap(script, entry);
+}
+
+bool http_server_write_worker_bootstrap(const std::string &source,
+                                        std::string &path,
+                                        std::string &error) {
+    return write_worker_bootstrap(source, path, error);
 }

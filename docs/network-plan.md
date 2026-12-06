@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a、N2b1、N2b2a、N3 已完成**。N2b2b（fiber/threads/processes runtime）及后续阶段按本文推进；当前公开 API 保持兼容。
+状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N3 已完成**。N2b2b2（thread server 与 serve loops）及后续阶段按本文推进；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -184,12 +184,15 @@ N2b2a 已完成：统一 server 对象的 describe / field / start / join / serv
 stop / shutdown / stats / capabilities 以及 `native_type` 用户数据实现已移到
 `http_server.cpp`。
 
-N2b2b 剩余工作：
+N2b2b1 已完成：ProcessServer 的状态、生命周期、child/pool 管理、stats、
+native_type 和用户数据方法已移到 `http_server.cpp`。
+
+N2b2b2 剩余工作：
 
 ```text
-fiber / threads / processes runtime
-worker pool
-ProcessServer / ThreadServer 方法实现
+thread_server_state / ThreadServer 方法与 http_serve_threads
+fiber server 的 handle_connection / start_http_server / http_serve
+http_serve_processes 的 worker bootstrap 循环
 ```
 
 目标文件布局：

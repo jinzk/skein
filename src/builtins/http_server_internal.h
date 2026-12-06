@@ -41,6 +41,30 @@ struct http_server_state {
         std::make_shared<http_connection_registry>();
 };
 
+struct process_server_state
+    : std::enable_shared_from_this<process_server_state> {
+    std::string strategy;
+    bool tls = false;
+    bool unsupported_501 = false;
+    std::string unsupported_message;
+    std::shared_ptr<http_shared_state> shared;
+    long long workers = 0;
+    long long max_requests = 0;
+    std::string script;
+    std::string entry = "handle";
+
+    value_t *pool = nullptr;
+    task_ptr server_task;
+    std::shared_ptr<http_server_state> http;
+    bool pool_shutdown = false;
+
+    std::vector<value_t *> children;
+    bool joined = false;
+    std::mutex mutex;
+
+    ~process_server_state();
+};
+
 struct http_capabilities {
     bool http1 = true;
     bool http2 = false;
@@ -117,5 +141,14 @@ value_t *http_server_serve_fiber(
 value_t *http_server_serve_threads(const std::vector<value_t *> &args);
 value_t *http_server_serve_processes(const std::vector<value_t *> &args);
 value_t *http_server_unsupported_handler(const std::string &message);
+bool http_server_await_timeout(const task_ptr &task, long long timeout_ms);
+int http_server_force_kill_signal();
+long long http_server_shutdown_force_grace_ms();
+long long http_server_drain_effective_timeout(long long timeout_ms);
+void http_server_close_tracked_connections(
+    const std::shared_ptr<http_server_state> &state);
+void process_server_close_pool(process_server_state *server);
+value_t *new_process_server_value(
+    const std::shared_ptr<process_server_state> &server);
 
 #endif

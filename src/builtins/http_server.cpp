@@ -6,10 +6,14 @@
 #include "path.h"
 #include "path_option.h"
 #include "platform.h"
+#include "process_spawn.h"
 #include "runtime_context.h"
+#include "runtime_state.h"
+#include "worker_pool.h"
 
 #include <cstdio>
 #include <string>
+#include <thread>
 #include <vector>
 
 using skein::builtins_internal::free_args;
@@ -45,6 +49,442 @@ static void dict_set(value_t *dict, const std::string &key, value_t *value) {
     }
     object->payload->items.push_back(
         std::make_pair(newstrval(key.c_str()), value));
+}
+
+void process_server_signal_children(process_server_state *server,
+                                    int signal) {
+    for (value_t *process : server->children) {
+        std::vector<value_t *> args;
+        args.push_back(process);
+        args.push_back(newintval(signal));
+        value_t *result =
+            call_process_spawn_builtin(B_process_kill, args);
+        freeval(args[1]);
+        freeval(result);
+    }
+}
+
+void process_server_notify_drain(process_server_state *server) {
+    if (!server)
+        return;
+    if (server->shared)
+        server->shared->stopping.store(true);
+    /* Workers are separate processes, so they do not receive the parent's
+     * SIGTERM.  Forward it so each worker starts its own drain deadline. */
+    process_server_signal_children(server, SIGTERM);
+}
+
+bool process_server_stop_children(process_server_state *server, bool wait,
+                                  long long timeout_ms = 0) {
+    if (server->children.empty())
+        return true;
+
+    if (!wait) {
+        std::vector<value_t *> children;
+        children.swap(server->children);
+        for (value_t *process : children) {
+            value_t *signal_arg = newintval(http_server_force_kill_signal());
+            value_t *killed = call_process_spawn_builtin(
+                B_process_kill, {process, signal_arg});
+            freeval(signal_arg);
+            if (killed)
+                freeval(killed);
+            value_t *closed = call_process_spawn_builtin(
+                B_process_close, {process});
+            if (closed)
+                freeval(closed);
+            freeval(process);
+        }
+        return true;
+    }
+
+    bool drain_signaled = false;
+    auto poll_children = [server]() -> bool {
+        for (value_t *process : server->children) {
+            long long status = 0;
+            if (!process_try_wait(process, status))
+                return false;
+        }
+        return true;
+    };
+    auto force_kill_and_reap = [&]() {
+        process_server_signal_children(server, http_server_force_kill_signal());
+        const auto grace_deadline = std::chrono::steady_clock::now() +
+            std::chrono::milliseconds(1000);
+        while (!poll_children() &&
+               std::chrono::steady_clock::now() < grace_deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    };
+
+    long long wait_ms = timeout_ms;
+    if (drain_requested() && wait_ms == 0) {
+        const long long remaining = drain_remaining_ms();
+        wait_ms = remaining < 0 ? 0 : remaining;
+    }
+
+    if (wait_ms > 0) {
+        const auto deadline = std::chrono::steady_clock::now() +
+            std::chrono::milliseconds(wait_ms);
+        for (;;) {
+            if (poll_children())
+                break;
+            if (drain_requested() && !drain_signaled) {
+                drain_signaled = true;
+                process_server_notify_drain(server);
+            }
+            if (std::chrono::steady_clock::now() >= deadline) {
+                if (drain_requested()) {
+                    /* Production shutdown: never leave workers behind. */
+                    force_kill_and_reap();
+                    break;
+                }
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    } else {
+        /* No deadline yet.  Keep polling so a SIGTERM that arrives while
+         * join() is blocked can still trigger the drain. */
+        for (;;) {
+            if (poll_children())
+                break;
+            if (drain_requested()) {
+                if (!drain_signaled) {
+                    drain_signaled = true;
+                    process_server_notify_drain(server);
+                }
+                if (drain_remaining_ms() == 0) {
+                    force_kill_and_reap();
+                    break;
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+
+    std::vector<value_t *> children;
+    children.swap(server->children);
+    for (value_t *process : children) {
+        value_t *timeout_arg = newintval(1000);
+        value_t *status = call_process_spawn_builtin(
+            B_process_wait, {process, timeout_arg});
+        freeval(timeout_arg);
+        if (status)
+            freeval(status);
+        value_t *closed = call_process_spawn_builtin(
+            B_process_close, {process});
+        if (closed)
+            freeval(closed);
+        freeval(process);
+    }
+    return true;
+}
+
+void process_server_close_pool(process_server_state *server) {
+    if (!server->pool || server->pool_shutdown)
+        return;
+    server->pool_shutdown = true;
+    value_t *result = call_worker_builtin(
+        B_worker_shutdown, {server->pool});
+    if (result)
+        freeval(result);
+    freeval(server->pool);
+    server->pool = nullptr;
+}
+
+void process_server_force(process_server_state *server) {
+    if (server->http && server->http->force_stop)
+        server->http->force_stop->store(true);
+    if (server->strategy == "reuse_port") {
+        process_server_stop_children(server, false);
+        return;
+    }
+    http_server_close_tracked_connections(server->http);
+    if (server->pool && !server->pool_shutdown)
+        worker_pool_force_shutdown(server->pool);
+}
+
+bool process_server_shutdown(process_server_state *server,
+                             long long timeout_ms, long long &served) {
+    {
+        std::lock_guard<std::mutex> lock(server->mutex);
+        if (server->joined) {
+            served = server->shared ? server->shared->served.load() : 0;
+            return true;
+        }
+    }
+    timeout_ms = http_server_drain_effective_timeout(timeout_ms);
+    if (server->shared)
+        server->shared->stopping.store(true);
+    if (drain_requested() && !server->children.empty())
+        process_server_notify_drain(server);
+    if (server->server_task) {
+        bool stopped = http_server_await_timeout(server->server_task, timeout_ms);
+        if (!stopped) {
+            process_server_force(server);
+            stopped = http_server_await_timeout(server->server_task,
+                                         http_server_shutdown_force_grace_ms());
+        }
+        if (!stopped)
+            return false;
+        server->server_task = nullptr;
+    } else {
+        bool stopped = process_server_stop_children(server, true,
+                                                    timeout_ms);
+        if (!stopped)
+            process_server_stop_children(server, false);
+    }
+    process_server_close_pool(server);
+    {
+        std::lock_guard<std::mutex> lock(server->mutex);
+        server->joined = true;
+    }
+    served = server->shared ? server->shared->served.load() : 0;
+    return true;
+}
+
+process_server_state::~process_server_state() {
+    if (shared)
+        shared->stopping.store(true);
+    process_server_stop_children(this, false);
+    process_server_close_pool(this);
+}
+
+bool process_server_join(process_server_state *server, long long timeout_ms,
+                         long long &served) {
+    {
+        std::lock_guard<std::mutex> lock(server->mutex);
+        if (server->joined) {
+            served = server->shared ? server->shared->served.load() : 0;
+            return true;
+        }
+    }
+    if (drain_requested())
+        return process_server_shutdown(server, timeout_ms, served);
+    if (server->server_task) {
+        if (!http_server_await_timeout(server->server_task, timeout_ms))
+            return false;
+        server->server_task = nullptr;
+    }
+    if (!process_server_stop_children(server, true, timeout_ms))
+        return false;
+    process_server_close_pool(server);
+    {
+        std::lock_guard<std::mutex> lock(server->mutex);
+        server->joined = true;
+    }
+    served = server->shared ? server->shared->served.load() : 0;
+    return true;
+}
+
+value_t *process_server_build_stats(process_server_state *server) {
+    value_t *stats = nullptr;
+    long long workers = server->workers;
+    bool joined = false;
+    {
+        std::lock_guard<std::mutex> lock(server->mutex);
+        joined = server->joined;
+    }
+    if (server->pool) {
+        stats = call_worker_builtin(B_worker_stats, {server->pool});
+        if (!stats)
+            return nullptr;
+        long long available = 0;
+        value_t *available_value = dict_get(stats, "available");
+        if (available_value && available_value->type == T_int)
+            available = ((int_value_t *)available_value)->value;
+        dict_set(stats, "size", newintval(workers));
+        dict_set(stats, "workers", newintval(workers));
+        dict_set(stats, "ready", newintval(available));
+        dict_set(stats, "alive", newintval(available));
+        dict_set(stats, "dead",
+                 newintval(workers > available ? workers - available : 0));
+        dict_set(stats, "restart_limit", newintval(0));
+        dict_set(stats, "submitted", newintval(0));
+        dict_set(stats, "completed",
+                 newintval(server->shared ? server->shared->served.load()
+                                          : 0));
+        dict_set(stats, "failed", newintval(0));
+        dict_set(stats, "active", newintval(0));
+        dict_set(stats, "queued", newintval(0));
+    } else {
+        stats = (value_t *)newdictval();
+        long long alive = joined ? 0 : workers;
+        dict_set(stats, "size", newintval(workers));
+        dict_set(stats, "workers", newintval(workers));
+        dict_set(stats, "ready", newintval(workers));
+        dict_set(stats, "alive", newintval(alive));
+        dict_set(stats, "dead", newintval(joined ? workers : 0));
+        dict_set(stats, "restarts", newintval(0));
+        dict_set(stats, "restart_limit", newintval(0));
+        dict_set(stats, "submitted",
+                 newintval(server->shared ? server->shared->claimed.load()
+                                          : 0));
+        dict_set(stats, "completed",
+                 newintval(server->shared ? server->shared->served.load()
+                                          : 0));
+        dict_set(stats, "failed", newintval(0));
+        dict_set(stats, "active", newintval(0));
+        dict_set(stats, "queued", newintval(0));
+    }
+    dict_set(stats, "served",
+             newintval(server->shared ? server->shared->served.load() : 0));
+    dict_set(stats, "stopping",
+             newboolval(server->shared ? server->shared->stopping.load()
+                                       : false));
+    dict_set(stats, "connections",
+             newintval(server->shared
+                           ? server->shared->active_connections.load()
+                           : 0));
+    dict_set(stats, "strategy", newstrval(server->strategy.c_str()));
+    dict_set(stats, "max_requests", newintval(server->max_requests));
+    return stats;
+}
+
+std::string process_server_describe(const void *) {
+    return "<process_server>";
+}
+
+value_t *process_server_get_field(value_t *self, void *data,
+                                  const char *name) {
+    process_server_state *raw = static_cast<process_server_state *>(data);
+    if (!raw || !name) {
+        yyerror("std.http.ProcessServer has no such field");
+        return nullptr;
+    }
+    std::shared_ptr<process_server_state> server = raw->shared_from_this();
+    auto method = [server, self](
+        std::function<value_t *(const std::vector<value_t *> &)> call) {
+        value_t *fn = newnativeval(std::move(call), server);
+        native_add_child(fn, self);
+        return fn;
+    };
+
+    if (std::strcmp(name, "stop") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                if (!args.empty()) {
+                    yyerror("ProcessServer.stop expects no arguments");
+                    return (value_t *)nullptr;
+                }
+                if (server->shared)
+                    server->shared->stopping.store(true);
+                return newnull();
+            });
+    }
+    if (std::strcmp(name, "join") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                long long timeout_ms = 0;
+                if (args.size() > 1) {
+                    yyerror("ProcessServer.join expects 0 or 1 argument");
+                    return (value_t *)nullptr;
+                }
+                if (args.size() == 1) {
+                    if (args[0]->type != T_int ||
+                        ((int_value_t *)args[0])->value < 0) {
+                        yyerror("ProcessServer.join timeout must be a "
+                                "non-negative integer");
+                        return (value_t *)nullptr;
+                    }
+                    timeout_ms = ((int_value_t *)args[0])->value;
+                }
+                long long served = 0;
+                if (!process_server_join(server.get(), timeout_ms,
+                                         served)) {
+                    yyerror("std.http.ProcessServer.join timed out");
+                    return (value_t *)nullptr;
+                }
+                return newintval(served);
+            });
+    }
+    if (std::strcmp(name, "shutdown") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                long long timeout_ms = 0;
+                if (args.size() > 1) {
+                    yyerror("ProcessServer.shutdown expects 0 or 1 "
+                            "argument");
+                    return (value_t *)nullptr;
+                }
+                if (args.size() == 1) {
+                    if (args[0]->type != T_int ||
+                        ((int_value_t *)args[0])->value < 0) {
+                        yyerror("ProcessServer.shutdown timeout must be a "
+                                "non-negative integer");
+                        return (value_t *)nullptr;
+                    }
+                    timeout_ms = ((int_value_t *)args[0])->value;
+                }
+                long long served = 0;
+                if (!process_server_shutdown(server.get(), timeout_ms,
+                                             served)) {
+                    yyerror("std.http.ProcessServer.shutdown timed out");
+                    return (value_t *)nullptr;
+                }
+                return newintval(served);
+            });
+    }
+    if (std::strcmp(name, "stats") == 0) {
+        return method(
+            [server](const std::vector<value_t *> &args) {
+                if (!args.empty()) {
+                    yyerror("ProcessServer.stats expects no arguments");
+                    return (value_t *)nullptr;
+                }
+                return process_server_build_stats(server.get());
+            });
+    }
+    if (std::strcmp(name, "strategy") == 0)
+        return newstrval(server->strategy.c_str());
+    if (std::strcmp(name, "served") == 0)
+        return newintval(server->shared ? server->shared->served.load() : 0);
+    if (std::strcmp(name, "capabilities") == 0) {
+        bool http2 = false;
+#ifdef SKEIN_ENABLE_HTTP2
+        http2 = server->strategy == "reuse_port";
+#endif
+        bool stream_body = server->strategy == "reuse_port";
+        return http_server_capabilities_value(http_server_make_capabilities(
+            server->strategy, server->tls, http2, stream_body));
+    }
+    yyerror("std.http.ProcessServer has no field %s", name);
+    return nullptr;
+}
+
+void process_server_for_each_child(
+    const void *data,
+    const std::function<void(const struct value_t *child)> &visit) {
+    const process_server_state *server =
+        static_cast<const process_server_state *>(data);
+    if (!server)
+        return;
+    if (server->pool)
+        visit(server->pool);
+    for (value_t *process : server->children) {
+        if (process)
+            visit(process);
+    }
+}
+
+/* Compatibility entry point for callers that only hold the payload. */
+value_t *process_server_get_field_plain(void *data, const char *name) {
+    return process_server_get_field(nullptr, data, name);
+}
+
+const native_type kProcessServerType = {
+    "process_server",
+    process_server_describe,
+    nullptr,
+    process_server_get_field_plain,
+    nullptr,
+    process_server_for_each_child,
+    process_server_get_field,
+};
+
+value_t *new_process_server_value(
+    const std::shared_ptr<process_server_state> &server) {
+    return newuserdataval(&kProcessServerType, server);
 }
 
 static std::string unified_server_describe(const void *data) {

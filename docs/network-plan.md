@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a、N2b1、N3 已完成**。N2b2（runtime 实现拆分）及后续阶段按本文推进；当前公开 API 保持兼容。
+状态：**N1、N2a、N2b1、N2b2a、N3 已完成**。N2b2b（fiber/threads/processes runtime）及后续阶段按本文推进；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -180,7 +180,11 @@ http.cpp          HTTP 协议 / 低层 server / runtime 实现
 http_server.cpp   std.server 配置解析与 HttpServer 构造入口
 ```
 
-N2b2 剩余工作：
+N2b2a 已完成：统一 server 对象的 describe / field / start / join / serve /
+stop / shutdown / stats / capabilities 以及 `native_type` 用户数据实现已移到
+`http_server.cpp`。
+
+N2b2b 剩余工作：
 
 ```text
 fiber / threads / processes runtime
@@ -194,7 +198,7 @@ ProcessServer / ThreadServer 方法实现
 src/builtins/http.cpp            HTTP 协议 / 低层 server
 src/builtins/http_client.cpp     已独立
 src/builtins/http2.cpp           已独立
-src/builtins/http_server.cpp     配置入口 + 后续 runtime
+src/builtins/http_server.cpp     配置入口 + 统一 server 对象
 ```
 
 验收：

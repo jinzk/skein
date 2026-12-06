@@ -6,6 +6,7 @@
 #include "path.h"
 #include "path_option.h"
 #include "platform.h"
+#include "runtime_context.h"
 
 #include <cstdio>
 #include <string>
@@ -44,6 +45,342 @@ static void dict_set(value_t *dict, const std::string &key, value_t *value) {
     }
     object->payload->items.push_back(
         std::make_pair(newstrval(key.c_str()), value));
+}
+
+static std::string unified_server_describe(const void *data) {
+    const unified_server_state *server =
+        static_cast<const unified_server_state *>(data);
+    if (!server)
+        return "http.server";
+    return "http.server(model=" + server->model + ", strategy=" +
+           server->strategy + ", protocol=" + server->protocol + ")";
+}
+
+static void unified_server_for_each_child(
+    const void *data, const std::function<void(const struct value_t *)> &fn) {
+    const unified_server_state *server =
+        static_cast<const unified_server_state *>(data);
+    if (!server)
+        return;
+    if (server->config)
+        fn(server->config);
+    if (server->listener)
+        fn(server->listener);
+    if (server->handler)
+        fn(server->handler);
+    if (server->inner)
+        fn(server->inner);
+    for (value_t *value : server->start_args)
+        fn(value);
+}
+
+static value_t *call_native_server_method(value_t *inner, const char *name,
+                                          const std::vector<value_t *> &args) {
+    if (!inner || inner->type != T_userdata) {
+        yyerror("std.http.server: pool server is not available");
+        return nullptr;
+    }
+    userdata_value_t *userdata = (userdata_value_t *)inner;
+    const native_type *meta = userdata->meta;
+    if (!meta)
+        return nullptr;
+    value_t *fn = nullptr;
+    if (meta->get_field_with_self)
+        fn = meta->get_field_with_self(inner, userdata->data.get(), name);
+    else if (meta->get_field)
+        fn = meta->get_field(userdata->data.get(), name);
+    if (!fn)
+        return nullptr;
+    value_t *result = skein_call_function(fn, args);
+    freeval(fn);
+    return result;
+}
+
+/* Fiber servers and reuse_port pools own the full request/response pipeline.
+ * Dispatch pools parse requests on the event loop and cannot stream bodies,
+ * respond with streams, upgrade to WebSocket or serve SSE. */
+static bool unified_server_rich_io(const unified_server_state &server) {
+    return server.model == "fiber" || server.strategy == "reuse_port";
+}
+
+static bool unified_server_http2(const unified_server_state &server) {
+#ifdef SKEIN_ENABLE_HTTP2
+    return server.protocol != "http1" && unified_server_rich_io(server);
+#else
+    (void)server;
+    return false;
+#endif
+}
+
+static value_t *unified_handler_value(
+    const std::shared_ptr<unified_server_state> &server) {
+    if (!server->unsupported_501)
+        return dupval(server->handler);
+    const std::string message = server->unsupported_message;
+    return newnativeval(
+        [message](const std::vector<value_t *> &) -> value_t * {
+            return http_server_unsupported_handler(message);
+        },
+        std::shared_ptr<void>());
+}
+
+static http_capabilities make_unified_capabilities(
+    const unified_server_state &server) {
+    const bool rich = unified_server_rich_io(server);
+    http_capabilities caps = http_server_make_capabilities(
+        server.strategy, server.tls, unified_server_http2(server),
+        rich && server.stream_request_body);
+    caps.stream_response = rich;
+    caps.websocket = rich;
+    caps.sse = rich;
+    return caps;
+}
+
+static bool start_unified_server(
+    const std::shared_ptr<unified_server_state> &server) {
+    std::lock_guard<std::mutex> lock(server->mutex);
+    if (server->started)
+        return true;
+    if (server->start_args.empty()) {
+        yyerror("std.http.server: server configuration is incomplete");
+        return false;
+    }
+    if (server->model == "fiber") {
+        std::vector<value_t *> args = server->start_args;
+        args[1] = unified_handler_value(server);
+        value_t *started =
+            http_server_serve_fiber(args, &server->fiber_state, &server->fiber_task);
+        freeval(args[1]);
+        if (!started) {
+            yyerror("std.http.server could not start the server");
+            return false;
+        }
+        freeval(started);
+    } else {
+        value_t *inner = server->model == "threads"
+                             ? http_server_serve_threads(server->start_args)
+                             : http_server_serve_processes(server->start_args);
+        if (!inner)
+            return false;
+        server->inner = inner;
+    }
+    server->started = true;
+    return true;
+}
+
+static value_t *unified_server_get_field(value_t *self, void *data,
+                                         const char *name) {
+    std::shared_ptr<unified_server_state> server =
+        static_cast<unified_server_state *>(data)->shared_from_this();
+    auto method = [server, self](
+        std::function<value_t *(const std::vector<value_t *> &)> call) {
+        value_t *fn = newnativeval(std::move(call), server);
+        native_add_child(fn, self);
+        return fn;
+    };
+
+    if (std::strcmp(name, "model") == 0)
+        return newstrval(server->model.c_str());
+    if (std::strcmp(name, "strategy") == 0)
+        return newstrval(server->strategy.c_str());
+    if (std::strcmp(name, "protocol") == 0)
+        return newstrval(server->protocol.c_str());
+    if (std::strcmp(name, "served") == 0)
+        return newintval(server->served);
+    if (std::strcmp(name, "started") == 0)
+        return newboolval(server->started);
+    if (std::strcmp(name, "listener") == 0)
+        return server->listener ? dupval(server->listener) : newnull();
+    if (std::strcmp(name, "config") == 0)
+        return dupval(server->config);
+
+    if (std::strcmp(name, "start") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.start expects no arguments");
+                return (value_t *)nullptr;
+            }
+            if (!start_unified_server(server))
+                return (value_t *)nullptr;
+            return (value_t *)newnull();
+        });
+    }
+
+    if (std::strcmp(name, "join") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (args.size() > 1) {
+                yyerror("HttpServer.join expects 0 or 1 argument");
+                return (value_t *)nullptr;
+            }
+            if (!start_unified_server(server))
+                return (value_t *)nullptr;
+            std::vector<value_t *> inner_args;
+            for (value_t *arg : args)
+                inner_args.push_back(dupval(arg));
+            value_t *result = nullptr;
+            if (server->model == "fiber") {
+                if (server->fiber_task) {
+                    result = http_server_await_task(
+                        new_task_value(server->fiber_task));
+                    if (result && result->type == T_int)
+                        server->served = ((int_value_t *)result)->value;
+                    server->joined = true;
+                    if (result) {
+                        free_args(inner_args);
+                        return result;
+                    }
+                }
+                result = newintval(server->served);
+            } else {
+                result = call_native_server_method(server->inner, "join",
+                                                   inner_args);
+                if (result && result->type == T_int)
+                    server->served = ((int_value_t *)result)->value;
+            }
+            free_args(inner_args);
+            return result;
+        });
+    }
+
+    if (std::strcmp(name, "serve") == 0) {
+        return method([server, self](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.serve expects no arguments");
+                return (value_t *)nullptr;
+            }
+            value_t *start = unified_server_get_field(self, server.get(),
+                                                      "start");
+            if (!start)
+                return (value_t *)nullptr;
+            value_t *started = skein_call_function(start, {});
+            freeval(start);
+            if (!started)
+                return (value_t *)nullptr;
+            freeval(started);
+            value_t *join =
+                unified_server_get_field(self, server.get(), "join");
+            if (!join)
+                return (value_t *)nullptr;
+            value_t *joined = skein_call_function(join, {});
+            freeval(join);
+            return joined;
+        });
+    }
+
+    if (std::strcmp(name, "stop") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.stop expects no arguments");
+                return (value_t *)nullptr;
+            }
+            if (!server->started)
+                return (value_t *)newnull();
+            if (server->model == "fiber") {
+                std::lock_guard<std::mutex> lock(server->mutex);
+                if (server->fiber_state && server->fiber_state->shared)
+                    server->fiber_state->shared->stopping.store(true);
+                return (value_t *)newnull();
+            }
+            return call_native_server_method(server->inner, "stop", {});
+        });
+    }
+
+    if (std::strcmp(name, "shutdown") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            std::vector<value_t *> inner_args;
+            for (value_t *arg : args)
+                inner_args.push_back(dupval(arg));
+            if (!server->started) {
+                free_args(inner_args);
+                return (value_t *)newintval(server->served);
+            }
+            value_t *result = nullptr;
+            if (server->model == "fiber") {
+                {
+                    std::lock_guard<std::mutex> lock(server->mutex);
+                    if (server->fiber_state && server->fiber_state->shared)
+                        server->fiber_state->shared->stopping.store(true);
+                }
+                result =
+                    http_server_await_task(new_task_value(server->fiber_task));
+            } else {
+                result = call_native_server_method(server->inner,
+                                                   "shutdown",
+                                                   inner_args);
+            }
+            free_args(inner_args);
+            if (result && result->type == T_int)
+                server->served = ((int_value_t *)result)->value;
+            return result ? result : newintval(server->served);
+        });
+    }
+
+    if (std::strcmp(name, "stats") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.stats expects no arguments");
+                return (value_t *)nullptr;
+            }
+            value_t *stats = (value_t *)newdictval();
+            dict_set(stats, "model", newstrval(server->model.c_str()));
+            dict_set(stats, "strategy", newstrval(server->strategy.c_str()));
+            dict_set(stats, "protocol", newstrval(server->protocol.c_str()));
+            dict_set(stats, "started", newboolval(server->started));
+            dict_set(stats, "served", newintval(server->served));
+            dict_set(stats, "stopping",
+                     newboolval(server->fiber_state &&
+                                server->fiber_state->shared &&
+                                server->fiber_state->shared->stopping.load()));
+            if (server->inner && server->started) {
+                value_t *inner =
+                    call_native_server_method(server->inner, "stats", {});
+                if (inner && inner->type == T_dict) {
+                    for (const auto &item :
+                         ((dict_value_t *)inner)->payload->items) {
+                        if (!item.first || item.first->type != T_string)
+                            continue;
+                        dict_set(stats,
+                                 ((string_value_t *)item.first)->value,
+                                 dupval(item.second));
+                    }
+                }
+                freeval(inner);
+            }
+            return stats;
+        });
+    }
+
+    if (std::strcmp(name, "capabilities") == 0) {
+        return method([server](const std::vector<value_t *> &args) {
+            if (!args.empty()) {
+                yyerror("HttpServer.capabilities expects no arguments");
+                return (value_t *)nullptr;
+            }
+            return http_server_capabilities_value(make_unified_capabilities(*server));
+        });
+    }
+
+    yyerror("std.http.HttpServer has no field %s", name);
+    return nullptr;
+}
+
+static value_t *unified_server_get_field_plain(void *data, const char *name) {
+    return unified_server_get_field(nullptr, data, name);
+}
+
+static const native_type kUnifiedHttpServerType = {
+    "http_server",
+    unified_server_describe,
+    nullptr,
+    unified_server_get_field_plain,
+    nullptr,
+    unified_server_for_each_child,
+    unified_server_get_field,
+};
+
+value_t *http_server_wrap_state(
+    const std::shared_ptr<unified_server_state> &state) {
+    return newuserdataval(&kUnifiedHttpServerType, state);
 }
 
 static bool unified_read_string(value_t *obj, const char *key,
@@ -404,7 +741,7 @@ value_t *http_server_create(
         probe.protocol = protocol;
         probe.tls = dict_get(listener, "cert_path") != nullptr;
         probe.stream_request_body = stream_request_body;
-        http_capabilities caps = http_server_make_unified_capabilities(probe);
+        http_capabilities caps = make_unified_capabilities(probe);
         std::string missing;
         for (const std::string &name : required) {
             if (http_server_capability_enabled(caps, name))

@@ -102,11 +102,20 @@ bool http_server_positive_size_option(value_t *options, const char *key,
 bool http_server_callable_value(value_t *value);
 value_t *http_server_listen(const std::vector<value_t *> &args);
 value_t *http_server_listen_tls(const std::vector<value_t *> &args);
-http_capabilities
-http_server_make_unified_capabilities(const unified_server_state &server);
+http_capabilities http_server_make_capabilities(
+    const std::string &strategy, bool tls, bool http2, bool stream_body);
 bool http_server_capability_enabled(const http_capabilities &caps,
                                     const std::string &name);
 value_t *http_server_wrap_state(
     const std::shared_ptr<unified_server_state> &state);
+
+value_t *http_server_capabilities_value(const http_capabilities &caps);
+value_t *http_server_await_task(value_t *task_value);
+value_t *http_server_serve_fiber(
+    const std::vector<value_t *> &args,
+    std::shared_ptr<http_server_state> *out_state, task_ptr *out_task);
+value_t *http_server_serve_threads(const std::vector<value_t *> &args);
+value_t *http_server_serve_processes(const std::vector<value_t *> &args);
+value_t *http_server_unsupported_handler(const std::string &message);
 
 #endif

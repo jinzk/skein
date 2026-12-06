@@ -219,6 +219,89 @@ bool tensor_imag_part(const tensor_storage_ptr &src, tensor_storage_ptr *out,
 bool tensor_conj(const tensor_storage_ptr &src, tensor_storage_ptr *out,
                  tensor_error *error);
 
+/* M4 axis reductions and layout transforms.  `dim` is always a non-negative
+ * axis index; `keepdim` keeps a size-1 axis after reduction. */
+enum tensor_axis_op {
+    TENSOR_AXIS_SUM = 0,
+    TENSOR_AXIS_MEAN,
+    TENSOR_AXIS_MIN,
+    TENSOR_AXIS_MAX,
+    TENSOR_AXIS_ARGMAX,
+    TENSOR_AXIS_ARGMIN
+};
+
+bool tensor_reduce_axis(const tensor_storage_ptr &src, tensor_axis_op op,
+                        std::size_t dim, bool keepdim,
+                        tensor_storage_ptr *out, tensor_error *error);
+bool tensor_arg_reduce_flat(const tensor_storage_ptr &src, bool want_max,
+                            std::int64_t *out, tensor_error *error);
+bool tensor_permute_view(const tensor_storage_ptr &src,
+                         const std::vector<std::size_t> &axes,
+                         tensor_storage_ptr *out, tensor_error *error);
+/* An empty `dims` list removes every size-1 axis. */
+bool tensor_squeeze_view(const tensor_storage_ptr &src,
+                         const std::vector<std::size_t> &dims,
+                         tensor_storage_ptr *out, tensor_error *error);
+bool tensor_unsqueeze_view(const tensor_storage_ptr &src, std::size_t dim,
+                           tensor_storage_ptr *out, tensor_error *error);
+bool tensor_slice_multi_view(const tensor_storage_ptr &src,
+                             const std::vector<std::size_t> &starts,
+                             const std::vector<std::size_t> &stops,
+                             tensor_storage_ptr *out, tensor_error *error);
+bool tensor_take(const tensor_storage_ptr &src,
+                 const std::vector<std::int64_t> &indices,
+                 const std::vector<std::size_t> &out_shape,
+                 tensor_storage_ptr *out, tensor_error *error);
+
+/* Multi-index scalar read.  Complex dtypes fill `real`/`imag`; real dtypes
+ * return `imag = 0`. */
+bool tensor_read_at(const tensor_storage_ptr &src,
+                    const std::vector<std::size_t> &indices, double *real,
+                    double *imag, tensor_error *error);
+
+/* M5 elementwise transforms, serialization and sorting. */
+enum tensor_unary_op {
+    TENSOR_UNARY_ABS = 0,
+    TENSOR_UNARY_SQRT,
+    TENSOR_UNARY_EXP,
+    TENSOR_UNARY_LOG
+};
+
+bool tensor_unary(const tensor_storage_ptr &src, tensor_unary_op op,
+                  tensor_storage_ptr *out, tensor_error *error);
+bool tensor_pow(const tensor_storage_ptr &a, const tensor_storage_ptr &b,
+                tensor_storage_ptr *out, tensor_error *error);
+bool tensor_where(const tensor_storage_ptr &cond, const tensor_storage_ptr &a,
+                  const tensor_storage_ptr &b, tensor_storage_ptr *out,
+                  tensor_error *error);
+bool tensor_clamp(const tensor_storage_ptr &src, bool has_min, double min_value,
+                  bool has_max, double max_value, tensor_storage_ptr *out,
+                  tensor_error *error);
+
+/* Sort values and return i64 source indices.  `sort_flat` produces rank-1
+ * outputs; `sort_axis` sorts every lane along `dim`. */
+bool tensor_sort_flat(const tensor_storage_ptr &src, bool descending,
+                      tensor_storage_ptr *values, tensor_storage_ptr *indices,
+                      tensor_error *error);
+bool tensor_sort_axis(const tensor_storage_ptr &src, std::size_t dim,
+                      bool descending, tensor_storage_ptr *values,
+                      tensor_storage_ptr *indices, tensor_error *error);
+
+/* Portable little-endian container: magic, version, dtype, rank, shape, then
+ * contiguous logical element bytes.  Intended for same-build persistence. */
+bool tensor_to_bytes(const tensor_storage_ptr &src, std::string *out,
+                     tensor_error *error);
+bool tensor_from_bytes(const std::string &data, tensor_storage_ptr *out,
+                       tensor_error *error);
+
+/* Deterministic seeding for the per-thread tensor RNG. */
+void tensor_rng_seed(std::uint64_t seed);
+bool tensor_random(const std::vector<std::size_t> &shape, tensor_dtype dtype,
+                   bool normal, tensor_storage_ptr *out, tensor_error *error);
+bool tensor_randint(const std::vector<std::size_t> &shape, std::int64_t low,
+                    std::int64_t high, tensor_dtype dtype,
+                    tensor_storage_ptr *out, tensor_error *error);
+
 /* Raw element comparison, independent of stride layout. */
 bool tensor_equal(const tensor_storage &a, const tensor_storage &b);
 /* Floating-point approximate equality; integer dtypes compare exactly. */

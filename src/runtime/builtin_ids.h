@@ -661,7 +661,39 @@ enum bifs {
     B_tensor_quantize_symmetric_axis,
     B_tensor_dequantize_symmetric,
     B_tensor_unfold2d,
-    B_tensor_matmul_i8_scaled
+    B_tensor_matmul_i8_scaled,
+    /* Appended P1 tensor core kernels.  Keep this block contiguous: the
+     * dispatcher routes the whole range to builtins_tensor_core.cpp. */
+    B_tensor_sum_axis,
+    B_tensor_mean_axis,
+    B_tensor_min_axis,
+    B_tensor_max_axis,
+    B_tensor_argmax,
+    B_tensor_argmin,
+    B_tensor_argmax_axis,
+    B_tensor_argmin_axis,
+    B_tensor_permute,
+    B_tensor_squeeze,
+    B_tensor_unsqueeze,
+    B_tensor_slice_multi,
+    B_tensor_at,
+    B_tensor_take,
+    B_tensor_abs,
+    B_tensor_sqrt,
+    B_tensor_exp,
+    B_tensor_log,
+    B_tensor_pow,
+    B_tensor_where,
+    B_tensor_clamp,
+    B_tensor_to_bytes,
+    B_tensor_from_bytes,
+    B_tensor_rand,
+    B_tensor_randn,
+    B_tensor_randint,
+    B_tensor_seed,
+    B_tensor_sort,
+    B_tensor_argsort,
+    B_tensor_top_k
 };
 
 #endif

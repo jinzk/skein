@@ -36,6 +36,36 @@ const char *tensor_builtin_name(int functype) {
         case B_tensor_unfold2d: return "std.tensor.unfold2d";
         case B_tensor_matmul_i8_scaled:
             return "std.tensor.matmul_i8_scaled";
+        case B_tensor_sum_axis: return "std.tensor.sum_axis";
+        case B_tensor_mean_axis: return "std.tensor.mean_axis";
+        case B_tensor_min_axis: return "std.tensor.min_axis";
+        case B_tensor_max_axis: return "std.tensor.max_axis";
+        case B_tensor_argmax: return "std.tensor.argmax";
+        case B_tensor_argmin: return "std.tensor.argmin";
+        case B_tensor_argmax_axis: return "std.tensor.argmax_axis";
+        case B_tensor_argmin_axis: return "std.tensor.argmin_axis";
+        case B_tensor_permute: return "std.tensor.permute";
+        case B_tensor_squeeze: return "std.tensor.squeeze";
+        case B_tensor_unsqueeze: return "std.tensor.unsqueeze";
+        case B_tensor_slice_multi: return "std.tensor.slice_multi";
+        case B_tensor_at: return "std.tensor.at";
+        case B_tensor_take: return "std.tensor.take";
+        case B_tensor_abs: return "std.tensor.abs";
+        case B_tensor_sqrt: return "std.tensor.sqrt";
+        case B_tensor_exp: return "std.tensor.exp";
+        case B_tensor_log: return "std.tensor.log";
+        case B_tensor_pow: return "std.tensor.pow";
+        case B_tensor_where: return "std.tensor.where";
+        case B_tensor_clamp: return "std.tensor.clamp";
+        case B_tensor_to_bytes: return "std.tensor.to_bytes";
+        case B_tensor_from_bytes: return "std.tensor.from_bytes";
+        case B_tensor_rand: return "std.tensor.rand";
+        case B_tensor_randn: return "std.tensor.randn";
+        case B_tensor_randint: return "std.tensor.randint";
+        case B_tensor_seed: return "std.tensor.seed";
+        case B_tensor_sort: return "std.tensor.sort";
+        case B_tensor_argsort: return "std.tensor.argsort";
+        case B_tensor_top_k: return "std.tensor.top_k";
         case B_tensor_to_list: return "std.tensor.to_list";
         case B_tensor_slice: return "std.tensor.slice";
         case B_tensor_transpose: return "std.tensor.transpose";
@@ -90,6 +120,8 @@ struct value_t *call_tensor_builtin(
         return call_tensor_storage_builtin(functype, args);
     if (functype >= B_tensor_add && functype <= B_tensor_all_close)
         return call_tensor_ops_builtin(functype, args);
+    if (functype >= B_tensor_sum_axis && functype <= B_tensor_top_k)
+        return call_tensor_core_builtin(functype, args);
     if (functype == B_tensor_call || functype == B_tensor_has_op ||
         functype == B_tensor_ops || functype == B_tensor_plugin_load ||
         functype == B_tensor_plugin_unload ||

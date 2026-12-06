@@ -804,7 +804,7 @@ complex.sinh(z) / cosh(z) / tanh(z) -> Complex
 `bytes`：复制共享底层存储，写入返回新值，不会隐式修改原 tensor。
 
 当前实现提供存储、元数据、一维 flat 访问、共享视图、逐元素运算、
-归约和矩阵乘：
+归约、轴归约、形状变换、排序、序列化、随机初始化和矩阵乘：
 
 ```skein
 import std;
@@ -857,6 +857,32 @@ tensor.astype(t, dtype)                   -> tensor
 tensor.add(a, b) / sub / mul / div        -> tensor
 tensor.neg(t) / scale(t, factor)          -> tensor
 tensor.sum(t) / mean(t) / min(t) / max(t) -> number
+tensor.sum_axis(t, dim[, keepdim])         -> tensor
+tensor.mean_axis(t, dim[, keepdim])        -> tensor
+tensor.min_axis(t, dim[, keepdim])         -> tensor
+tensor.max_axis(t, dim[, keepdim])         -> tensor
+tensor.argmax(t) / argmin(t)               -> int
+tensor.argmax_axis(t, dim[, keepdim])      -> tensor
+tensor.argmin_axis(t, dim[, keepdim])      -> tensor
+tensor.permute(t, axes)                    -> tensor
+tensor.squeeze(t[, dim])                   -> tensor
+tensor.unsqueeze(t, dim)                   -> tensor
+tensor.slice_multi(t, starts, stops)       -> tensor
+tensor.at(t, indices)                      -> number
+tensor.take(t, indices)                    -> tensor
+tensor.abs(t) / sqrt(t) / exp(t) / log(t)  -> tensor
+tensor.pow(a, b)                           -> tensor
+tensor.where(cond, a, b)                   -> tensor
+tensor.clamp(t, min, max)                  -> tensor
+tensor.sort(t[, dim[, descending]])        -> tensor
+tensor.argsort(t[, dim[, descending]])     -> tensor
+tensor.top_k(t, k[, dim])                  -> list[tensor]
+tensor.to_bytes(t)                         -> bytes
+tensor.from_bytes(bytes[, dtype])          -> tensor
+tensor.rand(shape[, dtype])                -> tensor
+tensor.randn(shape[, dtype])               -> tensor
+tensor.randint(shape, low, high[, dtype])  -> tensor
+tensor.seed(seed)                          -> bool
 tensor.matmul(a, b)                       -> tensor
 tensor.bmm(a, b)                          -> tensor
 tensor.broadcast_to(t, shape)             -> tensor
@@ -923,6 +949,37 @@ tensor.backend(op[, options])             -> string | null
 - 空 tensor 的 `sum` 返回 0；`mean` / `min` / `max` 对空 tensor 报
   `tensor.shape`；complex dtype 的 `sum` / `mean` / `min` / `max` 当前报
   `tensor.unsupported_dtype`，需要显式取 `real()` / `imag()` 后再归约；
+- `sum_axis` / `mean_axis` / `min_axis` / `max_axis` / `argmax_axis` /
+  `argmin_axis` 沿单个轴归约；默认去掉该轴，`keepdim = true` 时保留长度 1
+  的轴；整数 `mean_axis` 输出 `f64`，其他归约保持输入 dtype，`arg*_axis`
+  输出 `i64`；空轴只有 `sum_axis` 返回 0，其余报 `tensor.shape`；
+- `argmax(t)` / `argmin(t)` 在逻辑 row-major 顺序上返回第一个极值的 flat
+  index；complex dtype 报 `tensor.unsupported_dtype`；
+- `permute` 返回共享视图，`axes` 必须是 `0..rank-1` 的一个排列；
+- `squeeze(t)` 去掉所有长度为 1 的轴；`squeeze(t, dim)` 只去掉指定轴，该轴
+  长度不为 1 时报 `tensor.shape`；`unsqueeze(t, dim)` 在 `0..rank` 位置插入
+  长度 1 的轴；两者都返回共享视图；
+- `slice_multi(t, starts, stops)` 对每一维使用半开区间 `[start, stop)`，
+  返回共享视图；范围越界报 `tensor.index`；
+- `at(t, indices)` 按多索引返回标量，索引长度必须等于 rank；complex dtype
+  使用 `get_pair` 或先取 `real()` / `imag()`；
+- `take(t, indices)` 用 `i8` / `i32` / `i64` 索引 tensor 选择 flat 元素，
+  输出 shape 等于索引 shape；越界报 `tensor.index`；
+- `abs` 对整数保持 dtype，对 complex 输出 `f64` 幅值；`sqrt` / `exp` /
+  `log` 只接受浮点 dtype；`pow` 要求两个输入 shape 与 dtype 一致，整数指数
+  必须非负，溢出报 `tensor.overflow`；
+- `where(cond, a, b)` 以 `cond` 的非零元素选择 `a` 或 `b`；`a` / `b` 可以是
+  tensor 或标量，tensor 分支必须与 `cond` shape 相同且 dtype 一致；
+- `clamp(t, min, max)` 在下界/上界处截断；`min > max` 报
+  `tensor.invalid_value`；
+- `sort` / `argsort` 省略 `dim` 时按 flat 顺序排序并返回 rank-1 结果；给定
+  `dim` 时在每一 lane 内排序，`argsort` 的索引是沿该轴的相对位置。
+  `descending = true` 时降序；`argsort` 返回 `i64` 索引；
+  `top_k(t, k[, dim])` 返回 `[values, indices]`，按数值降序取前 `k` 个；
+- `to_bytes` / `from_bytes` 使用带 magic、版本、dtype、rank 和 shape 的
+  小端容器，payload 是连续逻辑元素；不承诺跨版本或跨 ABI 稳定；
+- `rand` / `randn` 接受浮点 dtype（默认 `f64`），`randint` 接受整数 dtype
+  （默认 `i64`）且要求 `low < high`；`seed` 设置当前线程的 tensor RNG；
 - `matmul` 只接受 rank 2，内维必须匹配，结果为 `(m, n)`；非连续输入在
   入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；complex dtype
   使用复数乘法，实部和虚部分别累加；`i8` × `i8` 使用 `int32` 累加并返回
@@ -5630,6 +5687,36 @@ std.tensor.sum
 std.tensor.mean
 std.tensor.min
 std.tensor.max
+std.tensor.sum_axis
+std.tensor.mean_axis
+std.tensor.min_axis
+std.tensor.max_axis
+std.tensor.argmax
+std.tensor.argmin
+std.tensor.argmax_axis
+std.tensor.argmin_axis
+std.tensor.permute
+std.tensor.squeeze
+std.tensor.unsqueeze
+std.tensor.slice_multi
+std.tensor.at
+std.tensor.take
+std.tensor.abs
+std.tensor.sqrt
+std.tensor.exp
+std.tensor.log
+std.tensor.pow
+std.tensor.where
+std.tensor.clamp
+std.tensor.to_bytes
+std.tensor.from_bytes
+std.tensor.rand
+std.tensor.randn
+std.tensor.randint
+std.tensor.seed
+std.tensor.sort
+std.tensor.argsort
+std.tensor.top_k
 std.tensor.matmul
 std.tensor.bmm
 std.tensor.broadcast_to

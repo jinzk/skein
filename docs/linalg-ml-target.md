@@ -1,0 +1,248 @@
+# 线性代数与 ML 目标状态
+
+状态：P1 完成；P2 / P3 待推进。
+
+本文件定义 tensor / linalg / nn 的长期边界。目标是提供**足够完备的基础功能**，
+让用户可以在上层实现自己的 layer、model、runtime 和训练系统；核心不追求成为
+完整 ML 框架。
+
+## 1. 分层
+
+```text
+L0 Runtime
+L1 Tensor Core
+L2 Linalg Foundation
+L3 NN Primitives
+L4 User / Model Libraries
+```
+
+### L0 Runtime
+
+现有值类型、GC、线程、错误、package 机制。不新增数值 API。
+
+### L1 Tensor Core
+
+`std.tensor` 是唯一的底层数值存储与算子层：
+
+- shape / rank / dtype / strides / views；
+- 逐元素、归约、matmul、broadcast、gather；
+- dtype 转换；
+- 序列化、随机初始化；
+- backend / plugin 边界。
+
+### L2 Linalg Foundation
+
+`std.linalg` 提供薄包装和基础线性代数：
+
+- `Vector` / `Matrix` 是 `tensor` 的薄包装；
+- 默认 CPU 实现：LU / det / solve / inverse / QR / Cholesky / lstsq；
+- norm / rank / condition number；
+- SVD / Eigh / eig 等高级分解可由可选插件提供；
+- 没有插件时，高级 op 报明确的 unavailable 错误，而不是静默失败。
+
+### L3 NN Primitives
+
+`std.nn` 分为两类：
+
+```text
+primitives        tensor 输入/输出：softmax、loss、activation、attention、conv、pool、norm
+reference layers  forward-only 参考封装：Linear、LayerNorm、TransformerBlock 等
+```
+
+高层 layer 只做 forward，不提供训练状态、autograd 或 optimizer。
+
+### L4 User / Model Libraries
+
+用户或第三方实现：
+
+```text
+模型定义
+权重加载与 state dict 序列化
+tokenizer
+推理服务
+训练框架
+ONNX / llama.cpp 适配
+```
+
+这些不进入 `std` 核心。
+
+## 2. API 边界规则
+
+### Tensor 优先
+
+新增基础算子优先放在 `std.tensor`，并保持：
+
+```text
+tensor in -> tensor/number out
+```
+
+### Vector / Matrix 是薄包装
+
+```text
+Vector = rank-1 tensor 包装
+Matrix = rank-2 tensor 包装
+```
+
+规则：
+
+- 不引入第二套存储；
+- 方法应委托 `std.tensor`；
+- `to_tensor()` 是显式出口；
+- 新算法入口优先接受 tensor；仅为了用户便利提供 `Vector` / `Matrix` 重载。
+
+### NN 分层
+
+- 数学原语接受 tensor，返回 tensor；
+- 参考层可以接受 `Matrix` / `Vector`，但必须明确 `to_tensor` 边界；
+- 不让参考层成为核心算法唯一入口。
+
+## 3. dtype 规则
+
+当前核心 dtype：
+
+```text
+f64 f32
+i64 i32
+f16 bf16 i8
+complex64 complex128
+```
+
+约定：
+
+- 二元逐元素运算要求 dtype 一致；
+- 当前不做隐式 dtype promotion，使用 `astype` 显式转换；
+- 整数写入越界报 `tensor.overflow`；
+- linalg 核心算法只接受 `f32` / `f64`，整数矩阵需显式 `astype("f64")`；
+- linalg 输出 dtype 与输入一致，`det` 返回 `float`；
+- NN 层应保留输入 dtype；混合 dtype 必须显式转换。
+
+## 4. shape / broadcast 规则
+
+当前：
+
+- `broadcast_to` 显式广播；
+- `slice` 按单一维度视图；
+- `reshape` 仅连续 tensor；
+- 非连续输入在算法入口显式 `contiguous()`。
+
+目标：
+
+- 支持多维度 slice / index / take；
+- 支持 `permute` / `squeeze` / `unsqueeze`；
+- 为逐元素运算定义同 rank 的隐式广播规则；
+- 所有 layout 变换保持 COW 与显式错误。
+
+## 5. 错误 kind
+
+核心错误按层分组：
+
+| kind | 含义 |
+| --- | --- |
+| `tensor.rank` | rank 不符合入口要求 |
+| `tensor.shape_mismatch` | shape 不兼容 |
+| `tensor.dtype_mismatch` | dtype 不一致 |
+| `tensor.index` | 索引越界 |
+| `tensor.overflow` | 整数写入溢出 |
+| `tensor.not_contiguous` | 要求连续布局 |
+| `tensor.unsupported_dtype` | dtype 不支持 |
+| `tensor.invalid_value` | 非法数值输入 |
+| `linalg.not_square` | 非方阵 |
+| `linalg.singular` | 奇异或近奇异 |
+| `linalg.invalid_value` | NaN / Inf |
+| `linalg.unsupported` | 当前后端不支持 |
+| `linalg.convergence` | 迭代未收敛 |
+
+错误信息应包含操作名和具体 shape / dtype。
+
+## 6. 实施阶段
+
+### P0 边界与 API 整理（已完成）
+
+- 本文档；
+- tensor / linalg / nn 分层；
+- Matrix/Vector 与 tensor 规则；
+- dtype / shape / error 约定；
+- roadmap 与现有计划文档互相链接。
+
+### P1 Tensor Core 补全（已完成）
+
+```text
+axis 归约：sum_axis / mean_axis / min_axis / max_axis / argmax_axis / argmin_axis
+flat arg 归约：argmax / argmin
+形状：permute / squeeze / unsqueeze / slice_multi / at / take
+逐元素：abs / sqrt / exp / log / pow / where / clamp
+broadcast：保留显式 broadcast_to，逐元素广播仍留给后续
+I/O：to_bytes / from_bytes
+随机：rand / randn / randint / seed
+排序：sort / argsort / top_k
+```
+
+axis 归约通过可选 `keepdim` 保留长度 1 的轴；`*_axis` 与 flat `arg*` 的
+命名用于避免破坏既有 `sum(t) -> number` 的静态类型。元素逐元素广播仍要求
+shape 一致，需要广播时先显式 `broadcast_to`。
+
+### P2 Linalg 默认 fallback
+
+```text
+QR
+Cholesky
+lstsq
+rank / condition
+```
+
+SVD / eig 继续作为可选插件能力。
+
+### P3 NN 原语收口
+
+```text
+统一 tensor 输入
+dtype 保持规则
+量化层收尾
+state_dict / 参数遍历
+```
+
+### P4 可选后端
+
+```text
+OpenBLAS / LAPACK
+CUDA / cuBLAS
+```
+
+后端不改变默认语义。
+
+### P5 文档、测试、基准
+
+```text
+分层文档
+算子级测试
+dtype / stride / error 矩阵
+推理 benchmark
+```
+
+## 7. 非目标
+
+```text
+NumPy / SciPy 全 API 兼容
+完整 dense 线性代数库
+autograd / optimizer / 训练循环
+完整 Module/Parameter 框架
+模型 zoo
+ONNX / llama.cpp 运行时
+GPU 默认后端
+稀疏矩阵
+```
+
+这些能力由用户包、可选插件或独立项目实现。
+
+## 8. 完成定义
+
+基础功能“足够完备”的标准：
+
+```text
+用户只用 std.tensor 能实现自定义数值逻辑
+用户只用 std.linalg 能完成基础矩阵运算和常用分解
+用户只用 std.nn 能组合出小型 MLP / attention / CNN forward
+用户可以在脚本层封装自己的 layer / model / state / runtime
+默认构建不依赖可选数值库
+高级分解/高性能后端以可选插件增强
+```

@@ -13,6 +13,8 @@ struct value_t *call_tensor_storage_builtin(
     int functype, const std::vector<struct value_t *> &args);
 struct value_t *call_tensor_ops_builtin(
     int functype, const std::vector<struct value_t *> &args);
+struct value_t *call_tensor_core_builtin(
+    int functype, const std::vector<struct value_t *> &args);
 
 namespace tensor_builtin {
 

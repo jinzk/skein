@@ -228,6 +228,7 @@ endif()
 add_library(skein_runtime STATIC
   src/runtime/valuetype.cpp
   src/runtime/tensor.cpp
+  src/runtime/tensor_core.cpp
   src/runtime/tensor_op.cpp
   src/runtime/tensor_plugin.cpp
   src/runtime/tensor_ops.cpp
@@ -457,6 +458,7 @@ add_library(skein_builtins STATIC
   src/builtins/builtins_tensor.cpp
   src/builtins/builtins_tensor_storage.cpp
   src/builtins/builtins_tensor_ops.cpp
+  src/builtins/builtins_tensor_core.cpp
   src/builtins/builtins_linalg.cpp
   src/builtins/builtins_ordering.cpp
   src/builtins/builtins_list.cpp

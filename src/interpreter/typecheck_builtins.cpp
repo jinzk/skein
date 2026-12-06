@@ -1923,6 +1923,65 @@ const TypeNode *builtin_function_type(int functype) {
         case B_tensor_min:
         case B_tensor_max:
             return builtin_sig({tensor_type()}, num());
+        case B_tensor_sum_axis:
+        case B_tensor_mean_axis:
+        case B_tensor_min_axis:
+        case B_tensor_max_axis:
+        case B_tensor_argmax_axis:
+        case B_tensor_argmin_axis:
+            return poly_builtin(
+                {tensor_type(), integer(), boolean()}, tensor_type(), 1);
+        case B_tensor_argmax:
+        case B_tensor_argmin:
+            return builtin_sig({tensor_type()}, integer());
+        case B_tensor_permute:
+            return builtin_sig({tensor_type(), poly_list(integer())},
+                               tensor_type());
+        case B_tensor_squeeze:
+            return poly_builtin({tensor_type(), integer()}, tensor_type(), 1);
+        case B_tensor_unsqueeze:
+            return builtin_sig({tensor_type(), integer()}, tensor_type());
+        case B_tensor_slice_multi:
+            return builtin_sig(
+                {tensor_type(), poly_list(integer()), poly_list(integer())},
+                tensor_type());
+        case B_tensor_at:
+            return builtin_sig({tensor_type(), poly_list(integer())}, num());
+        case B_tensor_take:
+            return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
+        case B_tensor_abs:
+        case B_tensor_sqrt:
+        case B_tensor_exp:
+        case B_tensor_log:
+            return builtin_sig({tensor_type()}, tensor_type());
+        case B_tensor_pow:
+            return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
+        case B_tensor_where:
+            return builtin_sig({tensor_type(), any_type(), any_type()},
+                               tensor_type());
+        case B_tensor_clamp:
+            return builtin_sig({tensor_type(), num(), num()}, tensor_type());
+        case B_tensor_to_bytes:
+            return builtin_sig({tensor_type()}, bytes_type());
+        case B_tensor_from_bytes:
+            return poly_builtin({bytes_type(), text()}, tensor_type(), 1);
+        case B_tensor_rand:
+        case B_tensor_randn:
+            return poly_builtin({poly_list(integer()), text()}, tensor_type(),
+                                1);
+        case B_tensor_randint:
+            return poly_builtin(
+                {poly_list(integer()), integer(), integer(), text()},
+                tensor_type(), 1);
+        case B_tensor_seed:
+            return builtin_sig({integer()}, boolean());
+        case B_tensor_sort:
+        case B_tensor_argsort:
+            return poly_builtin({tensor_type(), integer(), boolean()},
+                                tensor_type(), 2);
+        case B_tensor_top_k:
+            return poly_builtin({tensor_type(), integer(), integer()},
+                                poly_list(tensor_type()), 1);
         case B_tensor_matmul:
             return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
         case B_tensor_equal:

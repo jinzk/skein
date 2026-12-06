@@ -15,6 +15,25 @@ GC_STRESS_ENV = dict(os.environ, SKEIN_GC_STRESS="1")
 def run_cases():
     run_skein("complex.skein")
     check(
+        "manifest native modules import directly",
+        "import std;\n"
+        "import std.set;\n"
+        "import std.deque;\n"
+        "import std.heap;\n"
+        "std.console.write_line(std.type.kind_of(std.set.new));\n"
+        "std.console.write_line(std.type.kind_of(std.deque.new));\n"
+        "std.console.write_line(std.type.kind_of(std.heap.new));\n",
+        stdout_all=["builtin", "builtin", "builtin"],
+    )
+    check(
+        "manifest script modules load lazily",
+        "import std;\n"
+        "std.console.write_line(std.type.kind_of(std.complex));\n"
+        "std.console.write_line(std.type.kind_of(std.path));\n"
+        "std.console.write_line(std.type.kind_of(std.nn));\n",
+        stdout_all=["dict", "dict", "dict"],
+    )
+    check(
         "prelude bare names are removed",
         "le" + "n([1, 2, 3])\n",
         stderr="symbol not found len",

@@ -286,3 +286,7 @@ let caps = std.sys.capabilities();
 let t = std.thread.spawn_script("worker.skein", msg, {"channel": 1});
 let reply = t.channel.recv(1000);
 ```
+
+## std.raw
+
+`std.raw` is no longer public. The container adapter uses private `std._raw`; scripts should use `std.list` / `std.dict` / `std.bytes` directly.

@@ -1498,6 +1498,64 @@ bool install_std_native_aliases_impl(value_t *root, std::string &error) {
     return true;
 }
 
+std::vector<std::string> scan_script_exports(const char *source) {
+    std::vector<std::string> names;
+    if (!source)
+        return names;
+    const char *p = source;
+    while (*p) {
+        const char *end = p;
+        while (*end && *end != '\n')
+            ++end;
+        const char *q = p;
+        while (q < end && std::isspace((unsigned char)*q))
+            ++q;
+        if (q < end && *q != '#' && !(q + 1 < end && q[0] == '/' && q[1] == '/')) {
+            const char *word = q;
+            auto starts = [&](const char *text) {
+                std::size_t len = std::strlen(text);
+                return (std::size_t)(end - word) >= len &&
+                       std::memcmp(word, text, len) == 0;
+            };
+            if (starts("export ")) {
+                word += 7;
+                while (word < end && std::isspace((unsigned char)*word))
+                    ++word;
+                if ((std::size_t)(end - word) > 7 &&
+                    std::memcmp(word, "native ", 7) == 0) {
+                    word += 7;
+                    while (word < end && std::isspace((unsigned char)*word))
+                        ++word;
+                }
+                static const char *const kinds[] = {
+                    "func ", "let ", "const ", "struct ", "enum ", "proto ",
+                    "macro "};
+                for (const char *kind : kinds) {
+                    std::size_t len = std::strlen(kind);
+                    if ((std::size_t)(end - word) <= len ||
+                        std::memcmp(word, kind, len) != 0)
+                        continue;
+                    word += len;
+                    if (word + 2 < end && word[0] == 'r' && word[1] == '#')
+                        word += 2;
+                    if (word >= end ||
+                        !(std::isalpha((unsigned char)*word) || *word == '_'))
+                        break;
+                    const char *name_end = word;
+                    while (name_end < end &&
+                           (std::isalnum((unsigned char)*name_end) ||
+                            *name_end == '_'))
+                        ++name_end;
+                    names.emplace_back(word, name_end);
+                    break;
+                }
+            }
+        }
+        p = *end ? end + 1 : end;
+    }
+    return names;
+}
+
 bool install_std_script_placeholders_impl(value_t *root,
                                           std::string &error) {
     std::vector<std_module_entry> entries;
@@ -1509,6 +1567,13 @@ bool install_std_script_placeholders_impl(value_t *root,
             continue;
         dict_value_t *placeholder = newdictval();
         placeholder->payload->is_namespace = true;
+        const char *source = find_embedded_source("std." + entry.name);
+        for (const std::string &name : scan_script_exports(source)) {
+            if (!dict_lookup_string(placeholder, name)) {
+                dict_append_item(placeholder, newstrval(name.c_str()),
+                                 newnull());
+            }
+        }
         dict->payload->items.push_back(std::make_pair(
             newstrval(entry.name.c_str()), (value_t *)placeholder));
     }

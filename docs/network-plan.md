@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a 已完成**。N2b（C++ 文件拆分）及后续阶段按本文推进；当前公开 API 保持兼容。
+状态：**N1、N2a、N2b1 已完成**。N2b2（runtime 实现拆分）及后续阶段按本文推进；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -147,44 +147,62 @@ std.http.server 与 std.server.new 行为一致
 
 ### N2：native namespace 迁移（N2a 已完成）
 
-将 server runtime builtin 从 `_http` 命名空间迁到 `_server`：
+server runtime 入口已从 `_http` 命名空间迁到 `_server`：
 
 ```text
-std._http.server        -> std._server.new
-std._http.ProcessServer -> std._server.ProcessServer
-std._http.ThreadServer  -> std._server.ThreadServer
+std._http.server -> std._server.new
 ```
 
-`std.http.server` 暂时保留 wrapper，内部转调 `std.server.new`。
-
-当前 N2a 状态：
+当前状态：
 
 ```text
-std._server.new       已注册，指向 server runtime builtin
-std.server.new        已改为调用 std._server.new
-std.http.server       保留兼容别名
+std._server.new        已注册，指向 server runtime builtin
+std.server.new         已改为调用 std._server.new
+std.http.server        保留兼容别名
 std.http.ProcessServer / ThreadServer 类型保持不变
 ```
 
-N2b 将把 server runtime 的 C++ 实现从 `http.cpp` 拆到独立的
-`http_server.cpp`；公开 API 不变。
+### N2b：C++ 入口拆分（N2b1 已完成）
 
-C++ 侧：
+已完成：
 
 ```text
-src/builtins/http.cpp         HTTP client / HTTP1 / low-level server
-src/builtins/http_client.cpp  已独立
-src/builtins/http2.cpp        已独立
-src/builtins/http_server.cpp  新增：fiber/threads/processes runtime
+src/builtins/http_server_internal.h
+src/builtins/http_server.cpp
 ```
 
-如果一次迁移过大，可以先只迁移 namespace 和公开 API，C++ 文件拆分放到 N2b。
+`http_server` 配置解析、`unified_read_*` 和统一入口构造函数已从
+`http.cpp` 移到 `http_server.cpp`。协议实现和 runtime 状态仍由
+`http.cpp` 提供，通过 `http_server_internal.h` 的 adapter 调用。
+
+```text
+http.cpp          HTTP 协议 / 低层 server / runtime 实现
+http_server.cpp   std.server 配置解析与 HttpServer 构造入口
+```
+
+N2b2 剩余工作：
+
+```text
+fiber / threads / processes runtime
+worker pool
+ProcessServer / ThreadServer 方法实现
+```
+
+目标文件布局：
+
+```text
+src/builtins/http.cpp            HTTP 协议 / 低层 server
+src/builtins/http_client.cpp     已独立
+src/builtins/http2.cpp           已独立
+src/builtins/http_server.cpp     配置入口 + 后续 runtime
+```
 
 验收：
 
 - 所有旧入口仍可用。
-- 新入口不依赖 `std.http` 内部配置形状。
+- `std.http.server` 与 `std.server.new` 行为一致。
 - server runtime 与 HTTP 协议代码的 include 边界清晰。
+- 新增 server 配置测试不依赖 `std.http` 内部布局。
 
 ### N3：TLS server options 归一化
 

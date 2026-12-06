@@ -173,8 +173,26 @@ def module_list(text, label):
     return modules
 
 
+STD_MODULE_MANIFEST = STD_SOURCE_DIR / "modules.skein"
+
+
+def std_manifest_modules():
+    modules = {}
+    for line in read(STD_MODULE_MANIFEST).splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) < 4 or parts[0] != "module" or parts[2] != "=":
+            continue
+        modules[parts[1]] = parts[3].rstrip(";")
+    return modules
+
+
 def embedded_packages(cmake_text):
-    return re.findall(r"^\s*([a-z0-9_]+)\.skein:", cmake_text, re.M)
+    return [name for name in
+            re.findall(r"^\s*([a-z0-9_]+)\.skein:", cmake_text, re.M)
+            if name != "modules"]
 
 
 def embedded_exports():
@@ -194,6 +212,24 @@ def embedded_exports():
         if names:
             exports[path.stem] = names
     return exports
+
+
+def check_std_manifest(cmake_text, registry, stdlib_modules):
+    """modules.skein, docs and the native registry must agree."""
+    manifest = std_manifest_modules()
+    documented = {module[4:] for module in stdlib_modules
+                  if module.startswith("std.")}
+    for name, kind in sorted(manifest.items()):
+        if name not in documented:
+            fail(f"manifest module std.{name} missing from docs module list")
+        if kind == "native" and "_" + name not in registry:
+            fail(f"manifest native module std.{name} has no private "
+                 f"registry entry std._{name}")
+        if kind == "script" and f"{name}.skein:" not in cmake_text:
+            fail(f"manifest script module std.{name} has no embedded source")
+    for name in sorted(documented):
+        if name not in manifest:
+            fail(f"docs module std.{name} missing from modules.skein")
 
 
 def check_embedded_exports(stdlib_text, syntax_text, exports):
@@ -279,6 +315,16 @@ def builtin_registry(package_text):
         functions = re.findall(
             r'\{"([a-z0-9_]+)",\s*B_[a-z0-9_]+\}', match.group(2))
         registry.setdefault(module, set()).update(functions)
+
+    # Private module keys often point at a local `foo_module` variable.
+    push_pattern = re.compile(
+        r'newstrval\("([a-z0-9_]+)"\),\s*(\w+)_module\)')
+    for match in push_pattern.finditer(package_text):
+        root_key, variable = match.group(1), match.group(2)
+        if variable == "copy":
+            continue
+        if variable in registry:
+            registry[root_key] = set(registry[variable])
     return registry
 
 
@@ -446,29 +492,43 @@ def main():
         registry.setdefault(module, set()).update(functions)
     listed = function_list(stdlib_text)
 
-    for package in embedded_packages(cmake_text):
-        module = f"std.{package}"
+    manifest = std_manifest_modules()
+    exports = embedded_exports()
+
+    check_std_manifest(cmake_text, registry, stdlib_modules)
+
+    for name, kind in sorted(manifest.items()):
+        module = f"std.{name}"
         if module not in stdlib_modules:
-            fail(f"embedded package {module} missing from docs/stdlib.md "
+            fail(f"manifest module {module} missing from docs/stdlib.md "
                  "module list")
         if module not in syntax_modules:
-            fail(f"embedded package {module} missing from SYNTAX module list")
-        if f'"std.{package}"' not in package_text:
-            fail(f"embedded package {module} missing from package.cpp registry")
+            fail(f"manifest module {module} missing from SYNTAX module list")
+        if kind == "script" and f"{name}.skein:" not in cmake_text:
+            fail(f"manifest script module {module} missing from CMake "
+                 "embedded sources")
 
-    check_embedded_exports(stdlib_text, syntax_text, embedded_exports())
+    check_embedded_exports(stdlib_text, syntax_text, exports)
     check_skein_contracts(stdlib_text, syntax_text, *skein_contracts())
 
-    for module, functions in sorted(registry.items()):
-        if module.startswith("_"):
+    for name, kind in sorted(manifest.items()):
+        documented = listed.get(name)
+        if documented is None:
             continue
-        documented = listed.get(module, set())
-        missing = sorted(functions - documented)
-        if missing:
-            fail(f"docs/stdlib.md function list missing std.{module}."
-                 + f"{{{','.join(missing)}}}")
+        if kind == "native":
+            target = "_" + name
+            available = registry.get(target, set())
+        else:
+            available = exports.get(name, set())
+        available = available | NON_FUNCTION_EXPORTS.get(name, set())
+        stale = sorted(documented - available)
+        if stale:
+            fail(f"docs/stdlib.md documents unregistered std.{name}."
+                 + f"{{{','.join(stale)}}}")
 
     for module, functions in sorted(listed.items()):
+        if module in manifest:
+            continue
         if module not in registry:
             fail(f"docs/stdlib.md documents unknown std module: std.{module}")
             continue

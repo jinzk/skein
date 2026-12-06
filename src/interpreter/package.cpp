@@ -6,6 +6,7 @@
 
 #include "ast.h"
 #include "diagnostics.h"
+#include "dict.h"
 #include "eval.h"
 #include "eval_context.h"
 #include "file_lock.h"
@@ -27,9 +28,6 @@
 #include "valuetype.h"
 
 #include "std_fsm_source.inc"
-#include "std_set_source.inc"
-#include "std_deque_source.inc"
-#include "std_heap_source.inc"
 #include "std_route_source.inc"
 #include "std_auth_source.inc"
 #include "std_cache_source.inc"
@@ -48,6 +46,7 @@
 #include "std_linalg_source.inc"
 #include "std_nn_source.inc"
 #include "std_config_source.inc"
+#include "std_modules_source.inc"
 
 #include <chrono>
 
@@ -59,6 +58,7 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -113,9 +113,6 @@ struct embedded_package_source {
 
 const embedded_package_source kEmbeddedPackages[] = {
     {"std.fsm", kStdFsmSource},
-    {"std.set", kStdSetSource},
-    {"std.deque", kStdDequeSource},
-    {"std.heap", kStdHeapSource},
     {"std.route", kStdRouteSource},
     {"std.auth", kStdAuthSource},
     {"std.cache", kStdCacheSource},
@@ -1367,6 +1364,197 @@ value_t *import_external_module(const std::string &path,
                                 package_out, error);
 }
 
+struct std_module_entry {
+    std::string name;
+    bool script = false;
+};
+
+bool std_feature_enabled(const std::string &name) {
+    static const std::set<std::string> features = [] {
+        std::set<std::string> enabled;
+#ifdef SKEIN_ENABLE_FFI
+        enabled.insert("SKEIN_ENABLE_FFI");
+#endif
+#ifdef SKEIN_ENABLE_DB
+        enabled.insert("SKEIN_ENABLE_DB");
+#endif
+#ifdef SKEIN_ENABLE_TLS
+        enabled.insert("SKEIN_ENABLE_TLS");
+#endif
+        return enabled;
+    }();
+    return features.count(name) != 0;
+}
+
+bool parse_std_modules(std::vector<std_module_entry> &entries,
+                       std::string &error) {
+    std::string text(kStdModulesSource);
+    std::size_t pos = 0;
+    int line_number = 0;
+    while (pos <= text.size()) {
+        std::size_t end = text.find('\n', pos);
+        std::string line = end == std::string::npos
+                               ? text.substr(pos)
+                               : text.substr(pos, end - pos);
+        ++line_number;
+        pos = end == std::string::npos ? text.size() + 1 : end + 1;
+
+        std::size_t comment = line.find('#');
+        if (comment != std::string::npos)
+            line.resize(comment);
+        std::vector<std::string> parts;
+        std::size_t start = 0;
+        while (start < line.size()) {
+            while (start < line.size() &&
+                   std::isspace((unsigned char)line[start]))
+                ++start;
+            if (start >= line.size())
+                break;
+            std::size_t stop = start;
+            while (stop < line.size() &&
+                   !std::isspace((unsigned char)line[stop]))
+                ++stop;
+            parts.push_back(line.substr(start, stop - start));
+            start = stop;
+        }
+        if (parts.empty())
+            continue;
+        for (std::string &part : parts) {
+            if (!part.empty() && part.back() == ';')
+                part.pop_back();
+        }
+        if (parts.size() < 4 || parts[0] != "module" || parts[2] != "=") {
+            error = "invalid std module manifest entry at line " +
+                    std::to_string(line_number);
+            return false;
+        }
+        std_module_entry entry;
+        entry.name = parts[1];
+        if (parts[3] == "native") {
+            entry.script = false;
+        } else if (parts[3] == "script") {
+            entry.script = true;
+        } else {
+            error = "invalid std module kind '" + parts[3] + "' at line " +
+                    std::to_string(line_number);
+            return false;
+        }
+        if (parts.size() > 4) {
+            if (parts.size() != 6 || parts[4] != "if") {
+                error = "invalid std module condition at line " +
+                        std::to_string(line_number);
+                return false;
+            }
+            if (!std_feature_enabled(parts[5]))
+                continue;
+        }
+        entries.push_back(entry);
+    }
+    return true;
+}
+
+/* Point root `std.<name>` at the loaded script package namespace. */
+void bind_std_member(const std::string &name, value_t *namespace_value) {
+    if (name.empty() || !namespace_value)
+        return;
+    const std::string hidden = package_cache_key("builtin:std");
+    value_t *root = lookup_global_symbol(hidden.c_str());
+    if (!root || root->type != T_dict)
+        return;
+    dict_value_t *dict = (dict_value_t *)root;
+    for (auto &entry : dict->payload->items) {
+        if (entry.first->type == T_string &&
+            name == ((const string_value_t *)entry.first)->value) {
+            freeval(entry.second);
+            entry.second = dupval(namespace_value);
+            dict_invalidate_index(dict);
+            return;
+        }
+    }
+    dict->payload->items.push_back(std::make_pair(
+        newstrval(name.c_str()), dupval(namespace_value)));
+    dict_invalidate_index(dict);
+}
+
+bool install_std_native_aliases_impl(value_t *root, std::string &error) {
+    std::vector<std_module_entry> entries;
+    if (!parse_std_modules(entries, error))
+        return false;
+    dict_value_t *dict = (dict_value_t *)root;
+    for (const std_module_entry &entry : entries) {
+        if (entry.script)
+            continue;
+        value_t *native = dict_lookup_string(dict, "_" + entry.name);
+        if (!native) {
+            error = "std module manifest references missing native std._" +
+                    entry.name;
+            return false;
+        }
+        if (!dict_lookup_string(dict, entry.name)) {
+            dict->payload->items.push_back(std::make_pair(
+                newstrval(entry.name.c_str()), dupval(native)));
+        }
+    }
+    return true;
+}
+
+bool install_std_script_placeholders_impl(value_t *root,
+                                          std::string &error) {
+    std::vector<std_module_entry> entries;
+    if (!parse_std_modules(entries, error))
+        return false;
+    dict_value_t *dict = (dict_value_t *)root;
+    for (const std_module_entry &entry : entries) {
+        if (!entry.script || dict_lookup_string(dict, entry.name))
+            continue;
+        dict_value_t *placeholder = newdictval();
+        placeholder->payload->is_namespace = true;
+        dict->payload->items.push_back(std::make_pair(
+            newstrval(entry.name.c_str()), (value_t *)placeholder));
+    }
+    return true;
+}
+
+bool install_std_public_modules(value_t *root, std::string &error) {
+    std::vector<std_module_entry> entries;
+    if (!parse_std_modules(entries, error))
+        return false;
+    dict_value_t *dict = (dict_value_t *)root;
+    for (const std_module_entry &entry : entries) {
+        if (entry.script) {
+            if (!find_embedded_source("std." + entry.name)) {
+                error = "std module manifest references missing script std." +
+                        entry.name;
+                return false;
+            }
+            continue;
+        }
+        value_t *native = dict_lookup_string(dict, "_" + entry.name);
+        if (!native) {
+            error = "std module manifest references missing native std._" +
+                    entry.name;
+            return false;
+        }
+        if (!dict_lookup_string(dict, entry.name)) {
+            dict->payload->items.push_back(std::make_pair(
+                newstrval(entry.name.c_str()), dupval(native)));
+        }
+    }
+    dict->payload->lazy_member = [](const std::string &name) -> value_t * {
+        std::string dotted = "std." + name;
+        if (!find_embedded_source(dotted))
+            return NULL;
+        std::string load_error;
+        value_t *loaded = package_import(dotted.c_str(), nullptr, nullptr,
+                                         load_error);
+        if (!loaded) {
+            diag_warning(("cannot load " + dotted + ": " + load_error).c_str());
+        }
+        return loaded;
+    };
+    return true;
+}
+
 static bool ensure_std_namespace(std::string &error) {
     std::string hidden = package_cache_key("builtin:std");
     if (value_t *cached = lookup_global_symbol(hidden.c_str())) {
@@ -1402,6 +1590,10 @@ static bool ensure_std_namespace(std::string &error) {
             save_global_symbol(hidden.c_str(), newnull());
             return false;
         }
+    }
+    if (!install_std_public_modules(namespace_value, error)) {
+        save_global_symbol(hidden.c_str(), newnull());
+        return false;
     }
     return true;
 }
@@ -1496,7 +1688,14 @@ value_t *package_import_impl(const char *dotted_path, const char *base_dir,
                         " is both a package and a native module";
                 return NULL;
             }
-            return import_embedded_package(spec.dotted, source, error);
+            value_t *loaded =
+                import_embedded_package(spec.dotted, source, error);
+            if (loaded && spec.dotted.size() > 4 &&
+                spec.dotted.compare(0, 4, "std.") == 0 &&
+                spec.dotted.find('.', 4) == std::string::npos) {
+                bind_std_member(spec.dotted.substr(4), loaded);
+            }
+            return loaded;
         }
     }
 
@@ -2092,6 +2291,15 @@ value_t *import_embedded_package(const std::string &dotted,
 } // namespace
 
 void package_install_default_std() { install_default_std_impl(); }
+
+bool package_install_std_native_aliases(value_t *root, std::string &error) {
+    return install_std_native_aliases_impl(root, error);
+}
+
+bool package_install_std_script_placeholders(value_t *root,
+                                             std::string &error) {
+    return install_std_script_placeholders_impl(root, error);
+}
 
 bool package_load_exported_macros(const char *path, const char *base_dir,
                                   std::string *key_out, std::string &error) {

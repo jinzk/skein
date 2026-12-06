@@ -135,30 +135,30 @@ value_t *build_namespace_impl() {
     raw->payload->items.push_back(std::make_pair(
         newstrval("bytes"), copy_module(bytes_module)));
     root->payload->items.push_back(std::make_pair(
-        newstrval("list"), list_module));
+        newstrval("_list"), list_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("tuple"), tuple_module));
+        newstrval("_tuple"), tuple_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("pair"), pair_module));
+        newstrval("_pair"), pair_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("fn"), fn_module));
+        newstrval("_fn"), fn_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("iter"), iter_module));
+        newstrval("_iter"), iter_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("dict"), dict_module));
+        newstrval("_dict"), dict_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("bytes"), bytes_module));
+        newstrval("_bytes"), bytes_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("raw"), (value_t *)raw));
+        newstrval("_raw"), (value_t *)raw));
     root->payload->items.push_back(std::make_pair(
-        newstrval("json"),
+        newstrval("_json"),
         builtin_module({
             {"parse", B_json_parse},
             {"try_parse", B_json_try_parse},
             {"stringify", B_json_stringify},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("string"),
+        newstrval("_string"),
         builtin_module({
             {"length", B_len},
             {"find", B_find},
@@ -179,7 +179,7 @@ value_t *build_namespace_impl() {
             {"format", B_format},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("encoding"),
+        newstrval("_encoding"),
         builtin_module({
             {"decode", B_encoding_decode},
             {"encode", B_encoding_encode},
@@ -190,7 +190,7 @@ value_t *build_namespace_impl() {
             {"url_decode", B_encoding_url_decode},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("unicode"),
+        newstrval("_unicode"),
         builtin_module({
             {"normalize", B_unicode_normalize},
             {"is_normalized", B_unicode_is_normalized},
@@ -198,7 +198,7 @@ value_t *build_namespace_impl() {
             {"casefold", B_unicode_casefold},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("regex"),
+        newstrval("_regex"),
         builtin_module({
             {"match", B_regex_match},
             {"search", B_regex_search},
@@ -207,7 +207,7 @@ value_t *build_namespace_impl() {
             {"split", B_regex_split},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("time"),
+        newstrval("_time"),
         builtin_module({
             {"now", B_time_now},
             {"now_ms", B_time_now_ms},
@@ -218,7 +218,7 @@ value_t *build_namespace_impl() {
             {"sleep", B_time_sleep},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("random"),
+        newstrval("_random"),
         builtin_module({
             {"seed", B_random_seed},
             {"int", B_random_int},
@@ -288,7 +288,7 @@ value_t *build_namespace_impl() {
     math_dict->payload->items.push_back(std::make_pair(
         newstrval("tau"), newfloatval(6.28318530717958647692)));
     root->payload->items.push_back(std::make_pair(
-        newstrval("math"), math_module));
+        newstrval("_math"), math_module));
     value_t *_complex_module = builtin_module({
         {"exp", B_complex_exp},
         {"log", B_complex_log},
@@ -365,7 +365,7 @@ value_t *build_namespace_impl() {
         {"backend", B_tensor_backend},
     });
     root->payload->items.push_back(std::make_pair(
-        newstrval("tensor"), tensor_module));
+        newstrval("_tensor"), tensor_module));
     root->payload->items.push_back(std::make_pair(
         newstrval("_linalg"),
         builtin_module({
@@ -376,7 +376,7 @@ value_t *build_namespace_impl() {
             {"diag", B_linalg_diag},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("console"),
+        newstrval("_console"),
         builtin_module({
             {"write", B_console_write},
             {"write_line", B_console_write_line},
@@ -429,9 +429,9 @@ value_t *build_namespace_impl() {
         newstrval("stderr"),
         new_stdio_stream_value(stderr, "stderr", false, true)));
     root->payload->items.push_back(std::make_pair(
-        newstrval("io"), io_module));
+        newstrval("_io"), io_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("fs"),
+        newstrval("_fs"),
         builtin_module({
             {"read_bytes", B_read_bytes},
             {"read_text", B_read_text},
@@ -471,7 +471,7 @@ value_t *build_namespace_impl() {
             {"watch", B_fs_watch},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("env"),
+        newstrval("_env"),
         builtin_module({
             {"get", B_env_get},
             {"has", B_env_has},
@@ -480,7 +480,7 @@ value_t *build_namespace_impl() {
             {"all", B_env_all},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("sys"),
+        newstrval("_sys"),
         builtin_module({
             {"args", B_sys_args},
             {"script", B_sys_script},
@@ -491,7 +491,7 @@ value_t *build_namespace_impl() {
             {"capabilities", B_sys_capabilities},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("crypto"),
+        newstrval("_crypto"),
         builtin_module({
             {"sha256", B_crypto_sha256},
             {"hmac_sha256", B_crypto_hmac_sha256},
@@ -499,13 +499,13 @@ value_t *build_namespace_impl() {
             {"hmac_sha256_bytes", B_crypto_hmac_sha256_bytes},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("password"),
+        newstrval("_password"),
         builtin_module({
             {"hash", B_password_hash},
             {"verify", B_password_verify},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("compress"),
+        newstrval("_compress"),
         builtin_module({
             {"gzip", B_compress_gzip},
             {"gunzip", B_compress_gunzip},
@@ -515,7 +515,7 @@ value_t *build_namespace_impl() {
             {"inflate", B_compress_inflate},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("process"),
+        newstrval("_process"),
         builtin_module({
             {"command", B_command},
             {"command_status", B_command_status},
@@ -537,7 +537,7 @@ value_t *build_namespace_impl() {
             {"tree_rss", B_process_tree_rss},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("worker"),
+        newstrval("_worker"),
         builtin_module({
             {"pool", B_worker_pool},
             {"call", B_worker_call},
@@ -568,14 +568,14 @@ value_t *build_namespace_impl() {
     dict_append_item((struct dict_value_t *)thread_module,
                      newstrval("Message"), message_namespace);
     root->payload->items.push_back(std::make_pair(
-        newstrval("thread"), thread_module));
+        newstrval("_thread"), thread_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("entry"),
+        newstrval("_entry"),
         builtin_module({
             {"encode", B_entry_encode},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("type"),
+        newstrval("_type"),
         builtin_module({
             {"kind_of", B_kind_of},
             {"name", B_type_name},
@@ -584,20 +584,20 @@ value_t *build_namespace_impl() {
             {"source", B_type_source},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("utils"),
+        newstrval("_utils"),
         builtin_module({
             {"range", B_range},
             {"die", B_utils_die},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("ref"),
+        newstrval("_ref"),
         builtin_module({
             {"set", B_ref_set},
             {"upgrade", B_ref_upgrade},
             {"snapshot", B_ref_snapshot},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("meta"),
+        newstrval("_meta"),
         builtin_module({
             {"type_info", B_meta_type_info},
             {"fields", B_meta_fields},
@@ -611,20 +611,20 @@ value_t *build_namespace_impl() {
             {"type_params", B_meta_type_params},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("enum"),
+        newstrval("_enum"),
         builtin_module({
             {"decode", B_enum_decode},
             {"encode", B_enum_encode},
             {"tag", B_enum_tag},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("struct"),
+        newstrval("_struct"),
         builtin_module({
             {"decode", B_struct_decode},
             {"encode", B_struct_encode},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("deque"),
+        newstrval("_deque"),
         builtin_module({
             {"new", B_deque_new},
             {"from_list", B_deque_from_list},
@@ -640,7 +640,7 @@ value_t *build_namespace_impl() {
             {"to_list", B_deque_to_list},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("heap"),
+        newstrval("_heap"),
         builtin_module({
             {"new", B_heap_new},
             {"from_list", B_heap_from_list},
@@ -653,7 +653,7 @@ value_t *build_namespace_impl() {
             {"to_list", B_heap_to_list},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("set"),
+        newstrval("_set"),
         builtin_module({
             {"new", B_set_new},
             {"from_list", B_set_from_list},
@@ -670,7 +670,7 @@ value_t *build_namespace_impl() {
             {"is_subset", B_set_is_subset},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("net"),
+        newstrval("_net"),
         builtin_module({
             {"tcp_connect", B_net_tcp_connect},
             {"tcp_listen", B_net_tcp_listen},
@@ -704,7 +704,7 @@ value_t *build_namespace_impl() {
         })));
 #ifdef SKEIN_ENABLE_FFI
     root->payload->items.push_back(std::make_pair(
-        newstrval("ffi"),
+        newstrval("_ffi"),
         builtin_module({
             {"open", B_ffi_open},
             {"close", B_ffi_close},
@@ -749,19 +749,19 @@ value_t *build_namespace_impl() {
         })));
 #endif
     root->payload->items.push_back(std::make_pair(
-        newstrval("native"),
+        newstrval("_native"),
         builtin_module({
             {"load", B_module_load},
             {"unload", B_module_unload},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("module"),
+        newstrval("_module"),
         builtin_module({
             {"dir", B_module_dir},
             {"native", B_module_native},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("task"),
+        newstrval("_task"),
         builtin_module({
             {"sleep", B_task_sleep},
             {"yield", B_task_yield},
@@ -783,14 +783,14 @@ value_t *build_namespace_impl() {
             {"in_fiber", B_task_in_fiber},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("generator"),
+        newstrval("_generator"),
         builtin_module({
             {"next", B_generator_next},
             {"done", B_generator_done},
             {"close", B_generator_close},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("result"),
+        newstrval("_result"),
         builtin_module({
             {"ok", B_result_ok},
             {"err", B_result_err},
@@ -803,7 +803,7 @@ value_t *build_namespace_impl() {
             {"capture", B_result_capture},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("http"),
+        newstrval("_http"),
         builtin_module({
             {"request", B_http_client_request},
             {"get", B_http_client_get},
@@ -830,7 +830,7 @@ value_t *build_namespace_impl() {
         })));
 #ifdef SKEIN_ENABLE_DB
     root->payload->items.push_back(std::make_pair(
-        newstrval("db"),
+        newstrval("_db"),
         builtin_module({
             {"open", B_db_open},
             {"exec", B_db_exec},
@@ -845,7 +845,7 @@ value_t *build_namespace_impl() {
 #endif
 #ifdef SKEIN_ENABLE_TLS
     root->payload->items.push_back(std::make_pair(
-        newstrval("tls"),
+        newstrval("_tls"),
         builtin_module({
             {"client", B_tls_client},
             {"server", B_tls_server},
@@ -856,7 +856,7 @@ value_t *build_namespace_impl() {
         })));
 #endif
     root->payload->items.push_back(std::make_pair(
-        newstrval("websocket"),
+        newstrval("_websocket"),
         builtin_module({
             {"connect", B_ws_connect},
             {"connect_async", B_ws_connect_async},
@@ -869,7 +869,7 @@ value_t *build_namespace_impl() {
             {"close", B_ws_close},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("error"),
+        newstrval("_error"),
         builtin_module({
             {"new", B_error_new},
             {"kind", B_error_kind},
@@ -879,13 +879,13 @@ value_t *build_namespace_impl() {
             {"format_trace", B_error_format_trace},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("assert"),
+        newstrval("_assert"),
         builtin_module({
             {"that", B_assert_that},
             {"schema", B_assert_schema},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("log"),
+        newstrval("_log"),
         builtin_module({
             {"new", B_log_new},
             {"emit", B_log_emit},
@@ -907,15 +907,15 @@ struct std_adapter_binding {
 };
 
 const std_adapter_binding kStdAdapterBindings[] = {
-    {"list", "slice", "adapter_list_slice"},
-    {"list", "sort", "adapter_list_sort"},
-    {"list", "sort_by", "adapter_list_sort_by"},
-    {"list", "is_sorted", "adapter_list_is_sorted"},
-    {"list", "top_k", "adapter_list_top_k"},
-    {"list", "binary_search", "adapter_list_binary_search"},
-    {"list", "reduce", "adapter_list_reduce"},
-    {"dict", "get", "adapter_dict_get"},
-    {"bytes", "slice", "adapter_bytes_slice"},
+    {"_list", "slice", "adapter_list_slice"},
+    {"_list", "sort", "adapter_list_sort"},
+    {"_list", "sort_by", "adapter_list_sort_by"},
+    {"_list", "is_sorted", "adapter_list_is_sorted"},
+    {"_list", "top_k", "adapter_list_top_k"},
+    {"_list", "binary_search", "adapter_list_binary_search"},
+    {"_list", "reduce", "adapter_list_reduce"},
+    {"_dict", "get", "adapter_dict_get"},
+    {"_bytes", "slice", "adapter_bytes_slice"},
 };
 
 value_t *take_adapter_export(dict_value_t *adapter, const char *name) {

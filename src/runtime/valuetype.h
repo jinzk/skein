@@ -263,6 +263,10 @@ struct dict_payload {
     mutable std::unordered_map<std::uint64_t, std::vector<std::size_t>> index;
     mutable bool index_valid = false;
     mutable std::size_t index_size = 0;
+    /* Root std namespace lazily materializes script-only modules on first
+     * member access. */
+    std::function<value_t *(const std::string &)> lazy_member;
+    bool lazy_member_active = false;
     ~dict_payload();
 };
 

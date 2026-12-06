@@ -1,0 +1,81 @@
+# std public module manifest
+#
+#   module <name> = native;                 public alias over private _<name>
+#   module <name> = script;                 load lib/std/<name>.skein
+#   module <name> = native if <define>;     conditional native module
+#
+# Native modules expose their entire private namespace.  Script modules own
+# their public namespace; they can import private native modules directly.
+
+module utils = native;
+module type = native;
+module json = native;
+module crypto = native;
+module password = native;
+module encoding = native;
+module time = native;
+module unicode = native;
+module compress = native;
+module env = native;
+module sys = native;
+module process = native;
+module worker = native;
+module result = native;
+module generator = native;
+module console = native;
+module meta = native;
+module entry = native;
+module ref = native;
+module native = native;
+module module = native;
+module math = native;
+module task = native;
+module string = native;
+module fs = native;
+module io = native;
+module list = native;
+module dict = native;
+module bytes = native;
+module tuple = native;
+module pair = native;
+module fn = native;
+module iter = native;
+module thread = native;
+module tensor = native;
+module net = native;
+module http = native;
+module websocket = native;
+module error = native;
+module assert = native;
+module log = native;
+module struct = native;
+module enum = native;
+module regex = native;
+module random = native;
+module set = native;
+module deque = native;
+module heap = native;
+
+module ffi = native if SKEIN_ENABLE_FFI;
+module db = native if SKEIN_ENABLE_DB;
+module tls = native if SKEIN_ENABLE_TLS;
+
+module fsm = script;
+module route = script;
+module auth = script;
+module cache = script;
+module kv = script;
+module web = script;
+module metrics = script;
+module graph = script;
+module arena = script;
+module path = script;
+module lru = script;
+module dict_key = script;
+module ops = script;
+module traits = script;
+module rpc = script;
+module complex = script;
+module linalg = script;
+module nn = script;
+module config = script;

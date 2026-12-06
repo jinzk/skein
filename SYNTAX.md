@@ -3618,6 +3618,7 @@ std.iter
 std.dict
 std.json
 std.log
+std.assert
 std.string
 std.bytes
 std.encoding
@@ -3653,6 +3654,7 @@ std.module
 std.entry
 std.net
 std.http
+std.websocket
 std.tls（可选）
 std.task
 std.generator

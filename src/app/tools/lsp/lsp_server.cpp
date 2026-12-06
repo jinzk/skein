@@ -19,6 +19,7 @@
 #include "json.h"
 #include "json_rpc.h"
 #include "lsp_json.h"
+#include "package.h"
 #include "path.h"
 #include "position.h"
 #include "static_type.h"
@@ -716,6 +717,9 @@ public:
 private:
     void build_std_index() {
         value_t *root = skein::stdlib::build_namespace();
+        std::string error;
+        package_install_std_native_aliases(root, error);
+        package_install_std_script_placeholders(root, error);
         collect_std_node(root, "std");
         freeval(root);
     }

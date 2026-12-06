@@ -619,9 +619,6 @@ endif()
 # a C string at build time and imported in memory by package.cpp.
 set(SKEIN_EMBEDDED_SOURCES
   fsm.skein:kStdFsmSource:std_fsm_source.inc
-  set.skein:kStdSetSource:std_set_source.inc
-  deque.skein:kStdDequeSource:std_deque_source.inc
-  heap.skein:kStdHeapSource:std_heap_source.inc
   route.skein:kStdRouteSource:std_route_source.inc
   auth.skein:kStdAuthSource:std_auth_source.inc
   cache.skein:kStdCacheSource:std_cache_source.inc
@@ -675,6 +672,7 @@ set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/interpreter/package.cpp
 # so they are intentionally excluded from check_docs_sync's package list.
 set(SKEIN_PRIVATE_EMBEDDED_SOURCES
   internal/container_adapter.skein:kStdContainerAdapterSource:std_container_adapter_source.inc
+  modules.skein:kStdModulesSource:std_modules_source.inc
 )
 set(SKEIN_PRIVATE_EMBEDDED_OUTPUTS)
 foreach(entry IN LISTS SKEIN_PRIVATE_EMBEDDED_SOURCES)

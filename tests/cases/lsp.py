@@ -385,6 +385,21 @@ def run_cases():
             assert "iter" in labels, labels
             assert "local" not in labels, labels
 
+            did_change(session, uri, 1, "import std;\nstd.c")
+            session.wait_for_diagnostics(uri)
+            script_items = session.request(
+                "textDocument/completion",
+                {
+                    "textDocument": {"uri": uri},
+                    "position": {"line": 1, "character": 5},
+                },
+            )["items"]
+            script_labels = [item["label"] for item in script_items]
+            assert "complex" in script_labels, script_labels
+            assert "config" in script_labels, script_labels
+
+            did_change(session, uri, 2, completion_source)
+            session.wait_for_diagnostics(uri)
             local_items = session.request(
                 "textDocument/completion",
                 {

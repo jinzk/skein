@@ -514,11 +514,8 @@ bool dict_key_equals(const struct value_t *a, const struct value_t *b) {
     return key_equals_inner(a, b, 0);
 }
 
-int dict_find_index(const struct dict_value_t *dict,
-                    const struct value_t *key) {
-    if (!dict || !dict->payload || !dict_key_allowed(key))
-        return -1;
-
+static int dict_find_index_raw(const struct dict_value_t *dict,
+                               const struct value_t *key) {
     struct dict_payload *payload = dict->payload.get();
     const auto &items = payload->items;
 
@@ -545,6 +542,39 @@ int dict_find_index(const struct dict_value_t *dict,
             return (int)index;
     }
     return -1;
+}
+
+int dict_find_index(const struct dict_value_t *dict,
+                    const struct value_t *key) {
+    if (!dict || !dict->payload || !dict_key_allowed(key))
+        return -1;
+
+    int found = dict_find_index_raw(dict, key);
+    if (found >= 0)
+        return found;
+
+    struct dict_payload *payload = dict->payload.get();
+    if (!payload->lazy_member || payload->lazy_member_active ||
+        key->type != T_string)
+        return -1;
+
+    payload->lazy_member_active = true;
+    struct value_t *loaded =
+        payload->lazy_member(((const struct string_value_t *)key)->value);
+    payload->lazy_member_active = false;
+    if (!loaded)
+        return -1;
+
+    found = dict_find_index_raw(dict, key);
+    if (found >= 0) {
+        freeval(loaded);
+        return found;
+    }
+    payload->items.push_back(std::make_pair(
+        newstrval(((const struct string_value_t *)key)->value), loaded));
+    payload->index_valid = false;
+    payload->index_size = 0;
+    return (int)payload->items.size() - 1;
 }
 
 void dict_append_item(struct dict_value_t *dict, struct value_t *key,

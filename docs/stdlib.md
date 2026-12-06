@@ -50,6 +50,7 @@ std.iter
 std.dict
 std.json
 std.log
+std.assert
 std.string
 std.bytes
 std.encoding
@@ -85,6 +86,7 @@ std.module
 std.entry
 std.net
 std.http
+std.websocket
 std.tls（可选）
 std.task
 std.generator
@@ -2010,7 +2012,7 @@ std.list.binary_search([1, 3, 5], 4)    // {found: false, index: 1}
 
 `zip` 以最短输入为准；`binary_search` 要求升序，未找到时 `index` 是插入点；`group_by` 的 key 必须是合法 dict key（包括由合法 key 元素组成的 tuple/pair，以及字段递归可哈希或实现 `std.dict_key.DictHashable` 的 struct/enum）。`unique` / `unique_by` 的 key 可哈希时用哈希去重，O(n)；否则回退到 O(n²) 比较。`top_k` 使用 partial sort，O(n log k)。
 
-`std.list` / `std.dict` / `std.bytes` 由内部适配层提供，原生入口保留在 `std.raw.list` / `std.raw.dict` / `std.raw.bytes`；当前使用语言级默认参数的有 `list.slice`、`list.sort`、`list.sort_by`、`list.is_sorted`、`list.top_k`、`list.binary_search`、`list.reduce`、`dict.get` 和 `bytes.slice`，其余函数仍直接使用原生 builtin。`import std.list` 和 `import std; std.list` 现在指向同一个命名空间。
+`std.list` / `std.dict` / `std.bytes` 由内部适配层提供，原生入口保留在私有 `std._raw.list` / `std._raw.dict` / `std._raw.bytes`；当前使用语言级默认参数的有 `list.slice`、`list.sort`、`list.sort_by`、`list.is_sorted`、`list.top_k`、`list.binary_search`、`list.reduce`、`dict.get` 和 `bytes.slice`，其余函数仍直接使用原生 builtin。`import std.list` 和 `import std; std.list` 现在指向同一个命名空间。
 
 ### std.fn
 

@@ -1824,7 +1824,7 @@ def run_cases():
         "std.type.kind_of(lru.get)\n"
         "std.type.kind_of(lru.peek)\n"
         "std.type.kind_of(std.bytes.slice)\n"
-        "std.type.kind_of(std.raw.list.slice)\n",
+        "std.type.kind_of(std._raw.list.slice)\n",
         stdout_all=["= function"] * 11 + ["= builtin"],
     )
     check(

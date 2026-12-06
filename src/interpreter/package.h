@@ -34,6 +34,17 @@ void package_configure(const std::string &source_path,
  * Safe to call more than once in the same scope context. */
 void package_install_default_std();
 
+/* Add only native-backed public aliases from lib/std/modules.skein to an
+ * already-built native std namespace.  Static tools use this without loading
+ * script packages. */
+bool package_install_std_native_aliases(struct value_t *root,
+                                        std::string &error);
+
+/* Add empty module entries for script modules so static tools can list
+ * `std.<script-module>` without loading its source. */
+bool package_install_std_script_placeholders(struct value_t *root,
+                                             std::string &error);
+
 /* True while an imported package file is being parsed/evaluated. */
 bool package_is_loading();
 

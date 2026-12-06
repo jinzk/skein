@@ -820,6 +820,128 @@ std::shared_ptr<http_shared_state> map_shared_state_file(
 #endif
 }
 
+value_t *thread_dispatch(
+    const std::shared_ptr<thread_server_state> &server,
+    const std::vector<value_t *> &args) {
+    if (args.size() != 1 || !args[0] || args[0]->type != T_dict)
+        return http_server_thread_response(400, "invalid HTTP request");
+    if (server->unsupported_501)
+        return http_server_thread_response(501,
+                                      server->unsupported_message);
+    value_t *request = args[0];
+    std::string unsupported;
+    if (http_server_request_unsupported_feature(request, unsupported, false))
+        return http_server_thread_response(501, unsupported);
+    if (dict_get(request, "body_reader"))
+        return http_server_thread_response(
+            501, "stream_request_body is not supported");
+
+    value_t *socket = dict_get(request, "socket");
+    value_t *payload = (value_t *)newdictval();
+    const char *fields[] = {
+        "method", "path", "target", "query", "cookies", "header_values",
+        "request_id", "client_ip", "forwarded_for", "forwarded_proto",
+        "trace_id", "span_id", "parent_span_id", "trace_flags",
+        "traceparent", "headers", "body", "http_major", "http_minor",
+        "keep_alive"};
+    for (const char *field : fields) {
+        value_t *field_value = dict_get(request, field);
+        if (field_value)
+            dict_set(payload, field, dupval(field_value));
+    }
+    if (socket) {
+        value_t *peer = http_server_net_call(B_net_tcp_peer_addr, {dupval(socket)});
+        if (peer && peer->type == T_dict) {
+            value_t *address = dict_get(peer, "address");
+            value_t *port = dict_get(peer, "port");
+            if (address)
+                dict_set(payload, "remote_addr", dupval(address));
+            if (port)
+                dict_set(payload, "remote_port", dupval(port));
+        }
+        freeval(peer);
+    }
+
+    std::shared_ptr<thread_future_link> future;
+    std::string error;
+    if (!thread_pool_link_submit(server->pool, payload,
+                                 server->worker_timeout_ms, future,
+                                 error)) {
+        freeval(payload);
+        int status = 502;
+        if (error.find("thread.pool_failed") != std::string::npos)
+            status = 503;
+        else if (error.find("thread.timeout") != std::string::npos)
+            status = 504;
+        return http_server_thread_response(status, error);
+    }
+    freeval(payload);
+
+    value_t *envelope = nullptr;
+    thread_future_status wait_status = thread_future_link_wait(
+        future, server->worker_timeout_ms, envelope, error);
+    if (wait_status == thread_future_status::pending) {
+        thread_future_link_cancel(future);
+        freeval(envelope);
+        return http_server_thread_response(504, "worker timed out");
+    }
+    if (wait_status == thread_future_status::canceled ||
+        wait_status == thread_future_status::closed) {
+        freeval(envelope);
+        return http_server_thread_response(
+            503, error.empty() ? "worker unavailable" : error);
+    }
+
+    bool ok = false;
+    value_t *ok_value = envelope ? dict_get(envelope, "ok") : nullptr;
+    if (ok_value && ok_value->type == T_bool)
+        ok = ((bool_value_t *)ok_value)->value;
+    if (!ok) {
+        std::string kind;
+        std::string message = "worker failed";
+        value_t *err = envelope ? dict_get(envelope, "error") : nullptr;
+        if (err) {
+            kind = error_kind_of(err);
+            message = error_message_of(err);
+        }
+        freeval(envelope);
+        int status = 502;
+        if (kind.find("pool_failed") != std::string::npos)
+            status = 503;
+        else if (kind.find("timeout") != std::string::npos)
+            status = 504;
+        else if (message.find("does not support generator") !=
+                 std::string::npos)
+            status = 501;
+        return http_server_thread_response(status, message);
+    }
+
+    value_t *value = dict_get(envelope, "value");
+    if (!value || value->type != T_dict) {
+        freeval(envelope);
+        return http_server_thread_response(
+            502, "worker returned an invalid response");
+    }
+    long long status_code = 200;
+    value_t *status_value = dict_get(value, "status");
+    if (status_value && status_value->type == T_int)
+        status_code = ((int_value_t *)status_value)->value;
+    if (status_code < 100 || status_code > 999)
+        status_code = 502;
+    value_t *headers = dict_get(value, "headers");
+    value_t *body = dict_get(value, "body");
+    value_t *response = (value_t *)newdictval();
+    dict_set(response, "status", newintval(status_code));
+    dict_set(response, "headers",
+             headers && headers->type == T_dict
+                 ? dupval(headers)
+                 : (value_t *)newdictval());
+    dict_set(response, "body",
+             body ? dupval(body) : newbytesval(""));
+    freeval(envelope);
+    return response;
+}
+
 static std::string unified_server_describe(const void *data) {
     const unified_server_state *server =
         static_cast<const unified_server_state *>(data);

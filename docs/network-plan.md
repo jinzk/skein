@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N3 已完成**。剩余 serve loops 按需继续；当前公开 API 保持兼容。
+状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N3 已完成**。剩余 serve loops 按需继续；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -196,10 +196,14 @@ N2b2b2b1 已完成：worker bootstrap 生成/写盘和 `escape_skein_string` 已
 `http_server_write_worker_bootstrap` / `http_server_escape_skein_string`
 adapter 使用。
 
-剩余 N2b2b2b2：
+N2b2b2b2a 已完成：`thread_dispatch` 已移到 `http_server.cpp`，并新增
+`http_server_net_call` / `http_server_thread_response` /
+`http_server_request_unsupported_feature` adapter。
+
+剩余 N2b2b2b2b：
 
 ```text
-thread_dispatch / http_serve_threads 的 accept 与 worker dispatch 循环
+http_serve_threads 的 accept 与 worker dispatch 循环
 fiber server 的 handle_connection / start_http_server / http_serve
 http_serve_processes 的 worker bootstrap 循环
 ```

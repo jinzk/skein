@@ -285,5 +285,13 @@ std::string http_server_make_worker_bootstrap(const std::string &script,
 bool http_server_write_worker_bootstrap(const std::string &source,
                                         std::string &path,
                                         std::string &error);
+value_t *http_server_thread_response(int status, const std::string &message);
+bool http_server_request_unsupported_feature(value_t *request,
+                                             std::string &message,
+                                             bool allow_sse,
+                                             bool allow_websocket = false);
+value_t *thread_dispatch(const std::shared_ptr<thread_server_state> &server,
+                         const std::vector<value_t *> &args);
+value_t *http_server_net_call(int functype, std::vector<value_t *> args);
 
 #endif

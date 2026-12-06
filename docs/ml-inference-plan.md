@@ -99,8 +99,8 @@
 2. device / stream / allocator 抽象
 3. CUDA / cuBLAS / cuDNN 可选后端
 4. 如果需要训练：autograd / optimizer 独立项目
-5. 模型格式、批处理和 benchmark
-6. 低精度收尾：int8 `QuantizedLinear` / `QuantizedTransformerBlock`、fully fused int8 conv、depthwise/grouped int8、KV cache 预分配
+5. 模型格式与批处理运行时；tensor / linalg / nn benchmark 已接入 `tools/bench_ml.skein`
+6. 低精度收尾：`QuantizedLinear` / `QuantizedTransformerBlock` 已完成；fully fused int8 conv、depthwise/grouped int8、KV cache 预分配按需推进
 
 ## 验证
 
@@ -108,3 +108,4 @@
 - WSL Linux 全量 ctest
 - OpenBLAS 插件测试
 - docs sync / boundary check
+- `ml_conformance.skein` / `ml_bench_test`

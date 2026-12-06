@@ -38,7 +38,7 @@
 | 向量 / 矩阵 / 张量（P1 + 基础矩阵库 + 高级线代） | 已完成 | `tensor` / `std.tensor` / `std.linalg` 的核心 API、LU / `det` / `solve` / `inverse`、QR / SVD / Eigh / eig / eigvals、Cholesky、lstsq、`least_squares` / `pseudo_inverse`、rank / condition / norms，以及双实数 tensor 封装的 `ComplexVector` / `ComplexMatrix` 和可选 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`；OpenBLAS/LAPACK 参考插件提供可选后端；CUDA / device 后续；ML 推理层见下一行 |
 | ML inference 原型 | 已完成 | `std.nn` 提供 softmax / top-k / sampling / loss / 解密原语、`Linear` / `LayerNorm` / `MultiHeadAttention` / `TransformerBlock` / `Transformer` 轻量层，以及 GQA、KV cache、批量 attention、CNN 与量化接口；只做 forward，不含 autograd / optimizer / 训练；训练继续交给 PyTorch/Python，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
 | 低精度张量 | 核心完成 | `i8` / `f16` / `bf16` dtype；AVX2 int8 matmul（32 列并行）、f16 F16C+FMA、bf16 位拼接+FMA；连续逐元素/scale/归约 SIMD；C++ quantize/dequantize、fused `matmul_i8_scaled`、`unfold2d`；`nn.quantized_linear_packed` 与 int8 conv 已接入；`std.nn` 层保留 f16/bf16 dtype；剩余 int8 量化层、fully fused conv、KV cache 预分配按需推进 |
-| 线性代数 / ML 基础目标 | P4 完成 | 分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)；P1 tensor core、P2 linalg 默认 fallback、P3 NN 原语收口、P4 可选后端（OpenBLAS/LAPACK 独立插件、backend override / 列表）已完成；后续为 P5 文档与基准收尾 |
+| 线性代数 / ML 基础目标 | P5 完成 | 分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)；P1–P5 已完成：tensor core、linalg fallback、NN 原语、可选后端、文档 / 测试 / 推理基准；一致性与基准见 [`ml-conformance.md`](ml-conformance.md) |
 | 统一模块导出机制 | 已完成 | `lib/std/modules.skein` 统一声明 native / script 模块；私有 native + 单一 resolver + 懒加载 script 模块，见 2.1 |
 
 ### 1.2 最近完成
@@ -198,6 +198,9 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | [`linalg-plan.md`](linalg-plan.md) | 原生 LU、det、solve、inverse 的契约、dtype、错误 kind、测试矩阵，以及基础矩阵库 B1–B7 API 收尾 |
 | [`tensor-plugin-plan.md`](tensor-plugin-plan.md) | Tensor 扩展 op、native 插件 ABI、backend override 和 unload 生命周期 |
 | [`ml-inference-plan.md`](ml-inference-plan.md) | ML 推理数学、轻量层原型及训练 / CUDA / 模型运行时边界 |
+| [`linalg-ml-target.md`](linalg-ml-target.md) | 线性代数 / ML 长期分层、P0–P5 目标和 API 边界 |
+| [`backends.md`](backends.md) | 可选 OpenBLAS/LAPACK / CUDA 后端、加载与 backend override |
+| [`ml-conformance.md`](ml-conformance.md) | 分层文档、dtype / stride / error 矩阵、算子测试与推理基准 |
 | [`bytecode.md`](bytecode.md) | 字节码与 VM 设计；“后续阶段”中的未完成项以本文为准 |
 | [`ffi.md`](ffi.md) | FFI 契约、所有权、ABI 与已知限制 |
 | [`stdlib.md`](stdlib.md) / [`SYNTAX.md`](../SYNTAX.md) | API 与语言语法权威规范 |

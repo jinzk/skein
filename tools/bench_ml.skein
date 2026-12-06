@@ -1,0 +1,159 @@
+// Inference benchmark for the tensor / linalg / nn stack.
+//
+// Prints one `name_ms=<median>` line per operation.  With --check the script
+// also verifies output shapes and finiteness before exiting.
+
+import std;
+import std.tensor;
+import std.linalg;
+import std.nn;
+import {Matrix} from std.linalg;
+import {LayerNorm, TransformerBlock} from std.nn;
+
+func usage_text() {
+  return "usage: bench_ml.skein [--iterations N] [--check]";
+}
+
+func parse_args(argv) {
+  let iterations = 5;
+  let check = false;
+  let i = 0;
+  while (i < (argv).length()) {
+    let arg = argv[i];
+    if (arg == "--iterations") {
+      i = i + 1;
+      if (i >= (argv).length()) {
+        std.utils.die("--iterations requires a value\n" + usage_text());
+      }
+      iterations = int(argv[i]);
+    } else if (arg == "--check") {
+      check = true;
+    } else if (arg == "-h" || arg == "--help") {
+      std.console.write_line(usage_text());
+      std.sys.exit(0);
+    } else {
+      std.utils.die("unknown argument: " + arg + "\n" + usage_text());
+    }
+    i = i + 1;
+  }
+  if (iterations <= 0) {
+    std.utils.die("--iterations must be positive");
+  }
+  return {"iterations": iterations, "check": check};
+}
+
+func time_ms(fn, iterations: int): float {
+  let reps = iterations;
+  let attempt = 0;
+  while (attempt < 8) {
+    let start = std.time.monotonic_ms();
+    let i = 0;
+    while (i < reps) {
+      fn();
+      i = i + 1;
+    }
+    let elapsed = std.time.monotonic_ms() - start;
+    if (elapsed >= 2 || reps >= 4096) {
+      return float(elapsed) / float(reps);
+    }
+    reps = reps * 4;
+    attempt = attempt + 1;
+  }
+  return 0.0;
+}
+
+func require_shape(value, shape, name) {
+  if (std.tensor.shape(value) != shape) {
+    std.utils.die(name + " shape mismatch: " + str(std.tensor.shape(value)));
+  }
+}
+
+func require_finite(value, name) {
+  if (!std.math.is_finite(std.tensor.sum(value))) {
+    std.utils.die(name + " produced a non-finite result");
+  }
+}
+
+let options = parse_args(std.sys.args());
+let iterations = options["iterations"];
+std.tensor.seed(1234);
+
+let x = std.tensor.rand([64, 128]);
+let weight = std.tensor.rand([128, 128]);
+let xm = Matrix.new(x);
+let wm = Matrix.new(weight);
+
+let matmul_ms = time_ms(func() { std.tensor.matmul(x, weight); }, iterations);
+std.console.write_line("matmul_ms=" + str(matmul_ms));
+
+let linear_ms = time_ms(func() { nn.linear(xm, wm); }, iterations);
+std.console.write_line("linear_ms=" + str(linear_ms));
+
+let layer_norm_ms = time_ms(func() { nn.layer_norm(xm); }, iterations);
+std.console.write_line("layer_norm_ms=" + str(layer_norm_ms));
+
+let attention_input = std.tensor.rand([4, 32, 32]);
+let attention_ms = time_ms(func() {
+  nn.attention_batch(attention_input, attention_input, attention_input);
+}, iterations);
+std.console.write_line("attention_ms=" + str(attention_ms));
+
+let image = std.tensor.rand([2, 3, 16, 16]);
+let kernel = std.tensor.rand([8, 3, 3, 3]);
+let conv_ms = time_ms(func() { nn.conv2d(image, kernel); }, iterations);
+std.console.write_line("conv2d_ms=" + str(conv_ms));
+
+let base = linalg.identity(32).to_tensor();
+let noise = std.tensor.scale(std.tensor.rand([32, 32]), 0.01);
+let solve_a = Matrix.new(std.tensor.add(base, noise));
+let solve_b = Matrix.new(std.tensor.rand([32, 1]));
+let solve_ms = time_ms(func() { linalg.solve(solve_a, solve_b); }, iterations);
+std.console.write_line("solve_ms=" + str(solve_ms));
+
+let svd_input = Matrix.new(std.tensor.rand([24, 16]));
+let svd_ms = time_ms(func() { linalg.svd(svd_input); }, iterations);
+std.console.write_line("svd_ms=" + str(svd_ms));
+
+let quant_x = std.tensor.rand([64, 64]);
+let quant_w = Matrix.new(std.tensor.rand([64, 64]));
+let quant_packed = nn.quantize_linear_weight(quant_w);
+let quantized_ms = time_ms(func() {
+  nn.quantized_linear_packed(Matrix.new(quant_x), quant_packed);
+}, iterations);
+std.console.write_line("quantized_linear_ms=" + str(quantized_ms));
+
+let block = TransformerBlock {
+  heads: 4,
+  kv_heads: 4,
+  causal: true,
+  norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+  weight_q: wm,
+  weight_k: wm,
+  weight_v: wm,
+  weight_o: wm,
+  norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+  weight_1: wm,
+  weight_2: wm,
+  activation: "gelu"
+};
+let block_input = std.tensor.rand([8, 128]);
+let block_ms = time_ms(func() { block.forward(block_input); }, iterations);
+std.console.write_line("transformer_block_ms=" + str(block_ms));
+
+if (options["check"]) {
+  require_shape(std.tensor.matmul(x, weight), [64, 128], "matmul");
+  require_shape(nn.linear(xm, wm).to_tensor(), [64, 128], "linear");
+  require_shape(nn.layer_norm(xm).to_tensor(), [64, 128], "layer_norm");
+  require_shape(nn.attention_batch(
+    attention_input, attention_input, attention_input), [4, 32, 32],
+    "attention");
+  require_shape(nn.conv2d(image, kernel), [2, 8, 14, 14], "conv2d");
+  require_shape(linalg.solve(solve_a, solve_b).to_tensor(), [32, 1], "solve");
+  require_shape(linalg.svd(svd_input)[1].to_tensor(), [16], "svd");
+  require_shape(nn.quantized_linear_packed(
+    Matrix.new(quant_x), quant_packed).to_tensor(), [64, 64],
+    "quantized_linear");
+  require_shape(block.forward(block_input), [8, 128], "transformer_block");
+  require_finite(nn.linear(xm, wm).to_tensor(), "linear");
+  require_finite(block.forward(block_input), "transformer_block");
+}

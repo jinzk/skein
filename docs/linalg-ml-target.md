@@ -1,6 +1,6 @@
 # 线性代数与 ML 目标状态
 
-状态：P4 完成；后续为文档、测试与基准收尾。
+状态：P5 完成；线性代数 / ML 基础目标已收尾。
 
 本文件定义 tensor / linalg / nn 的长期边界。目标是提供**足够完备的基础功能**，
 让用户可以在上层实现自己的 layer、model、runtime 和训练系统；核心不追求成为
@@ -220,14 +220,16 @@ CUDA / cuBLAS：后续独立插件，不进入默认构建
 后端只改变实现选择，不改变 API、shape、dtype 或错误 kind。默认构建不加载
 任何插件；详见 [`backends.md`](backends.md)。
 
-### P5 文档、测试、基准
+### P5 文档、测试、基准（已完成）
 
 ```text
-分层文档
-算子级测试
-dtype / stride / error 矩阵
-推理 benchmark
+分层文档：docs/ml-conformance.md
+算子级测试：tests/skein/ml_conformance.skein
+dtype / stride / error 矩阵：docs/ml-conformance.md
+推理 benchmark：tools/bench_ml.skein + ml_bench_test
 ```
+
+详见 [`ml-conformance.md`](ml-conformance.md)。
 
 ## 7. 非目标
 

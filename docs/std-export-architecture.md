@@ -81,17 +81,7 @@ lib/std/path.skein
 lib/std/internal/             私有 adapter
 ```
 
-不存在“纯重导出 `.skein`”文件，也不存在 `export native let` 模板列表。
-
-## 已删除
-
-```text
-std.meta.native
-public std.raw
-per-module native re-export files
-C++ public -> private alias table
-native func / optional params 专用导出语法
-```
+不存在“纯重导出 `.skein`”文件；公共模块只由 manifest 声明。
 
 ## 验证
 

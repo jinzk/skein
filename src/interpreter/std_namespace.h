@@ -15,7 +15,7 @@ using adapter_parser = std::function<bool(
     value_t *&result, std::string &error)>;
 
 /* Build the native std namespace.  Container modules are also copied under
- * std.raw so the adapter can call the original builtins. */
+ * std._raw so the adapter can call the original builtins. */
 value_t *build_namespace();
 
 /* Parse the private container adapter and replace selected builtin entries

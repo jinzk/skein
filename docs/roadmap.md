@@ -88,15 +88,6 @@ module <name> = script;                 // 加载 lib/std/<name>.skein
 3. 所有路径共用同一份 namespace payload
 ```
 
-已删除的过渡机制：
-
-```text
-每个模块一份 export native let 重导出文件
-std.meta.native / std.raw 公共入口
-native func / optional params 的 std 专用声明
-C++ 手写 public -> private alias 表
-```
-
 script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `nn` / `path` / `fsm` 等）；`set` / `deque` / `heap` 直接走 native 模块。
 
 剩余是可选增强：复杂模块的显式签名、更多 LSP 的 script 模块索引、最终文档收尾。

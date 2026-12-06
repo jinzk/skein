@@ -2013,6 +2013,8 @@ const TypeNode *builtin_function_type(int functype) {
             return poly_builtin({text(), any_type()}, boolean(), 1);
         case B_tensor_backend:
             return poly_builtin({text(), any_type()}, any_type(), 1);
+        case B_tensor_backends:
+            return builtin_sig({}, poly_list(poly_dict(text(), text())));
         case B_linalg_det:
             return builtin_sig({tensor_type()}, num());
         case B_linalg_solve:

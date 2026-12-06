@@ -524,6 +524,32 @@ struct value_t *call_tensor_ops_builtin(
                 return newnull();
             return newstrval(bound->desc.name.c_str());
         }
+        case B_tensor_backends: {
+            if (!check_arity(functype, args.size(), 0))
+                return NULL;
+            struct list_value_t *list = newlistval();
+            for (const std::string &entry : tensor_op_backend_names()) {
+                std::string op_name = entry;
+                std::string dtype;
+                const std::size_t at = entry.find('@');
+                if (at != std::string::npos) {
+                    op_name = entry.substr(0, at);
+                    dtype = entry.substr(at + 1);
+                }
+                tensor_bound_op_ptr bound =
+                    tensor_op_backend_get(op_name, dtype);
+                struct dict_value_t *item = newdictval();
+                dict_append_item(item, newstrval("op"),
+                                 newstrval(op_name.c_str()));
+                dict_append_item(item, newstrval("dtype"),
+                                 newstrval(dtype.c_str()));
+                dict_append_item(
+                    item, newstrval("backend"),
+                    newstrval(bound ? bound->desc.name.c_str() : ""));
+                list->payload->items.push_back((struct value_t *)item);
+            }
+            return (struct value_t *)list;
+        }
         default:
             yyerror("unknown built-in function %d", functype);
             return NULL;

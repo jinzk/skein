@@ -67,6 +67,13 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.tensor.all_close(
     std.tensor.matmul(factors32[0].to_tensor(), factors32[1].to_tensor()),
     a32));
+  ts_eq(std.tensor.set_backend("qr", "qr_f32", {"dtype": "f32"}), "qr_f32");
+  let backend_factors32 = linalg.qr(Matrix.new(a32));
+  ts_true(std.tensor.all_close(
+    std.tensor.matmul(backend_factors32[0].to_tensor(),
+                      backend_factors32[1].to_tensor()),
+    a32));
+  ts_true(std.tensor.clear_backend("qr", {"dtype": "f32"}));
   let decomp32 = linalg.svd(Matrix.new(a32));
   let sigma32 = linalg.diag(decomp32[1]);
   let svd32 = std.tensor.matmul(

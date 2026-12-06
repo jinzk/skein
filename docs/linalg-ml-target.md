@@ -1,6 +1,6 @@
 # 线性代数与 ML 目标状态
 
-状态：P3 完成；后续为可选后端 / 文档收尾。
+状态：P4 完成；后续为文档、测试与基准收尾。
 
 本文件定义 tensor / linalg / nn 的长期边界。目标是提供**足够完备的基础功能**，
 让用户可以在上层实现自己的 layer、model、runtime 和训练系统；核心不追求成为
@@ -210,14 +210,15 @@ dtype：f16 / bf16 / f32 在层、mask、位置编码、量化层中保持
 `parameters(state)` 与 `named_parameters(state)` 提供稳定的参数遍历。
 量化层内部使用 f32/f64 累加，边界处按输入低精度 dtype 转回。
 
-### P4 可选后端
+### P4 可选后端（已完成）
 
 ```text
-OpenBLAS / LAPACK
-CUDA / cuBLAS
+OpenBLAS / LAPACK：独立插件 target + backend override
+CUDA / cuBLAS：后续独立插件，不进入默认构建
 ```
 
-后端不改变默认语义。
+后端只改变实现选择，不改变 API、shape、dtype 或错误 kind。默认构建不加载
+任何插件；详见 [`backends.md`](backends.md)。
 
 ### P5 文档、测试、基准
 

@@ -393,6 +393,7 @@ value_t *build_namespace_impl() {
         {"set_backend", B_tensor_set_backend},
         {"clear_backend", B_tensor_clear_backend},
         {"backend", B_tensor_backend},
+        {"backends", B_tensor_backends},
     });
     root->payload->items.push_back(std::make_pair(
         newstrval("_tensor"), tensor_module));

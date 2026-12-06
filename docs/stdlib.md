@@ -912,6 +912,7 @@ tensor.op_close(op)                       -> bool
 tensor.set_backend(op, backend[, options]) -> string
 tensor.clear_backend(op[, options])       -> bool
 tensor.backend(op[, options])             -> string | null
+tensor.backends()                         -> list[dict]
 ```
 
 规则：
@@ -1053,11 +1054,18 @@ Backend override：
 - `set_backend("matmul", "openblas.matmul_f32", {"dtype": "f32"})` 可注册 dtype 专用 backend；未匹配时回退到通用 backend；
 - 设置 backend 会持有 bound op，插件在 `clear_backend` 前不能卸载；
 - `tensor.backend("matmul")` 返回通用 backend 名，`tensor.backend("matmul", {"dtype": "f32"})` 返回按 dtype 解析后的 backend；
+- `tensor.backends()` 返回当前所有 backend override，每项形如
+  `{"op": ..., "dtype": ..., "backend": ...}`；空 `dtype` 表示通用 override；
 - `tensor.clear_backend("matmul")` 释放通用 backend；`clear_backend("matmul", {"dtype": "f32"})` 释放对应 dtype 专用 backend；
 - 当前开放 `matmul`、`solve`、`inverse`、`det` 覆盖；`solve` 覆盖同时作用于
   `linalg.solve` / `linalg.solve_vector`；OpenBLAS 参考插件提供
   `openblas.solve` / `openblas.inverse` / `openblas.det`（f64）和 `*_f32`
-  版本；整数仍走 core。
+  版本；整数仍走 core；
+- `set_backend("qr" | "svd" | "cholesky" | "lstsq" | "eigh" | "eigvals" |
+  "eig" | "complex_*", backend[, options])` 同样可以覆盖 `std.linalg`
+  的分解入口；未设置时保持“插件同名 op 优先，否则原生 fallback”的默认语义；
+- 后端只改变实现选择，不改变 API、shape、dtype 或错误 kind；默认构建不加载任何
+  可选后端。
 
 错误 kind：
 
@@ -5782,6 +5790,7 @@ std.tensor.op_close
 std.tensor.set_backend
 std.tensor.clear_backend
 std.tensor.backend
+std.tensor.backends
 
 std.console.write
 std.console.write_line

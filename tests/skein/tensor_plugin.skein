@@ -26,6 +26,16 @@ ts_test("tensor native plugin load and call", func() {
 
   let op = std.tensor.bind("test.scale2");
   ts_eq(std.tensor.to_list(std.tensor.call_bound(op, [a])), [2.0, 4.0, 6.0]);
+  ts_eq((std.tensor.backends()).length(), 0);
+  ts_eq(std.tensor.set_backend("matmul", "test.scale2"), "test.scale2");
+  ts_eq(std.tensor.backend("matmul"), "test.scale2");
+  let backends = std.tensor.backends();
+  ts_eq((backends).length(), 1);
+  ts_eq(backends[0]["op"], "matmul");
+  ts_eq(backends[0]["dtype"], "");
+  ts_eq(backends[0]["backend"], "test.scale2");
+  ts_true(std.tensor.clear_backend("matmul"));
+  ts_eq((std.tensor.backends()).length(), 0);
   ts_error(func() {
     std.tensor.plugin_unload("test.tensor");
   }, "busy");

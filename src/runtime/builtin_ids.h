@@ -698,7 +698,9 @@ enum bifs {
     B_linalg_qr,
     B_linalg_svd,
     B_linalg_cholesky,
-    B_linalg_lstsq
+    B_linalg_lstsq,
+    /* Appended backend introspection. */
+    B_tensor_backends
 };
 
 #endif

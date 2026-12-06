@@ -159,8 +159,8 @@ tensor.abi_mismatch
 ### Phase 4：facade 与后端
 
 - `std.tensor.bind` / `call_bound` / `op_close` 已实现；
-- `std.tensor.set_backend` / `clear_backend` / `backend` 已实现，支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；
-- 可选 OpenBLAS 测试插件 `tests/native/openblas_plugin.cpp`，通过 `SKEIN_BUILD_OPENBLAS_PLUGIN=ON` 构建；
+- `std.tensor.set_backend` / `clear_backend` / `backend` / `backends` 已实现，支持 `matmul` / `solve` / `inverse` / `det` 的通用和 dtype 专用覆盖；`qr` / `svd` / `cholesky` / `lstsq` / `eigh` / `eigvals` / `eig` 也可通过 backend override 选择分解实现；
+- 可选 OpenBLAS/LAPACK 插件 `tests/native/openblas_plugin.cpp`，通过 `SKEIN_BUILD_OPENBLAS_PLUGIN=ON` 构建为独立共享库；不依赖 Python 测试开关，默认不构建、不加载；
 - `linalg.qr` / `linalg.svd` / `linalg.eigh` / `linalg.eigvals` 通过 `qr` / `svd` / `eigh` / `eigvals` op 接入 OpenBLAS 插件；`f32` 使用 `*_f32` op；`eig` 当前提供 f32 / f64。
 - `linalg.least_squares` 在秩亏且 SVD 可用时使用伪逆，否则优先 LAPACK `lstsq` op，最后回退 QR；`linalg.pseudo_inverse` 通过 SVD 组合 API 实现。
 - `linalg.rank` / `linalg.condition_number` 基于 SVD；`linalg.cholesky` / `cholesky_solve` / `logdet` 通过 OpenBLAS/LAPACK `cholesky` op 实现。

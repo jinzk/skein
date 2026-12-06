@@ -29,6 +29,15 @@ package linalg {
     return name;
   }
 
+  func _backend_name(name, value) {
+    let dtype = std.tensor.dtype(value);
+    let backend = std.tensor.backend(name, {"dtype": dtype});
+    if (backend != null) {
+      return backend;
+    }
+    return _extension_name(name, value);
+  }
+
   impl Vector {
     func new(t: tensor) {
       if (std.tensor.rank(t) != 1) {
@@ -584,7 +593,7 @@ package linalg {
 
   export func qr(a: Matrix) {
     let value = a.to_tensor();
-    let op = _extension_name("qr", value);
+    let op = _backend_name("qr", value);
     if (std.tensor.has_op(op)) {
       let outputs = std.tensor.call(op, [value]);
       return [Matrix.new(outputs[0]), Matrix.new(outputs[1])];
@@ -595,7 +604,7 @@ package linalg {
 
   export func svd(a: Matrix) {
     let value = a.to_tensor();
-    let op = _extension_name("svd", value);
+    let op = _backend_name("svd", value);
     if (std.tensor.has_op(op)) {
       let outputs = std.tensor.call(op, [value]);
       return [Matrix.new(outputs[0]), Vector.new(outputs[1]),
@@ -608,7 +617,7 @@ package linalg {
 
   export func eigh(a: Matrix) {
     let value = a.to_tensor();
-    let op = _extension_name("eigh", value);
+    let op = _backend_name("eigh", value);
     if (!std.tensor.has_op(op)) {
       std.error.fail!(std.error.new(
         "linalg.unsupported",
@@ -620,7 +629,7 @@ package linalg {
 
   export func eigvals(a: Matrix) {
     let value = a.to_tensor();
-    let op = _extension_name("eigvals", value);
+    let op = _backend_name("eigvals", value);
     if (!std.tensor.has_op(op)) {
       std.error.fail!(std.error.new(
         "linalg.unsupported",
@@ -632,7 +641,7 @@ package linalg {
 
   export func cholesky(a: Matrix): Matrix {
     let value = a.to_tensor();
-    let op = _extension_name("cholesky", value);
+    let op = _backend_name("cholesky", value);
     if (std.tensor.has_op(op)) {
       return Matrix.new(std.tensor.call(op, [value]));
     }
@@ -689,7 +698,7 @@ package linalg {
 
   export func eig(a: Matrix) {
     let value = a.to_tensor();
-    let op = _extension_name("eig", value);
+    let op = _backend_name("eig", value);
     if (!std.tensor.has_op(op)) {
       std.error.fail!(std.error.new(
         "linalg.unsupported",
@@ -713,7 +722,7 @@ package linalg {
     }
     let value_a = a.to_tensor();
     let value_b = b.to_tensor();
-    let lstsq_op = _extension_name("lstsq", value_a);
+    let lstsq_op = _backend_name("lstsq", value_a);
     if (std.tensor.has_op(lstsq_op)) {
       if (rank(a) < a.cols()) {
         let b_column = std.tensor.reshape(value_b, [b.len(), 1]);
@@ -875,7 +884,7 @@ package linalg {
   }
 
   func _complex_op(name: string, value: tensor): string {
-    let op = _extension_name(name, value);
+    let op = _backend_name(name, value);
     if (!std.tensor.has_op(op)) {
       std.error.fail!(std.error.new(
         "linalg.unsupported",

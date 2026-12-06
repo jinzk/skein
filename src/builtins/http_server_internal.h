@@ -293,5 +293,31 @@ bool http_server_request_unsupported_feature(value_t *request,
 value_t *thread_dispatch(const std::shared_ptr<thread_server_state> &server,
                          const std::vector<value_t *> &args);
 value_t *http_server_net_call(int functype, std::vector<value_t *> args);
+using http_connection_fn = std::function<void(
+    value_t *, value_t *, http_server_state *)>;
+bool http_server_parse_tls_certs(
+    value_t *dict, const char *who,
+    std::vector<skein_tls_server_options::sni_cert> &out);
+task_ptr http_server_start_http_server(
+    value_t *socket, value_t *handler,
+    std::shared_ptr<http_server_state> state, const std::string &cert_file,
+    const std::string &key_file, const std::string &client_ca_file = {},
+    const std::string &client_auth = {},
+    const std::vector<std::string> &alpn = {},
+    const std::vector<skein_tls_server_options::sni_cert> &sni_certs = {},
+    const http_connection_fn &connection_fn = {});
+std::string http_server_read_protocol_option(
+    value_t *options, value_t *server, const std::string &fallback);
+std::string http_server_platform_name();
+#if SKEIN_HAS_REUSE_PORT
+std::shared_ptr<reuse_port_server_state> http_server_create_reuse_port_server(
+    const std::string &host, int port, const std::string &script,
+    const std::string &entry, std::size_t workers, bool worker_vm,
+    const std::string &cert_file, const std::string &key_file,
+    const std::string &client_ca_file, const std::string &client_auth,
+    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    std::shared_ptr<http_server_state> config, std::string &error);
+#endif
+value_t *http_serve_threads(const std::vector<value_t *> &args);
 
 #endif

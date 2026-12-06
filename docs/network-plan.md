@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N3 已完成**。剩余 serve loops 按需继续；当前公开 API 保持兼容。
+状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N3 已完成**。剩余 fiber/process serve loops 按需继续；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -200,10 +200,14 @@ N2b2b2b2a 已完成：`thread_dispatch` 已移到 `http_server.cpp`，并新增
 `http_server_net_call` / `http_server_thread_response` /
 `http_server_request_unsupported_feature` adapter。
 
-剩余 N2b2b2b2b：
+N2b2b2b2b1 已完成：`http_serve_threads` 已移到 `http_server.cpp`，并通过
+`http_server_parse_tls_certs` / `http_server_start_http_server` /
+`http_server_read_protocol_option` / `http_server_platform_name` /
+`http_server_create_reuse_port_server` adapter 调用协议层。
+
+剩余 N2b2b2b2b2：
 
 ```text
-http_serve_threads 的 accept 与 worker dispatch 循环
 fiber server 的 handle_connection / start_http_server / http_serve
 http_serve_processes 的 worker bootstrap 循环
 ```

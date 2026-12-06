@@ -5235,427 +5235,6 @@ bool request_unsupported_feature(value_t *request,
 
 
 
-value_t *http_serve_threads(const std::vector<value_t *> &args) {
-    if (args.size() < 3 || args.size() > 4 ||
-        args[0]->type != T_dict || args[1]->type != T_int ||
-        ((int_value_t *)args[1])->value <= 0 ||
-        args[2]->type != T_string) {
-        yyerror("std.http.serve_threads expects server, workers, script "
-                "and optional options");
-        return NULL;
-    }
-    value_t *socket = dict_get(args[0], "socket");
-    long long workers = ((int_value_t *)args[1])->value;
-    std::string script = ((string_value_t *)args[2])->value;
-
-    value_t *options = nullptr;
-    if (args.size() == 4) {
-        if (args[3]->type != T_dict) {
-            yyerror("std.http.serve_threads options must be a dict");
-            return NULL;
-        }
-        options = args[3];
-    }
-    auto option = [&options, &args](const char *key) -> value_t * {
-        value_t *value = options ? dict_get(options, key) : nullptr;
-        if (!value)
-            value = dict_get(args[0], key);
-        return value;
-    };
-    auto read_non_negative = [&option](const char *key,
-                                       long long &out) -> bool {
-        value_t *value = option(key);
-        if (!value)
-            return true;
-        if (value->type != T_int ||
-            ((int_value_t *)value)->value < 0) {
-            yyerror("std.http.serve_threads %s must be a non-negative "
-                    "integer", key);
-            return false;
-        }
-        out = ((int_value_t *)value)->value;
-        return true;
-    };
-
-    std::string entry = "handle";
-    value_t *entry_value = options ? dict_get(options, "entry") : nullptr;
-    if (entry_value) {
-        if (entry_value->type != T_string) {
-            yyerror("std.http.serve_threads entry must be a string");
-            return NULL;
-        }
-        entry = ((string_value_t *)entry_value)->value;
-    }
-    long long queue_capacity = 1024;
-    value_t *queue = options ? dict_get(options, "queue") : nullptr;
-    if (queue) {
-        if (queue->type == T_int && ((int_value_t *)queue)->value > 0)
-            queue_capacity = ((int_value_t *)queue)->value;
-        else if (queue->type == T_string &&
-                 std::strcmp(((string_value_t *)queue)->value,
-                             "unbounded") == 0)
-            queue_capacity = -1;
-        else {
-            yyerror("std.http.serve_threads queue must be positive or "
-                    "\"unbounded\"");
-            return NULL;
-        }
-    }
-    long long restart_limit = 0;
-    if (!read_non_negative("restart_limit", restart_limit))
-        return NULL;
-    bool worker_vm = false;
-    value_t *worker_vm_value =
-        options ? dict_get(options, "worker_vm") : nullptr;
-    if (worker_vm_value) {
-        if (worker_vm_value->type != T_bool) {
-            yyerror("std.http.serve_threads worker_vm must be a bool");
-            return NULL;
-        }
-        worker_vm = ((bool_value_t *)worker_vm_value)->value;
-    }
-
-    long long max_requests = 0;
-    long long max_per_connection = 100;
-    long long idle_timeout_ms = 0;
-    long long max_connections = 0;
-    long long worker_timeout_ms = 30000;
-    long long h2_max_concurrent_streams = 16;
-    if (!read_non_negative("max_requests", max_requests) ||
-        !read_non_negative("max_per_connection", max_per_connection) ||
-        !read_non_negative("idle_timeout_ms", idle_timeout_ms) ||
-        !read_non_negative("max_connections", max_connections) ||
-        !read_non_negative("worker_timeout_ms", worker_timeout_ms) ||
-        !read_non_negative("h2_max_concurrent_streams",
-                           h2_max_concurrent_streams))
-        return NULL;
-
-    std::size_t max_header_bytes = 64 * 1024;
-    std::size_t max_headers = 100;
-    std::size_t max_body_bytes = 16 * 1024 * 1024;
-    if (!positive_size_option(args[0], "max_header_bytes",
-                              max_header_bytes) ||
-        !positive_size_option(args[0], "max_headers", max_headers) ||
-        !positive_size_option(args[0], "max_body_bytes", max_body_bytes))
-        return NULL;
-    if (options &&
-        (!positive_size_option(options, "max_header_bytes",
-                               max_header_bytes) ||
-         !positive_size_option(options, "max_headers", max_headers) ||
-         !positive_size_option(options, "max_body_bytes",
-                               max_body_bytes)))
-        return NULL;
-
-    bool stream_request_body = false;
-    value_t *stream_body_value = option("stream_request_body");
-    if (stream_body_value && stream_body_value->type != T_null) {
-        if (stream_body_value->type != T_bool) {
-            yyerror("std.http.serve_threads stream_request_body must be "
-                    "a bool");
-            return NULL;
-        }
-        stream_request_body =
-            ((bool_value_t *)stream_body_value)->value;
-    }
-
-    value_t *on_request_body = dict_get(args[0], "on_request_body");
-    if (on_request_body && on_request_body->type == T_null)
-        on_request_body = nullptr;
-    if (on_request_body && !callable_value(on_request_body)) {
-        yyerror("std.http.serve_threads on_request_body must be a "
-                "function");
-        return NULL;
-    }
-
-    std::string cert_file;
-    std::string key_file;
-    std::string client_ca_file;
-    std::string client_auth;
-    if (!skein_path::option_server_tls_paths(args[0],
-                                             "std.http.serve_threads",
-                                             cert_file, key_file,
-                                             client_ca_file))
-        return NULL;
-    value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (client_auth_value) {
-        if (client_auth_value->type != T_string) {
-            yyerror("std.http.serve_threads: invalid client_auth");
-            return NULL;
-        }
-        client_auth = ((string_value_t *)client_auth_value)->value;
-    }
-    std::vector<tls_sni_cert> sni_certs;
-    if (!parse_tls_certs(args[0], "std.http.serve_threads", sni_certs))
-        return NULL;
-
-    std::string strategy = "auto";
-    value_t *strategy_value = option("strategy");
-    if (strategy_value) {
-        if (strategy_value->type != T_string) {
-            yyerror("std.http.serve_threads strategy must be a string");
-            return NULL;
-        }
-        strategy = ((string_value_t *)strategy_value)->value;
-    }
-    if (strategy == "auto") {
-#if SKEIN_HAS_REUSE_PORT
-        strategy = "reuse_port";
-#else
-        strategy = "dispatch";
-#endif
-    }
-    if (strategy != "dispatch" && strategy != "reuse_port") {
-        yyerror("std.http.serve_threads strategy must be "
-                "\"auto\", \"dispatch\" or \"reuse_port\"");
-        return NULL;
-    }
-#if !SKEIN_HAS_REUSE_PORT
-    if (strategy == "reuse_port") {
-        yyerror("std.http.serve_threads: reuse_port is not supported "
-                "on this platform");
-        return NULL;
-    }
-#endif
-    if (strategy == "reuse_port" && on_request_body) {
-        yyerror("std.http.serve_threads: on_request_body is not "
-                "supported by reuse_port");
-        return NULL;
-    }
-    if (stream_request_body && strategy != "reuse_port") {
-        yyerror("std.http.serve_threads: stream_request_body requires "
-                "reuse_port");
-        return NULL;
-    }
-
-    std::string on_unsupported = "error";
-    value_t *on_unsupported_value = option("on_unsupported");
-    if (on_unsupported_value) {
-        if (on_unsupported_value->type != T_string) {
-            yyerror("std.http.serve_threads on_unsupported must be a "
-                    "string");
-            return NULL;
-        }
-        on_unsupported =
-            ((string_value_t *)on_unsupported_value)->value;
-    }
-    if (on_unsupported != "error" && on_unsupported != "501" &&
-        on_unsupported != "warn") {
-        yyerror("std.http.serve_threads on_unsupported must be "
-                "\"error\", \"501\" or \"warn\"");
-        return NULL;
-    }
-
-    std::vector<std::string> required;
-    value_t *require_value = option("require");
-    if (require_value && require_value->type != T_null) {
-        if (require_value->type == T_string) {
-            required.push_back(
-                ((string_value_t *)require_value)->value);
-        } else if (require_value->type == T_list) {
-            for (value_t *item :
-                 ((list_value_t *)require_value)->payload->items) {
-                if (!item || item->type != T_string) {
-                    yyerror("std.http.serve_threads require entries "
-                            "must be strings");
-                    return NULL;
-                }
-                required.push_back(
-                    ((string_value_t *)item)->value);
-            }
-        } else {
-            yyerror("std.http.serve_threads require must be a string "
-                    "or list of strings");
-            return NULL;
-        }
-    }
-
-    std::string protocol = read_protocol_option(options, args[0], "auto");
-    if (protocol.empty())
-        return NULL;
-    if (protocol == "http2" && strategy != "reuse_port") {
-        yyerror("std.http.serve_threads: protocol http2 requires strategy "
-                "reuse_port");
-        return NULL;
-    }
-    bool http2_capable = false;
-#ifdef SKEIN_ENABLE_HTTP2
-    http2_capable = strategy == "reuse_port" && protocol != "http1";
-#else
-    if (protocol == "http2") {
-        yyerror("std.http.serve_threads: HTTP/2 is not available in this build");
-        return NULL;
-    }
-#endif
-    http_capabilities caps = http_server_make_capabilities(
-        strategy, !cert_file.empty(), http2_capable,
-        strategy == "reuse_port" ? stream_request_body : false);
-    std::string missing;
-    for (const std::string &name : required) {
-        if (capability_enabled(caps, name))
-            continue;
-        if (!missing.empty())
-            missing += ", ";
-        missing += name;
-    }
-    bool unsupported_501 = false;
-    std::string unsupported_message;
-    if (!missing.empty()) {
-        if (on_unsupported == "error") {
-            const std::string message =
-                "std.http.serve_threads: missing capabilities: " + missing;
-            eval_raise(newerrorval("http.unsupported", message.c_str()));
-            return NULL;
-        }
-        if (on_unsupported == "warn") {
-            std::fprintf(stderr,
-                         "std.http.serve_threads: missing capabilities: "
-                         "%s\n", missing.c_str());
-            std::fflush(stderr);
-        } else {
-            unsupported_501 = true;
-            unsupported_message =
-                "unsupported capabilities: " + missing;
-        }
-    }
-
-    std::shared_ptr<http_server_state> state =
-        std::make_shared<http_server_state>();
-    state->max_requests = max_requests;
-    state->max_per_connection = max_per_connection;
-    state->idle_timeout_ms = idle_timeout_ms;
-    state->max_connections = max_connections;
-    state->stream_request_body =
-        strategy == "reuse_port" ? stream_request_body : false;
-    state->max_header_bytes = max_header_bytes;
-    state->max_headers = max_headers;
-    state->max_body_bytes = max_body_bytes;
-    state->h2_max_concurrent_streams = h2_max_concurrent_streams;
-    state->unsupported_501 = unsupported_501;
-    state->unsupported_message = unsupported_message;
-    state->protocol = protocol;
-    state->http2_enabled = http2_capable;
-    value_t *shared_path_value =
-        options ? dict_get(options, "shared_state_path") : nullptr;
-    if (shared_path_value) {
-        std::string shared_path;
-        if (!skein_path::option_output_path(options, "shared_state_path",
-                                            "std.http.serve_threads",
-                                            shared_path))
-            return NULL;
-        std::string shared_error;
-        state->shared = http_server_map_shared_state_file(shared_path, false,
-                                              shared_error);
-        if (!state->shared) {
-            yyerror("std.http.serve_threads: %s", shared_error.c_str());
-            return NULL;
-        }
-    } else {
-        state->shared = std::make_shared<http_shared_state>();
-    }
-    if (options) {
-        value_t *unsupported = dict_get(options, "unsupported_501");
-        if (unsupported) {
-            if (unsupported->type != T_bool) {
-                yyerror("std.http.serve_threads unsupported_501 must be "
-                        "a bool");
-                return NULL;
-            }
-            state->unsupported_501 =
-                ((bool_value_t *)unsupported)->value;
-        }
-        value_t *unsupported_text =
-            dict_get(options, "unsupported_message");
-        if (unsupported_text) {
-            if (unsupported_text->type != T_string) {
-                yyerror("std.http.serve_threads unsupported_message "
-                        "must be a string");
-                return NULL;
-            }
-            state->unsupported_message =
-                ((string_value_t *)unsupported_text)->value;
-        }
-    }
-
-    std::shared_ptr<thread_server_state> server =
-        std::make_shared<thread_server_state>();
-    server->http = state;
-    server->script = script;
-    server->strategy = strategy;
-    server->worker_timeout_ms = worker_timeout_ms;
-    server->tls = !cert_file.empty();
-    server->unsupported_501 = state->unsupported_501;
-    server->unsupported_message = state->unsupported_message;
-    if (args[0]->type == T_dict) {
-        dict_set(args[0], "strategy", newstrval(strategy.c_str()));
-        dict_set(args[0], "platform",
-                 newstrval(http_platform_name().c_str()));
-        dict_set(args[0], "capabilities", http_server_capabilities_value(caps));
-    }
-
-    std::string error;
-#if SKEIN_HAS_REUSE_PORT
-    if (strategy == "reuse_port") {
-        value_t *host_value = dict_get(args[0], "host");
-        value_t *port_value = dict_get(args[0], "port");
-        if (!host_value || host_value->type != T_string ||
-            !port_value || port_value->type != T_int) {
-            yyerror("std.http.serve_threads: reuse_port requires an "
-                    "explicit host and port");
-            return NULL;
-        }
-        std::string host = ((string_value_t *)host_value)->value;
-        long long port = ((int_value_t *)port_value)->value;
-        if (socket)
-            call_net(B_net_close, {dupval(socket)});
-        server->reuse = create_reuse_port_server(
-            host, (int)port, script, entry, (std::size_t)workers,
-            worker_vm, cert_file, key_file, client_ca_file, client_auth,
-            sni_certs, state, error);
-        if (!server->reuse) {
-            yyerror("std.http.serve_threads: %s", error.c_str());
-            return NULL;
-        }
-        return new_thread_server_value(server);
-    }
-#endif
-
-    if (!socket) {
-        yyerror("std.http.serve_threads expects a std.http server for "
-                "dispatch");
-        return NULL;
-    }
-    std::shared_ptr<thread_pool_link> pool = thread_pool_link_create(
-        (std::size_t)workers, script, entry, queue_capacity, restart_limit,
-        worker_vm, error);
-    if (!pool) {
-        yyerror("std.http.serve_threads: %s", error.c_str());
-        return NULL;
-    }
-    server->pool = pool;
-    if (on_request_body)
-        server->on_request_body = dupval(on_request_body);
-    state->on_request_body = server->on_request_body;
-
-    value_t *handler = newnativeval(
-        [server](const std::vector<value_t *> &call_args) {
-            return thread_dispatch(server, call_args);
-        },
-        server);
-
-    task_ptr task =
-        start_http_server(socket, handler, state, cert_file, key_file,
-                          client_ca_file, client_auth, {}, sni_certs);
-    freeval(handler);
-    if (!task) {
-        thread_pool_link_close(pool);
-        thread_pool_link_join(pool);
-        yyerror("std.http.serve_threads could not start the server");
-        return NULL;
-    }
-    server->server_task = task;
-    return new_thread_server_value(server);
-}
-
 value_t *http_thread_capabilities(
     const std::vector<value_t *> &args) {
     if (args.size() > 1 ||
@@ -5928,6 +5507,46 @@ bool http_server_request_unsupported_feature(value_t *request,
 value_t *http_server_net_call(int functype, std::vector<value_t *> args) {
     return call_net(functype, std::move(args));
 }
+
+bool http_server_parse_tls_certs(
+    value_t *dict, const char *who,
+    std::vector<skein_tls_server_options::sni_cert> &out) {
+    return parse_tls_certs(dict, who, out);
+}
+
+task_ptr http_server_start_http_server(
+    value_t *socket, value_t *handler,
+    std::shared_ptr<http_server_state> state, const std::string &cert_file,
+    const std::string &key_file, const std::string &client_ca_file,
+    const std::string &client_auth, const std::vector<std::string> &alpn,
+    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    const http_connection_fn &connection_fn) {
+    return start_http_server(socket, handler, std::move(state), cert_file,
+                             key_file, client_ca_file, client_auth, alpn,
+                             sni_certs, connection_fn);
+}
+
+std::string http_server_read_protocol_option(
+    value_t *options, value_t *server, const std::string &fallback) {
+    return read_protocol_option(options, server, fallback);
+}
+
+std::string http_server_platform_name() { return http_platform_name(); }
+
+#if SKEIN_HAS_REUSE_PORT
+std::shared_ptr<reuse_port_server_state> http_server_create_reuse_port_server(
+    const std::string &host, int port, const std::string &script,
+    const std::string &entry, std::size_t workers, bool worker_vm,
+    const std::string &cert_file, const std::string &key_file,
+    const std::string &client_ca_file, const std::string &client_auth,
+    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    std::shared_ptr<http_server_state> config, std::string &error) {
+    return create_reuse_port_server(host, port, script, entry, workers,
+                                    worker_vm, cert_file, key_file,
+                                    client_ca_file, client_auth, sni_certs,
+                                    std::move(config), error);
+}
+#endif
 
 value_t *http_server_await_task(value_t *task_value) {
     return await_task_value(task_value);

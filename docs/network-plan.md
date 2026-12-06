@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N3 已完成**。剩余 fiber/process serve loops 按需继续；当前公开 API 保持兼容。
+状态：**N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N2b2b2b2b2a、N3 已完成**。fiber serve loops 因协议层耦合暂缓；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -205,12 +205,19 @@ N2b2b2b2b1 已完成：`http_serve_threads` 已移到 `http_server.cpp`，并通
 `http_server_read_protocol_option` / `http_server_platform_name` /
 `http_server_create_reuse_port_server` adapter 调用协议层。
 
-剩余 N2b2b2b2b2：
+N2b2b2b2b2a 已完成：`http_serve_processes` 及 worker bootstrap 循环已移到
+`http_server.cpp`，并通过 `http_server_body_value` 等 adapter 调用协议层。
+`worker_bootstrap_file` 的临时文件清理也随之下移。
+
+剩余 N2b2b2b2b2b（暂缓，协议层耦合）：
 
 ```text
 fiber server 的 handle_connection / start_http_server / http_serve
-http_serve_processes 的 worker bootstrap 循环
 ```
+
+这些函数直接依赖 `make_http_protocol_config`、`http_protocol_config`、
+连接跟踪与 TLS 握手，继续迁移需要新增协议配置 adapter；在边界稳定前保留在
+`http.cpp`。
 
 目标文件布局：
 

@@ -3826,8 +3826,9 @@ server.serve(config)        -> int
 - HTTP 解析、TLS 握手、WebSocket、路由和 middleware 不在这一层；
 - `config` 形状与 `std.http.server` 相同，迁移期两者行为一致；
 - `std.http.server` 保留兼容，文档和示例优先使用 `std.server`；
-- 后续阶段会把 server runtime builtin 从 `std._http` 迁移到 `std._server`，
-  但公开方法保持不变。
+- server runtime builtin 已注册到 `std._server`；`std.http.server` 仍保留兼容别名；
+  后续 N2b 会把 C++ 实现从 `http.cpp` 拆到独立的 `http_server.cpp`；
+  公开方法保持不变。
 
 ### 5.4 TLS
 

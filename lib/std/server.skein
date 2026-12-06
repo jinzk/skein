@@ -5,7 +5,7 @@ package server {
   // the existing HTTP server runtime; protocol/transport details stay in
   // std.http, std.tls and std.net.
   export func new(config) {
-    return std.http.server(config);
+    return std._server.new(config);
   }
 
   export func fiber(config) {

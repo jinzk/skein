@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N1 已完成**。N2 及后续阶段按本文推进；当前公开 API 保持兼容。
+状态：**N1、N2a 已完成**。N2b（C++ 文件拆分）及后续阶段按本文推进；当前公开 API 保持兼容。
 
 ## 1. 现状
 
@@ -145,7 +145,7 @@ server 相关现有测试全部通过
 std.http.server 与 std.server.new 行为一致
 ```
 
-### N2：native namespace 迁移
+### N2：native namespace 迁移（N2a 已完成）
 
 将 server runtime builtin 从 `_http` 命名空间迁到 `_server`：
 
@@ -156,6 +156,18 @@ std._http.ThreadServer  -> std._server.ThreadServer
 ```
 
 `std.http.server` 暂时保留 wrapper，内部转调 `std.server.new`。
+
+当前 N2a 状态：
+
+```text
+std._server.new       已注册，指向 server runtime builtin
+std.server.new        已改为调用 std._server.new
+std.http.server       保留兼容别名
+std.http.ProcessServer / ThreadServer 类型保持不变
+```
+
+N2b 将把 server runtime 的 C++ 实现从 `http.cpp` 拆到独立的
+`http_server.cpp`；公开 API 不变。
 
 C++ 侧：
 

@@ -838,6 +838,11 @@ value_t *build_namespace_impl() {
             {"capture", B_result_capture},
         })));
     root->payload->items.push_back(std::make_pair(
+        newstrval("_server"),
+        builtin_module({
+            {"new", B_http_server},
+        })));
+    root->payload->items.push_back(std::make_pair(
         newstrval("_http"),
         builtin_module({
             {"request", B_http_client_request},

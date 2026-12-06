@@ -61,6 +61,7 @@ module db = native if SKEIN_ENABLE_DB;
 module tls = native if SKEIN_ENABLE_TLS;
 
 module fsm = script;
+module server = script;
 module route = script;
 module auth = script;
 module cache = script;

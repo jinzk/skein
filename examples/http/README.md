@@ -1,6 +1,6 @@
 # std.http server 示例
 
-这个目录展示统一后的 `std.http.server(config)` 服务端写法。配置顺序是
+这个目录展示统一后的 `std.server.new(config)` 服务端写法。配置顺序是
 **模型 → 策略 → 协议**：先选 `model`，再选 `strategy`，最后选 `protocol`。
 协议是模型下面的一层，同一个 worker 可以服务于 HTTP/1.1 和 HTTP/2。
 
@@ -35,7 +35,7 @@ curl http://127.0.0.1:<port>/hello
 ## 配置模型
 
 ```skein
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "threads",        // fiber / threads / processes
   "strategy": "dispatch",    // auto / dispatch / reuse_port
   "protocol": "auto",        // auto / http1 / http2
@@ -76,4 +76,4 @@ srv.serve();
 h2c preface 后回退 HTTP/1.1。`reuse_port` 只在 Linux/BSD 等平台可用；
 Windows/macOS 显式指定会报错，`strategy: "auto"` 会回退到 `dispatch`。
 
-完整 API 见 [docs/stdlib.md](../../docs/stdlib.md) 的 `std.http.server` 小节。
+完整 API 见 [docs/stdlib.md](../../docs/stdlib.md) 的 `std.server` 小节。

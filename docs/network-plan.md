@@ -1,0 +1,305 @@
+# 网络库解构调整计划
+
+状态：**N1 已完成**。N2 及后续阶段按本文推进；当前公开 API 保持兼容。
+
+## 1. 现状
+
+```text
+std.io          stream / bytes / async I/O
+std.net         TCP / UDP / DNS / socket 能力类型
+std.tls         TLS 流（可选）
+std.http        HTTP client + HTTP/1.1 + HTTP/2 + 低层 server + 统一 server 运行时
+std.websocket   WebSocket 协议
+std.route       路由匹配 / middleware 链
+std.web         CORS / security headers / log / metrics / health / rate limit
+std.ipc         process_io transport / framing
+std.rpc         构建在 std.ipc 上的 RPC
+```
+
+依赖方向：
+
+```text
+std.web       -> std.route -> std.http / std.websocket
+std.rpc       -> std.ipc
+std.http      -> std.tls / std.net / std.io
+std.websocket -> std.http / std.tls / std.io
+std.tls       -> std.net / std.io
+```
+
+## 2. 目标分层
+
+```text
+L0  std.io
+L1  std.net / std.tls / std.ipc
+L2  std.http / std.websocket
+L3  std.server
+L4  std.route
+L5  std.web
+L6  用户应用 / 框架
+```
+
+目标模块边界：
+
+| 模块 | 职责 | 明确不做 |
+| --- | --- | --- |
+| `std.io` | 流、缓冲、异步读写 | 协议、路由 |
+| `std.net` | TCP / UDP / DNS / socket | HTTP / TLS 语义 |
+| `std.tls` | TLS 流和 TLS 选项 | HTTP / WebSocket |
+| `std.http` | HTTP client、HTTP/1.1、HTTP/2、低层 server | worker pool / 部署模型 |
+| `std.websocket` | WebSocket 握手、帧、消息 | HTTP server 运行时 |
+| `std.server` | fiber / threads / processes、dispatch / reuse_port、limits、caps、graceful shutdown | HTTP 解析、TLS 握手 |
+| `std.route` | 路由、参数、middleware 链 | 监听、TLS、协议 |
+| `std.web` | CORS、安全头、日志、metrics、health、rate limit | 传输、HTTP 解析 |
+| `std.ipc` | 进程 pipe、frame、二进制 body | RPC 方法、pool |
+| `std.rpc` | 请求 id、handler、pool、错误 envelope | 传输 / 分帧 |
+
+## 3. 关键判断
+
+### 3.1 保留 `std.http` 的低层 server
+
+`std.http.listen` / `accept` / `respond` / `upgrade` / `read_body` 是协议层
+原语，WebSocket 和自定义协议都依赖它们，不应移出 `std.http`。
+
+### 3.2 抽出 `std.server`
+
+以下属于部署/运行时，不属于 HTTP 协议：
+
+```text
+model: fiber / threads / processes
+strategy: auto / dispatch / reuse_port
+workers / worker_vm / shared_state_path
+limits / max_requests / keepalive 生命周期
+capabilities / stats
+start / serve / join / stop / shutdown
+TLS server options 的运行时组合
+```
+
+这些移入 `std.server`。
+
+### 3.3 不拆 `std.net` / `std.tls` / `std.websocket` / `std.route`
+
+这四层目前边界清楚，不需要为了“模块更小”继续拆。
+
+### 3.4 `std.web` 暂不拆
+
+`std.web` 约 900 行，混合 CORS、安全头、访问日志、调试、metrics、health、
+rate limit。先保持单模块，等实际增长或复用压力出现再拆。
+
+### 3.5 `std.rpc` 归类为 IPC
+
+`std.rpc` 不是网络协议；文档分类应从“网络与服务”移到“进程 IPC / 服务
+调用”，与 `std.ipc` 放在一起。
+
+## 4. 实施阶段
+
+### N0：盘点与兼容冻结
+
+产出：
+
+- 冻结当前公开 API、错误 kind、能力矩阵和异步命名。
+- 标记 `std.http.server` 为兼容入口。
+- 收集 `std.http` 中 server runtime 的 builtin 和内部 helper 清单。
+- 建立网络层 conformance 测试基线。
+
+验收：
+
+```text
+现有 ctest 全绿
+docs sync / boundary check 通过
+不新增行为差异
+```
+
+### N1：`std.server` 门面（已完成）
+
+先不移动 native 实现，只加脚本/门面层：
+
+```skein
+import std.server;
+
+let srv = std.server.new({
+  "model": "fiber",
+  "protocol": "http1",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) { return {"status": 200, "body": "ok"}; }
+});
+srv.start();
+```
+
+兼容：
+
+```text
+std.http.server(config)  -> std.server.new(config)
+```
+
+产出：
+
+- `lib/std/server.skein` 或 native `_server` 门面。
+- `std.http.server` 保留并标注 deprecated。
+- 文档和示例优先使用 `std.server`。
+- 增加门面等价性测试。
+
+验收：
+
+```text
+server 相关现有测试全部通过
+std.http.server 与 std.server.new 行为一致
+```
+
+### N2：native namespace 迁移
+
+将 server runtime builtin 从 `_http` 命名空间迁到 `_server`：
+
+```text
+std._http.server        -> std._server.new
+std._http.ProcessServer -> std._server.ProcessServer
+std._http.ThreadServer  -> std._server.ThreadServer
+```
+
+`std.http.server` 暂时保留 wrapper，内部转调 `std.server.new`。
+
+C++ 侧：
+
+```text
+src/builtins/http.cpp         HTTP client / HTTP1 / low-level server
+src/builtins/http_client.cpp  已独立
+src/builtins/http2.cpp        已独立
+src/builtins/http_server.cpp  新增：fiber/threads/processes runtime
+```
+
+如果一次迁移过大，可以先只迁移 namespace 和公开 API，C++ 文件拆分放到 N2b。
+
+验收：
+
+- 所有旧入口仍可用。
+- 新入口不依赖 `std.http` 内部配置形状。
+- server runtime 与 HTTP 协议代码的 include 边界清晰。
+
+### N3：TLS server options 归一化
+
+统一以下入口的 TLS 配置：
+
+```text
+std.tls.server
+std.http.listen_tls
+std.server config.tls
+```
+
+目标形状：
+
+```text
+{
+  "cert_path": string,
+  "key_path": string,
+  "client_ca_path": string?,
+  "client_auth": "none" | "optional" | "required",
+  "alpn": list[string]?,
+  "certs": list[dict]?
+}
+```
+
+产出：
+
+- 共享校验函数 / 文档契约。
+- 错误 kind 统一为 `tls.invalid_option` / `tls.certificate` 等。
+- 三个入口不再各自解释同名字段。
+
+验收：
+
+- 同一份 TLS 配置在三个入口行为一致。
+- mTLS / SNI / ALPN 测试覆盖。
+
+### N4：`std.web` 可选拆分
+
+只有在以下条件出现时才拆：
+
+```text
+std.web 继续显著增长
+observability 或 rate limit 被独立复用
+单文件维护成本明显上升
+```
+
+候选：
+
+```text
+std.web        CORS / security headers / health
+std.web_obs    access log / error log / debug / metrics
+std.web_limit  rate limit / limiter
+```
+
+不强制在本计划内完成。
+
+### N5：RPC / IPC 分类收尾
+
+- 文档把 `std.ipc` / `std.rpc` 从网络章节移到进程 IPC 章节。
+- 明确：
+
+```text
+std.ipc   transport / framing
+std.rpc   request/response semantics
+```
+
+- 补充 `std.ipc` 的 buffer/frame 限制、owner 和 close 规则。
+- 不把 RPC 塞回 `std.http` 或 `std.net`。
+
+### N6：测试、基准、文档
+
+新增/扩展：
+
+```text
+net conformance        TCP / UDP / DNS / timeout / error kind
+http conformance       client / HTTP1 / HTTP2 / upgrade / SSE
+server conformance     fiber / threads / processes / dispatch / reuse_port
+tls conformance        mTLS / SNI / ALPN / invalid options
+web conformance        CORS / security headers / rate limit / health
+ipc/rpc conformance    frame / hybrid body / reconnect / pool
+```
+
+基准：
+
+```text
+http dispatch throughput
+http keep-alive latency
+server fiber vs threads vs processes
+TLS handshake overhead
+```
+
+基准只做 smoke 与基线文件，不在 CI 中设置机器相关硬阈值。
+
+## 5. API 迁移表
+
+| 旧入口 | 新入口 | 兼容策略 |
+| --- | --- | --- |
+| `std.http.server(config)` | `std.server.new(config)` | 保留 wrapper，标记 deprecated |
+| `HttpServer.start/serve/join/stop/shutdown` | 同名方法 | 类型不变 |
+| `std.http.listen_tls(...)` | 不变 | 低层协议入口 |
+| `std.http.listen/accept/respond/upgrade` | 不变 | 协议原语 |
+| `std.websocket.*` | 不变 | 独立协议 |
+| `std.route.*` | 不变 | 路由层 |
+| `std.web.*` | 不变 | 中间件层 |
+| `std.ipc.*` | 不变 | transport / framing |
+| `std.rpc.*` | 不变 | 构建在 IPC 上 |
+
+## 6. 风险
+
+| 风险 | 影响 | 缓解 |
+| --- | --- | --- |
+| server runtime 与 HTTP 解析强耦合 | C++ 拆分成本高 | 先做 namespace/API 拆分，再做文件拆分 |
+| 兼容入口长期存在 | API 双轨 | 定一个移除窗口，文档标记 deprecated |
+| TLS 配置字段漂移 | 行为不一致 | N3 先冻结共享 schema |
+| `std.web` 过早拆分 | 模块碎片化 | 设触发条件，不提前拆 |
+| 进程/线程 server 行为差异 | 测试矩阵膨胀 | 用 capabilities + conformance 固定 |
+
+## 7. 建议顺序
+
+```text
+N0  盘点与兼容冻结
+N1  std.server 门面
+N2  native namespace 迁移
+N2b C++ http_server 拆分（可延后）
+N3  TLS options 归一化
+N6  测试 / 基准补齐
+N5  RPC/IPC 文档收尾
+N4  std.web 按需拆分
+```
+
+完成 N1–N3 后，网络库的主要边界问题即可收敛；N2b、N4 可以按实际维护压力推进。

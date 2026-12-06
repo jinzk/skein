@@ -3655,6 +3655,7 @@ std.module
 std.entry
 std.net
 std.http
+std.server
 std.websocket
 std.tls（可选）
 std.task

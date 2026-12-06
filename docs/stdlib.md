@@ -87,6 +87,7 @@ std.module
 std.entry
 std.net
 std.http
+std.server
 std.websocket
 std.tls（可选）
 std.task
@@ -3788,7 +3789,47 @@ enable_push              // 仅客户端，bool
 - 批量请求在提交前会等待服务端 SETTINGS，避免超过服务端并发 stream 限制；
 - `initial_window_size` 可以用于调大单 stream 流控窗口。
 
-### 5.3 TLS
+### 5.3 std.server
+
+`std.server` 是服务运行时门面。N1 阶段它兼容转发到现有 `std.http.server`
+实现；协议、TLS 和低层 I/O 仍由 `std.http` / `std.tls` / `std.net` 提供。
+
+```skein
+import std;
+import std.server;
+
+let srv = std.server.new({
+  "model": "fiber",
+  "strategy": "dispatch",
+  "protocol": "http1",
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(req) {
+    return {"status": 200, "body": "ok"};
+  }
+});
+srv.start();
+```
+
+API：
+
+```text
+server.new(config)          -> HttpServer
+server.fiber(config)        -> HttpServer   // 强制 model = "fiber"
+server.threads(config)      -> HttpServer   // 强制 model = "threads"
+server.processes(config)    -> HttpServer   // 强制 model = "processes"
+server.serve(config)        -> int
+```
+
+规则：
+
+- `std.server` 负责服务生命周期、并发模型、策略、limits、caps 和统计；
+- HTTP 解析、TLS 握手、WebSocket、路由和 middleware 不在这一层；
+- `config` 形状与 `std.http.server` 相同，迁移期两者行为一致；
+- `std.http.server` 保留兼容，文档和示例优先使用 `std.server`；
+- 后续阶段会把 server runtime builtin 从 `std._http` 迁移到 `std._server`，
+  但公开方法保持不变。
+
+### 5.4 TLS
 
 TLS：
 
@@ -3944,7 +3985,7 @@ std.tls.alpn(tls)   // "h2" / "http/1.1" / ""
 - 统一 server 的 `threads` / `processes` 模型与 `reuse_port` 策略使用同一套
   证书上下文缓存，轮换对所有 worker 生效；
 
-### 5.4 RPC、配置与服务
+### 5.5 RPC、配置与服务
 
 #### std.worker 与 RPC prelude
 

@@ -4,6 +4,7 @@
 // Protocol is a layer below the model: "auto" negotiates h2/h1 per connection.
 import std;
 import std.path;
+import std.server;
 
 let info = std.sys.os_info();
 let use_processes = info["reuse_port"];
@@ -17,7 +18,7 @@ if (use_processes) {
 let worker = path.join(
     [path.dirname(std.sys.script(), {"style": path.HOST}), "worker.skein"],
     {"style": path.HOST});
-let srv = std.http.server({
+let srv = std.server.new({
   "model": model,
   "strategy": strategy,
   "protocol": "auto",

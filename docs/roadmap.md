@@ -200,6 +200,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | [`ml-inference-plan.md`](ml-inference-plan.md) | ML 推理数学、轻量层原型及训练 / CUDA / 模型运行时边界 |
 | [`linalg-ml-target.md`](linalg-ml-target.md) | 线性代数 / ML 长期分层、P0–P5 目标和 API 边界 |
 | [`backends.md`](backends.md) | 可选 OpenBLAS/LAPACK / CUDA 后端、加载与 backend override |
+| [`network-plan.md`](network-plan.md) | 网络库分层、std.http / std.server 解构顺序、兼容与测试计划 |
 | [`ml-conformance.md`](ml-conformance.md) | 分层文档、dtype / stride / error 矩阵、算子测试与推理基准 |
 | [`bytecode.md`](bytecode.md) | 字节码与 VM 设计；“后续阶段”中的未完成项以本文为准 |
 | [`ffi.md`](ffi.md) | FFI 契约、所有权、ABI 与已知限制 |

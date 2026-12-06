@@ -1,0 +1,33 @@
+package server {
+  import std;
+
+  // Public service-runtime entry point.  N1 is a compatibility facade over
+  // the existing HTTP server runtime; protocol/transport details stay in
+  // std.http, std.tls and std.net.
+  export func new(config) {
+    return std.http.server(config);
+  }
+
+  export func fiber(config) {
+    let options = config;
+    options["model"] = "fiber";
+    return new(options);
+  }
+
+  export func threads(config) {
+    let options = config;
+    options["model"] = "threads";
+    return new(options);
+  }
+
+  export func processes(config) {
+    let options = config;
+    options["model"] = "processes";
+    return new(options);
+  }
+
+  export func serve(config) {
+    let instance = new(config);
+    return instance.serve();
+  }
+}

@@ -621,6 +621,7 @@ endif()
 # a C string at build time and imported in memory by package.cpp.
 set(SKEIN_EMBEDDED_SOURCES
   fsm.skein:kStdFsmSource:std_fsm_source.inc
+  server.skein:kStdServerSource:std_server_source.inc
   route.skein:kStdRouteSource:std_route_source.inc
   auth.skein:kStdAuthSource:std_auth_source.inc
   cache.skein:kStdCacheSource:std_cache_source.inc

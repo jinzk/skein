@@ -41,6 +41,7 @@
 #include "std_dict_key_source.inc"
 #include "std_ops_source.inc"
 #include "std_traits_source.inc"
+#include "std_ipc_source.inc"
 #include "std_rpc_source.inc"
 #include "std_complex_source.inc"
 #include "std_linalg_source.inc"
@@ -127,6 +128,7 @@ const embedded_package_source kEmbeddedPackages[] = {
     {"std.dict_key", kStdDictKeySource},
     {"std.ops", kStdOpsSource},
     {"std.traits", kStdTraitsSource},
+    {"std.ipc", kStdIpcSource},
     {"std.rpc", kStdRpcSource},
     {"std.complex", kStdComplexSource},
     {"std.linalg", kStdLinalgSource},

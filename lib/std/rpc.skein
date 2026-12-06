@@ -1,5 +1,6 @@
 package rpc {
   import std;
+  import std.ipc;
 
   // Synchronous client over one process_io transport.  Connection
   // satisfies std.traits.RpcClient via call/submit, and Job satisfies
@@ -178,105 +179,55 @@ package rpc {
   // Wrap an existing process_io transport and consume its ready frame.
   export func connect(io, options = {}) {
     let protocol = std.dict.get(options, "protocol", "jsonl");
-    if (protocol != "jsonl" && protocol != "hybrid") {
-      std.error.fail!("rpc.connect supports protocol \"jsonl\" or \"hybrid\"");
-    }
+    let channel = ipc.connect(io, options);
     if (std.dict.get(options, "ready", true)) {
       _handshake(
-        io, options, protocol,
+        channel, options, protocol,
         std.dict.get(options, "timeout_ms", 5000));
     }
-    return _connection(io, options, false, null);
+    return _connection(channel, options, false, null);
   }
 
-  func _spawn_opened(command, options, protocol) {
-    let spawned = std.process.spawn_pipe(command, options);
-    let io = spawned["io"];
-    let opened = std.result.capture(func() {
-      if (std.dict.get(options, "ready", true)) {
-        _handshake(
-          io, options, protocol,
-          std.dict.get(options, "timeout_ms", 5000));
-      }
-    });
-    if (std.result.is_err(opened)) {
-      let error = std.result.error(opened);
-      io.close();
-      std.process.kill(spawned["process"], 9);
-      std.error.fail!(std.error.message(error));
-    }
-    return spawned;
-  }
-
-  // Spawn a child process with std.process.spawn_pipe and wrap it as an
-  // owning RPC connection.  RPC options are ignored by spawn.
-  export func spawn(command, options = {}) {
-    let protocol = std.dict.get(options, "protocol", "jsonl");
-    if (protocol != "jsonl" && protocol != "hybrid") {
-      std.error.fail!("rpc.spawn supports protocol \"jsonl\" or \"hybrid\"");
-    }
-    let io = _spawn_opened(command, options, protocol);
-    let reopen = func() {
-      return _spawn_opened(command, options, protocol);
-    };
-    return _connection(io, options, true, reopen);
-  }
-
-  // Custom framing hook: encode a frame dict as one line (without newline).
-  // Defaults to std.json.stringify.  The hook must return a string.
-  func _encode_line(options, frame) {
-    let encode = std.dict.get(options, "encode", null);
-    if (encode == null) {
-      return std.json.stringify(frame);
-    }
-    let encoded = encode(frame);
-    if (std.type.kind_of(encoded) != "string") {
-      std.error.fail!("rpc encode must return a string");
-    }
-    return encoded;
-  }
-
-  // Custom framing hook: decode one line into a frame dict.  Defaults to
-  // std.json.parse.  The hook must return a dict.
-  func _decode_line(options, line) {
-    let decode = std.dict.get(options, "decode", null);
-    let text = line;
-    if (std.type.kind_of(text) == "bytes") {
-      text = std.bytes.to_string(text);
-    }
-    if (decode == null) {
-      return std.json.parse(text);
-    }
-    let frame = decode(text);
-    if (std.type.kind_of(frame) != "dict") {
-      std.error.fail!("rpc decode must return a dict");
-    }
-    return frame;
-  }
-
-  func _handshake(io, options, protocol, timeout_ms) {
-    let line = io.read_line(timeout_ms);
-    if (line == null) {
-      std.error.fail!("rpc connection closed before ready");
-    }
-    let frame = _decode_line(options, line);
-    if (std.dict.get(frame, "ready", false) != true) {
+  func _handshake(channel, options, protocol, timeout_ms) {
+    let received = channel.receive(timeout_ms);
+    let frame = received["frame"];
+    if (frame == null || std.dict.get(frame, "ready", false) != true) {
       std.error.fail!("rpc ready frame is invalid");
     }
     let remote = std.dict.get(frame, "protocol", "jsonl");
     if (remote != protocol) {
-      std.error.fail!("rpc protocol mismatch: expected " + protocol + ", got " + remote);
+      std.error.fail!(
+        "rpc protocol mismatch: expected " + protocol + ", got " + remote);
     }
   }
 
-  func _connection(spawned, options, owns, reopen) {
+  // Spawn a child process with std.ipc and wrap it as an owning connection.
+  export func spawn(command, options = {}) {
     let protocol = std.dict.get(options, "protocol", "jsonl");
-    let io = spawned;
-    let process = null;
-    if (std.type.kind_of(spawned) == "dict") {
-      io = spawned["io"];
-      process = spawned["process"];
+    let timeout_ms = std.dict.get(options, "timeout_ms", 5000);
+    let channel = ipc.spawn(command, options);
+    let opened = std.result.capture(func() {
+      if (std.dict.get(options, "ready", true)) {
+        _handshake(channel, options, protocol, timeout_ms);
+      }
+    });
+    if (std.result.is_err(opened)) {
+      let error = std.result.error(opened);
+      channel.close();
+      std.error.fail!(std.error.message(error));
     }
+    let reopen = func() {
+      let next = ipc.spawn(command, options);
+      if (std.dict.get(options, "ready", true)) {
+        _handshake(next, options, protocol, timeout_ms);
+      }
+      return next;
+    };
+    return _connection(channel, options, true, reopen);
+  }
+
+  func _connection(channel, options, owns, reopen) {
+    let protocol = std.dict.get(options, "protocol", "jsonl");
     let state = {
       "protocol": protocol,
       "next_id": 1,
@@ -285,8 +236,7 @@ package rpc {
       "reconnects": 0,
       "closed": false,
       "owns": owns,
-      "io": io,
-      "process": process,
+      "channel": channel,
       "pending": {}
     };
 
@@ -295,8 +245,8 @@ package rpc {
     let send = func(method, params, body) {
       let id = state["next_id"];
       state["next_id"] = id + 1;
-      _send_frame(
-        state["io"], options, protocol, id, method, params, body);
+      state["channel"].send(
+        {"id": id, "method": method, "params": params}, body);
       return id;
     };
 
@@ -315,14 +265,13 @@ package rpc {
             state["pending"] = std.dict.delete(state["pending"], id);
             return entry;
           }
-          let frame = _read_frame(
-            state["io"], options, protocol, timeout_ms);
-          let response = frame["response"];
+          let received = state["channel"].receive(timeout_ms);
+          let response = received["frame"];
           let response_id = std.dict.get(response, "id", 0);
           if (response_id == id) {
-            return frame;
+            return received;
           }
-          state["pending"][response_id] = frame;
+          state["pending"][response_id] = received;
         }
       });
       if (std.result.is_err(fetched)) {
@@ -394,27 +343,11 @@ package rpc {
         state["errors"] = state["errors"] + 1;
         return opened;
       }
-      if (state["closed"] == false) {
-        std.result.capture(func() {
-          state["io"].close();
-        });
-      }
-      if (state["process"] != null) {
-        std.result.capture(func() {
-          std.process.kill(state["process"], 9);
-        });
-        std.result.capture(func() {
-          std.process.wait(state["process"]);
-        });
-      }
       let next = std.result.unwrap(opened);
-      if (std.type.kind_of(next) == "dict") {
-        state["io"] = next["io"];
-        state["process"] = next["process"];
-      } else {
-        state["io"] = next;
-        state["process"] = null;
-      }
+      std.result.capture(func() {
+        state["channel"].close();
+      });
+      state["channel"] = next;
       state["pending"] = {};
       state["closed"] = false;
       state["reconnects"] = state["reconnects"] + 1;
@@ -439,24 +372,13 @@ package rpc {
         if (state["closed"] == false) {
           state["closed"] = true;
           std.result.capture(func() {
-            state["io"].close();
+            state["channel"].close();
           });
-          if (state["process"] != null) {
-            std.result.capture(func() {
-              std.process.kill(state["process"], 9);
-            });
-            std.result.capture(func() {
-              std.process.wait(state["process"]);
-            });
-          }
         }
       },
       _reconnect: reconnect_one,
       _pid: func() {
-        if (state["process"] != null) {
-          return std.process.pid(state["process"]);
-        }
-        return 0;
+        return state["channel"].pid();
       },
       _stats: func() {
         return {
@@ -466,44 +388,16 @@ package rpc {
           "protocol": state["protocol"],
           "closed": state["closed"],
           "owns": state["owns"],
-          "pending": (state["pending"]).length()
+          "pending": (state["pending"]).length(),
+          "channel": state["channel"].stats()
         };
       },
       options: options
     };
   }
 
-  func _send_frame(io, options, protocol, id, method, params, body) {
-    let hybrid = protocol == "hybrid";
-    let request = {"id": id, "method": method, "params": params};
-    if (hybrid) {
-      request["body_len"] = (body).length();
-    }
-    io.write(_encode_line(options, request) + "\n");
-    if (hybrid && (body).length() > 0) {
-      io.write(body);
-    }
-    io.flush();
-  }
-
-  func _read_frame(io, options, protocol, timeout_ms) {
-    let line = io.read_line(timeout_ms);
-    if (line == null) {
-      std.error.fail!("rpc connection closed");
-    }
-    let response = _decode_line(options, line);
-    let body = std.bytes.from_string("");
-    if (protocol == "hybrid") {
-      let body_len = std.dict.get(response, "body_len", 0);
-      if (body_len > 0) {
-        body = io.read_exact(body_len, timeout_ms);
-      }
-    }
-    return {"response": response, "body": body};
-  }
-
   func _result_from_frame(frame, binary) {
-    let response = frame["response"];
+    let response = frame["frame"];
     if (response["ok"] == false) {
       let error = std.dict.get(response, "error", {});
       let kind = std.dict.get(error, "kind", "rpc");
@@ -873,36 +767,21 @@ package rpc {
       if (hybrid) {
         ready["protocol"] = "hybrid";
       }
-      std.io.write_text(output, _encode_line(options, ready) + "\n");
-      std.io.flush(output);
+      ipc.write_frame(output, ready, null, options);
     }
 
     let served = 0;
     let errors = 0;
     while (true) {
-      let line = std.io.read_line(input);
-      if (line == null) {
+      let received = ipc.read_frame(input, options);
+      if (received == null) {
         break;
       }
-      let parsed = std.result.capture(func() {
-        return _decode_line(options, line);
-      });
-      if (std.result.is_err(parsed)) {
-        errors = errors + 1;
-        break;
-      }
-      let request = std.result.unwrap(parsed);
+      let request = received["frame"];
+      let body = received["body"];
       let id = std.dict.get(request, "id", null);
       let method = std.dict.get(request, "method", "");
       let params = std.dict.get(request, "params", []);
-
-      let body = std.bytes.from_string("");
-      if (hybrid) {
-        let body_len = std.dict.get(request, "body_len", 0);
-        if (body_len > 0) {
-          body = std.io.read_exact(input, body_len);
-        }
-      }
 
       let call = std.result.capture(func() {
         if (hybrid) {
@@ -945,11 +824,7 @@ package rpc {
         }
       }
 
-      std.io.write_text(output, _encode_line(options, response) + "\n");
-      if ((response_body).length() > 0) {
-        std.io.write_all(output, response_body);
-      }
-      std.io.flush(output);
+      ipc.write_frame(output, response, response_body, options);
       served = served + 1;
     }
     return {"served": served, "errors": errors};

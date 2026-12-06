@@ -74,6 +74,7 @@ module lru = script;
 module dict_key = script;
 module ops = script;
 module traits = script;
+module ipc = script;
 module rpc = script;
 module complex = script;
 module linalg = script;

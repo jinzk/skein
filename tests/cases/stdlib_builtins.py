@@ -13,6 +13,7 @@ GC_STRESS_ENV = dict(os.environ, SKEIN_GC_STRESS="1")
 
 
 def run_cases():
+    run_skein("ipc.skein")
     run_skein("complex.skein")
     check(
         "manifest native modules import directly",

@@ -1,0 +1,254 @@
+package ipc {
+  import std;
+
+  func _protocol(options): string {
+    let protocol = std.dict.get(options, "protocol", "jsonl");
+    if (protocol != "jsonl" && protocol != "hybrid") {
+      std.error.fail!("ipc supports protocol \"jsonl\" or \"hybrid\"");
+    }
+    return protocol;
+  }
+
+  func _encode(frame, options): string {
+    let encode = std.dict.get(options, "encode", null);
+    if (encode == null) {
+      return std.json.stringify(frame);
+    }
+    let encoded = encode(frame);
+    if (std.type.kind_of(encoded) != "string") {
+      std.error.fail!("ipc encode must return a string");
+    }
+    return encoded;
+  }
+
+  func _decode(line, options): dict {
+    let decode = std.dict.get(options, "decode", null);
+    let text = line;
+    if (std.type.kind_of(text) == "bytes") {
+      text = std.bytes.to_string(text);
+    }
+    let frame = null;
+    if (decode == null) {
+      frame = std.json.parse(text);
+    } else {
+      frame = decode(text);
+    }
+    if (std.type.kind_of(frame) != "dict") {
+      std.error.fail!("ipc decode must return a dict");
+    }
+    return frame;
+  }
+
+  export func encode_frame(frame, options = {}): string {
+    return _encode(frame, options);
+  }
+
+  export func decode_frame(line, options = {}): dict {
+    return _decode(line, options);
+  }
+
+  // Stream-side framing helpers, used by IPC servers or custom transports.
+  export func write_frame(output, frame, body = null, options = {}) {
+    let protocol = _protocol(options);
+    let payload = frame;
+    let data = body == null ? std.bytes.from_string("") : body;
+    if (protocol == "hybrid") {
+      payload["body_len"] = (data).length();
+    }
+    std.io.write_text(output, _encode(payload, options) + "\n");
+    if ((data).length() > 0) {
+      std.io.write_all(output, data);
+    }
+    std.io.flush(output);
+  }
+
+  // Returns null at EOF, matching std.io.read_line.
+  export func read_frame(input, options = {}, timeout_ms: int = 0) {
+    let protocol = _protocol(options);
+    let line = std.io.read_line(input, {"timeout_ms": timeout_ms});
+    if (line == null) {
+      return null;
+    }
+    let frame = _decode(line, options);
+    let body = std.bytes.from_string("");
+    if (protocol == "hybrid") {
+      let body_len = std.dict.get(frame, "body_len", 0);
+      if (body_len > 0) {
+        body = std.io.read_exact(
+          input, body_len, {"timeout_ms": timeout_ms});
+      }
+    }
+    return {"frame": frame, "body": body};
+  }
+
+  export struct Channel {
+    _send: Callable;
+    _receive: Callable;
+    _close: Callable;
+    _reconnect: Callable;
+    _pid: Callable;
+    _stats: Callable;
+    options: dict;
+  }
+
+  impl Channel {
+    func send(self, frame, body = null) {
+      self._send(frame, body);
+    }
+
+    func receive(self, timeout_ms: int = 0) {
+      return self._receive(timeout_ms);
+    }
+
+    func close(self) {
+      self._close();
+    }
+
+    func reconnect(self) {
+      return self._reconnect();
+    }
+
+    func pid(self): int {
+      return self._pid();
+    }
+
+    func stats(self): dict {
+      return self._stats();
+    }
+  }
+
+  func _open_process(command, options) {
+    return std.process.spawn_pipe(command, options);
+  }
+
+  func _channel(io, process, owns: bool, reopen, options = {}) {
+    let protocol = _protocol(options);
+    let hybrid = protocol == "hybrid";
+    let state = {
+      "protocol": protocol,
+      "closed": false,
+      "owns": owns,
+      "io": io,
+      "process": process,
+      "sends": 0,
+      "receives": 0,
+      "reconnects": 0
+    };
+
+    let send = func(frame, body) {
+      if (state["closed"]) {
+        std.error.fail!("ipc channel is closed");
+      }
+      let data = body == null ? std.bytes.from_string("") : body;
+      let request = frame;
+      if (hybrid) {
+        request["body_len"] = (data).length();
+      }
+      state["io"].write(_encode(request, options) + "\n");
+      if ((data).length() > 0) {
+        state["io"].write(data);
+      }
+      state["io"].flush();
+      state["sends"] = state["sends"] + 1;
+    };
+
+    let receive = func(timeout_ms) {
+      if (state["closed"]) {
+        std.error.fail!("ipc channel is closed");
+      }
+      let line = state["io"].read_line(timeout_ms);
+      if (line == null) {
+        std.error.fail!("ipc connection closed");
+      }
+      let frame = _decode(line, options);
+      let body = std.bytes.from_string("");
+      if (hybrid) {
+        let body_len = std.dict.get(frame, "body_len", 0);
+        if (body_len > 0) {
+          body = state["io"].read_exact(body_len, timeout_ms);
+        }
+      }
+      state["receives"] = state["receives"] + 1;
+      return {"frame": frame, "body": body};
+    };
+
+    let close = func() {
+      if (state["closed"]) {
+        return;
+      }
+      state["closed"] = true;
+      std.result.capture(func() {
+        state["io"].close();
+      });
+      if (state["process"] != null) {
+        std.result.capture(func() {
+          std.process.kill(state["process"], 9);
+        });
+        std.result.capture(func() {
+          std.process.wait(state["process"]);
+        });
+      }
+    };
+
+    let reconnect = func() {
+      if (reopen == null) {
+        return std.result.err(std.error.new(
+          "ipc", "channel cannot reconnect without a spawn command"));
+      }
+      let opened = std.result.capture(func() {
+        return reopen();
+      });
+      if (std.result.is_err(opened)) {
+        return opened;
+      }
+      close();
+      let next = std.result.unwrap(opened);
+      state["io"] = next["io"];
+      state["process"] = next["process"];
+      state["closed"] = false;
+      state["reconnects"] = state["reconnects"] + 1;
+      return std.result.ok(true);
+    };
+
+    return Channel {
+      _send: send,
+      _receive: receive,
+      _close: close,
+      _reconnect: reconnect,
+      _pid: func() {
+        if (state["process"] != null) {
+          return std.process.pid(state["process"]);
+        }
+        return 0;
+      },
+      _stats: func() {
+        return {
+          "protocol": state["protocol"],
+          "closed": state["closed"],
+          "owns": state["owns"],
+          "sends": state["sends"],
+          "receives": state["receives"],
+          "reconnects": state["reconnects"],
+          "pid": state["process"] != null
+                     ? std.process.pid(state["process"]) : 0
+        };
+      },
+      options: options
+    };
+  }
+
+  // Wrap an existing process_io transport.  Ownership stays with the caller.
+  export func connect(io, options = {}) {
+    return _channel(io, null, false, null, options);
+  }
+
+  // Spawn a child process and wrap its stdin/stdout pipe.
+  export func spawn(command, options = {}) {
+    let spawned = _open_process(command, options);
+    let reopen = func() {
+      return _open_process(command, options);
+    };
+    return _channel(
+      spawned["io"], spawned["process"], true, reopen, options);
+  }
+}

@@ -111,6 +111,7 @@ std.lru（内嵌 Skein 源码包）
 std.dict_key（内嵌 Skein 源码包）
 std.ops（内嵌 Skein 源码包）
 std.traits（内嵌 Skein 源码包）
+std.ipc（内嵌 Skein 源码包）
 std.rpc（内嵌 Skein 源码包）
 std.config（内嵌 Skein 源码包）
 ```
@@ -4001,9 +4002,65 @@ job.id
 job.done
 ```
 
+#### std.ipc
+
+`std.ipc` 是内嵌 Skein 源码包，提供进程间通信的传输/分帧层。它建立在
+`std.process.spawn_pipe` 的 `process_io` 和 `std.io` 流之上，不依赖
+`std.net` / `std.http`，也不是网络协议。
+
+```skein
+import std;
+import std.ipc;
+
+let channel = ipc.spawn("worker", {"args": ["worker.skein"]});
+channel.send({"op": "ping"});
+let reply = channel.receive(5000);
+std.console.write(str(reply["frame"]));
+channel.close();
+```
+
+API：
+
+```text
+ipc.connect(io[, options]) -> Channel
+ipc.spawn(command[, options]) -> Channel
+channel.send(frame[, body])
+channel.receive([timeout_ms]) -> {frame, body}
+channel.close()
+channel.reconnect() -> result
+channel.pid() -> int
+channel.stats() -> dict
+
+ipc.encode_frame(frame[, options]) -> string
+ipc.decode_frame(line[, options]) -> dict
+ipc.write_frame(output, frame[, body[, options]])
+ipc.read_frame(input[, options[, timeout_ms]]) -> {frame, body} | null
+```
+
+`options`：
+
+```text
+protocol   "jsonl"（默认）或 "hybrid"
+encode     func(frame) -> string，自定义编码
+decode     func(string) -> dict，自定义解码
+```
+
+规则：
+
+- `jsonl` 每个 frame 一行 JSON；`hybrid` 在 frame 后追加可选二进制 body，
+  通过 `body_len` 描述长度。
+- `Channel` 封装 `process_io`；`connect` 借用调用方的流，`spawn` 拥有子进程
+  并负责 `close` 时回收。
+- `Channel.reconnect()` 只对 `spawn` 创建的 Channel 可用，返回 `result`。
+- `read_frame` / `write_frame` 面向 `std.io` 流，供 IPC server 或自定义
+  传输使用；`read_frame` 在 EOF 返回 `null`。
+- `std.rpc` 构建在 `std.ipc` 之上；RPC 负责请求 id、handler、pool 和
+  错误 envelope，IPC 只负责 transport/framing。
+- IPC 不提供序列化格式、认证或网络加密；这些由上层协议或 `std.rpc` 处理。
+
 #### std.rpc
 
-`std.rpc` 提供 worker 服务端循环，支持 `jsonl` 和 `hybrid`：
+`std.rpc` 在 `std.ipc` 之上提供 worker RPC 请求循环，支持 `jsonl` 和 `hybrid`；IPC 负责 transport/framing，RPC 负责 请求 id、handler、pool 和错误 envelope。
 
 ```text
 import std;

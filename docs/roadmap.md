@@ -41,6 +41,7 @@
 | 线性代数 / ML 基础目标 | P5 完成 | 分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)；P1–P5 已完成：tensor core、linalg fallback、NN 原语、可选后端、文档 / 测试 / 推理基准；生成运行时已抽到 `std.llm`；一致性与基准见 [`ml-conformance.md`](ml-conformance.md) |
 | 统一模块导出机制 | 已完成 | `lib/std/modules.skein` 统一声明 native / script 模块；私有 native + 单一 resolver + 懒加载 script 模块，见 2.1 |
 | 网络库分层与 server 运行时（N0–N6） | 已完成 | `std.server` 门面、`_server` native namespace、`http_server.cpp` runtime 拆分、IPC / RPC 文档分类、server conformance 与基准说明均已落地；剩余 N2c / N7 / N4 为条件触发项，见 [`network-plan.md`](network-plan.md) |
+| 通用 server host（G0–G6） | 进行中 | G1 内部 host/adapter seam 已完成，fiber HTTP 已接入 `start_server_host`；下一步 G2 Fiber-only 用户协议；见 [`generic-server-plan.md`](generic-server-plan.md) |
 
 ### 1.2 最近完成
 
@@ -222,6 +223,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 - QUIC / HTTP3 按需实现，不排期；启动条件为移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求。若启动，作为独立可选模块（`std.http3` + CMake option），先 client 后 server，候选栈 `ngtcp2` + `nghttp3`，不并入现有五种 TCP server 模式。
 - ML 收口为 **inference-first 维护模式**：推理数学、采样、loss、`std.nn` 轻量层与 `std.llm` 运行时已完成；autograd / optimizer / 训练框架、CUDA/device、ONNX Runtime / llama.cpp / 模型格式作为按需独立阶段，不把完整训练平台作为近期目标，详见 [`ml-inference-plan.md`](ml-inference-plan.md)。
 - C++ / Skein 分层原则：native 模块只承载基础运行时、协议解析、存储 / kernel 与驱动；应用和组合层保持 script。Skein script 内再分 base script 与 application script，base 不得依赖 application。`std.server` runtime 视为基础运行时例外，允许 C++ 实现，`std.server` 公开门面仍为脚本；边界说明见 [`architecture.md`](architecture.md)。
+- 通用 server 目标：`std.server` 逐步成为协议无关 service host，`std.http.server` 保留为 HTTP adapter 入口；内置 HTTP/1、HTTP/2、TLS 继续走 native fast path，用户协议通过 Skein adapter 接入。不改名 `std.server`，不引入用户 C++ protocol ABI；阶段见 [`generic-server-plan.md`](generic-server-plan.md)。
 
 ---
 
@@ -238,6 +240,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | [`backends.md`](backends.md) | 可选 OpenBLAS/LAPACK / CUDA 后端、加载与 backend override |
 | [`network-plan.md`](network-plan.md) | 网络库分层、std.http / std.server 解构顺序、兼容与测试计划 |
 | [`server-runtime-plan.md`](server-runtime-plan.md) | server runtime 基础能力抽取：drain、shared_state、连接跟踪、HTTP/2 低层会话与阶段计划 |
+| [`generic-server-plan.md`](generic-server-plan.md) | 通用 server host：协议无关运行时、Skein protocol adapter、阶段与兼容边界 |
 | [`ml-conformance.md`](ml-conformance.md) | 分层文档、dtype / stride / error 矩阵、算子测试与推理基准 |
 | [`bytecode.md`](bytecode.md) | 字节码与 VM 设计；“后续阶段”中的未完成项以本文为准 |
 | [`ffi.md`](ffi.md) | FFI 契约、所有权、ABI 与已知限制 |

@@ -3567,27 +3567,34 @@ static std::string read_protocol_option(value_t *options, value_t *server,
     return protocol;
 }
 
-task_ptr start_http_server(value_t *socket, value_t *handler,
+using server_connection_fn =
+    std::function<void(value_t *, http_server_state *)>;
+
+struct server_host_config {
+    std::string cert_file;
+    std::string key_file;
+    std::string client_ca_file;
+    std::string client_auth;
+    std::vector<std::string> alpn;
+    std::vector<tls_sni_cert> sni_certs;
+    std::vector<value_t *> adapter_roots;
+    server_connection_fn connection;
+};
+
+task_ptr start_server_host(value_t *socket,
                            std::shared_ptr<http_server_state> state,
-                           const std::string &cert_file,
-                           const std::string &key_file,
-                           const std::string &client_ca_file = {},
-                           const std::string &client_auth = {},
-                           const std::vector<std::string> &alpn = {},
-                           const std::vector<tls_sni_cert> &sni_certs = {},
-                           const http_connection_fn &connection_fn = {}) {
+                           server_host_config config) {
     value_t *socket_copy = dupval(socket);
-    value_t *handler_copy = dupval(handler);
     task_ptr server_task = fiber_start_async(
-        [socket_copy, handler_copy, state, cert_file, key_file, client_ca_file,
-         client_auth, alpn, sni_certs, connection_fn]() {
+        [socket_copy, state, config]() mutable {
         /*
          * The server task owns the handler outside any interpreter frame.
          * Root it (and the body callback) for the task lifetime so a cycle
          * collection between requests cannot clear their captured scopes.
          */
         gc_root_scope roots(active_scope_context());
-        roots.add(handler_copy);
+        for (value_t *root : config.adapter_roots)
+            roots.add(root);
         roots.add(state->on_request_body);
         std::vector<task_ptr> connections;
         bool listener_closed = false;
@@ -3699,32 +3706,32 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
             }
 
             value_t *stream = client;
-            if (!cert_file.empty()) {
+            if (!config.cert_file.empty()) {
 #ifdef SKEIN_ENABLE_TLS
                 std::vector<value_t *> tls_args;
                 tls_args.push_back(dupval(client));
-                tls_args.push_back(newstrval(cert_file.c_str()));
-                tls_args.push_back(newstrval(key_file.c_str()));
-                if (!alpn.empty() || !client_ca_file.empty() ||
-                    !client_auth.empty() || !sni_certs.empty()) {
+                tls_args.push_back(newstrval(config.cert_file.c_str()));
+                tls_args.push_back(newstrval(config.key_file.c_str()));
+                if (!config.alpn.empty() || !config.client_ca_file.empty() ||
+                    !config.client_auth.empty() || !config.sni_certs.empty()) {
                     value_t *options = (value_t *)newdictval();
-                    if (!alpn.empty()) {
+                    if (!config.alpn.empty()) {
                         value_t *protocols = (value_t *)newlistval();
-                        for (const std::string &protocol : alpn)
+                        for (const std::string &protocol : config.alpn)
                             ((list_value_t *)protocols)
                                 ->payload->items.push_back(
                                     newstrval(protocol.c_str()));
                         dict_set(options, "alpn", protocols);
                     }
-                    if (!client_ca_file.empty())
+                    if (!config.client_ca_file.empty())
                         dict_set(options, "client_ca_path",
-                                 newstrval(client_ca_file.c_str()));
-                    if (!client_auth.empty())
+                                 newstrval(config.client_ca_file.c_str()));
+                    if (!config.client_auth.empty())
                         dict_set(options, "client_auth",
-                                 newstrval(client_auth.c_str()));
-                    if (!sni_certs.empty())
+                                 newstrval(config.client_auth.c_str()));
+                    if (!config.sni_certs.empty())
                         dict_set(options, "certs",
-                                 tls_certs_value(sni_certs));
+                                 tls_certs_value(config.sni_certs));
                     tls_args.push_back(options);
                 }
                 stream = call_tls(B_tls_server, tls_args);
@@ -3766,7 +3773,7 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
             }
 
             task_ptr connection_task = fiber_start_async(
-                [stream, handler_copy, state, connection_fn]() {
+                [stream, state, connection = config.connection]() {
                 struct connection_guard {
                     std::shared_ptr<http_server_state> state;
                     ~connection_guard() {
@@ -3798,11 +3805,12 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
                         tracking.registry->mutex);
                     tracking.registry->streams.push_back(tracking.tracked);
                 }
-                if (connection_fn)
-                    connection_fn(stream, handler_copy, state.get());
-                else
-                    handle_http_server_connection(stream, handler_copy,
-                                                  state.get());
+                if (connection)
+                    connection(stream, state.get());
+                else {
+                    close_socket(stream);
+                    freeval(stream);
+                }
                 return (value_t *)NULL;
             });
             if (!connection_task) {
@@ -3850,14 +3858,47 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
         connections.clear();
         roots.reset();
         freeval(socket_copy);
-        freeval(handler_copy);
+        for (value_t *root : config.adapter_roots)
+            freeval(root);
         return newintval(state->shared->served.load());
     });
     if (!server_task) {
         freeval(socket_copy);
-        freeval(handler_copy);
+        for (value_t *root : config.adapter_roots)
+            freeval(root);
     }
     return server_task;
+}
+
+task_ptr start_http_server(value_t *socket, value_t *handler,
+                           std::shared_ptr<http_server_state> state,
+                           const std::string &cert_file,
+                           const std::string &key_file,
+                           const std::string &client_ca_file = {},
+                           const std::string &client_auth = {},
+                           const std::vector<std::string> &alpn = {},
+                           const std::vector<tls_sni_cert> &sni_certs = {},
+                           const http_connection_fn &connection_fn = {}) {
+    value_t *handler_copy = dupval(handler);
+    server_host_config config;
+    config.cert_file = cert_file;
+    config.key_file = key_file;
+    config.client_ca_file = client_ca_file;
+    config.client_auth = client_auth;
+    config.alpn = alpn;
+    config.sni_certs = sni_certs;
+    config.adapter_roots.push_back(handler_copy);
+    http_connection_fn protocol_connection = connection_fn;
+    config.connection =
+        [handler_copy, protocol_connection](value_t *stream,
+                                            http_server_state *host_state) {
+            if (protocol_connection)
+                protocol_connection(stream, handler_copy, host_state);
+            else
+                handle_http_server_connection(stream, handler_copy,
+                                              host_state);
+        };
+    return start_server_host(socket, std::move(state), std::move(config));
 }
 
 value_t *http_serve(const std::vector<value_t *> &args,

@@ -2,6 +2,9 @@
 
 状态：**S1–S6 已完成**。
 
+> 通用 server host 目标另见 [`generic-server-plan.md`](generic-server-plan.md)；
+> S1–S6 是它的基础能力抽取阶段。
+
 目标：让用户可以基于基础库实现自己的服务，而不依赖 `std.server`；同时保持
 `std.server` 作为 HTTP 服务运行时。`std.server` 已有的服务编排能力不整体下沉，
 只抽取可复用的协议/运行时原语。
@@ -347,7 +350,7 @@ tests/cases/stdlib_builtins.py  双进程 shared counter
 ## 9. 非目标
 
 ```text
-通用 protocol plugin 接口
+通用 protocol plugin 接口（已转入 G 阶段）
 把 model/strategy/limits/caps/stats 下沉
 Windows shared_state
 裸指针 / 任意 offset 暴露

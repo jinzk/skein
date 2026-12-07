@@ -103,6 +103,10 @@ native 模块属于基础层允许列表
 新增 script 模块已归入 base / application
 ```
 
+后续通用化目标见 [`generic-server-plan.md`](generic-server-plan.md)：`std.server` 成为
+协议无关 host，`std.http.server` 作为 HTTP adapter；内置 HTTP 继续走 native
+fast path。
+
 ## 3. 两层 ABI
 
 | 边界 | 使用者 | 类型 | 稳定性 |

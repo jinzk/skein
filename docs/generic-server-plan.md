@@ -1,0 +1,260 @@
+# 通用 server host 计划
+
+状态：**G1 已完成；G2–G6 规划中**。
+
+目标：把 `std.server` 从 HTTP 专用运行时推进为协议无关的 service host；HTTP/1.1、
+HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入。
+
+## 1. 目标形态
+
+```text
+std.server            通用 service host
+std.http.server       HTTP adapter / 兼容入口
+std._server           C++ host 与 runtime 原语
+用户协议 adapter      Skein script
+```
+
+职责：
+
+### std.server host
+
+```text
+listener / accept / connection lifecycle
+model: fiber / threads / processes
+strategy: dispatch / reuse_port
+limits / caps / stats / drain
+protocol selection / adapter registry
+```
+
+### protocol adapter
+
+```text
+握手 / 帧解析 / 请求组装
+响应序列化 / 协议错误映射
+keep-alive / streaming / multiplexing 语义
+```
+
+### handler
+
+保持统一 request / response envelope，便于线程/进程 worker 复用。
+
+## 2. 协议接口草案
+
+仅 Fiber 阶段先暴露脚本接口：
+
+```text
+proto ServerProtocol {
+  func name(self): string;
+  func capabilities(self): dict;
+  func alpn(self): list[string];
+  func open(self, connection: ServerConnection): ProtocolSession;
+}
+
+proto ProtocolSession {
+  func next(self) -> result;      // request envelope / null(EOF)
+  func respond(self, response) -> result;
+  func close(self);
+}
+```
+
+连接对象：
+
+```text
+connection.read([max_bytes[, timeout_ms]]) -> bytes | null
+connection.write(bytes[, timeout_ms])
+connection.write_all(bytes[, timeout_ms])
+connection.close()
+connection.peer() -> dict
+connection.tls() -> bool
+connection.alpn() -> string
+```
+
+通用 envelope：
+
+```text
+request = {
+  "protocol": string,
+  "id": any,
+  "method": string?,
+  "path": string?,
+  "headers": dict?,
+  "body": bytes,
+  "metadata": dict?
+}
+
+response = {
+  "status": int?,
+  "headers": dict?,
+  "body": bytes?,
+  "metadata": dict?
+}
+```
+
+HTTP adapter 可以把 envelope 映射到现有 HTTP request/response dict；用户协议可以
+在 `metadata` 中携带协议私有字段。
+
+## 3. 注册与配置
+
+```skein
+import std;
+import std.server;
+
+std.server.register_protocol("line", func(config) {
+  return LineProtocol { ... };
+});
+
+let srv = std.server.new({
+  "model": "fiber",
+  "protocol": "line",
+  "listen": {"host": "127.0.0.1", "port": 9000},
+  "handler": func(message) { ... }
+});
+```
+
+内置协议继续使用：
+
+```text
+protocol: "auto" / "http1" / "http2"
+```
+
+`std.http.server(config)` 保留为 HTTP adapter 的兼容入口。
+
+## 4. 运行模型
+
+### G2：仅 Fiber
+
+```text
+脚本 adapter 在事件循环内运行
+无需 worker 序列化
+最低风险验证协议接口
+```
+
+### G4：Threads / Processes
+
+需要通用 worker envelope：
+
+```text
+host 负责 accept
+adapter + handler 在 worker 内运行
+worker dispatch 使用 std.ipc / std.rpc envelope
+reuse_port 使用 std.ipc.shared_state（POSIX）
+```
+
+### TLS / ALPN
+
+```text
+adapter 声明 alpn list
+host 在 TLS 握手后按 ALPN 选择 adapter
+明文协议按配置直接选择 adapter
+```
+
+## 5. 内置 HTTP 的性能边界
+
+```text
+HTTP/1、HTTP/2 继续走 native C++ adapter / session
+不把内置 HTTP 强制改为脚本解析
+用户 adapter 只保证功能可用，不承诺原生 HTTP 吞吐
+```
+
+## 6. 阶段
+
+### G0：目标与兼容冻结
+
+```text
+本文档
+std.server / std.http.server 角色定义
+request/response envelope
+非目标与风险
+```
+
+### G1：内部 host / adapter seam（已完成）
+
+```text
+C++ 内部抽象 connection handler
+fiber HTTP 先接入 seam
+公开 API 不变
+现有 HTTP 测试全绿
+```
+
+已实现：
+
+```text
+server_host_config
+start_server_host
+server_connection_fn
+```
+
+`start_server_host` 负责 accept、TLS、连接限制、tracking、drain 和 fiber task；
+HTTP adapter 通过 `start_http_server` 构造 connection handler 接入。
+
+### G2：Fiber-only 用户协议
+
+```text
+ServerProtocol / ProtocolSession
+ServerConnection
+register_protocol
+line/echo 示例
+不改变 HTTP adapter
+```
+
+### G3：HTTP adapter 接入通用 host
+
+```text
+std.http.server 成为 HTTP adapter
+HTTP/1 / HTTP/2 / TLS / WebSocket 回归
+```
+
+### G4：Threads / Processes
+
+```text
+通用 worker envelope
+adapter + handler 在 worker 内
+reuse_port + shared_state
+```
+
+### G5：TLS ALPN 与多流
+
+```text
+按 ALPN 选择 adapter
+multiplexed protocol 支持
+caps / require / limits 组合
+```
+
+### G6：文档、示例、基准
+
+```text
+custom protocol examples
+conformance
+performance baseline
+命名与兼容收尾
+```
+
+## 7. 非目标
+
+```text
+不改名 std.server / std.http.server
+不引入用户 C++ protocol ABI
+不把内置 HTTP 改为脚本解析
+不在 Windows 提供 std.ipc.shared_state
+不暴露裸指针 / 任意 offset
+```
+
+## 8. 风险
+
+| 风险 | 缓解 |
+| --- | --- |
+| 抽象泄漏 HTTP 语义 | 先用 line/echo 等非 HTTP 协议验证 |
+| 内置 HTTP 性能回退 | native adapter 保留，抽象在连接级 |
+| worker 模型复杂 | G2 先 Fiber，G4 再扩 |
+| API 冻结过早 | G2 标记实验性，G6 再稳定 |
+| 兼容性破坏 | std.server.new 保持默认 HTTP 行为 |
+
+## 9. 验收
+
+```text
+现有 std.server / std.http.server API 不变
+自定义 Fiber 协议示例通过
+HTTP/1、HTTP/2、TLS、WebSocket 回归通过
+caps / stats / drain 行为一致
+ctest / docs sync / boundary check 通过
+```

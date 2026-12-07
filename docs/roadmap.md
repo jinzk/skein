@@ -15,7 +15,7 @@
 
 ## 1. 当前状态
 
-### 1.1 主线概览（2026-12-03）
+### 1.1 主线概览（2026-12-07）
 
 | 主线 | 状态 | 下一步 |
 | --- | --- | --- |
@@ -40,6 +40,7 @@
 | 低精度张量 | 核心完成 | `i8` / `f16` / `bf16` dtype；AVX2 int8 matmul（32 列并行）、f16 F16C+FMA、bf16 位拼接+FMA；连续逐元素/scale/归约 SIMD；C++ quantize/dequantize、fused `matmul_i8_scaled`、`unfold2d`；`nn.quantized_linear_packed` 与 int8 conv 已接入；`std.nn` 层保留 f16/bf16 dtype；剩余 int8 量化层、fully fused conv、KV cache 预分配按需推进 |
 | 线性代数 / ML 基础目标 | P5 完成 | 分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)；P1–P5 已完成：tensor core、linalg fallback、NN 原语、可选后端、文档 / 测试 / 推理基准；生成运行时已抽到 `std.llm`；一致性与基准见 [`ml-conformance.md`](ml-conformance.md) |
 | 统一模块导出机制 | 已完成 | `lib/std/modules.skein` 统一声明 native / script 模块；私有 native + 单一 resolver + 懒加载 script 模块，见 2.1 |
+| 网络库分层与 server 运行时（N0–N6） | 已完成 | `std.server` 门面、`_server` native namespace、`http_server.cpp` runtime 拆分、IPC / RPC 文档分类、server conformance 与基准说明均已落地；剩余 N2c / N7 / N4 为条件触发项，见 [`network-plan.md`](network-plan.md) |
 
 ### 1.2 最近完成
 
@@ -62,12 +63,14 @@
 - Complex 矩阵封装：`ComplexVector` / `ComplexMatrix`、`complex_vector` / `complex_matrix` 构造、Hermitian `complex_dot`、复数矩阵乘、共轭 / 伴随和逐元素运算；Complex 包装当前用两个实数 tensor，tensor 核心同时提供交错 `complex64` / `complex128` 和 `get_pair` / `set_pair` / `real` / `imag` / `conj` / `from_parts`；参考 OpenBLAS 插件提供 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`，在插件边界打包为交错复数 buffer 后调用 LAPACK
 - CI 稳定化：Linux thread benchmark 基线按 GitHub runner 重新校准，保留 60% regression 门槛
 - 平台范围收敛：仅 64 位 CPU，x86-32 / arm32 明确不支持
+- 网络库解构 N0–N6：`std.server` 门面与 `_server` native namespace、`http_server.cpp` 配置与 runtime 拆分、`std.ipc` / `std.rpc` 独立分层与文档分类、server conformance 测试和基准回归说明
+- ML 运行时收口：生成逻辑抽到 `std.llm`，`std.nn` 保留推理层；线代、张量与低精度核心能力均有 conformance / benchmark 基线
 
 ---
 
 ## 2. 按需触发条件
 
-除 2.1 的已排期计划外，当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
+2.1 已完成，2.2 是兼容入口决策；当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
 
 ### 2.1 统一模块导出机制（已完成）
 
@@ -93,6 +96,26 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 
 剩余是可选增强：复杂模块的显式签名、更多 LSP 的 script 模块索引、最终文档收尾。
 
+### 2.2 兼容入口：`std.http.server`（保留）
+
+`std.http.server(config)` 与 `std.server.new(config)` 行为一致，作为长期兼容入口保留。
+
+当前决定：
+
+```text
+不设按日期的移除窗口
+文档与示例优先使用 std.server
+代码库尚未引入运行时 deprecated 警告机制
+```
+
+移除条件：
+
+```text
+先引入可观测的 deprecation 机制
+并完成至少一个发布周期的迁移提示
+再单独决策
+```
+
 下列为按需触发事项：
 
 | 事项 | 触发条件 | 形态 |
@@ -111,6 +134,9 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | Tensor / linalg 异步包装 | CPU/GPU 后端需要与 fiber 调度协作 | `*_async` 保持普通函数，返回同步值类型；`launch` 创建 task，`await` 等待；不在 kernel 元素循环中 yield |
 | 旧编码后端 | 有 GB18030-2022 / Big5 / Shift_JIS / EUC-JP 等真实输入 | 作为 `std` 编码后端扩展，按编码模块接入 |
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
+| fiber serve loop 迁移（N2c） | 有第二个 stream 协议需要复用 fiber server 运行时，或需要独立替换 fiber serve loop | 先抽协议配置 adapter，再迁移 `handle_connection` / `start_http_server` / `http_serve` |
+| server adapter 收敛（N7） | 新增 server 模型 / stream 协议入口，或 adapter 数量继续增长 | 把 `http.cpp` ↔ `http_server.cpp` 的双向 wrapper 收敛为单向协议服务接口 |
+| `std.web` 拆分（N4） | `std.web` 继续显著增长，observability / rate limit 被独立复用 | 候选拆为 `std.web_obs` / `std.web_limit`，不提前拆 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |

@@ -2897,10 +2897,11 @@ close  → {"type": "close", "code": int, "reason": string}
 - `close` 发送 close 帧并关闭底层 stream；
 - 目前只支持 HTTP/1.1 WebSocket 握手，不支持 HTTP/2 extended CONNECT。
 
-统一 server 模型（唯一服务端入口）：
+统一 server 模型：
 
 ```text
-std.http.server(config) → HttpServer
+std.server.new(config) → HttpServer      // 推荐入口
+std.http.server(config) → HttpServer     // 兼容入口，行为一致
 ```
 
 服务端先选模型，再选策略，最后选协议：
@@ -3792,8 +3793,8 @@ enable_push              // 仅客户端，bool
 
 ### 5.3 std.server
 
-`std.server` 是服务运行时门面。N1 阶段它兼容转发到现有 `std.http.server`
-实现；协议、TLS 和低层 I/O 仍由 `std.http` / `std.tls` / `std.net` 提供。
+`std.server` 是服务运行时门面，配置解析与 runtime 已由 `http_server.cpp`
+承接；协议、TLS 和低层 I/O 仍由 `std.http` / `std.tls` / `std.net` 提供。
 
 ```skein
 import std;
@@ -3826,10 +3827,9 @@ server.serve(config)        -> int
 - `std.server` 负责服务生命周期、并发模型、策略、limits、caps 和统计；
 - HTTP 解析、TLS 握手、WebSocket、路由和 middleware 不在这一层；
 - `config` 形状与 `std.http.server` 相同，迁移期两者行为一致；
-- `std.http.server` 保留兼容，文档和示例优先使用 `std.server`；
-- server runtime builtin 已注册到 `std._server`；`std.http.server` 仍保留兼容别名；
-  `http_server.cpp` 已承接 `std.server` 配置解析与入口构造，后续 N2b2 继续拆
-  runtime 实现；公开方法保持不变。
+- `std.http.server` 保留为长期兼容入口，文档和示例优先使用 `std.server`；
+  `std.server` 配置与 runtime 已在 `http_server.cpp` 落地，fiber serve loop
+  仍留在 `http.cpp`；剩余条件触发项见 [`network-plan.md`](network-plan.md)。
 
 ### 5.4 TLS
 

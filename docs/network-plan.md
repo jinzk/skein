@@ -134,7 +134,7 @@ std.http.server(config)  -> std.server.new(config)
 产出：
 
 - `lib/std/server.skein` 或 native `_server` 门面。
-- `std.http.server` 保留并标注 deprecated。
+- `std.http.server` 保留为长期兼容入口，文档优先 `std.server`。
 - 文档和示例优先使用 `std.server`。
 - 增加门面等价性测试。
 
@@ -413,7 +413,7 @@ adapter 数量继续增长
 
 | 旧入口 | 新入口 | 兼容策略 |
 | --- | --- | --- |
-| `std.http.server(config)` | `std.server.new(config)` | 保留 wrapper，标记 deprecated |
+| `std.http.server(config)` | `std.server.new(config)` | 长期兼容入口；文档优先 `std.server`；移除需 deprecation 机制与迁移周期 |
 | `HttpServer.start/serve/join/stop/shutdown` | 同名方法 | 类型不变 |
 | `std.http.listen_tls(...)` | 不变 | 低层协议入口 |
 | `std.http.listen/accept/respond/upgrade` | 不变 | 协议原语 |
@@ -428,7 +428,7 @@ adapter 数量继续增长
 | 风险 | 影响 | 缓解 |
 | --- | --- | --- |
 | server runtime 与 HTTP 解析强耦合 | C++ 拆分成本高 | 先做 namespace/API 拆分，再做文件拆分 |
-| 兼容入口长期存在 | API 双轨 | 定一个移除窗口，文档标记 deprecated |
+| 兼容入口长期存在 | API 双轨 | 文档优先 `std.server`；移除需 deprecation 机制与迁移周期 |
 | TLS 配置字段漂移 | 行为不一致 | N3 先冻结共享 schema |
 | `std.web` 过早拆分 | 模块碎片化 | 设触发条件，不提前拆 |
 | 进程/线程 server 行为差异 | 测试矩阵膨胀 | 用 capabilities + conformance 固定 |

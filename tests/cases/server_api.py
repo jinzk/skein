@@ -229,3 +229,19 @@ def run_cases():
         assert echo == b"ping", echo
     finally:
         stop_server(proc)
+
+    proc, port = start_server_file(
+        os.path.join(EXAMPLES_SERVER_DIR, "custom_line_protocol.skein"),
+        "custom line protocol example")
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+            client.sendall(b"hello\n")
+            reply = b""
+            while not reply.endswith(b"\n"):
+                chunk = client.recv(64)
+                if not chunk:
+                    break
+                reply += chunk
+        assert reply == b"reply:hello\n", reply
+    finally:
+        stop_server(proc)

@@ -3926,6 +3926,109 @@ server.serve(config)        -> int
   `std.server` 配置与 runtime 已在 `http_server.cpp` 落地，fiber serve loop
   仍留在 `http.cpp`；剩余条件触发项见 [`network-plan.md`](network-plan.md)。
 
+#### 自定义 Fiber 协议（G2）
+
+`std.server` 已支持 Fiber-only 用户协议 adapter：
+
+```skein
+import std;
+import std.server;
+import {ServerConnection} from std.server;
+
+struct LineProtocol {
+}
+
+impl LineProtocol {
+  func name(self): string { return "line"; }
+  func capabilities(self): dict { return {"line": true}; }
+  func open(self, connection: ServerConnection) {
+    return LineSession { connection: connection };
+  }
+}
+
+struct LineSession {
+  connection: ServerConnection;
+}
+
+impl LineSession {
+  func next(self) {
+    let line = self.connection.read_line(5000);
+    if (line == null) { return null; }
+    return {"protocol": "line", "body": line, "metadata": {}};
+  }
+  func respond(self, response) {
+    self.connection.write(response["body"]);
+  }
+  func close(self) {
+    self.connection.close();
+  }
+}
+
+server.register_protocol("line", func(config) {
+  return LineProtocol {};
+});
+
+let srv = server.new({
+  "model": "fiber",
+  "protocol": "line",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "handler": func(request) { return {"body": request["body"]}; }
+});
+```
+
+接口：
+
+```text
+server.register_protocol(name, factory)
+server.unregister_protocol(name)
+server.new(config) -> HttpServer | Server
+```
+
+协议工厂：
+
+```text
+func(config) -> ServerProtocol
+```
+
+`ServerProtocol`：
+
+```text
+name() -> string
+capabilities() -> dict
+open(connection: ServerConnection) -> ProtocolSession
+```
+
+`ProtocolSession`：
+
+```text
+next() -> request | null      // 可用 result 包装错误
+respond(response)
+close()
+```
+
+`ServerConnection`：
+
+```text
+read([max_bytes[, timeout_ms]]) -> bytes | null
+read_line([timeout_ms]) -> bytes | null
+write(bytes[, timeout_ms])
+write_all(bytes[, timeout_ms])
+close()
+peer() -> dict
+tls() -> bool
+alpn() -> string
+```
+
+G2 限制：
+
+```text
+仅 model = "fiber"
+仅 strategy = "dispatch"
+仅明文 TCP；TLS / ALPN / threads / processes 在后续阶段
+```
+
+可运行示例见 [`examples/server/custom_line_protocol.skein`](../examples/server/custom_line_protocol.skein)。
+
 ### 5.4 TLS
 
 TLS：

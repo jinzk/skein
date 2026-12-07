@@ -41,7 +41,7 @@
 | 线性代数 / ML 基础目标 | P5 完成 | 分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)；P1–P5 已完成：tensor core、linalg fallback、NN 原语、可选后端、文档 / 测试 / 推理基准；生成运行时已抽到 `std.llm`；一致性与基准见 [`ml-conformance.md`](ml-conformance.md) |
 | 统一模块导出机制 | 已完成 | `lib/std/modules.skein` 统一声明 native / script 模块；私有 native + 单一 resolver + 懒加载 script 模块，见 2.1 |
 | 网络库分层与 server 运行时（N0–N6） | 已完成 | `std.server` 门面、`_server` native namespace、`http_server.cpp` runtime 拆分、IPC / RPC 文档分类、server conformance 与基准说明均已落地；剩余 N2c / N7 / N4 为条件触发项，见 [`network-plan.md`](network-plan.md) |
-| 通用 server host（G0–G6） | 进行中 | G1 内部 host/adapter seam 已完成，fiber HTTP 已接入 `start_server_host`；下一步 G2 Fiber-only 用户协议；见 [`generic-server-plan.md`](generic-server-plan.md) |
+| 通用 server host（G0–G6） | 进行中 | G1 内部 host/adapter seam、G2 Fiber-only 用户协议已完成；下一步 G3 将 HTTP adapter 接入通用 host；见 [`generic-server-plan.md`](generic-server-plan.md) |
 
 ### 1.2 最近完成
 

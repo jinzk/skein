@@ -1,6 +1,6 @@
 # 通用 server host 计划
 
-状态：**G1 已完成；G2–G6 规划中**。
+状态：**G1、G2 已完成；G3–G6 规划中**。
 
 目标：把 `std.server` 从 HTTP 专用运行时推进为协议无关的 service host；HTTP/1.1、
 HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入。
@@ -187,7 +187,7 @@ server_connection_fn
 `start_server_host` 负责 accept、TLS、连接限制、tracking、drain 和 fiber task；
 HTTP adapter 通过 `start_http_server` 构造 connection handler 接入。
 
-### G2：Fiber-only 用户协议
+### G2：Fiber-only 用户协议（已完成）
 
 ```text
 ServerProtocol / ProtocolSession
@@ -195,6 +195,26 @@ ServerConnection
 register_protocol
 line/echo 示例
 不改变 HTTP adapter
+```
+
+已实现：
+
+```text
+lib/std/server.skein
+  ServerProtocol / ProtocolSession
+  ServerConnection
+  register_protocol / unregister_protocol
+  Fiber script host
+examples/server/custom_line_protocol.skein
+tests/cases/server_api.py custom line protocol smoke
+```
+
+限制：
+
+```text
+仅 model = "fiber"
+仅 strategy = "dispatch"
+仅明文 TCP
 ```
 
 ### G3：HTTP adapter 接入通用 host

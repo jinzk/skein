@@ -53,6 +53,16 @@ SKEIN_TLS_CERT=cert.pem SKEIN_TLS_KEY=key.pem \
 let response = std.http.get("http://127.0.0.1:<port>/hello");
 ```
 
+## custom_line_protocol.skein
+
+Fiber-only 自定义协议，通过 `std.server.register_protocol` 接入：
+
+```bash
+./build/skein examples/server/custom_line_protocol.skein
+```
+
+客户端发送一行文本，服务端返回 `reply:<line>`。
+
 ## shared_counter.skein
 
 POSIX-only 跨进程共享计数：

@@ -1,11 +1,370 @@
 package server {
   import std;
 
-  // Public service-runtime entry point.  N1 is a compatibility facade over
-  // the existing HTTP server runtime; protocol/transport details stay in
-  // std.http, std.tls and std.net.
+  // ---------------------------------------------------------------------------
+  // Generic Fiber-only protocol host (G2)
+  // ---------------------------------------------------------------------------
+
+  export struct ServerConnection {
+    socket: any;
+  }
+
+  impl ServerConnection {
+    func read(self, max_bytes: int = 4096, timeout_ms: int = 0) {
+      return std.io.read(self.socket, max_bytes, {"timeout_ms": timeout_ms});
+    }
+
+    func read_line(self, timeout_ms: int = 0) {
+      return std.io.read_line(self.socket, {"timeout_ms": timeout_ms});
+    }
+
+    func write(self, data, timeout_ms: int = 0) {
+      return std.io.write_all(self.socket, data, {"timeout_ms": timeout_ms});
+    }
+
+    func write_all(self, data, timeout_ms: int = 0) {
+      return std.io.write_all(self.socket, data, {"timeout_ms": timeout_ms});
+    }
+
+    func close(self) {
+      std.io.close(self.socket);
+    }
+
+    func peer(self) {
+      return std.net.tcp_peer_addr(self.socket);
+    }
+
+    func tls(self): bool {
+      return false;
+    }
+
+    func alpn(self): string {
+      return "";
+    }
+  }
+
+  proto ProtocolSession {
+    func next(self);
+    func respond(self, response);
+    func close(self);
+  }
+
+  proto ServerProtocol {
+    func name(self): string;
+    func capabilities(self): dict;
+    func open(self, connection: ServerConnection);
+  }
+
+  struct ServerState {
+    protocol_object: any;
+    handler: Callable;
+    registry: any;
+    task: any = null;
+    started: bool = false;
+    joined: bool = false;
+    stopping: bool = false;
+    served: int = 0;
+    active: int = 0;
+    max_requests: int = 0;
+    max_per_connection: int = 0;
+    max_connections: int = 0;
+    idle_timeout_ms: int = 0;
+    config: dict;
+  }
+
+  export struct Server {
+    model: string;
+    strategy: string;
+    protocol: string;
+    listener: dict;
+    state: ref ServerState;
+  }
+
+  let protocols = {};
+
+  func _callable(value): bool {
+    let kind = std.type.kind_of(value);
+    return kind == "function" || kind == "builtin" ||
+           kind == "method" || kind == "native";
+  }
+
+  func _int_option(options, key: string, fallback: int): int {
+    let value = std.dict.get(options, key, fallback);
+    if (std.type.kind_of(value) != "int" || value < 0) {
+      std.error.fail!("std.server " + key + " must be a non-negative integer");
+    }
+    return value;
+  }
+
+  func _custom_new(config) {
+    let model = std.dict.get(config, "model", "fiber");
+    if (model != "fiber") {
+      std.error.fail!(
+        "custom protocols currently require model \"fiber\" (G2)");
+    }
+    let strategy = std.dict.get(config, "strategy", "dispatch");
+    if (strategy != "dispatch") {
+      std.error.fail!(
+        "custom protocols currently require strategy \"dispatch\" (G2)");
+    }
+    let protocol = std.dict.get(config, "protocol", "");
+    if (!(protocol is string) || protocol == "") {
+      std.error.fail!("custom server requires a protocol name");
+    }
+    let factory = std.dict.get(config, "protocol_factory", null);
+    if (factory == null)
+      factory = std.dict.get(protocols, protocol, null);
+    if (factory == null) {
+      std.error.fail!("unknown server protocol " + protocol);
+    }
+    if (!_callable(factory)) {
+      std.error.fail!("std.server protocol factory must be callable");
+    }
+    let handler = std.dict.get(config, "handler", null);
+    if (handler == null || !_callable(handler)) {
+      std.error.fail!("std.server custom protocol requires a handler");
+    }
+
+    let listen = std.dict.get(config, "listen", {});
+    let host = std.dict.get(listen, "host", "127.0.0.1");
+    let port = std.dict.get(listen, "port", 0);
+    if (!(host is string) || !(port is int) || port < 0 || port > 65535) {
+      std.error.fail!("std.server listen must contain host and port");
+    }
+    let listener = std.net.tcp_listen(host, port);
+    let address = std.net.local_addr(listener);
+
+    let protocol_object = factory(config);
+    if (!(protocol_object is ServerProtocol)) {
+      std.error.fail!(
+        "protocol factory must return a ServerProtocol implementation");
+    }
+
+    let limits = std.dict.get(config, "limits", {});
+    let max_requests = _int_option(limits, "max_requests", 0);
+    let max_per_connection = _int_option(limits, "max_per_connection", 0);
+    let max_connections = _int_option(limits, "max_connections", 0);
+    let idle_timeout_ms = _int_option(limits, "idle_timeout_ms", 0);
+
+    let state = ref ServerState {
+      protocol_object: protocol_object,
+      handler: handler as Callable,
+      registry: std.net.connection_registry(),
+      max_requests: max_requests,
+      max_per_connection: max_per_connection,
+      max_connections: max_connections,
+      idle_timeout_ms: idle_timeout_ms,
+      config: config
+    };
+    return ref Server {
+      model: "fiber",
+      strategy: "dispatch",
+      protocol: protocol,
+      listener: {
+        "socket": listener,
+        "host": host,
+        "port": address["port"]
+      },
+      state: state
+    };
+  }
+
+  export func register_protocol(name, factory) {
+    if (!(name is string) || name == "") {
+      std.error.fail!("register_protocol name must be a non-empty string");
+    }
+    if (name == "auto" || name == "http1" || name == "http2") {
+      std.error.fail!("cannot override built-in protocol " + name);
+    }
+    if (!_callable(factory)) {
+      std.error.fail!("register_protocol factory must be callable");
+    }
+    protocols[name] = factory;
+  }
+
+  export func unregister_protocol(name) {
+    protocols[name] = null;
+  }
+
+  impl Server {
+    func _close_connection(self, socket) {
+      self.state.registry.remove(socket);
+      std.io.close(socket);
+      if (self.state.active > 0)
+        self.state.active = self.state.active - 1;
+    }
+
+    func _run(self): int {
+      let listener = self.listener["socket"];
+      let protocol = self.state.protocol_object as ServerProtocol;
+      let handler = self.state.handler;
+      let registry = self.state.registry;
+
+      while (!self.state.stopping && !std.sys.drain_requested()) {
+        if (self.state.max_requests > 0 &&
+            self.state.served >= self.state.max_requests)
+          break;
+
+        let accepted = std.result.capture(func() {
+          return std.net.tcp_accept(listener, 50);
+        });
+        if (std.result.is_err(accepted)) {
+          if (self.state.stopping || std.sys.drain_requested())
+            break;
+          continue;
+        }
+        let socket = std.result.unwrap(accepted);
+        if (self.state.stopping || std.sys.drain_requested()) {
+          std.io.close(socket);
+          break;
+        }
+        if (self.state.max_connections > 0 &&
+            self.state.active >= self.state.max_connections) {
+          std.io.close(socket);
+          continue;
+        }
+
+        registry.add(socket);
+        self.state.active = self.state.active + 1;
+        let connection = ServerConnection { socket: socket };
+        let opened = std.result.capture(func() {
+          return protocol.open(connection);
+        });
+        if (std.result.is_err(opened)) {
+          self._close_connection(socket);
+          continue;
+        }
+        let opened_value = std.result.unwrap(opened);
+        let session = opened_value as ProtocolSession;
+        if (!(session is ProtocolSession)) {
+          self._close_connection(socket);
+          continue;
+        }
+
+        let per_connection = 0;
+        while (!self.state.stopping && !std.sys.drain_requested()) {
+          let next_result = std.result.capture(func() {
+            return session.next();
+          });
+          if (std.result.is_err(next_result)) {
+            break;
+          }
+          let request = std.result.unwrap(next_result);
+          if (request == null)
+            break;
+          if (std.type.kind_of(request) == "result") {
+            if (std.result.is_err(request))
+              break;
+            request = std.result.unwrap(request);
+          }
+          let response_result = std.result.capture(func() {
+            return handler(request);
+          });
+          if (std.result.is_err(response_result)) {
+            break;
+          }
+          let response = std.result.unwrap(response_result);
+          if (std.type.kind_of(response) == "result") {
+            if (std.result.is_err(response))
+              break;
+            response = std.result.unwrap(response);
+          }
+          let responded = std.result.capture(func() {
+            return session.respond(response);
+          });
+          if (std.result.is_err(responded)) {
+            break;
+          }
+          self.state.served = self.state.served + 1;
+          per_connection = per_connection + 1;
+          if (self.state.max_per_connection > 0 &&
+              per_connection >= self.state.max_per_connection)
+            break;
+        }
+
+        std.result.capture(func() {
+          session.close();
+        });
+        self._close_connection(socket);
+      }
+
+      std.net.close(listener);
+      registry.close_all();
+      return self.state.served;
+    }
+
+    func start(self) {
+      if (self.state.started)
+        return;
+      self.state.started = true;
+      self.state.task = std.task.launch(func() {
+        return self._run();
+      });
+    }
+
+    func join(self, timeout_ms: int = 0): int {
+      if (self.state.task == null)
+        return self.state.served;
+      if (self.state.joined)
+        return self.state.served;
+      let served = std.task.wait(self.state.task, timeout_ms);
+      self.state.joined = true;
+      if (std.type.kind_of(served) == "int")
+        self.state.served = served;
+      return self.state.served;
+    }
+
+    func serve(self): int {
+      self.start();
+      return self.join();
+    }
+
+    func stop(self) {
+      self.state.stopping = true;
+    }
+
+    func shutdown(self, timeout_ms: int = 0): int {
+      self.stop();
+      return self.join(timeout_ms);
+    }
+
+    func stats(self): dict {
+      return {
+        "model": self.model,
+        "strategy": self.strategy,
+        "protocol": self.protocol,
+        "started": self.state.started,
+        "joined": self.state.joined,
+        "stopping": self.state.stopping,
+        "served": self.state.served,
+        "active_connections": self.state.active
+      };
+    }
+
+    func capabilities(self): dict {
+      let protocol = self.state.protocol_object as ServerProtocol;
+      let caps = protocol.capabilities();
+      if (std.type.kind_of(caps) != "dict") {
+        std.error.fail!("ServerProtocol.capabilities must return a dict");
+      }
+      caps["schema"] = 1;
+      caps["model"] = self.model;
+      caps["strategy"] = self.strategy;
+      caps["protocol"] = self.protocol;
+      caps["platform"] = std.sys.os_info()["name"];
+      caps["strategies"] = ["dispatch"];
+      caps["dispatch"] = true;
+      caps["reuse_port"] = false;
+      return caps;
+    }
+  }
+
   export func new(config) {
-    return std._server.new(config);
+    let protocol = std.dict.get(config, "protocol", "auto");
+    if (protocol == "auto" || protocol == "http1" || protocol == "http2") {
+      return std._server.new(config);
+    }
+    return _custom_new(config);
   }
 
   export func fiber(config) {

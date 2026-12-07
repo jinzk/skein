@@ -1,6 +1,6 @@
 # `model: "threads"` vs `model: "processes"` 对比报告（历史记录）
 
-> 一次性 benchmark 报告，保留当时的日期、基线提交与机器路径，不作为当前选型依据；当前性能回归命令见 [`roadmap.md`](roadmap.md)。
+> 一次性 benchmark 报告，保留当时的日期、基线提交与机器路径，不作为当前选型依据；当前回归门槛见本文末节，完整性能回归命令见 [`roadmap.md`](roadmap.md)。
 
 日期：2026-11-10  
 基线提交：`7d6de5a Add thread and HTTP benchmark regression gates`  
@@ -69,6 +69,29 @@ RSS 为 server 进程树（父进程 + 所有 worker）在 ready 后与请求高
 - `memory_soak_test` 验证两种模式的 RSS 趋势；
 - `http_dispatch_bench_test` / `thread_bench_test` 固定基线与回归阈值；
   `thread_bench` 以多次重复中的最好成绩过门槛，避免调度噪声造成误报。
+- `tests/cases/server_api.py` 验证 `std.server` 门面在 fiber / threads /
+  processes 三种模型下的 capabilities 矩阵与真实请求行为；
+  `tests/cases/net.py` 覆盖 TLS / SNI / `reuse_port` 集群。
+
+## 当前回归门槛
+
+`ctest` 中的 HTTP 与线程基准：
+
+| 测试 | 命令要点 | 基线 |
+|---|---|---|
+| `http_dispatch_bench_test` | `tools/bench_http.py --mode threads --strategy dispatch --requests 400 --concurrency 8 --workers 4 --check-rate 1000` | `benchmarks/bench_http_baseline.json` |
+| `thread_bench_test` | `tools/bench_threads.py --check --max-regression 0.6` | `benchmarks/bench_threads_baseline.json` |
+
+server 行为一致性：
+
+```text
+tests/cases/http_api.py        fiber / threads / processes 基本请求与 caps
+tests/cases/server_api.py      std.server facade: caps 矩阵 + 各模型 live 请求
+tests/cases/net.py             TLS、SNI、reuse_port 集群
+```
+
+基准只做 smoke 与基线回归，不在 CI 设置机器相关的绝对阈值；
+`--max-regression` 是相对基线的允许跌幅。
 
 ## 结论
 

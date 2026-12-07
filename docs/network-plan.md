@@ -1,6 +1,6 @@
 # 网络库解构调整计划
 
-状态：**N0、N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N2b2b2b2b2a、N3、N5 已完成**。下一步 N6；N2c（fiber loop 迁移）与 N4 按条件触发。
+状态：**N0、N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N2b2b2b2b2a、N3、N5、N6 已完成**。N2c（fiber loop 迁移）、N7（adapter 收敛）与 N4（std.web 拆分）按条件触发。
 
 ## 1. 现状
 
@@ -342,44 +342,42 @@ std.ipc / std.rpc 不再出现在网络章节
 owner / close / framing 规则完整
 ```
 
-### N6：测试、基准、文档
+### N6：测试、基准、文档（已完成）
 
-现状：
+覆盖矩阵：
 
 ```text
-tests/cases/net.py               TCP / UDP / DNS / timeout 基线
-tests/cases/http_api.py          HTTP / TLS / server 模型基线
-tests/cases/route.py             route 基线
-tests/cases/web.py               web 基线
-benchmarks/bench_http_baseline.json
-benchmarks/bench_threads_baseline.json
-benchmarks/route_bench.skein
+net conformance        tests/cases/net.py
+http conformance       tests/cases/http_api.py
+server conformance     tests/cases/server_api.py
+tls conformance        tests/cases/net.py / http_api.py
+web conformance        tests/cases/web.py
+route conformance      tests/cases/route.py
+ipc/rpc conformance    tests/skein/ipc.skein / stdlib_builtins.py
 ```
 
-剩余缺口：server conformance 矩阵（fiber / threads / processes ×
-dispatch / reuse_port）与基准说明文档化。
-
-新增/扩展：
+`tests/cases/server_api.py` 覆盖：
 
 ```text
-net conformance        TCP / UDP / DNS / timeout / error kind
-http conformance       client / HTTP1 / HTTP2 / upgrade / SSE
-server conformance     fiber / threads / processes / dispatch / reuse_port
-tls conformance        mTLS / SNI / ALPN / invalid options
-web conformance        CORS / security headers / rate limit / health
-ipc/rpc conformance    frame / hybrid body / reconnect / pool
+std.server 门面 capability 矩阵
+fiber / threads / processes 三种模型
+dispatch；reuse_port 在支持的平台追加
+真实请求、join 返回的 served 计数、stats 的 model / strategy / protocol
 ```
 
 基准：
 
 ```text
-http dispatch throughput
-http keep-alive latency
-server fiber vs threads vs processes
-TLS handshake overhead
+benchmarks/bench_http_baseline.json
+benchmarks/bench_threads_baseline.json
+benchmarks/route_bench.skein
+tools/bench_http.py
+tools/bench_threads.py
 ```
 
-基准只做 smoke 与基线文件，不在 CI 中设置机器相关硬阈值。
+基准说明与回归门槛记录在
+`docs/bench-http-threads-vs-processes.md`；只做 smoke 与相对基线回归，
+不在 CI 中设置机器相关硬阈值。
 
 ### N7：内部 adapter 收敛（可选）
 
@@ -444,10 +442,10 @@ N2  native namespace 迁移          已完成
 N2b C++ http_server 拆分           已完成（N2c fiber loop 可选，暂缓）
 N3  TLS options 归一化             已完成
 N5  RPC/IPC 文档分类               已完成
-N6  测试 / 基准补齐                下一步
+N6  测试 / 基准补齐                已完成
 N7  内部 adapter 收敛              可选
 N4  std.web 按需拆分               条件触发
 ```
 
-完成 N1–N3 与 N5 后，网络库的边界与文档分类已经收敛；剩余主线是 N6，
+完成 N1–N3、N5、N6 后，网络库的边界、文档分类与测试基线已经收敛；
 N2c / N7 / N4 按实际维护压力与复用需求推进。

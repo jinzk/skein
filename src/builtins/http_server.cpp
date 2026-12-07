@@ -2256,6 +2256,24 @@ static bool start_unified_server(
     return true;
 }
 
+static bool unified_server_read_timeout(
+    const std::vector<value_t *> &args, const char *method,
+    long long &timeout_ms) {
+    if (args.size() > 1) {
+        yyerror("%s expects 0 or 1 argument", method);
+        return false;
+    }
+    if (args.size() == 1) {
+        if (args[0]->type != T_int ||
+            ((int_value_t *)args[0])->value < 0) {
+            yyerror("%s timeout must be a non-negative integer", method);
+            return false;
+        }
+        timeout_ms = ((int_value_t *)args[0])->value;
+    }
+    return true;
+}
+
 static value_t *unified_server_get_field(value_t *self, void *data,
                                          const char *name) {
     std::shared_ptr<unified_server_state> server =
@@ -2296,35 +2314,39 @@ static value_t *unified_server_get_field(value_t *self, void *data,
 
     if (std::strcmp(name, "join") == 0) {
         return method([server](const std::vector<value_t *> &args) {
-            if (args.size() > 1) {
-                yyerror("HttpServer.join expects 0 or 1 argument");
+            long long timeout_ms = 0;
+            if (!unified_server_read_timeout(args, "HttpServer.join",
+                                             timeout_ms))
                 return (value_t *)nullptr;
-            }
+            timeout_ms =
+                http_server_drain_effective_timeout(timeout_ms);
             if (!start_unified_server(server))
                 return (value_t *)nullptr;
-            std::vector<value_t *> inner_args;
-            for (value_t *arg : args)
-                inner_args.push_back(dupval(arg));
-            value_t *result = nullptr;
+            if (server->joined)
+                return (value_t *)newintval(server->served);
             if (server->model == "fiber") {
                 if (server->fiber_task) {
-                    result = http_server_await_task(
+                    if (!http_server_await_timeout(server->fiber_task,
+                                                   timeout_ms)) {
+                        yyerror("HttpServer.join timed out");
+                        return (value_t *)nullptr;
+                    }
+                    value_t *result = http_server_await_task(
                         new_task_value(server->fiber_task));
                     if (result && result->type == T_int)
                         server->served = ((int_value_t *)result)->value;
                     server->joined = true;
-                    if (result) {
-                        free_args(inner_args);
+                    if (result)
                         return result;
-                    }
                 }
-                result = newintval(server->served);
-            } else {
-                result = call_native_server_method(server->inner, "join",
-                                                   inner_args);
-                if (result && result->type == T_int)
-                    server->served = ((int_value_t *)result)->value;
+                server->joined = true;
+                return (value_t *)newintval(server->served);
             }
+            std::vector<value_t *> inner_args{newintval(timeout_ms)};
+            value_t *result = call_native_server_method(server->inner, "join",
+                                                       inner_args);
+            if (result && result->type == T_int)
+                server->served = ((int_value_t *)result)->value;
             free_args(inner_args);
             return result;
         });
@@ -2375,31 +2397,55 @@ static value_t *unified_server_get_field(value_t *self, void *data,
 
     if (std::strcmp(name, "shutdown") == 0) {
         return method([server](const std::vector<value_t *> &args) {
+            long long timeout_ms = 0;
+            if (!unified_server_read_timeout(args, "HttpServer.shutdown",
+                                             timeout_ms))
+                return (value_t *)nullptr;
+            if (!server->started)
+                return (value_t *)newintval(server->served);
+            if (server->joined)
+                return (value_t *)newintval(server->served);
+            if (server->model == "fiber") {
+                timeout_ms =
+                    http_server_drain_effective_timeout(timeout_ms);
+                if (server->fiber_state && server->fiber_state->shared)
+                    server->fiber_state->shared->stopping.store(true);
+                if (server->fiber_task) {
+                    bool stopped = http_server_await_timeout(
+                        server->fiber_task, timeout_ms);
+                    if (!stopped) {
+                        if (server->fiber_state) {
+                            server->fiber_state->force_stop->store(true);
+                            http_server_close_tracked_connections(
+                                server->fiber_state);
+                        }
+                        stopped = http_server_await_timeout(
+                            server->fiber_task,
+                            http_server_shutdown_force_grace_ms());
+                    }
+                    if (!stopped) {
+                        yyerror("HttpServer.shutdown timed out");
+                        return (value_t *)nullptr;
+                    }
+                    value_t *result = http_server_await_task(
+                        new_task_value(server->fiber_task));
+                    if (result && result->type == T_int)
+                        server->served = ((int_value_t *)result)->value;
+                    freeval(result);
+                }
+                server->joined = true;
+                return (value_t *)newintval(server->served);
+            }
             std::vector<value_t *> inner_args;
             for (value_t *arg : args)
                 inner_args.push_back(dupval(arg));
-            if (!server->started) {
-                free_args(inner_args);
-                return (value_t *)newintval(server->served);
-            }
-            value_t *result = nullptr;
-            if (server->model == "fiber") {
-                {
-                    std::lock_guard<std::mutex> lock(server->mutex);
-                    if (server->fiber_state && server->fiber_state->shared)
-                        server->fiber_state->shared->stopping.store(true);
-                }
-                result =
-                    http_server_await_task(new_task_value(server->fiber_task));
-            } else {
-                result = call_native_server_method(server->inner,
-                                                   "shutdown",
-                                                   inner_args);
-            }
+            value_t *result = call_native_server_method(server->inner,
+                                                       "shutdown",
+                                                       inner_args);
             free_args(inner_args);
             if (result && result->type == T_int)
                 server->served = ((int_value_t *)result)->value;
-            return result ? result : newintval(server->served);
+            return result ? result : (value_t *)newintval(server->served);
         });
     }
 
@@ -2569,10 +2615,15 @@ value_t *http_server_create(
     }
     if (strategy == "auto") {
 #if SKEIN_HAS_REUSE_PORT
-        strategy = "reuse_port";
+        strategy = model == "fiber" ? "dispatch" : "reuse_port";
 #else
         strategy = "dispatch";
 #endif
+    }
+    if (model == "fiber" && strategy == "reuse_port") {
+        yyerror("std.http.server: model fiber uses strategy dispatch; "
+                "reuse_port applies to threads/processes");
+        return NULL;
     }
 #if !SKEIN_HAS_REUSE_PORT
     if (strategy == "reuse_port") {

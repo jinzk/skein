@@ -59,8 +59,10 @@ def serve_source(model, strategy, worker_literal):
         "std.io.flush(std.io.stdout);\n"
         + ("let served = srv.serve();\n" if model == "fiber"
            else "srv.start();\nlet served = srv.join(20000);\n")
+        + "let stopped = srv.shutdown(1000);\n"
         + "let stats = srv.stats();\n"
         'std.console.write_line("served=" + str(served));\n'
+        'std.console.write_line("shutdown=" + str(stopped));\n'
         'std.console.write_line("stats=" + stats["model"] + ","'
         ' + stats["strategy"] + "," + stats["protocol"]);\n'
     )
@@ -131,6 +133,50 @@ def run_cases():
         ]
         assert lines == expected, (lines, expected)
 
+        check(
+            "std.server fiber strategy stays dispatch",
+            "import std;\n"
+            "import std.server;\n"
+            "let srv = std.server.new({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "http1",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
+            "});\n"
+            'std.console.write_line(srv.model + " " + srv.strategy + " "'
+            ' + srv.protocol);\n',
+            stdout="fiber dispatch http1",
+        )
+
+        check(
+            "std.server fiber rejects reuse_port",
+            "import std;\n"
+            "import std.server;\n"
+            "let srv = std.server.new({\n"
+            '  "model": "fiber",\n'
+            '  "strategy": "reuse_port",\n'
+            '  "protocol": "http1",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
+            "});\n",
+            stderr="model fiber uses strategy dispatch",
+        )
+
+        check(
+            "std.server fiber join honors timeout",
+            "import std;\n"
+            "import std.server;\n"
+            "let srv = std.server.new({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "http1",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
+            "});\n"
+            "srv.start();\n"
+            "srv.join(50);\n",
+            stderr="HttpServer.join timed out",
+        )
+
         cases = [
             ("fiber", "dispatch", "/fiber"),
             ("threads", "dispatch", "/threads-dispatch"),
@@ -152,6 +198,7 @@ def run_cases():
                 assert json.loads(body)["path"] == path, (label, body)
                 out, err = finish_server(proc, label)
                 assert "served=1" in out, (label, out, err)
+                assert "shutdown=1" in out, (label, out, err)
                 assert f"stats={model},{strategy},http1" in out, (label, out, err)
             finally:
                 if proc.poll() is None:

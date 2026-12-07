@@ -2914,8 +2914,9 @@ protocol  "auto" / "http1" / "http2"          // 默认 "auto"
 
 - `model` 决定 handler 在哪里执行：`fiber` 在当前事件循环中用 `handler` 函数，
   `threads` / `processes` 使用 `entry` 指定的 worker 脚本；
-- `strategy: "auto"` 在支持 `reuse_port` 的平台解析为 `reuse_port`，其他平台
-  解析为 `dispatch`；显式请求平台不支持的 `reuse_port` 会报错；
+- `strategy: "auto"` 在支持 `reuse_port` 的平台为 `threads` / `processes`
+  解析为 `reuse_port`，其他平台解析为 `dispatch`；`fiber` 始终为 `dispatch`，
+  显式请求 `reuse_port` 会报错；
 - `protocol: "auto"` 在 TLS 上通过 ALPN 协商 `h2` / `http/1.1`，明文探测
   h2c preface 并在失败时回退到 HTTP/1.1；`"http1"` 强制 HTTP/1.1；
   `"http2"` 强制 HTTP/2，要求 `model: "fiber"` 或 `strategy: "reuse_port"`。
@@ -3028,6 +3029,9 @@ srv.start();
 | `threads` + `reuse_port` | 是 | 是 | 是 | 是 | 是 |
 | `processes` + `dispatch` | 是 | 否 | 否 | 否 | 否 |
 | `processes` + `reuse_port` | 是 | 是 | 是 | 是 | 是 |
+
+`fiber` 固定使用 `dispatch`；`strategy` 只影响 `threads` / `processes` 的
+部署方式。
 
 平台建议：Linux/BSD 用 `processes` + `reuse_port` + `auto`；Windows 用
 `threads` + `dispatch` + `http1`；macOS 用 `threads` + `dispatch` + `auto`。

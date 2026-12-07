@@ -454,13 +454,7 @@ std.console.write_line(\"served \" + str(n));
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
         "});\n"
         'std.console.write_line(srv.model + " " + srv.strategy + " " + srv.protocol);\n',
-        stdout="fiber reuse_port http1" if (
-            sys.platform.startswith("linux") or
-            sys.platform.startswith("freebsd") or
-            sys.platform.startswith("dragonfly") or
-            sys.platform == "sunos" or
-            sys.platform.startswith("aix")
-        ) else "fiber dispatch http1",
+        stdout="fiber dispatch http1",
     )
 
     check(
@@ -474,13 +468,7 @@ std.console.write_line(\"served \" + str(n));
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
         "});\n"
         'std.console.write_line(srv.model + " " + srv.strategy + " " + srv.protocol);\n',
-        stdout="fiber reuse_port http1" if (
-            sys.platform.startswith("linux") or
-            sys.platform.startswith("freebsd") or
-            sys.platform.startswith("dragonfly") or
-            sys.platform == "sunos" or
-            sys.platform.startswith("aix")
-        ) else "fiber dispatch http1",
+        stdout="fiber dispatch http1",
     )
 
     # Runnable examples in examples/http/ must work as documented. The auto

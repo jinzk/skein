@@ -13,14 +13,39 @@
 #include "worker_pool.h"
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <thread>
 #include <vector>
 
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+
 using skein::builtins_internal::free_args;
+
+#if SKEIN_HAS_REUSE_PORT
+static std::string make_reuse_port_bootstrap(
+    const std::string &host, long long port,
+    const std::string &script, const std::string &entry,
+    long long max_requests, long long max_per_connection,
+    long long idle_timeout_ms, long long max_connections,
+    std::size_t max_header_bytes, std::size_t max_headers,
+    std::size_t max_body_bytes, long long h2_max_concurrent_streams,
+    const std::string &protocol, bool stream_request_body,
+    const std::string &shared_path,
+    const std::string &cert_file, const std::string &key_file,
+    const std::string &client_ca_file, const std::string &client_auth,
+    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    bool unsupported_501, const std::string &unsupported_message);
+#endif
+
 
 static value_t *dict_get(value_t *dict, const char *key) {
     if (!dict || dict->type != T_dict)
@@ -1867,7 +1892,8 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             children.push_back(process);
             value_t *stdout_stream = dict_get(process, "stdout");
             value_t *line =
-                call_io(B_io_read_line, {dupval(stdout_stream)});
+                http_server_io_call(B_io_read_line,
+                                    {dupval(stdout_stream)});
             if (!line) {
                 stop_children();
                 yyerror("std.server: worker did not report "
@@ -3042,6 +3068,103 @@ std::string escape_skein_string(const std::string &text) {
     }
     return out;
 }
+
+#if SKEIN_HAS_REUSE_PORT
+#ifdef SKEIN_ENABLE_TLS
+static std::string tls_certs_source(
+    const std::vector<skein_tls_server_options::sni_cert> &certs) {
+    std::string out = "[";
+    for (size_t i = 0; i < certs.size(); ++i) {
+        if (i > 0)
+            out += ", ";
+        out += "{\"server_name\": \"" +
+               escape_skein_string(certs[i].server_name) +
+               "\", \"cert_path\": \"" +
+               escape_skein_string(certs[i].cert_file) +
+               "\", \"key_path\": \"" +
+               escape_skein_string(certs[i].key_file) + "\"}";
+    }
+    out += "]";
+    return out;
+}
+#endif
+
+static std::string make_reuse_port_bootstrap(
+    const std::string &host, long long port,
+    const std::string &script, const std::string &entry,
+    long long max_requests, long long max_per_connection,
+    long long idle_timeout_ms, long long max_connections,
+    std::size_t max_header_bytes, std::size_t max_headers,
+    std::size_t max_body_bytes, long long h2_max_concurrent_streams,
+    const std::string &protocol, bool stream_request_body,
+    const std::string &shared_path,
+    const std::string &cert_file, const std::string &key_file,
+    const std::string &client_ca_file, const std::string &client_auth,
+    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    bool unsupported_501, const std::string &unsupported_message) {
+    std::string source = "import std;\n";
+    source += "let srv = std.server({\n";
+    source += "  \"listen\": {\"host\": \"" + http_server_escape_skein_string(host) +
+              "\", \"port\": " + std::to_string(port) + "},\n";
+    if (!cert_file.empty()) {
+        source += "  \"tls\": {\"cert_path\": \"" +
+                  http_server_escape_skein_string(cert_file) + "\", \"key_path\": \"" +
+                  http_server_escape_skein_string(key_file) + "\"";
+        if (!client_ca_file.empty())
+            source += ", \"client_ca_path\": \"" +
+                      http_server_escape_skein_string(client_ca_file) + "\"";
+        if (!client_auth.empty())
+            source += ", \"client_auth\": \"" +
+                      http_server_escape_skein_string(client_auth) + "\"";
+#ifdef SKEIN_ENABLE_TLS
+        if (!sni_certs.empty())
+            source += ", \"certs\": " + tls_certs_source(sni_certs);
+#endif
+        source += "},\n";
+    }
+    source += "  \"model\": \"threads\",\n";
+    source += "  \"strategy\": \"reuse_port\",\n";
+    source += "  \"protocol\": \"" + http_server_escape_skein_string(protocol) +
+              "\",\n";
+    source += "  \"entry\": {\"script\": \"" +
+              http_server_escape_skein_string(script) + "\", \"func\": \"" +
+              http_server_escape_skein_string(entry) + "\"},\n";
+    source += "  \"workers\": 1,\n";
+    source += "  \"limits\": {\n";
+    source += "    \"max_requests\": " + std::to_string(max_requests) +
+              ",\n";
+    source += "    \"max_per_connection\": " +
+              std::to_string(max_per_connection) + ",\n";
+    source += "    \"idle_timeout_ms\": " +
+              std::to_string(idle_timeout_ms) + ",\n";
+    source += "    \"max_connections\": " +
+              std::to_string(max_connections) + ",\n";
+    source += "    \"max_header_bytes\": " +
+              std::to_string(max_header_bytes) + ",\n";
+    source += "    \"max_headers\": " + std::to_string(max_headers) +
+              ",\n";
+    source += "    \"max_body_bytes\": " +
+              std::to_string(max_body_bytes) + ",\n";
+    source += "    \"h2_max_concurrent_streams\": " +
+              std::to_string(h2_max_concurrent_streams) + "\n";
+    source += "  },\n";
+    source += "  \"stream_request_body\": ";
+    source += stream_request_body ? "true" : "false";
+    source += ",\n";
+    source += "  \"options\": {\"defer_listen\": true, \"shared_state_path\": \"" +
+              http_server_escape_skein_string(shared_path) + "\", \"unsupported_501\": ";
+    source += unsupported_501 ? "true" : "false";
+    source += ", \"unsupported_message\": \"" +
+              http_server_escape_skein_string(unsupported_message) + "\"}\n";
+    source += "});\n";
+    source += "srv.start();\n";
+    source += "std.console.write_line(\"ready\");\n";
+    source += "std.io.flush(std.io.stdout);\n";
+    source += "let served = srv.join();\n";
+    source += "std.console.write_line(\"served=\" + str(served));\n";
+    return source;
+}
+#endif
 
 std::string make_worker_bootstrap(const std::string &script,
                                   const std::string &entry) {

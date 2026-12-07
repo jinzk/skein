@@ -295,6 +295,7 @@ bool http_server_body_value(value_t *value, std::string &out,
 value_t *thread_dispatch(const std::shared_ptr<thread_server_state> &server,
                          const std::vector<value_t *> &args);
 value_t *http_server_net_call(int functype, std::vector<value_t *> args);
+value_t *http_server_io_call(int functype, std::vector<value_t *> args);
 using http_connection_fn = std::function<void(
     value_t *, value_t *, http_server_state *)>;
 bool http_server_parse_tls_certs(

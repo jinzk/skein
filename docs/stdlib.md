@@ -3915,6 +3915,7 @@ server.fiber(config)        -> HttpServer   // 强制 model = "fiber"
 server.threads(config)      -> HttpServer   // 强制 model = "threads"
 server.processes(config)    -> HttpServer   // 强制 model = "processes"
 server.serve(config)        -> int
+server.process_worker(options) -> int       // worker 脚本入口
 ```
 
 规则：
@@ -3928,9 +3929,9 @@ server.serve(config)        -> int
   `std.server` 配置与 runtime 已在 `http_server.cpp` 落地，fiber serve loop
   仍留在 `http.cpp`；剩余条件触发项见 [`network-plan.md`](network-plan.md)。
 
-#### 自定义协议（G2 / G4 Threads）
+#### 自定义协议（G2 / G4 Threads / G4 Processes）
 
-`std.server` 已支持 Fiber-only 用户协议 adapter。adapter 使用
+`std.server` 支持用户协议 adapter。adapter 使用
 `dict[string, Callable]` 形式，便于 Fiber / Threads 复用和 closure 传输：
 
 ```skein
@@ -4012,10 +4013,10 @@ tls() -> bool
 alpn() -> string
 ```
 
-G2 限制：
+共同限制：
 
 ```text
-仅明文 TCP；TLS / ALPN / processes 在后续阶段
+仅明文 TCP；TLS / ALPN 在 G5 后续阶段
 ```
 
 可运行示例见 [`examples/server/custom_line_protocol.skein`](../examples/server/custom_line_protocol.skein)。
@@ -4053,7 +4054,60 @@ strategy 固定为 "reuse_port"
 可运行示例见
 [`examples/server/custom_line_protocol_threads.skein`](../examples/server/custom_line_protocol_threads.skein)。
 
-`model: "processes"` 仍需要 worker-script（G4b），当前会返回明确错误。
+##### Processes + reuse_port
+
+`model: "processes"` 使用 `entry.script` 指定的 worker 脚本。worker 脚本
+内部定义同一套 `dict + Callable` adapter 与 handler，并调用
+`server.process_worker`：
+
+```skein
+// worker.skein
+import std;
+import std.server;
+
+let line_protocol = { ... };
+
+server.process_worker({
+  "protocol": line_protocol,
+  "handler": func(request) { return {"body": request["body"]}; }
+});
+```
+
+父脚本：
+
+```skein
+let srv = server.new({
+  "model": "processes",
+  "strategy": "reuse_port",
+  "protocol": "line",
+  "workers": 2,
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "entry": {"script": "worker.skein"},
+  "limits": {"max_requests": 1000}
+});
+srv.serve();
+```
+
+约束：
+
+```text
+必须显式指定 listen.port
+必须提供 entry.script
+workers 必须为正整数
+POSIX 平台；停止标志与请求计数使用 std.ipc.shared_state
+strategy 固定为 "reuse_port"
+```
+
+`entry.script` 的相对路径相对于父脚本所在目录解析。父进程启动每个
+worker 并等待其输出 `ready`；`serve()` 等待所有 worker 退出；`stop()`
+设置共享 `stopping` 标志。
+
+可运行示例：
+
+```text
+examples/server/custom_line_protocol_processes.skein
+examples/server/custom_line_protocol_processes_worker.skein
+```
 
 ### 5.4 TLS
 

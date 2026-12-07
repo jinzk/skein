@@ -45,8 +45,10 @@ package server {
   }
 
   struct ServerState {
-    protocol_object: any;
-    handler: Callable;
+    protocol_object: any = null;
+    handler: any = null;
+    entry: dict = {};
+    role: string = "server";
     registry: any;
     task: any = null;
     started: bool = false;
@@ -123,37 +125,103 @@ package server {
 
   func _custom_new(config) {
     let model = std.dict.get(config, "model", "fiber");
-    if (model == "processes") {
+    if (model != "fiber" && model != "threads" && model != "processes") {
       std.error.fail!(
-        "custom protocols for model \"processes\" require worker-script (G4b)");
-    }
-    if (model != "fiber" && model != "threads") {
-      std.error.fail!(
-        "custom protocols currently require model \"fiber\" or \"threads\"");
+        "custom protocols require model \"fiber\", \"threads\" or \"processes\"");
     }
     let strategy = std.dict.get(config, "strategy", null);
     if (strategy == null) {
       strategy = "dispatch";
-      if (model == "threads")
+      if (model != "fiber")
         strategy = "reuse_port";
     }
     if (model == "fiber" && strategy != "dispatch") {
       std.error.fail!(
         "fiber custom protocols require strategy \"dispatch\"");
     }
-    if (model == "threads" && strategy != "reuse_port") {
+    if (model != "fiber" && strategy != "reuse_port") {
       std.error.fail!(
-        "threads custom protocols require strategy \"reuse_port\"");
+        model + " custom protocols require strategy \"reuse_port\"");
     }
-    if (model == "threads" && !std.sys.os_info()["reuse_port"]) {
+    if (model != "fiber" && !std.sys.os_info()["reuse_port"]) {
       std.error.fail!(
-        "threads custom protocols require reuse_port support");
+        model + " custom protocols require reuse_port support");
     }
 
     let protocol = std.dict.get(config, "protocol", "");
     if (!(protocol is string) || protocol == "") {
       std.error.fail!("custom server requires a protocol name");
     }
+
+    let listen = std.dict.get(config, "listen", {});
+    let host = std.dict.get(listen, "host", "127.0.0.1");
+    let port = std.dict.get(listen, "port", 0);
+    if (!(host is string) || !(port is int) || port < 0 || port > 65535) {
+      std.error.fail!("std.server listen must contain host and port");
+    }
+
+    let limits = std.dict.get(config, "limits", {});
+    let max_requests = _int_option(limits, "max_requests", 0);
+    let max_per_connection = _int_option(limits, "max_per_connection", 0);
+    let max_connections = _int_option(limits, "max_connections", 0);
+    let idle_timeout_ms = _int_option(limits, "idle_timeout_ms", 0);
+    let worker_count = _int_option(config, "workers", 1);
+
+    if (model == "processes") {
+      let entry = std.dict.get(config, "entry", null);
+      if (entry == null || std.type.kind_of(entry) != "dict") {
+        std.error.fail!(
+          "processes custom protocols require entry.script");
+      }
+      let script = std.dict.get(entry, "script", null);
+      if (!(script is string) || script == "") {
+        std.error.fail!(
+          "processes custom protocols require entry.script");
+      }
+      if (port <= 0) {
+        std.error.fail!(
+          "processes custom protocols require an explicit listen port");
+      }
+      if (worker_count <= 0) {
+        std.error.fail!("std.server workers must be positive");
+      }
+      let entry_args = std.dict.get(entry, "args", []);
+      if (std.type.kind_of(entry_args) != "list") {
+        std.error.fail!("std.server entry.args must be a list");
+      }
+      let base = std.path.dirname(std.sys.script());
+      let script_path = std.path.resolve(base, script);
+      let work_dir = std.fs.mkdtemp({
+        "prefix": "skein_server_shared_"});
+      let shared_path = std.path.join([work_dir, "server.state"]);
+      let shared = std._ipc_shared.open(shared_path, {
+        "create": true,
+        "slots": ["stopping", "served"]
+      });
+      let state = ref ServerState {
+        registry: std.net.connection_registry(),
+        max_requests: max_requests,
+        max_per_connection: max_per_connection,
+        max_connections: max_connections,
+        idle_timeout_ms: idle_timeout_ms,
+        worker_count: worker_count,
+        host: host,
+        port: port,
+        shared_state: shared,
+        shared_path: shared_path,
+        work_dir: work_dir,
+        entry: {"script": script_path, "args": entry_args},
+        config: config
+      };
+      return ref Server {
+        model: "processes",
+        strategy: "reuse_port",
+        protocol: protocol,
+        listener: {"host": host, "port": port},
+        state: state
+      };
+    }
+
     let factory = std.dict.get(config, "protocol_factory", null);
     if (factory == null)
       factory = std.dict.get(protocols, protocol, null);
@@ -168,22 +236,8 @@ package server {
       std.error.fail!("std.server custom protocol requires a handler");
     }
 
-    let listen = std.dict.get(config, "listen", {});
-    let host = std.dict.get(listen, "host", "127.0.0.1");
-    let port = std.dict.get(listen, "port", 0);
-    if (!(host is string) || !(port is int) || port < 0 || port > 65535) {
-      std.error.fail!("std.server listen must contain host and port");
-    }
-
     let protocol_object = factory(config);
     _check_adapter(protocol_object);
-
-    let limits = std.dict.get(config, "limits", {});
-    let max_requests = _int_option(limits, "max_requests", 0);
-    let max_per_connection = _int_option(limits, "max_per_connection", 0);
-    let max_connections = _int_option(limits, "max_connections", 0);
-    let idle_timeout_ms = _int_option(limits, "idle_timeout_ms", 0);
-    let worker_count = _int_option(config, "workers", 1);
 
     if (model == "fiber") {
       let listener = std.net.tcp_listen(host, port);
@@ -252,6 +306,71 @@ package server {
     };
   }
 
+  export func process_worker(options: dict): int {
+    let protocol_object = std.dict.get(options, "protocol", null);
+    _check_adapter(protocol_object);
+    let handler = std.dict.get(options, "handler", null);
+    if (handler == null || !_callable(handler)) {
+      std.error.fail!("process_worker requires a handler");
+    }
+    let encoded = std.env.get("SKEIN_SERVER_CONFIG", null);
+    if (encoded == null) {
+      std.error.fail!(
+        "process_worker requires SKEIN_SERVER_CONFIG");
+    }
+    let config = std.json.parse(encoded);
+    if (std.type.kind_of(config) != "dict") {
+      std.error.fail!(
+        "SKEIN_SERVER_CONFIG must contain a JSON object");
+    }
+    let host = std.dict.get(config, "host", "127.0.0.1");
+    let port = std.dict.get(config, "port", 0);
+    let shared_path = std.dict.get(config, "shared_path", "");
+    if (!(host is string) || !(port is int) || port <= 0 ||
+        !(shared_path is string) || shared_path == "") {
+      std.error.fail!(
+        "process_worker has an invalid worker config");
+    }
+    let shared = std._ipc_shared.open(
+      shared_path, {"slots": ["stopping", "served"]});
+    let listener = std.net.tcp_listen(
+      host, port, 0, "any", {"reuse_port": true});
+    let state = ref ServerState {
+      protocol_object: protocol_object,
+      handler: handler as Callable,
+      role: "worker",
+      registry: std.net.connection_registry(),
+      max_requests: _int_option(config, "max_requests", 0),
+      max_per_connection: _int_option(config, "max_per_connection", 0),
+      max_connections: _int_option(config, "max_connections", 0),
+      idle_timeout_ms: _int_option(config, "idle_timeout_ms", 0),
+      worker_count: 1,
+      host: host,
+      port: port,
+      shared_state: shared,
+      shared_path: shared_path,
+      config: config
+    };
+    let name_fn = _field_callable(
+      protocol_object, "name", "ServerProtocol.name");
+    let protocol_name = name_fn();
+    if (!(protocol_name is string) || protocol_name == "")
+      protocol_name = "custom";
+    let srv = ref Server {
+      model: "processes",
+      strategy: "reuse_port",
+      protocol: protocol_name,
+      listener: {"socket": listener, "host": host, "port": port},
+      state: state
+    };
+    std.console.write_line("ready");
+    std.io.flush(std.io.stdout);
+    let served = srv.serve();
+    std.console.write_line("served=" + str(served));
+    std.io.flush(std.io.stdout);
+    return served;
+  }
+
   export func register_protocol(name, factory) {
     if (!(name is string) || name == "") {
       std.error.fail!("register_protocol name must be a non-empty string");
@@ -277,6 +396,32 @@ package server {
         self.state.active = self.state.active - 1;
     }
 
+    func _stopping(self): bool {
+      if (self.state.shared_state != null)
+        return self.state.shared_state.load("stopping") != 0;
+      return self.state.stopping;
+    }
+
+    func _served_count(self): int {
+      if (self.state.shared_state != null)
+        return self.state.shared_state.load("served");
+      return self.state.served;
+    }
+
+    func _record_served(self): int {
+      if (self.state.shared_state != null)
+        return self.state.shared_state.fetch_add("served", 1) + 1;
+      self.state.served = self.state.served + 1;
+      return self.state.served;
+    }
+
+    func _mark_stopping(self) {
+      if (self.state.shared_state != null)
+        self.state.shared_state.store("stopping", 1);
+      else
+        self.state.stopping = true;
+    }
+
     func _run(self): int {
       let listener = self.listener["socket"];
       let protocol = self.state.protocol_object;
@@ -285,21 +430,21 @@ package server {
       let handler = self.state.handler;
       let registry = self.state.registry;
 
-      while (!self.state.stopping && !std.sys.drain_requested()) {
+      while (!self._stopping() && !std.sys.drain_requested()) {
         if (self.state.max_requests > 0 &&
-            self.state.served >= self.state.max_requests)
+            self._served_count() >= self.state.max_requests)
           break;
 
         let accepted = std.result.capture(func() {
           return std.net.tcp_accept(listener, 50);
         });
         if (std.result.is_err(accepted)) {
-          if (self.state.stopping || std.sys.drain_requested())
+          if (self._stopping() || std.sys.drain_requested())
             break;
           continue;
         }
         let socket = std.result.unwrap(accepted);
-        if (self.state.stopping || std.sys.drain_requested()) {
+        if (self._stopping() || std.sys.drain_requested()) {
           std.io.close(socket);
           break;
         }
@@ -330,7 +475,7 @@ package server {
         let close_fn = session["close"];
 
         let per_connection = 0;
-        while (!self.state.stopping && !std.sys.drain_requested()) {
+        while (!self._stopping() && !std.sys.drain_requested()) {
           let next_result = std.result.capture(func() {
             return next_fn();
           });
@@ -363,8 +508,13 @@ package server {
           if (std.result.is_err(responded)) {
             break;
           }
-          self.state.served = self.state.served + 1;
+          let served = self._record_served();
           per_connection = per_connection + 1;
+          if (self.state.max_requests > 0 &&
+              served >= self.state.max_requests) {
+            self._mark_stopping();
+            break;
+          }
           if (self.state.max_per_connection > 0 &&
               per_connection >= self.state.max_per_connection)
             break;
@@ -378,13 +528,75 @@ package server {
 
       std.net.close(listener);
       registry.close_all();
-      return self.state.served;
+      return self._served_count();
     }
 
     func start(self) {
       if (self.state.started)
         return;
       self.state.started = true;
+      if (self.model == "processes" && self.state.role == "server") {
+        let entry = self.state.entry;
+        let script = std.dict.get(entry, "script", "");
+        let extra_args = std.dict.get(entry, "args", []);
+        let encoded = std.json.stringify({
+          "host": self.state.host,
+          "port": self.state.port,
+          "shared_path": self.state.shared_path,
+          "max_requests": self.state.max_requests,
+          "max_per_connection": self.state.max_per_connection,
+          "max_connections": self.state.max_connections,
+          "idle_timeout_ms": self.state.idle_timeout_ms
+        });
+        let executable = std.sys.executable();
+        let children = [];
+        for (let i = 0; i < self.state.worker_count; i = i + 1) {
+          let args = [script];
+          for (let item in extra_args) {
+            args = std.list.append(args, str(item));
+          }
+          let child = std.process.spawn_command(executable, {
+            "args": args,
+            "env": {"SKEIN_SERVER_CONFIG": encoded},
+            "stderr": "inherit"
+          });
+          let ready = std.result.capture(func() {
+            return std.io.read_line(
+              child["stdout"], {"timeout_ms": 10000});
+          });
+          let text = "";
+          if (!std.result.is_err(ready)) {
+            let line = std.result.unwrap(ready);
+            if (line != null) {
+              text = line;
+              if (std.type.kind_of(text) == "bytes")
+                text = std.bytes.to_string(text);
+              text = std.string.trim(text);
+            }
+          }
+          if (text != "ready") {
+            std.result.capture(func() {
+              return std.process.kill(child, 9);
+            });
+            std.result.capture(func() {
+              return std.process.wait(child);
+            });
+            for (let started in children) {
+              std.result.capture(func() {
+                return std.process.kill(started, 9);
+              });
+              std.result.capture(func() {
+                return std.process.wait(started);
+              });
+            }
+            std.error.fail!(
+              "process server worker did not report ready: " + text);
+          }
+          children = std.list.append(children, child);
+        }
+        self.state.workers = children;
+        return;
+      }
       if (self.model == "threads") {
         let adapter = self.state.protocol_object;
         let handler = self.state.handler;
@@ -533,6 +745,40 @@ package server {
     func join(self, timeout_ms: int = 0): int {
       if (self.state.joined)
         return self.state.served;
+      if (self.model == "processes" && self.state.role == "server") {
+        for (let child in self.state.workers) {
+          let waited = null;
+          if (timeout_ms > 0) {
+            waited = std.result.capture(func() {
+              return std.process.wait(child, timeout_ms);
+            });
+          } else {
+            waited = std.result.capture(func() {
+              return std.process.wait(child);
+            });
+          }
+          if (std.result.is_err(waited)) {
+            std.result.capture(func() {
+              return std.process.kill(child, 9);
+            });
+            std.result.capture(func() {
+              return std.process.wait(child);
+            });
+          }
+        }
+        self.state.workers = [];
+        if (self.state.shared_state != null) {
+          self.state.served = self.state.shared_state.load("served");
+          self.state.shared_state.close();
+          self.state.shared_state = null;
+        }
+        if (self.state.work_dir != "") {
+          std.fs.remove(self.state.work_dir, {"recursive": true});
+          self.state.work_dir = "";
+        }
+        self.state.joined = true;
+        return self.state.served;
+      }
       if (self.model == "threads") {
         for (let worker in self.state.workers) {
           let result = worker.join(timeout_ms);
@@ -561,6 +807,11 @@ package server {
       self.state.joined = true;
       if (std.type.kind_of(served) == "int")
         self.state.served = served;
+      if (self.state.shared_state != null) {
+        self.state.served = self.state.shared_state.load("served");
+        self.state.shared_state.close();
+        self.state.shared_state = null;
+      }
       return self.state.served;
     }
 
@@ -570,12 +821,7 @@ package server {
     }
 
     func stop(self) {
-      if (self.model == "threads") {
-        if (self.state.shared_state != null)
-          self.state.shared_state.store("stopping", 1);
-        return;
-      }
-      self.state.stopping = true;
+      self._mark_stopping();
     }
 
     func shutdown(self, timeout_ms: int = 0): int {
@@ -584,20 +830,14 @@ package server {
     }
 
     func stats(self): dict {
-      let served = self.state.served;
-      let stopping = self.state.stopping;
-      if (self.model == "threads" && self.state.shared_state != null) {
-        served = self.state.shared_state.load("served");
-        stopping = self.state.shared_state.load("stopping") != 0;
-      }
       return {
         "model": self.model,
         "strategy": self.strategy,
         "protocol": self.protocol,
         "started": self.state.started,
         "joined": self.state.joined,
-        "stopping": stopping,
-        "served": served,
+        "stopping": self._stopping(),
+        "served": self._served_count(),
         "active_connections": self.state.active
       };
     }

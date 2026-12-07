@@ -268,3 +268,25 @@ def run_cases():
             assert reply == b"reply:thread\n", reply
         finally:
             stop_server(proc)
+
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        process_port = probe.getsockname()[1]
+        probe.close()
+        env = dict(os.environ, SKEIN_SERVER_PORT=str(process_port))
+        proc, port = start_server_file(
+            os.path.join(EXAMPLES_SERVER_DIR,
+                         "custom_line_protocol_processes.skein"),
+            "custom line protocol processes example", env=env)
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as client:
+                client.sendall(b"process\n")
+                reply = b""
+                while not reply.endswith(b"\n"):
+                    chunk = client.recv(64)
+                    if not chunk:
+                        break
+                    reply += chunk
+            assert reply == b"reply:process\n", reply
+        finally:
+            stop_server(proc)

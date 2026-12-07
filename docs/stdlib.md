@@ -3930,44 +3930,35 @@ server.serve(config)        -> int
 
 #### 自定义 Fiber 协议（G2）
 
-`std.server` 已支持 Fiber-only 用户协议 adapter：
+`std.server` 已支持 Fiber-only 用户协议 adapter。adapter 使用
+`dict[string, Callable]` 形式，便于 Fiber / Threads 复用和 closure 传输：
 
 ```skein
 import std;
 import std.server;
-import {ServerConnection} from std.server;
 
-struct LineProtocol {
-}
-
-impl LineProtocol {
-  func name(self): string { return "line"; }
-  func capabilities(self): dict { return {"line": true}; }
-  func open(self, connection: ServerConnection) {
-    return LineSession { connection: connection };
+let line_protocol = {
+  "name": func() { return "line"; },
+  "capabilities": func() { return {"line": true}; },
+  "open": func(connection) {
+    return {
+      "next": func() {
+        let line = connection.read_line(5000);
+        if (line == null) { return null; }
+        return {"protocol": "line", "body": line, "metadata": {}};
+      },
+      "respond": func(response) {
+        connection.write(response["body"]);
+      },
+      "close": func() {
+        connection.close();
+      }
+    };
   }
-}
-
-struct LineSession {
-  connection: ServerConnection;
-}
-
-impl LineSession {
-  func next(self) {
-    let line = self.connection.read_line(5000);
-    if (line == null) { return null; }
-    return {"protocol": "line", "body": line, "metadata": {}};
-  }
-  func respond(self, response) {
-    self.connection.write(response["body"]);
-  }
-  func close(self) {
-    self.connection.close();
-  }
-}
+};
 
 server.register_protocol("line", func(config) {
-  return LineProtocol {};
+  return line_protocol;
 });
 
 let srv = server.new({
@@ -3989,26 +3980,26 @@ server.new(config) -> HttpServer | Server
 协议工厂：
 
 ```text
-func(config) -> ServerProtocol
+func(config) -> ProtocolAdapter
 ```
 
-`ServerProtocol`：
+`ProtocolAdapter` 是 dict：
 
 ```text
-name() -> string
-capabilities() -> dict
-open(connection: ServerConnection) -> ProtocolSession
+"name":         func() -> string
+"capabilities": func() -> dict
+"open":         func(connection) -> ProtocolSession
 ```
 
-`ProtocolSession`：
+`ProtocolSession` 是 dict：
 
 ```text
-next() -> request | null      // 可用 result 包装错误
-respond(response)
-close()
+"next":    func() -> request | null      // 可用 result 包装错误
+"respond": func(response)
+"close":   func()
 ```
 
-`ServerConnection`：
+`ServerConnection` 继续保持 struct：
 
 ```text
 read([max_bytes[, timeout_ms]]) -> bytes | null

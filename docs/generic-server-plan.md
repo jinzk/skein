@@ -1,6 +1,6 @@
 # 通用 server host 计划
 
-状态：**G1、G2、G3 已完成；G4–G6 规划中**。
+状态：**G1、G2、G3 已完成；G4 需要 worker-script ABI 决策；G5–G6 规划中**。
 
 目标：把 `std.server` 从 HTTP 专用运行时推进为协议无关的 service host；HTTP/1.1、
 HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入。
@@ -190,8 +190,8 @@ HTTP adapter 通过 `start_http_server` 构造 connection handler 接入。
 ### G2：Fiber-only 用户协议（已完成）
 
 ```text
-ServerProtocol / ProtocolSession
-ServerConnection
+ProtocolAdapter / ProtocolSession（dict + Callable）
+ServerConnection（struct）
 register_protocol
 line/echo 示例
 不改变 HTTP adapter
@@ -201,8 +201,8 @@ line/echo 示例
 
 ```text
 lib/std/server.skein
-  ServerProtocol / ProtocolSession
-  ServerConnection
+  ProtocolAdapter / ProtocolSession（dict + Callable）
+  ServerConnection（struct）
   register_protocol / unregister_protocol
   Fiber script host
 examples/server/custom_line_protocol.skein
@@ -239,13 +239,61 @@ custom protocol
 
 不改变 HTTP 行为或公开配置。
 
-### G4：Threads / Processes
+### G4：Threads / Processes（设计已确认，待实现）
+
+目标：
 
 ```text
 通用 worker envelope
 adapter + handler 在 worker 内
 reuse_port + shared_state
 ```
+
+已确认的约束：
+
+```text
+struct method adapter 不能通过 spawn_function 传输
+standalone function payload 不能放入 Message
+process worker 不能共享父进程 closure / struct
+```
+
+因此统一方案为：
+
+```text
+协议接口统一为 dict[string, Callable]
+  adapter: name / capabilities / open
+  session: next / respond / close
+
+Fiber
+  inline dict adapter
+
+Threads
+  inline dict adapter
+  spawn_function 捕获 adapter + handler
+  reuse_port 每 worker 独立 listener
+
+Processes
+  entry.script worker
+  worker 脚本内部使用同一套 dict adapter
+  reuse_port + std.ipc.shared_state（POSIX）
+```
+
+这样：
+
+```text
+协议接口统一
+Fiber / Threads 不需要 worker 文件
+Processes 保留进程隔离
+```
+
+G4 实现顺序：
+
+```text
+1. fiber 协议 adapter 改为 dict + Callable（已完成）
+2. threads inline worker + spawn_function
+3. processes worker-script + reuse_port
+```
+
 
 ### G5：TLS ALPN 与多流
 

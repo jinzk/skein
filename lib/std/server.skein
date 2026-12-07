@@ -43,18 +43,6 @@ package server {
     }
   }
 
-  proto ProtocolSession {
-    func next(self);
-    func respond(self, response);
-    func close(self);
-  }
-
-  proto ServerProtocol {
-    func name(self): string;
-    func capabilities(self): dict;
-    func open(self, connection: ServerConnection);
-  }
-
   struct ServerState {
     protocol_object: any;
     handler: Callable;
@@ -86,6 +74,35 @@ package server {
     let kind = std.type.kind_of(value);
     return kind == "function" || kind == "builtin" ||
            kind == "method" || kind == "native";
+  }
+
+  func _field_callable(container, key: string, what: string) {
+    if (std.type.kind_of(container) != "dict") {
+      std.error.fail!(what + " container must be a dict");
+    }
+    let value = std.dict.get(container, key, null);
+    if (!_callable(value)) {
+      std.error.fail!(what + " must be callable");
+    }
+    return value;
+  }
+
+  func _check_adapter(adapter) {
+    if (std.type.kind_of(adapter) != "dict") {
+      std.error.fail!("ServerProtocol must be a dict of callables");
+    }
+    _field_callable(adapter, "name", "ServerProtocol.name");
+    _field_callable(adapter, "capabilities", "ServerProtocol.capabilities");
+    _field_callable(adapter, "open", "ServerProtocol.open");
+  }
+
+  func _check_session(session) {
+    if (std.type.kind_of(session) != "dict") {
+      std.error.fail!("ProtocolSession must be a dict of callables");
+    }
+    _field_callable(session, "next", "ProtocolSession.next");
+    _field_callable(session, "respond", "ProtocolSession.respond");
+    _field_callable(session, "close", "ProtocolSession.close");
   }
 
   func _int_option(options, key: string, fallback: int): int {
@@ -135,10 +152,7 @@ package server {
     let address = std.net.local_addr(listener);
 
     let protocol_object = factory(config);
-    if (!(protocol_object is ServerProtocol)) {
-      std.error.fail!(
-        "protocol factory must return a ServerProtocol implementation");
-    }
+    _check_adapter(protocol_object);
 
     let limits = std.dict.get(config, "limits", {});
     let max_requests = _int_option(limits, "max_requests", 0);
@@ -196,7 +210,9 @@ package server {
 
     func _run(self): int {
       let listener = self.listener["socket"];
-      let protocol = self.state.protocol_object as ServerProtocol;
+      let protocol = self.state.protocol_object;
+      let open_fn = _field_callable(
+        protocol, "open", "ServerProtocol.open");
       let handler = self.state.handler;
       let registry = self.state.registry;
 
@@ -228,23 +244,26 @@ package server {
         self.state.active = self.state.active + 1;
         let connection = ServerConnection { socket: socket };
         let opened = std.result.capture(func() {
-          return protocol.open(connection);
+          return open_fn(connection);
         });
         if (std.result.is_err(opened)) {
           self._close_connection(socket);
           continue;
         }
-        let opened_value = std.result.unwrap(opened);
-        let session = opened_value as ProtocolSession;
-        if (!(session is ProtocolSession)) {
+        let session = std.result.unwrap(opened);
+        if (std.type.kind_of(session) != "dict") {
           self._close_connection(socket);
           continue;
         }
+        _check_session(session);
+        let next_fn = session["next"];
+        let respond_fn = session["respond"];
+        let close_fn = session["close"];
 
         let per_connection = 0;
         while (!self.state.stopping && !std.sys.drain_requested()) {
           let next_result = std.result.capture(func() {
-            return session.next();
+            return next_fn();
           });
           if (std.result.is_err(next_result)) {
             break;
@@ -270,7 +289,7 @@ package server {
             response = std.result.unwrap(response);
           }
           let responded = std.result.capture(func() {
-            return session.respond(response);
+            return respond_fn(response);
           });
           if (std.result.is_err(responded)) {
             break;
@@ -283,7 +302,7 @@ package server {
         }
 
         std.result.capture(func() {
-          session.close();
+          close_fn();
         });
         self._close_connection(socket);
       }
@@ -342,8 +361,10 @@ package server {
     }
 
     func capabilities(self): dict {
-      let protocol = self.state.protocol_object as ServerProtocol;
-      let caps = protocol.capabilities();
+      let protocol = self.state.protocol_object;
+      let caps_fn = _field_callable(
+        protocol, "capabilities", "ServerProtocol.capabilities");
+      let caps = caps_fn();
       if (std.type.kind_of(caps) != "dict") {
         std.error.fail!("ServerProtocol.capabilities must return a dict");
       }

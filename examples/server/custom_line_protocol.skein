@@ -1,62 +1,44 @@
-// Fiber-only custom line protocol using std.server's protocol adapter API.
+// Fiber-only custom line protocol using std.server's callable adapter API.
 // Serves one request and exits; prints the bound port first.
 import std;
 import std.server;
-import {ServerConnection} from std.server;
 
-struct LineProtocol {
-}
-
-impl LineProtocol {
-  func name(self): string {
-    return "line";
-  }
-
-  func capabilities(self): dict {
-    return {"line": true, "keep_alive": true};
-  }
-
-  func open(self, connection: ServerConnection) {
-    return LineSession { connection: connection };
-  }
-}
-
-struct LineSession {
-  connection: ServerConnection;
-}
-
-impl LineSession {
-  func next(self) {
-    let line = self.connection.read_line(5000);
-    if (line == null) {
-      return null;
-    }
-    let text = std.string.trim(std.bytes.to_string(line));
-    if (text == "") {
-      return null;
-    }
+let line_protocol = {
+  "name": func() { return "line"; },
+  "capabilities": func() { return {"line": true, "keep_alive": true}; },
+  "open": func(connection) {
     return {
-      "protocol": "line",
-      "id": null,
-      "body": std.bytes.from_string(text),
-      "metadata": {}
+      "next": func() {
+        let line = connection.read_line(5000);
+        if (line == null) {
+          return null;
+        }
+        let text = std.string.trim(std.bytes.to_string(line));
+        if (text == "") {
+          return null;
+        }
+        return {
+          "protocol": "line",
+          "id": null,
+          "body": std.bytes.from_string(text),
+          "metadata": {}
+        };
+      },
+      "respond": func(response) {
+        connection.write(
+          std.bytes.from_string(
+            "reply:" + std.bytes.to_string(response["body"]) + "\n"),
+          5000);
+      },
+      "close": func() {
+        connection.close();
+      }
     };
   }
-
-  func respond(self, response) {
-    self.connection.write(
-      std.bytes.from_string(
-        "reply:" + std.bytes.to_string(response["body"]) + "\n"),
-      5000);
-  }
-
-  func close(self) {
-    self.connection.close();
-  }
-}
+};
 
 server.register_protocol("line", func(config) {
-  return LineProtocol {};
+  return line_protocol;
 });
 
 let srv = server.new({

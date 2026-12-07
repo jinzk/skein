@@ -362,7 +362,8 @@ package server {
   export func new(config) {
     let protocol = std.dict.get(config, "protocol", "auto");
     if (protocol == "auto" || protocol == "http1" || protocol == "http2") {
-      return std._server.new(config);
+      // Built-in HTTP adapter.  The native fast path stays in std.http.
+      return std.http.server(config);
     }
     return _custom_new(config);
   }

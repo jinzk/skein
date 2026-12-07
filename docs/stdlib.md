@@ -3920,6 +3920,8 @@ server.serve(config)        -> int
 规则：
 
 - `std.server` 负责服务生命周期、并发模型、策略、limits、caps 和统计；
+- 内置 `auto` / `http1` / `http2` 委托给 `std.http.server`（HTTP adapter）；
+  自定义协议名走 Skein script host；
 - HTTP 解析、TLS 握手、WebSocket、路由和 middleware 不在这一层；
 - `config` 形状与 `std.http.server` 相同，迁移期两者行为一致；
 - `std.http.server` 保留为长期兼容入口，文档和示例优先使用 `std.server`；

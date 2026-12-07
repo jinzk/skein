@@ -1,6 +1,6 @@
 # 通用 server host 计划
 
-状态：**G1、G2 已完成；G3–G6 规划中**。
+状态：**G1、G2、G3 已完成；G4–G6 规划中**。
 
 目标：把 `std.server` 从 HTTP 专用运行时推进为协议无关的 service host；HTTP/1.1、
 HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入。
@@ -217,12 +217,27 @@ tests/cases/server_api.py custom line protocol smoke
 仅明文 TCP
 ```
 
-### G3：HTTP adapter 接入通用 host
+### G3：HTTP adapter 接入通用 host（已完成）
 
 ```text
 std.http.server 成为 HTTP adapter
 HTTP/1 / HTTP/2 / TLS / WebSocket 回归
 ```
+
+已实现：
+
+```text
+std.server.new 的 auto / http1 / http2 分支
+  委托 std.http.server(config)
+
+std.http.server
+  继续使用 native HTTP runtime / fast path
+
+custom protocol
+  使用 lib/std/server.skein 的 Fiber script host
+```
+
+不改变 HTTP 行为或公开配置。
 
 ### G4：Threads / Processes
 

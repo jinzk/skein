@@ -743,6 +743,7 @@ value_t *build_namespace_impl() {
             {"udp_bind_async", B_net_udp_bind_async},
             {"udp_sendto_async", B_net_udp_sendto_async},
             {"udp_recvfrom_async", B_net_udp_recvfrom_async},
+            {"connection_registry", B_net_connection_registry},
         })));
 #ifdef SKEIN_ENABLE_FFI
     root->payload->items.push_back(std::make_pair(

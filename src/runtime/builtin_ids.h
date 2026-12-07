@@ -702,7 +702,9 @@ enum bifs {
     B_sys_drain_remaining_ms,
     B_sys_drain_expired,
     /* Appended POSIX std.ipc.shared_state entry. */
-    B_ipc_shared_open
+    B_ipc_shared_open,
+    /* Appended std.net connection registry. */
+    B_net_connection_registry
 };
 
 #endif

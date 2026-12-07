@@ -21,6 +21,7 @@ def run_cases():
     run_skein("ipc.skein")
     if sys.platform != "win32":
         run_skein("ipc_shared.skein")
+    run_skein("net_registry.skein")
     run_skein("complex.skein")
     check(
         "manifest native modules import directly",

@@ -491,6 +491,7 @@ add_library(skein_builtins STATIC
   src/builtins/http1_parser.cpp
   src/builtins/io.cpp
   src/builtins/net.cpp
+  src/builtins/net_registry.cpp
   src/builtins/password.cpp
   src/builtins/process_builtin.cpp
   src/builtins/process_spawn.cpp

@@ -2670,6 +2670,23 @@ udp_recvfrom_async(udp, size[, timeout_ms])                     → dict
 
 语义与 TCP `*_async` 一致；同一 socket 同时只允许一个 `udp_recvfrom_async`。
 
+连接跟踪：
+
+```text
+connection_registry() -> registry
+registry.add(connection)
+registry.remove(connection) -> bool
+registry.contains(connection) -> bool
+registry.size() -> int
+registry.close_all() -> int
+```
+
+- registry 持有连接引用，并把它们作为 GC 子节点；
+- `close_all()` 关闭当前所有连接并返回数量，之后 registry 可继续使用；
+- registry 销毁时也会关闭仍被跟踪的连接；
+- 适合自定义 server 在 drain 超时后统一关闭连接；
+- `remove` 只移除跟踪，不关闭连接。
+
 #### `std.net` 破坏性迁移表
 
 本次重构删除所有旧名，不保留别名：
@@ -6109,6 +6126,7 @@ std.net.tcp_send
 std.net.tcp_recv
 std.net.close
 std.net.tcp_shutdown
+std.net.connection_registry
 std.net.resolve
 std.net.local_addr
 std.net.tcp_peer_addr

@@ -35,6 +35,7 @@
 #include "native_artifact.h"
 #include "modfile.h"
 #include "net.h"
+#include "net_registry.h"
 #include "package.h"
 #include "password.h"
 #include "result.h"
@@ -639,6 +640,8 @@ struct value_t *call_builtin_inner(int functype,
         return module_native_builtin(args);
     if (functype >= B_net_tcp_connect && functype <= B_net_udp_recvfrom_async)
         return call_net_builtin(functype, args);
+    if (functype == B_net_connection_registry)
+        return call_net_registry_builtin(functype, args);
 #ifdef SKEIN_ENABLE_FFI
     if (functype >= B_ffi_open && functype <= B_ffi_declare)
         return call_ffi_builtin(functype, args);

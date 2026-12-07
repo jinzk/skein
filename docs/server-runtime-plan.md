@@ -1,6 +1,6 @@
 # server runtime 基础能力抽取计划
 
-状态：**S1、S2 已完成；S3–S6 规划中，未排期**。
+状态：**S1–S3 已完成；S4–S6 规划中，未排期**。
 
 目标：让用户可以基于基础库实现自己的服务，而不依赖 `std.server`；同时保持
 `std.server` 作为 HTTP 服务运行时。`std.server` 已有的服务编排能力不整体下沉，
@@ -197,26 +197,40 @@ Windows 跳过
 
 风险：中。暂不用于替换 `std.server` 内部热路径。
 
-## 5. S3：连接跟踪 / 强制关闭（可选）
+## 5. S3：连接跟踪 / 强制关闭（已完成，最小实现）
 
 ### 目标
 
 让自定义服务器也能实现 drain 超时后的连接强制关闭。
 
-### 候选 API
+### API
 
 ```text
 std.net.connection_registry() -> registry
-registry.add(socket)
-registry.remove(socket)
-registry.close_all()
-registry.size()
+registry.add(connection)
+registry.remove(connection) -> bool
+registry.contains(connection) -> bool
+registry.size() -> int
+registry.close_all() -> int
 ```
 
-### 决策
+已实现：
 
-先不实现，除非出现真实的自定义 server drain 需求。用户可以用自己的
-`list[socket]` / task 列表实现同等逻辑。
+```text
+src/builtins/net_registry.cpp
+src/builtins/net_registry.h
+tests/skein/net_registry.skein
+```
+
+### 语义
+
+- registry 持有连接引用，并作为 GC 子节点访问；
+- `close_all()` 关闭所有跟踪连接并返回数量，registry 可继续使用；
+- registry 销毁时关闭仍被跟踪的连接；
+- `remove()` 只移除跟踪，不关闭连接；
+- 连接身份按底层 native handle 判断。
+
+风险：低。用户仍可选择自己维护连接列表。
 
 ## 6. S4：HTTP/2 低层 server 会话
 

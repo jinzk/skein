@@ -1540,7 +1540,8 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
             {text(), integer_type, integer_type, text()}, tcp_socket_type, 2);
     if (path == "std.net.tcp_listen")
         return poly_builtin(
-            {text(), integer_type, integer_type, text()}, tcp_listener_type, 2);
+            {text(), integer_type, integer_type, text(), dict_any},
+            tcp_listener_type, 3);
     if (path == "std.net.tcp_accept")
         return poly_builtin({listener_type, integer_type}, tcp_socket_type, 1);
     if (path == "std.net.tcp_send")

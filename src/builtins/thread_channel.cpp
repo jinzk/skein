@@ -2505,6 +2505,19 @@ static void collect_upvalue_use(const skein::bc::Proto &proto,
         if (it != by_name.end())
             used[it->second] = true;
     };
+    /*
+     * A nested closure may be the only user of an upvalue.  The enclosing
+     * bytecode still has to transfer it so the closure can capture it.
+     */
+    for (const skein::bc::Constant &constant : proto.consts) {
+        if (constant.kind != skein::bc::ConstantKind::Function ||
+            !constant.function)
+            continue;
+        std::vector<std::string> nested_names;
+        skein_vm_collect_nested_upvalue_names(constant.function, nested_names);
+        for (const std::string &name : nested_names)
+            note_name(name);
+    }
     for (const skein::bc::Instr &ins : proto.code) {
         switch ((skein::bc::Op)ins.op) {
             case skein::bc::Op::LoadName:
@@ -3529,8 +3542,14 @@ struct value_t *thread_spawn_function(
         yyerror("std.thread.spawn_function: %s", builder.error.c_str());
         return nullptr;
     }
+    std::vector<thread_transfer_type> types;
+    if (!skein_vm_collect_thread_types(entry, globals, modules, types,
+                                       builder.error)) {
+        yyerror("std.thread.spawn_function: %s", builder.error.c_str());
+        return nullptr;
+    }
     return thread_spawn_payload(std::move(entry), std::move(globals),
-                                std::move(modules), {},
+                                std::move(modules), std::move(types),
                                 args[1], "std.thread.spawn_function");
 }
 

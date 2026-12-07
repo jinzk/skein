@@ -3928,7 +3928,7 @@ server.serve(config)        -> int
   `std.server` 配置与 runtime 已在 `http_server.cpp` 落地，fiber serve loop
   仍留在 `http.cpp`；剩余条件触发项见 [`network-plan.md`](network-plan.md)。
 
-#### 自定义 Fiber 协议（G2）
+#### 自定义协议（G2 / G4 Threads）
 
 `std.server` 已支持 Fiber-only 用户协议 adapter。adapter 使用
 `dict[string, Callable]` 形式，便于 Fiber / Threads 复用和 closure 传输：
@@ -4015,12 +4015,45 @@ alpn() -> string
 G2 限制：
 
 ```text
-仅 model = "fiber"
-仅 strategy = "dispatch"
-仅明文 TCP；TLS / ALPN / threads / processes 在后续阶段
+仅明文 TCP；TLS / ALPN / processes 在后续阶段
 ```
 
 可运行示例见 [`examples/server/custom_line_protocol.skein`](../examples/server/custom_line_protocol.skein)。
+
+##### Threads + reuse_port
+
+`model: "threads"` 使用同一套 `dict + Callable` adapter，通过
+`std.thread.spawn_function` 把 adapter、handler 和 `ServerConnection`
+类型一起送入 worker。每个 worker 使用 `reuse_port` 独立 accept：
+
+```skein
+let srv = server.new({
+  "model": "threads",
+  "strategy": "reuse_port",
+  "protocol": "line",
+  "workers": 2,
+  "listen": {"host": "127.0.0.1", "port": 8080},
+  "handler": func(request) { return {"body": request["body"]}; }
+});
+```
+
+约束：
+
+```text
+必须显式指定 listen.port（不能使用 0）
+workers 必须为正整数
+POSIX 平台；worker 计数与停止标志使用 std.ipc.shared_state
+strategy 固定为 "reuse_port"
+```
+
+`serve()` 会等待所有 worker 退出并返回总请求数；`stop()` 通过共享
+`stopping` 标志通知 worker；`shutdown(timeout_ms)` 等价于
+`stop()` + `join()`。
+
+可运行示例见
+[`examples/server/custom_line_protocol_threads.skein`](../examples/server/custom_line_protocol_threads.skein)。
+
+`model: "processes"` 仍需要 worker-script（G4b），当前会返回明确错误。
 
 ### 5.4 TLS
 

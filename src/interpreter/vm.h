@@ -214,12 +214,26 @@ bool skein_vm_apply_thread_types(
     const std::vector<struct thread_transfer_type> &types,
     std::string &error);
 
+/* Collect free-variable names actually read by a function value's nested
+ * closures.  Only names loaded through upvalue opcodes are reported so a
+ * worker does not have to transfer unused enclosing bindings. */
+void skein_vm_collect_nested_upvalue_names(
+    const std::shared_ptr<struct function_code> &code,
+    std::vector<std::string> &names);
+
 /* Serialize a prepared thread payload into a portable byte stream. */
 bool skein_vm_serialize_thread_payload(
     const std::shared_ptr<struct thread_transfer_function> &entry,
     const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
     const std::vector<struct thread_transfer_module> &modules,
     std::string &bytes, std::string &error);
+
+/* Collect the struct/enum metadata required by an in-process thread entry. */
+bool skein_vm_collect_thread_types(
+    const std::shared_ptr<struct thread_transfer_function> &entry,
+    const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
+    const std::vector<struct thread_transfer_module> &modules,
+    std::vector<struct thread_transfer_type> &types, std::string &error);
 
 /* Serialize a data-only Message payload for process IPC. */
 bool skein_vm_serialize_message_payload(const struct value_t *value,

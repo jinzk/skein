@@ -889,6 +889,19 @@ void collect_used_upvalues(const skein::bc::Proto &proto,
         if (it != by_name.end())
             used[it->second] = true;
     };
+    /*
+     * Nested closures capture free variables through this function's upvalue
+     * slots even when the enclosing bytecode never loads them directly.
+     */
+    for (const skein::bc::Constant &constant : proto.consts) {
+        if (constant.kind != skein::bc::ConstantKind::Function ||
+            !constant.function)
+            continue;
+        std::vector<std::string> nested_names;
+        skein_vm_collect_nested_upvalue_names(constant.function, nested_names);
+        for (const std::string &name : nested_names)
+            note_name(name);
+    }
     for (const skein::bc::Instr &ins : proto.code) {
         switch ((skein::bc::Op)ins.op) {
         case skein::bc::Op::LoadName:
@@ -1378,6 +1391,39 @@ bool collect_transfer_types(const thread_transfer_value &value,
     return true;
 }
 
+static struct_def *lookup_proto_struct(const skein::bc::Proto &proto,
+                                       const std::string &source,
+                                       const std::string &name) {
+    struct_def *def =
+        structtype_find_struct(source.c_str(), name.c_str());
+    if (def)
+        return def;
+    structtype_lookup_result result;
+    std::string lookup_error;
+    auto status = structtype_lookup_type(source.c_str(), proto.package.c_str(),
+                                         name.c_str(), result, lookup_error);
+    if (status == STRUCTTYPE_LOOKUP_FOUND &&
+        result.kind == STRUCTTYPE_LOOKUP_STRUCT)
+        return result.structure;
+    return nullptr;
+}
+
+static enum_def *lookup_proto_enum(const skein::bc::Proto &proto,
+                                   const std::string &source,
+                                   const std::string &name) {
+    enum_def *def = structtype_find_enum(source.c_str(), name.c_str());
+    if (def)
+        return def;
+    structtype_lookup_result result;
+    std::string lookup_error;
+    if (structtype_lookup_type(source.c_str(), proto.package.c_str(),
+                               name.c_str(), result, lookup_error) ==
+            STRUCTTYPE_LOOKUP_FOUND &&
+        result.kind == STRUCTTYPE_LOOKUP_ENUM)
+        return result.enumeration;
+    return nullptr;
+}
+
 bool collect_proto_types(const skein::bc::Proto &proto, type_map &types,
                          std::vector<type_record> &order, int depth,
                          std::string &error,
@@ -1394,26 +1440,24 @@ bool collect_proto_types(const skein::bc::Proto &proto, type_map &types,
     for (const skein::bc::ConstructDesc &construct : proto.constructs) {
         if (construct.variant.empty()) {
             if (!note_type(types, order,
-                           structtype_find_struct(construct.source.c_str(),
-                                                  construct.name.c_str()),
+                           lookup_proto_struct(proto, construct.source,
+                                               construct.name),
                            error, context))
                 return false;
         } else {
             if (!note_type(types, order,
-                           structtype_find_enum(construct.source.c_str(),
-                                                construct.name.c_str()),
+                           lookup_proto_enum(proto, construct.source,
+                                             construct.name),
                            error, context))
                 return false;
         }
     }
     for (const skein::bc::FieldOrEnumDesc &field : proto.field_or_enum) {
         if (!note_type(types, order,
-                       structtype_find_struct(field.source.c_str(),
-                                              field.base.c_str()),
+                       lookup_proto_struct(proto, field.source, field.base),
                        error, context) ||
             !note_type(types, order,
-                       structtype_find_enum(field.source.c_str(),
-                                            field.base.c_str()),
+                       lookup_proto_enum(proto, field.source, field.base),
                        error, context))
             return false;
     }
@@ -3349,23 +3393,15 @@ void collect_transfer(
     }
 }
 
-} // namespace
-
-bool skein_vm_serialize_thread_payload(
-    const std::shared_ptr<struct thread_transfer_function> &entry,
+bool build_thread_payload_types(
+    const std::shared_ptr<thread_transfer_function> &entry,
     const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
-    const std::vector<struct thread_transfer_module> &modules,
-    std::string &bytes, std::string &error) {
-    if (!entry || !entry->proto) {
-        error = "invalid thread payload entry";
-        return false;
-    }
-    g_inline_function_payloads.clear();
-    struct inline_map_guard {
-        ~inline_map_guard() { g_inline_function_payloads.clear(); }
-    } inline_guard;
-    std::unordered_map<const thread_transfer_function *, uint32_t> ids;
-    std::vector<std::shared_ptr<thread_transfer_function>> order;
+    const std::vector<thread_transfer_module> &modules,
+    std::unordered_map<const thread_transfer_function *, uint32_t> &ids,
+    std::vector<std::shared_ptr<thread_transfer_function>> &order,
+    std::vector<type_record> &type_order,
+    std::vector<std::pair<std::string, thread_transfer_value>> &all_globals,
+    std::string &error) {
     thread_transfer_value entry_value;
     entry_value.kind = thread_transfer_value::Kind::Function;
     entry_value.function = entry;
@@ -3385,9 +3421,7 @@ bool skein_vm_serialize_thread_payload(
     }
 
     type_map types;
-    std::vector<type_record> type_order;
-    std::vector<std::pair<std::string, thread_transfer_value>> all_globals =
-        globals;
+    all_globals = globals;
     std::unordered_set<std::string> global_names;
     for (const auto &item : globals)
         global_names.insert(item.first);
@@ -3501,6 +3535,31 @@ bool skein_vm_serialize_thread_payload(
         last_types = type_order.size();
         last_globals = all_globals.size();
     }
+    return true;
+}
+
+} // namespace
+
+bool skein_vm_serialize_thread_payload(
+    const std::shared_ptr<struct thread_transfer_function> &entry,
+    const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
+    const std::vector<struct thread_transfer_module> &modules,
+    std::string &bytes, std::string &error) {
+    if (!entry || !entry->proto) {
+        error = "invalid thread payload entry";
+        return false;
+    }
+    g_inline_function_payloads.clear();
+    struct inline_map_guard {
+        ~inline_map_guard() { g_inline_function_payloads.clear(); }
+    } inline_guard;
+    std::unordered_map<const thread_transfer_function *, uint32_t> ids;
+    std::vector<std::shared_ptr<thread_transfer_function>> order;
+    std::vector<type_record> type_order;
+    std::vector<std::pair<std::string, thread_transfer_value>> all_globals;
+    if (!build_thread_payload_types(entry, globals, modules, ids, order,
+                                    type_order, all_globals, error))
+        return false;
 
     writer out;
     out.u32(kPayloadMagic);
@@ -3558,6 +3617,71 @@ bool skein_vm_serialize_thread_payload(
             return false;
     }
     bytes = std::move(out.data);
+    return true;
+}
+
+
+bool skein_vm_collect_thread_types(
+    const std::shared_ptr<struct thread_transfer_function> &entry,
+    const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
+    const std::vector<struct thread_transfer_module> &modules,
+    std::vector<struct thread_transfer_type> &types, std::string &error) {
+    if (!entry || !entry->proto) {
+        error = "invalid thread payload entry";
+        return false;
+    }
+    g_inline_function_payloads.clear();
+    struct inline_map_guard {
+        ~inline_map_guard() { g_inline_function_payloads.clear(); }
+    } inline_guard;
+    std::unordered_map<const thread_transfer_function *, uint32_t> ids;
+    std::vector<std::shared_ptr<thread_transfer_function>> order;
+    std::vector<type_record> type_order;
+    std::vector<std::pair<std::string, thread_transfer_value>> all_globals;
+    if (!build_thread_payload_types(entry, globals, modules, ids, order,
+                                    type_order, all_globals, error))
+        return false;
+    writer out;
+    if (!write_type_metadata(out, type_order, ids, error))
+        return false;
+    reader in(out.data);
+    if (!read_type_metadata(in, types, error))
+        return false;
+    for (thread_transfer_type &type : types) {
+        for (thread_transfer_type_field &field : type.fields) {
+            if (!field.has_default)
+                continue;
+            if (field.default_index >= order.size()) {
+                error = "thread payload field default index is out of range";
+                return false;
+            }
+            field.default_function = order[field.default_index];
+        }
+        for (thread_transfer_type_variant &variant : type.variants) {
+            for (thread_transfer_type_field &field : variant.fields) {
+                if (!field.has_default)
+                    continue;
+                if (field.default_index >= order.size()) {
+                    error =
+                        "thread payload field default index is out of range";
+                    return false;
+                }
+                field.default_function = order[field.default_index];
+            }
+        }
+        if (type.method_indices.size() != type.methods.size()) {
+            error = "thread payload method table is inconsistent";
+            return false;
+        }
+        for (std::size_t i = 0; i < type.methods.size(); ++i) {
+            uint32_t index = type.method_indices[i];
+            if (index >= order.size()) {
+                error = "thread payload method index is out of range";
+                return false;
+            }
+            type.methods[i].second = order[index];
+        }
+    }
     return true;
 }
 

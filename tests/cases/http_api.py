@@ -37,7 +37,7 @@ def start_server(source, label):
     return proc, int(line)
 
 
-def start_server_file(path, label):
+def start_server_file(path, label, env=None):
     proc = subprocess.Popen(
         [BIN, path],
         stdin=subprocess.DEVNULL,
@@ -45,6 +45,7 @@ def start_server_file(path, label):
         stderr=subprocess.PIPE,
         text=True,
         encoding="utf-8",
+        env=env,
     )
     line = proc.stdout.readline().strip()
     if not line.isdigit():

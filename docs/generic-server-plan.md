@@ -1,6 +1,6 @@
 # 通用 server host 计划
 
-状态：**G1、G2、G3 已完成；G4 需要 worker-script ABI 决策；G5–G6 规划中**。
+状态：**G1、G2、G3 和 G4 Threads 已完成；G4 Processes 需要 worker-script；G5–G6 规划中**。
 
 目标：把 `std.server` 从 HTTP 专用运行时推进为协议无关的 service host；HTTP/1.1、
 HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入。
@@ -239,7 +239,7 @@ custom protocol
 
 不改变 HTTP 行为或公开配置。
 
-### G4：Threads / Processes（设计已确认，待实现）
+### G4：Threads / Processes（Threads 已完成，Processes 待实现）
 
 目标：
 
@@ -290,9 +290,41 @@ G4 实现顺序：
 
 ```text
 1. fiber 协议 adapter 改为 dict + Callable（已完成）
-2. threads inline worker + spawn_function
+2. threads inline worker + spawn_function（已完成）
 3. processes worker-script + reuse_port
 ```
+
+Threads 已实现：
+
+```text
+lib/std/server.skein
+  model = "threads"
+  strategy = "reuse_port"
+  workers + listen.port
+  std.ipc.shared_state 共享 stopping / served（POSIX）
+  每 worker 独立 tcp_listen(reuse_port) + accept
+examples/server/custom_line_protocol_threads.skein
+tests/cases/server_api.py threads smoke
+```
+
+支撑修复：
+
+```text
+spawn_function 现在携带嵌套闭包所需 upvalue
+spawn_function 现在收集并应用 proto 中引用的 struct/enum 类型
+跨 source 的 struct 类型通过 import 解析
+```
+
+Threads 限制：
+
+```text
+必须显式 listen.port
+仅 POSIX（shared_state）
+仅明文 TCP
+仅 strategy = "reuse_port"
+```
+
+Processes 仍需要 worker-script 契约。
 
 
 ### G5：TLS ALPN 与多流

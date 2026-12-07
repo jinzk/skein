@@ -245,3 +245,26 @@ def run_cases():
         assert reply == b"reply:hello\n", reply
     finally:
         stop_server(proc)
+
+    if has_reuse:
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        thread_port = probe.getsockname()[1]
+        probe.close()
+        env = dict(os.environ, SKEIN_SERVER_PORT=str(thread_port))
+        proc, port = start_server_file(
+            os.path.join(EXAMPLES_SERVER_DIR,
+                         "custom_line_protocol_threads.skein"),
+            "custom line protocol threads example", env=env)
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+                client.sendall(b"thread\n")
+                reply = b""
+                while not reply.endswith(b"\n"):
+                    chunk = client.recv(64)
+                    if not chunk:
+                        break
+                    reply += chunk
+            assert reply == b"reply:thread\n", reply
+        finally:
+            stop_server(proc)

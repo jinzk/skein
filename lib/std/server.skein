@@ -1,5 +1,6 @@
 package server {
   import std;
+  import std.path;
 
   // ---------------------------------------------------------------------------
   // Generic Fiber-only protocol host (G2)
@@ -57,6 +58,13 @@ package server {
     max_per_connection: int = 0;
     max_connections: int = 0;
     idle_timeout_ms: int = 0;
+    worker_count: int = 1;
+    host: string = "127.0.0.1";
+    port: int = 0;
+    workers: list = [];
+    shared_state: any = null;
+    shared_path: string = "";
+    work_dir: string = "";
     config: dict;
   }
 
@@ -115,15 +123,33 @@ package server {
 
   func _custom_new(config) {
     let model = std.dict.get(config, "model", "fiber");
-    if (model != "fiber") {
+    if (model == "processes") {
       std.error.fail!(
-        "custom protocols currently require model \"fiber\" (G2)");
+        "custom protocols for model \"processes\" require worker-script (G4b)");
     }
-    let strategy = std.dict.get(config, "strategy", "dispatch");
-    if (strategy != "dispatch") {
+    if (model != "fiber" && model != "threads") {
       std.error.fail!(
-        "custom protocols currently require strategy \"dispatch\" (G2)");
+        "custom protocols currently require model \"fiber\" or \"threads\"");
     }
+    let strategy = std.dict.get(config, "strategy", null);
+    if (strategy == null) {
+      strategy = "dispatch";
+      if (model == "threads")
+        strategy = "reuse_port";
+    }
+    if (model == "fiber" && strategy != "dispatch") {
+      std.error.fail!(
+        "fiber custom protocols require strategy \"dispatch\"");
+    }
+    if (model == "threads" && strategy != "reuse_port") {
+      std.error.fail!(
+        "threads custom protocols require strategy \"reuse_port\"");
+    }
+    if (model == "threads" && !std.sys.os_info()["reuse_port"]) {
+      std.error.fail!(
+        "threads custom protocols require reuse_port support");
+    }
+
     let protocol = std.dict.get(config, "protocol", "");
     if (!(protocol is string) || protocol == "") {
       std.error.fail!("custom server requires a protocol name");
@@ -148,8 +174,6 @@ package server {
     if (!(host is string) || !(port is int) || port < 0 || port > 65535) {
       std.error.fail!("std.server listen must contain host and port");
     }
-    let listener = std.net.tcp_listen(host, port);
-    let address = std.net.local_addr(listener);
 
     let protocol_object = factory(config);
     _check_adapter(protocol_object);
@@ -159,7 +183,50 @@ package server {
     let max_per_connection = _int_option(limits, "max_per_connection", 0);
     let max_connections = _int_option(limits, "max_connections", 0);
     let idle_timeout_ms = _int_option(limits, "idle_timeout_ms", 0);
+    let worker_count = _int_option(config, "workers", 1);
 
+    if (model == "fiber") {
+      let listener = std.net.tcp_listen(host, port);
+      let address = std.net.local_addr(listener);
+      let state = ref ServerState {
+        protocol_object: protocol_object,
+        handler: handler as Callable,
+        registry: std.net.connection_registry(),
+        max_requests: max_requests,
+        max_per_connection: max_per_connection,
+        max_connections: max_connections,
+        idle_timeout_ms: idle_timeout_ms,
+        worker_count: 1,
+        host: host,
+        port: address["port"],
+        config: config
+      };
+      return ref Server {
+        model: "fiber",
+        strategy: "dispatch",
+        protocol: protocol,
+        listener: {
+          "socket": listener,
+          "host": host,
+          "port": address["port"]
+        },
+        state: state
+      };
+    }
+
+    if (port <= 0) {
+      std.error.fail!(
+        "threads custom protocols require an explicit listen port");
+    }
+    if (worker_count <= 0) {
+      std.error.fail!("std.server workers must be positive");
+    }
+    let work_dir = std.fs.mkdtemp({"prefix": "skein_server_shared_"});
+    let shared_path = std.path.join([work_dir, "server.state"]);
+    let shared = std._ipc_shared.open(shared_path, {
+      "create": true,
+      "slots": ["stopping", "served"]
+    });
     let state = ref ServerState {
       protocol_object: protocol_object,
       handler: handler as Callable,
@@ -168,17 +235,19 @@ package server {
       max_per_connection: max_per_connection,
       max_connections: max_connections,
       idle_timeout_ms: idle_timeout_ms,
+      worker_count: worker_count,
+      host: host,
+      port: port,
+      shared_state: shared,
+      shared_path: shared_path,
+      work_dir: work_dir,
       config: config
     };
     return ref Server {
-      model: "fiber",
-      strategy: "dispatch",
+      model: "threads",
+      strategy: "reuse_port",
       protocol: protocol,
-      listener: {
-        "socket": listener,
-        "host": host,
-        "port": address["port"]
-      },
+      listener: {"host": host, "port": port},
       state: state
     };
   }
@@ -316,15 +385,177 @@ package server {
       if (self.state.started)
         return;
       self.state.started = true;
+      if (self.model == "threads") {
+        let adapter = self.state.protocol_object;
+        let handler = self.state.handler;
+        let shared_path = self.state.shared_path;
+        let host = self.state.host;
+        let port = self.state.port;
+        let max_requests = self.state.max_requests;
+        let max_per_connection = self.state.max_per_connection;
+        let worker = func(ctx) {
+          let shared = std._ipc_shared.open(
+            shared_path, {"slots": ["stopping", "served"]});
+          let listener = std.net.tcp_listen(
+            host, port, 0, "any", {"reuse_port": true});
+          let registry = std.net.connection_registry();
+          let open_fn = adapter["open"];
+          if (std.type.kind_of(open_fn) != "function" &&
+              std.type.kind_of(open_fn) != "builtin" &&
+              std.type.kind_of(open_fn) != "native" &&
+              std.type.kind_of(open_fn) != "method") {
+            std.error.fail!("ServerProtocol.open must be callable");
+          }
+          while (shared.load("stopping") == 0 &&
+                 !std.sys.drain_requested()) {
+            if (max_requests > 0 &&
+                shared.load("served") >= max_requests)
+              break;
+            let accepted = std.result.capture(func() {
+              return std.net.tcp_accept(listener, 50);
+            });
+            if (std.result.is_err(accepted)) {
+              if (shared.load("stopping") != 0 ||
+                  std.sys.drain_requested())
+                break;
+              continue;
+            }
+            let socket = std.result.unwrap(accepted);
+            if (shared.load("stopping") != 0 ||
+                std.sys.drain_requested()) {
+              std.io.close(socket);
+              break;
+            }
+            registry.add(socket);
+            let connection = ServerConnection { socket: socket };
+            let opened = std.result.capture(func() {
+              return open_fn(connection);
+            });
+            if (std.result.is_err(opened)) {
+              registry.remove(socket);
+              std.io.close(socket);
+              continue;
+            }
+            let session = std.result.unwrap(opened);
+            if (std.type.kind_of(session) != "dict") {
+              registry.remove(socket);
+              std.io.close(socket);
+              continue;
+            }
+            let next_fn = session["next"];
+            let respond_fn = session["respond"];
+            let close_fn = session["close"];
+            if (std.type.kind_of(next_fn) != "function" &&
+                std.type.kind_of(next_fn) != "builtin" &&
+                std.type.kind_of(next_fn) != "native" &&
+                std.type.kind_of(next_fn) != "method") {
+              std.error.fail!("ProtocolSession.next must be callable");
+            }
+            if (std.type.kind_of(respond_fn) != "function" &&
+                std.type.kind_of(respond_fn) != "builtin" &&
+                std.type.kind_of(respond_fn) != "native" &&
+                std.type.kind_of(respond_fn) != "method") {
+              std.error.fail!("ProtocolSession.respond must be callable");
+            }
+            if (std.type.kind_of(close_fn) != "function" &&
+                std.type.kind_of(close_fn) != "builtin" &&
+                std.type.kind_of(close_fn) != "native" &&
+                std.type.kind_of(close_fn) != "method") {
+              std.error.fail!("ProtocolSession.close must be callable");
+            }
+
+            let per_connection = 0;
+            while (shared.load("stopping") == 0 &&
+                   !std.sys.drain_requested()) {
+              let next_result = std.result.capture(func() {
+                return next_fn();
+              });
+              if (std.result.is_err(next_result))
+                break;
+              let request = std.result.unwrap(next_result);
+              if (request == null)
+                break;
+              if (std.type.kind_of(request) == "result") {
+                if (std.result.is_err(request))
+                  break;
+                request = std.result.unwrap(request);
+              }
+              let response_result = std.result.capture(func() {
+                return handler(request);
+              });
+              if (std.result.is_err(response_result))
+                break;
+              let response = std.result.unwrap(response_result);
+              if (std.type.kind_of(response) == "result") {
+                if (std.result.is_err(response))
+                  break;
+                response = std.result.unwrap(response);
+              }
+              let responded = std.result.capture(func() {
+                return respond_fn(response);
+              });
+              if (std.result.is_err(responded))
+                break;
+              let served = shared.fetch_add("served", 1) + 1;
+              per_connection = per_connection + 1;
+              if (max_requests > 0 && served >= max_requests) {
+                shared.store("stopping", 1);
+                break;
+              }
+              if (max_per_connection > 0 &&
+                  per_connection >= max_per_connection)
+                break;
+            }
+            std.result.capture(func() {
+              close_fn();
+            });
+            registry.remove(socket);
+            std.io.close(socket);
+          }
+          std.net.close(listener);
+          registry.close_all();
+          let served = shared.load("served");
+          shared.close();
+          return served;
+        };
+        for (let i = 0; i < self.state.worker_count; i = i + 1) {
+          let thread = std.thread.spawn_function(
+            worker, std.thread.Message.from({}));
+          self.state.workers = std.list.append(self.state.workers, thread);
+        }
+        return;
+      }
       self.state.task = std.task.launch(func() {
         return self._run();
       });
     }
 
     func join(self, timeout_ms: int = 0): int {
-      if (self.state.task == null)
-        return self.state.served;
       if (self.state.joined)
+        return self.state.served;
+      if (self.model == "threads") {
+        for (let worker in self.state.workers) {
+          let result = worker.join(timeout_ms);
+          if (std.type.kind_of(result) == "dict" &&
+              result["ok"] == false) {
+            std.error.fail!(
+              "thread server worker failed: " + str(result["error"]));
+          }
+        }
+        if (self.state.shared_state != null) {
+          let served = self.state.shared_state.load("served");
+          self.state.served = served;
+          self.state.shared_state.close();
+          self.state.shared_state = null;
+        }
+        if (self.state.work_dir != "") {
+          std.fs.remove(self.state.work_dir, {"recursive": true});
+          self.state.work_dir = "";
+        }
+        self.state.joined = true;
+        return self.state.served;
+      }
+      if (self.state.task == null)
         return self.state.served;
       let served = std.task.wait(self.state.task, timeout_ms);
       self.state.joined = true;
@@ -339,6 +570,11 @@ package server {
     }
 
     func stop(self) {
+      if (self.model == "threads") {
+        if (self.state.shared_state != null)
+          self.state.shared_state.store("stopping", 1);
+        return;
+      }
       self.state.stopping = true;
     }
 
@@ -348,14 +584,20 @@ package server {
     }
 
     func stats(self): dict {
+      let served = self.state.served;
+      let stopping = self.state.stopping;
+      if (self.model == "threads" && self.state.shared_state != null) {
+        served = self.state.shared_state.load("served");
+        stopping = self.state.shared_state.load("stopping") != 0;
+      }
       return {
         "model": self.model,
         "strategy": self.strategy,
         "protocol": self.protocol,
         "started": self.state.started,
         "joined": self.state.joined,
-        "stopping": self.state.stopping,
-        "served": self.state.served,
+        "stopping": stopping,
+        "served": served,
         "active_connections": self.state.active
       };
     }
@@ -373,9 +615,15 @@ package server {
       caps["strategy"] = self.strategy;
       caps["protocol"] = self.protocol;
       caps["platform"] = std.sys.os_info()["name"];
-      caps["strategies"] = ["dispatch"];
-      caps["dispatch"] = true;
-      caps["reuse_port"] = false;
+      if (self.strategy == "reuse_port") {
+        caps["strategies"] = ["reuse_port"];
+        caps["dispatch"] = false;
+        caps["reuse_port"] = true;
+      } else {
+        caps["strategies"] = ["dispatch"];
+        caps["dispatch"] = true;
+        caps["reuse_port"] = false;
+      }
       return caps;
     }
   }

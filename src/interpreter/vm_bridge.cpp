@@ -1315,6 +1315,32 @@ static std::shared_ptr<skein::bc::Proto> clone_thread_proto(
     return copy;
 }
 
+/*
+ * Nested function bodies are stored in a thread-local AST map on the sender.
+ * A worker thread creating such a closure has neither the AST nor a compiled
+ * proto, so compile nested function constants on the sender and cache their
+ * protos before the transfer.  cache_for() then clones those protos in the
+ * worker thread.
+ */
+static void prepare_nested_thread_function_protos(
+    const skein::bc::Proto &proto,
+    std::unordered_set<const function_code *> &visiting) {
+    for (const skein::bc::Constant &constant : proto.consts) {
+        if (constant.kind != skein::bc::ConstantKind::Function ||
+            !constant.function)
+            continue;
+        const function_code *raw = constant.function.get();
+        if (!visiting.insert(raw).second)
+            continue;
+        std::shared_ptr<function_def> nested = std::make_shared<function_def>();
+        nested->code = constant.function;
+        skein::bc::ProtoPtr compiled = prepare_function_body(nested);
+        if (compiled)
+            prepare_nested_thread_function_protos(*compiled, visiting);
+        visiting.erase(raw);
+    }
+}
+
 static bool validate_transferable_body(
     const skein::bc::ProtoPtr &source, const char *what,
     std::string &error) {
@@ -1353,6 +1379,10 @@ bool skein_vm_prepare_thread_proto(
     }
     if (!validate_transferable_body(source, "thread entry", error))
         return false;
+    {
+        std::unordered_set<const function_code *> visiting;
+        prepare_nested_thread_function_protos(*source, visiting);
+    }
     std::shared_ptr<skein::bc::Proto> copy = clone_thread_proto(source);
     recover_ast_proto_upvalues(def, *copy);
     proto = std::move(copy);
@@ -1398,6 +1428,10 @@ bool skein_vm_prepare_thread_helper(
     }
     if (!validate_transferable_body(source, "entry function value", error))
         return false;
+    {
+        std::unordered_set<const function_code *> visiting;
+        prepare_nested_thread_function_protos(*source, visiting);
+    }
     std::shared_ptr<skein::bc::Proto> copy = clone_thread_proto(source);
     recover_ast_proto_upvalues(def, *copy);
     proto = std::move(copy);
@@ -2213,4 +2247,47 @@ bool skein_vm_function_had_semantic_error(const function_code *code) {
         return false;
     function_vm_cache *cache = cache_for(const_cast<function_code *>(code));
     return cache && cache->failure == CompileFailure::Semantic;
+}
+
+static void collect_nested_upvalue_names_inner(
+    const std::shared_ptr<function_code> &code,
+    std::vector<std::string> &names,
+    std::unordered_set<const function_code *> &seen) {
+    if (!code || !seen.insert(code.get()).second)
+        return;
+    std::shared_ptr<function_def> def = std::make_shared<function_def>();
+    def->code = code;
+    skein::bc::ProtoPtr proto = prepare_function_body(def);
+    if (!proto)
+        return;
+    for (const skein::bc::Instr &ins : proto->code) {
+        switch ((skein::bc::Op)ins.op) {
+            case skein::bc::Op::LoadUpvalue:
+            case skein::bc::Op::StoreUpvalue:
+            case skein::bc::Op::CompoundUpvalue:
+            case skein::bc::Op::IncDecUpvalue:
+                if (ins.b < proto->upvalues.size())
+                    names.push_back(proto->upvalues[ins.b]);
+                break;
+            default:
+                break;
+        }
+    }
+    for (const skein::bc::IndexDesc &index : proto->index_ops) {
+        if (index.base_kind == skein::bc::IndexBaseKind::Upvalue &&
+            index.base_index < proto->upvalues.size())
+            names.push_back(proto->upvalues[index.base_index]);
+    }
+    for (const skein::bc::Constant &constant : proto->consts) {
+        if (constant.kind == skein::bc::ConstantKind::Function &&
+            constant.function)
+            collect_nested_upvalue_names_inner(constant.function, names, seen);
+    }
+}
+
+void skein_vm_collect_nested_upvalue_names(
+    const std::shared_ptr<struct function_code> &code,
+    std::vector<std::string> &names) {
+    std::unordered_set<const function_code *> seen;
+    collect_nested_upvalue_names_inner(code, names, seen);
 }

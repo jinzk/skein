@@ -51,6 +51,7 @@
 #include "process_builtin.h"
 #include "process_spawn.h"
 #include "process_io.h"
+#include "ipc_shared.h"
 #include "random_builtin.h"
 #include "regex_builtin.h"
 #include "refvalue.h"
@@ -699,6 +700,8 @@ struct value_t *call_builtin_inner(int functype,
         return call_process_spawn_builtin(functype, args);
     if (functype >= B_process_spawn_pipe && functype <= B_process_io)
         return call_process_io_builtin(functype, args);
+    if (functype == B_ipc_shared_open)
+        return call_ipc_shared_builtin(functype, args);
     if (functype >= B_worker_pool && functype <= B_worker_stats)
         return call_worker_builtin(functype, args);
     if (functype >= B_thread_message_from &&

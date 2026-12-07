@@ -1,6 +1,6 @@
 # server runtime 基础能力抽取计划
 
-状态：**S1 已完成；S2–S6 规划中，未排期**。
+状态：**S1、S2 已完成；S3–S6 规划中，未排期**。
 
 目标：让用户可以基于基础库实现自己的服务，而不依赖 `std.server`；同时保持
 `std.server` 作为 HTTP 服务运行时。`std.server` 已有的服务编排能力不整体下沉，
@@ -119,7 +119,7 @@ deadline 剩余时间递减
 
 风险：低。
 
-## 4. S2：`std.ipc.shared_state`（POSIX-only）
+## 4. S2：`std.ipc.shared_state`（POSIX-only，已完成）
 
 ### 目标
 
@@ -130,6 +130,16 @@ deadline 剩余时间递减
 ```text
 lib/std/ipc.skein          Script 公共 API
 src/builtins/ipc_shared.cpp 私有 native 实现
+```
+
+已实现：
+
+```text
+lib/std/ipc.skein
+src/builtins/ipc_shared.cpp
+src/builtins/ipc_shared.h
+tests/skein/ipc_shared.skein
+tests/cases/stdlib_builtins.py  双进程计数测试
 ```
 
 ### API
@@ -149,7 +159,6 @@ shared.close()
 create: bool
 slots: list[string]
 remove_on_close: bool
-mode: string       默认 "0600"
 ```
 
 第一版只支持 `i64` slot；布尔标志用 `0/1`。

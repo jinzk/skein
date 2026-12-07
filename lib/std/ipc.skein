@@ -1,5 +1,6 @@
 package ipc {
   import std;
+  import std._ipc_shared as shared_native;
 
   func _protocol(options): string {
     let protocol = std.dict.get(options, "protocol", "jsonl");
@@ -110,6 +111,11 @@ package ipc {
       }
     }
     return {"frame": frame, "body": body};
+  }
+
+  // POSIX-only shared counters/flags for custom multi-process servers.
+  export func shared_state(path, options = {}) {
+    return shared_native.open(path, options);
   }
 
   export struct Channel {

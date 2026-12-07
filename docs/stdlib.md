@@ -4943,6 +4943,7 @@ ipc.encode_frame(frame[, options]) -> string
 ipc.decode_frame(line[, options]) -> dict
 ipc.write_frame(output, frame[, body[, options]])
 ipc.read_frame(input[, options[, timeout_ms]]) -> {frame, body} | null
+ipc.shared_state(path[, options]) -> SharedState   // POSIX only
 ```
 
 `options`：
@@ -4979,6 +4980,57 @@ max_body_bytes   hybrid body 上限，默认 64 MiB
 - `std.rpc` 构建在 `std.ipc` 之上；RPC 负责请求 id、handler、pool 和
   错误 envelope，IPC 只负责 transport/framing。
 - IPC 不提供序列化格式、认证或网络加密；这些由上层协议或 `std.rpc` 处理。
+
+#### std.ipc.shared_state（POSIX）
+
+`ipc.shared_state` 提供跨进程共享的 64 位计数和标志，用于自定义
+`processes + reuse_port` 服务。仅支持 POSIX；Windows 返回
+`ipc.unsupported_platform`。
+
+```skein
+import std;
+import std.ipc;
+
+let state = ipc.shared_state("/tmp/app.state", {
+  "create": true,
+  "slots": ["served", "stopping"]
+});
+state.fetch_add("served", 1);
+state.store("stopping", 1);
+std.console.write_line(str(state.load("served")));
+state.close();
+```
+
+API：
+
+```text
+ipc.shared_state(path[, options]) -> SharedState
+shared.load(slot) -> int
+shared.store(slot, value)
+shared.fetch_add(slot, delta) -> int
+shared.compare_exchange(slot, expected, desired) -> bool
+shared.slots() -> list[string]
+shared.close()
+```
+
+`options`：
+
+```text
+create: bool           默认 false；true 时文件不存在则创建
+slots: list[string]    必填，开启和创建时需一致
+remove_on_close: bool  默认 false；close 时删除文件
+```
+
+规则：
+
+- 每个 slot 是 64 位整数；布尔值用 `0/1`。
+- slot 名称必须唯一且非空；内部按字典序固定布局。
+- 打开已有文件会校验 magic / version / slot 列表；不匹配报
+  `ipc.state_mismatch`。
+- 创建使用 `O_EXCL`，文件权限固定为 `0600`，拒绝符号链接。
+- `store` / `fetch_add` / `compare_exchange` 使用跨进程原子操作。
+- `close()` 幂等；关闭后继续使用会报错。
+- `remove_on_close` 只应在确认没有其他进程使用时开启。
 
 ### std.rpc
 

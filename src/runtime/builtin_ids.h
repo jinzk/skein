@@ -700,7 +700,9 @@ enum bifs {
     /* Appended std.sys drain queries. */
     B_sys_drain_requested,
     B_sys_drain_remaining_ms,
-    B_sys_drain_expired
+    B_sys_drain_expired,
+    /* Appended POSIX std.ipc.shared_state entry. */
+    B_ipc_shared_open
 };
 
 #endif

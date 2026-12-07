@@ -495,6 +495,7 @@ add_library(skein_builtins STATIC
   src/builtins/process_builtin.cpp
   src/builtins/process_spawn.cpp
   src/builtins/process_io.cpp
+  src/builtins/ipc_shared.cpp
   src/builtins/random_builtin.cpp
   src/builtins/regex_builtin.cpp
   src/builtins/result.cpp

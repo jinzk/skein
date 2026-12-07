@@ -575,9 +575,13 @@ value_t *build_namespace_impl() {
             {"tree_rss", B_process_tree_rss},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_worker"),
+        newstrval("_ipc_shared"),
         builtin_module({
-            {"pool", B_worker_pool},
+            {"open", B_ipc_shared_open},
+        })));
+    root->payload->items.push_back(std::make_pair(
+        newstrval("_worker"),
+        builtin_module({            {"pool", B_worker_pool},
             {"call", B_worker_call},
             {"map", B_worker_map},
             {"submit", B_worker_submit},

@@ -6,9 +6,11 @@ Extracted from the original test_skein.py main() body, lines 7539-8920.
 from harness import *  # noqa: F401,F403
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 
 OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
 VM_ENV = dict(os.environ, SKEIN_VM="1")
@@ -17,6 +19,8 @@ GC_STRESS_ENV = dict(os.environ, SKEIN_GC_STRESS="1")
 
 def run_cases():
     run_skein("ipc.skein")
+    if sys.platform != "win32":
+        run_skein("ipc_shared.skein")
     run_skein("complex.skein")
     check(
         "manifest native modules import directly",
@@ -158,6 +162,64 @@ def run_cases():
             if drain_proc.poll() is None:
                 drain_proc.kill()
                 drain_proc.communicate()
+
+        shared_dir = tempfile.mkdtemp(prefix="skein-ipc-shared-")
+        shared_path = os.path.join(shared_dir, "state.bin")
+        try:
+            init = run(
+                "import std;\n"
+                "import std.ipc;\n"
+                f"let st = ipc.shared_state({skein_string(shared_path)}, "
+                '{"create": true, "slots": ["count"]});\n'
+                'st.store("count", 0);\n'
+                "st.close();\n"
+            )
+            assert init.returncode == 0, init.stderr
+            worker = (
+                "import std;\n"
+                "import std.ipc;\n"
+                f"let st = ipc.shared_state({skein_string(shared_path)}, "
+                '{"slots": ["count"]});\n'
+                "for (let i = 0; i < 250; i = i + 1) {\n"
+                '  st.fetch_add("count", 1);\n'
+                "}\n"
+                "st.close();\n"
+            )
+            workers = []
+            try:
+                for _ in range(2):
+                    proc = subprocess.Popen(
+                        [BIN],
+                        stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        text=True,
+                        encoding="utf-8",
+                    )
+                    workers.append(proc)
+                for proc in workers:
+                    proc.stdin.write(worker)
+                    proc.stdin.close()
+                for proc in workers:
+                    out, err = proc.communicate(timeout=20)
+                    assert proc.returncode == 0, (out, err)
+            finally:
+                for proc in workers:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.communicate()
+            final = run(
+                "import std;\n"
+                "import std.ipc;\n"
+                f"let st = ipc.shared_state({skein_string(shared_path)}, "
+                '{"slots": ["count"]});\n'
+                'std.console.write_line(str(st.load("count")));\n'
+                "st.close();\n"
+            )
+            assert final.returncode == 0, final.stderr
+            assert final.stdout.strip() == "500", final.stdout
+        finally:
+            shutil.rmtree(shared_dir, ignore_errors=True)
 
     constructor_source = (
         "std.console.write_line(str(std.list.new()));\n"

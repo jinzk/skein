@@ -32,6 +32,20 @@ def reuse_supported():
     return sys.platform.startswith(REUSE_PLATFORMS) or sys.platform == "sunos"
 
 
+def connect_with_retry(port, timeout=10.0):
+    deadline = time.monotonic() + timeout
+    delay = 0.02
+    while True:
+        try:
+            return socket.create_connection(
+                ("127.0.0.1", port), timeout=timeout)
+        except ConnectionRefusedError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 0.2)
+
+
 def finish_server(proc, label):
     try:
         out, err = proc.communicate(timeout=20)
@@ -327,7 +341,7 @@ def run_cases():
         os.path.join(EXAMPLES_SERVER_DIR, "custom_tcp_echo.skein"),
         "custom tcp echo example")
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+        with connect_with_retry(port) as client:
             client.sendall(b"ping")
             echo = client.recv(8)
         assert echo == b"ping", echo
@@ -338,7 +352,7 @@ def run_cases():
         os.path.join(EXAMPLES_SERVER_DIR, "custom_line_protocol.skein"),
         "custom line protocol example")
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+        with connect_with_retry(port) as client:
             client.sendall(b"hello\n")
             reply = b""
             while not reply.endswith(b"\n"):
@@ -355,7 +369,7 @@ def run_cases():
                      "custom_line_protocol_multiplexed.skein"),
         "custom line protocol multiplexed example")
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+        with connect_with_retry(port) as client:
             client.sendall(b"hello\n")
             reply = b""
             while not reply.endswith(b"\n"):
@@ -378,7 +392,7 @@ def run_cases():
                          "custom_line_protocol_threads.skein"),
             "custom line protocol threads example", env=env)
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+            with connect_with_retry(port) as client:
                 client.sendall(b"thread\n")
                 reply = b""
                 while not reply.endswith(b"\n"):
@@ -400,7 +414,7 @@ def run_cases():
                          "custom_line_protocol_processes.skein"),
             "custom line protocol processes example", env=env)
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=10) as client:
+            with connect_with_retry(port) as client:
                 client.sendall(b"process\n")
                 reply = b""
                 while not reply.endswith(b"\n"):
@@ -452,8 +466,7 @@ def run_cases():
                     ctx.check_hostname = False
                     ctx.verify_mode = ssl.CERT_NONE
                     ctx.set_alpn_protocols([alpn])
-                    with socket.create_connection(
-                            ("127.0.0.1", port), timeout=10) as raw:
+                    with connect_with_retry(port) as raw:
                         with ctx.wrap_socket(
                                 raw, server_hostname="localhost") as secure:
                             assert secure.selected_alpn_protocol() == alpn

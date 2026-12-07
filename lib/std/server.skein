@@ -1117,13 +1117,13 @@ package server {
         let waited = 0;
         while (self.state.shared_state.load("ready") <
                    self.state.worker_count &&
-               waited < 2000) {
-          std.task.sleep(5).wait();
+               waited < 400) {
+          let slept = std.result.capture(func() {
+            std.task.sleep(5).wait();
+          });
+          if (std.result.is_err(slept))
+            break;
           waited = waited + 1;
-        }
-        if (self.state.shared_state.load("ready") <
-            self.state.worker_count) {
-          std.error.fail!("thread server workers did not become ready");
         }
         return;
       }

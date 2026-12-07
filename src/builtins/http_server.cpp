@@ -3103,7 +3103,7 @@ static std::string make_reuse_port_bootstrap(
     const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
     bool unsupported_501, const std::string &unsupported_message) {
     std::string source = "import std;\n";
-    source += "let srv = std.server({\n";
+    source += "let srv = std.server.new({\n";
     source += "  \"listen\": {\"host\": \"" + http_server_escape_skein_string(host) +
               "\", \"port\": " + std::to_string(port) + "},\n";
     if (!cert_file.empty()) {

@@ -28,6 +28,24 @@ FORBIDDEN_RUNTIME_INCLUDES = {
 
 RUNTIME_TARGETS = ("skein_runtime", "skein_platform", "skein_utf8proc")
 
+# Module-layer policy: C++ native modules are foundation/runtime/protocol
+# primitives; application and composition modules stay in Skein scripts.
+APPLICATION_SCRIPT_MODULES = {
+    "fsm", "server", "route", "auth", "cache", "kv", "web", "metrics",
+    "graph", "arena", "path", "lru", "dict_key", "ops", "traits", "ipc",
+    "rpc", "complex", "linalg", "nn", "llm", "config",
+}
+
+BASE_NATIVE_MODULES = {
+    "utils", "type", "json", "crypto", "password", "encoding", "time",
+    "unicode", "compress", "env", "sys", "process", "worker", "result",
+    "generator", "console", "meta", "entry", "ref", "native", "module",
+    "math", "task", "string", "fs", "io", "list", "dict", "bytes", "tuple",
+    "pair", "fn", "iter", "thread", "tensor", "net", "http", "websocket",
+    "error", "assert", "log", "struct", "enum", "regex", "random", "set",
+    "deque", "heap", "ffi", "db", "tls",
+}
+
 
 def cmake_sources(cmake_text, target):
     match = re.search(
@@ -80,6 +98,35 @@ def nm_symbols(archive, defined, errors):
             if len(parts) >= 2 and parts[0] == "U":
                 symbols.add(parts[1])
     return set(symbols)
+
+
+def check_module_layers(source_dir, errors):
+    manifest = source_dir / "lib" / "std" / "modules.skein"
+    try:
+        text = manifest.read_text(encoding="utf-8")
+    except OSError as exc:
+        errors.append(f"cannot read {manifest}: {exc}")
+        return
+    declared = {}
+    pattern = re.compile(
+        r"^\s*module\s+([A-Za-z0-9_]+)\s*=\s*(native|script)"
+        r"(?:\s+if\s+[^;]+)?;",
+        re.M,
+    )
+    for match in pattern.finditer(text):
+        declared[match.group(1)] = match.group(2)
+    for name in sorted(APPLICATION_SCRIPT_MODULES):
+        kind = declared.get(name)
+        if kind is None:
+            errors.append(f"module layers: missing application module std.{name}")
+        elif kind != "script":
+            errors.append(
+                f"module layers: std.{name} must be script, got {kind}")
+    for name, kind in sorted(declared.items()):
+        if kind == "native" and name not in BASE_NATIVE_MODULES:
+            errors.append(
+                f"module layers: unexpected native module std.{name}; "
+                "application modules must stay in Skein script")
 
 
 def check_link_boundary(build_dir, errors, warnings):
@@ -244,6 +291,7 @@ def main():
                 errors.append(
                     f"{source}: asmjit include outside src/jit")
 
+    check_module_layers(source_dir, errors)
     check_link_boundary(build_dir, errors, warnings)
 
     for message in warnings:
@@ -252,7 +300,8 @@ def main():
         for message in errors:
             print(f"boundary check: {message}", file=sys.stderr)
         return 1
-    print("boundary check: runtime/interpreter/builtins boundaries OK")
+    print("boundary check: runtime/interpreter/builtins boundaries and "
+          "module layers OK")
     return 0
 
 

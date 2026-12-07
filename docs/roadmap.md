@@ -220,6 +220,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 - 配置文件格式：JSON 为默认格式；TOML 只读务实子集已内置，TOML 写入与 YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 - QUIC / HTTP3 按需实现，不排期；启动条件为移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求。若启动，作为独立可选模块（`std.http3` + CMake option），先 client 后 server，候选栈 `ngtcp2` + `nghttp3`，不并入现有五种 TCP server 模式。
 - ML 收口为 **inference-first 维护模式**：推理数学、采样、loss、`std.nn` 轻量层与 `std.llm` 运行时已完成；autograd / optimizer / 训练框架、CUDA/device、ONNX Runtime / llama.cpp / 模型格式作为按需独立阶段，不把完整训练平台作为近期目标，详见 [`ml-inference-plan.md`](ml-inference-plan.md)。
+- C++ / Skein 分层原则：native 模块只承载基础运行时、协议解析、存储 / kernel 与驱动；应用和组合层保持 script。`std.server` runtime 视为基础运行时例外，允许 C++ 实现，`std.server` 公开门面仍为脚本；边界说明见 [`architecture.md`](architecture.md)。
 
 ---
 

@@ -45,6 +45,45 @@ L0  platform          src/platform/：OS 原语（文件/时间/线程/进程/so
 - `L3 builtins` 可以依赖 `L2`（错误上报、回调），并通过 hook 回调用户函数；
 - 可选模块只能依赖 `L1`/`L2` 的公开内部接口，不得依赖 `L4`。
 
+### 2.1 C++ 与 Skein 模块分层
+
+C++ native 模块只承载基础能力：
+
+```text
+值类型 / 容器 / 存储 / GC 运行时
+IO / fs / console / process / thread
+net / tls / http / websocket 协议
+tensor / linalg kernel
+可选 db / ffi 驱动
+```
+
+Skein script 模块承载应用与组合逻辑：
+
+```text
+server 门面 / route / web / auth / metrics
+cache / kv / config
+ipc / rpc
+linalg / nn / llm
+```
+
+判据：
+
+```text
+新增模块默认 script；
+只有需要系统 API、协议解析、性能 kernel、驱动或生命周期原语时才 native。
+```
+
+例外：
+
+```text
+std.server runtime（配置、模型/策略、worker 池、生命周期、drain）
+视为基础运行时，允许 C++ 实现（http_server.cpp / http.cpp）；
+lib/std/server.skein 保持脚本门面。
+```
+
+`tools/check_boundaries.py` 会校验应用模块仍为 `script`，并拒绝未登记的新
+native 模块。
+
 ## 3. 两层 ABI
 
 | 边界 | 使用者 | 类型 | 稳定性 |

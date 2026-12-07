@@ -9,7 +9,7 @@
 #include <vector>
 
 /* Shared TLS server option parsing for std.tls.server, std.http.listen_tls,
- * std.http.server and the thread/process server pools.  Path failures raise
+ * std.server and the thread/process server pools.  Path failures raise
  * structured fs.* errors; semantic option failures return a message. */
 namespace skein_tls_server_options {
 

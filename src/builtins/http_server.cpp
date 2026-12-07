@@ -947,7 +947,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         args[0]->type != T_dict || args[1]->type != T_int ||
         ((int_value_t *)args[1])->value <= 0 ||
         args[2]->type != T_string) {
-        yyerror("std.http.serve_threads expects server, workers, script "
+        yyerror("std.server expects server, workers, script "
                 "and optional options");
         return NULL;
     }
@@ -958,7 +958,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     value_t *options = nullptr;
     if (args.size() == 4) {
         if (args[3]->type != T_dict) {
-            yyerror("std.http.serve_threads options must be a dict");
+            yyerror("std.server options must be a dict");
             return NULL;
         }
         options = args[3];
@@ -976,7 +976,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
             return true;
         if (value->type != T_int ||
             ((int_value_t *)value)->value < 0) {
-            yyerror("std.http.serve_threads %s must be a non-negative "
+            yyerror("std.server %s must be a non-negative "
                     "integer", key);
             return false;
         }
@@ -988,7 +988,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     value_t *entry_value = options ? dict_get(options, "entry") : nullptr;
     if (entry_value) {
         if (entry_value->type != T_string) {
-            yyerror("std.http.serve_threads entry must be a string");
+            yyerror("std.server entry must be a string");
             return NULL;
         }
         entry = ((string_value_t *)entry_value)->value;
@@ -1003,7 +1003,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
                              "unbounded") == 0)
             queue_capacity = -1;
         else {
-            yyerror("std.http.serve_threads queue must be positive or "
+            yyerror("std.server queue must be positive or "
                     "\"unbounded\"");
             return NULL;
         }
@@ -1016,7 +1016,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         options ? dict_get(options, "worker_vm") : nullptr;
     if (worker_vm_value) {
         if (worker_vm_value->type != T_bool) {
-            yyerror("std.http.serve_threads worker_vm must be a bool");
+            yyerror("std.server worker_vm must be a bool");
             return NULL;
         }
         worker_vm = ((bool_value_t *)worker_vm_value)->value;
@@ -1057,7 +1057,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     value_t *stream_body_value = option("stream_request_body");
     if (stream_body_value && stream_body_value->type != T_null) {
         if (stream_body_value->type != T_bool) {
-            yyerror("std.http.serve_threads stream_request_body must be "
+            yyerror("std.server stream_request_body must be "
                     "a bool");
             return NULL;
         }
@@ -1069,7 +1069,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     if (on_request_body && on_request_body->type == T_null)
         on_request_body = nullptr;
     if (on_request_body && !http_server_callable_value(on_request_body)) {
-        yyerror("std.http.serve_threads on_request_body must be a "
+        yyerror("std.server on_request_body must be a "
                 "function");
         return NULL;
     }
@@ -1079,27 +1079,27 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     std::string client_ca_file;
     std::string client_auth;
     if (!skein_path::option_server_tls_paths(args[0],
-                                             "std.http.serve_threads",
+                                             "std.server",
                                              cert_file, key_file,
                                              client_ca_file))
         return NULL;
     value_t *client_auth_value = dict_get(args[0], "client_auth");
     if (client_auth_value) {
         if (client_auth_value->type != T_string) {
-            yyerror("std.http.serve_threads: invalid client_auth");
+            yyerror("std.server: invalid client_auth");
             return NULL;
         }
         client_auth = ((string_value_t *)client_auth_value)->value;
     }
     std::vector<skein_tls_server_options::sni_cert> sni_certs;
-    if (!http_server_parse_tls_certs(args[0], "std.http.serve_threads", sni_certs))
+    if (!http_server_parse_tls_certs(args[0], "std.server", sni_certs))
         return NULL;
 
     std::string strategy = "auto";
     value_t *strategy_value = option("strategy");
     if (strategy_value) {
         if (strategy_value->type != T_string) {
-            yyerror("std.http.serve_threads strategy must be a string");
+            yyerror("std.server strategy must be a string");
             return NULL;
         }
         strategy = ((string_value_t *)strategy_value)->value;
@@ -1112,24 +1112,24 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
 #endif
     }
     if (strategy != "dispatch" && strategy != "reuse_port") {
-        yyerror("std.http.serve_threads strategy must be "
+        yyerror("std.server strategy must be "
                 "\"auto\", \"dispatch\" or \"reuse_port\"");
         return NULL;
     }
 #if !SKEIN_HAS_REUSE_PORT
     if (strategy == "reuse_port") {
-        yyerror("std.http.serve_threads: reuse_port is not supported "
+        yyerror("std.server: reuse_port is not supported "
                 "on this platform");
         return NULL;
     }
 #endif
     if (strategy == "reuse_port" && on_request_body) {
-        yyerror("std.http.serve_threads: on_request_body is not "
+        yyerror("std.server: on_request_body is not "
                 "supported by reuse_port");
         return NULL;
     }
     if (stream_request_body && strategy != "reuse_port") {
-        yyerror("std.http.serve_threads: stream_request_body requires "
+        yyerror("std.server: stream_request_body requires "
                 "reuse_port");
         return NULL;
     }
@@ -1138,7 +1138,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     value_t *on_unsupported_value = option("on_unsupported");
     if (on_unsupported_value) {
         if (on_unsupported_value->type != T_string) {
-            yyerror("std.http.serve_threads on_unsupported must be a "
+            yyerror("std.server on_unsupported must be a "
                     "string");
             return NULL;
         }
@@ -1147,7 +1147,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     }
     if (on_unsupported != "error" && on_unsupported != "501" &&
         on_unsupported != "warn") {
-        yyerror("std.http.serve_threads on_unsupported must be "
+        yyerror("std.server on_unsupported must be "
                 "\"error\", \"501\" or \"warn\"");
         return NULL;
     }
@@ -1162,7 +1162,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
             for (value_t *item :
                  ((list_value_t *)require_value)->payload->items) {
                 if (!item || item->type != T_string) {
-                    yyerror("std.http.serve_threads require entries "
+                    yyerror("std.server require entries "
                             "must be strings");
                     return NULL;
                 }
@@ -1170,7 +1170,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
                     ((string_value_t *)item)->value);
             }
         } else {
-            yyerror("std.http.serve_threads require must be a string "
+            yyerror("std.server require must be a string "
                     "or list of strings");
             return NULL;
         }
@@ -1180,7 +1180,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     if (protocol.empty())
         return NULL;
     if (protocol == "http2" && strategy != "reuse_port") {
-        yyerror("std.http.serve_threads: protocol http2 requires strategy "
+        yyerror("std.server: protocol http2 requires strategy "
                 "reuse_port");
         return NULL;
     }
@@ -1189,7 +1189,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     http2_capable = strategy == "reuse_port" && protocol != "http1";
 #else
     if (protocol == "http2") {
-        yyerror("std.http.serve_threads: HTTP/2 is not available in this build");
+        yyerror("std.server: HTTP/2 is not available in this build");
         return NULL;
     }
 #endif
@@ -1209,13 +1209,13 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     if (!missing.empty()) {
         if (on_unsupported == "error") {
             const std::string message =
-                "std.http.serve_threads: missing capabilities: " + missing;
+                "std.server: missing capabilities: " + missing;
             eval_raise(newerrorval("http.unsupported", message.c_str()));
             return NULL;
         }
         if (on_unsupported == "warn") {
             std::fprintf(stderr,
-                         "std.http.serve_threads: missing capabilities: "
+                         "std.server: missing capabilities: "
                          "%s\n", missing.c_str());
             std::fflush(stderr);
         } else {
@@ -1246,14 +1246,14 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     if (shared_path_value) {
         std::string shared_path;
         if (!skein_path::option_output_path(options, "shared_state_path",
-                                            "std.http.serve_threads",
+                                            "std.server",
                                             shared_path))
             return NULL;
         std::string shared_error;
         state->shared = http_server_map_shared_state_file(shared_path, false,
                                               shared_error);
         if (!state->shared) {
-            yyerror("std.http.serve_threads: %s", shared_error.c_str());
+            yyerror("std.server: %s", shared_error.c_str());
             return NULL;
         }
     } else {
@@ -1263,7 +1263,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         value_t *unsupported = dict_get(options, "unsupported_501");
         if (unsupported) {
             if (unsupported->type != T_bool) {
-                yyerror("std.http.serve_threads unsupported_501 must be "
+                yyerror("std.server unsupported_501 must be "
                         "a bool");
                 return NULL;
             }
@@ -1274,7 +1274,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
             dict_get(options, "unsupported_message");
         if (unsupported_text) {
             if (unsupported_text->type != T_string) {
-                yyerror("std.http.serve_threads unsupported_message "
+                yyerror("std.server unsupported_message "
                         "must be a string");
                 return NULL;
             }
@@ -1306,7 +1306,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         value_t *port_value = dict_get(args[0], "port");
         if (!host_value || host_value->type != T_string ||
             !port_value || port_value->type != T_int) {
-            yyerror("std.http.serve_threads: reuse_port requires an "
+            yyerror("std.server: reuse_port requires an "
                     "explicit host and port");
             return NULL;
         }
@@ -1319,7 +1319,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
             worker_vm, cert_file, key_file, client_ca_file, client_auth,
             sni_certs, state, error);
         if (!server->reuse) {
-            yyerror("std.http.serve_threads: %s", error.c_str());
+            yyerror("std.server: %s", error.c_str());
             return NULL;
         }
         return new_thread_server_value(server);
@@ -1327,7 +1327,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
 #endif
 
     if (!socket) {
-        yyerror("std.http.serve_threads expects a std.http server for "
+        yyerror("std.server expects a std.http server for "
                 "dispatch");
         return NULL;
     }
@@ -1335,7 +1335,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         (std::size_t)workers, script, entry, queue_capacity, restart_limit,
         worker_vm, error);
     if (!pool) {
-        yyerror("std.http.serve_threads: %s", error.c_str());
+        yyerror("std.server: %s", error.c_str());
         return NULL;
     }
     server->pool = pool;
@@ -1356,7 +1356,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     if (!task) {
         thread_pool_link_close(pool);
         thread_pool_link_join(pool);
-        yyerror("std.http.serve_threads could not start the server");
+        yyerror("std.server could not start the server");
         return NULL;
     }
     server->server_task = task;
@@ -1378,7 +1378,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         args[1]->type != T_int ||
         ((int_value_t *)args[1])->value <= 0 ||
         args[2]->type != T_string) {
-        yyerror("std.http.serve_processes expects server, worker count, "
+        yyerror("std.server expects server, worker count, "
                 "script and optional options or serve limits");
         return NULL;
     }
@@ -1386,7 +1386,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     value_t *options = nullptr;
     if (args.size() > 3 && args[3]->type == T_dict) {
         if (args.size() > 4) {
-            yyerror("std.http.serve_processes options cannot be combined "
+            yyerror("std.server options cannot be combined "
                     "with positional serve limits");
             return NULL;
         }
@@ -1400,7 +1400,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         value_t *value = dict_get(options, "strategy");
         if (value) {
             if (value->type != T_string) {
-                yyerror("std.http.serve_processes strategy must be a string");
+                yyerror("std.server strategy must be a string");
                 return NULL;
             }
             strategy = ((string_value_t *)value)->value;
@@ -1415,13 +1415,13 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     }
 #if !SKEIN_HAS_REUSE_PORT
     if (strategy == "reuse_port") {
-        yyerror("std.http.serve_processes: reuse_port is not supported "
+        yyerror("std.server: reuse_port is not supported "
                 "on this platform");
         return NULL;
     }
 #endif
     if (strategy != "dispatch" && strategy != "reuse_port") {
-        yyerror("std.http.serve_processes strategy must be "
+        yyerror("std.server strategy must be "
                 "\"auto\", \"dispatch\" or \"reuse_port\"");
         return NULL;
     }
@@ -1432,7 +1432,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         value_t *value = dict_get(options, "on_unsupported");
         if (value) {
             if (value->type != T_string) {
-                yyerror("std.http.serve_processes on_unsupported must be a "
+                yyerror("std.server on_unsupported must be a "
                         "string");
                 return NULL;
             }
@@ -1447,7 +1447,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
                 for (value_t *item :
                      ((list_value_t *)require_value)->payload->items) {
                     if (!item || item->type != T_string) {
-                        yyerror("std.http.serve_processes require entries "
+                        yyerror("std.server require entries "
                                 "must be strings");
                         return NULL;
                     }
@@ -1455,7 +1455,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
                         ((string_value_t *)item)->value);
                 }
             } else {
-                yyerror("std.http.serve_processes require must be a "
+                yyerror("std.server require must be a "
                         "string or list of strings");
                 return NULL;
             }
@@ -1463,7 +1463,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     }
     if (on_unsupported != "error" && on_unsupported != "501" &&
         on_unsupported != "warn") {
-        yyerror("std.http.serve_processes on_unsupported must be "
+        yyerror("std.server on_unsupported must be "
                 "\"error\", \"501\" or \"warn\"");
         return NULL;
     }
@@ -1473,7 +1473,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         value_t *value = dict_get(options, "entry");
         if (value) {
             if (value->type != T_string) {
-                yyerror("std.http.serve_processes entry must be a string");
+                yyerror("std.server entry must be a string");
                 return NULL;
             }
             entry = ((string_value_t *)value)->value;
@@ -1488,7 +1488,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             return true;
         if (value->type != T_int ||
             ((int_value_t *)value)->value < 0) {
-            yyerror("std.http.serve_processes %s must be a non-negative "
+            yyerror("std.server %s must be a non-negative "
                     "integer", key);
             return false;
         }
@@ -1508,7 +1508,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         for (size_t i = 3; i < args.size(); ++i) {
             if (args[i]->type != T_int ||
                 ((int_value_t *)args[i])->value < 0) {
-                yyerror("std.http.serve_processes limits must be "
+                yyerror("std.server limits must be "
                         "non-negative integers");
                 return NULL;
             }
@@ -1531,7 +1531,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         if (value) {
             if (value->type != T_int ||
                 ((int_value_t *)value)->value < 0) {
-                yyerror("std.http.serve_processes worker_timeout_ms must "
+                yyerror("std.server worker_timeout_ms must "
                         "be a non-negative integer");
                 return NULL;
             }
@@ -1550,7 +1550,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     if (protocol.empty())
         return NULL;
     if (protocol == "http2" && !reuse_mode) {
-        yyerror("std.http.serve_processes: protocol http2 requires strategy "
+        yyerror("std.server: protocol http2 requires strategy "
                 "reuse_port");
         return NULL;
     }
@@ -1559,7 +1559,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     http2_capable = reuse_mode && protocol != "http1";
 #else
     if (protocol == "http2") {
-        yyerror("std.http.serve_processes: HTTP/2 is not available in this "
+        yyerror("std.server: HTTP/2 is not available in this "
                 "build");
         return NULL;
     }
@@ -1594,13 +1594,13 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     if (!missing.empty()) {
         if (on_unsupported == "error") {
             const std::string message =
-                "std.http.serve_processes: missing capabilities: " + missing;
+                "std.server: missing capabilities: " + missing;
             eval_raise(newerrorval("http.unsupported", message.c_str()));
             return NULL;
         }
         if (on_unsupported == "warn") {
             std::fprintf(stderr,
-                         "std.http.serve_processes: missing capabilities: "
+                         "std.server: missing capabilities: "
                          "%s\n", missing.c_str());
             std::fflush(stderr);
         } else {
@@ -1628,7 +1628,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         value_t *stream_value = dict_get(options, "stream_request_body");
         if (stream_value) {
             if (stream_value->type != T_bool) {
-                yyerror("std.http.serve_processes stream_request_body "
+                yyerror("std.server stream_request_body "
                         "must be a bool");
                 return NULL;
             }
@@ -1636,7 +1636,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
                 ((bool_value_t *)stream_value)->value;
         }
         if (stream_request_body && strategy != "reuse_port") {
-            yyerror("std.http.serve_processes: stream_request_body requires "
+            yyerror("std.server: stream_request_body requires "
                     "reuse_port");
             return NULL;
         }
@@ -1658,7 +1658,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         if (max_connections_value) {
             if (max_connections_value->type != T_int ||
                 ((int_value_t *)max_connections_value)->value < 0) {
-                yyerror("std.http.serve_processes max_connections must be "
+                yyerror("std.server max_connections must be "
                         "a non-negative integer");
                 return NULL;
             }
@@ -1748,7 +1748,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             }
         }
         if (port <= 0) {
-            yyerror("std.http.serve_processes: cannot determine "
+            yyerror("std.server: cannot determine "
                     "reuse_port port");
             return NULL;
         }
@@ -1760,7 +1760,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         std::string client_ca_file;
         std::string client_auth;
         if (!skein_path::option_server_tls_paths(
-                args[0], "std.http.serve_processes", cert_file, key_file,
+                args[0], "std.server", cert_file, key_file,
                 client_ca_file)) {
             http_server_net_call(B_net_close, {dupval(listener)});
             return NULL;
@@ -1769,7 +1769,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         if (client_auth_value && client_auth_value->type == T_string)
             client_auth = ((string_value_t *)client_auth_value)->value;
         std::vector<skein_tls_server_options::sni_cert> sni_certs;
-        if (!http_server_parse_tls_certs(args[0], "std.http.serve_processes",
+        if (!http_server_parse_tls_certs(args[0], "std.server",
                              sni_certs))
             return NULL;
 
@@ -1792,7 +1792,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         std::shared_ptr<http_shared_state> shared =
             http_server_map_shared_state_file(shared_path, true, shared_error);
         if (!shared) {
-            yyerror("std.http.serve_processes: %s", shared_error.c_str());
+            yyerror("std.server: %s", shared_error.c_str());
             return NULL;
         }
         struct file_cleanup {
@@ -1820,14 +1820,14 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         std::string write_error;
         if (!platform_write_file(bootstrap_path, source, false,
                                  write_error)) {
-            yyerror("std.http.serve_processes: cannot write reuse_port "
+            yyerror("std.server: cannot write reuse_port "
                     "bootstrap: %s", write_error.c_str());
             return NULL;
         }
 
         std::string executable = platform_executable_path();
         if (executable.empty()) {
-            yyerror("std.http.serve_processes: cannot locate interpreter");
+            yyerror("std.server: cannot locate interpreter");
             return NULL;
         }
         std::vector<value_t *> children;
@@ -1860,7 +1860,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             freeval(spawn_options);
             if (!process) {
                 stop_children();
-                yyerror("std.http.serve_processes: cannot start worker "
+                yyerror("std.server: cannot start worker "
                         "process");
                 return NULL;
             }
@@ -1870,7 +1870,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
                 call_io(B_io_read_line, {dupval(stdout_stream)});
             if (!line) {
                 stop_children();
-                yyerror("std.http.serve_processes: worker did not report "
+                yyerror("std.server: worker did not report "
                         "ready");
                 return NULL;
             }
@@ -1882,7 +1882,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             freeval(line);
             if (text.find("ready") == std::string::npos) {
                 stop_children();
-                yyerror("std.http.serve_processes: worker failed: %s",
+                yyerror("std.server: worker failed: %s",
                         text.c_str());
                 return NULL;
             }
@@ -1910,7 +1910,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     std::string bootstrap_error;
     if (!http_server_write_worker_bootstrap(bootstrap_source, bootstrap.path,
                                 bootstrap_error)) {
-        yyerror("std.http.serve_processes: cannot write worker bootstrap: "
+        yyerror("std.server: cannot write worker bootstrap: "
                 "%s", bootstrap_error.c_str());
         return NULL;
     }
@@ -1932,7 +1932,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     std::string client_ca_file;
     std::string client_auth;
     if (!skein_path::option_server_tls_paths(
-            args[0], "std.http.serve_processes", cert_file, key_file,
+            args[0], "std.server", cert_file, key_file,
             client_ca_file)) {
         freeval(pool);
         return NULL;
@@ -1941,13 +1941,13 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     if (client_auth_value) {
         if (client_auth_value->type != T_string) {
             freeval(pool);
-            yyerror("std.http.serve_processes: invalid client_auth");
+            yyerror("std.server: invalid client_auth");
             return NULL;
         }
         client_auth = ((string_value_t *)client_auth_value)->value;
     }
     std::vector<skein_tls_server_options::sni_cert> sni_certs;
-    if (!http_server_parse_tls_certs(args[0], "std.http.serve_processes", sni_certs)) {
+    if (!http_server_parse_tls_certs(args[0], "std.server", sni_certs)) {
         freeval(pool);
         return NULL;
     }
@@ -1992,7 +1992,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
 
             std::string body;
             if (!http_server_body_value(dict_get(request, "body"), body,
-                            "std.http.serve_processes"))
+                            "std.server"))
                 return NULL;
 
             value_t *params = (value_t *)newlistval();
@@ -2116,7 +2116,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     value_t *socket = dict_get(args[0], "socket");
     if (!socket) {
         process_server_close_pool(server.get());
-        yyerror("std.http.serve_processes expects a std.http server for "
+        yyerror("std.server expects a std.http server for "
                 "dispatch");
         return NULL;
     }
@@ -2127,7 +2127,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     freeval(handler);
     if (!task) {
         process_server_close_pool(server.get());
-        yyerror("std.http.serve_processes could not start the server");
+        yyerror("std.server could not start the server");
         return NULL;
     }
     server->http = state;
@@ -2165,7 +2165,7 @@ static void unified_server_for_each_child(
 static value_t *call_native_server_method(value_t *inner, const char *name,
                                           const std::vector<value_t *> &args) {
     if (!inner || inner->type != T_userdata) {
-        yyerror("std.http.server: pool server is not available");
+        yyerror("std.server: pool server is not available");
         return nullptr;
     }
     userdata_value_t *userdata = (userdata_value_t *)inner;
@@ -2230,7 +2230,7 @@ static bool start_unified_server(
     if (server->started)
         return true;
     if (server->start_args.empty()) {
-        yyerror("std.http.server: server configuration is incomplete");
+        yyerror("std.server: server configuration is incomplete");
         return false;
     }
     if (server->model == "fiber") {
@@ -2240,7 +2240,7 @@ static bool start_unified_server(
             http_server_serve_fiber(args, &server->fiber_state, &server->fiber_task);
         freeval(args[1]);
         if (!started) {
-            yyerror("std.http.server could not start the server");
+            yyerror("std.server could not start the server");
             return false;
         }
         freeval(started);
@@ -2522,11 +2522,11 @@ static bool unified_read_string(value_t *obj, const char *key,
     value_t *value = obj ? dict_get(obj, key) : nullptr;
     if (!value) {
         if (required)
-            yyerror("std.http.server: %s is required", key);
+            yyerror("std.server: %s is required", key);
         return !required;
     }
     if (value->type != T_string) {
-        yyerror("std.http.server: %s must be a string", key);
+        yyerror("std.server: %s must be a string", key);
         return false;
     }
     out = ((string_value_t *)value)->value;
@@ -2539,7 +2539,7 @@ static bool unified_read_int(value_t *obj, const char *key, long long &out) {
         return true;
     if (value->type != T_int ||
         ((int_value_t *)value)->value < 0) {
-        yyerror("std.http.server: %s must be a non-negative integer", key);
+        yyerror("std.server: %s must be a non-negative integer", key);
         return false;
     }
     out = ((int_value_t *)value)->value;
@@ -2553,7 +2553,7 @@ static bool unified_read_dict(value_t *obj, const char *key, value_t **out) {
         return true;
     }
     if (value->type != T_dict) {
-        yyerror("std.http.server: %s must be a dict", key);
+        yyerror("std.server: %s must be a dict", key);
         return false;
     }
     *out = value;
@@ -2572,13 +2572,13 @@ static bool unified_read_require(value_t *cfg, value_t *extra,
         return true;
     }
     if (value->type != T_list) {
-        yyerror("std.http.server: require must be a string or list of "
+        yyerror("std.server: require must be a string or list of "
                 "strings");
         return false;
     }
     for (value_t *item : ((list_value_t *)value)->payload->items) {
         if (!item || item->type != T_string) {
-            yyerror("std.http.server: require entries must be strings");
+            yyerror("std.server: require entries must be strings");
             return false;
         }
         out.push_back(((string_value_t *)item)->value);
@@ -2589,7 +2589,7 @@ static bool unified_read_require(value_t *cfg, value_t *extra,
 value_t *http_server_create(
     const std::vector<value_t *> &args) {
     if (args.size() != 1 || args[0]->type != T_dict) {
-        yyerror("std.http.server expects a configuration dict");
+        yyerror("std.server expects a configuration dict");
         return NULL;
     }
     value_t *cfg = args[0];
@@ -2601,16 +2601,16 @@ value_t *http_server_create(
         !unified_read_string(cfg, "protocol", protocol))
         return NULL;
     if (model != "fiber" && model != "threads" && model != "processes") {
-        yyerror("std.http.server: unknown model %s", model.c_str());
+        yyerror("std.server: unknown model %s", model.c_str());
         return NULL;
     }
     if (strategy != "auto" && strategy != "dispatch" &&
         strategy != "reuse_port") {
-        yyerror("std.http.server: unknown strategy %s", strategy.c_str());
+        yyerror("std.server: unknown strategy %s", strategy.c_str());
         return NULL;
     }
     if (protocol != "auto" && protocol != "http1" && protocol != "http2") {
-        yyerror("std.http.server: unknown protocol %s", protocol.c_str());
+        yyerror("std.server: unknown protocol %s", protocol.c_str());
         return NULL;
     }
     if (strategy == "auto") {
@@ -2621,20 +2621,20 @@ value_t *http_server_create(
 #endif
     }
     if (model == "fiber" && strategy == "reuse_port") {
-        yyerror("std.http.server: model fiber uses strategy dispatch; "
+        yyerror("std.server: model fiber uses strategy dispatch; "
                 "reuse_port applies to threads/processes");
         return NULL;
     }
 #if !SKEIN_HAS_REUSE_PORT
     if (strategy == "reuse_port") {
-        yyerror("std.http.server: reuse_port is not supported on this "
+        yyerror("std.server: reuse_port is not supported on this "
                 "platform");
         return NULL;
     }
 #endif
     if (protocol == "http2" && model != "fiber" &&
         strategy != "reuse_port") {
-        yyerror("std.http.server: protocol http2 requires model fiber or "
+        yyerror("std.server: protocol http2 requires model fiber or "
                 "strategy reuse_port");
         return NULL;
     }
@@ -2655,7 +2655,7 @@ value_t *http_server_create(
     value_t *defer_value = extra ? dict_get(extra, "defer_listen") : nullptr;
     if (defer_value) {
         if (defer_value->type != T_bool) {
-            yyerror("std.http.server: defer_listen must be a bool");
+            yyerror("std.server: defer_listen must be a bool");
             return NULL;
         }
         defer_listen = ((bool_value_t *)defer_value)->value;
@@ -2669,7 +2669,7 @@ value_t *http_server_create(
         existing = dict_get(listen_cfg, "socket");
     if (existing) {
         if (existing->type != T_dict || !dict_get(existing, "socket")) {
-            yyerror("std.http.server: socket must be a std.http listener");
+            yyerror("std.server: socket must be a std.http listener");
             return NULL;
         }
         listener = dupval(existing);
@@ -2693,7 +2693,7 @@ value_t *http_server_create(
         if (!unified_read_int(listen_cfg, "timeout_ms", timeout_ms))
             return NULL;
         if (port < 0 || port > 65535) {
-            yyerror("std.http.server: port must be between 0 and 65535");
+            yyerror("std.server: port must be between 0 and 65535");
             return NULL;
         }
         std::string cert;
@@ -2708,20 +2708,20 @@ value_t *http_server_create(
             !unified_read_string(tls_cfg, "key_path", key))
             return NULL;
         if ((!cert.empty() &&
-             !skein_path::value_file(cert, "std.http.server", cert)) ||
+             !skein_path::value_file(cert, "std.server", cert)) ||
             (!key.empty() &&
-             !skein_path::value_file(key, "std.http.server", key)))
+             !skein_path::value_file(key, "std.server", key)))
             return NULL;
         if (cert.empty() != key.empty()) {
             skein_fs::raise_error(
                 "fs.invalid_path",
-                "std.http.server: cert_path and key_path must be provided "
+                "std.server: cert_path and key_path must be provided "
                 "together");
             return NULL;
         }
         std::string client_ca;
         if (!skein_path::option_file(tls_cfg, "client_ca_path",
-                                     "std.http.server", client_ca))
+                                     "std.server", client_ca))
             return NULL;
         value_t *tls_options = nullptr;
         if (tls_cfg) {
@@ -2743,7 +2743,7 @@ value_t *http_server_create(
             dict_set(listener, "port", newintval(port));
             if (!cert.empty() || !key.empty()) {
                 if (cert.empty() || key.empty()) {
-                    yyerror("std.http.server: tls requires cert and key");
+                    yyerror("std.server: tls requires cert and key");
                     freeval(listener);
                     if (tls_options)
                         freeval(tls_options);
@@ -2770,7 +2770,7 @@ value_t *http_server_create(
             listen_args.push_back(newintval(timeout_ms));
             if (!cert.empty() || !key.empty()) {
                 if (cert.empty() || key.empty()) {
-                    yyerror("std.http.server: tls requires cert and key");
+                    yyerror("std.server: tls requires cert and key");
                     free_args(listen_args);
                     if (tls_options)
                         freeval(tls_options);
@@ -2829,7 +2829,7 @@ value_t *http_server_create(
     if (on_request_body && on_request_body->type == T_null)
         on_request_body = nullptr;
     if (on_request_body && !http_server_callable_value(on_request_body)) {
-        yyerror("std.http.server: on_request_body must be a function");
+        yyerror("std.server: on_request_body must be a function");
         freeval(listener);
         return NULL;
     }
@@ -2839,14 +2839,14 @@ value_t *http_server_create(
         stream_value = dict_get(limits, "stream_request_body");
     if (stream_value && stream_value->type != T_null) {
         if (stream_value->type != T_bool) {
-            yyerror("std.http.server: stream_request_body must be a bool");
+            yyerror("std.server: stream_request_body must be a bool");
             freeval(listener);
             return NULL;
         }
         stream_request_body = ((bool_value_t *)stream_value)->value;
     }
     if (stream_request_body && on_request_body) {
-        yyerror("std.http.server: cannot combine stream_request_body with "
+        yyerror("std.server: cannot combine stream_request_body with "
                 "on_request_body");
         freeval(listener);
         return NULL;
@@ -2861,7 +2861,7 @@ value_t *http_server_create(
     }
     if (on_unsupported != "error" && on_unsupported != "warn" &&
         on_unsupported != "501") {
-        yyerror("std.http.server: on_unsupported must be \"error\", "
+        yyerror("std.server: on_unsupported must be \"error\", "
                 "\"warn\" or \"501\"");
         freeval(listener);
         return NULL;
@@ -2893,14 +2893,14 @@ value_t *http_server_create(
             if (on_unsupported == "error") {
                 eval_raise(newerrorval(
                     "http.unsupported",
-                    ("std.http.server: missing capabilities: " + missing)
+                    ("std.server: missing capabilities: " + missing)
                         .c_str()));
                 freeval(listener);
                 return NULL;
             }
             if (on_unsupported == "warn") {
                 std::fprintf(stderr,
-                             "std.http.server: missing capabilities: %s\n",
+                             "std.server: missing capabilities: %s\n",
                              missing.c_str());
                 std::fflush(stderr);
             } else {
@@ -2929,17 +2929,17 @@ value_t *http_server_create(
     }
     if (model == "fiber") {
         if (!handler || !http_server_callable_value(handler)) {
-            yyerror("std.http.server: model fiber requires a handler");
+            yyerror("std.server: model fiber requires a handler");
             freeval(listener);
             return NULL;
         }
     } else if (script.empty()) {
-        yyerror("std.http.server: model %s requires entry.script",
+        yyerror("std.server: model %s requires entry.script",
                 model.c_str());
         freeval(listener);
         return NULL;
     } else if (workers <= 0) {
-        yyerror("std.http.server: workers must be a positive integer");
+        yyerror("std.server: workers must be a positive integer");
         freeval(listener);
         return NULL;
     }

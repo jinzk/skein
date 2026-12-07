@@ -1061,7 +1061,7 @@ struct http1_pull_body : request_body {
 void fail_pull_body(http1_pull_body *body, const std::string &message) {
     body->failed = true;
     body->error = message;
-    yyerror("std.http.serve: %s", message.c_str());
+    yyerror("std.server: %s", message.c_str());
 }
 
 bool read_pull_body_chunk(http1_pull_body *body) {
@@ -1114,7 +1114,7 @@ bool http1_pull_body::next(value_t *&value, bool &done) {
     done = false;
     while (chunks.empty()) {
         if (failed) {
-            yyerror("std.http.serve: %s", error.c_str());
+            yyerror("std.server: %s", error.c_str());
             return false;
         }
         if (complete) {
@@ -3270,7 +3270,7 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
                 if (text.find("timed out") != std::string::npos)
                     timed_out = true;
                 else if (!text.empty())
-                    yyerror("std.http.serve: %s", text.c_str());
+                    yyerror("std.server: %s", text.c_str());
             }
         }
         if (timed_out) {
@@ -3353,14 +3353,14 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
 
         value_t *status_value = dict_get(response, "status");
         if (!status_value || status_value->type != T_int) {
-            yyerror("std.http.serve response status must be an integer");
+            yyerror("std.server response status must be an integer");
             freeval(response);
             connection_open = false;
             break;
         }
         long long status = ((int_value_t *)status_value)->value;
         if (status < 100 || status > 999) {
-            yyerror("std.http.serve response status is invalid");
+            yyerror("std.server response status is invalid");
             freeval(response);
             connection_open = false;
             break;
@@ -3374,7 +3374,7 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
         value_t *headers = dict_get(response, "headers");
         if (headers && headers->type != T_dict &&
             headers->type != T_null) {
-            yyerror("std.http.serve response headers must be a dict");
+            yyerror("std.server response headers must be a dict");
             freeval(response);
             connection_open = false;
             break;
@@ -3404,13 +3404,13 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
                 break;
             }
             if (!body_value(dict_get(response, "body"), body,
-                            "std.http.serve")) {
+                            "std.server")) {
                 freeval(response);
                 connection_open = false;
                 break;
             }
             if (!body.empty()) {
-                yyerror("std.http.serve: body and body_stream cannot both "
+                yyerror("std.server: body and body_stream cannot both "
                         "be set");
                 freeval(response);
                 connection_open = false;
@@ -3418,7 +3418,7 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
             }
             chunked = true;
         } else if (!body_value(dict_get(response, "body"), body,
-                               "std.http.serve")) {
+                               "std.server")) {
             freeval(response);
             connection_open = false;
             break;
@@ -3440,7 +3440,7 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
         std::string response_text = build_response(
             (int)status, headers, body, keep_alive, error, chunked);
         if (response_text.empty()) {
-            yyerror("std.http.serve: %s", error.c_str());
+            yyerror("std.server: %s", error.c_str());
             freeval(response);
             connection_open = false;
             break;
@@ -3766,7 +3766,7 @@ task_ptr start_http_server(value_t *socket, value_t *handler,
                 }
                 freeval(client);
 #else
-                yyerror("std.http.serve: TLS is disabled");
+                yyerror("std.server: TLS is disabled");
                 close_socket(client);
                 freeval(client);
                 continue;
@@ -3897,13 +3897,13 @@ value_t *http_serve(const std::vector<value_t *> &args,
     if (args.size() < 2 || args.size() > 5 || args[0]->type != T_dict ||
         (args[1]->type != T_func && args[1]->type != T_builtin &&
          args[1]->type != T_method && args[1]->type != T_native)) {
-        yyerror("std.http.serve expects server, handler, optional "
+        yyerror("std.server expects server, handler, optional "
                 "max_requests, max_per_connection, idle_timeout_ms");
         return NULL;
     }
     value_t *socket = dict_get(args[0], "socket");
     if (!socket) {
-        yyerror("std.http.serve expects a std.http server");
+        yyerror("std.server expects a std.http server");
         return NULL;
     }
     long long max_requests = 0;
@@ -3912,7 +3912,7 @@ value_t *http_serve(const std::vector<value_t *> &args,
     for (size_t i = 2; i < args.size(); ++i) {
         if (args[i]->type != T_int ||
             ((int_value_t *)args[i])->value < 0) {
-            yyerror("std.http.serve limits must be non-negative integers");
+            yyerror("std.server limits must be non-negative integers");
             return NULL;
         }
         long long value = ((int_value_t *)args[i])->value;
@@ -3928,28 +3928,28 @@ value_t *http_serve(const std::vector<value_t *> &args,
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    if (!skein_path::option_server_tls_paths(args[0], "std.http.serve",
+    if (!skein_path::option_server_tls_paths(args[0], "std.server",
                                              cert_file, key_file,
                                              client_ca_file))
         return NULL;
     value_t *client_auth_value = dict_get(args[0], "client_auth");
     if (client_auth_value) {
         if (client_auth_value->type != T_string) {
-            yyerror("std.http.serve: invalid client_auth");
+            yyerror("std.server: invalid client_auth");
             return NULL;
         }
         client_auth = ((string_value_t *)client_auth_value)->value;
     }
 
     std::vector<tls_sni_cert> sni_certs;
-    if (!parse_tls_certs(args[0], "std.http.serve", sni_certs))
+    if (!parse_tls_certs(args[0], "std.server", sni_certs))
         return NULL;
 
     value_t *on_request_body = dict_get(args[0], "on_request_body");
     if (on_request_body && on_request_body->type == T_null)
         on_request_body = NULL;
     if (on_request_body && !callable_value(on_request_body)) {
-        yyerror("std.http.serve on_request_body must be a function");
+        yyerror("std.server on_request_body must be a function");
         return NULL;
     }
     bool stream_request_body = false;
@@ -3957,14 +3957,14 @@ value_t *http_serve(const std::vector<value_t *> &args,
         dict_get(args[0], "stream_request_body");
     if (stream_body_value && stream_body_value->type != T_null) {
         if (stream_body_value->type != T_bool) {
-            yyerror("std.http.serve stream_request_body must be a bool");
+            yyerror("std.server stream_request_body must be a bool");
             return NULL;
         }
         stream_request_body =
             ((bool_value_t *)stream_body_value)->value;
     }
     if (stream_request_body && on_request_body) {
-        yyerror("std.http.serve cannot combine stream_request_body with "
+        yyerror("std.server cannot combine stream_request_body with "
                 "on_request_body");
         return NULL;
     }
@@ -3974,7 +3974,7 @@ value_t *http_serve(const std::vector<value_t *> &args,
     if (max_connections_value) {
         if (max_connections_value->type != T_int ||
             ((int_value_t *)max_connections_value)->value < 0) {
-            yyerror("std.http.serve max_connections must be a "
+            yyerror("std.server max_connections must be a "
                     "non-negative integer");
             return NULL;
         }
@@ -3996,7 +3996,7 @@ value_t *http_serve(const std::vector<value_t *> &args,
         handler_timeout_value->type != T_null) {
         if (handler_timeout_value->type != T_int ||
             ((int_value_t *)handler_timeout_value)->value < 0) {
-            yyerror("std.http.serve handler_timeout_ms must be a "
+            yyerror("std.server handler_timeout_ms must be a "
                     "non-negative integer");
             return NULL;
         }
@@ -4023,7 +4023,7 @@ value_t *http_serve(const std::vector<value_t *> &args,
     state.http2_enabled = state.protocol != "http1";
 #else
     if (state.protocol == "http2") {
-        yyerror("std.http.serve: HTTP/2 is not available in this build");
+        yyerror("std.server: HTTP/2 is not available in this build");
         return NULL;
     }
 #endif
@@ -4063,7 +4063,7 @@ std::string make_reuse_port_bootstrap(
     const std::vector<tls_sni_cert> &sni_certs,
     bool unsupported_501, const std::string &unsupported_message) {
     std::string source = "import std;\n";
-    source += "let srv = std.http.server({\n";
+    source += "let srv = std.server({\n";
     source += "  \"listen\": {\"host\": \"" + http_server_escape_skein_string(host) +
               "\", \"port\": " + std::to_string(port) + "},\n";
     if (!cert_file.empty()) {

@@ -1,6 +1,6 @@
 # server runtime 基础能力抽取计划
 
-状态：**S1–S5 已完成；S6 可选，未排期**。
+状态：**S1–S6 已完成**。
 
 目标：让用户可以基于基础库实现自己的服务，而不依赖 `std.server`；同时保持
 `std.server` 作为 HTTP 服务运行时。`std.server` 已有的服务编排能力不整体下沉，
@@ -314,16 +314,26 @@ tests/skein/ipc_shared.skein    POSIX shared_state
 tests/cases/stdlib_builtins.py  双进程 shared counter
 ```
 
-## 8. S6：可选回接 `std.server`
+## 8. S6：回接 `std.server`（已完成）
 
 目标：让 `std.server` 复用已抽取的基础原语，减少重复实现。
 
-顺序：
+已完成：
 
 ```text
 1. drain 状态复用
-2. shared_state 复用（POSIX）
-3. HTTP/2 路径复用
+   drain_effective_timeout 移入 platform/runtime_state
+   std.server 直接调用，不再经过 http_server_* 转发
+   std.sys.drain_effective_timeout 暴露同一语义
+
+2. HTTP/2 路径复用
+   std.http.h2_session 与 std.server 共用 http2_serve_connection
+   不重复实现 nghttp2 stream / flow control / GOAWAY
+
+3. shared_state 评估后不回接
+   std.server 的 http_shared_state 是 C++ 热路径原子结构；
+   std.ipc.shared_state 是 POSIX-only 脚本对象，有独立生命周期和调用开销。
+   两者保持独立，避免为了形式统一牺牲 server 热路径。
 ```
 
 要求：

@@ -527,6 +527,7 @@ value_t *build_namespace_impl() {
             {"drain_requested", B_sys_drain_requested},
             {"drain_remaining_ms", B_sys_drain_remaining_ms},
             {"drain_expired", B_sys_drain_expired},
+            {"drain_effective_timeout", B_sys_drain_effective_timeout},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("_crypto"),

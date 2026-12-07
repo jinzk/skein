@@ -40,6 +40,14 @@ long long drain_remaining_ms();
 bool drain_expired();
 
 /*
+ * Resolve the effective drain timeout for an operation.  An explicit positive
+ * timeout is returned unchanged.  With an active drain and no explicit
+ * timeout, the remaining deadline is used; -1 means no deadline and 0 means
+ * the deadline has already expired (callers should run their force path).
+ */
+long long drain_effective_timeout(long long timeout_ms);
+
+/*
  * Marks runtime shutdown as finished.  The Windows console handler waits for
  * this before returning so the process survives long enough to drain.
  */

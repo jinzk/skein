@@ -692,7 +692,8 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_sys_capabilities ||
         functype == B_sys_drain_requested ||
         functype == B_sys_drain_remaining_ms ||
-        functype == B_sys_drain_expired)
+        functype == B_sys_drain_expired ||
+        functype == B_sys_drain_effective_timeout)
         return call_sys_builtin(functype, args);
     if (functype == B_process_run_command)
         return call_process_builtin(functype, args);

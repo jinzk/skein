@@ -706,7 +706,9 @@ enum bifs {
     /* Appended std.net connection registry. */
     B_net_connection_registry,
     /* Appended low-level HTTP/2 server session. */
-    B_http2_h2_session
+    B_http2_h2_session,
+    /* Appended std.sys drain timeout resolver. */
+    B_sys_drain_effective_timeout
 };
 
 #endif

@@ -87,18 +87,6 @@ constexpr int kForceKillSignal = 9;
 constexpr int kForceKillSignal = SIGKILL;
 #endif
 
-/* Use the SIGTERM drain deadline when the caller did not provide one. */
-long long drain_effective_timeout(long long timeout_ms) {
-    if (!drain_requested() || timeout_ms > 0)
-        return timeout_ms;
-    const long long remaining = drain_remaining_ms();
-    if (remaining < 0)
-        return 0;  /* no drain deadline: wait indefinitely */
-    if (remaining == 0)
-        return 1;  /* deadline already expired: run the force path */
-    return remaining;
-}
-
 using skein::builtins_internal::free_args;
 
 value_t *call_net(int functype, std::vector<value_t *> args) {
@@ -4675,10 +4663,6 @@ int http_server_force_kill_signal() { return kForceKillSignal; }
 
 long long http_server_shutdown_force_grace_ms() {
     return kHttpShutdownForceGraceMs;
-}
-
-long long http_server_drain_effective_timeout(long long timeout_ms) {
-    return drain_effective_timeout(timeout_ms);
 }
 
 void http_server_close_tracked_connections(

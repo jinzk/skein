@@ -242,7 +242,7 @@ bool process_server_shutdown(process_server_state *server,
             return true;
         }
     }
-    timeout_ms = http_server_drain_effective_timeout(timeout_ms);
+    timeout_ms = drain_effective_timeout(timeout_ms);
     if (server->shared)
         server->shared->stopping.store(true);
     if (drain_requested() && !server->children.empty())
@@ -564,7 +564,7 @@ bool thread_server_shutdown(thread_server_state *server, long long timeout_ms,
     }
     if (server->http && server->http->shared)
         server->http->shared->stopping.store(true);
-    timeout_ms = http_server_drain_effective_timeout(timeout_ms);
+    timeout_ms = drain_effective_timeout(timeout_ms);
     if (!thread_server_wait(server, timeout_ms)) {
         thread_server_force(server);
         if (!thread_server_wait(server, http_server_shutdown_force_grace_ms()))
@@ -2345,7 +2345,7 @@ static value_t *unified_server_get_field(value_t *self, void *data,
                                              timeout_ms))
                 return (value_t *)nullptr;
             timeout_ms =
-                http_server_drain_effective_timeout(timeout_ms);
+                drain_effective_timeout(timeout_ms);
             if (!start_unified_server(server))
                 return (value_t *)nullptr;
             if (server->joined)
@@ -2433,7 +2433,7 @@ static value_t *unified_server_get_field(value_t *self, void *data,
                 return (value_t *)newintval(server->served);
             if (server->model == "fiber") {
                 timeout_ms =
-                    http_server_drain_effective_timeout(timeout_ms);
+                    drain_effective_timeout(timeout_ms);
                 if (server->fiber_state && server->fiber_state->shared)
                     server->fiber_state->shared->stopping.store(true);
                 if (server->fiber_task) {

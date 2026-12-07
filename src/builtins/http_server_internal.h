@@ -269,7 +269,6 @@ value_t *http_server_unsupported_handler(const std::string &message);
 bool http_server_await_timeout(const task_ptr &task, long long timeout_ms);
 int http_server_force_kill_signal();
 long long http_server_shutdown_force_grace_ms();
-long long http_server_drain_effective_timeout(long long timeout_ms);
 void http_server_close_tracked_connections(
     const std::shared_ptr<http_server_state> &state);
 void process_server_close_pool(process_server_state *server);

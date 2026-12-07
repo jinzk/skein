@@ -96,6 +96,17 @@ long long drain_remaining_ms() {
 
 bool drain_expired() { return drain_remaining_ms() == 0; }
 
+long long drain_effective_timeout(long long timeout_ms) {
+    if (!drain_requested() || timeout_ms > 0)
+        return timeout_ms;
+    const long long remaining = drain_remaining_ms();
+    if (remaining < 0)
+        return 0;  /* no drain deadline: wait indefinitely */
+    if (remaining == 0)
+        return 1;  /* deadline already expired: run the force path */
+    return remaining;
+}
+
 void drain_finish() { g_drain_finished.store(true, std::memory_order_release); }
 
 bool drain_finished() {

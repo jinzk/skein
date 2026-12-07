@@ -165,6 +165,16 @@ struct value_t *call_sys_builtin(
         sys_exit_request((int)code);
         return newnull();
     }
+    if (functype == B_sys_drain_effective_timeout) {
+        if (args.size() != 1 || args[0]->type != T_int ||
+            ((struct int_value_t *)args[0])->value < 0) {
+            yyerror("std.sys.drain_effective_timeout expects a "
+                    "non-negative integer");
+            return NULL;
+        }
+        return newintval(
+            drain_effective_timeout(((struct int_value_t *)args[0])->value));
+    }
     if (!args.empty()) {
         yyerror("std.sys functions expect 0 arguments, got %d",
                 (int)args.size());

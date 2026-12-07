@@ -758,6 +758,7 @@ func work() {
 std.sys.drain_requested() -> bool
 std.sys.drain_remaining_ms() -> int
 std.sys.drain_expired() -> bool
+std.sys.drain_effective_timeout(timeout_ms) -> int
 ```
 
 语义：
@@ -766,6 +767,11 @@ std.sys.drain_expired() -> bool
 drain_requested     收到 SIGTERM（POSIX）或控制台关闭事件（Windows）
 drain_remaining_ms  剩余毫秒；无 deadline 返回 -1，已过期返回 0
 drain_expired       剩余时间为 0
+drain_effective_timeout
+  显式 timeout_ms > 0 原样返回
+  drain 中且 timeout_ms = 0 时返回剩余时间
+  无 drain deadline 返回 0（无限等待）
+  deadline 已过期返回 1（立即走 force 路径）
 ```
 
 示例：
@@ -6381,6 +6387,7 @@ std.sys.capabilities
 std.sys.drain_requested
 std.sys.drain_remaining_ms
 std.sys.drain_expired
+std.sys.drain_effective_timeout
 
 std.crypto.sha256
 std.crypto.hmac_sha256

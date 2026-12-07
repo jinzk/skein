@@ -126,8 +126,10 @@ def run_cases():
         "import std;\n"
         "std.console.write_line(str(std.sys.drain_requested()));\n"
         "std.console.write_line(str(std.sys.drain_expired()));\n"
-        "std.console.write_line(str(std.sys.drain_remaining_ms()));\n",
-        stdout_all=["false", "false", "-1"],
+        "std.console.write_line(str(std.sys.drain_remaining_ms()));\n"
+        "std.console.write_line(str(std.sys.drain_effective_timeout(0)));\n"
+        "std.console.write_line(str(std.sys.drain_effective_timeout(100)));\n",
+        stdout_all=["false", "false", "-1", "0", "100"],
     )
     if sys.platform != "win32":
         drain_proc = subprocess.Popen(

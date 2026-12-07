@@ -4918,6 +4918,8 @@ ipc.read_frame(input[, options[, timeout_ms]]) -> {frame, body} | null
 protocol   "jsonl"（默认）或 "hybrid"
 encode     func(frame) -> string，自定义编码
 decode     func(string) -> dict，自定义解码
+max_line_bytes   单个 frame 行上限，默认 16 MiB
+max_body_bytes   hybrid body 上限，默认 64 MiB
 ```
 
 规则：
@@ -4935,8 +4937,10 @@ decode     func(string) -> dict，自定义解码
 - `write_frame` 在 `hybrid` 模式下根据 `body` 自动写入 `body_len`；
   `read_frame` 把缺失的 `body_len` 视为 0，并用 `read_exact` 读取 body。
   `timeout_ms` 同时约束 frame 行和 body 读取。
-- 分帧层不设置额外硬编码长度上限；单行长度与 `body_len` 受内存和底层流
-  限制，调用方需要在业务层自行校验。
+- `read_frame` 与 `Channel` 默认限制单行 16 MiB、hybrid body 64 MiB；
+  可通过 `max_line_bytes` / `max_body_bytes` 调整，超出时报错。
+- `body_len` 必须是非负整数；读取 body 前会校验 `max_body_bytes`，
+  避免异常长度触发超大分配。
 - `read_frame` / `write_frame` 面向 `std.io` 流，供 IPC server 或自定义
   传输使用；`read_frame` 在 EOF 返回 `null`。
 - `std.rpc` 构建在 `std.ipc` 之上；RPC 负责请求 id、handler、pool 和

@@ -39,6 +39,25 @@ package ipc {
     return frame;
   }
 
+  func _limit(options, key: string, fallback: int): int {
+    let value = std.dict.get(options, key, fallback);
+    if (std.type.kind_of(value) != "int" || value <= 0) {
+      std.error.fail!("ipc " + key + " must be a positive integer");
+    }
+    return value;
+  }
+
+  func _body_len(frame, max_body_bytes: int): int {
+    let body_len = std.dict.get(frame, "body_len", 0);
+    if (std.type.kind_of(body_len) != "int" || body_len < 0) {
+      std.error.fail!("ipc body_len must be a non-negative integer");
+    }
+    if (body_len > max_body_bytes) {
+      std.error.fail!("ipc body exceeds max_body_bytes");
+    }
+    return body_len;
+  }
+
   export func encode_frame(frame, options = {}): string {
     return _encode(frame, options);
   }
@@ -50,12 +69,21 @@ package ipc {
   // Stream-side framing helpers, used by IPC servers or custom transports.
   export func write_frame(output, frame, body = null, options = {}) {
     let protocol = _protocol(options);
+    let max_line_bytes = _limit(options, "max_line_bytes", 16 * 1024 * 1024);
+    let max_body_bytes = _limit(options, "max_body_bytes", 64 * 1024 * 1024);
     let payload = frame;
     let data = body == null ? std.bytes.from_string("") : body;
+    if ((data).length() > max_body_bytes) {
+      std.error.fail!("ipc body exceeds max_body_bytes");
+    }
     if (protocol == "hybrid") {
       payload["body_len"] = (data).length();
     }
-    std.io.write_text(output, _encode(payload, options) + "\n");
+    let line = _encode(payload, options);
+    if ((line).length() > max_line_bytes) {
+      std.error.fail!("ipc frame exceeds max_line_bytes");
+    }
+    std.io.write_text(output, line + "\n");
     if ((data).length() > 0) {
       std.io.write_all(output, data);
     }
@@ -65,14 +93,17 @@ package ipc {
   // Returns null at EOF, matching std.io.read_line.
   export func read_frame(input, options = {}, timeout_ms: int = 0) {
     let protocol = _protocol(options);
-    let line = std.io.read_line(input, {"timeout_ms": timeout_ms});
+    let max_line_bytes = _limit(options, "max_line_bytes", 16 * 1024 * 1024);
+    let max_body_bytes = _limit(options, "max_body_bytes", 64 * 1024 * 1024);
+    let line = std.io.read_line(
+      input, {"timeout_ms": timeout_ms, "limit": max_line_bytes});
     if (line == null) {
       return null;
     }
     let frame = _decode(line, options);
     let body = std.bytes.from_string("");
     if (protocol == "hybrid") {
-      let body_len = std.dict.get(frame, "body_len", 0);
+      let body_len = _body_len(frame, max_body_bytes);
       if (body_len > 0) {
         body = std.io.read_exact(
           input, body_len, {"timeout_ms": timeout_ms});
@@ -124,6 +155,8 @@ package ipc {
   func _channel(io, process, owns: bool, reopen, options = {}) {
     let protocol = _protocol(options);
     let hybrid = protocol == "hybrid";
+    let max_line_bytes = _limit(options, "max_line_bytes", 16 * 1024 * 1024);
+    let max_body_bytes = _limit(options, "max_body_bytes", 64 * 1024 * 1024);
     let state = {
       "protocol": protocol,
       "closed": false,
@@ -140,11 +173,18 @@ package ipc {
         std.error.fail!("ipc channel is closed");
       }
       let data = body == null ? std.bytes.from_string("") : body;
+      if ((data).length() > max_body_bytes) {
+        std.error.fail!("ipc body exceeds max_body_bytes");
+      }
       let request = frame;
       if (hybrid) {
         request["body_len"] = (data).length();
       }
-      state["io"].write(_encode(request, options) + "\n");
+      let line = _encode(request, options);
+      if ((line).length() > max_line_bytes) {
+        std.error.fail!("ipc frame exceeds max_line_bytes");
+      }
+      state["io"].write(line + "\n");
       if ((data).length() > 0) {
         state["io"].write(data);
       }
@@ -156,14 +196,18 @@ package ipc {
       if (state["closed"]) {
         std.error.fail!("ipc channel is closed");
       }
-      let line = state["io"].read_line(timeout_ms);
+      let line = state["io"].read_line(
+        {"timeout_ms": timeout_ms, "limit": max_line_bytes});
       if (line == null) {
         std.error.fail!("ipc connection closed");
+      }
+      if ((line).length() > max_line_bytes) {
+        std.error.fail!("ipc frame exceeds max_line_bytes");
       }
       let frame = _decode(line, options);
       let body = std.bytes.from_string("");
       if (hybrid) {
-        let body_len = std.dict.get(frame, "body_len", 0);
+        let body_len = _body_len(frame, max_body_bytes);
         if (body_len > 0) {
           body = state["io"].read_exact(body_len, timeout_ms);
         }

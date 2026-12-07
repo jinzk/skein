@@ -24,6 +24,20 @@ value_t *call_io(int functype, std::vector<value_t *> args) {
     return call_io_builtin(functype, args);
 }
 
+value_t *dict_get(value_t *dict, const char *key) {
+    if (!dict || dict->type != T_dict)
+        return nullptr;
+    dict_value_t *value = (dict_value_t *)dict;
+    for (size_t i = 0; i < value->payload->items.size(); ++i) {
+        value_t *item_key = value->payload->items[i].first;
+        if (item_key->type != T_string)
+            continue;
+        if (std::strcmp(((string_value_t *)item_key)->value, key) == 0)
+            return value->payload->items[i].second;
+    }
+    return nullptr;
+}
+
 value_t *wait_async_task(value_t *task, long long timeout_ms,
                          std::string &error,
                          const char *timeout_message) {
@@ -191,7 +205,8 @@ bool process_io::flush() {
     return true;
 }
 
-value_t *process_io::read_line(long long timeout_ms, std::string &error) {
+value_t *process_io::read_line(long long timeout_ms, std::string &error,
+                               std::size_t limit) {
     if (!stdout_stream) {
         error = "process pipe has no stdout";
         return nullptr;
@@ -203,11 +218,26 @@ value_t *process_io::read_line(long long timeout_ms, std::string &error) {
         if (newline != std::string::npos) {
             pending = buffer.substr(newline + 1);
             buffer.resize(newline);
+            if (limit > 0 && buffer.size() > limit) {
+                error = "process pipe line exceeds limit";
+                return nullptr;
+            }
             return newstrval(buffer.c_str());
+        }
+        if (limit > 0 && buffer.size() > limit) {
+            error = "process pipe line exceeds limit";
+            return nullptr;
         }
     }
     if (timeout_ms <= 0 && !fiber_in_fiber()) {
-        value_t *line = call_io(B_io_read_line, {stdout_stream});
+        std::vector<value_t *> io_args{stdout_stream};
+        if (limit > 0) {
+            dict_value_t *options = newdictval();
+            dict_append_item(options, newstrval("limit"),
+                             newintval((long long)limit));
+            io_args.push_back((value_t *)options);
+        }
+        value_t *line = call_io(B_io_read_line, io_args);
         if (!line)
             return nullptr;
         if (line->type == T_null) {
@@ -223,6 +253,10 @@ value_t *process_io::read_line(long long timeout_ms, std::string &error) {
             text = ((string_value_t *)line)->value;
         freeval(line);
         buffer += text;
+        if (limit > 0 && buffer.size() > limit) {
+            error = "process pipe line exceeds limit";
+            return nullptr;
+        }
         return newstrval(buffer.c_str());
     }
 
@@ -258,10 +292,20 @@ value_t *process_io::read_line(long long timeout_ms, std::string &error) {
         const std::string &bytes = ((bytes_value_t *)chunk)->value;
         const std::size_t newline = bytes.find('\n');
         if (newline != std::string::npos) {
+            if (limit > 0 && buffer.size() + newline > limit) {
+                freeval(chunk);
+                error = "process pipe line exceeds limit";
+                return nullptr;
+            }
             buffer.append(bytes.data(), newline);
             pending = bytes.substr(newline + 1);
             freeval(chunk);
             break;
+        }
+        if (limit > 0 && buffer.size() + bytes.size() > limit) {
+            freeval(chunk);
+            error = "process pipe line exceeds limit";
+            return nullptr;
         }
         buffer += bytes;
         freeval(chunk);
@@ -411,20 +455,56 @@ value_t *io_method(value_t *self,
     }
     if (std::strcmp(name, "read_line") == 0) {
         return method([state](const std::vector<value_t *> &args) {
-            if (args.size() > 1) {
-                yyerror("process_io.read_line expects 0 or 1 argument");
-                return (value_t *)nullptr;
-            }
             long long timeout = 0;
-            if (!args.empty()) {
-                if (args[0]->type != T_int || ((int_value_t *)args[0])->value < 0) {
-                    yyerror("process_io.read_line timeout must be non-negative");
+            std::size_t limit = 0;
+            if (args.size() == 1 && args[0]->type == T_dict) {
+                value_t *timeout_value = dict_get(args[0], "timeout_ms");
+                if (timeout_value) {
+                    if (timeout_value->type != T_int ||
+                        ((int_value_t *)timeout_value)->value < 0) {
+                        yyerror("process_io.read_line timeout_ms must be "
+                                "a non-negative integer");
+                        return (value_t *)nullptr;
+                    }
+                    timeout = ((int_value_t *)timeout_value)->value;
+                }
+                value_t *limit_value = dict_get(args[0], "limit");
+                if (limit_value) {
+                    if (limit_value->type != T_int ||
+                        ((int_value_t *)limit_value)->value < 0) {
+                        yyerror("process_io.read_line limit must be a "
+                                "non-negative integer");
+                        return (value_t *)nullptr;
+                    }
+                    limit = (std::size_t)((int_value_t *)limit_value)->value;
+                }
+            } else {
+                if (args.size() > 2) {
+                    yyerror("process_io.read_line expects timeout or "
+                            "options");
                     return (value_t *)nullptr;
                 }
-                timeout = ((int_value_t *)args[0])->value;
+                if (!args.empty()) {
+                    if (args[0]->type != T_int ||
+                        ((int_value_t *)args[0])->value < 0) {
+                        yyerror("process_io.read_line timeout must be "
+                                "non-negative");
+                        return (value_t *)nullptr;
+                    }
+                    timeout = ((int_value_t *)args[0])->value;
+                }
+                if (args.size() == 2) {
+                    if (args[1]->type != T_int ||
+                        ((int_value_t *)args[1])->value < 0) {
+                        yyerror("process_io.read_line limit must be a "
+                                "non-negative integer");
+                        return (value_t *)nullptr;
+                    }
+                    limit = (std::size_t)((int_value_t *)args[1])->value;
+                }
             }
             std::string error;
-            value_t *line = state->io.read_line(timeout, error);
+            value_t *line = state->io.read_line(timeout, error, limit);
             if (!line) {
                 if (!error.empty())
                     yyerror("%s", error.c_str());

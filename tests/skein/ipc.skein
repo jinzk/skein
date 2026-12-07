@@ -53,4 +53,49 @@ ts_test("ipc channel state", func() {
   std.fs.remove(directory, {"recursive": true});
 });
 
+ts_test("ipc frame limits", func() {
+  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_"});
+  let path = std.path.join([directory, "limits.bin"]);
+  let file = std.fs.open(path, "w+");
+
+  ts_error(func() {
+    ipc.write_frame(
+      file, {"id": 1}, std.bytes.from_string("payload"),
+      {"protocol": "hybrid", "max_body_bytes": 4});
+  }, "max_body_bytes");
+
+  ipc.write_frame(
+    file, {"id": 1}, std.bytes.from_string("payload"),
+    {"protocol": "hybrid"});
+  std.io.seek(file, 0, {"whence": 0});
+  ts_error(func() {
+    ipc.read_frame(file, {"protocol": "hybrid", "max_body_bytes": 4});
+  }, "max_body_bytes");
+
+  std.io.close(file);
+  std.fs.remove(path);
+  std.fs.remove(directory, {"recursive": true});
+});
+
+ts_test("ipc line limit", func() {
+  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_"});
+  let path = std.path.join([directory, "line.bin"]);
+  let file = std.fs.open(path, "w+");
+  ipc.write_frame(file, {"id": 1, "padding": "0123456789"});
+  std.io.seek(file, 0, {"whence": 0});
+
+  ts_error(func() {
+    ipc.read_frame(file, {"max_line_bytes": 8});
+  }, "line exceeds limit");
+
+  std.io.seek(file, 0, {"whence": 0});
+  ts_error(func() {
+    ipc.read_frame(file, {"max_line_bytes": 0});
+  }, "max_line_bytes must be a positive integer");
+
+  std.io.close(file);
+  std.fs.remove(path);
+  std.fs.remove(directory, {"recursive": true});
+});
+
 ts_finish();

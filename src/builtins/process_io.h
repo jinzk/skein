@@ -39,7 +39,8 @@ struct process_io {
     bool usable() const;
     bool write(const std::string &data);
     bool flush();
-    value_t *read_line(long long timeout_ms, std::string &error);
+    value_t *read_line(long long timeout_ms, std::string &error,
+                       std::size_t limit = 0);
     value_t *read_exact(std::size_t size, long long timeout_ms,
                         std::string &error);
     /* Close the stdin side and drop borrows.  Process lifetime stays with

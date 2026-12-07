@@ -70,7 +70,7 @@
 
 ## 2. 按需触发条件
 
-2.1 已完成，2.2 是兼容入口决策；当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
+2.1 已完成，2.2 是兼容入口决策，2.3 是运行时 eval / 嵌入内核的按需方案；当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
 
 ### 2.1 统一模块导出机制（已完成）
 
@@ -116,6 +116,82 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 再单独决策
 ```
 
+### 2.3 运行时 eval 与嵌入内核（按需）
+
+状态：**待决策 / 按需**。当前不排期；出现宿主嵌入、插件脚本或动态执行需求时启动。
+
+目标路径：
+
+```text
+E0  std.eval / std.eval_file
+E1  内部 script_eval helper
+E2  skein_engine C API
+```
+
+E0：在当前 VM 内执行动态源码
+
+```text
+std.eval(source[, options])      -> any
+std.eval_file(path[, options])   -> any
+std.try_eval(...)                -> result
+std.eval_module(path)            -> namespace
+```
+
+MVP 语义：
+
+```text
+默认 isolated scope
+允许 import
+返回最后表达式值
+错误 fail!；try_eval 返回 result
+单线程 / 当前 eval context
+无沙箱
+```
+
+E1：抽取 `src/interpreter/script_eval.*`，复用 `parse_package_source` /
+`parse_worker_source_impl` 的 parser gate、scanner checkpoint、diag source
+保存恢复和 isolated scope。
+
+E2：把同一套 helper 提升为宿主 C API：
+
+```text
+skein_engine_new / free
+skein_engine_eval / call
+skein_engine_global
+skein_value opaque handle
+skein_status + error
+```
+
+v1 约束：
+
+```text
+单进程单 engine
+单线程或每线程一个 engine
+不做沙箱
+不承诺跨版本二进制 ABI
+```
+
+启动条件：
+
+```text
+需要从其他语言动态执行 Skein
+需要插件 / 脚本片段
+需要 worker-script 之外的动态代码
+需要最小嵌入内核
+```
+
+不包含：
+
+```text
+热更新 / 模块替换
+多实例隔离
+不可信代码沙箱
+AOT / 磁盘字节码
+```
+
+工作量参考：E0 约 1 周，E1 约 1–2 周，E2 约 3–6 周，取决于最小构建和
+builtins/std 裁剪范围。
+
 下列为按需触发事项：
 
 | 事项 | 触发条件 | 形态 |
@@ -142,6 +218,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | `std.web` 拆分（N4） | `std.web` 继续显著增长，observability / rate limit 被独立复用 | 候选拆为 `std.web_obs` / `std.web_limit`，不提前拆 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
+| 运行时 eval / 嵌入内核 | 需要从其他语言动态执行 Skein、插件脚本或最小内核嵌入 | 先 E0 `std.eval`，再 E1 `script_eval`，最后 E2 `skein_engine` C API；见 2.3 |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |
 | Windows x64 CI | 正式发布前 | 仅 MinGW-w64/GCC 构建与 CI 进入发布门槛，不含 MSVC |
 

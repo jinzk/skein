@@ -49,9 +49,17 @@ def start_server_file(path, label, env=None):
     )
     line = proc.stdout.readline().strip()
     if not line.isdigit():
-        proc.terminate()
-        proc.wait(timeout=5)
-        raise AssertionError(f"{label} did not listen: {line!r}")
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+        stderr = proc.stderr.read()
+        raise AssertionError(
+            f"{label} did not listen: {line!r} "
+            f"rc={proc.returncode} stderr={stderr!r}")
     time.sleep(0.1)
     return proc, int(line)
 

@@ -4092,9 +4092,10 @@ POSIX 平台；worker 计数与停止标志使用 std.ipc.shared_state
 strategy 固定为 "reuse_port"
 ```
 
-`serve()` 会等待所有 worker 退出并返回总请求数；`start()` 会尽量等待
-worker 完成 `tcp_listen`（有短超时）；`stop()` 通过共享 `stopping` 标志
-通知 worker；`shutdown(timeout_ms)` 等价于 `stop()` + `join()`。
+`serve()` 会等待所有 worker 退出并返回总请求数；`start()` 启动 worker
+后立即返回，客户端连接需容忍 worker 尚未开始 listen 的短暂窗口；
+`stop()` 通过共享 `stopping` 标志通知 worker；`shutdown(timeout_ms)`
+等价于 `stop()` + `join()`。
 
 可运行示例见
 [`examples/server/custom_line_protocol_threads.skein`](../examples/server/custom_line_protocol_threads.skein)。

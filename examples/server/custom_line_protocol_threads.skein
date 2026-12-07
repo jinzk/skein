@@ -51,7 +51,7 @@ let srv = server.new({
   "limits": {"max_requests": 1}
 });
 
-srv.start();
 std.console.write_line(str(srv.listener["port"]));
 std.io.flush(std.io.stdout);
+srv.start();
 std.console.write_line("served=" + str(srv.join()));

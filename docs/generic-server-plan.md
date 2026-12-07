@@ -1,6 +1,6 @@
 # 通用 server host 计划
 
-状态：**G1–G5 已完成；G6 规划中**。
+状态：**G1–G6 已完成**。
 
 目标：把 `std.server` 从 HTTP 专用运行时推进为协议无关的 service host；HTTP/1.1、
 HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入。
@@ -389,13 +389,53 @@ TLS 需要构建包含 std.tls
 线程/进程模型仍要求显式 listen.port 与 reuse_port
 ```
 
-### G6：文档、示例、基准
+### G6：文档、示例、基准（已完成）
 
 ```text
 custom protocol examples
 conformance
 performance baseline
 命名与兼容收尾
+```
+
+已实现：
+
+```text
+examples/server
+  custom_line_protocol.skein
+  custom_line_protocol_threads.skein
+  custom_line_protocol_processes.skein
+  custom_line_protocol_processes_worker.skein
+  custom_line_protocol_tls.skein
+  custom_line_protocol_processes_tls.skein
+  custom_line_protocol_multiplexed.skein
+
+tests/cases/server_api.py
+  fiber / threads / processes smoke
+  TLS + ALPN（fiber / threads / processes）
+  require 缺失 capability
+  ProtocolSession.run(handler)
+  未知协议 / 缺少 handler / 无效 adapter
+  threads 显式 port / processes entry.script 错误
+
+tools/bench_server_protocol.py
+benchmarks/bench_server_protocol_baseline.json
+ctest server_protocol_bench_test
+```
+
+兼容收尾：
+
+```text
+std.server / std.http.server 名称和默认 HTTP 行为不变
+用户协议接口稳定为 dict + Callable
+caps / require / limits / stats / drain 语义一致
+```
+
+基准：
+
+```text
+python tools/bench_server_protocol.py --bin ./build/skein --mode all
+python tools/bench_server_protocol.py --bin ./build/skein --mode fiber --check-rate 200
 ```
 
 ## 7. 非目标
@@ -415,15 +455,16 @@ performance baseline
 | 抽象泄漏 HTTP 语义 | 先用 line/echo 等非 HTTP 协议验证 |
 | 内置 HTTP 性能回退 | native adapter 保留，抽象在连接级 |
 | worker 模型复杂 | G2 先 Fiber，G4 再扩 |
-| API 冻结过早 | G2 标记实验性，G6 再稳定 |
+| API 冻结过早 | G6 已稳定 dict + Callable 协议接口 |
 | 兼容性破坏 | std.server.new 保持默认 HTTP 行为 |
 
 ## 9. 验收
 
 ```text
 现有 std.server / std.http.server API 不变
-自定义 Fiber 协议示例通过
+自定义协议示例（fiber / threads / processes / TLS / multiplexed）通过
 HTTP/1、HTTP/2、TLS、WebSocket 回归通过
-caps / stats / drain 行为一致
+caps / require / stats / drain 行为一致
+custom protocol benchmark 可运行
 ctest / docs sync / boundary check 通过
 ```

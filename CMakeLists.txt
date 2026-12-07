@@ -1509,6 +1509,24 @@ if(BUILD_TESTING)
         TIMEOUT 120
       )
       add_test(
+        NAME server_protocol_bench_test
+        COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_server_protocol.py
+                --bin $<TARGET_FILE:${PROJECT_NAME}>
+                --mode fiber
+                --requests 200
+                --concurrency 4
+                --check-rate 200
+                --baseline
+                ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/bench_server_protocol_baseline.json
+                --max-regression 0.8
+      )
+      set_tests_properties(server_protocol_bench_test PROPERTIES
+        LABELS "bench"
+        RUN_SERIAL TRUE
+        TIMEOUT 120
+      )
+      add_test(
         NAME thread_bench_test
         COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_threads.py

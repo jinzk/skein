@@ -4152,6 +4152,13 @@ strategy 固定为 "reuse_port"
 worker 并等待其输出 `ready`；`serve()` 等待所有 worker 退出；`stop()`
 设置共享 `stopping` 标志。
 
+自定义协议性能基准：
+
+```text
+python tools/bench_server_protocol.py --bin ./build/skein --mode all
+python tools/bench_server_protocol.py --bin ./build/skein --mode fiber --check-rate 200
+```
+
 可运行示例：
 
 ```text

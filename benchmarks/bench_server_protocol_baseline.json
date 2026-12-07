@@ -1,0 +1,10 @@
+{
+  "linux": {
+    "fiber": 1500.0,
+    "threads_reuse_port": 1800.0,
+    "processes_reuse_port": 1800.0
+  },
+  "win32": {
+    "fiber": 3000.0
+  }
+}

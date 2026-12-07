@@ -194,6 +194,83 @@ def run_cases():
         )
 
         check(
+            "std.server custom protocol unknown",
+            "import std;\n"
+            "import std.server;\n"
+            "server.new({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "missing",\n'
+            '  "handler": func(req) { return req; },\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0}\n'
+            "});\n",
+            stderr="unknown server protocol missing",
+        )
+
+        check(
+            "std.server custom protocol requires handler",
+            "import std;\n"
+            "import std.server;\n"
+            "let adapter = {\n"
+            '  "name": func() { return "line"; },\n'
+            '  "capabilities": func() { return {}; },\n'
+            '  "open": func(connection) { return {}; }\n'
+            "};\n"
+            "server.new({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "line",\n'
+            '  "protocol_factory": func(config) { return adapter; },\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0}\n'
+            "});\n",
+            stderr="custom protocol requires a handler",
+        )
+
+        check(
+            "std.server custom protocol validates adapter",
+            "import std;\n"
+            "import std.server;\n"
+            "server.new({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "line",\n'
+            '  "protocol_factory": func(config) { return {}; },\n'
+            '  "handler": func(req) { return req; },\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0}\n'
+            "});\n",
+            stderr="ServerProtocol.name must be callable",
+        )
+
+        if has_reuse:
+            check(
+                "std.server threads custom protocol requires port",
+                "import std;\n"
+                "import std.server;\n"
+                "let adapter = {\n"
+                '  "name": func() { return "line"; },\n'
+                '  "capabilities": func() { return {}; },\n'
+                '  "open": func(connection) { return {}; }\n'
+                "};\n"
+                "server.new({\n"
+                '  "model": "threads",\n'
+                '  "protocol": "line",\n'
+                '  "protocol_factory": func(config) { return adapter; },\n'
+                '  "handler": func(req) { return req; },\n'
+                '  "listen": {"host": "127.0.0.1", "port": 0}\n'
+                "});\n",
+                stderr="threads custom protocols require an explicit listen port",
+            )
+
+            check(
+                "std.server processes custom protocol requires entry.script",
+                "import std;\n"
+                "import std.server;\n"
+                "server.new({\n"
+                '  "model": "processes",\n'
+                '  "protocol": "line",\n'
+                '  "listen": {"host": "127.0.0.1", "port": 8080}\n'
+                "});\n",
+                stderr="processes custom protocols require entry.script",
+            )
+
+        check(
             "std.server fiber join honors timeout",
             "import std;\n"
             "import std.server;\n"

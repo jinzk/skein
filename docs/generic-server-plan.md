@@ -1,6 +1,6 @@
 # 通用 server host 计划
 
-状态：**G1、G2、G3、G4 已完成；G5–G6 规划中**。
+状态：**G1–G5 已完成；G6 规划中**。
 
 目标：把 `std.server` 从 HTTP 专用运行时推进为协议无关的 service host；HTTP/1.1、
 HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入。
@@ -351,12 +351,42 @@ Processes 限制：
 ```
 
 
-### G5：TLS ALPN 与多流
+### G5：TLS ALPN 与多流（已完成）
 
 ```text
 按 ALPN 选择 adapter
 multiplexed protocol 支持
 caps / require / limits 组合
+```
+
+已实现：
+
+```text
+lib/std/server.skein
+  tls.cert_path / tls.key_path / tls.alpn
+  alpn 映射：协商 ALPN -> 协议名
+  ServerConnection.tls() / alpn()
+  require + on_unsupported(error/warn)
+  capabilities: tls / alpn / alpn_protocols / multiplexed
+  ProtocolSession.run(handler) 多流 hook
+examples/server/custom_line_protocol_tls.skein
+examples/server/custom_line_protocol_processes_tls.skein
+tests/cases/server_api.py TLS / ALPN / require / multiplexed smoke
+```
+
+范围：
+
+```text
+内置 HTTP/2 继续使用 native multiplexed fast path
+用户协议可通过 session.run(handler) 自行调度多流
+fiber / threads / processes 均支持 TLS 与 ALPN
+```
+
+限制：
+
+```text
+TLS 需要构建包含 std.tls
+线程/进程模型仍要求显式 listen.port 与 reuse_port
 ```
 
 ### G6：文档、示例、基准

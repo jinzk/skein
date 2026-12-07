@@ -1,0 +1,34 @@
+// Processes + reuse_port + TLS/ALPN custom line protocol.
+// Requires SKEIN_TLS_CERT / SKEIN_TLS_KEY and an explicit SKEIN_SERVER_PORT.
+import std;
+import std.server;
+
+let cert = std.env.get("SKEIN_TLS_CERT", null);
+let key = std.env.get("SKEIN_TLS_KEY", null);
+let port_text = std.env.get("SKEIN_SERVER_PORT", null);
+if (cert == null || key == null || port_text == null) {
+  std.error.fail!(
+    "SKEIN_TLS_CERT, SKEIN_TLS_KEY and SKEIN_SERVER_PORT are required");
+}
+let port = std.json.parse(port_text);
+let here = std.path.dirname(std.sys.script());
+let worker_script = std.path.join(
+  [here, "custom_line_protocol_processes_worker.skein"]);
+
+let srv = server.new({
+  "model": "processes",
+  "strategy": "reuse_port",
+  "protocol": "line",
+  "alpn": {"line": "line", "line-v2": "line-v2"},
+  "tls": {"cert_path": cert, "key_path": key,
+          "alpn": ["line", "line-v2"]},
+  "workers": 2,
+  "listen": {"host": "127.0.0.1", "port": port},
+  "entry": {"script": worker_script},
+  "limits": {"max_requests": 1}
+});
+
+srv.start();
+std.console.write_line(str(srv.listener["port"]));
+std.io.flush(std.io.stdout);
+std.console.write_line("served=" + str(srv.join()));

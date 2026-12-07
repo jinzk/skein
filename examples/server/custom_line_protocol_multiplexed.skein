@@ -1,0 +1,53 @@
+// Fiber custom protocol with a session-level run(handler) hook.
+import std;
+import std.server;
+
+let line_protocol = {
+  "name": func() { return "line"; },
+  "capabilities": func() {
+    return {"line": true, "multiplexed": true};
+  },
+  "open": func(connection) {
+    return {
+      "run": func(handler) {
+        while (true) {
+          let line = connection.read_line(5000);
+          if (line == null) {
+            break;
+          }
+          let text = std.string.trim(std.bytes.to_string(line));
+          if (text == "") {
+            break;
+          }
+          let request = {
+            "protocol": "line",
+            "body": std.bytes.from_string(text)
+          };
+          let response = handler(request);
+          connection.write(
+            std.bytes.from_string(
+              "mux:" + std.bytes.to_string(response["body"]) + "\n"),
+            5000);
+        }
+        connection.close();
+      },
+      "close": func() { connection.close(); }
+    };
+  }
+};
+
+server.register_protocol("line", func(config) {
+  return line_protocol;
+});
+
+let srv = server.new({
+  "model": "fiber",
+  "protocol": "line",
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "handler": func(request) { return {"body": request["body"]}; },
+  "limits": {"max_requests": 1}
+});
+
+std.console.write_line(str(srv.listener["port"]));
+std.io.flush(std.io.stdout);
+std.console.write_line("served=" + str(srv.serve()));

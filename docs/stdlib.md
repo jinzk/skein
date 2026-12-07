@@ -4013,11 +4013,56 @@ tls() -> bool
 alpn() -> string
 ```
 
+`ProtocolSession` 可选字段：
+
+```text
+"run": func(handler)   // 多流/自定义调度；存在时 host 不再驱动 next/respond
+```
+
+存在 `run` 时，adapter 自己接管该连接的全部请求调度；host 传入的
+`handler` 已经包好 served 计数和 `max_requests` 处理。
+
 共同限制：
 
 ```text
-仅明文 TCP；TLS / ALPN 在 G5 后续阶段
+TLS / ALPN 需要构建包含 std.tls
 ```
+
+##### TLS、ALPN 与 require
+
+```skein
+let srv = server.new({
+  "model": "fiber",
+  "protocol": "line",
+  "alpn": {"line": "line", "line-v2": "line-v2"},
+  "tls": {
+    "cert_path": "cert.pem",
+    "key_path": "key.pem",
+    "alpn": ["line", "line-v2"]
+  },
+  "require": ["tls", "line"],
+  "on_unsupported": "error",
+  "listen": {"host": "127.0.0.1", "port": 8443},
+  "handler": func(request) { return {"body": request["body"]}; }
+});
+```
+
+规则：
+
+```text
+tls.cert_path / tls.key_path 必需
+tls 其余字段透传给 std.tls.server
+alpn 映射“协商出的 ALPN 名称 -> 已注册协议名”
+未命中 alpn 映射时使用默认 protocol
+ServerConnection.tls() / alpn() 返回实际连接信息
+require 检查 adapter capabilities 和 tls/alpn 能力
+on_unsupported = "error"（默认）或 "warn"
+capabilities 包含 tls / alpn / alpn_protocols / multiplexed
+```
+
+多流协议可以实现 `ProtocolSession.run(handler)`；内置 HTTP/2 仍然走
+native fast path。TLS 示例见
+[`examples/server/custom_line_protocol_tls.skein`](../examples/server/custom_line_protocol_tls.skein)。
 
 可运行示例见 [`examples/server/custom_line_protocol.skein`](../examples/server/custom_line_protocol.skein)。
 
@@ -4069,9 +4114,14 @@ let line_protocol = { ... };
 
 server.process_worker({
   "protocol": line_protocol,
+  "alpn": {"line": line_protocol, "line-v2": line_protocol_v2},
   "handler": func(request) { return {"body": request["body"]}; }
 });
 ```
+
+`process_worker` 的 `alpn` 映射是“ALPN 名称 -> worker 内 adapter 对象”。
+父脚本的 `alpn` 映射只用于 fiber / threads 的 adapter 解析；TLS 配置通过
+`SKEIN_SERVER_CONFIG` 传给 worker。
 
 父脚本：
 

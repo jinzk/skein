@@ -1,0 +1,87 @@
+// TLS + ALPN custom line protocol.
+// Requires SKEIN_TLS_CERT / SKEIN_TLS_KEY. Set SKEIN_SERVER_PORT for
+// threads; SKEIN_SERVER_MODEL selects fiber (default) or threads.
+import std;
+import std.server;
+
+func make_protocol(name: string, prefix: string) {
+  return {
+    "name": func() { return name; },
+    "capabilities": func() {
+      return {"line": true, "tls": true, "alpn": true};
+    },
+    "open": func(connection) {
+      return {
+        "next": func() {
+          let line = connection.read_line(5000);
+          if (line == null) {
+            return null;
+          }
+          let text = std.string.trim(std.bytes.to_string(line));
+          if (text == "") {
+            return null;
+          }
+          return {"protocol": name, "body": std.bytes.from_string(text)};
+        },
+        "respond": func(response) {
+          connection.write(
+            std.bytes.from_string(
+              prefix + std.bytes.to_string(response["body"]) +
+              " tls=" + str(connection.tls()) +
+              " alpn=" + connection.alpn() + "\n"),
+            5000);
+        },
+        "close": func() { connection.close(); }
+      };
+    }
+  };
+}
+
+let line_protocol = make_protocol("line", "line:");
+let line_v2_protocol = make_protocol("line-v2", "v2:");
+
+server.register_protocol("line", func(config) {
+  return line_protocol;
+});
+server.register_protocol("line-v2", func(config) {
+  return line_v2_protocol;
+});
+
+let cert = std.env.get("SKEIN_TLS_CERT", null);
+let key = std.env.get("SKEIN_TLS_KEY", null);
+if (cert == null || key == null) {
+  std.error.fail!("SKEIN_TLS_CERT and SKEIN_TLS_KEY are required");
+}
+let model = std.env.get("SKEIN_SERVER_MODEL", "fiber");
+let strategy = "dispatch";
+if (model != "fiber")
+  strategy = "reuse_port";
+let port = 0;
+let port_text = std.env.get("SKEIN_SERVER_PORT", null);
+if (port_text != null) {
+  port = std.json.parse(port_text);
+}
+
+let srv = server.new({
+  "model": model,
+  "strategy": strategy,
+  "protocol": "line",
+  "alpn": {"line": "line", "line-v2": "line-v2"},
+  "tls": {"cert_path": cert, "key_path": key,
+          "alpn": ["line", "line-v2"]},
+  "listen": {"host": "127.0.0.1", "port": port},
+  "workers": 2,
+  "handler": func(request) { return {"body": request["body"]}; },
+  "limits": {"max_requests": 1}
+});
+
+if (model == "fiber") {
+  std.console.write_line(str(srv.listener["port"]));
+  std.io.flush(std.io.stdout);
+  std.console.write_line("served=" + str(srv.serve()));
+} else {
+  srv.start();
+  std.console.write_line(str(srv.listener["port"]));
+  std.io.flush(std.io.stdout);
+  std.console.write_line("served=" + str(srv.join()));
+}

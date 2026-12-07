@@ -8,6 +8,9 @@ package server {
 
   export struct ServerConnection {
     socket: any;
+    is_tls: bool = false;
+    negotiated_alpn: string = "";
+    peer_addr: any = null;
   }
 
   impl ServerConnection {
@@ -32,15 +35,17 @@ package server {
     }
 
     func peer(self) {
+      if (self.peer_addr != null)
+        return self.peer_addr;
       return std.net.tcp_peer_addr(self.socket);
     }
 
     func tls(self): bool {
-      return false;
+      return self.is_tls;
     }
 
     func alpn(self): string {
-      return "";
+      return self.negotiated_alpn;
     }
   }
 
@@ -49,6 +54,9 @@ package server {
     handler: any = null;
     entry: dict = {};
     role: string = "server";
+    tls_config: any = null;
+    alpn_adapters: dict = {};
+    multiplexed: bool = false;
     registry: any;
     task: any = null;
     started: bool = false;
@@ -123,6 +131,104 @@ package server {
     return value;
   }
 
+  func _tls_server_options(tls_config): dict {
+    let options = {};
+    for (let key in ["alpn", "client_ca_path", "client_auth", "certs"]) {
+      let value = std.dict.get(tls_config, key, null);
+      if (value != null)
+        options[key] = value;
+    }
+    return options;
+  }
+
+  func _tls_accept(stream, tls_config): dict {
+    let tls_ns = std.dict.get(std, "tls", null);
+    if (tls_ns == null) {
+      std.error.fail!(
+        "TLS support is not available in this build");
+    }
+    let server_fn = std.dict.get(tls_ns, "server", null);
+    if (!_callable(server_fn)) {
+      std.error.fail!("std.tls.server is not available");
+    }
+    let wrapped = server_fn(
+      stream,
+      std.dict.get(tls_config, "cert_path", ""),
+      std.dict.get(tls_config, "key_path", ""),
+      _tls_server_options(tls_config));
+    let alpn_fn = std.dict.get(tls_ns, "alpn", null);
+    let alpn = "";
+    if (_callable(alpn_fn))
+      alpn = alpn_fn(wrapped);
+    return {"stream": wrapped, "alpn": alpn};
+  }
+
+  func _select_adapter(adapters: dict, fallback, alpn: string) {
+    if (alpn != "") {
+      let chosen = std.dict.get(adapters, alpn, null);
+      if (chosen != null)
+        return chosen;
+    }
+    return fallback;
+  }
+
+  func _bool_cap(caps: dict, key: string): bool {
+    let value = std.dict.get(caps, key, false);
+    return value == true;
+  }
+
+  func _check_requirements(config, caps: dict) {
+    let required = std.dict.get(config, "require", []);
+    if (std.type.kind_of(required) != "list") {
+      std.error.fail!("std.server require must be a list");
+    }
+    let on_unsupported = std.dict.get(config, "on_unsupported", "error");
+    if (on_unsupported != "error" && on_unsupported != "warn") {
+      std.error.fail!(
+        "std.server on_unsupported must be \"error\" or \"warn\"");
+    }
+    for (let key in required) {
+      if (!(key is string) || key == "") {
+        std.error.fail!("std.server require entries must be strings");
+      }
+      if (_bool_cap(caps, key))
+        continue;
+      let message =
+        "server does not support required capability: " + key;
+      if (on_unsupported == "warn") {
+        std.console.write_line("warning: " + message);
+        std.io.flush(std.io.stdout);
+        continue;
+      }
+      std.error.fail!(message);
+    }
+  }
+
+  func _adapter_capabilities(adapter): dict {
+    let caps_fn = _field_callable(
+      adapter, "capabilities", "ServerProtocol.capabilities");
+    let caps = caps_fn();
+    if (std.type.kind_of(caps) != "dict") {
+      std.error.fail!("ServerProtocol.capabilities must return a dict");
+    }
+    return caps;
+  }
+
+  func _server_capabilities(tls_config): dict {
+    let caps = {};
+    let has_tls = tls_config != null;
+    caps["tls"] = has_tls;
+    let alpn = [];
+    if (has_tls) {
+      let configured = std.dict.get(tls_config, "alpn", []);
+      if (std.type.kind_of(configured) == "list")
+        alpn = configured;
+    }
+    caps["alpn"] = std.type.kind_of(alpn) == "list" && alpn.length() > 0;
+    caps["alpn_protocols"] = alpn;
+    return caps;
+  }
+
   func _custom_new(config) {
     let model = std.dict.get(config, "model", "fiber");
     if (model != "fiber" && model != "threads" && model != "processes") {
@@ -167,6 +273,32 @@ package server {
     let idle_timeout_ms = _int_option(limits, "idle_timeout_ms", 0);
     let worker_count = _int_option(config, "workers", 1);
 
+    let tls_config = std.dict.get(config, "tls", null);
+    if (tls_config != null) {
+      if (std.type.kind_of(tls_config) != "dict") {
+        std.error.fail!("std.server tls must be a dict");
+      }
+      let cert = std.dict.get(tls_config, "cert_path", null);
+      let key = std.dict.get(tls_config, "key_path", null);
+      if (!(cert is string) || cert == "" ||
+          !(key is string) || key == "") {
+        std.error.fail!(
+          "std.server tls requires cert_path and key_path");
+      }
+      if (std.dict.get(std, "tls", null) == null) {
+        std.error.fail!(
+          "TLS support is not available in this build");
+      }
+    }
+    let alpn_map = std.dict.get(config, "alpn", {});
+    if (std.type.kind_of(alpn_map) != "dict") {
+      std.error.fail!("std.server alpn must be a dict");
+    }
+    if (tls_config == null && std.dict.keys(alpn_map).length() > 0) {
+      std.error.fail!("std.server alpn requires tls");
+    }
+    let server_caps = _server_capabilities(tls_config);
+
     if (model == "processes") {
       let entry = std.dict.get(config, "entry", null);
       if (entry == null || std.type.kind_of(entry) != "dict") {
@@ -207,6 +339,7 @@ package server {
         worker_count: worker_count,
         host: host,
         port: port,
+        tls_config: tls_config,
         shared_state: shared,
         shared_path: shared_path,
         work_dir: work_dir,
@@ -239,6 +372,46 @@ package server {
     let protocol_object = factory(config);
     _check_adapter(protocol_object);
 
+    let adapter_cache = {protocol: protocol_object};
+    let alpn_adapters = {};
+    for (let name in std.dict.keys(alpn_map)) {
+      let target = alpn_map[name];
+      if (!(target is string) || target == "") {
+        std.error.fail!(
+          "std.server alpn values must be protocol names");
+      }
+      let selected = std.dict.get(adapter_cache, target, null);
+      if (selected == null) {
+        let target_factory = std.dict.get(
+          config, "protocol_factory", null);
+        if (target_factory == null)
+          target_factory = std.dict.get(protocols, target, null);
+        if (target_factory == null || !_callable(target_factory)) {
+          std.error.fail!("unknown server protocol " + target);
+        }
+        selected = target_factory(config);
+        _check_adapter(selected);
+        adapter_cache[target] = selected;
+      }
+      alpn_adapters[name] = selected;
+    }
+
+    let caps = _adapter_capabilities(protocol_object);
+    caps["tls"] = tls_config != null;
+    caps["alpn"] = server_caps["alpn"];
+    caps["alpn_protocols"] = server_caps["alpn_protocols"];
+    caps["multiplexed"] = _bool_cap(caps, "multiplexed");
+    _check_requirements(config, caps);
+    for (let name in std.dict.keys(alpn_adapters)) {
+      let other = _adapter_capabilities(alpn_adapters[name]);
+      other["tls"] = tls_config != null;
+      other["alpn"] = server_caps["alpn"];
+      other["alpn_protocols"] = server_caps["alpn_protocols"];
+      other["multiplexed"] = _bool_cap(other, "multiplexed");
+      _check_requirements(config, other);
+    }
+    let multiplexed = _bool_cap(caps, "multiplexed");
+
     if (model == "fiber") {
       let listener = std.net.tcp_listen(host, port);
       let address = std.net.local_addr(listener);
@@ -253,6 +426,9 @@ package server {
         worker_count: 1,
         host: host,
         port: address["port"],
+        tls_config: tls_config,
+        alpn_adapters: alpn_adapters,
+        multiplexed: multiplexed,
         config: config
       };
       return ref Server {
@@ -292,6 +468,9 @@ package server {
       worker_count: worker_count,
       host: host,
       port: port,
+      tls_config: tls_config,
+      alpn_adapters: alpn_adapters,
+      multiplexed: multiplexed,
       shared_state: shared,
       shared_path: shared_path,
       work_dir: work_dir,
@@ -331,6 +510,52 @@ package server {
       std.error.fail!(
         "process_worker has an invalid worker config");
     }
+    let tls_config = std.dict.get(config, "tls", null);
+    if (tls_config != null) {
+      if (std.type.kind_of(tls_config) != "dict") {
+        std.error.fail!("std.server tls must be a dict");
+      }
+      let cert = std.dict.get(tls_config, "cert_path", null);
+      let key = std.dict.get(tls_config, "key_path", null);
+      if (!(cert is string) || cert == "" ||
+          !(key is string) || key == "") {
+        std.error.fail!(
+          "std.server tls requires cert_path and key_path");
+      }
+      if (std.dict.get(std, "tls", null) == null) {
+        std.error.fail!(
+          "TLS support is not available in this build");
+      }
+    }
+    let server_caps = _server_capabilities(tls_config);
+
+    let alpn_options = std.dict.get(options, "alpn", {});
+    if (std.type.kind_of(alpn_options) != "dict") {
+      std.error.fail!("process_worker alpn must be a dict");
+    }
+    let alpn_adapters = {};
+    for (let name in std.dict.keys(alpn_options)) {
+      let adapter = alpn_options[name];
+      _check_adapter(adapter);
+      alpn_adapters[name] = adapter;
+    }
+
+    let caps = _adapter_capabilities(protocol_object);
+    caps["tls"] = tls_config != null;
+    caps["alpn"] = server_caps["alpn"];
+    caps["alpn_protocols"] = server_caps["alpn_protocols"];
+    caps["multiplexed"] = _bool_cap(caps, "multiplexed");
+    _check_requirements(config, caps);
+    for (let name in std.dict.keys(alpn_adapters)) {
+      let other = _adapter_capabilities(alpn_adapters[name]);
+      other["tls"] = tls_config != null;
+      other["alpn"] = server_caps["alpn"];
+      other["alpn_protocols"] = server_caps["alpn_protocols"];
+      other["multiplexed"] = _bool_cap(other, "multiplexed");
+      _check_requirements(config, other);
+    }
+    let multiplexed = _bool_cap(caps, "multiplexed");
+
     let shared = std._ipc_shared.open(
       shared_path, {"slots": ["stopping", "served"]});
     let listener = std.net.tcp_listen(
@@ -347,6 +572,9 @@ package server {
       worker_count: 1,
       host: host,
       port: port,
+      tls_config: tls_config,
+      alpn_adapters: alpn_adapters,
+      multiplexed: multiplexed,
       shared_state: shared,
       shared_path: shared_path,
       config: config
@@ -424,11 +652,11 @@ package server {
 
     func _run(self): int {
       let listener = self.listener["socket"];
-      let protocol = self.state.protocol_object;
-      let open_fn = _field_callable(
-        protocol, "open", "ServerProtocol.open");
       let handler = self.state.handler;
       let registry = self.state.registry;
+      let fallback = self.state.protocol_object;
+      let alpn_adapters = self.state.alpn_adapters;
+      let tls_config = self.state.tls_config;
 
       while (!self._stopping() && !std.sys.drain_requested()) {
         if (self.state.max_requests > 0 &&
@@ -454,19 +682,79 @@ package server {
           continue;
         }
 
-        registry.add(socket);
+        let peer = std.result.capture(func() {
+          return std.net.tcp_peer_addr(socket);
+        });
+        let peer_addr = null;
+        if (!std.result.is_err(peer))
+          peer_addr = std.result.unwrap(peer);
+
+        let stream = socket;
+        let is_tls = false;
+        let alpn = "";
+        if (tls_config != null) {
+          let handshake = std.result.capture(func() {
+            return _tls_accept(socket, tls_config);
+          });
+          if (std.result.is_err(handshake)) {
+            std.io.close(socket);
+            continue;
+          }
+          let secured = std.result.unwrap(handshake);
+          stream = secured["stream"];
+          is_tls = true;
+          alpn = secured["alpn"];
+        }
+
+        let adapter = _select_adapter(
+          alpn_adapters, fallback, alpn);
+        let open_fn = _field_callable(
+          adapter, "open", "ServerProtocol.open");
+
+        registry.add(stream);
         self.state.active = self.state.active + 1;
-        let connection = ServerConnection { socket: socket };
+        let connection = ServerConnection {
+          socket: stream,
+          is_tls: is_tls,
+          negotiated_alpn: alpn,
+          peer_addr: peer_addr
+        };
         let opened = std.result.capture(func() {
           return open_fn(connection);
         });
         if (std.result.is_err(opened)) {
-          self._close_connection(socket);
+          self._close_connection(stream);
           continue;
         }
         let session = std.result.unwrap(opened);
         if (std.type.kind_of(session) != "dict") {
-          self._close_connection(socket);
+          self._close_connection(stream);
+          continue;
+        }
+        let run_fn = std.dict.get(session, "run", null);
+        if (run_fn != null) {
+          if (!_callable(run_fn)) {
+            self._close_connection(stream);
+            continue;
+          }
+          let counted = func(request) {
+            let response = handler(request);
+            let served = self._record_served();
+            if (self.state.max_requests > 0 &&
+                served >= self.state.max_requests)
+              self._mark_stopping();
+            return response;
+          };
+          std.result.capture(func() {
+            return run_fn(counted);
+          });
+          let run_close = std.dict.get(session, "close", null);
+          if (_callable(run_close)) {
+            std.result.capture(func() {
+              return run_close();
+            });
+          }
+          self._close_connection(stream);
           continue;
         }
         _check_session(session);
@@ -523,7 +811,7 @@ package server {
         std.result.capture(func() {
           close_fn();
         });
-        self._close_connection(socket);
+        self._close_connection(stream);
       }
 
       std.net.close(listener);
@@ -546,7 +834,11 @@ package server {
           "max_requests": self.state.max_requests,
           "max_per_connection": self.state.max_per_connection,
           "max_connections": self.state.max_connections,
-          "idle_timeout_ms": self.state.idle_timeout_ms
+          "idle_timeout_ms": self.state.idle_timeout_ms,
+          "tls": self.state.tls_config,
+          "require": std.dict.get(self.state.config, "require", []),
+          "on_unsupported": std.dict.get(
+            self.state.config, "on_unsupported", "error")
         });
         let executable = std.sys.executable();
         let children = [];
@@ -598,7 +890,9 @@ package server {
         return;
       }
       if (self.model == "threads") {
-        let adapter = self.state.protocol_object;
+        let fallback_adapter = self.state.protocol_object;
+        let alpn_adapters = self.state.alpn_adapters;
+        let tls_config = self.state.tls_config;
         let handler = self.state.handler;
         let shared_path = self.state.shared_path;
         let host = self.state.host;
@@ -611,13 +905,6 @@ package server {
           let listener = std.net.tcp_listen(
             host, port, 0, "any", {"reuse_port": true});
           let registry = std.net.connection_registry();
-          let open_fn = adapter["open"];
-          if (std.type.kind_of(open_fn) != "function" &&
-              std.type.kind_of(open_fn) != "builtin" &&
-              std.type.kind_of(open_fn) != "native" &&
-              std.type.kind_of(open_fn) != "method") {
-            std.error.fail!("ServerProtocol.open must be callable");
-          }
           while (shared.load("stopping") == 0 &&
                  !std.sys.drain_requested()) {
             if (max_requests > 0 &&
@@ -638,20 +925,111 @@ package server {
               std.io.close(socket);
               break;
             }
-            registry.add(socket);
-            let connection = ServerConnection { socket: socket };
+            let peer = std.result.capture(func() {
+              return std.net.tcp_peer_addr(socket);
+            });
+            let peer_addr = null;
+            if (!std.result.is_err(peer))
+              peer_addr = std.result.unwrap(peer);
+
+            let stream = socket;
+            let is_tls = false;
+            let alpn = "";
+            if (tls_config != null) {
+              let handshake = std.result.capture(func() {
+                let tls_ns = std.dict.get(std, "tls", null);
+                if (tls_ns == null)
+                  std.error.fail!("TLS support is not available");
+                let server_fn = std.dict.get(tls_ns, "server", null);
+                if (server_fn == null)
+                  std.error.fail!("std.tls.server is not available");
+                let options = {};
+                for (let key in [
+                  "alpn", "client_ca_path", "client_auth", "certs"
+                ]) {
+                  let value = std.dict.get(tls_config, key, null);
+                  if (value != null)
+                    options[key] = value;
+                }
+                return server_fn(
+                  socket,
+                  std.dict.get(tls_config, "cert_path", ""),
+                  std.dict.get(tls_config, "key_path", ""),
+                  options);
+              });
+              if (std.result.is_err(handshake)) {
+                std.io.close(socket);
+                continue;
+              }
+              stream = std.result.unwrap(handshake);
+              is_tls = true;
+              let tls_ns = std.dict.get(std, "tls", null);
+              let alpn_fn = std.dict.get(tls_ns, "alpn", null);
+              if (alpn_fn != null)
+                alpn = alpn_fn(stream);
+            }
+            let selected = fallback_adapter;
+            if (alpn != "") {
+              let candidate = std.dict.get(
+                alpn_adapters, alpn, null);
+              if (candidate != null)
+                selected = candidate;
+            }
+            let open_fn = selected["open"];
+            if (std.type.kind_of(open_fn) != "function" &&
+                std.type.kind_of(open_fn) != "builtin" &&
+                std.type.kind_of(open_fn) != "native" &&
+                std.type.kind_of(open_fn) != "method") {
+              std.io.close(stream);
+              continue;
+            }
+
+            registry.add(stream);
+            let connection = ServerConnection {
+              socket: stream,
+              is_tls: is_tls,
+              negotiated_alpn: alpn,
+              peer_addr: peer_addr
+            };
             let opened = std.result.capture(func() {
               return open_fn(connection);
             });
             if (std.result.is_err(opened)) {
-              registry.remove(socket);
-              std.io.close(socket);
+              registry.remove(stream);
+              std.io.close(stream);
               continue;
             }
             let session = std.result.unwrap(opened);
             if (std.type.kind_of(session) != "dict") {
-              registry.remove(socket);
-              std.io.close(socket);
+              registry.remove(stream);
+              std.io.close(stream);
+              continue;
+            }
+            let run_fn = std.dict.get(session, "run", null);
+            if (run_fn != null) {
+              if (!_callable(run_fn)) {
+                registry.remove(stream);
+                std.io.close(stream);
+                continue;
+              }
+              let counted = func(request) {
+                let response = handler(request);
+                let served = shared.fetch_add("served", 1) + 1;
+                if (max_requests > 0 && served >= max_requests)
+                  shared.store("stopping", 1);
+                return response;
+              };
+              std.result.capture(func() {
+                return run_fn(counted);
+              });
+              let run_close = std.dict.get(session, "close", null);
+              if (_callable(run_close)) {
+                std.result.capture(func() {
+                  return run_close();
+                });
+              }
+              registry.remove(stream);
+              std.io.close(stream);
               continue;
             }
             let next_fn = session["next"];
@@ -721,8 +1099,8 @@ package server {
             std.result.capture(func() {
               close_fn();
             });
-            registry.remove(socket);
-            std.io.close(socket);
+            registry.remove(stream);
+            std.io.close(stream);
           }
           std.net.close(listener);
           registry.close_all();
@@ -737,6 +1115,7 @@ package server {
         }
         return;
       }
+
       self.state.task = std.task.launch(func() {
         return self._run();
       });
@@ -843,13 +1222,14 @@ package server {
     }
 
     func capabilities(self): dict {
-      let protocol = self.state.protocol_object;
-      let caps_fn = _field_callable(
-        protocol, "capabilities", "ServerProtocol.capabilities");
-      let caps = caps_fn();
-      if (std.type.kind_of(caps) != "dict") {
-        std.error.fail!("ServerProtocol.capabilities must return a dict");
-      }
+      let caps = {};
+      if (self.state.protocol_object != null)
+        caps = _adapter_capabilities(self.state.protocol_object);
+      let server_caps = _server_capabilities(self.state.tls_config);
+      caps["tls"] = server_caps["tls"];
+      caps["alpn"] = server_caps["alpn"];
+      caps["alpn_protocols"] = server_caps["alpn_protocols"];
+      caps["multiplexed"] = self.state.multiplexed;
       caps["schema"] = 1;
       caps["model"] = self.model;
       caps["strategy"] = self.strategy;

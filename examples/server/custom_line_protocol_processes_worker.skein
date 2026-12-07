@@ -1,38 +1,47 @@
-// Worker script for the processes + reuse_port custom line protocol.
-// Launched by custom_line_protocol_processes.skein.
+// Worker script for processes + reuse_port custom line protocols.
+// Launched by custom_line_protocol_processes.skein or its TLS variant.
 import std;
 import std.server;
 
-let line_protocol = {
-  "name": func() { return "line"; },
-  "capabilities": func() {
-    return {"line": true, "reuse_port": true};
-  },
-  "open": func(connection) {
-    return {
-      "next": func() {
-        let line = connection.read_line(5000);
-        if (line == null) {
-          return null;
-        }
-        let text = std.string.trim(std.bytes.to_string(line));
-        if (text == "") {
-          return null;
-        }
-        return {"protocol": "line", "body": std.bytes.from_string(text)};
-      },
-      "respond": func(response) {
-        connection.write(
-          std.bytes.from_string(
-            "reply:" + std.bytes.to_string(response["body"]) + "\n"),
-          5000);
-      },
-      "close": func() { connection.close(); }
-    };
-  }
-};
+func make_protocol(name: string, prefix: string, with_info: bool) {
+  return {
+    "name": func() { return name; },
+    "capabilities": func() {
+      return {"line": true, "reuse_port": true, "tls": true, "alpn": true};
+    },
+    "open": func(connection) {
+      return {
+        "next": func() {
+          let line = connection.read_line(5000);
+          if (line == null) {
+            return null;
+          }
+          let text = std.string.trim(std.bytes.to_string(line));
+          if (text == "") {
+            return null;
+          }
+          return {"protocol": name, "body": std.bytes.from_string(text)};
+        },
+        "respond": func(response) {
+          let reply = prefix + std.bytes.to_string(response["body"]);
+          if (with_info) {
+            reply = reply + " tls=" + str(connection.tls()) +
+                    " alpn=" + connection.alpn();
+          }
+          connection.write(
+            std.bytes.from_string(reply + "\n"), 5000);
+        },
+        "close": func() { connection.close(); }
+      };
+    }
+  };
+}
+
+let line_protocol = make_protocol("line", "reply:", false);
+let line_v2_protocol = make_protocol("line-v2", "v2:", true);
 
 server.process_worker({
   "protocol": line_protocol,
+  "alpn": {"line": line_protocol, "line-v2": line_v2_protocol},
   "handler": func(request) { return {"body": request["body"]}; }
 });

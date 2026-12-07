@@ -3,10 +3,13 @@
 
 import json
 import os
+import shutil
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+import time
 
 from harness import *  # noqa: F401,F403
 
@@ -167,6 +170,30 @@ def run_cases():
         )
 
         check(
+            "std.server custom require rejects missing capability",
+            "import std;\n"
+            "import std.server;\n"
+            "let adapter = {\n"
+            '  "name": func() { return "line"; },\n'
+            '  "capabilities": func() { return {"line": true}; },\n'
+            '  "open": func(connection) { return {\n'
+            '    "next": func() { return null; },\n'
+            '    "respond": func(response) {},\n'
+            '    "close": func() {}\n'
+            "  }; }\n"
+            "};\n"
+            "server.new({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "line",\n'
+            '  "protocol_factory": func(config) { return adapter; },\n'
+            '  "handler": func(req) { return req; },\n'
+            '  "require": ["tls"],\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0}\n'
+            "});\n",
+            stderr="server does not support required capability: tls",
+        )
+
+        check(
             "std.server fiber join honors timeout",
             "import std;\n"
             "import std.server;\n"
@@ -246,6 +273,23 @@ def run_cases():
     finally:
         stop_server(proc)
 
+    proc, port = start_server_file(
+        os.path.join(EXAMPLES_SERVER_DIR,
+                     "custom_line_protocol_multiplexed.skein"),
+        "custom line protocol multiplexed example")
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+            client.sendall(b"hello\n")
+            reply = b""
+            while not reply.endswith(b"\n"):
+                chunk = client.recv(64)
+                if not chunk:
+                    break
+                reply += chunk
+        assert reply == b"mux:hello\n", reply
+    finally:
+        stop_server(proc)
+
     if has_reuse:
         probe = socket.socket()
         probe.bind(("127.0.0.1", 0))
@@ -290,3 +334,62 @@ def run_cases():
             assert reply == b"reply:process\n", reply
         finally:
             stop_server(proc)
+
+    tls_example = os.path.join(EXAMPLES_SERVER_DIR,
+                               "custom_line_protocol_tls.skein")
+    if shutil.which("openssl") and os.path.exists(tls_example):
+        with tempfile.TemporaryDirectory(prefix="skein-server-tls-") as tls_tmp:
+            cert = os.path.join(tls_tmp, "cert.pem")
+            key = os.path.join(tls_tmp, "key.pem")
+            subprocess.run(
+                ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                 "-keyout", key, "-out", cert, "-days", "1",
+                 "-subj", "/CN=localhost"],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            tls_cases = [(tls_example, "fiber", "line-v2", b"v2:")]
+            if has_reuse:
+                tls_cases.append(
+                    (tls_example, "threads", "line", b"line:"))
+                tls_cases.append(
+                    (os.path.join(EXAMPLES_SERVER_DIR,
+                                  "custom_line_protocol_processes_tls.skein"),
+                     "processes", "line-v2", b"v2:"))
+            for example_path, model, alpn, prefix in tls_cases:
+                probe = socket.socket()
+                probe.bind(("127.0.0.1", 0))
+                tls_port = probe.getsockname()[1]
+                probe.close()
+                env = dict(
+                    os.environ,
+                    SKEIN_SERVER_PORT=str(tls_port),
+                    SKEIN_SERVER_MODEL=model,
+                    SKEIN_TLS_CERT=cert,
+                    SKEIN_TLS_KEY=key,
+                )
+                proc, port = start_server_file(
+                    example_path,
+                    f"custom line protocol tls {model}", env=env)
+                try:
+                    time.sleep(0.3)
+                    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                    ctx.check_hostname = False
+                    ctx.verify_mode = ssl.CERT_NONE
+                    ctx.set_alpn_protocols([alpn])
+                    with socket.create_connection(
+                            ("127.0.0.1", port), timeout=10) as raw:
+                        with ctx.wrap_socket(
+                                raw, server_hostname="localhost") as secure:
+                            assert secure.selected_alpn_protocol() == alpn
+                            secure.sendall(b"hello\n")
+                            reply = b""
+                            while not reply.endswith(b"\n"):
+                                chunk = secure.recv(128)
+                                if not chunk:
+                                    break
+                                reply += chunk
+                    expected = (
+                        prefix + b"hello tls=true alpn=" +
+                        alpn.encode() + b"\n")
+                    assert reply == expected, reply
+                finally:
+                    stop_server(proc)

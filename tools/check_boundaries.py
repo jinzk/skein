@@ -30,11 +30,17 @@ RUNTIME_TARGETS = ("skein_runtime", "skein_platform", "skein_utf8proc")
 
 # Module-layer policy: C++ native modules are foundation/runtime/protocol
 # primitives; application and composition modules stay in Skein scripts.
-APPLICATION_SCRIPT_MODULES = {
-    "fsm", "server", "route", "auth", "cache", "kv", "web", "metrics",
-    "graph", "arena", "path", "lru", "dict_key", "ops", "traits", "ipc",
-    "rpc", "complex", "linalg", "nn", "llm", "config",
+BASE_SCRIPT_MODULES = {
+    "arena", "path", "lru", "dict_key", "ops", "traits", "graph", "fsm",
+    "complex", "linalg", "config", "ipc",
 }
+
+APP_SCRIPT_MODULES = {
+    "server", "route", "web", "auth", "metrics", "cache", "kv", "rpc",
+    "nn", "llm",
+}
+
+SCRIPT_MODULES = BASE_SCRIPT_MODULES | APP_SCRIPT_MODULES
 
 BASE_NATIVE_MODULES = {
     "utils", "type", "json", "crypto", "password", "encoding", "time",
@@ -115,10 +121,12 @@ def check_module_layers(source_dir, errors):
     )
     for match in pattern.finditer(text):
         declared[match.group(1)] = match.group(2)
-    for name in sorted(APPLICATION_SCRIPT_MODULES):
+    if BASE_SCRIPT_MODULES & APP_SCRIPT_MODULES:
+        errors.append("module layers: base and application script sets overlap")
+    for name in sorted(SCRIPT_MODULES):
         kind = declared.get(name)
         if kind is None:
-            errors.append(f"module layers: missing application module std.{name}")
+            errors.append(f"module layers: missing script module std.{name}")
         elif kind != "script":
             errors.append(
                 f"module layers: std.{name} must be script, got {kind}")
@@ -127,6 +135,32 @@ def check_module_layers(source_dir, errors):
             errors.append(
                 f"module layers: unexpected native module std.{name}; "
                 "application modules must stay in Skein script")
+        elif kind == "script" and name not in SCRIPT_MODULES:
+            errors.append(
+                f"module layers: script module std.{name} is not classified; "
+                "add it to BASE_SCRIPT_MODULES or APP_SCRIPT_MODULES")
+
+
+def check_script_dependencies(source_dir, errors):
+    for name in sorted(BASE_SCRIPT_MODULES):
+        path = source_dir / "lib" / "std" / f"{name}.skein"
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            errors.append(f"cannot read {path}: {exc}")
+            continue
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        text = re.sub(r"//[^\n]*", "", text)
+        imports = set(re.findall(
+            r"^\s*import\s+std\.([A-Za-z0-9_]+)", text, re.M))
+        imports |= set(re.findall(
+            r"^\s*import\s+\{[^}]*\}\s+from\s+std\.([A-Za-z0-9_]+)",
+            text, re.M))
+        refs = set(re.findall(r"\bstd\.([a-z_][a-z0-9_]*)\b", text))
+        for target in sorted((imports | refs) & APP_SCRIPT_MODULES):
+            errors.append(
+                f"{path}: base script must not depend on application "
+                f"module std.{target}")
 
 
 def check_link_boundary(build_dir, errors, warnings):
@@ -292,6 +326,7 @@ def main():
                     f"{source}: asmjit include outside src/jit")
 
     check_module_layers(source_dir, errors)
+    check_script_dependencies(source_dir, errors)
     check_link_boundary(build_dir, errors, warnings)
 
     for message in warnings:

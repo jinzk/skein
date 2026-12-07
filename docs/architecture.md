@@ -57,13 +57,26 @@ tensor / linalg kernel
 可选 db / ffi 驱动
 ```
 
-Skein script 模块承载应用与组合逻辑：
+Skein 基础脚本模块承载可复用的基础能力：
+
+```text
+arena / path / lru / dict_key / ops / traits / graph / fsm
+complex / linalg / config / ipc
+```
+
+Skein 应用脚本模块承载应用与组合逻辑：
 
 ```text
 server 门面 / route / web / auth / metrics
-cache / kv / config
-ipc / rpc
-linalg / nn / llm
+cache / kv / rpc / nn / llm
+```
+
+依赖方向：
+
+```text
+application -> base script / base native   允许
+base script -> base script / base native   允许
+base script -> application                 禁止
 ```
 
 判据：
@@ -81,8 +94,14 @@ std.server runtime（配置、模型/策略、worker 池、生命周期、drain�
 lib/std/server.skein 保持脚本门面。
 ```
 
-`tools/check_boundaries.py` 会校验应用模块仍为 `script`，并拒绝未登记的新
-native 模块。
+`tools/check_boundaries.py` 会校验：
+
+```text
+应用模块仍为 script
+base script 不依赖 application 模块
+native 模块属于基础层允许列表
+新增 script 模块已归入 base / application
+```
 
 ## 3. 两层 ABI
 

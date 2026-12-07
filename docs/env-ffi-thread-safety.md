@@ -26,7 +26,7 @@
 - `thread_env_capture` / `thread_env_install` 用于线程启动：
   - `std.thread.spawn_script` / `spawn_source` / `spawn_function` / `spawn_entry`；
   - `std.thread.pool` worker；
-  - `std.http.server` 的 `threads` / `processes` 模型 worker。
+  - `std.server` 的 `threads` / `processes` 模型 worker。
 
 子进程：
 

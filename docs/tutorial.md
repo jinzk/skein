@@ -2929,18 +2929,18 @@ std.sys.capabilities() -> dict
 
 统一 server 的 `capabilities()` 返回所选模型/策略/协议的实际能力，并包含同样的
 `schema` / `platform` / `strategy` / `strategies` 字段。由于
-`std.http.server(config)` 是惰性的，构造后不会接受请求，可以先查询能力再决定是否
+`std.server.new(config)` 是惰性的，构造后不会接受请求，可以先查询能力再决定是否
 `start()`：
 
 ```skein
-let autoSrv = std.http.server({
+let autoSrv = std.server.new({
   "model": "threads",
   "strategy": "auto",
   "listen": {"host": "127.0.0.1", "port": 0},
   "entry": {"script": "worker.skein", "func": "handle"}
 });
 let caps = autoSrv.capabilities();
-let dispatchSrv = std.http.server({
+let dispatchSrv = std.server.new({
   "model": "threads",
   "strategy": "dispatch",
   "listen": {"host": "127.0.0.1", "port": 0},
@@ -2955,7 +2955,7 @@ let dispatch = dispatchSrv.capabilities();
 - 返回字段与 `std.sys.capabilities()` 一致。启动服务时 `"auto"` 是推荐
   值：支持 `reuse_port` 的平台解析为 `reuse_port`，否则解析为 `dispatch`。
 
-服务端统一为 `std.http.server(config)`：先选 `model`，再选 `strategy`，最后选
+服务端统一为 `std.server.new(config)`：先选 `model`，再选 `strategy`，最后选
 `protocol`。协议是模型下面的一层，客户端也在 `std.http.*` 内通过
 `options.protocol` 选择，不再有独立的 `std.http2` 模块。五种运行组合如下：
 
@@ -2971,7 +2971,7 @@ let dispatch = dispatchSrv.capabilities();
 [`examples/http/README.md`](../examples/http/README.md)。
 
 ```skein
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "threads",
   "strategy": "reuse_port",
   "protocol": "auto",
@@ -3058,7 +3058,7 @@ if (info["reuse_port"]) {
   model = "processes";
   strategy = "reuse_port";
 }
-let srv = std.http.server({
+let srv = std.server.new({
   "model": model,
   "strategy": strategy,
   "protocol": "auto",

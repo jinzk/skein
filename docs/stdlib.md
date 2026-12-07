@@ -2747,7 +2747,7 @@ let s = std.http.listen_tls("127.0.0.1", 8443, "cert.pem", "key.pem", 0, {
 });
 ```
 
-`std.http.server` 的 `tls` 配置会沿用服务端
+`std.server` 的 `tls` 配置会沿用服务端
 `client_ca_path` / `client_auth`。
 
 SNI 多证书通过 `certs` 选项传入，形状与 `std.tls.server` 相同：
@@ -2961,7 +2961,7 @@ protocol  "auto" / "http1" / "http2"          // 默认 "auto"
 ```skein
 import std;
 
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "threads",
   "strategy": "dispatch",
   "protocol": "auto",
@@ -2978,7 +2978,7 @@ srv.serve();
 
 ```skein
 import std;
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "fiber",
   "protocol": "http2",
   "listen": {"host": "127.0.0.1", "port": 8080},
@@ -3037,7 +3037,7 @@ srv.start();
 `threads` + `dispatch` + `http1`；macOS 用 `threads` + `dispatch` + `auto`。
 可运行示例见 [`examples/http/README.md`](../examples/http/README.md)。
 
-`std.http.server(config)` 是惰性的：构造时只创建并配置 listener，不会立即接受
+`std.server.new(config)` 是惰性的：构造时只创建并配置 listener，不会立即接受
 请求。除 `serve()` / `join()` 会隐式启动外，必须显式调用 `start()` 才会开始
 服务。构造后立即可用 `listener` / `strategy` / `protocol` /
 `capabilities()` 以及启动前的 `stats()`；池内 worker 的统计指标只在
@@ -3083,7 +3083,7 @@ srv.start();
 ```skein
 import std;
 
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "processes",
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
@@ -3148,7 +3148,7 @@ func handle(req) {
 ```skein
 import std;
 
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "threads",
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
@@ -3190,7 +3190,7 @@ let served = srv.join();
   `model: "fiber"`；`dispatch` 不支持 `stream_request_body` / WebSocket /
   SSE。平台名可通过 `std.sys.os_info()["reuse_port"]` 判断。
 
-统一模型下仍然是五种运行组合，但都由 `std.http.server` 表达：
+统一模型下仍然是五种运行组合，但都由 `std.server` 表达：
 
 | 模型 + 策略 | 写法 | 平台 |
 |---|---|---|
@@ -3215,7 +3215,7 @@ let served = srv.join();
 
 ```skein
 import std;
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "threads",
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
@@ -3246,7 +3246,7 @@ srv.start();
 SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
 ```
 
-`std.http.server` 的各种模型都会遵守该行为；显式调用 `join` / `shutdown`
+`std.server` 的各种模型都会遵守该行为；显式调用 `join` / `shutdown`
 时，drain 截止时间会作为默认超时使用。`--watch` 仅是开发期的进程级重启工具，生产部署请使用
 平台滚动更新 + 运行时 SIGTERM drain；watcher 自身收到 `SIGTERM` 时会先
 停止子进程再退出。
@@ -3279,7 +3279,7 @@ Kubernetes 部署要点：
   `SKEIN_DRAIN_TIMEOUT_MS=15000` 配 `terminationGracePeriodSeconds: 30`；
 - 用 `preStop` 留出负载均衡摘除时间，例如 `preStop: sleep 5`；
 - readiness 探针直接用统一 server 实现即可，例如用
-  `std.http.server({"model": "fiber", "handler": healthz})` 创建服务并调用
+  `std.server.new({"model": "fiber", "handler": healthz})` 创建服务并调用
   `srv.start()` 暴露 `/healthz`，在 drain 开始后返回失败以尽快摘除流量；
 - 容器内 Skein 可能作为 PID 1 运行；运行时会安装 `SIGTERM` handler，
   因此不会因为 PID 1 的特殊信号语义而忽略关机请求。
@@ -3330,7 +3330,7 @@ func parts() {
   yield "world";
 }
 
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "fiber",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {
@@ -3353,7 +3353,7 @@ srv.start();
 
 ```skein
 import std;
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "fiber",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) { return {"status": 200, "body": "ok"}; },
@@ -3376,7 +3376,7 @@ handler 拉取请求 body：
 
 ```skein
 import std;
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "fiber",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {
@@ -3444,7 +3444,7 @@ return {
 ```
 
 所有服务端响应都会自动补充 `X-Request-Id`，handler 显式设置时以 handler
-为准。handler 返回 null 或抛出错误时，`std.http.server` 会返回统一的
+为准。handler 返回 null 或抛出错误时，`std.server` 会返回统一的
 JSON 500 错误。
 
 JSON 响应 helper：
@@ -3498,11 +3498,11 @@ return {
 - 支持 `http://` 和 `https://`；
 - `https://` 支持同步和 task-returning 客户端/服务端；
 - `std.http` 是唯一客户端入口，通过 `options.protocol` 选择 HTTP/1.1 或
-  HTTP/2；`std.http.server` 用同名选项选择服务端协议；
+  HTTP/2；`std.server` 用同名选项选择服务端协议；
 - 所有响应都带 `protocol`：HTTP/1.1 为 `"http/1.1"`，HTTP/2 为 `"h2"`；
 - 连接池按实际协议隔离，同一 origin 不会跨协议复用连接；
 - 复用连接失败时，幂等方法（GET/HEAD/OPTIONS/TRACE）会自动用新连接重试一次；
-- `std.http.server` 支持服务端 keep-alive；
+- `std.server` 支持服务端 keep-alive；
 - `std.http.accept` / `respond` 仍是一次连接一个请求；
 - 默认整体读取请求和响应 body；可用 `body_stream` / `on_body` 流式处理；
 - 客户端 `options` 还支持 `upgrade`，仅用于 HTTP/1.1 协议升级；
@@ -3701,7 +3701,7 @@ let responses2 = await std.http.request_many_async([
 
 ```skein
 import std;
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "fiber",
   "protocol": "http2",
   "listen": {"host": "127.0.0.1", "port": 8080},
@@ -3768,7 +3768,7 @@ let a = std.http.get(url, {
 
 ```skein
 import std;
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "fiber",
   "protocol": "http2",
   "listen": {"host": "127.0.0.1", "port": 8080},
@@ -3898,14 +3898,14 @@ certs           // 服务端 SNI 证书列表，见下节
 ```
 
 路径型 option 规则：`ca_path`、`cert_path`、`key_path`、
-`client_ca_path`、SNI `certs[]` 条目、`std.http.server` 的 TLS 路径、
+`client_ca_path`、SNI `certs[]` 条目、`std.server` 的 TLS 路径、
 `std.log.new` 的 `path` 与 `shared_state_path` 都是本地文件路径，按调用线程的
 cwd 解析。非字符串抛 `fs.invalid_path`，文件不存在抛 `fs.not_found`，
 权限不足抛 `fs.permission`。URI、`std.config` 的配置键路径和 HTTP request
 `path` 保持原语义，不做本地路径解析。
 
-服务端 TLS 配置在 `std.tls.server`、`std.http.listen_tls`、
-`std.http.serve*` 与 `std.server` 中共享同一套校验：
+服务端 TLS 配置在 `std.tls.server`、`std.http.listen_tls` 与
+`std.server` 中共享同一套校验：
 `client_auth` 只能是 `none` / `optional` / `required`，非 `none` 时必须提供
 `client_ca_path`；`alpn` 必须是非空短字符串列表；`certs[]` 每项必须包含
 `server_name`、`cert_path`、`key_path`，支持 `*.` 通配符且不允许重复。

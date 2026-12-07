@@ -2,6 +2,8 @@
 
 状态：**N0、N1、N2a、N2b1、N2b2a、N2b2b1、N2b2b2a、N2b2b2b1、N2b2b2b2a、N2b2b2b2b1、N2b2b2b2b2a、N3、N5、N6 已完成**。N2c（fiber loop 迁移）、N7（adapter 收敛）与 N4（std.web 拆分）按条件触发。
 
+> 本文是 2026-12 已完成解构计划的执行记录；当前主线状态以 [`roadmap.md`](roadmap.md) 为准。
+
 ## 1. 现状
 
 ```text
@@ -282,9 +284,8 @@ certs SNI 条目、通配符、重复 server_name
 路径解析与 fs.* 错误
 ```
 
-`std.tls.server`、`std.http.listen_tls`、`std.http.serve*` 和
-`std.server` 的 TLS 配置现在共用同一套字段校验；OpenSSL 上下文构建仍由
-`tls.cpp` 负责。
+`std.tls.server`、`std.http.listen_tls` 和 `std.server` 的 TLS 配置现在
+共用同一套字段校验；OpenSSL 上下文构建仍由 `tls.cpp` 负责。
 
 验收：
 

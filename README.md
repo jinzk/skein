@@ -374,12 +374,12 @@ let m = try! {
 
 ### 网络与协议
 
-`std.net` 基于 libuv，HTTP/1.1 解析器使用 vendored llhttp；HTTP/2、WebSocket 和 TLS 都是内置模块：
+`std.net` 基于 libuv，HTTP/1.1 解析器使用 vendored llhttp；HTTP/2、WebSocket 和 TLS 都是内置模块。统一服务入口是 `std.server.new`，`std.http.server` 保留为兼容别名：
 
 ```skein
 import std;
 
-let srv = std.http.server({
+let srv = std.server.new({
   "model": "fiber",
   "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 8080},

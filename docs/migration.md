@@ -167,10 +167,10 @@ let b = std.http.post(url, "payload", {"protocol": "http2"});
 | `ca_file` | `ca_path` | `std.tls.client`、`std.http` 客户端 TLS、`std.cache.open` |
 | `cert_file` | `cert_path` | mTLS 客户端选项、SNI `certs[]` 条目 |
 | `key_file` | `key_path` | mTLS 客户端选项、SNI `certs[]` 条目 |
-| `client_ca_file` | `client_ca_path` | `std.tls.server`、`std.http.listen_tls`、`std.http.server` |
-| `cert` / `key` | `cert_path` / `key_path` | `std.http.server` 的顶层 `tls` 配置和 listener dict |
+| `client_ca_file` | `client_ca_path` | `std.tls.server`、`std.http.listen_tls`、`std.server` |
+| `cert` / `key` | `cert_path` / `key_path` | `std.server` 的顶层 `tls` 配置和 listener dict |
 
-路径型 option 的错误统一为：非字符串 `fs.invalid_path`，文件不存在 `fs.not_found`，权限不足 `fs.permission`。本地路径相对调用线程 cwd 解析；`std.log.new` 的 `path` 与 `std.http.serve_threads` 的 `shared_state_path` 保留原 key，但也按同一 cwd 规则解析。PEM 内容错误仍报告 TLS 错误文本。
+路径型 option 的错误统一为：非字符串 `fs.invalid_path`，文件不存在 `fs.not_found`，权限不足 `fs.permission`。本地路径相对调用线程 cwd 解析；`std.log.new` 的 `path` 与 `std.server` 的 `shared_state_path` 保留原 key，但也按同一 cwd 规则解析。PEM 内容错误仍报告 TLS 错误文本。
 
 旧代码：
 

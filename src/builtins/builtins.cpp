@@ -685,7 +685,10 @@ struct value_t *call_builtin_inner(int functype,
     if (functype >= B_env_get && functype <= B_env_all)
         return call_env_builtin(functype, args);
     if ((functype >= B_sys_args && functype <= B_sys_os_info) ||
-        functype == B_sys_capabilities)
+        functype == B_sys_capabilities ||
+        functype == B_sys_drain_requested ||
+        functype == B_sys_drain_remaining_ms ||
+        functype == B_sys_drain_expired)
         return call_sys_builtin(functype, args);
     if (functype == B_process_run_command)
         return call_process_builtin(functype, args);

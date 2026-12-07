@@ -696,7 +696,11 @@ enum bifs {
     B_linalg_cholesky,
     B_linalg_lstsq,
     /* Appended backend introspection. */
-    B_tensor_backends
+    B_tensor_backends,
+    /* Appended std.sys drain queries. */
+    B_sys_drain_requested,
+    B_sys_drain_remaining_ms,
+    B_sys_drain_expired
 };
 
 #endif

@@ -749,6 +749,39 @@ func work() {
 - `defer` 表达式中的 `on error` handler 只允许 `recover` / `pass` / `fail`，不能用 `return` / `break` / `continue` / `goto` 跳出；
 - 生成器被直接丢弃时不会执行脚本级 defer；如果仍有待执行 defer，析构/GC 时会打印 warning。
 
+### 2.7 std.sys 与 drain
+
+`std.sys` 提供进程级运行时查询。自定义 server / accept loop 可以用 drain 查询
+实现有界优雅关闭：
+
+```text
+std.sys.drain_requested() -> bool
+std.sys.drain_remaining_ms() -> int
+std.sys.drain_expired() -> bool
+```
+
+语义：
+
+```text
+drain_requested     收到 SIGTERM（POSIX）或控制台关闭事件（Windows）
+drain_remaining_ms  剩余毫秒；无 deadline 返回 -1，已过期返回 0
+drain_expired       剩余时间为 0
+```
+
+示例：
+
+```skein
+import std;
+
+while (!std.sys.drain_requested()) {
+  let conn = std.net.tcp_accept(listener, 1000);
+  ...
+}
+```
+
+`drain_remaining_ms()` 只在 drain 开始后计时；没有 drain 时返回 `-1`。
+`std.server` 内部也使用同一套状态实现 drain。
+
 ## 3. 数据、类型与容器
 
 ### std.complex
@@ -6239,6 +6272,9 @@ std.sys.exit
 std.sys.is_main
 std.sys.os_info
 std.sys.capabilities
+std.sys.drain_requested
+std.sys.drain_remaining_ms
+std.sys.drain_expired
 
 std.crypto.sha256
 std.crypto.hmac_sha256

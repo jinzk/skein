@@ -6,6 +6,9 @@ Extracted from the original test_skein.py main() body, lines 7539-8920.
 from harness import *  # noqa: F401,F403
 
 import os
+import signal
+import subprocess
+import sys
 
 OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
 VM_ENV = dict(os.environ, SKEIN_VM="1")
@@ -113,6 +116,48 @@ def run_cases():
         "std.console.write_line(std.type.name(std.sys.os_info()[\"reuse_port\"]));\n",
         stdout="bool",
     )
+    check(
+        "std.sys drain queries default to idle",
+        "import std;\n"
+        "std.console.write_line(str(std.sys.drain_requested()));\n"
+        "std.console.write_line(str(std.sys.drain_expired()));\n"
+        "std.console.write_line(str(std.sys.drain_remaining_ms()));\n",
+        stdout_all=["false", "false", "-1"],
+    )
+    if sys.platform != "win32":
+        drain_proc = subprocess.Popen(
+            [BIN],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        try:
+            drain_proc.stdin.write(
+                "import std;\n"
+                "while (true) {\n"
+                "  std.console.write_line(\"state=\" + "
+                "str(std.sys.drain_requested()) + \":\" + "
+                "str(std.sys.drain_remaining_ms()));\n"
+                "  std.io.flush(std.io.stdout);\n"
+                "  if (std.sys.drain_requested()) { break; }\n"
+                "  std.task.sleep(20).wait();\n"
+                "}\n"
+            )
+            drain_proc.stdin.close()
+            first = drain_proc.stdout.readline().strip()
+            assert first == "state=false:-1", (
+                first, drain_proc.stderr.read())
+            drain_proc.send_signal(signal.SIGTERM)
+            out, err = drain_proc.communicate(timeout=10)
+            assert drain_proc.returncode == 0, (
+                drain_proc.returncode, out, err)
+            assert "state=true:" in out, (out, err)
+        finally:
+            if drain_proc.poll() is None:
+                drain_proc.kill()
+                drain_proc.communicate()
 
     constructor_source = (
         "std.console.write_line(str(std.list.new()));\n"

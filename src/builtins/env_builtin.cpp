@@ -189,6 +189,12 @@ struct value_t *call_sys_builtin(
             return os_info_value();
         case B_sys_capabilities:
             return sys_capabilities_value();
+        case B_sys_drain_requested:
+            return newboolval(drain_requested());
+        case B_sys_drain_remaining_ms:
+            return newintval(drain_remaining_ms());
+        case B_sys_drain_expired:
+            return newboolval(drain_expired());
         default:
             yyerror("unknown sys function");
             return NULL;

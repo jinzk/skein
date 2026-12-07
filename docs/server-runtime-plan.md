@@ -1,6 +1,6 @@
 # server runtime 基础能力抽取计划
 
-状态：**规划中，未排期**。
+状态：**S1 已完成；S2–S6 规划中，未排期**。
 
 目标：让用户可以基于基础库实现自己的服务，而不依赖 `std.server`；同时保持
 `std.server` 作为 HTTP 服务运行时。`std.server` 已有的服务编排能力不整体下沉，
@@ -61,7 +61,7 @@ boundary check 通过
 不改公开 API
 ```
 
-## 3. S1：`std.sys` drain 原语
+## 3. S1：`std.sys` drain 原语（已完成）
 
 ### 目标
 
@@ -98,6 +98,14 @@ while (!std.sys.drain_requested()) {
 src/platform/runtime_state.cpp        已有状态
 src/interpreter/std_namespace.cpp      注册 std._sys 入口
 src/builtins/...                       builtin 薄封装
+```
+
+已实现：
+
+```text
+src/runtime/builtin_ids.h
+src/interpreter/std_namespace.cpp
+src/builtins/env_builtin.cpp
 ```
 
 ### 测试

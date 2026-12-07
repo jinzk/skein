@@ -737,9 +737,14 @@ def run_cases():
 
         http2_probe = run(
             "import std;\n"
-            'let c = std.http.thread_capabilities('
-            '{"strategy": "reuse_port"});\n'
-            'std.console.write_line(str(c["http2"]));\n'
+            "import std.server;\n"
+            "let srv = std.server.new({\n"
+            '  "model": "fiber",\n'
+            '  "protocol": "auto",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
+            "});\n"
+            'std.console.write_line(str(srv.capabilities()["http2"]));\n'
         )
         http2_enabled = "= true" in http2_probe.stdout
         if http2_enabled:

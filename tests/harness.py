@@ -2346,7 +2346,7 @@ def check_extended_stdlib():
                         "websocket=false", "strategies="],
         )
         check(
-            "std.http thread_capabilities dispatch",
+            "std.http server capabilities dispatch",
             "import std;\n"
             'let srv = std.http.server({"model": "threads", '
             '"strategy": "dispatch", "protocol": "auto", '
@@ -2374,7 +2374,7 @@ def check_extended_stdlib():
             )
         else:
             check(
-                "std.http thread_capabilities reuse_port unsupported",
+                "std.http server capabilities reuse_port unsupported",
                 "import std;\n"
                 'let srv = std.http.server({"model": "threads", '
                 '"strategy": "reuse_port", "protocol": "auto", '

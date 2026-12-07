@@ -4466,61 +4466,6 @@ bool request_unsupported_feature(value_t *request,
     return false;
 }
 
-
-
-value_t *http_thread_capabilities(
-    const std::vector<value_t *> &args) {
-    if (args.size() > 1 ||
-        (args.size() == 1 && args[0]->type != T_dict)) {
-        yyerror("std.http.thread_capabilities expects optional options "
-                "dict");
-        return NULL;
-    }
-    std::string strategy = "auto";
-    if (args.size() == 1) {
-        value_t *value = dict_get(args[0], "strategy");
-        if (value) {
-            if (value->type != T_string) {
-                yyerror("std.http.thread_capabilities strategy must be "
-                        "a string");
-                return NULL;
-            }
-            strategy = ((string_value_t *)value)->value;
-        }
-    }
-    if (strategy != "auto" && strategy != "dispatch" &&
-        strategy != "reuse_port") {
-        yyerror("std.http.thread_capabilities strategy must be "
-                "\"auto\", \"dispatch\" or \"reuse_port\"");
-        return NULL;
-    }
-    if (strategy == "auto") {
-#if SKEIN_HAS_REUSE_PORT
-        strategy = "reuse_port";
-#else
-        strategy = "dispatch";
-#endif
-    }
-#if !SKEIN_HAS_REUSE_PORT
-    if (strategy == "reuse_port") {
-        yyerror("std.http.thread_capabilities: reuse_port is not "
-                "supported on this platform");
-        return NULL;
-    }
-#endif
-    bool tls = false;
-#ifdef SKEIN_ENABLE_TLS
-    tls = true;
-#endif
-    bool http2 = false;
-#ifdef SKEIN_ENABLE_HTTP2
-    http2 = strategy == "reuse_port";
-#endif
-    http_capabilities caps = make_capabilities(
-        strategy, tls, http2, strategy == "reuse_port");
-    return capabilities_value(caps);
-}
-
 value_t *http_upgrade(const std::vector<value_t *> &args) {
     if (args.size() < 1 || args.size() > 2 || args[0]->type != T_dict) {
         yyerror("std.http.upgrade expects a request and optional headers");
@@ -5098,12 +5043,6 @@ struct value_t *call_http_builtin(
             return http_respond(args);
         case B_http_respond_async:
             return http_respond_async(args);
-        case B_http_serve:
-            return http_serve(args);
-        case B_http_serve_processes:
-            return http_server_serve_processes(args);
-        case B_http_serve_threads:
-            return http_serve_threads(args);
         case B_http_upgrade:
             return http_upgrade(args);
         case B_http_cookies:
@@ -5112,8 +5051,6 @@ struct value_t *call_http_builtin(
             return http_read_body(args);
         case B_http_close:
             return http_close(args);
-        case B_http_thread_capabilities:
-            return http_thread_capabilities(args);
         case B_http_json_response:
             return http_json_response(args);
         case B_http_json_error:

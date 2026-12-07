@@ -3,13 +3,14 @@
 
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
 
 from harness import *  # noqa: F401,F403
 
-from .http_api import request, start_server
+from .http_api import request, start_server, start_server_file, stop_server
 
 
 REUSE_PLATFORMS = (
@@ -19,6 +20,9 @@ REUSE_PLATFORMS = (
     "sunos",
     "aix",
 )
+
+EXAMPLES_SERVER_DIR = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), "..", "..", "examples", "server"))
 
 
 def reuse_supported():
@@ -204,3 +208,24 @@ def run_cases():
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait(timeout=5)
+
+    proc, port = start_server_file(
+        os.path.join(EXAMPLES_SERVER_DIR, "custom_http1.skein"),
+        "custom http1 example")
+    try:
+        status, headers, body = request(port, "/example")
+        assert status == 200, status
+        assert body == "hello /example", body
+    finally:
+        stop_server(proc)
+
+    proc, port = start_server_file(
+        os.path.join(EXAMPLES_SERVER_DIR, "custom_tcp_echo.skein"),
+        "custom tcp echo example")
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+            client.sendall(b"ping")
+            echo = client.recv(8)
+        assert echo == b"ping", echo
+    finally:
+        stop_server(proc)

@@ -1,0 +1,14 @@
+// POSIX-only shared counter using std.ipc.shared_state.
+// Run it multiple times with the same SKEIN_SHARED_STATE path to see it grow.
+import std;
+import std.ipc;
+
+let path = std.env.get(
+    "SKEIN_SHARED_STATE", "/tmp/skein-shared-counter.state");
+let state = ipc.shared_state(path, {
+  "create": true,
+  "slots": ["count"]
+});
+let previous = state.fetch_add("count", 1);
+std.console.write_line("count=" + str(previous + 1));
+state.close();

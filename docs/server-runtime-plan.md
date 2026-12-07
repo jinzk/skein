@@ -1,6 +1,6 @@
 # server runtime 基础能力抽取计划
 
-状态：**S1–S4 已完成；S5–S6 规划中，未排期**。
+状态：**S1–S5 已完成；S6 可选，未排期**。
 
 目标：让用户可以基于基础库实现自己的服务，而不依赖 `std.server`；同时保持
 `std.server` 作为 HTTP 服务运行时。`std.server` 已有的服务编排能力不整体下沉，
@@ -289,29 +289,29 @@ GOAWAY / RST_STREAM
 与 std.server fiber HTTP/2 行为一致
 ```
 
-风险：高。等有明确需求再实现。
+风险：中。复用现有 `http2_serve_connection`，不暴露内部 state。
 
-## 7. S5：示例与测试
+## 7. S5：示例与测试（已完成）
 
-候选示例：
+示例：
 
 ```text
 examples/server/custom_tcp_echo.skein
 examples/server/custom_tls_echo.skein
 examples/server/custom_http1.skein
-examples/server/custom_h2.skein        S4 完成后
-examples/server/shared_counter.skein   S2 完成后
+examples/server/custom_h2.skein
+examples/server/shared_counter.skein
+examples/server/README.md
 ```
 
 测试：
 
 ```text
-accept loop + drain
-自定义 framing
-TLS handshake
-HTTP/1 低层响应
-HTTP/2 stream
-跨进程 shared counter
+tests/cases/server_api.py       custom_http1 / custom_tcp_echo smoke
+tests/cases/net.py              raw h2c + h2_session
+tests/skein/net_registry.skein  connection registry
+tests/skein/ipc_shared.skein    POSIX shared_state
+tests/cases/stdlib_builtins.py  双进程 shared counter
 ```
 
 ## 8. S6：可选回接 `std.server`

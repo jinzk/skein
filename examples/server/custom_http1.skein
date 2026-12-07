@@ -1,0 +1,14 @@
+// Minimal custom HTTP/1.1 server using std.http low-level primitives.
+// Serves one request, prints the bound port first.
+import std;
+
+let listener = std.http.listen("127.0.0.1", 0);
+std.console.write_line(str(listener["port"]));
+std.io.flush(std.io.stdout);
+
+let request = std.http.accept(listener, 5000);
+std.http.respond(request, 200, {
+  "Content-Type": "text/plain"
+}, "hello " + request["path"]);
+
+std.http.close(listener);

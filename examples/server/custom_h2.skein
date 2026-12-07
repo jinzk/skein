@@ -1,0 +1,19 @@
+// Minimal low-level HTTP/2 server using std.net + std.http.h2_session.
+// Requires an HTTP/2-enabled build. Serves one connection (h2c prior knowledge).
+import std;
+
+let listener = std.net.tcp_listen("127.0.0.1", 0);
+std.console.write_line(str(std.net.local_addr(listener)["port"]));
+std.io.flush(std.io.stdout);
+
+let connection = std.net.tcp_accept(listener);
+let served = std.http.h2_session(connection, func(request) {
+  return {
+    "status": 200,
+    "headers": {"Content-Type": "text/plain", "X-Protocol": "h2"},
+    "body": "h2:" + request["path"]
+  };
+}, {"max_requests": 1});
+
+std.console.write_line("served=" + str(served));
+std.net.close(listener);

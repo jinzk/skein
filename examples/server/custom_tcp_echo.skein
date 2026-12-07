@@ -1,0 +1,15 @@
+// Minimal custom TCP echo server using base std.net / std.io only.
+// Serves one connection, prints the bound port, then exits.
+import std;
+
+let listener = std.net.tcp_listen("127.0.0.1", 0);
+std.console.write_line(str(std.net.local_addr(listener)["port"]));
+std.io.flush(std.io.stdout);
+
+let connection = std.net.tcp_accept(listener);
+let data = std.io.read(connection, 4096);
+if (data != null && (data).length() > 0) {
+  std.io.write_all(connection, data);
+}
+std.io.close(connection);
+std.net.close(listener);

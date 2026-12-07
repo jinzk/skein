@@ -137,6 +137,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
 | fiber serve loop 迁移（N2c） | 有第二个 stream 协议需要复用 fiber server 运行时，或需要独立替换 fiber serve loop | 先抽协议配置 adapter，再迁移 `handle_connection` / `start_http_server` / `http_serve` |
 | server adapter 收敛（N7） | 新增 server 模型 / stream 协议入口，或 adapter 数量继续增长 | 把 `http.cpp` ↔ `http_server.cpp` 的双向 wrapper 收敛为单向协议服务接口 |
+| server runtime 基础能力抽取 | 用户需要不依赖 `std.server` 实现自定义服务 | 按 [`server-runtime-plan.md`](server-runtime-plan.md) 分阶段抽取：`std.sys` drain、POSIX `std.ipc.shared_state`、连接跟踪、HTTP/2 低层会话；model/strategy/worker 编排保留在 `std.server` |
 | `std.web` 拆分（N4） | `std.web` 继续显著增长，observability / rate limit 被独立复用 | 候选拆为 `std.web_obs` / `std.web_limit`，不提前拆 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
@@ -236,6 +237,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | [`linalg-ml-target.md`](linalg-ml-target.md) | 线性代数 / ML 长期分层、P0–P5 目标和 API 边界 |
 | [`backends.md`](backends.md) | 可选 OpenBLAS/LAPACK / CUDA 后端、加载与 backend override |
 | [`network-plan.md`](network-plan.md) | 网络库分层、std.http / std.server 解构顺序、兼容与测试计划 |
+| [`server-runtime-plan.md`](server-runtime-plan.md) | server runtime 基础能力抽取：drain、shared_state、连接跟踪、HTTP/2 低层会话与阶段计划 |
 | [`ml-conformance.md`](ml-conformance.md) | 分层文档、dtype / stride / error 矩阵、算子测试与推理基准 |
 | [`bytecode.md`](bytecode.md) | 字节码与 VM 设计；“后续阶段”中的未完成项以本文为准 |
 | [`ffi.md`](ffi.md) | FFI 契约、所有权、ABI 与已知限制 |

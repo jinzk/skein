@@ -729,7 +729,8 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_http_server)
         return call_http_builtin(functype, args);
 #ifdef SKEIN_ENABLE_HTTP2
-    if (functype >= B_http2_request && functype <= B_http2_serve)
+    if ((functype >= B_http2_request && functype <= B_http2_serve) ||
+        functype == B_http2_h2_session)
         return call_http2_builtin(functype, args);
 #endif
 #ifdef SKEIN_ENABLE_TLS

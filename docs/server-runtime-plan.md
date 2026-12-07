@@ -1,6 +1,6 @@
 # server runtime 基础能力抽取计划
 
-状态：**S1–S3 已完成；S4–S6 规划中，未排期**。
+状态：**S1–S4 已完成；S5–S6 规划中，未排期**。
 
 目标：让用户可以基于基础库实现自己的服务，而不依赖 `std.server`；同时保持
 `std.server` 作为 HTTP 服务运行时。`std.server` 已有的服务编排能力不整体下沉，
@@ -232,48 +232,51 @@ tests/skein/net_registry.skein
 
 风险：低。用户仍可选择自己维护连接列表。
 
-## 6. S4：HTTP/2 低层 server 会话
+## 6. S4：HTTP/2 低层 server 会话（已完成）
 
 ### 目标
 
 让用户不依赖 `std.server` 也能实现 HTTP/2 服务端。
 
-### 当前限制
+### 已实现 API
 
 ```text
-std.http.accept 只解析 HTTP/1
-HTTP/2 server 只在 std.server runtime 内部
+std.http.h2_session(stream, handler[, options]) -> int
 ```
 
-### 候选 API
-
-```text
-std.http.h2_session(stream, handler[, options])
-```
-
-handler：
-
-```text
-func(stream_id: int, request: dict, responder) -> response
-```
+- `stream` 必须是已建立的 HTTP/2 字节流（TLS ALPN `h2` 或 h2c prior knowledge）；
+- 函数接管并关闭 stream；
+- handler 与统一 server 的 HTTP/2 handler 相同：`func(request) -> response`；
+- 返回本次连接处理的请求数。
 
 options：
 
 ```text
-max_concurrent_streams
-max_header_bytes
-max_body_bytes
+max_requests
+max_per_connection
 idle_timeout_ms
+handler_timeout_ms
+max_body_bytes
+max_concurrent_streams
+stream_request_body
+on_request_body
 ```
 
-责任：
+实现复用：
 
 ```text
-h2 preface / ALPN
-stream 生命周期
-flow control
-RST_STREAM / GOAWAY
-并发 stream 上限
+http2_serve_connection
+h2_server_state
+nghttp2 stream / flow control / GOAWAY
+```
+
+已实现：
+
+```text
+src/builtins/http2.cpp
+  B_http2_h2_session
+  http2_h2_session_builtin
+tests/cases/net.py  原始 TCP + h2c 会话测试
 ```
 
 ### 测试

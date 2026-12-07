@@ -2847,6 +2847,41 @@ await std.http.respond_async(req, 200, {
 std.http.close(s);
 ```
 
+HTTP/2 低层服务端（可选构建）：
+
+```text
+std.http.h2_session(stream, handler[, options]) -> int
+```
+
+- `stream` 必须是已经建立的 HTTP/2 字节流：TLS ALPN `h2` 或 h2c prior knowledge；
+- 函数接管并关闭该 stream，返回本次连接处理的请求数；
+- `handler` 与统一 server 的 HTTP/2 handler 相同，接收 request dict；
+- stream 多路复用、flow control、GOAWAY 由 `h2_session` 内部处理；
+- 该入口只在启用 HTTP/2 的构建中存在。
+
+```skein
+import std;
+
+let listener = std.net.tcp_listen("127.0.0.1", 9000);
+let conn = std.net.tcp_accept(listener, 5000);
+let served = std.http.h2_session(conn, func(req) {
+  return {"status": 200, "body": "h2:" + req["path"]};
+}, {"max_requests": 1});
+```
+
+`options`：
+
+```text
+max_requests
+max_per_connection
+idle_timeout_ms
+handler_timeout_ms
+max_body_bytes
+max_concurrent_streams
+stream_request_body
+on_request_body
+```
+
 协议升级（Upgrade）：
 
 客户端：
@@ -6161,6 +6196,7 @@ std.http.request_many_async
 std.http.server
 std.http.listen
 std.http.listen_tls
+std.http.h2_session
 std.http.accept
 std.http.accept_async
 std.http.respond

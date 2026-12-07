@@ -704,7 +704,9 @@ enum bifs {
     /* Appended POSIX std.ipc.shared_state entry. */
     B_ipc_shared_open,
     /* Appended std.net connection registry. */
-    B_net_connection_registry
+    B_net_connection_registry,
+    /* Appended low-level HTTP/2 server session. */
+    B_http2_h2_session
 };
 
 #endif

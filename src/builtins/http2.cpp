@@ -3817,6 +3817,86 @@ void http2_serve_connection(
     handle_h2_server_connection(stream, 1, handler, &state);
 }
 
+value_t *http2_h2_session_builtin(
+    const std::vector<value_t *> &args) {
+    if (args.size() < 2 || args.size() > 3 || !args[0] ||
+        args[0]->type == T_null || !callable_value(args[1])) {
+        yyerror("std.http.h2_session expects stream, handler[, options]");
+        return nullptr;
+    }
+    value_t *options = args.size() == 3 ? args[2] : nullptr;
+    if (options && options->type != T_dict) {
+        yyerror("std.http.h2_session options must be a dict");
+        return nullptr;
+    }
+    h2_connection_config config;
+    auto read_int = [&](const char *key, long long &out) -> bool {
+        value_t *value = dict_get(options, key);
+        if (!value)
+            return true;
+        if (value->type != T_int ||
+            ((int_value_t *)value)->value < 0) {
+            yyerror("std.http.h2_session %s must be a non-negative "
+                    "integer", key);
+            return false;
+        }
+        out = ((int_value_t *)value)->value;
+        return true;
+    };
+    auto read_size = [&](const char *key, std::size_t &out) -> bool {
+        value_t *value = dict_get(options, key);
+        if (!value)
+            return true;
+        if (value->type != T_int ||
+            ((int_value_t *)value)->value <= 0) {
+            yyerror("std.http.h2_session %s must be a positive integer",
+                    key);
+            return false;
+        }
+        out = (std::size_t)((int_value_t *)value)->value;
+        return true;
+    };
+    if (!read_int("max_requests", config.max_requests) ||
+        !read_int("max_per_connection", config.max_per_connection) ||
+        !read_int("idle_timeout_ms", config.idle_timeout_ms) ||
+        !read_int("handler_timeout_ms", config.handler_timeout_ms) ||
+        !read_int("max_concurrent_streams",
+                  config.max_concurrent_streams) ||
+        !read_size("max_body_bytes", config.max_body_bytes))
+        return nullptr;
+
+    bool stream_request_body = false;
+    value_t *stream_body = dict_get(options, "stream_request_body");
+    if (stream_body) {
+        if (stream_body->type != T_bool) {
+            yyerror("std.http.h2_session stream_request_body must be a "
+                    "bool");
+            return nullptr;
+        }
+        stream_request_body = ((bool_value_t *)stream_body)->value;
+    }
+    value_t *on_request_body = dict_get(options, "on_request_body");
+    if (on_request_body && on_request_body->type == T_null)
+        on_request_body = nullptr;
+    if (on_request_body && !callable_value(on_request_body)) {
+        yyerror("std.http.h2_session on_request_body must be a function");
+        return nullptr;
+    }
+    if (stream_request_body && on_request_body) {
+        yyerror("std.http.h2_session cannot combine stream_request_body "
+                "with on_request_body");
+        return nullptr;
+    }
+    config.stream_request_body = stream_request_body;
+    config.on_request_body = on_request_body;
+
+    auto shared = std::make_shared<http_shared_state>();
+    value_t *stream = dupval(args[0]);
+    http2_serve_connection(stream, args[1], config, shared);
+    return newintval(shared->served.load());
+}
+
+
 value_t *call_http2_builtin(int functype,
                             const std::vector<value_t *> &args) {
     switch (functype) {
@@ -3836,6 +3916,8 @@ value_t *call_http2_builtin(int functype,
             return http2_request_many(args);
         case B_http2_request_many_async:
             return http2_request_many_async(args);
+        case B_http2_h2_session:
+            return http2_h2_session_builtin(args);
         default:
             yyerror("unknown std.http function");
             return NULL;

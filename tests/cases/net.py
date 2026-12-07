@@ -870,6 +870,47 @@ def run_cases():
                         time.sleep(0.05)
                 raise AssertionError("http2 stress server did not listen")
 
+            raw_h2_port = h2_free_port()
+            raw_h2_server = (
+                "import std;\n"
+                f'let listener = std.net.tcp_listen("127.0.0.1", {raw_h2_port});\n'
+                "let served = 0;\n"
+                "while (served == 0) {\n"
+                "  let conn = std.net.tcp_accept(listener, 5000);\n"
+                "  if (conn == null) { break; }\n"
+                "  served = served + std.http.h2_session(conn, func(req) {\n"
+                '    return {"status": 200, "headers": {"X-Test": "raw-h2"},\n'
+                '            "body": "raw:" + req["path"]};\n'
+                "  }, {\"max_requests\": 1});\n"
+                "}\n"
+                'std.console.write_line("served=" + str(served));\n'
+            )
+            raw_h2_proc = h2_start_server(raw_h2_server, raw_h2_port)
+            try:
+                raw_h2_client = run(
+                    "import std;\n"
+                    f'let a = std.http.get('
+                    f'"http://127.0.0.1:{raw_h2_port}/raw");\n'
+                    'std.console.write_line(str(a["status"]) + " " + '
+                    'a["protocol"]);\n'
+                    'std.console.write_line(std.bytes.to_string(a["body"]));\n'
+                    'std.console.write_line(a["headers"]["x-test"]);\n',
+                    timeout=15,
+                )
+                assert raw_h2_client.returncode == 0, raw_h2_client.stderr
+                assert "200 h2" in raw_h2_client.stdout, (
+                    raw_h2_client.stdout)
+                assert "raw:/raw" in raw_h2_client.stdout, (
+                    raw_h2_client.stdout)
+                assert "raw-h2" in raw_h2_client.stdout, (
+                    raw_h2_client.stdout)
+                raw_h2_proc.wait(timeout=10)
+                assert "served=1" in raw_h2_proc.stdout.read()
+            finally:
+                if raw_h2_proc.poll() is None:
+                    raw_h2_proc.terminate()
+                    raw_h2_proc.wait(timeout=5)
+
             h2_chunk = "0123456789abcdef" * 64
             h2_build_body = (
                 f'let chunk = "{h2_chunk}";\n'

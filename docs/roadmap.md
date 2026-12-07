@@ -36,7 +36,7 @@
 | `std.config` 格式矩阵 | 部分完成 | JSON 已内置；TOML 只读务实子集已内置；TOML 写入、YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列独立计划，不进入默认格式矩阵 |
 | FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |
 | 向量 / 矩阵 / 张量（P1 + 基础矩阵库 + 高级线代） | 已完成 | `tensor` / `std.tensor` / `std.linalg` 的核心 API、LU / `det` / `solve` / `inverse`、QR / SVD / Eigh / eig / eigvals、Cholesky、lstsq、`least_squares` / `pseudo_inverse`、rank / condition / norms，以及双实数 tensor 封装的 `ComplexVector` / `ComplexMatrix` 和可选 `complex_solve` / `complex_inverse` / `complex_det` / `complex_eig` / `complex_eigvals`；OpenBLAS/LAPACK 参考插件提供可选后端；CUDA / device 后续；ML 推理层见下一行 |
-| ML inference 原型 | 已完成 | `std.nn` 提供 softmax / top-k / sampling / loss / 解密原语、`Linear` / `LayerNorm` / `MultiHeadAttention` / `TransformerBlock` / `Transformer` 轻量层，以及 GQA、KV cache、批量 attention、CNN 与量化接口；只做 forward，不含 autograd / optimizer / 训练；训练继续交给 PyTorch/Python，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
+| ML 推理栈（std.nn / std.llm） | 已完成（维护模式） | `std.nn` 提供 softmax / top-k / loss、`Linear` / `LayerNorm` / `MultiHeadAttention` / `TransformerBlock`、GQA / 批量 attention / CNN / 量化接口；`std.llm` 承接采样与惩罚、beam search、KV cache、`Transformer` 与 `generate*`。只做 forward；autograd / optimizer / 训练、CUDA、模型格式与 tokenizer 由可选插件或用户层提供，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
 | 低精度张量 | 核心完成 | `i8` / `f16` / `bf16` dtype；AVX2 int8 matmul（32 列并行）、f16 F16C+FMA、bf16 位拼接+FMA；连续逐元素/scale/归约 SIMD；C++ quantize/dequantize、fused `matmul_i8_scaled`、`unfold2d`；`nn.quantized_linear_packed` 与 int8 conv 已接入；`std.nn` 层保留 f16/bf16 dtype；剩余 int8 量化层、fully fused conv、KV cache 预分配按需推进 |
 | 线性代数 / ML 基础目标 | P5 完成 | 分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)；P1–P5 已完成：tensor core、linalg fallback、NN 原语、可选后端、文档 / 测试 / 推理基准；生成运行时已抽到 `std.llm`；一致性与基准见 [`ml-conformance.md`](ml-conformance.md) |
 | 统一模块导出机制 | 已完成 | `lib/std/modules.skein` 统一声明 native / script 模块；私有 native + 单一 resolver + 懒加载 script 模块，见 2.1 |
@@ -131,6 +131,8 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | Tensor 扩展 op / backend / OpenBLAS | 已有独立 tensor plugin ABI、加载器、bound op、dtype-aware backend；新增算法或后端时继续 | 主程序保留 tensor core 和默认 kernel；算法/后端通过 `skein_tensor_plugin` 注册；`std.tensor.set_backend` / `clear_backend` 支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；`std.linalg` 绑定抽象 op 名；OpenBLAS 作为可选参考插件，CBLAS matmul + LAPACK 分解；插件生命周期和 unload 契约见 [`tensor-plugin-plan.md`](tensor-plugin-plan.md) |
 | Tensor CUDA 后端 | 有 GPU 大规模矩阵或 ML 工作负载 | 先扩展 storage / device buffer / stream / 完成事件，再接 cuBLAS；保持前端 row-major 和 COW 语义 |
 | Tensor CPU 并行后端 | 大矩阵运算需要多核加速，且 worker pool 不足 | 优先接入现有 worker/thread pool；OpenMP 仅作为可选动态后端，不作为默认并行模型，避免与 OpenBLAS / CUDA 线程池叠加 |
+| ML 低精度扩展 | 需要 fully fused int8 conv、depthwise / grouped int8 或 KV cache 预分配以满足端到端性能目标 | 在现有量化接口与 KV cache 上继续优化；不改变 forward-only 边界 |
+| ML 运行时插件 | 需要 ONNX Runtime / llama.cpp / 指定模型格式 | 作为独立可选插件或用户包接入；核心保留 `std.tensor` / `std.linalg` / `std.nn` / `std.llm` 原语 |
 | Tensor / linalg 异步包装 | CPU/GPU 后端需要与 fiber 调度协作 | `*_async` 保持普通函数，返回同步值类型；`launch` 创建 task，`await` 等待；不在 kernel 元素循环中 yield |
 | 旧编码后端 | 有 GB18030-2022 / Big5 / Shift_JIS / EUC-JP 等真实输入 | 作为 `std` 编码后端扩展，按编码模块接入 |
 | HTTP/2 extended CONNECT | 有代理 / 隧道场景 | 在现有 HTTP/2 栈内扩展 |
@@ -181,6 +183,13 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 - `std.cache` 不做 Redis Cluster / Sentinel、pub/sub、Streams、任意命令透传、通用 Lua、RedisJSON / RediSearch、复制与故障转移编排；仓库不捆绑 Redis / Valkey 服务端。
 - 没有明确的高写入 / 大数据量需求前，`std.kv` 不实现 LevelDB / RocksDB 目录后端，也不承诺单文件之外的后端。
 
+### 机器学习
+
+- 不做 autograd / optimizer / 训练循环；训练交给 PyTorch / Python 等外部工具。
+- 不做模型 zoo、tokenizer 或默认模型格式运行时；这些属于用户包或可选插件。
+- 不在默认构建引入 CUDA / GPU 后端；保持 CPU fallback + 可选插件。
+- `std.nn` 只做 forward-only 参考层，不内置参数初始化、反向传播或训练状态。
+
 ---
 
 ## 4. 决策记录
@@ -211,7 +220,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 - 平台范围：仅支持 64 位 CPU（当前目标 x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 进入发布矩阵，仅 MinGW-w64/GCC 构建与 CI 为发布门槛，不含 MSVC 适配；FFI fuzz 按需。
 - 配置文件格式：JSON 为默认格式；TOML 只读务实子集已内置，TOML 写入与 YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 - QUIC / HTTP3 按需实现，不排期；启动条件为移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求。若启动，作为独立可选模块（`std.http3` + CMake option），先 client 后 server，候选栈 `ngtcp2` + `nghttp3`，不并入现有五种 TCP server 模式。
-- ML 当前阶段为 **inference-first**：推理数学、采样、loss 和轻量层原型已完成；autograd / optimizer / 训练框架、CUDA/device、ONNX Runtime / llama.cpp / 模型格式作为后续独立阶段，不把完整训练平台作为近期目标，详见 [`ml-inference-plan.md`](ml-inference-plan.md)。
+- ML 收口为 **inference-first 维护模式**：推理数学、采样、loss、`std.nn` 轻量层与 `std.llm` 运行时已完成；autograd / optimizer / 训练框架、CUDA/device、ONNX Runtime / llama.cpp / 模型格式作为按需独立阶段，不把完整训练平台作为近期目标，详见 [`ml-inference-plan.md`](ml-inference-plan.md)。
 
 ---
 
@@ -223,7 +232,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 | [`tensor-plan.md`](tensor-plan.md) | Tensor / Vector / Matrix 的按需开发计划、里程碑与验收标准 |
 | [`linalg-plan.md`](linalg-plan.md) | 原生 LU、det、solve、inverse 的契约、dtype、错误 kind、测试矩阵，以及基础矩阵库 B1–B7 API 收尾 |
 | [`tensor-plugin-plan.md`](tensor-plugin-plan.md) | Tensor 扩展 op、native 插件 ABI、backend override 和 unload 生命周期 |
-| [`ml-inference-plan.md`](ml-inference-plan.md) | ML 推理数学、轻量层原型及训练 / CUDA / 模型运行时边界 |
+| [`ml-inference-plan.md`](ml-inference-plan.md) | ML 推理数学、`std.nn` 轻量层、`std.llm` 运行时及训练 / CUDA / 模型插件边界 |
 | [`linalg-ml-target.md`](linalg-ml-target.md) | 线性代数 / ML 长期分层、P0–P5 目标和 API 边界 |
 | [`backends.md`](backends.md) | 可选 OpenBLAS/LAPACK / CUDA 后端、加载与 backend override |
 | [`network-plan.md`](network-plan.md) | 网络库分层、std.http / std.server 解构顺序、兼容与测试计划 |

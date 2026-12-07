@@ -2,7 +2,7 @@
 
 长期分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)。本文件记录推理原语与参考层的现状；新的 NN 原语收口按目标文档 P3 执行。
 
-状态：**推理数学、轻量层与 P3 原语收口完成**。训练、CUDA、模型运行时属于后续独立阶段。
+状态：**推理数学、轻量层与 P3 原语收口完成，当前为维护模式**。训练、CUDA、模型运行时属于按需独立阶段。
 
 ## 目标
 
@@ -103,14 +103,14 @@
 - CUDA 是后续可选后端，不是当前 ML 语义前提。
 - 轻量层 struct 只做 forward，不包含参数初始化、反向传播或训练状态。
 
-## 后续阶段
+## 后续按需项
 
 1. 推理运行时接口（ONNX Runtime / llama.cpp 等可选插件）
 2. device / stream / allocator 抽象
 3. CUDA / cuBLAS / cuDNN 可选后端
 4. 如果需要训练：autograd / optimizer 独立项目
 5. 模型格式与批处理运行时；tensor / linalg / nn benchmark 已接入 `tools/bench_ml.skein`
-6. 低精度收尾：`QuantizedLinear` / `QuantizedTransformerBlock` 已完成；fully fused int8 conv、depthwise/grouped int8、KV cache 预分配按需推进
+6. 低精度扩展：`QuantizedLinear` / `QuantizedTransformerBlock` 已完成；fully fused int8 conv、depthwise/grouped int8、KV cache 预分配按需推进
 
 ## 验证
 

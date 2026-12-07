@@ -455,7 +455,7 @@ package server {
     let shared_path = std.path.join([work_dir, "server.state"]);
     let shared = std._ipc_shared.open(shared_path, {
       "create": true,
-      "slots": ["stopping", "served"]
+      "slots": ["stopping", "served", "ready"]
     });
     let state = ref ServerState {
       protocol_object: protocol_object,
@@ -901,9 +901,10 @@ package server {
         let max_per_connection = self.state.max_per_connection;
         let worker = func(ctx) {
           let shared = std._ipc_shared.open(
-            shared_path, {"slots": ["stopping", "served"]});
+            shared_path, {"slots": ["stopping", "served", "ready"]});
           let listener = std.net.tcp_listen(
             host, port, 0, "any", {"reuse_port": true});
+          shared.fetch_add("ready", 1);
           let registry = std.net.connection_registry();
           while (shared.load("stopping") == 0 &&
                  !std.sys.drain_requested()) {
@@ -1112,6 +1113,17 @@ package server {
           let thread = std.thread.spawn_function(
             worker, std.thread.Message.from({}));
           self.state.workers = std.list.append(self.state.workers, thread);
+        }
+        let waited = 0;
+        while (self.state.shared_state.load("ready") <
+                   self.state.worker_count &&
+               waited < 2000) {
+          std.task.sleep(5).wait();
+          waited = waited + 1;
+        }
+        if (self.state.shared_state.load("ready") <
+            self.state.worker_count) {
+          std.error.fail!("thread server workers did not become ready");
         }
         return;
       }

@@ -126,6 +126,17 @@ value_t *compound_direct_param(const VmSlotView &view, uint32_t index,
         yyerror("invalid bytecode parameter slot");
         return NULL;
     }
+    if (op == 'P') {
+        struct symlist *sl = param_meta(view.current_def, index);
+        if (sl && sl->type) {
+            const char *name = sl->sym && sl->sym->name ? sl->sym->name
+                                                        : "parameter";
+            if (power_rejects_negative_target(sl->type, name, value)) {
+                freeval(value);
+                return NULL;
+            }
+        }
+    }
     value_t *result = apply_binary_value(op, (*view.param_values)[index],
                                          value);
     freeval(value);
@@ -186,6 +197,15 @@ value_t *compound_direct_slot(const VmSlotView &view, uint32_t index,
         !(*view.slot_values)[index]) {
         freeval(value);
         yyerror("invalid bytecode slot");
+        return NULL;
+    }
+    const skein::bc::SlotDesc *slot =
+        view.proto && index < view.proto->slots.size()
+            ? &view.proto->slots[index]
+            : nullptr;
+    if (op == 'P' && slot &&
+        power_rejects_negative_target(&slot->type, slot->name.c_str(), value)) {
+        freeval(value);
         return NULL;
     }
     value_t *result = apply_binary_value(op, (*view.slot_values)[index],

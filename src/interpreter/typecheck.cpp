@@ -880,6 +880,17 @@ struct Checker : public BuiltinContext {
             return nullptr;
         }
 
+        if (op == 'P') {
+            if (compound_number(left) && compound_number(right))
+                return compound_number_result(left, right);
+            invalid = true;
+            message = "** expects numbers, got ";
+            message += left_name;
+            message += " and ";
+            message += right_name;
+            return nullptr;
+        }
+
         if (op == '-' || op == '*' || op == '/' || op == '%') {
             if (compound_number(left) && compound_number(right))
                 return compound_number_result(left, right);
@@ -924,6 +935,11 @@ struct Checker : public BuiltinContext {
             report_error(target->line, target->column, message.c_str());
             return false;
         }
+        /* An inferred int target can become float when the exponent is
+         * negative at runtime, so keep the static type loose there. */
+        if (op == 'P' && !enforce_target && result &&
+            result->kind == TYPE_INT)
+            result = type_builtin(TYPE_NUMBER);
         result_out = result;
         if (!enforce_target || !target_type ||
             target_type->kind == TYPE_ANY)

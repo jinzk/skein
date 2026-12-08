@@ -13,6 +13,10 @@
 #include "repl.h"
 #include "string_grow.h"
 #include "value_ops.h"
+
+bool power_rejects_negative_target(const struct type_constraint *type,
+                                   const char *name,
+                                   const struct value_t *value);
 #include "runtime_context.h"
 #include "scopestack.h"
 #include "structeval.h"
@@ -167,6 +171,10 @@ struct value_t *compound_name(struct symref *ref, int op,
     }
     struct value_t *rhs = eval(value_ast);
     if (!rhs) return NULL;
+    if (op == 'P' && power_rejects_negative_target(&s->type, s->name, rhs)) {
+        freeval(rhs);
+        return NULL;
+    }
     struct value_t *old = dupval(s->val);
     struct value_t *value = apply_binary_value(op, old, rhs);
     freeval(old);

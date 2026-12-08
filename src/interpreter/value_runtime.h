@@ -50,6 +50,12 @@ struct value_t *do_compare(int op, struct value_t *left,
 struct value_t *apply_binary_value(int op, struct value_t *left,
                                    struct value_t *right);
 struct value_t *new_int_checked(__int128 n);
+/* Exact integer power; `exponent` must be non-negative.  Reports overflow. */
+struct value_t *apply_integer_power(long long base, long long exponent);
+/* Reject `**=` with a negative exponent when the target has explicit int type. */
+bool power_rejects_negative_target(const struct type_constraint *type,
+                                   const char *name,
+                                   const struct value_t *value);
 
 bool validate_type_constraint(const struct type_constraint *type);
 bool validate_field_type_constraint(const struct type_constraint *type);

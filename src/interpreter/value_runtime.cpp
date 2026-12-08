@@ -41,6 +41,42 @@ struct value_t *new_int_checked(__int128 n) {
     return newintval((long long)n);
 }
 
+struct value_t *apply_integer_power(long long base, long long exponent) {
+    __int128 result = 1;
+    __int128 factor = base;
+    long long remaining = exponent;
+    while (remaining > 0) {
+        if (remaining & 1) {
+            result *= factor;
+            if (result < LLONG_MIN || result > LLONG_MAX) {
+                yyerror("integer overflow");
+                return NULL;
+            }
+        }
+        remaining >>= 1;
+        if (remaining > 0) {
+            factor *= factor;
+            if (factor < LLONG_MIN || factor > LLONG_MAX) {
+                yyerror("integer overflow");
+                return NULL;
+            }
+        }
+    }
+    return new_int_checked(result);
+}
+
+bool power_rejects_negative_target(const struct type_constraint *type,
+                                   const char *name,
+                                   const struct value_t *value) {
+    if (!type || type->kind != TYPE_INT || !value || value->type != T_int)
+        return false;
+    if (((const struct int_value_t *)value)->value >= 0)
+        return false;
+    yyerror("**= exponent must be non-negative for int target%s%s",
+            name && *name ? " " : "", name && *name ? name : "");
+    return true;
+}
+
 
 struct value_t *do_compare(int op, struct value_t *l, struct value_t *r) {
     if (!l || !r) return NULL;
@@ -184,6 +220,27 @@ struct value_t *apply_binary_value(int op, struct value_t *l,
         }
         return newfloatval(op == '/' ? as_double(l) / as_double(r)
                                      : std::fmod(as_double(l), as_double(r)));
+    }
+
+    if (op == 'P') {
+        if (!is_numeric(l) || !is_numeric(r)) {
+            yyerror("** expects two numbers, got %s and %s", typename_of(l),
+                    typename_of(r));
+            return NULL;
+        }
+        if (l->type == T_int && r->type == T_int) {
+            long long exponent = ((struct int_value_t *)r)->value;
+            if (exponent >= 0)
+                return apply_integer_power(
+                    ((struct int_value_t *)l)->value, exponent);
+        }
+        double base = as_double(l);
+        double exponent = as_double(r);
+        if (base == 0.0 && exponent < 0.0) {
+            yyerror("division by zero");
+            return NULL;
+        }
+        return newfloatval(std::pow(base, exponent));
     }
 
     if (op == '&' || op == '|' || op == '^') {
@@ -783,6 +840,22 @@ static value_t *compound_index_resolved(struct symbol *s,
     }
 
     struct value_t *idx = indices.back();
+    if (op == 'P' && fields.back() && container->type == T_struct &&
+        idx->type == T_string) {
+        struct struct_value_t *sv = (struct struct_value_t *)container;
+        if (sv->def) {
+            int field = structtype_field_index(
+                sv->def, ((struct string_value_t *)idx)->value);
+            if (field >= 0 && (size_t)field < sv->def->fields.size() &&
+                power_rejects_negative_target(
+                    &sv->def->fields[(size_t)field].type, base_name, value)) {
+                free_args(holds);
+                freeval(value);
+                free_args(indices);
+                return NULL;
+            }
+        }
+    }
     struct value_t *old = read_member_value(container, idx, fields.back());
     if (!old) {
         free_args(holds);
@@ -967,6 +1040,11 @@ struct value_t *upvalue_compound(struct upvalue_cell *cell, int op,
         freeval(value);
         return NULL;
     }
+    if (op == 'P' &&
+        power_rejects_negative_target(cell->type, cell->name.c_str(), value)) {
+        freeval(value);
+        return NULL;
+    }
     struct value_t *result =
         apply_binary_value(op, upvalue_cell_value(cell), value);
     freeval(value);
@@ -1082,6 +1160,10 @@ struct value_t *compound_symbol_direct(struct symbol *s, int op,
     if (value->type == T_return || value->type == T_break ||
         value->type == T_continue)
         return value;
+    if (op == 'P' && power_rejects_negative_target(&s->type, s->name, value)) {
+        freeval(value);
+        return NULL;
+    }
     struct value_t *result = apply_binary_value(op, s->val, value);
     freeval(value);
     if (!result)

@@ -13,6 +13,9 @@ MESSY = (
     "func add(a:int,b:int):int{return a+b;}\n"
     'if(true){std.console.write_line("x+y");}else{std.console.write_line("no");}\n'
     "let xs:list[int]=[1,2,3];// trailing\n"
+    "let p:int=2;\n"
+    "p**=3;\n"
+    "let q:int=2**2;\n"
     "std.console.write(xs);\n"
 )
 
@@ -21,6 +24,9 @@ EXPECTED = (
     "func add(a: int, b: int): int { return a + b; }\n"
     'if (true) { std.console.write_line("x+y"); } else { std.console.write_line("no"); }\n'
     "let xs: list[int] = [1, 2, 3];  // trailing\n"
+    "let p: int = 2;\n"
+    "p **= 3;\n"
+    "let q: int = 2 ** 2;\n"
     "std.console.write(xs);\n"
 )
 

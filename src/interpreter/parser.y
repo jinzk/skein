@@ -1672,6 +1672,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %token EOL "end of line"
 %token IF "if" ELSE "else" WHILE "while" DO "do" FOR "for" FUNC "func" LET "let" CONST "const"
 %token POW "**"
+%token POW_ASSIGN "**="
 %token YIELD "yield" DEFER "defer"
 %token LAUNCH "launch"
 %token AWAIT "await"
@@ -1714,7 +1715,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 
 %right ARROW RARROW
 %right '=' PLUS_ASSIGN MINUS_ASSIGN MUL_ASSIGN DIV_ASSIGN MOD_ASSIGN
-%right AND_ASSIGN OR_ASSIGN XOR_ASSIGN SHL_ASSIGN SHR_ASSIGN
+%right AND_ASSIGN OR_ASSIGN XOR_ASSIGN SHL_ASSIGN SHR_ASSIGN POW_ASSIGN
 %right '?'
 %left LOGOR
 %left LOGAND
@@ -2930,6 +2931,7 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
     | exp XOR_ASSIGN exp                  { $$ = newcompound($1, '^', $3); }
     | exp SHL_ASSIGN exp                  { $$ = newcompound($1, 's', $3); }
     | exp SHR_ASSIGN exp                  { $$ = newcompound($1, 'r', $3); }
+    | exp POW_ASSIGN exp                  { $$ = newcompound($1, 'P', $3); }
     | exp '(' explist ')'      { $$ = new_call_with_placeholders($1, $3); }
     | exp MACRO_BANG '(' macro_explist ')' %prec PRIMARY {
         $$ = expand_macro($1, $4, NULL,

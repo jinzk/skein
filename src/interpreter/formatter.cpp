@@ -64,9 +64,9 @@ bool starts_with(const std::string &text, std::size_t pos, const char *word) {
 }
 
 const char *const OPERATORS[] = {
-    "<<=", ">>=", "...", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=",
+    "**=", "<<=", ">>=", "...", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=",
     "|=",  "^=",  "|>",  "->", "=>", "::", "&&", "||", "<<", ">>", "<>",
-    "!=",  "==",  ">=",  "<=", "..", "+",  "-",  "*",  "/",  "%",  "=",
+    "!=",  "==",  ">=",  "<=", "..", "**", "+",  "-",  "*",  "/",  "%",  "=",
     ",",   ":",   ";",   "&",  "|",  "^",  "~",  "!",  "@",  "?",  "$",
     "##",  "#",
     "{",   "}",   "[",   "]",  "(",  ")",  "<",  ">",  ".",
@@ -319,13 +319,14 @@ bool is_atom(const Token &token) {
 bool is_assignment(const std::string &text) {
     return text == "=" || text == "+=" || text == "-=" || text == "*=" ||
            text == "/=" || text == "%=" || text == "&=" || text == "|=" ||
-           text == "^=" || text == "<<=" || text == ">>=";
+           text == "^=" || text == "<<=" || text == ">>=" || text == "**=";
 }
 
 bool is_pair_operator(const std::string &text) {
     return is_assignment(text) || text == "+" || text == "-" ||
            text == "*" || text == "/" || text == "%" || text == "&" ||
            text == "|" || text == "^" || text == "<<" || text == ">>" ||
+           text == "**" ||
            text == "==" || text == "!=" || text == "<>" || text == "<" ||
            text == ">" || text == "<=" || text == ">=" || text == "&&" ||
            text == "||" || text == "|>" || text == "=>" || text == "->" ||

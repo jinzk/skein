@@ -218,6 +218,11 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_slot(
         freeval(value);
         return nullptr;
     }
+    if (op == 'P' &&
+        power_rejects_negative_target(&desc->type, desc->name.c_str(), value)) {
+        freeval(value);
+        return nullptr;
+    }
     value_t *result = apply_binary_value(op, *dest, value);
     freeval(value);
     if (!result)
@@ -317,6 +322,12 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_param(
     if (index == 0 && def->code->is_method) {
         freeval(value);
         yyerror("cannot assign to constant self");
+        return nullptr;
+    }
+    if (op == 'P' && meta && meta->type &&
+        power_rejects_negative_target(meta->type, jit_param_name(meta),
+                                      value)) {
+        freeval(value);
         return nullptr;
     }
     string_refresh_cache(*dest, value);

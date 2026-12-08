@@ -153,14 +153,14 @@ TEST_SKIP_SOURCE = os.environ.get("SKEIN_TEST_SKIP_SOURCE", "")
 
 def check(name, source, *, stdout=None, stdout_all=None, stderr=None,
           not_stdout=None, not_stderr=None, code=0, env=None,
-          std_prelude=True, timeout=None):
+          std_prelude=True):
     if name in TEST_SKIP:
         return
     if TEST_SKIP_PREFIXES and name.startswith(TEST_SKIP_PREFIXES):
         return
     if TEST_SKIP_SOURCE and TEST_SKIP_SOURCE in source:
         return
-    proc = run(source, env=env, std_prelude=std_prelude, timeout=timeout)
+    proc = run(source, env=env, std_prelude=std_prelude)
     combined = proc.stdout + proc.stderr
     assert "Segmentation fault" not in combined, f"{name}: crashed"
     assert proc.returncode == code, (

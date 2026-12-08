@@ -51,10 +51,13 @@ let srv = server.new({
   "limits": {"max_requests": 1}
 });
 
+std.console.write_line(str(srv.listener["port"]));
+std.io.flush(std.io.stdout);
 srv.start();
 if (!srv.wait_ready(5000)) {
   std.error.fail!("thread server workers did not become ready");
 }
-std.console.write_line(str(srv.listener["port"]));
+std.console.write_line(
+  "ready=true " + str(srv.stats()["ready_workers"]));
 std.io.flush(std.io.stdout);
 std.console.write_line("served=" + str(srv.join()));

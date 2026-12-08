@@ -408,7 +408,18 @@ def run_cases():
             "custom line protocol threads example", env=env)
         try:
             ready_line = proc.stdout.readline().strip()
-            assert ready_line == "ready=true 2", ready_line
+            if ready_line != "ready=true 2":
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+                stderr = proc.stderr.read()
+                raise AssertionError(
+                    f"ready line {ready_line!r} "
+                    f"rc={proc.returncode} stderr={stderr!r}")
             with connect_with_retry(port) as client:
                 client.sendall(b"thread\n")
                 reply = b""

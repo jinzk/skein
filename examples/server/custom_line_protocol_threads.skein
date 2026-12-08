@@ -54,10 +54,11 @@ let srv = server.new({
 std.console.write_line(str(srv.listener["port"]));
 std.io.flush(std.io.stdout);
 srv.start();
-if (!srv.wait_ready(5000)) {
+let ready = srv.wait_ready(5000);
+std.console.write_line(
+  "ready=" + str(ready) + " " + str(srv.stats()["ready_workers"]));
+std.io.flush(std.io.stdout);
+if (!ready) {
   std.error.fail!("thread server workers did not become ready");
 }
-std.console.write_line(
-  "ready=true " + str(srv.stats()["ready_workers"]));
-std.io.flush(std.io.stdout);
 std.console.write_line("served=" + str(srv.join()));

@@ -31,7 +31,8 @@ void fail(tensor_error *error, const char *kind, const std::string &message) {
 }
 
 bool is_integer_dtype(tensor_dtype dtype) {
-    return dtype == TENSOR_I8 || dtype == TENSOR_I32 || dtype == TENSOR_I64;
+    return dtype == TENSOR_I8 || dtype == TENSOR_I16 ||
+           dtype == TENSOR_I32 || dtype == TENSOR_I64;
 }
 
 } // namespace
@@ -45,6 +46,7 @@ const char *tensor_dtype_name(tensor_dtype dtype) {
         case TENSOR_C64: return "complex64";
         case TENSOR_C128: return "complex128";
         case TENSOR_I8: return "i8";
+        case TENSOR_I16: return "i16";
         case TENSOR_F16: return "f16";
         case TENSOR_BF16: return "bf16";
     }
@@ -175,6 +177,10 @@ bool tensor_dtype_parse(const char *name, tensor_dtype *out) {
         if (out) *out = TENSOR_I8;
         return true;
     }
+    if (std::strcmp(name, "i16") == 0 || std::strcmp(name, "int16") == 0) {
+        if (out) *out = TENSOR_I16;
+        return true;
+    }
     if (std::strcmp(name, "f16") == 0 || std::strcmp(name, "float16") == 0 ||
         std::strcmp(name, "half") == 0) {
         if (out) *out = TENSOR_F16;
@@ -201,6 +207,7 @@ std::size_t tensor_dtype_size(tensor_dtype dtype) {
             return 16;
         case TENSOR_I8:
             return 1;
+        case TENSOR_I16:
         case TENSOR_F16:
         case TENSOR_BF16:
             return 2;
@@ -418,11 +425,11 @@ tensor_storage_ptr tensor_astype_copy(const tensor_storage_ptr &src,
     if (!dst)
         return nullptr;
     const bool source_is_int =
-        src->dtype == TENSOR_I8 || src->dtype == TENSOR_I32 ||
-        src->dtype == TENSOR_I64;
+        src->dtype == TENSOR_I8 || src->dtype == TENSOR_I16 ||
+        src->dtype == TENSOR_I32 || src->dtype == TENSOR_I64;
     const bool target_is_int =
-        dst->dtype == TENSOR_I8 || dst->dtype == TENSOR_I32 ||
-        dst->dtype == TENSOR_I64;
+        dst->dtype == TENSOR_I8 || dst->dtype == TENSOR_I16 ||
+        dst->dtype == TENSOR_I32 || dst->dtype == TENSOR_I64;
     const bool source_is_complex = tensor_dtype_is_complex(src->dtype);
     const bool target_is_complex = tensor_dtype_is_complex(dst->dtype);
     if (source_is_complex && !target_is_complex) {
@@ -456,6 +463,10 @@ tensor_storage_ptr tensor_astype_copy(const tensor_storage_ptr &src,
             std::int64_t value = 0;
             if (src->dtype == TENSOR_I8) {
                 std::int8_t narrow = 0;
+                std::memcpy(&narrow, src->bytes() + from, sizeof(narrow));
+                value = narrow;
+            } else if (src->dtype == TENSOR_I16) {
+                std::int16_t narrow = 0;
                 std::memcpy(&narrow, src->bytes() + from, sizeof(narrow));
                 value = narrow;
             } else if (src->dtype == TENSOR_I32) {
@@ -592,6 +603,11 @@ double tensor_read_double(const tensor_storage &storage, std::size_t flat) {
             std::memcpy(&value, p, sizeof(value));
             return static_cast<double>(value);
         }
+        case TENSOR_I16: {
+            std::int16_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            return static_cast<double>(value);
+        }
         case TENSOR_F16: {
             std::uint16_t value = 0;
             std::memcpy(&value, p, sizeof(value));
@@ -684,6 +700,17 @@ bool tensor_write_double(tensor_storage &storage, std::size_t flat,
             std::memcpy(p, &converted, sizeof(converted));
             return true;
         }
+        case TENSOR_I16: {
+            if (!std::isfinite(value) ||
+                value < static_cast<double>(std::numeric_limits<std::int16_t>::min()) ||
+                value > static_cast<double>(std::numeric_limits<std::int16_t>::max())) {
+                fail(error, "tensor.overflow", "value does not fit i16");
+                return false;
+            }
+            std::int16_t converted = static_cast<std::int16_t>(value);
+            std::memcpy(p, &converted, sizeof(converted));
+            return true;
+        }
         case TENSOR_F16: {
             std::uint16_t converted =
                 tensor_float_to_half(static_cast<float>(value));
@@ -757,8 +784,8 @@ bool tensor_write_pair(tensor_storage &storage, std::size_t flat, double real,
     }
     if (storage.dtype == TENSOR_F32 || storage.dtype == TENSOR_F64)
         return tensor_write_double(storage, flat, real, error);
-    if (storage.dtype == TENSOR_I8 || storage.dtype == TENSOR_I32 ||
-        storage.dtype == TENSOR_I64)
+    if (storage.dtype == TENSOR_I8 || storage.dtype == TENSOR_I16 ||
+        storage.dtype == TENSOR_I32 || storage.dtype == TENSOR_I64)
         return tensor_write_int64(storage, flat,
                                   static_cast<std::int64_t>(real), error);
     fail(error, "tensor.unsupported_dtype", "unsupported tensor dtype");
@@ -781,6 +808,16 @@ bool tensor_write_int64(tensor_storage &storage, std::size_t flat,
                 return false;
             }
             std::int8_t converted = static_cast<std::int8_t>(value);
+            std::memcpy(p, &converted, sizeof(converted));
+            return true;
+        }
+        case TENSOR_I16: {
+            if (value < std::numeric_limits<std::int16_t>::min() ||
+                value > std::numeric_limits<std::int16_t>::max()) {
+                fail(error, "tensor.overflow", "value does not fit i16");
+                return false;
+            }
+            std::int16_t converted = static_cast<std::int16_t>(value);
             std::memcpy(p, &converted, sizeof(converted));
             return true;
         }
@@ -993,6 +1030,15 @@ bool tensor_equal(const tensor_storage &a, const tensor_storage &b) {
             case TENSOR_I8: {
                 std::int8_t x = 0;
                 std::int8_t y = 0;
+                std::memcpy(&x, p, sizeof(x));
+                std::memcpy(&y, q, sizeof(y));
+                if (x != y)
+                    return false;
+                break;
+            }
+            case TENSOR_I16: {
+                std::int16_t x = 0;
+                std::int16_t y = 0;
                 std::memcpy(&x, p, sizeof(x));
                 std::memcpy(&y, q, sizeof(y));
                 if (x != y)

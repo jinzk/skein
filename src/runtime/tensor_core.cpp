@@ -19,7 +19,8 @@ void fail(tensor_error *error, const char *kind, const std::string &message) {
 }
 
 bool is_integer_dtype(tensor_dtype dtype) {
-    return dtype == TENSOR_I8 || dtype == TENSOR_I32 || dtype == TENSOR_I64;
+    return dtype == TENSOR_I8 || dtype == TENSOR_I16 ||
+           dtype == TENSOR_I32 || dtype == TENSOR_I64;
 }
 
 bool is_float_dtype(tensor_dtype dtype) {
@@ -68,6 +69,12 @@ bool read_int64(const tensor_storage &storage, std::size_t flat,
     switch (storage.dtype) {
         case TENSOR_I8: {
             std::int8_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            *out = value;
+            return true;
+        }
+        case TENSOR_I16: {
+            std::int16_t value = 0;
             std::memcpy(&value, p, sizeof(value));
             *out = value;
             return true;
@@ -1074,7 +1081,7 @@ bool tensor_from_bytes(const std::string &data, tensor_storage_ptr *out,
         fail(error, "tensor.rank", "tensor.from_bytes: rank exceeds 8");
         return false;
     }
-    if (dtype_value > static_cast<std::uint32_t>(TENSOR_BF16)) {
+    if (dtype_value > static_cast<std::uint32_t>(TENSOR_I16)) {
         fail(error, "tensor.unsupported_dtype",
              "tensor.from_bytes: unsupported dtype");
         return false;

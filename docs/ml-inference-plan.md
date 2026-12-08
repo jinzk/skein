@@ -63,7 +63,7 @@
 
 ### 低精度与 dtype
 
-- `i8` / `f16` / `bf16` tensor dtype
+- `i8` / `i16` / `f16` / `bf16` tensor dtype
 - `i8 @ i8 -> i32` matmul，AVX2 32 列并行
 - `f16` matmul（AVX2 + F16C + FMA）、`bf16` matmul（AVX2 位拼接 + FMA）
 - f16/bf16 连续逐元素、`scale`、`sum` / `min` / `max` SIMD

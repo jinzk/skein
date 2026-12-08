@@ -21,7 +21,9 @@ enum tensor_dtype {
     TENSOR_C128,
     TENSOR_I8,
     TENSOR_F16,
-    TENSOR_BF16
+    TENSOR_BF16,
+    /* Appended low-precision integer dtype; existing values stay stable. */
+    TENSOR_I16
 };
 
 const char *tensor_dtype_name(tensor_dtype dtype);

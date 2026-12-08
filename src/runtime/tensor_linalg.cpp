@@ -255,6 +255,7 @@ bool tensor_diag(const tensor_storage_ptr &vector, tensor_storage_ptr *out,
         return false;
 
     const bool integer =
+        vector->dtype == TENSOR_I8 || vector->dtype == TENSOR_I16 ||
         vector->dtype == TENSOR_I32 || vector->dtype == TENSOR_I64;
     for (std::size_t i = 0; i < n; ++i) {
         if (integer) {
@@ -264,7 +265,15 @@ bool tensor_diag(const tensor_storage_ptr &vector, tensor_storage_ptr *out,
                 return false;
             }
             std::int64_t value = 0;
-            if (vector->dtype == TENSOR_I32) {
+            if (vector->dtype == TENSOR_I8) {
+                std::int8_t narrow = 0;
+                std::memcpy(&narrow, vector->bytes() + offset, sizeof(narrow));
+                value = narrow;
+            } else if (vector->dtype == TENSOR_I16) {
+                std::int16_t narrow = 0;
+                std::memcpy(&narrow, vector->bytes() + offset, sizeof(narrow));
+                value = narrow;
+            } else if (vector->dtype == TENSOR_I32) {
                 std::int32_t narrow = 0;
                 std::memcpy(&narrow, vector->bytes() + offset, sizeof(narrow));
                 value = narrow;

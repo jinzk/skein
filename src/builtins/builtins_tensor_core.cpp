@@ -127,6 +127,12 @@ bool read_int_element(const tensor_storage &storage, std::size_t index,
             out = value;
             return true;
         }
+        case TENSOR_I16: {
+            std::int16_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            out = value;
+            return true;
+        }
         case TENSOR_I32: {
             std::int32_t value = 0;
             std::memcpy(&value, p, sizeof(value));
@@ -149,8 +155,8 @@ tensor_storage_ptr fill_scalar_tensor(const std::vector<std::size_t> &shape,
         return nullptr;
     for (std::size_t i = 0; i < storage->count(); ++i) {
         if (value && value->type == T_int &&
-            (dtype == TENSOR_I8 || dtype == TENSOR_I32 ||
-             dtype == TENSOR_I64)) {
+            (dtype == TENSOR_I8 || dtype == TENSOR_I16 ||
+             dtype == TENSOR_I32 || dtype == TENSOR_I64)) {
             if (!tensor_write_int64(
                     *storage, i,
                     (std::int64_t)((struct int_value_t *)value)->value,
@@ -319,6 +325,7 @@ struct value_t *call_tensor_core_builtin(
                 return raise_tensor_error(error);
             }
             if (storage && (storage->dtype == TENSOR_I8 ||
+                            storage->dtype == TENSOR_I16 ||
                             storage->dtype == TENSOR_I32 ||
                             storage->dtype == TENSOR_I64)) {
                 std::size_t flat = 0;
@@ -347,10 +354,11 @@ struct value_t *call_tensor_core_builtin(
                 return raise_tensor_error(error);
             }
             if (index_storage->dtype != TENSOR_I8 &&
+                index_storage->dtype != TENSOR_I16 &&
                 index_storage->dtype != TENSOR_I32 &&
                 index_storage->dtype != TENSOR_I64) {
                 error.set("tensor.dtype_mismatch",
-                          "tensor.take indices must be i8, i32 or i64");
+                          "tensor.take indices must be i8, i16, i32 or i64");
                 return raise_tensor_error(error);
             }
             std::vector<std::int64_t> parsed(index_storage->count());

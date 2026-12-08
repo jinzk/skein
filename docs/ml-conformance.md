@@ -51,22 +51,22 @@ python tests/test_skein.py build/skein.exe  # SKEIN_TEST_ONLY_MODULES=tensor
 
 ```text
 f64 f32 f16 bf16
-i8 i32 i64
+i8 i16 i32 i64
 complex64 complex128
 ```
 
-| 能力 | f64 | f32 | f16 | bf16 | i8 | i32 | i64 | complex |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 逐元素 add/sub/mul | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 是 |
-| 逐元素 div | 是 | 是 | 是 | 是 | 否 | 否 | 否 | 是 |
-| abs | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 幅值 f64 |
-| sqrt/exp/log/pow | 是 | 是 | 是 | 是 | 否 | 否 | 否 | pow 暂不支持 |
-| sum/mean/min/max | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 需 real/imag |
-| matmul | 是 | 是 | 是 | 是 | i8→i32 | 是 | 是 | 是 |
-| QR/SVD/Cholesky/lstsq | 是 | 是 | 否 | 否 | 否 | 否 | 否 | 插件 |
-| Linear/LayerNorm | 是 | 是 | 是 | 是 | 否 | 否 | 否 | 否 |
-| Conv2d / pooling | 是 | 是 | 是 | 是 | 量化专用 | 否 | 否 | 否 |
-| 量化 Linear | 输出 f64 | 是 | 边界保持 | 边界保持 | 输入 i8 | 否 | 否 | 否 |
+| 能力 | f64 | f32 | f16 | bf16 | i8 | i16 | i32 | i64 | complex |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 逐元素 add/sub/mul | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 是 |
+| 逐元素 div | 是 | 是 | 是 | 是 | 否 | 否 | 否 | 否 | 是 |
+| abs | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 幅值 f64 |
+| sqrt/exp/log/pow | 是 | 是 | 是 | 是 | 否 | 否 | 否 | 否 | pow 暂不支持 |
+| sum/mean/min/max | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 是 | 需 real/imag |
+| matmul | 是 | 是 | 是 | 是 | i8→i32 | 是 | 是 | 是 | 是 |
+| QR/SVD/Cholesky/lstsq | 是 | 是 | 否 | 否 | 否 | 否 | 否 | 否 | 插件 |
+| Linear/LayerNorm | 是 | 是 | 是 | 是 | 否 | 否 | 否 | 否 | 否 |
+| Conv2d / pooling | 是 | 是 | 是 | 是 | 量化专用 | 否 | 否 | 否 | 否 |
+| 量化 Linear | 输出 f64 | 是 | 边界保持 | 边界保持 | 输入 i8 | 否 | 否 | 否 | 否 |
 
 规则：
 

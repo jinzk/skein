@@ -962,10 +962,10 @@ tensor.backends()                         -> list[dict]
 
 规则：
 
-- dtype 为 `"f32"` / `"f64"` / `"f16"` / `"bf16"` / `"i8"` / `"i32"` /
-  `"i64"`，以及交错的 `"complex64"` / `"complex128"`（`"c64"` / `"c128"`、
-  `"int8"` / `"half"` / `"float16"` / `"bfloat16"` 为别名），默认 `"f64"`；
-  `f16` / `bf16` 使用 2 字节存储，读写经浮点转换；
+- dtype 为 `"f32"` / `"f64"` / `"f16"` / `"bf16"` / `"i8"` / `"i16"` /
+  `"i32"` / `"i64"`，以及交错的 `"complex64"` / `"complex128"`（`"c64"` /
+  `"c128"`、`"int8"` / `"int16"` / `"half"` / `"float16"` / `"bfloat16"` 为别名），
+  默认 `"f64"`；`i16` / `f16` / `bf16` 使用 2 字节存储，`i16` 读写按有符号整数转换；
 - shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
 - 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
 - `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
@@ -1009,7 +1009,7 @@ tensor.backends()                         -> list[dict]
   返回共享视图；范围越界报 `tensor.index`；
 - `at(t, indices)` 按多索引返回标量，索引长度必须等于 rank；complex dtype
   使用 `get_pair` 或先取 `real()` / `imag()`；
-- `take(t, indices)` 用 `i8` / `i32` / `i64` 索引 tensor 选择 flat 元素，
+- `take(t, indices)` 用 `i8` / `i16` / `i32` / `i64` 索引 tensor 选择 flat 元素，
   输出 shape 等于索引 shape；越界报 `tensor.index`；
 - `abs` 对整数保持 dtype，对 complex 输出 `f64` 幅值；`sqrt` / `exp` /
   `log` 只接受浮点 dtype；`pow` 要求两个输入 shape 与 dtype 一致，整数指数
@@ -1030,6 +1030,8 @@ tensor.backends()                         -> list[dict]
   入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；complex dtype
   使用复数乘法，实部和虚部分别累加；`i8` × `i8` 使用 `int32` 累加并返回
   `i32`，连续输入走 AVX2 int8 kernel，`SKEIN_SIMD_LEVEL=scalar` 时回退标量；
+  `i16` / `i32` / `i64` 保持输入 dtype，使用 `i64` 累加，结果超出目标 dtype
+  时报 `tensor.overflow`；
 - `bmm` 接受 rank-3 `(B, M, K)` 与 `(B, K, N)`，逐 batch 复用 `matmul`，
   结果为 `(B, M, N)`；`i8` 输入同样返回 `i32`；
 - `broadcast_to` 从右侧对齐维度，源维度为 1 时扩展到目标维度，其余不匹配报

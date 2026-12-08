@@ -31,8 +31,8 @@ RUNTIME_TARGETS = ("skein_runtime", "skein_platform", "skein_utf8proc")
 # Module-layer policy: C++ native modules are foundation/runtime/protocol
 # primitives; application and composition modules stay in Skein scripts.
 BASE_SCRIPT_MODULES = {
-    "arena", "path", "lru", "dict_key", "ops", "traits", "graph", "fsm",
-    "complex", "linalg", "config", "ipc",
+    "arena", "array", "path", "lru", "dict_key", "ops", "traits", "graph",
+    "fsm", "complex", "linalg", "config", "ipc",
 }
 
 APP_SCRIPT_MODULES = {

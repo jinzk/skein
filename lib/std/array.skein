@@ -1,0 +1,156 @@
+package array {
+  import std;
+
+  // One-dimensional typed array backed by a rank-1 tensor.  Values keep the
+  // tensor COW semantics: set/slice/astype return a new Array.
+  export struct Array {
+    _t: tensor;
+  }
+
+  func _real_dtype(dtype: string): bool {
+    return dtype == "i8" || dtype == "i16" ||
+           dtype == "i32" || dtype == "i64" ||
+           dtype == "f16" || dtype == "bf16" ||
+           dtype == "f32" || dtype == "f64";
+  }
+
+  func _check_real_dtype(dtype: string) {
+    if (!_real_dtype(dtype)) {
+      std.error.fail!(std.error.new(
+        "tensor.unsupported_dtype",
+        "std.array supports i8/i16/i32/i64/f16/bf16/f32/f64, got " + dtype));
+    }
+  }
+
+  func _from_tensor(t: tensor): Array {
+    if (std.tensor.rank(t) != 1) {
+      std.error.fail!(std.error.new(
+        "tensor.rank", "std.array requires a rank-1 tensor"));
+    }
+    _check_real_dtype(std.tensor.dtype(t));
+    return Array { _t: t };
+  }
+
+  func _check_size(n: int) {
+    if (n < 0) {
+      std.error.fail!(std.error.new(
+        "tensor.shape", "std.array size must be non-negative"));
+    }
+  }
+
+  export func new(values, dtype: string = "f64"): Array {
+    return Array.new(values, dtype);
+  }
+
+  export func zeros(n: int, dtype: string = "f64"): Array {
+    _check_size(n);
+    return _from_tensor(std.tensor.zeros([n], dtype));
+  }
+
+  export func full(n: int, value, dtype: string = "f64"): Array {
+    _check_size(n);
+    return _from_tensor(std.tensor.full([n], value, dtype));
+  }
+
+  export func from_tensor(t: tensor): Array {
+    return _from_tensor(t);
+  }
+
+  export func to_tensor(a: Array): tensor {
+    return a.to_tensor();
+  }
+
+  export func len(a: Array): int {
+    return a.len();
+  }
+
+  export func dtype(a: Array): string {
+    return a.dtype();
+  }
+
+  export func get(a: Array, i: int): number {
+    return a.get(i);
+  }
+
+  export func set(a: Array, i: int, value): Array {
+    return a.set(i, value);
+  }
+
+  export func slice(a: Array, start: int, stop: int): Array {
+    return a.slice(start, stop);
+  }
+
+  export func to_list(a: Array): list {
+    return a.to_list();
+  }
+
+  export func astype(a: Array, dtype: string): Array {
+    return a.astype(dtype);
+  }
+
+  export func copy(a: Array): Array {
+    return a.copy();
+  }
+
+  impl Array {
+    func new(values, dtype: string = "f64") {
+      return _from_tensor(std.tensor.from_list(values, dtype));
+    }
+
+    func len(self): int {
+      return std.tensor.numel(self._t);
+    }
+
+    func dtype(self): string {
+      return std.tensor.dtype(self._t);
+    }
+
+    func get(self, i: int): number {
+      if (i < 0 || i >= self.len()) {
+        std.error.fail!(std.error.new(
+          "tensor.index", "std.array index out of range"));
+      }
+      return std.tensor.get(self._t, i);
+    }
+
+    func set(self, i: int, value): Array {
+      if (i < 0 || i >= self.len()) {
+        std.error.fail!(std.error.new(
+          "tensor.index", "std.array index out of range"));
+      }
+      return Array { _t: std.tensor.set(self._t, i, value) };
+    }
+
+    func slice(self, start: int, stop: int): Array {
+      if (start < 0 || stop < start || stop > self.len()) {
+        std.error.fail!(std.error.new(
+          "tensor.index", "std.array slice out of range"));
+      }
+      return Array { _t: std.tensor.slice(self._t, 0, start, stop) };
+    }
+
+    func to_tensor(self): tensor {
+      return self._t;
+    }
+
+    func to_list(self): list {
+      return std.tensor.to_list(self._t);
+    }
+
+    func astype(self, dtype: string): Array {
+      return _from_tensor(std.tensor.astype(self._t, dtype));
+    }
+
+    func copy(self): Array {
+      return Array { _t: std.tensor.copy(self._t) };
+    }
+
+    func iter(self): generator[number] {
+      let i = 0;
+      while (i < self.len()) {
+        yield self.get(i);
+        i += 1;
+      }
+    }
+  }
+}

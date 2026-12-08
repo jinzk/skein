@@ -44,6 +44,7 @@ std.net.resolve("localhost")
 ```text
 import std;
 std.list
+std.array
 std.tuple
 std.pair
 std.fn
@@ -2151,6 +2152,53 @@ std.list.binary_search([1, 3, 5], 4)    // {found: false, index: 1}
 `zip` 以最短输入为准；`binary_search` 要求升序，未找到时 `index` 是插入点；`group_by` 的 key 必须是合法 dict key（包括由合法 key 元素组成的 tuple/pair，以及字段递归可哈希或实现 `std.dict_key.DictHashable` 的 struct/enum）。`unique` / `unique_by` 的 key 可哈希时用哈希去重，O(n)；否则回退到 O(n²) 比较。`top_k` 使用 partial sort，O(n log k)。
 
 `std.list` / `std.dict` / `std.bytes` 由内部适配层提供，原生入口保留在私有 `std._raw.list` / `std._raw.dict` / `std._raw.bytes`；当前使用语言级默认参数的有 `list.slice`、`list.sort`、`list.sort_by`、`list.is_sorted`、`list.top_k`、`list.binary_search`、`list.reduce`、`dict.get` 和 `bytes.slice`，其余函数仍直接使用原生 builtin。`import std.list` 和 `import std; std.list` 现在指向同一个命名空间。
+
+### std.array
+
+`std.array` 是一维 typed array 薄封装，存储层是 rank-1 `tensor`。它只支持实数数值 dtype：
+
+```text
+i8 / i16 / i32 / i64
+f16 / bf16 / f32 / f64
+complex64 / complex128 不支持
+```
+
+```text
+std.array.new(values, dtype = "f64")       -> Array
+std.array.zeros(n, dtype = "f64")          -> Array
+std.array.full(n, value, dtype = "f64")    -> Array
+std.array.from_tensor(t)                   -> Array
+std.array.to_tensor(a)                     -> tensor
+std.array.len(a)                           -> int
+std.array.dtype(a)                         -> string
+std.array.get(a, i)                        -> number
+std.array.set(a, i, value)                 -> Array
+std.array.slice(a, start, stop)            -> Array
+std.array.to_list(a)                       -> list
+std.array.astype(a, dtype)                 -> Array
+std.array.copy(a)                          -> Array
+```
+
+`Array` 也提供同名方法：
+
+```skein
+let a = std.array.new([1, 2, 3], "i16");
+a.len();
+a.get(0);
+a.set(0, 5);
+a.slice(1, 3);
+a.to_list();
+```
+
+规则：
+
+- `new` / `zeros` / `full` 必须显式指定低精度 dtype；默认 `"f64"`；
+- `from_tensor` 只接受 rank-1 且实数数值 dtype 的 tensor；
+- `set` / `slice` / `astype` / `copy` 返回新 `Array`，不修改原值；底层 tensor 继续使用 COW；
+- 索引和切片越界报 `tensor.index`，写入越界报 `tensor.overflow`；
+- `iter()` 是生成器；整数 dtype 迭代出 `int`，浮点 dtype 迭代出 `float`；
+- dtype 是运行时元数据，不产生 `i16` / `f32` 标量类型；f16/bf16/f32 读取时已按存储精度舍入，再扩展为 `float`；
+- 当前不提供 `a[i] = value` 语法；使用 `a = a.set(i, value)` 或 `let b = a.set(i, value)`。
 
 ### std.fn
 
@@ -6062,6 +6110,20 @@ std.list.zip
 std.list.top_k
 std.list.binary_search
 std.list.builder
+
+std.array.new
+std.array.zeros
+std.array.full
+std.array.from_tensor
+std.array.to_tensor
+std.array.len
+std.array.dtype
+std.array.get
+std.array.set
+std.array.slice
+std.array.to_list
+std.array.astype
+std.array.copy
 
 std.tuple.new
 std.tuple.length

@@ -9,6 +9,7 @@ import os
 import harness
 
 from cases import (
+    array_api,
     assertions,
     auth,
     build,
@@ -51,6 +52,7 @@ from cases import (
 )
 
 MODULES = [
+    array_api,
     assertions,
     auth,
     build,

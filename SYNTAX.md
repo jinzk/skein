@@ -3621,6 +3621,7 @@ input print println
 ```text
 import std;
 std.list
+std.array
 std.tuple
 std.pair
 std.fn

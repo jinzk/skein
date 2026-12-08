@@ -70,6 +70,7 @@ module web = script;
 module metrics = script;
 module graph = script;
 module arena = script;
+module array = script;
 module path = script;
 module lru = script;
 module dict_key = script;

@@ -10,6 +10,7 @@
 #include "diagnostics.h"
 #include "scopestack.h"
 #include "static_type.h"
+#include "structeval.h"
 #include "structtype.h"
 #include "valuetype.h"
 
@@ -3616,6 +3617,7 @@ struct Checker : public BuiltinContext {
         bool has_type_args = false;
         struct generic_type_arg *type_args = nullptr;
         char *type_args_error = nullptr;
+        qualified_literal_type qualified;
 
         if (expr->nodetype == 'y') {
             struct struct_lit_node *lit =
@@ -3626,7 +3628,37 @@ struct Checker : public BuiltinContext {
             has_type_args = lit->has_type_args;
             type_args = lit->type_args;
             type_args_error = lit->type_args_error;
-            def = structtype_find_struct(source, name);
+            if (lit->qualified) {
+                if (!resolve_qualified_literal_type(lit->source, lit->name,
+                                                    qualified)) {
+                    /* Local enums are registered during evaluation, after
+                     * their function body is typechecked.  Fall back to the
+                     * syntactic enum.variant split; static type metadata and
+                     * the runtime resolver will validate it later. */
+                    name = qualified.enum_path.empty()
+                               ? lit->name
+                               : qualified.enum_path.c_str();
+                    variant_name = qualified.variant_name.empty()
+                                       ? nullptr
+                                       : qualified.variant_name.c_str();
+                } else if (qualified.structure) {
+                    def = qualified.structure;
+                    name = def->name.c_str();
+                    source = def->source.c_str();
+                } else {
+                    edef = qualified.enumeration;
+                    name = edef->name.c_str();
+                    source = edef->source.c_str();
+                    variant_name = qualified.variant_name.c_str();
+                    if (qualified.variant_index >= 0 &&
+                        (size_t)qualified.variant_index <
+                            edef->variants.size())
+                        variant = &edef->variants[
+                            (size_t)qualified.variant_index];
+                }
+            } else {
+                def = structtype_find_struct(source, name);
+            }
         } else if (expr->nodetype == '?') {
             struct enum_lit_node *lit = (struct enum_lit_node *)expr;
             name = lit->name;
@@ -5133,6 +5165,38 @@ struct Checker : public BuiltinContext {
                 return type_nullable(field);
             }
             case 'j': {
+                const struct ast *member_right = expr->r;
+                const char *field_name = nullptr;
+                if (member_right && member_right->nodetype == 'V') {
+                    const struct value_t *value =
+                        ((const struct val *)member_right)->val;
+                    if (value && value->type == T_string)
+                        field_name =
+                            ((const struct string_value_t *)value)->value;
+                }
+                std::string left_path;
+                if (field_name && ast_analysis::ast_name_path(expr->l, left_path) &&
+                    left_path.find('.') != std::string::npos) {
+                    structtype_lookup_result lookup;
+                    std::string lookup_error;
+                    structtype_lookup_status status = structtype_lookup_type(
+                        source.c_str(), diag_current_package_name().c_str(),
+                        left_path.c_str(), lookup, lookup_error);
+                    if (status == STRUCTTYPE_LOOKUP_FOUND &&
+                        lookup.kind == STRUCTTYPE_LOOKUP_ENUM) {
+                        return type_named(lookup.enumeration->source.c_str(),
+                                          lookup.enumeration->name.c_str());
+                    }
+                    if (status == STRUCTTYPE_LOOKUP_FOUND &&
+                        lookup.kind == STRUCTTYPE_LOOKUP_STRUCT &&
+                        std::strcmp(field_name, "new") == 0) {
+                        std::shared_ptr<function_def> constructor =
+                            structtype_constructor(lookup.structure);
+                        if (constructor && constructor->code)
+                            return function_type_from_code(
+                                constructor->code.get());
+                    }
+                }
                 const TypeNode *base = infer(expr->l, env);
                 std::string path;
                 bool has_path = flatten_path(expr, path);
@@ -5176,13 +5240,10 @@ struct Checker : public BuiltinContext {
                 const TypeNode *field = field_type(base, expr, env);
                 if (field->kind != TYPE_ANY)
                     return field;
-                const struct ast *right = expr->r;
-                if (right && right->nodetype == 'V') {
+                if (member_right && member_right->nodetype == 'V') {
                     const struct value_t *value =
-                        ((const struct val *)right)->val;
+                        ((const struct val *)member_right)->val;
                     if (value && value->type == T_string) {
-                        const char *field_name =
-                            ((const struct string_value_t *)value)->value;
                         /*
                          * `Type.new` is a constructor: the receiver is a type
                          * name, not a value, so the generic member paths above
@@ -5262,10 +5323,28 @@ struct Checker : public BuiltinContext {
                 struct struct_lit_node *lit =
                     (struct struct_lit_node *)expr;
                 check_struct_literal(expr, env);
-                const TypeNode *named = type_named(lit->source, lit->name);
+                const char *type_source = lit->source;
+                const char *type_name = lit->name;
+                qualified_literal_type qualified;
+                if (lit->qualified) {
+                    if (resolve_qualified_literal_type(
+                            lit->source, lit->name, qualified)) {
+                        if (qualified.structure) {
+                            type_source = qualified.structure->source.c_str();
+                            type_name = qualified.structure->name.c_str();
+                        } else if (qualified.enumeration) {
+                            type_source =
+                                qualified.enumeration->source.c_str();
+                            type_name = qualified.enumeration->name.c_str();
+                        }
+                    } else if (!qualified.enum_path.empty()) {
+                        type_name = qualified.enum_path.c_str();
+                    }
+                }
+                const TypeNode *named = type_named(type_source, type_name);
                 auto inferred = generic_literal_args.find(expr);
                 if (inferred != generic_literal_args.end())
-                    named = type_named_generic(lit->source, lit->name,
+                    named = type_named_generic(type_source, type_name,
                                                inferred->second);
                 if (lit->is_ref)
                     return type_container(TYPE_REF, {named});

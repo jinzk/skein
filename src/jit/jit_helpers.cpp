@@ -1451,6 +1451,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_import(
     import_runtime::result resolved;
     if (!import_runtime::prepare(request, skein::jit::import(), resolved))
         return nullptr;
+    value_t *import_namespace = resolved.ns;
 
     if (!resolved.bindings.empty()) {
         bool ok = true;
@@ -1512,7 +1513,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_import(
         savesym(sym);
     }
 
-    import_runtime::register_package_alias(request, resolved);
+    import_runtime::register_package_alias(request, resolved,
+                                           import_namespace);
     import_runtime::release(resolved);
     return newnull();
 }

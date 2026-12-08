@@ -17,6 +17,8 @@ struct protocol_node;
 struct struct_lit_node;
 struct value_t;
 struct function_code;
+struct struct_def;
+struct enum_def;
 
 struct field_meta {
     std::string name;
@@ -41,6 +43,19 @@ void eval_protocol_decl(struct protocol_node *t);
 struct value_t *eval_struct_lit(struct struct_lit_node *lit);
 void eval_enum_decl(struct enum_node *e);
 struct value_t *eval_enum_lit(struct enum_lit_node *lit);
+
+/* Resolve a visible dotted literal path such as aa.bb.T or aa.bb.E.A.
+ * Structs win over enum variants when both could match.  `variant_index` and
+ * `variant_name` are filled only when the result is an enum variant. */
+struct qualified_literal_type {
+    struct_def *structure = nullptr;
+    enum_def *enumeration = nullptr;
+    int variant_index = -1;
+    std::string enum_path;
+    std::string variant_name;
+};
+bool resolve_qualified_literal_type(const char *source, const char *path,
+                                    qualified_literal_type &out);
 
 /*
  * Value-based constructors for the bytecode VM.  `fields` is consumed: the

@@ -1641,6 +1641,43 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
     free(field);
     return member;
 }
+
+/* Flatten a pure name/member chain such as aa.bb.T into "aa.bb.T".  This is
+ * only true for literal field names; dynamic access and calls stop the chain. */
+static bool flatten_name_path(const struct ast *node, std::string &path) {
+    if (!node)
+        return false;
+    if (node->nodetype == 'N') {
+        const char *name = ((const struct symref *)node)->name;
+        if (!name || !*name)
+            return false;
+        path = name;
+        return true;
+    }
+    if (node->nodetype != 'j')
+        return false;
+    const struct ast *right = node->r;
+    if (!right || right->nodetype != 'V')
+        return false;
+    const struct value_t *value = ((const struct val *)right)->val;
+    if (!value || value->type != T_string)
+        return false;
+    std::string left;
+    if (!flatten_name_path(node->l, left))
+        return false;
+    path = left + "." + ((const struct string_value_t *)value)->value;
+    return true;
+}
+
+static struct ast *new_qualified_structlit(const std::string &path,
+                                           struct struct_init *fields,
+                                           bool is_ref = false) {
+    struct ast *lit = newstructlit(
+        copy_text(path.c_str()),
+        copy_text(diag_current_source_name().c_str()), NULL, fields, is_ref);
+    ((struct struct_lit_node *)lit)->qualified = true;
+    return lit;
+}
 %}
 
 %locations
@@ -3121,19 +3158,27 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
         $$ = new_member_or_enum_literal(newref($1), $3);
       }
     | NAME '.' NAME '{' struct_fields '}' {
-        $$ = newenumlit($1,
-                        copy_text(diag_current_source_name().c_str()),
-                        $3, NULL, (struct struct_init *)$5);
+        $$ = new_qualified_structlit(
+            std::string($1) + "." + $3, (struct struct_init *)$5);
+        free($1);
+        free($3);
       }
     | NAME '.' NAME '{' EMPTY_DICT_CLOSE {
-        $$ = newenumlit($1,
-                        copy_text(diag_current_source_name().c_str()),
-                        $3, NULL, NULL);
+        $$ = new_qualified_structlit(std::string($1) + "." + $3, NULL);
+        free($1);
+        free($3);
       }
     | NAME '.' '*' {
         $$ = newast(NODE_REF_TARGET, newref($1), NULL);
       }
     | exp '.' NAME '{' struct_fields '}' {
+        std::string path;
+        if (flatten_name_path($1, path)) {
+            $$ = new_qualified_structlit(path + "." + $3,
+                                         (struct struct_init *)$5);
+            free($3);
+            treefree($1);
+        } else {
         const char *type_name = "";
         struct source_span type_span = {};
         struct generic_type_arg *generic_args = NULL;
@@ -3162,8 +3207,15 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
         node->type_args = generic_args;
         node->type_args_error = generic_error;
         treefree($1);
+        }
       }
     | exp '.' NAME '{' EMPTY_DICT_CLOSE {
+        std::string path;
+        if (flatten_name_path($1, path)) {
+            $$ = new_qualified_structlit(path + "." + $3, NULL);
+            free($3);
+            treefree($1);
+        } else {
         const char *type_name = "";
         struct source_span type_span = {};
         struct generic_type_arg *generic_args = NULL;
@@ -3192,6 +3244,7 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
         node->type_args = generic_args;
         node->type_args_error = generic_error;
         treefree($1);
+        }
       }
     | funcstart '(' symlist ')' func_ret_opt '{' EMPTY_BLOCK_CLOSE
                                            { $$ = newfunc(NULL, $3, NULL, false, finish_function(), $5); }
@@ -3543,8 +3596,8 @@ type: type_no_union %prec '?'             { $$ = $1; }
     ;
 
 type_no_union: type_name %prec AS         { $$ = $1; }
-    | REF type_name                       { $$ = make_ref_type($2); }
-    | WEAK type_name                      { $$ = make_weak_type($2); }
+    | REF type_name %prec AS               { $$ = make_ref_type($2); }
+    | WEAK type_name %prec AS              { $$ = make_weak_type($2); }
     | type_no_union '?'                   { $$ = make_nullable_type($1); }
     | type_name '[' type ']'              {
         $$ = make_generic_type($1, $3, NULL);
@@ -3571,12 +3624,20 @@ type_name: NAME %prec AS                  {
         $$ = type_constraint_from_name($1);
         free($1);
       }
-    | NAME '.' NAME                {
-        std::string qualified = std::string($1) + "." + $3;
-        $$ = new_named_type_constraint(
-            qualified.c_str(), diag_current_source_name().c_str());
-        free($1);
-        free($3);
+    | type_name '.' NAME           {
+        if (!$1 || $1->kind != TYPE_NAMED) {
+            yyerror("qualified type name requires a named type prefix");
+            free_type_constraint($1);
+            free($3);
+            $$ = new_type_constraint(TYPE_INVALID);
+        } else {
+            std::string qualified =
+                std::string($1->name ? $1->name : "") + "." + $3;
+            free_type_constraint($1);
+            $$ = new_named_type_constraint(
+                qualified.c_str(), diag_current_source_name().c_str());
+            free($3);
+        }
       }
     | BUILTIN                             { $$ = type_constraint_from_builtin($1); }
     | FUNC                                { $$ = new_type_constraint(TYPE_FUNCTION); }

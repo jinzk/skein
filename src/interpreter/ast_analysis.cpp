@@ -22,6 +22,31 @@ void add_pattern_binding_name(std::vector<std::string> &names,
 
 } // namespace
 
+bool ast_name_path(const struct ast *node, std::string &path) {
+    if (!node)
+        return false;
+    if (node->nodetype == 'N') {
+        const char *name = ((const struct symref *)node)->name;
+        if (!name || !*name)
+            return false;
+        path = name;
+        return true;
+    }
+    if (node->nodetype != 'j')
+        return false;
+    const struct ast *right = node->r;
+    if (!right || right->nodetype != 'V')
+        return false;
+    const struct value_t *value = ((const struct val *)right)->val;
+    if (!value || value->type != T_string)
+        return false;
+    std::string left;
+    if (!ast_name_path(node->l, left))
+        return false;
+    path = left + "." + ((const struct string_value_t *)value)->value;
+    return true;
+}
+
 bool ast_is_declaration(const struct ast *node) {
     if (!node)
         return false;

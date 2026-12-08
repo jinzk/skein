@@ -7,6 +7,9 @@
 #include "value_runtime.h"
 
 #include <cstring>
+#include <cctype>
+#include <string>
+#include <unordered_set>
 
 namespace skein::import_runtime {
 namespace {
@@ -123,7 +126,56 @@ void register_selection_aliases(const result &resolved) {
     }
 }
 
-void register_package_alias(const request &request, const result &resolved) {
+namespace {
+
+bool valid_type_path(const std::string &path) {
+    if (path.empty() || path[0] == '.' || path[0] == '@' ||
+        path[0] == '\x02')
+        return false;
+    for (char c : path) {
+        if (!(std::isalnum((unsigned char)c) || c == '_' || c == '.'))
+            return false;
+    }
+    return true;
+}
+
+void register_child_type_paths(const char *importer,
+                               const std::string &visible,
+                               const std::string &alias_path,
+                               const value_t *namespace_value,
+                               std::unordered_set<const dict_payload *> &visited) {
+    if (!namespace_value || namespace_value->type != T_dict)
+        return;
+    const dict_value_t *dict = (const dict_value_t *)namespace_value;
+    if (!dict->payload || !visited.insert(dict->payload.get()).second)
+        return;
+    for (const auto &entry : dict->payload->items) {
+        if (!entry.first || entry.first->type != T_string ||
+            !entry.second || entry.second->type != T_dict)
+            continue;
+        const dict_value_t *child = (const dict_value_t *)entry.second;
+        if (!child->payload || !child->payload->is_namespace ||
+            child->payload->logical_package.empty())
+            continue;
+        const std::string name =
+            ((const string_value_t *)entry.first)->value;
+        const std::string child_visible = visible + "." + name;
+        const std::string child_alias = alias_path + "." + name;
+        const std::string &target = child->payload->logical_package;
+        structtype_register_alias(importer, child_visible.c_str(),
+                                  target.c_str());
+        if (child_alias != child_visible)
+            structtype_register_alias(importer, child_alias.c_str(),
+                                      target.c_str());
+        register_child_type_paths(importer, child_visible, child_alias,
+                                  entry.second, visited);
+    }
+}
+
+} // namespace
+
+void register_package_alias(const request &request, const result &resolved,
+                            const value_t *namespace_value) {
     const std::string &path = request.path;
     if (path.empty() || path[0] == '.' || path[0] == '@')
         return;
@@ -132,10 +184,22 @@ void register_package_alias(const request &request, const result &resolved) {
         size_t dot = path.rfind('.');
         alias = dot == std::string::npos ? path : path.substr(dot + 1);
     }
+    const std::string target = resolved.imported_package.empty()
+                                   ? path
+                                   : resolved.imported_package;
     structtype_register_alias(
-        diag_current_source_name().c_str(), alias.c_str(),
-        resolved.imported_package.empty() ? path.c_str()
-                                          : resolved.imported_package.c_str());
+        diag_current_source_name().c_str(), alias.c_str(), target.c_str());
+    if (valid_type_path(path) && path != alias) {
+        structtype_register_alias(
+            diag_current_source_name().c_str(), path.c_str(),
+            target.c_str());
+    }
+    const value_t *ns = namespace_value ? namespace_value : resolved.ns;
+    if (ns && valid_type_path(path)) {
+        std::unordered_set<const dict_payload *> visited;
+        register_child_type_paths(diag_current_source_name().c_str(), path,
+                                  alias, ns, visited);
+    }
 }
 
 } // namespace skein::import_runtime

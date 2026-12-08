@@ -258,6 +258,10 @@ struct dict_payload {
     std::vector<std::pair<value_t *, value_t *>> items;
     /* True for std/package namespaces, which keep dot access for exports. */
     bool is_namespace = false;
+    /* Logical package name for a namespace value (for example "app.aa.bb").
+     * Empty for ordinary dicts.  Qualified type lookup uses this to map a
+     * visible package path such as aa.bb to the registered package name. */
+    std::string logical_package;
     /* Lazily built index for large dictionaries.  Indices refer to `items`;
      * any size change invalidates it. */
     mutable std::unordered_map<std::uint64_t, std::vector<std::size_t>> index;

@@ -64,7 +64,8 @@ void register_selection_aliases(const result &resolved);
 
 /* Register the package-name -> logical-package alias after a successful plain
  * import. */
-void register_package_alias(const request &request, const result &resolved);
+void register_package_alias(const request &request, const result &resolved,
+                            const value_t *namespace_value = nullptr);
 
 /* Shared low-level lookup used by the AST, VM and JIT import paths. */
 value_t *selection_value(value_t *ns, const std::string &name);

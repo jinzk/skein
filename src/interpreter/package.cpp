@@ -944,6 +944,9 @@ value_t *import_resolved(const std::string &dotted,
     }
 
     save_global_symbol(hidden.c_str(), namespace_value);
+    if (namespace_value && namespace_value->type == T_dict)
+        ((dict_value_t *)namespace_value)->payload->logical_package =
+            resolved.package;
     return dupval(namespace_value);
 }
 
@@ -974,6 +977,9 @@ value_t *import_package_exact(const std::string &dotted,
         return NULL;
     }
     save_global_symbol(hidden.c_str(), namespace_value);
+    if (namespace_value && namespace_value->type == T_dict)
+        ((dict_value_t *)namespace_value)->payload->logical_package =
+            resolved.package;
     return dupval(namespace_value);
 }
 
@@ -1516,8 +1522,12 @@ bool install_std_native_aliases_impl(value_t *root, std::string &error) {
             return false;
         }
         if (!dict_lookup_string(dict, entry.name)) {
+            value_t *public_module = dupval(native);
+            if (public_module && public_module->type == T_dict)
+                ((dict_value_t *)public_module)->payload->logical_package =
+                    "std." + entry.name;
             dict->payload->items.push_back(std::make_pair(
-                newstrval(entry.name.c_str()), dupval(native)));
+                newstrval(entry.name.c_str()), public_module));
         }
     }
     return true;
@@ -1592,6 +1602,7 @@ bool install_std_script_placeholders_impl(value_t *root,
             continue;
         dict_value_t *placeholder = newdictval();
         placeholder->payload->is_namespace = true;
+        placeholder->payload->logical_package = "std." + entry.name;
         const char *source = find_embedded_source("std." + entry.name);
         for (const std::string &name : scan_script_exports(source)) {
             if (!dict_lookup_string(placeholder, name)) {
@@ -1626,8 +1637,12 @@ bool install_std_public_modules(value_t *root, std::string &error) {
             return false;
         }
         if (!dict_lookup_string(dict, entry.name)) {
+            value_t *public_module = dupval(native);
+            if (public_module && public_module->type == T_dict)
+                ((dict_value_t *)public_module)->payload->logical_package =
+                    "std." + entry.name;
             dict->payload->items.push_back(std::make_pair(
-                newstrval(entry.name.c_str()), dupval(native)));
+                newstrval(entry.name.c_str()), public_module));
         }
     }
     dict->payload->lazy_member = [](const std::string &name) -> value_t * {
@@ -2115,6 +2130,8 @@ bool parse_package_source(const std::string &source_text,
             error = "package failed to load";
         return false;
     }
+    if (result->type == T_dict)
+        ((dict_value_t *)result)->payload->logical_package = package_name;
     return true;
 }
 

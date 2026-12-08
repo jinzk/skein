@@ -31,6 +31,7 @@ value_t *builtin_module(
 value_t *build_namespace_impl() {
     struct dict_value_t *root = newdictval();
     root->payload->is_namespace = true;
+    root->payload->logical_package = "std";
     value_t *list_module = builtin_module({
         {"new", B_list},
         {"length", B_len},

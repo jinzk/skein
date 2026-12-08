@@ -1736,6 +1736,7 @@ struct ast *newstructlit(char *name, char *source,
     a->type_args_error = NULL;
     a->fields = fields;
     a->is_ref = is_ref;
+    a->qualified = false;
     return (struct ast *)a;
 }
 

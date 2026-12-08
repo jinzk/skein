@@ -72,6 +72,7 @@
 - no-JIT generator 校验修复：generator body 在创建 generator 时编译，`goto in generator` 错误在调用点报告，与 JIT / Release 行为对齐
 - Tensor `i16` dtype：新增 2 字节有符号整数存储、`int16` 别名、读写/astype/逐元素/归约/matmul/序列化/randint/take 支持，并补 tensor 测试
 - `std.array`：新增基于 rank-1 tensor 的一维 typed array 薄封装；支持 i8/i16/i32/i64/f16/bf16/f32/f64、构造函数指定 dtype、get/set/slice/astype/COW 和 `iter()`
+- 限定类型路径：类型注解、struct/enum 字面量、`Type.new(...)`、`is` / `as` 支持多级包路径（如 `aa.bb.T`、`std.linalg.Vector`），import 会注册完整可见路径别名并保留 namespace 的 logical package
 
 ---
 

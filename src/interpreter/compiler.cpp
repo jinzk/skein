@@ -10,6 +10,7 @@
 #include "eval_internal.h"
 #include "scopestack.h"
 #include "structeval.h"
+#include "structtype.h"
 #include "typecheck_state.h"
 #include "value_ops.h"
 
@@ -2249,6 +2250,46 @@ struct Compiler {
 
             case 'j': {
                 const char *field = literal_string(node->r);
+                std::string type_path;
+                if (field &&
+                    skein::ast_analysis::ast_name_path(node->l, type_path) &&
+                    type_path.find('.') != std::string::npos) {
+                    const std::string root =
+                        type_path.substr(0, type_path.find('.'));
+                    struct symbol *root_sym = lookupsym(root.c_str());
+                    const bool allow_type_path =
+                        !root_sym || !root_sym->val ||
+                        root_sym->val->type == T_null ||
+                        (root_sym->val->type == T_dict &&
+                         ((struct dict_value_t *)root_sym->val)
+                             ->payload->is_namespace);
+                    structtype_lookup_result lookup;
+                    std::string error;
+                    structtype_lookup_status status =
+                        allow_type_path
+                            ? structtype_lookup_type(
+                                  diag_current_source_name().c_str(),
+                                  diag_current_package_name().c_str(),
+                                  type_path.c_str(), lookup, error)
+                            : STRUCTTYPE_LOOKUP_NOT_FOUND;
+                    if (status == STRUCTTYPE_LOOKUP_FOUND &&
+                        ((lookup.kind == STRUCTTYPE_LOOKUP_ENUM) ||
+                         (lookup.kind == STRUCTTYPE_LOOKUP_STRUCT &&
+                          std::strcmp(field, "new") == 0))) {
+                        uint32_t desc = add_field_or_enum(
+                            diag_current_source_name().c_str(),
+                            type_path.c_str(), field);
+                        emit(Op::GetFieldOrEnum, 0, 0, desc, here);
+                        return;
+                    }
+                    if (status == STRUCTTYPE_LOOKUP_AMBIGUOUS ||
+                        status == STRUCTTYPE_LOOKUP_NOT_VISIBLE ||
+                        status == STRUCTTYPE_LOOKUP_ERROR) {
+                        yyerror("%s", error.c_str());
+                        ok = false;
+                        return;
+                    }
+                }
                 if (field && node->l && node->l->nodetype == 'N') {
                     const char *base = ((struct symref *)node->l)->name;
                     if (base && (!name_is_resolved(base) ||
@@ -2408,6 +2449,13 @@ struct Compiler {
                     if (!ok) return;
                     fields.push_back(init->name ? init->name : "");
                     spread.push_back(init->name == NULL);
+                }
+                if (lit->qualified) {
+                    uint32_t descriptor = add_construct(
+                        lit->source, lit->name, "", std::move(fields),
+                        std::move(spread), lit->is_ref);
+                    emit(Op::NewStruct, 0, 0, descriptor, here);
+                    return;
                 }
                 const std::string source = resolve_selective_type_source(
                     lit->source, lit->name);
@@ -3644,11 +3692,27 @@ struct Compiler {
                 const bool unresolved_base =
                     base && base->nodetype == 'N' &&
                     !name_is_resolved(((struct symref *)base)->name);
+                bool qualified_constructor = false;
+                if (std::strcmp(method_name, "new") == 0) {
+                    std::string type_path;
+                    if (skein::ast_analysis::ast_name_path(base, type_path) &&
+                        type_path.find('.') != std::string::npos) {
+                        structtype_lookup_result lookup;
+                        std::string error;
+                        qualified_constructor =
+                            structtype_lookup_type(
+                                diag_current_source_name().c_str(),
+                                diag_current_package_name().c_str(),
+                                type_path.c_str(), lookup, error) ==
+                                STRUCTTYPE_LOOKUP_FOUND &&
+                            lookup.kind == STRUCTTYPE_LOOKUP_STRUCT;
+                    }
+                }
                 if (builtin_fallback) {
                     member_call = true;
                     method_was_tail = tail;
                 } else if (!tail) {
-                    member_call = !unresolved_base;
+                    member_call = !unresolved_base && !qualified_constructor;
                 }
             }
         }

@@ -311,6 +311,7 @@ static void ensure_unique_dict(struct dict_value_t *dict) {
 
     std::shared_ptr<dict_payload> copy = std::make_shared<dict_payload>();
     copy->is_namespace = dict->payload->is_namespace;
+    copy->logical_package = dict->payload->logical_package;
     copy->items.reserve(dict->payload->items.size());
     for (size_t i = 0; i < dict->payload->items.size(); ++i) {
         copy->items.push_back(std::make_pair(

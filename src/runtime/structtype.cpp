@@ -80,6 +80,24 @@ std::string resolve_qualified_module(const char *importer,
     auto it = source_aliases.find(alias_key(importer, prefix.c_str()));
     if (it != source_aliases.end())
         return it->second;
+    /* A single alias may stand for the whole std root: `import std as s;`
+     * then `s.linalg.Vector` must resolve like `std.linalg.Vector`. */
+    const std::size_t dot = prefix.find('.');
+    if (dot != std::string::npos) {
+        const std::string head = prefix.substr(0, dot);
+        auto head_it =
+            source_aliases.find(alias_key(importer, head.c_str()));
+        if (head_it != source_aliases.end() &&
+            (head_it->second == "std" ||
+             head_it->second.starts_with("std."))) {
+            return head_it->second + prefix.substr(dot);
+        }
+    }
+    /* std submodules use their visible path as the logical package name.
+     * This keeps std.bytes.Type / std.linalg.Type working without making the
+     * std root namespace pretend to be a type tree. */
+    if (prefix == "std" || prefix.starts_with("std."))
+        return prefix;
     return prefix;
 }
 

@@ -560,6 +560,7 @@ public:
                 if (!import_runtime::prepare(request, package_import,
                                              resolved))
                     return OpResult::Abort;
+                value_t *import_namespace = resolved.ns;
 
                 if (!resolved.bindings.empty()) {
                     bool ok = true;
@@ -635,7 +636,8 @@ public:
                     invalidate_name_cache(name);
                 }
 
-                import_runtime::register_package_alias(request, resolved);
+                import_runtime::register_package_alias(request, resolved,
+                                                       import_namespace);
                 import_runtime::release(resolved);
                 push(newnull());
                 return OpResult::Continue;

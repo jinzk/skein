@@ -552,6 +552,10 @@ struct struct_lit_node {
     char *type_args_error;
     struct struct_init *fields;
     bool is_ref;
+    /* True when `name` is a full visible type path such as aa.bb.T or
+     * aa.bb.E.Variant.  The resolver decides whether it names a struct or an
+     * enum variant. */
+    bool qualified;
 };
 
 struct enum_variant {

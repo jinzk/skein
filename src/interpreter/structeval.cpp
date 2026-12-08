@@ -55,6 +55,31 @@ static enum_def *resolve_enum_for_value(const char *source, const char *name) {
     return NULL;
 }
 
+bool resolve_qualified_literal_type(const char *source, const char *path,
+                                    qualified_literal_type &out) {
+    out = qualified_literal_type();
+    if (!path || !*path)
+        return false;
+
+    out.structure = resolve_struct_for_value(source, path);
+    if (out.structure)
+        return true;
+
+    std::string text(path);
+    const std::size_t dot = text.rfind('.');
+    if (dot == std::string::npos || dot == 0 || dot + 1 >= text.size())
+        return false;
+    out.enum_path = text.substr(0, dot);
+    out.variant_name = text.substr(dot + 1);
+    out.enumeration =
+        resolve_enum_for_value(source, out.enum_path.c_str());
+    if (!out.enumeration)
+        return false;
+    out.variant_index =
+        structtype_variant_index(out.enumeration, out.variant_name);
+    return out.variant_index >= 0;
+}
+
 struct type_constraint any_type_constraint() {
     struct type_constraint type;
     type.kind = TYPE_ANY;
@@ -888,8 +913,19 @@ static value_t *build_struct_from_entries(
 }
 
 struct value_t *eval_struct_lit(struct struct_lit_node *lit) {
-    struct_def *def = resolve_struct_for_value(lit->source, lit->name);
-    if (!def) {
+    struct_def *def = nullptr;
+    qualified_literal_type qualified;
+    if (lit->qualified) {
+        if (!resolve_qualified_literal_type(lit->source, lit->name,
+                                            qualified)) {
+            yyerror("unknown type or variant %s", lit->name);
+            return NULL;
+        }
+        def = qualified.structure;
+    } else {
+        def = resolve_struct_for_value(lit->source, lit->name);
+    }
+    if (!def && !qualified.enumeration) {
         yyerror("unknown struct type %s", lit->name);
         return NULL;
     }
@@ -907,6 +943,21 @@ struct value_t *eval_struct_lit(struct struct_lit_node *lit) {
         entry.spread = init->name == NULL;
         entries.push_back(std::move(entry));
     }
+    if (qualified.enumeration) {
+        std::vector<std::pair<std::string, value_t *>> fields;
+        std::vector<bool> spread;
+        fields.reserve(entries.size());
+        spread.reserve(entries.size());
+        for (struct_init_entry &entry : entries) {
+            fields.emplace_back(entry.name, entry.value);
+            spread.push_back(entry.spread);
+            entry.value = NULL;
+        }
+        return build_enum_value(qualified.enumeration->source.c_str(),
+                                qualified.enumeration->name.c_str(),
+                                qualified.variant_name.c_str(), fields,
+                                spread);
+    }
     return build_struct_from_entries(def, entries, lit->is_ref);
 }
 
@@ -923,6 +974,14 @@ value_t *build_struct_value(
     const std::vector<bool> &spread, bool is_ref) {
     struct_def *def = resolve_struct_for_value(source, name);
     if (!def) {
+        qualified_literal_type qualified;
+        if (resolve_qualified_literal_type(source, name, qualified) &&
+            qualified.enumeration) {
+            return build_enum_value(
+                qualified.enumeration->source.c_str(),
+                qualified.enumeration->name.c_str(),
+                qualified.variant_name.c_str(), fields, spread);
+        }
         yyerror("unknown struct type %s", name ? name : "");
         free_constructed_fields(fields);
         return NULL;

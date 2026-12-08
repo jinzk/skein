@@ -284,6 +284,7 @@ value_t *snapshot_value_inner(value_t *value, snapshot_state &state) {
             struct dict_value_t *src = (struct dict_value_t *)value;
             struct dict_value_t *dst = newdictval();
             dst->payload->is_namespace = src->payload->is_namespace;
+            dst->payload->logical_package = src->payload->logical_package;
             if (!src->payload)
                 return (value_t *)dst;
             for (const auto &entry : src->payload->items) {

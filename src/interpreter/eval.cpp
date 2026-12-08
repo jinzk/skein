@@ -4,6 +4,7 @@
 #include "dict.h"
 #include "eval_context.h"
 #include "eval_helpers.h"
+#include "ast_analysis.h"
 #include "fiber.h"
 #include "format.h"
 #include "import_runtime.h"
@@ -221,6 +222,7 @@ struct value_t *eval(struct ast *a) {
             import_runtime::result resolved;
             if (!import_runtime::prepare(request, package_import, resolved))
                 break;
+            value_t *import_namespace = resolved.ns;
 
             if (!resolved.bindings.empty()) {
                 bool ok = true;
@@ -271,7 +273,8 @@ struct value_t *eval(struct ast *a) {
                 installed = true;
             }
             if (installed)
-                import_runtime::register_package_alias(request, resolved);
+                import_runtime::register_package_alias(request, resolved,
+                                                       import_namespace);
             import_runtime::release(resolved);
             break;
         }
@@ -1779,6 +1782,56 @@ struct value_t *eval(struct ast *a) {
 
         case 'j': {
             const char *field = literal_field_name(a->r);
+            std::string type_path;
+            if (field &&
+                skein::ast_analysis::ast_name_path(a->l, type_path) &&
+                type_path.find('.') != std::string::npos) {
+                const std::string root =
+                    type_path.substr(0, type_path.find('.'));
+                struct symbol *root_sym = lookupsym(root.c_str());
+                const bool allow_type_path =
+                    !root_sym || !root_sym->val ||
+                    root_sym->val->type == T_null ||
+                    (root_sym->val->type == T_dict &&
+                     ((struct dict_value_t *)root_sym->val)
+                         ->payload->is_namespace);
+                if (allow_type_path) {
+                    structtype_lookup_result lookup;
+                    std::string error;
+                    structtype_lookup_status status = structtype_lookup_type(
+                        diag_current_source_name().c_str(),
+                        diag_current_package_name().c_str(),
+                        type_path.c_str(), lookup, error);
+                    if (status == STRUCTTYPE_LOOKUP_FOUND &&
+                        lookup.kind == STRUCTTYPE_LOOKUP_ENUM) {
+                        std::vector<std::pair<std::string, value_t *>>
+                            fields;
+                        std::vector<bool> spread;
+                        ret = build_enum_value(
+                            lookup.enumeration->source.c_str(),
+                            lookup.enumeration->name.c_str(), field,
+                            fields, spread);
+                        break;
+                    }
+                    if (status == STRUCTTYPE_LOOKUP_FOUND &&
+                        lookup.kind == STRUCTTYPE_LOOKUP_STRUCT &&
+                        std::strcmp(field, "new") == 0) {
+                        ret = structtype_constructor_value(
+                            lookup.structure);
+                        if (!ret) {
+                            yyerror("type %s has no constructor",
+                                    type_path.c_str());
+                        }
+                        break;
+                    }
+                    if (status == STRUCTTYPE_LOOKUP_AMBIGUOUS ||
+                        status == STRUCTTYPE_LOOKUP_NOT_VISIBLE ||
+                        status == STRUCTTYPE_LOOKUP_ERROR) {
+                        yyerror("%s", error.c_str());
+                        break;
+                    }
+                }
+            }
             if (field && a->l && a->l->nodetype == 'N') {
                 const char *base = ((struct symref *)a->l)->name;
                 if (base && !lookupsym(base)) {
@@ -1862,6 +1915,34 @@ struct value_t *eval(struct ast *a) {
                 field_call && call->callee->l &&
                 call->callee->l->nodetype == 'N' &&
                 !lookupsym(((struct symref *)call->callee->l)->name);
+            bool qualified_constructor = false;
+            if (field_call) {
+                const struct ast *method = call->callee->r;
+                if (method && method->nodetype == 'V') {
+                    const struct value_t *method_value =
+                        ((const struct val *)method)->val;
+                    if (method_value && method_value->type == T_string &&
+                        std::strcmp(
+                            ((const struct string_value_t *)method_value)
+                                ->value,
+                            "new") == 0) {
+                        std::string type_path;
+                        if (skein::ast_analysis::ast_name_path(
+                                call->callee->l, type_path) &&
+                            type_path.find('.') != std::string::npos) {
+                            structtype_lookup_result lookup;
+                            std::string error;
+                            qualified_constructor =
+                                structtype_lookup_type(
+                                    diag_current_source_name().c_str(),
+                                    diag_current_package_name().c_str(),
+                                    type_path.c_str(), lookup, error) ==
+                                    STRUCTTYPE_LOOKUP_FOUND &&
+                                lookup.kind == STRUCTTYPE_LOOKUP_STRUCT;
+                        }
+                    }
+                }
+            }
             /* Generic brackets are erased during typechecking.  Macro
              * expansion can place a generic call inside a nested `return`
              * that the checker skips, so erase it here as well instead of
@@ -1875,7 +1956,8 @@ struct value_t *eval(struct ast *a) {
                                    generic_callee->generic_function_value);
             if (!erased_generic_callee &&
                 ((generic_callee != NULL) ||
-                 (field_call && !unresolved_field_base))) {
+                 (field_call && !unresolved_field_base &&
+                  !qualified_constructor))) {
                 bool field_access = field_call;
                 struct value_t *receiver = eval(call->callee->l);
                 if (!receiver)

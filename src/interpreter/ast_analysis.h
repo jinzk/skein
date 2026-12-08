@@ -22,6 +22,9 @@ using AstWalkLeave = std::function<void(const struct ast *)>;
 void walk_ast(const struct ast *node, const AstWalkEnter &enter,
               const AstWalkLeave &leave = AstWalkLeave());
 
+/* Flatten a pure name/member chain such as aa.bb.T into "aa.bb.T". */
+bool ast_name_path(const struct ast *node, std::string &path);
+
 /* True for top-level statements that primarily declare symbols/types.
  * Analysis-only modes keep evaluating these so imports, type definitions and
  * packages can populate the symbol and type tables. */

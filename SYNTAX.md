@@ -2051,9 +2051,31 @@ import aa as lib;
 let q: lib.P = lib.make();
 ```
 
+多级包路径同样可用于类型位置、构造和字面量：
+
+```text
+// aa/bb.skein
+package bb {
+  export struct T { x: int; }
+  export enum E { A { n: int; }; B; }
+  impl T { func new(x: int) { return T { x: x }; } }
+}
+
+// main
+import aa;
+
+let p: aa.bb.T = aa.bb.T { x: 1 };
+let e: aa.bb.E = aa.bb.E.A { n: 2 };
+let b = aa.bb.E.B;
+let q = aa.bb.T.new(3);
+std.console.write_line(str(p is aa.bb.T));
+let r = value as aa.bb.T;
+```
+
 - 类型默认只在声明包内可见；`export struct` / `export enum` 后才能通过包路径引用；
 - `export proto` 已移除；proto 名称按包解析，不使用 `export` 建立实现关系；
-- 限定类型名使用 `.`；
+- 限定类型名使用 `.`，支持 `aa.bb.T` / `std.linalg.Vector` 等多级路径；
+- 多级路径也用于 struct 字面量、enum 变体、`Type.new(...)`、`is` 和 `as`；
 - 未导出的类型不能通过 `aa.Hidden` 引用，但它的值仍能正常传递和调用方法；
 - 其他包的类型只要方法签名匹配就满足 proto，不需要声明实现关系。
 
@@ -3317,6 +3339,9 @@ import {retry! as r} from util;        // 宏别名 r，调用时写 r!(...)
 - 普通包导入只绑定包名；导出类型必须写成 `pkg.Type`，或通过
   `import {Type} from pkg;` 显式绑定。裸 `Type.new(...)`、`Type { ... }`
   和裸 enum variant 只在 selective import 后可用；
+- `pkg.Type` 中的 `pkg` 可以是可见的多级包路径，例如 `import aa;` 后的
+  `aa.bb.T`，或 `std.linalg.Vector`；同一路径也用于 struct/enum 字面量、
+  `Type.new(...)`、`is` 和 `as`；
 - `.name` 相对于导入语句所在文件目录；
 - `..name` 相对于该目录的上一级；
 - `import aa.bb` 的普通包基准是主脚本目录；

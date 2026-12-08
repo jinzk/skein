@@ -1021,18 +1021,11 @@ struct value_t *find_captured_value(const std::shared_ptr<function_def> &def,
     return captured;
 }
 
-bool build_simple_function(const std::shared_ptr<function_def> &def,
-                           const char *what,
-                           std::shared_ptr<thread_transfer_function> &out,
-                           std::string &error,
-                           type_collect_context *context = nullptr,
-                           bool allow_unresolved_upvalues = false) {
-    if (!def || !def->code) {
-        error = std::string(what) + " has no function code";
-        return false;
-    }
-    std::vector<thread_transfer_value> defaults(
-        (std::size_t)def->code->nparams, thread_transfer_value());
+bool build_function_defaults(
+    const std::shared_ptr<function_def> &def, const char *what,
+    std::vector<thread_transfer_value> &defaults, std::string &error) {
+    defaults.assign((std::size_t)def->code->nparams,
+                    thread_transfer_value());
     int param_index = 0;
     for (struct symlist *param = def->code->sl;
          param && param_index < def->code->nparams;
@@ -1073,6 +1066,22 @@ bool build_simple_function(const std::shared_ptr<function_def> &def,
             default_value, value_deleter());
         defaults[(std::size_t)param_index] = std::move(transfer);
     }
+    return true;
+}
+
+bool build_simple_function(const std::shared_ptr<function_def> &def,
+                           const char *what,
+                           std::shared_ptr<thread_transfer_function> &out,
+                           std::string &error,
+                           type_collect_context *context = nullptr,
+                           bool allow_unresolved_upvalues = false) {
+    if (!def || !def->code) {
+        error = std::string(what) + " has no function code";
+        return false;
+    }
+    std::vector<thread_transfer_value> defaults;
+    if (!build_function_defaults(def, what, defaults, error))
+        return false;
     skein::bc::ProtoPtr prepared = skein_vm_prepare_function_body(def);
     if (!prepared) {
         error = std::string("cannot compile ") + what;
@@ -3620,6 +3629,20 @@ bool skein_vm_serialize_thread_payload(
     return true;
 }
 
+
+bool skein_vm_prepare_function_defaults(
+    const std::shared_ptr<struct function_def> &def,
+    std::shared_ptr<struct thread_transfer_function> &payload,
+    std::string &error) {
+    if (!def || !def->code) {
+        error = "function has no function code";
+        return false;
+    }
+    if (!payload)
+        payload = std::make_shared<struct thread_transfer_function>();
+    return build_function_defaults(
+        def, "captured function", payload->defaults, error);
+}
 
 bool skein_vm_collect_thread_types(
     const std::shared_ptr<struct thread_transfer_function> &entry,

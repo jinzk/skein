@@ -252,6 +252,21 @@ def run_cases():
             stderr="ServerProtocol.name must be callable",
         )
 
+        check(
+            "std.thread.spawn_function transfers default parameters",
+            "import std;\n"
+            "let make = func() {\n"
+            "  let add = func(x: int, y: int = 5) { return x + y; };\n"
+            "  let worker = func(ctx) { return add(1); };\n"
+            "  let t = std.thread.spawn_function(\n"
+            "    worker, std.thread.Message.from({}));\n"
+            "  let joined = t.join();\n"
+            "  return joined[\"value\"];\n"
+            "};\n"
+            "std.console.write_line(str(make()));\n",
+            stdout="6",
+        )
+
         if has_reuse:
             check(
                 "std.server threads custom protocol requires port",

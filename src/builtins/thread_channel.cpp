@@ -2977,6 +2977,10 @@ struct thread_payload_builder {
             std::make_shared<thread_transfer_function>();
         payload->name = def->code->name;
         payload->proto = std::move(proto);
+        if (!skein_vm_prepare_function_defaults(def, payload, prepare_error)) {
+            error = prepare_error;
+            return false;
+        }
         functions.emplace(def.get(), payload);
         out.kind = thread_transfer_value::Kind::Function;
         out.function = payload;

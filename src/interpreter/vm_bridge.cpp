@@ -1410,10 +1410,6 @@ bool skein_vm_prepare_thread_helper(
         error = "cannot transfer a variadic function";
         return false;
     }
-    if (def->code->required_params != def->code->nparams) {
-        error = "cannot transfer a function with default parameters";
-        return false;
-    }
     for (struct symlist *param = def->code->sl; param; param = param->next) {
         if (param->has_pattern) {
             error = "cannot transfer a function with pattern parameters";

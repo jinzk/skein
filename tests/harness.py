@@ -4608,7 +4608,7 @@ def check_extended_stdlib():
                 stdout_all=["s=[1, 2, 3]|d=[4, 5]|l=7|m=10|h=1:2|"],
             )
             check(
-                "std.thread transfer rejects defaults",
+                "std.thread transfer supports defaults",
                 "import std;\n"
                 "func with_default(x, y = 2) { return x + y; }\n"
                 "func make_worker() {\n"
@@ -4618,9 +4618,11 @@ def check_extended_stdlib():
                 "    return worker;\n"
                 "}\n"
                 "let w = make_worker();\n"
-                "std.thread.spawn_function(w, "
-                'std.thread.Message.from({"n": 10}));\n',
-                stderr="cannot transfer a function with default parameters",
+                "let t = std.thread.spawn_function(w, "
+                'std.thread.Message.from({"n": 10}));\n'
+                'let r = t.join();\n'
+                'std.console.write(r["value"]["v"]);\n',
+                stdout="12",
             )
             check(
                 "std.thread spawn_function accepts plain function",

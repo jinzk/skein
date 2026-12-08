@@ -235,6 +235,12 @@ bool skein_vm_collect_thread_types(
     const std::vector<struct thread_transfer_module> &modules,
     std::vector<struct thread_transfer_type> &types, std::string &error);
 
+/* Fill transferable default parameter values for a captured function. */
+bool skein_vm_prepare_function_defaults(
+    const std::shared_ptr<struct function_def> &def,
+    std::shared_ptr<struct thread_transfer_function> &payload,
+    std::string &error);
+
 /* Serialize a data-only Message payload for process IPC. */
 bool skein_vm_serialize_message_payload(const struct value_t *value,
                                         std::string &bytes,

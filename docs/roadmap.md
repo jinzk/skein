@@ -118,7 +118,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 
 ### 2.3 运行时脚本执行与嵌入内核（按需）
 
-状态：**E0 / E1 已完成；E2 按需**。当前不排期公开 `std.eval`。
+状态：**E0 / E1 已完成；E2 按需；K0–K3 仅规划，暂不执行**。当前不排期公开 `std.eval`。
 
 结论：
 
@@ -134,6 +134,7 @@ skein_engine C API 是宿主嵌入的真正交付物
 E0  内部 script_eval helper（已完成）
 E1  skein_engine C API（已完成）
 E2  std.eval / std.eval_file 薄封装（可选）
+K0–K3 极简嵌入内核（规划，暂不执行）
 ```
 
 E0：`src/interpreter/script_eval.*`，复用
@@ -201,12 +202,79 @@ E2 MVP 语义：
 无沙箱
 ```
 
+K：极简嵌入内核（规划，暂不执行）：
+
+```text
+目标：让其他语言通过 C ABI 嵌入裁剪后的 Skein 内核
+当前：skein_engine 是薄 C API + 完整运行时，还未达到极简内核
+```
+
+当前缺口：
+
+```text
+只有静态库，没有 shared library / 导出宏 / install
+没有宿主导入函数注册
+没有结构化 diagnostics 和调用栈
+没有 per-engine 中断、超时、指令预算、递归限制
+Windows engine_new 会调用 platform_init，修改控制台编码和 stdin 模式
+跨语言生命周期仍需手写 wrapper
+```
+
+目标拆分：
+
+```text
+skein_kernel
+  platform / runtime / bytecode / value_runtime / vm
+  interpreter + parser/compiler
+
+skein_kernel_std
+  string / list / dict / math / error / assert / type / result
+  可选：fs / process / thread
+
+skein_engine
+  C ABI
+  shared library
+  宿主函数注册
+  错误、中断、限制
+```
+
+最小 profile 默认排除：
+
+```text
+HTTP / HTTPS / HTTP2 / WebSocket
+DB / SQLite / PostgreSQL / MySQL
+Tensor / Linalg
+Server / worker / process
+TLS / 压缩
+JIT（可选）
+LSP / CLI / 工具链
+```
+
+阶段：
+
+```text
+K0  engine shared library + 导出 + install + Python ctypes 冒烟
+K1  SKEIN_MINIMAL profile + skein_kernel / skein_kernel_std
+K2  宿主函数注册 + 结构化错误 + per-engine 中断/限制
+K3  能力边界和资源限制；不等同于安全沙箱
+```
+
+语言绑定注意：
+
+```text
+Python ctypes/cffi、Rust bindgen、C# P/Invoke、JVM JNA 可直接绑定 C ABI
+Go cgo 需要 runtime.LockOSThread，engine 固定在一个 OS 线程
+值由宿主显式释放；engine 释放后不得继续使用其值
+```
+
 启动条件：
 
 ```text
-需要宿主语言嵌入 Skein          -> E0 + E1
-需要最小嵌入内核                -> E0 + E1
-需要当前 VM 内动态插件/脚本片段 -> E2
+需要宿主语言嵌入完整运行时        -> E0 + E1
+需要其他语言动态加载 shared 库    -> K0
+需要小体积 / 可控能力边界         -> K1
+需要宿主回调和执行限额            -> K2
+需要不可信脚本隔离                -> K1 + K3，且不能只靠裁剪标准库
 worker-script / 子进程已覆盖的场景不触发
 ```
 
@@ -225,6 +293,10 @@ AOT / 磁盘字节码
 E0 script_eval helper      已完成
 E1 skein_engine C API      已完成
 E2 std.eval 薄封装         约 1 周，可选
+K0 shared library          约 1–3 天
+K1 最小构建 profile        约 1–2 周
+K2 宿主回调和执行控制      约 1–2 周
+K3 能力边界 / 资源限制     更长，且独立于 K1
 ```
 
 下列为按需触发事项：
@@ -254,6 +326,7 @@ E2 std.eval 薄封装         约 1 周，可选
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
 | 运行时脚本执行 / 嵌入内核 | 需要宿主嵌入或当前 VM 内动态脚本；worker-script / 子进程已覆盖的场景不触发 | E0 `script_eval` 与 E1 `skein_engine` C API 已完成；E2 `std.eval` 非必要，仅在明确动态执行需求时提供；见 2.3 |
+| 极简嵌入内核（K0–K3） | 需要其他语言动态加载 shared library、裁剪运行时体积、宿主函数回调或 per-engine 执行限制 | 先 K0 shared library，再 K1 最小 profile；K2 宿主回调和限额；K3 能力边界。当前仅规划，暂不执行；见 2.3 |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |
 | Windows x64 CI | 正式发布前 | 仅 MinGW-w64/GCC 构建与 CI 进入发布门槛，不含 MSVC |
 

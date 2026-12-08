@@ -277,6 +277,7 @@ value_t *build_namespace_impl() {
         {"gcd", B_math_gcd},
         {"lcm", B_math_lcm},
         {"isqrt", B_math_isqrt},
+        {"ipow", B_math_ipow},
         {"degrees", B_math_degrees},
         {"radians", B_math_radians},
     });

@@ -142,6 +142,8 @@ std.math.fma(2, 3, 4)          // 10.0
 
 `std.math.sqrt(-1)`、`std.math.log(0)`、`std.math.log2(0)`、`std.math.log10(负数)` 返回 `nan`。`std.math.round` 的半值向远离零方向，例如 `std.math.round(-1.5) == -2`。`std.math.fmod` 始终返回 `float`；`std.math.mod` 的结果符号跟随除数。`std.math.gcd` / `std.math.lcm` 只接受整数并返回非负值。
 
+`std.math.ipow(base: int, exp: int)` 返回精确整数幂；负指数和整数溢出都会报错。`std.math.pow` 保持浮点语义，`2 ** 10` 使用整数路径返回 `1024`，`2 ** -1` 返回 `0.5`。
+
 - `std.math.gamma` 对应 Gamma 函数（C `tgamma`），`std.math.lgamma` 返回其对数；
 - `std.math.isqrt` 只接受非负整数，返回向下取整的平方根；
 - `std.math.fma(a, b, c)` 执行融合乘加 `a * b + c`；
@@ -6214,6 +6216,7 @@ std.math.fma
 std.math.gcd
 std.math.lcm
 std.math.isqrt
+std.math.ipow
 std.math.degrees
 std.math.radians
 

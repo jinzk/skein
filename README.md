@@ -440,6 +440,7 @@ let folded = std.unicode.casefold("Straße");
 | [docs/tutorial.md](docs/tutorial.md) | 从脚本运行、语言基础到并发、网络和标准库的教程 |
 | [SYNTAX.md](SYNTAX.md) | 语言词法、语法、类型、求值语义与标准库索引 |
 | [docs/stdlib.md](docs/stdlib.md) | `std` 各模块的 API、参数和行为细节 |
+| [docs/math-pow-plan.md](docs/math-pow-plan.md) | `**` 运算符与 `std.math.ipow` 的语义、错误分层和实现设计 |
 | [docs/migration.md](docs/migration.md) | 破坏性变更迁移指南，包括旧名到新名的映射 |
 | [docs/building.md](docs/building.md) | 构建选项、依赖、sanitizer / TSan 和平台说明 |
 | [docs/architecture.md](docs/architecture.md) | 运行时、解释器和 builtins 的分层架构 |

@@ -62,6 +62,8 @@ const char *math_builtin_name(int functype) {
         case B_math_lcm: return "std.math.lcm";
         case B_math_degrees: return "std.math.degrees";
         case B_math_radians: return "std.math.radians";
+        case B_math_ipow: return "std.math.ipow";
+        case B_pow_numeric: return "**";
         default: return "math function";
     }
 }
@@ -71,6 +73,33 @@ static value_t *complex_pair_result(double re, double im) {
     pair->payload->items.push_back(newfloatval(re));
     pair->payload->items.push_back(newfloatval(im));
     return (struct value_t *)pair;
+}
+
+/* Exact integer power.  The exponent is validated by the caller; every
+ * intermediate multiply/square is checked so oversized results fail instead
+ * of wrapping. */
+static struct value_t *integer_power(long long base, long long exponent) {
+    __int128 result = 1;
+    __int128 factor = base;
+    long long remaining = exponent;
+    while (remaining > 0) {
+        if (remaining & 1) {
+            result *= factor;
+            if (result < LLONG_MIN || result > LLONG_MAX) {
+                yyerror("integer overflow");
+                return NULL;
+            }
+        }
+        remaining >>= 1;
+        if (remaining > 0) {
+            factor *= factor;
+            if (factor < LLONG_MIN || factor > LLONG_MAX) {
+                yyerror("integer overflow");
+                return NULL;
+            }
+        }
+    }
+    return new_int_checked(result);
 }
 
 struct value_t *call_math_builtin(
@@ -158,6 +187,46 @@ struct value_t *call_math_builtin(
                 ret = newfloatval(std::copysign(a, b));
             else
                 ret = newfloatval(std::nextafter(a, b));
+            break;
+        }
+        case B_math_ipow: {
+            if (args.size() != 2 || args[0]->type != T_int ||
+                args[1]->type != T_int) {
+                yyerror("std.math.ipow expects two integers");
+                break;
+            }
+            long long base = ((struct int_value_t *)args[0])->value;
+            long long exponent = ((struct int_value_t *)args[1])->value;
+            if (exponent < 0) {
+                yyerror("std.math.ipow exponent must be non-negative");
+                break;
+            }
+            ret = integer_power(base, exponent);
+            break;
+        }
+        case B_pow_numeric: {
+            if (args.size() != 2 || !is_numeric(args[0]) ||
+                !is_numeric(args[1])) {
+                yyerror("** expects two numbers, got %s and %s",
+                        args.size() > 0 ? typename_of(args[0]) : "null",
+                        args.size() > 1 ? typename_of(args[1]) : "null");
+                break;
+            }
+            if (args[0]->type == T_int && args[1]->type == T_int) {
+                long long exponent = ((struct int_value_t *)args[1])->value;
+                if (exponent >= 0) {
+                    ret = integer_power(
+                        ((struct int_value_t *)args[0])->value, exponent);
+                    break;
+                }
+            }
+            double base = as_double(args[0]);
+            double exponent = as_double(args[1]);
+            if (base == 0.0 && exponent < 0.0) {
+                yyerror("division by zero");
+                break;
+            }
+            ret = newfloatval(std::pow(base, exponent));
             break;
         }
         case B_floor:

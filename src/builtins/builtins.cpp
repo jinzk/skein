@@ -1112,7 +1112,8 @@ struct value_t *call_builtin_inner(int functype,
             return NULL;
         }
     } else if (functype == B_atan2 || functype == B_pow ||
-               functype == B_hypot) {
+               functype == B_hypot || functype == B_math_ipow ||
+               functype == B_pow_numeric) {
         if (args.size() != 2) {
             yyerror("%s expects 2 arguments, got %d",
                     math_builtin_name(functype), (int)args.size());
@@ -1398,6 +1399,8 @@ struct value_t *call_builtin_inner(int functype,
     if (functype >= B_sqrt && functype <= B_math_radians)
         return call_math_builtin(functype, args);
     if (functype >= B_math_exp2 && functype <= B_math_isqrt)
+        return call_math_builtin(functype, args);
+    if (functype == B_math_ipow || functype == B_pow_numeric)
         return call_math_builtin(functype, args);
     if (functype >= B_complex_exp && functype <= B_complex_pow)
         return call_math_builtin(functype, args);

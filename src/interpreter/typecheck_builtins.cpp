@@ -1800,6 +1800,10 @@ const TypeNode *builtin_function_type(int functype) {
         case B_math_fmod:
         case B_math_mod:
             return builtin_sig({num(), num()}, num());
+        case B_math_ipow:
+            return builtin_sig({integer(), integer()}, integer());
+        case B_pow_numeric:
+            return builtin_sig({num(), num()}, num());
         case B_math_clamp:
         case B_math_fma:
             return builtin_sig({num(), num(), num()}, num());

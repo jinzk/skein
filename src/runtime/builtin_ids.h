@@ -710,7 +710,10 @@ enum bifs {
     /* Appended std.sys drain timeout resolver. */
     B_sys_drain_effective_timeout,
     /* Appended private std._script eval entry. */
-    B_script_eval
+    B_script_eval,
+    /* Appended exact integer power and numeric ** dispatch. */
+    B_math_ipow,
+    B_pow_numeric
 };
 
 #endif

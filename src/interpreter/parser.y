@@ -1671,6 +1671,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %token <i> CHAR "character"
 %token EOL "end of line"
 %token IF "if" ELSE "else" WHILE "while" DO "do" FOR "for" FUNC "func" LET "let" CONST "const"
+%token POW "**"
 %token YIELD "yield" DEFER "defer"
 %token LAUNCH "launch"
 %token AWAIT "await"
@@ -1728,6 +1729,7 @@ static struct ast *new_member_or_enum_literal(struct ast *base, char *field) {
 %left '*' '/' '%'
 %left PIPE
 %precedence UMINUS NOT BITNOT
+%right POW
 %right INC DEC
 %precedence PRIMARY
 %precedence POSTFIX_MACRO_NAME
@@ -2775,6 +2777,11 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
     | exp '*' exp                         { $$ = newarith('*', $1, $3); }
     | exp '/' exp                         { $$ = newarith('/', $1, $3); }
     | exp '%' exp                         { $$ = newarith('%', $1, $3); }
+    | exp POW exp                         {
+        $$ = newcall(
+            newbuiltin(B_pow_numeric),
+            newast('L', $1, newast('L', $3, NULL)));
+      }
     | exp LOGAND exp                      { $$ = newast('A', $1, $3); }
     | exp LOGOR exp                       { $$ = newast('Q', $1, $3); }
     | exp '&' exp                         { $$ = newast('&', $1, $3); }

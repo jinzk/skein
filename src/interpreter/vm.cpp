@@ -4560,11 +4560,14 @@ private:
             if (!sv->def)
                 return nullptr;
             if (cache && cache->owner == sv->def && cache->field < 0 &&
-                cache->method)
-                return cache->method;
+                cache->method) {
+                if (!structtype_is_constructor(cache->method.get()))
+                    return cache->method;
+                cache->method.reset();
+            }
             std::shared_ptr<function_def> method =
                 structtype_method(sv->def, name);
-            if (!method)
+            if (!method || structtype_is_constructor(method.get()))
                 return nullptr;
             if (cache) {
                 cache->owner = sv->def;
@@ -4581,11 +4584,14 @@ private:
                 return nullptr;
             if (cache && cache->owner == ev->def &&
                 cache->variant == ev->variant && cache->field < 0 &&
-                cache->method)
-                return cache->method;
+                cache->method) {
+                if (!structtype_is_constructor(cache->method.get()))
+                    return cache->method;
+                cache->method.reset();
+            }
             std::shared_ptr<function_def> method =
                 structtype_method(ev->def, name);
-            if (!method)
+            if (!method || structtype_is_constructor(method.get()))
                 return nullptr;
             if (cache) {
                 cache->owner = ev->def;
@@ -4634,9 +4640,12 @@ private:
                     return dupval(sv->payload->fields[(size_t)cache->field]);
                 }
                 if (cache->field < 0 && cache->method) {
-                    if (vm_stats_enabled)
-                        ++vm_stats.member_ic_hits;
-                    return newmethodval(dupval(container), cache->method);
+                    if (!structtype_is_constructor(cache->method.get())) {
+                        if (vm_stats_enabled)
+                            ++vm_stats.member_ic_hits;
+                        return newmethodval(dupval(container), cache->method);
+                    }
+                    cache->method.reset();
                 }
             }
             if (vm_stats_enabled)
@@ -4685,9 +4694,12 @@ private:
                     return dupval(ev->payload->fields[(size_t)cache->field]);
                 }
                 if (cache->field < 0 && cache->method) {
-                    if (vm_stats_enabled)
-                        ++vm_stats.member_ic_hits;
-                    return newmethodval(dupval(container), cache->method);
+                    if (!structtype_is_constructor(cache->method.get())) {
+                        if (vm_stats_enabled)
+                            ++vm_stats.member_ic_hits;
+                        return newmethodval(dupval(container), cache->method);
+                    }
+                    cache->method.reset();
                 }
             }
             if (vm_stats_enabled)

@@ -702,6 +702,13 @@ def run_cases():
           "p.new(2.0);\n",
           stderr="not found in Point")
 
+    check("constructor with defaults is not an instance method",
+          "struct Point { x: float; }\n"
+          "impl Point { func new(x: float = 1.0) { return Point { x: x }; } }\n"
+          "let p = Point.new();\n"
+          "p.new();\n",
+          stderr="not found in Point")
+
     check("constructor return type is implicit",
           "struct Point { x: float; }\n"
           "impl Point { func new(x): Point { return Point { x: x }; } }\n",

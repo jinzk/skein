@@ -1076,8 +1076,15 @@ value_t *skein_vm_jit_invoke_method_cached(
     if (cache->valid && cache->owner == owner && cache->argc == argc &&
         cache->method_generation == generation && cache->method) {
         method = cache->method;
-    } else {
+        if (structtype_is_constructor(method.get())) {
+            cache->valid = false;
+            method.reset();
+        }
+    }
+    if (!method) {
         method = structtype_method((const type_def *)owner, name);
+        if (method && structtype_is_constructor(method.get()))
+            method.reset();
         if (method) {
             cache->owner = owner;
             cache->method = method;
@@ -1090,8 +1097,9 @@ value_t *skein_vm_jit_invoke_method_cached(
         return fallback();
 
     function_code *code = method->code.get();
-    if (!code || !jit_function_eligible(code) || code->is_generator ||
-        code->variadic || code->required_params != code->nparams ||
+    if (!code || !code->is_method || !jit_function_eligible(code) ||
+        code->is_generator || code->variadic ||
+        code->required_params != code->nparams ||
         (uint32_t)code->nparams != argc + 1) {
         return fallback();
     }

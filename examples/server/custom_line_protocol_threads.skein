@@ -59,6 +59,8 @@ std.console.write_line(
   "ready=" + str(ready) + " " + str(srv.stats()["ready_workers"]));
 std.io.flush(std.io.stdout);
 if (!ready) {
+  srv.stop();
+  srv.join(5000);
   std.error.fail!("thread server workers did not become ready");
 }
 std.console.write_line("served=" + str(srv.join()));

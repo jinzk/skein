@@ -1741,6 +1741,20 @@ bool materialize_thread_function(
     for (std::size_t i = 0;
          i < payload->captures.size() && i < function->def->upvalues.size();
          ++i) {
+        const bool bind_std =
+            payload->captures[i].kind == thread_transfer_value::Kind::Null &&
+            i < payload->proto->upvalues.size() &&
+            payload->proto->upvalues[i] == "std";
+        if (bind_std) {
+            /*
+             * AST-compiled packages capture `std` as an upvalue.  The worker
+             * VM installs its own std namespace; leaving the cell unset lets
+             * upvalue lookup fall back to the worker global instead of
+             * transferring the whole namespace (which can contain cycles and
+             * live stream handles).
+             */
+            continue;
+        }
         struct value_t *capture = nullptr;
         if (!materialize_thread_value(context, payload->captures[i], capture,
                                       error)) {

@@ -2732,12 +2732,12 @@ struct thread_payload_builder {
             const struct dict_value_t *dict =
                 (const struct dict_value_t *)value;
             if (dict->payload && dict->payload->is_namespace)
-                return transfer_namespace(value, out);
+                return transfer_namespace(value, what, out);
         }
         if (value->type == T_heap)
             return transfer_heap(value, out);
         if (value->type == T_func)
-            return transfer_function(value, out);
+            return transfer_function(value, what, out);
         if (value->type == T_builtin) {
             out.kind = thread_transfer_value::Kind::Data;
             out.data = std::shared_ptr<struct value_t>(
@@ -2870,12 +2870,13 @@ struct thread_payload_builder {
         return true;
     }
 
-    bool transfer_namespace(struct value_t *value,
+    bool transfer_namespace(struct value_t *value, const char *what,
                             thread_transfer_value &out) {
         struct dict_value_t *dict = (struct dict_value_t *)value;
         const void *identity = dict->payload.get();
         if (!namespace_visiting.insert(identity).second) {
-            error = "cyclic module namespace";
+            error = std::string("cyclic module namespace") +
+                    (what && *what ? std::string(": ") + what : "");
             return false;
         }
         out = thread_transfer_value();
@@ -2953,7 +2954,7 @@ struct thread_payload_builder {
         return true;
     }
 
-    bool transfer_function(struct value_t *value,
+    bool transfer_function(struct value_t *value, const char *what,
                            thread_transfer_value &out) {
         const func_value_t *function = (const func_value_t *)value;
         if (!function->def || !function->def->code) {
@@ -2978,7 +2979,8 @@ struct thread_payload_builder {
         payload->name = def->code->name;
         payload->proto = std::move(proto);
         if (!skein_vm_prepare_function_defaults(def, payload, prepare_error)) {
-            error = prepare_error;
+            error = std::string(what ? what : "function") + ": " +
+                    prepare_error;
             return false;
         }
         functions.emplace(def.get(), payload);
@@ -3020,6 +3022,8 @@ struct thread_payload_builder {
                 }
             }
             std::string what = "captured " + proto.upvalues[i];
+            if (proto.upvalues[i] == "std")
+                continue;
             if (!transfer_value(captured, what.c_str(), payload->captures[i]))
                 return false;
         }
@@ -3036,19 +3040,6 @@ struct thread_payload_builder {
             struct value_t *value = lookup_global_symbol(name.c_str());
             if (!value)
                 continue;
-            /*
-             * The default std container adapter is installed by
-             * package_install_default_std() in every worker VM.  Its private
-             * default expressions (for example _list_end) are not visible in
-             * the current package, so transferring the function as a closure
-             * would fail while evaluating its defaults.
-             */
-            if (value->type == T_func) {
-                const func_value_t *function = (const func_value_t *)value;
-                if (function->def && function->def->code &&
-                    function->def->code->package == "container_adapter")
-                    continue;
-            }
             std::string what = "global " + name;
             thread_transfer_value transfer;
             if (!transfer_value(value, what.c_str(), transfer))

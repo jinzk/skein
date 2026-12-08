@@ -4,6 +4,7 @@
 #include "compiler.h"
 #include "cycle.h"
 #include "dict.h"
+#include "diagnostics.h"
 #include "eval.h"
 #include "refvalue.h"
 #include "scopestack.h"
@@ -1021,9 +1022,21 @@ struct value_t *find_captured_value(const std::shared_ptr<function_def> &def,
     return captured;
 }
 
+struct function_default_diag_guard {
+    diag_source_checkpoint checkpoint;
+    explicit function_default_diag_guard(const function_code &code) {
+        diag_save_source(checkpoint);
+        diag_set_source_name(code.source);
+        diag_set_package_name(code.package);
+        diag_set_module_name(code.module);
+    }
+    ~function_default_diag_guard() { diag_restore_source(checkpoint); }
+};
+
 bool build_function_defaults(
     const std::shared_ptr<function_def> &def, const char *what,
     std::vector<thread_transfer_value> &defaults, std::string &error) {
+    function_default_diag_guard diag_guard(*def->code);
     defaults.assign((std::size_t)def->code->nparams,
                     thread_transfer_value());
     int param_index = 0;

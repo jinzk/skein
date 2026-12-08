@@ -15,7 +15,7 @@
 
 ## 1. 当前状态
 
-### 1.1 主线概览（2026-12-07）
+### 1.1 主线概览（2026-12-08）
 
 | 主线 | 状态 | 下一步 |
 | --- | --- | --- |
@@ -30,6 +30,7 @@
 | 断言与内置语法宏（M10） | 已完成 | `std.assert`、`std.log.enabled`、assert / 日志 / `capture!` 内置 AST 宏已落地；`list!` / `dict!` / `try!` 已决定不实现；用户自定义宏不属于 M10 |
 | 用户自定义宏与保留字清理（M11：P1–P5.5 / G1–G6） | 已完成 | AST 级静态模板、受限片段、hygienic、跨包 `export macro` / `import {name!} from pkg;`，以及 `proto`、`fail!` / `recover!` / `pass!` / `wait!`、`launch` / `wait` / `await`、`on` / `error`、`as` / `ref` / `weak` / `is` contextual 均已完成 |
 | 操作符重载（O0–O4） | 已完成 | 自引用 proto 约束、`std.ops` 协议、算术/一元负号/相等/比较运算符重写及标准库算法接入 `Comparable`；`Neg` / `op_neg` 支持 `-value` |
+| 数值幂 `**` / `**=` / `std.math.ipow` | 已完成 | 标量数值幂；`int, int` 非负指数返回 `int`，其它返回 `float`；显式 `int` 的 `**=` 禁止负指数；tensor / complex / 用户类型使用函数形式，不在此范围 |
 | 标准库 API 清理（P0–P4 与旧入口移除） | 已完成 | `kv.StoreApi`、`std.ops` 组合协议、`kv` 的 dict 选项、`graph` 的 `result` envelope 与 `fsm.MachineApi` 已落地；旧名 `len` / `iter!` / `std.string.split_ws` / `fsm` 包级入口已移除，统一 `std.*` 规范路径 |
 | `std` 异步 API 与 fiber 模型对齐 | 已完成 | 脚本可见异步 API 统一为 `*_async`；`*_async` 返回同步版本的值类型，仅能在 fiber 内调用，`await f()` 等价 `std.task.wait!(launch f())`；原生 ABI v5 将 `skein_api.call_task` 改名为 `call_async`，v1–v4 模块需重新编译；内部 `call_task_builtin` 等 helper 名保留 |
 | `std.cache`（M7）/ `std.kv` | 已完成 | 维护中；Valkey 独立 CI 服务可按需补 |
@@ -65,6 +66,13 @@
 - 平台范围收敛：仅 64 位 CPU，x86-32 / arm32 明确不支持
 - 网络库解构 N0–N6：`std.server` 门面与 `_server` native namespace、`http_server.cpp` 配置与 runtime 拆分、`std.ipc` / `std.rpc` 独立分层与文档分类、server conformance 测试和基准回归说明
 - ML 运行时收口：生成逻辑抽到 `std.llm`，`std.nn` 保留推理层；线代、张量与低精度核心能力均有 conformance / benchmark 基线
+- 嵌入内核前置：内部 `script_eval` helper 与 `skein_engine` C API 完成，配套 `tests/test_engine_c_api.cpp`、`docs/embedding.md`；E2 `std.eval` 未公开，K0–K3 仅规划
+- 标量数值幂：新增 `**`、`**=` 与 `std.math.ipow`；整数非负指数走精确整数幂，显式 `int` 的 `**=` 对负指数报错，推断绑定可转 `float`
+- VM 方法派发修复：`new` 构造器不再被实例方法查找当作普通方法，AST / VM / JIT 行为对齐
+
+### 1.3 已知质量差异
+
+- no-JIT 构建的 `skein_vm_tests` 仍有 `goto in generator` 校验差异：generator body 的编译错误在部分路径被推迟到首次迭代。Release / JIT CI 不受影响；修复前不把 no-JIT 全量 ctest 作为发布门槛。
 
 ---
 
@@ -347,7 +355,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 - 不做“多消费者共享一个 Channel”语义；一对多由用户建立多条端点链路。
 - 不自动把回边降级为 `weak`；回边是否保活由字段类型显式表达。
 - `_` 前缀成员只做包私有访问控制，不做名称改写、跨包符号硬隔离或反射隐藏。
-- 不实现 `trait` 继承、关联类型、泛型 trait 和动态添加方法；O0–O4 已落地，仍不支持 `any` 动态重载、复合赋值、下标、`++` / `--`、链式比较或宏生成重载方法。
+- 不实现 `trait` 继承、关联类型、泛型 trait 和动态添加方法；O0–O4 已落地，仍不支持 `any` 动态重载、自定义运算符的复合赋值 / 下标 / `++` / `--`、链式比较或宏生成重载方法。
 
 ### 包管理与生态
 
@@ -395,6 +403,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 - `on error` handler 可通过 `return` / `break` / `continue` / `goto` 退出，原始错误视为已处理；默认参数值和 `defer` 表达式中的 handler 仍只允许 `recover` / `pass` / `fail`。
 - goto / label 只支持行首裸 `NAME:` label；label 是函数级命名空间，函数内不允许重名，未使用报 warning。`break NAME;` / `continue NAME;` 只能解析到当前位置外层且接受该控制流的循环 / switch label；`goto` 只能跳到同块或外层块，禁止跳入内层 / 兄弟块、`switch` / `match` arm、跨函数和 `on error` handler；同块内不能跨越 `let` / `const` 声明。含 `yield` 的函数禁止 goto；含 `wait` / `launch` 的函数允许 goto。
 - 对象抽象只保留结构化 `proto`；`impl Type` 保留为具体类型方法容器。`trait` 与 `impl Trait for Type` 已直接删除，不提供 deprecated alias。
+- 标量数值幂：`**` / `**=` 只覆盖数值；`int, int` 非负指数走精确整数幂，其它走 IEEE float。显式 `int` 目标的 `**=` 对负指数报错，未标注推断绑定可变为 `float`；tensor / complex / 用户类型继续使用函数形式，不做运算符重载。
 - `ref T` 是类型化、受 GC 管理的指针 / 句柄，进入 GC 图；`weak T` 不保活并通过 generation 失效；普通值继续引用计数，`T { ... }` 不隐式变成引用对象。
 - `ref` 不可跨线程发送；不做共享 ref heap、跨线程 GC root、锁或 generation 迁移。跨线程用 `std.ref.snapshot()` 或 `std.arena` id / owner 线程消息协议。
 - Channel 以 duplex 端点对为唯一模型，删除旧无方向共享队列，不做 `Queue` 兼容层；每条 lane 支持 `capacity 0 / -1`，`broadcast` 改为向 endpoint 列表的 out 方向发送。
@@ -417,6 +426,8 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 | 文档 | 定位 |
 | --- | --- |
 | [`architecture.md`](architecture.md) | 运行时 / 解释器 / builtins 分层架构、平台矩阵、长期架构决策 |
+| [`embedding.md`](embedding.md) | 宿主嵌入 C API：生命周期、求值、调用、值所有权和错误处理 |
+| [`math-pow-plan.md`](math-pow-plan.md) | 标量 `**` / `**=` / `std.math.ipow` 的语义、错误分层和实现设计 |
 | [`tensor-plan.md`](tensor-plan.md) | Tensor / Vector / Matrix 的按需开发计划、里程碑与验收标准 |
 | [`linalg-plan.md`](linalg-plan.md) | 原生 LU、det、solve、inverse 的契约、dtype、错误 kind、测试矩阵，以及基础矩阵库 B1–B7 API 收尾 |
 | [`tensor-plugin-plan.md`](tensor-plugin-plan.md) | Tensor 扩展 op、native 插件 ABI、backend override 和 unload 生命周期 |

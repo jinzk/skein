@@ -52,6 +52,9 @@ bool package_is_loading();
  * currently being parsed. */
 const std::string &package_current_import_base();
 
+/* Set the lexical base used by relative imports during a nested script eval. */
+void package_set_import_base(const std::string &dir);
+
 /* Load a package path and return a new namespace value.  base_dir is the
  * lexical directory captured for relative imports. */
 value_t *package_import(const char *dotted_path, const char *base_dir,

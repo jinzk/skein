@@ -413,6 +413,7 @@ add_library(skein_interpreter STATIC
   src/interpreter/eval_call.cpp
   src/interpreter/eval_assign.cpp
   src/interpreter/package.cpp
+  src/interpreter/script_eval.cpp
   src/interpreter/modfile.cpp
   src/interpreter/native_artifact.cpp
   src/interpreter/std_namespace.cpp
@@ -454,6 +455,7 @@ add_dependencies(skein_interpreter skein_embedded_sources)
 
 add_library(skein_builtins STATIC
   src/builtins/builtins.cpp
+  src/builtins/builtins_script.cpp
   src/builtins/builtins_math.cpp
   src/builtins/builtins_tensor.cpp
   src/builtins/builtins_tensor_storage.cpp

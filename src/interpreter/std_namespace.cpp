@@ -581,6 +581,11 @@ value_t *build_namespace_impl() {
             {"open", B_ipc_shared_open},
         })));
     root->payload->items.push_back(std::make_pair(
+        newstrval("_script"),
+        builtin_module({
+            {"eval", B_script_eval},
+        })));
+    root->payload->items.push_back(std::make_pair(
         newstrval("_worker"),
         builtin_module({            {"pool", B_worker_pool},
             {"call", B_worker_call},

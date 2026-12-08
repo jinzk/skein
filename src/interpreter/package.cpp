@@ -2538,6 +2538,10 @@ const std::string &package_current_import_base() {
     return import_base;
 }
 
+void package_set_import_base(const std::string &dir) {
+    import_base = dir.empty() ? std::string() : normalize_dir(dir);
+}
+
 value_t *package_import(const char *dotted_path, const char *base_dir,
                         std::string *package_out, std::string &error) {
     return package_import_impl(dotted_path, base_dir, package_out, error);

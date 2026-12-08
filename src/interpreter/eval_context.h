@@ -36,6 +36,9 @@ struct eval_context {
     std::vector<error_frame> captured_trace;
     std::vector<std::vector<struct ast *>> defer_stack;
     size_t gc_root_mark = 0;
+    /* Optional capture of the last top-level expression result (script eval). */
+    bool collect_eval_statement_result = false;
+    struct value_t *eval_statement_result = nullptr;
 
     eval_context();
     eval_context(const eval_context &) = delete;

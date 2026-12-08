@@ -708,7 +708,9 @@ enum bifs {
     /* Appended low-level HTTP/2 server session. */
     B_http2_h2_session,
     /* Appended std.sys drain timeout resolver. */
-    B_sys_drain_effective_timeout
+    B_sys_drain_effective_timeout,
+    /* Appended private std._script eval entry. */
+    B_script_eval
 };
 
 #endif

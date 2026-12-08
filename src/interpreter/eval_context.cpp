@@ -17,6 +17,8 @@ void visit_eval_context_roots(void *ctx, gc_mark_fn mark,
     eval_context *context = static_cast<eval_context *>(ctx);
     if (context && context->control_value)
         mark(mark_ctx, context->control_value);
+    if (context && context->eval_statement_result)
+        mark(mark_ctx, context->eval_statement_result);
 }
 
 } // namespace
@@ -31,6 +33,10 @@ eval_context::~eval_context() {
     if (control_value) {
         freeval(control_value);
         control_value = NULL;
+    }
+    if (eval_statement_result) {
+        freeval(eval_statement_result);
+        eval_statement_result = NULL;
     }
     donescope(scopes);
 }

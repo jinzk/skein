@@ -3685,6 +3685,13 @@ top_statement: top_expression EOL {
                         break;
                 }
             }
+            if (active_eval_context().collect_eval_statement_result &&
+                rslt && rslt->type != T_null && rslt->type != T_return &&
+                rslt->type != T_break && rslt->type != T_continue &&
+                rslt->type != T_goto) {
+                freeval(active_eval_context().eval_statement_result);
+                active_eval_context().eval_statement_result = dupval(rslt);
+            }
             freeval(rslt);
         }
 

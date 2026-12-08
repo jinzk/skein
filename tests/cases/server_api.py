@@ -267,6 +267,22 @@ def run_cases():
             stdout="6",
         )
 
+        check(
+            "std.thread transfers std container adapters",
+            "import std;\n"
+            "let make = func() {\n"
+            "  let worker = func(ctx) {\n"
+            "    let values = [1, 2, 3, 4];\n"
+            "    return values.slice(1, 3).length();\n"
+            "  };\n"
+            "  let t = std.thread.spawn_function(\n"
+            "    worker, std.thread.Message.from({}));\n"
+            "  return t.join()[\"value\"];\n"
+            "};\n"
+            "std.console.write_line(str(make()));\n",
+            stdout="3",
+        )
+
         if has_reuse:
             check(
                 "std.server threads custom protocol requires port",

@@ -3036,6 +3036,19 @@ struct thread_payload_builder {
             struct value_t *value = lookup_global_symbol(name.c_str());
             if (!value)
                 continue;
+            /*
+             * The default std container adapter is installed by
+             * package_install_default_std() in every worker VM.  Its private
+             * default expressions (for example _list_end) are not visible in
+             * the current package, so transferring the function as a closure
+             * would fail while evaluating its defaults.
+             */
+            if (value->type == T_func) {
+                const func_value_t *function = (const func_value_t *)value;
+                if (function->def && function->def->code &&
+                    function->def->code->package == "container_adapter")
+                    continue;
+            }
             std::string what = "global " + name;
             thread_transfer_value transfer;
             if (!transfer_value(value, what.c_str(), transfer))

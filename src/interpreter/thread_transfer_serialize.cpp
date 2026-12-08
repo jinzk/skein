@@ -3641,7 +3641,8 @@ bool skein_vm_prepare_function_defaults(
     if (!payload)
         payload = std::make_shared<struct thread_transfer_function>();
     return build_function_defaults(
-        def, "captured function", payload->defaults, error);
+        def, ("captured function " + def->code->name).c_str(),
+        payload->defaults, error);
 }
 
 bool skein_vm_collect_thread_types(

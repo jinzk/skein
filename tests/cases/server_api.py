@@ -317,6 +317,7 @@ def run_cases():
                 "srv.stop();\n"
                 "srv.join(5000);\n",
                 stdout="true 2",
+                timeout=15,
             )
 
         check(

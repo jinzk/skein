@@ -29,6 +29,9 @@ let srv = server.new({
 });
 
 srv.start();
+if (!srv.wait_ready(5000)) {
+  std.error.fail!("process server workers did not become ready");
+}
 std.console.write_line(str(srv.listener["port"]));
 std.io.flush(std.io.stdout);
 std.console.write_line("served=" + str(srv.join()));

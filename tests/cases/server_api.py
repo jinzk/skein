@@ -284,6 +284,41 @@ def run_cases():
                 stderr="processes custom protocols require entry.script",
             )
 
+            probe = socket.socket()
+            probe.bind(("127.0.0.1", 0))
+            ready_port = probe.getsockname()[1]
+            probe.close()
+            check(
+                "std.server threads reports ready workers",
+                "import std;\n"
+                "import std.server;\n"
+                "let adapter = {\n"
+                '  "name": func() { return "line"; },\n'
+                '  "capabilities": func() { return {}; },\n'
+                '  "open": func(connection) { return {\n'
+                '    "next": func() { return null; },\n'
+                '    "respond": func(response) {},\n'
+                '    "close": func() {}\n'
+                "  }; }\n"
+                "};\n"
+                "let srv = server.new({\n"
+                '  "model": "threads",\n'
+                '  "protocol": "line",\n'
+                '  "protocol_factory": func(config) { return adapter; },\n'
+                '  "handler": func(req) { return req; },\n'
+                '  "workers": 2,\n'
+                f'  "listen": {{"host": "127.0.0.1", "port": {ready_port}}},\n'
+                '  "limits": {"max_requests": 0}\n'
+                "});\n"
+                "srv.start();\n"
+                "let ready = srv.wait_ready(5000);\n"
+                'std.console.write_line(\n'
+                '  str(ready) + " " + str(srv.stats()["ready_workers"]));\n'
+                "srv.stop();\n"
+                "srv.join(5000);\n",
+                stdout="true 2",
+            )
+
         check(
             "std.server fiber join honors timeout",
             "import std;\n"

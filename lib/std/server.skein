@@ -69,6 +69,7 @@ package server {
     max_connections: int = 0;
     idle_timeout_ms: int = 0;
     worker_count: int = 1;
+    ready_workers: int = 0;
     host: string = "127.0.0.1";
     port: int = 0;
     workers: list = [];
@@ -424,6 +425,7 @@ package server {
         max_connections: max_connections,
         idle_timeout_ms: idle_timeout_ms,
         worker_count: 1,
+        ready_workers: 1,
         host: host,
         port: address["port"],
         tls_config: tls_config,
@@ -455,7 +457,7 @@ package server {
     let shared_path = std.path.join([work_dir, "server.state"]);
     let shared = std._ipc_shared.open(shared_path, {
       "create": true,
-      "slots": ["stopping", "served"]
+      "slots": ["stopping", "served", "ready"]
     });
     let state = ref ServerState {
       protocol_object: protocol_object,
@@ -570,6 +572,7 @@ package server {
       max_connections: _int_option(config, "max_connections", 0),
       idle_timeout_ms: _int_option(config, "idle_timeout_ms", 0),
       worker_count: 1,
+      ready_workers: 1,
       host: host,
       port: port,
       tls_config: tls_config,
@@ -634,6 +637,12 @@ package server {
       if (self.state.shared_state != null)
         return self.state.shared_state.load("served");
       return self.state.served;
+    }
+
+    func _ready_workers(self): int {
+      if (self.model == "threads" && self.state.shared_state != null)
+        return self.state.shared_state.load("ready");
+      return self.state.ready_workers;
     }
 
     func _record_served(self): int {
@@ -885,6 +894,7 @@ package server {
               "process server worker did not report ready: " + text);
           }
           children = std.list.append(children, child);
+          self.state.ready_workers = self.state.ready_workers + 1;
         }
         self.state.workers = children;
         return;
@@ -901,9 +911,10 @@ package server {
         let max_per_connection = self.state.max_per_connection;
         let worker = func(ctx) {
           let shared = std._ipc_shared.open(
-            shared_path, {"slots": ["stopping", "served"]});
+            shared_path, {"slots": ["stopping", "served", "ready"]});
           let listener = std.net.tcp_listen(
             host, port, 0, "any", {"reuse_port": true});
+          shared.fetch_add("ready", 1);
           let registry = std.net.connection_registry();
           while (shared.load("stopping") == 0 &&
                  !std.sys.drain_requested()) {
@@ -1199,6 +1210,27 @@ package server {
       return self.join();
     }
 
+    func wait_ready(self, timeout_ms: int = 0): bool {
+      if (timeout_ms < 0)
+        std.error.fail!("wait_ready timeout must be non-negative");
+      if (self.model == "fiber")
+        return true;
+      if (self.model == "processes" && self.state.role == "worker")
+        return true;
+      let deadline = 0;
+      if (timeout_ms > 0)
+        deadline = std.time.now_ms() + timeout_ms;
+      while (self._ready_workers() < self.state.worker_count) {
+        if (timeout_ms > 0 && std.time.now_ms() >= deadline)
+          return false;
+        if (std.task.in_fiber())
+          std.task.sleep(5).wait();
+        else
+          std.time.sleep(5);
+      }
+      return true;
+    }
+
     func stop(self) {
       self._mark_stopping();
     }
@@ -1217,6 +1249,7 @@ package server {
         "joined": self.state.joined,
         "stopping": self._stopping(),
         "served": self._served_count(),
+        "ready_workers": self._ready_workers(),
         "active_connections": self.state.active
       };
     }

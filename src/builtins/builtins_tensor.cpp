@@ -11,6 +11,9 @@ const char *tensor_builtin_name(int functype) {
         case B_tensor_shape: return "std.tensor.shape";
         case B_tensor_rank: return "std.tensor.rank";
         case B_tensor_dtype: return "std.tensor.dtype";
+        case B_tensor_dtype_name: return "std.tensor.dtype_name";
+        case B_tensor_dtype_from_string:
+            return "std.tensor.dtype_from_string";
         case B_tensor_strides: return "std.tensor.strides";
         case B_tensor_numel: return "std.tensor.numel";
         case B_tensor_is_contiguous: return "std.tensor.is_contiguous";
@@ -106,6 +109,9 @@ const char *tensor_builtin_name(int functype) {
 struct value_t *call_tensor_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     if (functype >= B_tensor_zeros && functype <= B_tensor_astype)
+        return call_tensor_storage_builtin(functype, args);
+    if (functype == B_tensor_dtype_name ||
+        functype == B_tensor_dtype_from_string)
         return call_tensor_storage_builtin(functype, args);
     if (functype == B_tensor_get_pair || functype == B_tensor_set_pair ||
         functype == B_tensor_real || functype == B_tensor_imag ||

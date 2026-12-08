@@ -225,7 +225,7 @@ package nn {
   }
 
   export func one_hot(indices: Vector, classes: int,
-                     dtype: string = "f64"): Matrix {
+                     dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (classes <= 0) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "one_hot requires positive classes"));
@@ -285,7 +285,7 @@ package nn {
   }
 
   export func padding_mask(lengths: Vector, max_length: int,
-                           dtype: string = "f64"): Matrix {
+                           dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (max_length < 0) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "padding_mask requires non-negative length"));
@@ -314,7 +314,7 @@ package nn {
 
   export func causal_mask(q_len: int, k_len: int,
                           offset: int = 0,
-                          dtype: string = "f64"): Matrix {
+                          dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (q_len < 0 || k_len < 0 || offset < 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "causal_mask requires non-negative dimensions"));
@@ -339,7 +339,7 @@ package nn {
 
   export func sliding_window_mask(q_len: int, k_len: int, window: int,
                                   offset: int = 0,
-                                  dtype: string = "f64"): Matrix {
+                                  dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (q_len < 0 || k_len < 0 || offset < 0 || window <= 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value",
@@ -397,7 +397,7 @@ package nn {
 
   export func sinusoidal_position_encoding(seq_len: int, dim: int,
                                            base: number = 10000.0,
-                                           dtype: string = "f64"): Matrix {
+                                           dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (seq_len < 0 || dim <= 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value",
@@ -485,7 +485,7 @@ package nn {
 
   export func alibi_bias(heads: int, q_len: int, k_len: int,
                          offset: int = 0,
-                         dtype: string = "f64"): list {
+                         dtype: std.tensor.DType = std.tensor.DType.F64): list {
     if (heads <= 0 || q_len < 0 || k_len < 0 || offset < 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "alibi_bias requires positive heads and dims"));
@@ -1676,7 +1676,7 @@ package nn {
   }
 
   export func xavier_uniform(fan_in: int, fan_out: int,
-                             dtype: string = "f64"): Matrix {
+                             dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (fan_in <= 0 || fan_out <= 0) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "xavier_uniform fan sizes must be positive"));
@@ -1698,7 +1698,7 @@ package nn {
   }
 
   export func kaiming_uniform(fan_in: int, fan_out: int,
-                              dtype: string = "f64"): Matrix {
+                              dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (fan_in <= 0 || fan_out <= 0) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "kaiming_uniform fan sizes must be positive"));
@@ -2859,12 +2859,12 @@ package nn {
     return {
       "scale": scale,
       "zero_point": zero,
-      "values": linalg.matrix(rows, "i32")
+      "values": linalg.matrix(rows, std.tensor.DType.I32)
     };
   }
 
   export func dequantize(values: Matrix, scale: number,
-                         zero_point: number, dtype: string = "f64"): Matrix {
+                         zero_point: number, dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     let rows = [];
     let i = 0;
     while (i < values.rows()) {
@@ -2929,13 +2929,13 @@ package nn {
     return {
       "scale": linalg.vector(scales),
       "zero_point": linalg.vector(zeros),
-      "values": linalg.matrix(rows, "i32")
+      "values": linalg.matrix(rows, std.tensor.DType.I32)
     };
   }
 
   export func dequantize_per_channel(values: Matrix, scale: Vector,
                                      zero_point: Vector,
-                                     dtype: string = "f64"): Matrix {
+                                     dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     if (values.rows() != scale.len() ||
         values.rows() != zero_point.len()) {
       std.error.fail!(std.error.new(
@@ -3021,7 +3021,7 @@ package nn {
     let input_scale = std.tensor.get(pair[1], 0);
     let combined = std.tensor.scale(
       packed["scale"].to_tensor(), input_scale);
-    let dtype = std.tensor.dtype(x.to_tensor()) == "f32" ? "f32" : "f64";
+    let dtype = std.tensor.dtype(x.to_tensor()) == std.tensor.DType.F32 ? std.tensor.DType.F32 : std.tensor.DType.F64;
     let bias_tensor = bias != null ? bias.to_tensor() : null;
     let output = std.tensor.matmul_i8_scaled(
       pair[0], packed["values"].to_tensor(), combined, 1, bias_tensor,
@@ -3124,7 +3124,7 @@ package nn {
           block_rows = std.list.append(block_rows, row);
           o = o + 1;
         }
-        let block = linalg.matrix(block_rows, "i8");
+        let block = linalg.matrix(block_rows, std.tensor.DType.I8);
         let combined = [];
         o = 0;
         while (o < out_group) {
@@ -3139,7 +3139,7 @@ package nn {
         }
         let dequantized = std.tensor.matmul_i8_scaled(
           block.to_tensor(), col.to_tensor(),
-          std.tensor.from_list(combined, "f64"), 0, bias_segment, dtype);
+          std.tensor.from_list(combined, std.tensor.DType.F64), 0, bias_segment, dtype);
         let values = std.tensor.to_list(dequantized);
         o = 0;
         while (o < out_group) {
@@ -3627,8 +3627,8 @@ package nn {
       }
       out_shape = std.list.append(out_shape, self.values.cols());
       let output = std.tensor.reshape(projected, out_shape);
-      if (input_dtype == "f16" || input_dtype == "bf16" ||
-          input_dtype == "f32") {
+      if (input_dtype == std.tensor.DType.F16 || input_dtype == std.tensor.DType.BF16 ||
+          input_dtype == std.tensor.DType.F32) {
         return std.tensor.astype(output, input_dtype);
       }
       return output;

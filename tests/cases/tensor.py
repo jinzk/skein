@@ -56,7 +56,7 @@ def run_cases():
         "tensor type annotation",
         "import std;\n"
         "import std.tensor;\n"
-        "let t: tensor = std.tensor.zeros([2], \"i32\");\n"
+        "let t: tensor = std.tensor.zeros([2], std.tensor.DType.I32);\n"
         "std.console.write_line(str(std.tensor.to_list(t)));\n",
         stdout="[0, 0]",
     )
@@ -72,7 +72,7 @@ def run_cases():
         "import std;\n"
         "import std.tensor;\n"
         "std.tensor.zeros([1], 1);\n",
-        stderr="expected string, got int",
+        stderr="expected DType, got int",
     )
     check(
         "tensor errors expose structured kinds",
@@ -89,7 +89,7 @@ def run_cases():
         "import std;\n"
         "import std.tensor;\n"
         "std.console.write_line(str(std.tensor.from_list([[1, 2], [3, 4]], "
-        "\"i64\")));\n",
+        "std.tensor.DType.I64)));\n",
         stdout="<tensor: i64, shape=[2, 2]>",
     )
     simd_source = (
@@ -102,18 +102,18 @@ def run_cases():
         "std.console.write_line(str(std.tensor.mean(c)));\n"
         "std.console.write_line(str(std.tensor.min(c)));\n"
         "std.console.write_line(str(std.tensor.max(c)));\n"
-        "let af = std.tensor.full([1023], 1.25, \"f32\");\n"
-        "let bf = std.tensor.full([1023], 2.25, \"f32\");\n"
+        "let af = std.tensor.full([1023], 1.25, std.tensor.DType.F32);\n"
+        "let bf = std.tensor.full([1023], 2.25, std.tensor.DType.F32);\n"
         "std.console.write_line(str(std.tensor.sum(std.tensor.add(af, bf))));\n"
-        "let x = std.tensor.from_list([1, 2, 3, 4, 5, 6, 7, 8, 9], \"f32\");\n"
-        "let y = std.tensor.full([9], 2, \"f32\");\n"
+        "let x = std.tensor.from_list([1, 2, 3, 4, 5, 6, 7, 8, 9], std.tensor.DType.F32);\n"
+        "let y = std.tensor.full([9], 2, std.tensor.DType.F32);\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.sub(x, y))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.mul(x, y))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.div(x, y))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.neg(x))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.scale(x, 0.5))));\n"
-        "let xd = std.tensor.from_list([1, 2, 3, 4, 5], \"f64\");\n"
-        "let yd = std.tensor.full([5], 2, \"f64\");\n"
+        "let xd = std.tensor.from_list([1, 2, 3, 4, 5], std.tensor.DType.F64);\n"
+        "let yd = std.tensor.full([5], 2, std.tensor.DType.F64);\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.sub(xd, yd))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.mul(xd, yd))));\n"
         "std.console.write_line(str(std.tensor.to_list(std.tensor.div(xd, yd))));\n"
@@ -122,8 +122,8 @@ def run_cases():
         "let ma = std.tensor.full([33, 17], 1.25);\n"
         "let mb = std.tensor.full([17, 9], 2.0);\n"
         "std.console.write_line(str(std.tensor.sum(std.tensor.matmul(ma, mb))));\n"
-        "let maf = std.tensor.full([17, 13], 1.25, \"f32\");\n"
-        "let mbf = std.tensor.full([13, 7], 2.0, \"f32\");\n"
+        "let maf = std.tensor.full([17, 13], 1.25, std.tensor.DType.F32);\n"
+        "let mbf = std.tensor.full([13, 7], 2.0, std.tensor.DType.F32);\n"
         "std.console.write_line(str(std.tensor.sum(std.tensor.matmul(maf, mbf))));\n"
     )
     simd_expected = [
@@ -183,7 +183,7 @@ def run_cases():
             "tensor_encode.skein",
             "import std;\n"
             "import std.tensor;\n"
-            "let captured = std.tensor.from_list([[1, 2], [3, 4]], \"i32\");\n"
+            "let captured = std.tensor.from_list([[1, 2], [3, 4]], std.tensor.DType.I32);\n"
             "func worker(msg) {\n"
             "  return {\"shape\": std.tensor.shape(captured), "
             "\"values\": std.tensor.to_list(captured)};\n"

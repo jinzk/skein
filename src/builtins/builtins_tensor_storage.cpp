@@ -44,18 +44,7 @@ bool nonnegative_int_arg(struct value_t *value, const char *what,
 
 bool dtype_arg(struct value_t *value, tensor_dtype &dtype,
                tensor_error &error) {
-    if (!value || value->type != T_string) {
-        error.set("tensor.dtype_mismatch", "dtype must be a string");
-        return false;
-    }
-    const char *name = ((struct string_value_t *)value)->value;
-    if (!tensor_dtype_parse(name, &dtype)) {
-        error.set("tensor.unsupported_dtype",
-                  std::string("unsupported tensor dtype: ") +
-                      (name ? name : ""));
-        return false;
-    }
-    return true;
+    return tensor_dtype_enum_arg(value, dtype, error);
 }
 
 bool flatten_list(struct value_t *value, std::size_t depth,
@@ -284,8 +273,34 @@ struct value_t *call_tensor_storage_builtin(
                 return NULL;
             const tensor_storage_ptr &storage = tensor_storage_of(value);
             if (!storage)
+                return new_tensor_dtype_value(TENSOR_F64);
+            return new_tensor_dtype_value(storage->dtype);
+        }
+        case B_tensor_dtype_name: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &storage = tensor_storage_of(value);
+            if (!storage)
                 return newstrval("f64");
             return newstrval(tensor_dtype_name(storage->dtype));
+        }
+        case B_tensor_dtype_from_string: {
+            if (!check_arity(functype, args.size(), 1))
+                return NULL;
+            if (!args[0] || args[0]->type != T_string) {
+                yyerror("%s expects a string, got %s",
+                        tensor_builtin_name(functype), typename_of(args[0]));
+                return NULL;
+            }
+            struct value_t *result = new_tensor_dtype_from_string(
+                ((struct string_value_t *)args[0])->value);
+            if (!result)
+                yyerror("unsupported tensor dtype: %s",
+                        ((struct string_value_t *)args[0])->value);
+            return result;
         }
         case B_tensor_strides: {
             if (!check_arity(functype, args.size(), 1))

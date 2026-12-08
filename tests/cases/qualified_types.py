@@ -142,9 +142,9 @@ def run_cases():
             tmp,
             "import std;\n"
             "import std.linalg;\n"
-            "let v: std.linalg.Vector = std.linalg.Vector.new(std.tensor.zeros([3], \"f64\"));\n"
+            "let v: std.linalg.Vector = std.linalg.Vector.new(std.tensor.zeros([3], std.tensor.DType.F64));\n"
             "std.console.write_line(str(v.len()));\n"
-            "let m: std.linalg.Matrix = std.linalg.Matrix.new(std.tensor.zeros([2, 3], \"f64\"));\n"
+            "let m: std.linalg.Matrix = std.linalg.Matrix.new(std.tensor.zeros([2, 3], std.tensor.DType.F64));\n"
             "std.console.write_line(str(m.rows()));\n",
             ["3", "2"],
         )
@@ -153,7 +153,7 @@ def run_cases():
             tmp,
             "import std as s;\n"
             "import std.linalg;\n"
-            "let v: s.linalg.Vector = s.linalg.Vector.new(std.tensor.zeros([3], \"f64\"));\n"
+            "let v: s.linalg.Vector = s.linalg.Vector.new(std.tensor.zeros([3], std.tensor.DType.F64));\n"
             "std.console.write_line(str(v.len()));\n",
             ["3"],
         )

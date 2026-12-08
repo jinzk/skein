@@ -80,18 +80,7 @@ bool nonnegative_int_list_arg(struct value_t *value, const char *what,
 
 bool dtype_arg(struct value_t *value, tensor_dtype &dtype,
                tensor_error &error) {
-    if (!value || value->type != T_string) {
-        error.set("tensor.dtype_mismatch", "dtype must be a string");
-        return false;
-    }
-    const char *name = ((struct string_value_t *)value)->value;
-    if (!tensor_dtype_parse(name, &dtype)) {
-        error.set("tensor.unsupported_dtype",
-                  std::string("unsupported tensor dtype: ") +
-                      (name ? name : ""));
-        return false;
-    }
-    return true;
+    return tensor_dtype_enum_arg(value, dtype, error);
 }
 
 bool optional_dtype(const std::vector<struct value_t *> &args,

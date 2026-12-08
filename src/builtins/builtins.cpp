@@ -1416,6 +1416,9 @@ struct value_t *call_builtin_inner(int functype,
         return call_tensor_builtin(functype, args);
     if (functype >= B_tensor_sum_axis && functype <= B_tensor_top_k)
         return call_tensor_builtin(functype, args);
+    if (functype == B_tensor_dtype_name ||
+        functype == B_tensor_dtype_from_string)
+        return call_tensor_builtin(functype, args);
     if (functype == B_tensor_call || functype == B_tensor_has_op ||
         functype == B_tensor_ops || functype == B_tensor_plugin_load ||
         functype == B_tensor_plugin_unload ||

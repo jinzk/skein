@@ -1246,6 +1246,9 @@ const TypeNode *tcp_listener_type() {
     return type_builtin(TYPE_TCP_LISTENER);
 }
 const TypeNode *udp_socket_type() { return type_builtin(TYPE_UDP_SOCKET); }
+const TypeNode *tensor_dtype_type() {
+    return type_named("std.tensor", "DType");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -1857,12 +1860,15 @@ const TypeNode *builtin_function_type(int functype) {
                 type_container(TYPE_PAIR, {real(), real()}));
         case B_tensor_zeros:
             return poly_builtin(
-                {poly_list(integer()), text()}, tensor_type(), 1);
+                {poly_list(integer()), tensor_dtype_type()}, tensor_type(),
+                1);
         case B_tensor_full:
             return poly_builtin(
-                {poly_list(integer()), num(), text()}, tensor_type(), 1);
+                {poly_list(integer()), num(), tensor_dtype_type()},
+                tensor_type(), 1);
         case B_tensor_from_list:
-            return poly_builtin({any_type(), text()}, tensor_type(), 1);
+            return poly_builtin({any_type(), tensor_dtype_type()},
+                                tensor_type(), 1);
         case B_tensor_copy:
             return builtin_sig({tensor_type()}, tensor_type());
         case B_tensor_shape:
@@ -1872,7 +1878,11 @@ const TypeNode *builtin_function_type(int functype) {
         case B_tensor_numel:
             return builtin_sig({tensor_type()}, integer());
         case B_tensor_dtype:
+            return builtin_sig({tensor_type()}, tensor_dtype_type());
+        case B_tensor_dtype_name:
             return builtin_sig({tensor_type()}, text());
+        case B_tensor_dtype_from_string:
+            return builtin_sig({text()}, tensor_dtype_type());
         case B_tensor_is_contiguous:
             return builtin_sig({tensor_type()}, boolean());
         case B_tensor_get:
@@ -1914,7 +1924,8 @@ const TypeNode *builtin_function_type(int functype) {
                                 poly_list(tensor_type()), 2);
         case B_tensor_dequantize_symmetric:
             return poly_builtin(
-                {tensor_type(), tensor_type(), integer(), text()},
+                {tensor_type(), tensor_type(), integer(),
+                 tensor_dtype_type()},
                 tensor_type(), 3);
         case B_tensor_unfold2d:
             return poly_builtin(
@@ -1924,7 +1935,7 @@ const TypeNode *builtin_function_type(int functype) {
         case B_tensor_matmul_i8_scaled:
             return poly_builtin(
                 {tensor_type(), tensor_type(), tensor_type(), integer(),
-                 type_nullable(tensor_type()), text()},
+                 type_nullable(tensor_type()), tensor_dtype_type()},
                 tensor_type(), 4);
         case B_tensor_to_list:
             return builtin_sig({tensor_type()}, poly_list(any_type()));
@@ -1939,7 +1950,8 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig(
                 {tensor_type(), poly_list(integer())}, tensor_type());
         case B_tensor_astype:
-            return builtin_sig({tensor_type(), text()}, tensor_type());
+            return builtin_sig({tensor_type(), tensor_dtype_type()},
+                               tensor_type());
         case B_tensor_add:
         case B_tensor_sub:
         case B_tensor_mul:
@@ -1995,14 +2007,17 @@ const TypeNode *builtin_function_type(int functype) {
         case B_tensor_to_bytes:
             return builtin_sig({tensor_type()}, bytes_type());
         case B_tensor_from_bytes:
-            return poly_builtin({bytes_type(), text()}, tensor_type(), 1);
+            return poly_builtin({bytes_type(), tensor_dtype_type()},
+                                tensor_type(), 1);
         case B_tensor_rand:
         case B_tensor_randn:
-            return poly_builtin({poly_list(integer()), text()}, tensor_type(),
-                                1);
+            return poly_builtin(
+                {poly_list(integer()), tensor_dtype_type()}, tensor_type(),
+                1);
         case B_tensor_randint:
             return poly_builtin(
-                {poly_list(integer()), integer(), integer(), text()},
+                {poly_list(integer()), integer(), integer(),
+                 tensor_dtype_type()},
                 tensor_type(), 1);
         case B_tensor_seed:
             return builtin_sig({integer()}, boolean());

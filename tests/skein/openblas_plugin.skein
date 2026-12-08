@@ -62,7 +62,7 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.math.abs(imaginary[1]) < 0.000000001);
 
   let a32 = std.tensor.from_list(
-    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "f32");
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], std.tensor.DType.F32);
   let factors32 = linalg.qr(Matrix.new(a32));
   ts_true(std.tensor.all_close(
     std.tensor.matmul(factors32[0].to_tensor(), factors32[1].to_tensor()),
@@ -81,10 +81,10 @@ ts_test("OpenBLAS tensor plugin", func() {
     decomp32[2].to_tensor());
   ts_true(std.tensor.all_close(svd32, a32));
 
-  let symmetric32 = linalg.matrix([[2.0, 1.0], [1.0, 2.0]], "f32");
+  let symmetric32 = linalg.matrix([[2.0, 1.0], [1.0, 2.0]], std.tensor.DType.F32);
   let eigen32 = linalg.eigh(symmetric32);
   ts_true(std.tensor.all_close(
-    eigen32[0].to_tensor(), std.tensor.from_list([1.0, 3.0], "f32")));
+    eigen32[0].to_tensor(), std.tensor.from_list([1.0, 3.0], std.tensor.DType.F32)));
   let eigvals32 = linalg.eigvals(symmetric32);
   ts_eq(std.list.sort(std.tensor.to_list(eigvals32[0].to_tensor())),
         [1.0, 3.0]);
@@ -128,11 +128,11 @@ ts_test("OpenBLAS tensor plugin", func() {
     ls_x.to_tensor(),
     std.tensor.from_list([0.6666666666666666, 0.5])));
   let ls_a32 = linalg.matrix(
-    [[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]], "f32");
-  let ls_b32 = linalg.vector([1.0, 2.0, 2.0], "f32");
+    [[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]], std.tensor.DType.F32);
+  let ls_b32 = linalg.vector([1.0, 2.0, 2.0], std.tensor.DType.F32);
   ts_true(std.tensor.all_close(
     linalg.least_squares(ls_a32, ls_b32).to_tensor(),
-    std.tensor.from_list([0.6666666666666666, 0.5], "f32")));
+    std.tensor.from_list([0.6666666666666666, 0.5], std.tensor.DType.F32)));
   let rank_a = linalg.matrix([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]]);
   let rank_x = linalg.least_squares(rank_a, linalg.vector([1.0, 2.0, 3.0]));
   ts_true(std.tensor.all_close(
@@ -156,12 +156,12 @@ ts_test("OpenBLAS tensor plugin", func() {
           0.000000001);
 
   let af = std.tensor.from_list(
-    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], "f32");
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], std.tensor.DType.F32);
   let bf = std.tensor.from_list(
-    [[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]], "f32");
+    [[7.0, 8.0], [9.0, 10.0], [11.0, 12.0]], std.tensor.DType.F32);
   let cf = std.tensor.call("openblas.matmul_f32", [af, bf]);
   ts_true(std.tensor.all_close(
-    cf, std.tensor.from_list([[58.0, 64.0], [139.0, 154.0]], "f32")));
+    cf, std.tensor.from_list([[58.0, 64.0], [139.0, 154.0]], std.tensor.DType.F32)));
 
   let op = std.tensor.bind("openblas.matmul");
   ts_eq(std.tensor.to_list(std.tensor.call_bound(op, [a, b])),
@@ -181,7 +181,7 @@ ts_test("OpenBLAS tensor plugin", func() {
         "openblas.matmul_f32");
   ts_true(std.tensor.all_close(
     std.tensor.matmul(af, bf),
-    std.tensor.from_list([[58.0, 64.0], [139.0, 154.0]], "f32")));
+    std.tensor.from_list([[58.0, 64.0], [139.0, 154.0]], std.tensor.DType.F32)));
 
   ts_eq(std.tensor.set_backend("solve", "openblas.solve"),
         "openblas.solve");
@@ -201,14 +201,14 @@ ts_test("OpenBLAS tensor plugin", func() {
     std.tensor.matmul(system.to_tensor(), inverted.to_tensor()),
     std.tensor.from_list([[1.0, 0.0], [0.0, 1.0]])));
 
-  let system32 = linalg.matrix([[4.0, 3.0], [6.0, 3.0]], "f32");
-  let rhs32 = linalg.matrix([[10.0, 1.0], [12.0, 0.0]], "f32");
+  let system32 = linalg.matrix([[4.0, 3.0], [6.0, 3.0]], std.tensor.DType.F32);
+  let rhs32 = linalg.matrix([[10.0, 1.0], [12.0, 0.0]], std.tensor.DType.F32);
   ts_eq(std.tensor.set_backend(
          "solve", "openblas.solve_f32", {"dtype": "f32"}),
        "openblas.solve_f32");
   ts_true(std.tensor.all_close(
     linalg.solve(system32, rhs32).to_tensor(),
-    std.tensor.from_list([[1.0, -0.5], [2.0, 1.0]], "f32")));
+    std.tensor.from_list([[1.0, -0.5], [2.0, 1.0]], std.tensor.DType.F32)));
   ts_eq(std.tensor.set_backend(
          "inverse", "openblas.inverse_f32", {"dtype": "f32"}),
        "openblas.inverse_f32");
@@ -273,14 +273,14 @@ ts_test("OpenBLAS tensor plugin", func() {
 
   let ca32 = linalg.complex_matrix(
     [[2.0, 1.0], [0.0, 1.0]],
-    [[1.0, 0.0], [0.0, -1.0]], "f32");
+    [[1.0, 0.0], [0.0, -1.0]], std.tensor.DType.F32);
   let known32 = linalg.complex_matrix(
     [[1.0, 2.0], [3.0, 4.0]],
-    [[0.5, -1.0], [2.0, 1.5]], "f32");
+    [[0.5, -1.0], [2.0, 1.5]], std.tensor.DType.F32);
   ts_true(linalg.complex_solve(ca32, ca32.matmul(known32))
     .all_close(known32));
   let cdet32 = linalg.complex_det(linalg.complex_matrix(
-    [[1.0, 0.0], [0.0, 3.0]], [[2.0, 0.0], [0.0, -1.0]], "f32"));
+    [[1.0, 0.0], [0.0, 3.0]], [[2.0, 0.0], [0.0, -1.0]], std.tensor.DType.F32));
   ts_true(std.math.abs(cdet32.re - 5.0) < 0.00001);
   ts_true(std.math.abs(cdet32.im - 5.0) < 0.00001);
 
@@ -290,7 +290,7 @@ ts_test("OpenBLAS tensor plugin", func() {
     std.tensor.transpose(lower.to_tensor()));
   ts_true(std.tensor.all_close(
     std.tensor.matmul(lower.to_tensor(), lower_t), spd.to_tensor()));
-  let spd32 = linalg.matrix([[4.0, 2.0], [2.0, 3.0]], "f32");
+  let spd32 = linalg.matrix([[4.0, 2.0], [2.0, 3.0]], std.tensor.DType.F32);
   let lower32 = linalg.cholesky(spd32);
   let lower32_t = std.tensor.contiguous(
     std.tensor.transpose(lower32.to_tensor()));
@@ -309,9 +309,9 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.math.abs(linalg.logdet(spd) - std.math.log(8.0)) <
           0.000000001);
   ts_true(std.tensor.all_close(
-    linalg.cholesky_solve_vector(spd32, linalg.vector([8.0, 8.0], "f32"))
+    linalg.cholesky_solve_vector(spd32, linalg.vector([8.0, 8.0], std.tensor.DType.F32))
       .to_tensor(),
-    std.tensor.from_list([1.0, 2.0], "f32")));
+    std.tensor.from_list([1.0, 2.0], std.tensor.DType.F32)));
   ts_true(std.math.abs(
     linalg.logdet(spd32) - std.math.log(8.0)) < 0.00001);
 

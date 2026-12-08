@@ -874,14 +874,16 @@ std.console.write_line(str(std.tensor.to_list(col2))); // [9.0, 5.0]
 API：
 
 ```text
-tensor.zeros(shape, dtype = "f64")        -> tensor
-tensor.full(shape, value, dtype = "f64")  -> tensor
-tensor.from_list(values, dtype = "f64")   -> tensor
+tensor.zeros(shape, dtype = std.tensor.DType.F64)        -> tensor
+tensor.full(shape, value, dtype = std.tensor.DType.F64)  -> tensor
+tensor.from_list(values, dtype = std.tensor.DType.F64)   -> tensor
 tensor.copy(t)                            -> tensor
 
 tensor.shape(t)                           -> list[int]
 tensor.rank(t)                            -> int
-tensor.dtype(t)                           -> string
+tensor.dtype(t)                           -> std.tensor.DType
+tensor.dtype_name(t)                      -> string
+tensor.dtype_from_string(text)            -> std.tensor.DType
 tensor.strides(t)                         -> list[int]
 tensor.numel(t)                           -> int
 tensor.is_contiguous(t)                   -> bool
@@ -899,7 +901,6 @@ tensor.transpose(t)                       -> tensor
 tensor.reshape(t, shape)                  -> tensor
 tensor.contiguous(t)                      -> tensor
 tensor.astype(t, dtype)                   -> tensor
-
 tensor.add(a, b) / sub / mul / div        -> tensor
 tensor.neg(t) / scale(t, factor)          -> tensor
 tensor.sum(t) / mean(t) / min(t) / max(t) -> number
@@ -963,10 +964,11 @@ tensor.backends()                         -> list[dict]
 
 规则：
 
-- dtype 为 `"f32"` / `"f64"` / `"f16"` / `"bf16"` / `"i8"` / `"i16"` /
-  `"i32"` / `"i64"`，以及交错的 `"complex64"` / `"complex128"`（`"c64"` /
-  `"c128"`、`"int8"` / `"int16"` / `"half"` / `"float16"` / `"bfloat16"` 为别名），
-  默认 `"f64"`；`i16` / `f16` / `bf16` 使用 2 字节存储，`i16` 读写按有符号整数转换；
+- dtype 使用 `std.tensor.DType`：`F32` / `F64` / `F16` / `BF16` / `I8` /
+  `I16` / `I32` / `I64`，以及 `C64` / `C128`；默认
+  `std.tensor.DType.F64`；`I16` / `F16` / `BF16` 使用 2 字节存储，`I16`
+  读写按有符号整数转换；字符串别名（`int16` / `half` / `bfloat16` 等）通过
+  `std.tensor.dtype_from_string(text)` 转换；
 - shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
 - 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
 - `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
@@ -1180,8 +1182,8 @@ API：
 ```text
 Vector.new(t)               -> Vector   // rank 1 校验
 Matrix.new(t)               -> Matrix   // rank 2 校验
-linalg.vector(values, dtype = "f64") -> Vector
-linalg.matrix(rows, dtype = "f64")   -> Matrix
+linalg.vector(values, dtype = std.tensor.DType.F64) -> Vector
+linalg.matrix(rows, dtype = std.tensor.DType.F64)   -> Matrix
 
 v.len() / v.to_tensor() / v.contiguous()
 v.get(i)                    -> number
@@ -1223,7 +1225,7 @@ linalg.det(m)               -> number
 linalg.solve(a, b)          -> Matrix
 linalg.solve_vector(a, b)   -> Vector
 linalg.inverse(a)           -> Matrix
-linalg.identity(n, dtype = "f64") -> Matrix
+linalg.identity(n, dtype = std.tensor.DType.F64) -> Matrix
 linalg.diag(v)              -> Matrix
 
 ComplexVector.new(re: Vector, im: Vector) -> ComplexVector
@@ -1530,7 +1532,8 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
 - `nn.gumbel_softmax(logits[, temperature[, hard]])` 返回 Gumbel-softmax
   样本；`hard = true` 时返回 one-hot；temperature 必须为正；
 - `nn.one_hot(indices, classes[, dtype])` 返回 `len(indices) x classes`
-  的 one-hot Matrix，索引越界报 `nn.index`，默认 dtype 为 `"f64"`；
+  的 one-hot Matrix，索引越界报 `nn.index`，默认 dtype 为
+  `std.tensor.DType.F64`；
 - `nn.layer_norm(x[, eps[, weight[, bias]]])` 按行做 layer normalization，
   默认 `eps = 1e-5`；weight / bias 长度必须等于列数，非 null 时应用 affine；
 - `nn.rms_norm(x[, eps[, weight]])` 按行做 RMS normalization，默认
@@ -1637,7 +1640,7 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   tensor；`cross_entropy_tensor` 要求 logits rank-2、targets rank-1；
 - `padding_mask` / `causal_mask` / `sliding_window_mask` /
   `sinusoidal_position_encoding` / `alibi_bias` 接受可选 `dtype`，默认
-  `"f64"`，便于低精度模型复用同 dtype 的 mask / bias；
+  `std.tensor.DType.F64`，便于低精度模型复用同 dtype 的 mask / bias；
 - `linear_tensor(x, weight[, bias])` 接受 tensor 权重并复用
   `linear_batch`；`activation_tensor(x[, name])` 提供 tensor-first
   `relu` / `silu` / `gelu` / `tanh` / `sigmoid`；
@@ -2164,9 +2167,9 @@ complex64 / complex128 不支持
 ```
 
 ```text
-std.array.new(values, dtype = "f64")       -> Array
-std.array.zeros(n, dtype = "f64")          -> Array
-std.array.full(n, value, dtype = "f64")    -> Array
+std.array.new(values, dtype = std.tensor.DType.F64)       -> Array
+std.array.zeros(n, dtype = std.tensor.DType.F64)          -> Array
+std.array.full(n, value, dtype = std.tensor.DType.F64)    -> Array
 std.array.from_tensor(t)                   -> Array
 std.array.to_tensor(a)                     -> tensor
 std.array.len(a)                           -> int
@@ -2182,7 +2185,7 @@ std.array.copy(a)                          -> Array
 `Array` 也提供同名方法：
 
 ```skein
-let a = std.array.new([1, 2, 3], "i16");
+let a = std.array.new([1, 2, 3], std.tensor.DType.I16);
 a.len();
 a.get(0);
 a.set(0, 5);
@@ -2192,7 +2195,8 @@ a.to_list();
 
 规则：
 
-- `new` / `zeros` / `full` 必须显式指定低精度 dtype；默认 `"f64"`；
+- `new` / `zeros` / `full` 必须显式指定低精度 dtype；默认
+  `std.tensor.DType.F64`；
 - `from_tensor` 只接受 rank-1 且实数数值 dtype 的 tensor；
 - `set` / `slice` / `astype` / `copy` 返回新 `Array`，不修改原值；底层 tensor 继续使用 COW；
 - 索引和切片越界报 `tensor.index`，写入越界报 `tensor.overflow`；
@@ -6151,6 +6155,7 @@ std.array.from_tensor
 std.array.to_tensor
 std.array.len
 std.array.dtype
+std.array.dtype_name
 std.array.get
 std.array.set
 std.array.slice
@@ -6324,6 +6329,8 @@ std.tensor.copy
 std.tensor.shape
 std.tensor.rank
 std.tensor.dtype
+std.tensor.dtype_name
+std.tensor.dtype_from_string
 std.tensor.strides
 std.tensor.numel
 std.tensor.is_contiguous

@@ -33,8 +33,8 @@ ts_test("linalg softmax helpers", func() {
     std.math.log(probabilities.get(2)) - log_probabilities.get(2)) <
     0.000000001);
 
-  let f32_logits = linalg.vector([1.0, 2.0, 3.0], "f32");
-  ts_eq(std.tensor.dtype(nn.softmax(f32_logits).to_tensor()), "f32");
+  let f32_logits = linalg.vector([1.0, 2.0, 3.0], std.tensor.DType.F32);
+  ts_eq(std.tensor.dtype_name(nn.softmax(f32_logits).to_tensor()), "f32");
   ts_eq(std.tensor.to_list(nn.softmax(linalg.vector([])).to_tensor()),
         []);
 });
@@ -49,8 +49,8 @@ ts_test("linalg argmax argmin one_hot", func() {
   ts_eq(std.tensor.to_list(
           nn.one_hot(linalg.vector([0.0, 2.0]), 3).to_tensor()),
         [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
-  ts_eq(std.tensor.dtype(
-          nn.one_hot(linalg.vector([1.0]), 2, "f32").to_tensor()), "f32");
+  ts_eq(std.tensor.dtype_name(
+          nn.one_hot(linalg.vector([1.0]), 2, std.tensor.DType.F32).to_tensor()), "f32");
   ts_eq(linalg_error_kind(func() {
     nn.one_hot(linalg.vector([3.0]), 2);
   }), "nn.index");
@@ -72,8 +72,8 @@ ts_test("linalg layer and rms norm", func() {
   let rms_scale = std.math.sqrt(12.5 + 0.00001);
   ts_true(std.math.abs(rms.get(0, 0) - 3.0 / rms_scale) < 0.00001);
   ts_true(std.math.abs(rms.get(0, 1) - 4.0 / rms_scale) < 0.00001);
-  ts_eq(std.tensor.dtype(
-          nn.layer_norm(linalg.matrix([[1.0, 2.0]], "f32")).to_tensor()),
+  ts_eq(std.tensor.dtype_name(
+          nn.layer_norm(linalg.matrix([[1.0, 2.0]], std.tensor.DType.F32)).to_tensor()),
         "f32");
   ts_eq(std.tensor.shape(
           nn.layer_norm(linalg.matrix([[], []])).to_tensor()), [2, 0]);
@@ -292,8 +292,8 @@ ts_test("nn penalties and initialization", func() {
   std.random.seed(7);
   let xavier = nn.xavier_uniform(4, 3);
   ts_eq(std.tensor.shape(xavier.to_tensor()), [3, 4]);
-  let kaiming = nn.kaiming_uniform(4, 3, "f32");
-  ts_eq(std.tensor.dtype(kaiming.to_tensor()), "f32");
+  let kaiming = nn.kaiming_uniform(4, 3, std.tensor.DType.F32);
+  ts_eq(std.tensor.dtype_name(kaiming.to_tensor()), "f32");
   ts_eq(std.tensor.shape(kaiming.to_tensor()), [3, 4]);
 });
 
@@ -596,7 +596,7 @@ ts_test("nn transformer cached decode", func() {
     position_embedding: linalg.matrix(
       [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
   };
-  let tokens = std.tensor.from_list([0, 1, 2], "i32");
+  let tokens = std.tensor.from_list([0, 1, 2], std.tensor.DType.I32);
   let full = std.tensor.to_list(model.forward(tokens));
 
   let cache = model.new_cache(1);
@@ -604,9 +604,9 @@ ts_test("nn transformer cached decode", func() {
   ts_eq(std.tensor.shape(cache[0]["keys"])[1], 0);
 
   let step0 = model.forward_cached(
-    std.tensor.from_list([0], "i32"), cache);
+    std.tensor.from_list([0], std.tensor.DType.I32), cache);
   let step1 = model.forward_cached(
-    std.tensor.from_list([1], "i32"), step0["cache"]);
+    std.tensor.from_list([1], std.tensor.DType.I32), step0["cache"]);
   ts_eq(std.tensor.shape(step1["cache"][0]["keys"])[1], 2);
   let decoded = std.tensor.to_list(step0["logits"]);
   let expected = [full[0], full[1], full[2], full[3]];
@@ -624,7 +624,7 @@ ts_test("nn transformer cached decode", func() {
   }
 
   let batched = model.forward(
-    std.tensor.from_list([[0, 1], [2, 3]], "i32"));
+    std.tensor.from_list([[0, 1], [2, 3]], std.tensor.DType.I32));
   ts_eq(std.tensor.shape(batched), [2, 2, 4]);
 
   let state = model.state_dict();
@@ -659,7 +659,7 @@ ts_test("nn transformer generation", func() {
     position_embedding: linalg.matrix(
       [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
   };
-  let prompt = std.tensor.from_list([0], "i32");
+  let prompt = std.tensor.from_list([0], std.tensor.DType.I32);
   let generated = model.generate(prompt, 3);
   ts_eq(std.tensor.shape(generated), [4]);
   let values = std.tensor.to_list(generated);
@@ -674,19 +674,19 @@ ts_test("nn transformer generation", func() {
   ts_eq(std.tensor.to_list(none), [0]);
 
   let prefill = model.prefill(
-    std.tensor.from_list([0, 1, 2], "i32"));
+    std.tensor.from_list([0, 1, 2], std.tensor.DType.I32));
   ts_eq(std.tensor.shape(prefill["logits"]), [3, 4]);
   ts_eq(std.tensor.shape(prefill["cache"][0]["keys"])[1], 3);
 
   let beam_batch = model.generate_beam_batch(
-    std.tensor.from_list([[0], [1]], "i32"), 2, 1);
+    std.tensor.from_list([[0], [1]], std.tensor.DType.I32), 2, 1);
   ts_eq((beam_batch).length(), 2);
   ts_eq(std.tensor.to_list(beam_batch[0]),
         std.tensor.to_list(model.generate_beam(
-          std.tensor.from_list([0], "i32"), 2, 1)));
+          std.tensor.from_list([0], std.tensor.DType.I32), 2, 1)));
   ts_eq(std.tensor.to_list(beam_batch[1]),
         std.tensor.to_list(model.generate_beam(
-          std.tensor.from_list([1], "i32"), 2, 1)));
+          std.tensor.from_list([1], std.tensor.DType.I32), 2, 1)));
 });
 
 ts_test("nn transformer batched generation", func() {
@@ -715,14 +715,14 @@ ts_test("nn transformer batched generation", func() {
     position_embedding: linalg.matrix(
       [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
   };
-  let prompt = std.tensor.from_list([[0, 1], [2, 3]], "i32");
+  let prompt = std.tensor.from_list([[0, 1], [2, 3]], std.tensor.DType.I32);
   let batched = model.generate_batch(prompt, 2);
   ts_eq(std.tensor.shape(batched), [2, 4]);
 
   let single0 = std.tensor.to_list(model.generate(
-    std.tensor.from_list([0, 1], "i32"), 2));
+    std.tensor.from_list([0, 1], std.tensor.DType.I32), 2));
   let single1 = std.tensor.to_list(model.generate(
-    std.tensor.from_list([2, 3], "i32"), 2));
+    std.tensor.from_list([2, 3], std.tensor.DType.I32), 2));
   let flat = std.tensor.to_list(batched);
   let i = 0;
   while (i < 4) {
@@ -772,7 +772,7 @@ ts_test("nn beam search length penalty and generate_beam", func() {
     position_embedding: linalg.matrix(
       [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
   };
-  let prompt = std.tensor.from_list([0], "i32");
+  let prompt = std.tensor.from_list([0], std.tensor.DType.I32);
   let greedy = model.generate(prompt, 3);
   let beam = model.generate_beam(prompt, 3, 1);
   ts_eq(std.tensor.to_list(beam), std.tensor.to_list(greedy));
@@ -1085,7 +1085,7 @@ ts_test("nn extra activations and positional encoding", func() {
 ts_test("nn embedding batch and extra layers", func() {
   let table = linalg.matrix([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]);
   let embedding = Embedding { table: table };
-  let indices = std.tensor.from_list([[0, 1], [2, 0]], "i32");
+  let indices = std.tensor.from_list([[0, 1], [2, 0]], std.tensor.DType.I32);
   let looked = embedding.forward_batch(indices);
   ts_eq(std.tensor.shape(looked), [2, 2, 2]);
   ts_eq(std.tensor.to_list(looked),
@@ -1150,7 +1150,7 @@ ts_test("nn packed int8 linear", func() {
     [1.0, 0.0], [0.0, 2.0], [1.0, 1.0]
   ]);
   let packed = nn.quantize_linear_weight(weight, 8);
-  ts_eq(std.tensor.dtype(packed["values"].to_tensor()), "i8");
+  ts_eq(std.tensor.dtype_name(packed["values"].to_tensor()), "i8");
   ts_eq(std.tensor.shape(packed["values"].to_tensor()), [3, 2]);
   ts_eq(packed["scale"].len(), 2);
 
@@ -1180,36 +1180,36 @@ ts_test("nn packed int8 linear", func() {
 
 ts_test("nn low precision layers", func() {
   let x = Matrix.new(std.tensor.from_list(
-    [[1.0, 2.0], [3.0, 4.0]], "f16"));
+    [[1.0, 2.0], [3.0, 4.0]], std.tensor.DType.F16));
   let weight = Matrix.new(std.tensor.from_list(
-    [[1.0, 0.0], [0.0, 2.0]], "f16"));
-  let bias = Vector.new(std.tensor.from_list([0.5, 0.5], "f16"));
+    [[1.0, 0.0], [0.0, 2.0]], std.tensor.DType.F16));
+  let bias = Vector.new(std.tensor.from_list([0.5, 0.5], std.tensor.DType.F16));
   let projected = nn.linear(x, weight, bias);
-  ts_eq(std.tensor.dtype(projected.to_tensor()), "f16");
+  ts_eq(std.tensor.dtype_name(projected.to_tensor()), "f16");
   ts_eq(std.tensor.to_list(projected.to_tensor()),
         [1.5, 4.5, 3.5, 8.5]);
 
   let normalized = nn.layer_norm(x);
-  ts_eq(std.tensor.dtype(normalized.to_tensor()), "f16");
+  ts_eq(std.tensor.dtype_name(normalized.to_tensor()), "f16");
 
   let image = std.tensor.from_list(
-    [[[[1.0, 2.0], [3.0, 4.0]]]], "f16");
+    [[[[1.0, 2.0], [3.0, 4.0]]]], std.tensor.DType.F16);
   let kernel = std.tensor.from_list(
-    [[[[1.0, 0.0], [0.0, 1.0]]]], "f16");
+    [[[[1.0, 0.0], [0.0, 1.0]]]], std.tensor.DType.F16);
   let conv = nn.conv2d(image, kernel);
-  ts_eq(std.tensor.dtype(conv), "f16");
+  ts_eq(std.tensor.dtype_name(conv), "f16");
   ts_eq(std.tensor.to_list(conv), [5.0]);
 
   let bf_x = Matrix.new(std.tensor.from_list(
-    [[1.0, 2.0]], "bf16"));
+    [[1.0, 2.0]], std.tensor.DType.BF16));
   let bf_w = Matrix.new(std.tensor.from_list(
-    [[1.0, 0.0], [0.0, 2.0]], "bf16"));
+    [[1.0, 0.0], [0.0, 2.0]], std.tensor.DType.BF16));
   let bf_out = nn.linear(bf_x, bf_w);
-  ts_eq(std.tensor.dtype(bf_out.to_tensor()), "bf16");
+  ts_eq(std.tensor.dtype_name(bf_out.to_tensor()), "bf16");
   ts_eq(std.tensor.to_list(bf_out.to_tensor()), [1.0, 4.0]);
 
   let identity = Matrix.new(std.tensor.from_list(
-    [[1.0, 0.0], [0.0, 1.0]], "f16"));
+    [[1.0, 0.0], [0.0, 1.0]], std.tensor.DType.F16));
   let block = TransformerBlock {
     heads: 1,
     kv_heads: 1,
@@ -1226,21 +1226,21 @@ ts_test("nn low precision layers", func() {
   };
   let model = Transformer {
     embedding: Matrix.new(std.tensor.from_list(
-      [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0]], "f16")),
+      [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0]], std.tensor.DType.F16)),
     blocks: [block],
     final_norm: LayerNorm { eps: 0.00001, weight: null, bias: null },
     lm_head: Matrix.new(std.tensor.from_list(
-      [[1.0, 0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 0.0]], "f16")),
+      [[1.0, 0.0, 1.0, 2.0], [0.0, 1.0, 1.0, 0.0]], std.tensor.DType.F16)),
     position_embedding: Matrix.new(std.tensor.from_list(
-      [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]], "f16"))
+      [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]], std.tensor.DType.F16))
   };
-  let logits = model.forward(std.tensor.from_list([0, 1, 2], "i32"));
-  ts_eq(std.tensor.dtype(logits), "f16");
+  let logits = model.forward(std.tensor.from_list([0, 1, 2], std.tensor.DType.I32));
+  ts_eq(std.tensor.dtype_name(logits), "f16");
   ts_eq(std.tensor.shape(logits), [3, 4]);
   let cache = model.new_cache(1);
-  ts_eq(std.tensor.dtype(cache[0]["keys"]), "f16");
+  ts_eq(std.tensor.dtype_name(cache[0]["keys"]), "f16");
   let generated = model.generate(
-    std.tensor.from_list([0], "i32"), 2);
+    std.tensor.from_list([0], std.tensor.DType.I32), 2);
   ts_eq(std.tensor.shape(generated), [3]);
   ts_eq(std.tensor.to_list(generated)[0], 0);
 });
@@ -1293,21 +1293,21 @@ ts_test("nn tensor losses and dtype masks", func() {
     std.math.log(2.0)));
 
   let logits = std.tensor.from_list([[1.0, 2.0], [3.0, 1.0]]);
-  let labels = std.tensor.from_list([1, 0], "i32");
+  let labels = std.tensor.from_list([1, 0], std.tensor.DType.I32);
   ts_true(nn.cross_entropy_tensor(logits, labels) > 0.0);
 
-  ts_eq(std.tensor.dtype(
-          nn.padding_mask(linalg.vector([2, 1]), 2, "f16").to_tensor()),
+  ts_eq(std.tensor.dtype_name(
+          nn.padding_mask(linalg.vector([2, 1]), 2, std.tensor.DType.F16).to_tensor()),
         "f16");
-  ts_eq(std.tensor.dtype(
-          nn.causal_mask(2, 2, 0, "bf16").to_tensor()), "bf16");
-  ts_eq(std.tensor.dtype(
-          nn.sliding_window_mask(2, 2, 1, 0, "f32").to_tensor()), "f32");
-  ts_eq(std.tensor.dtype(
-          nn.sinusoidal_position_encoding(2, 4, 10000.0, "f16")
+  ts_eq(std.tensor.dtype_name(
+          nn.causal_mask(2, 2, 0, std.tensor.DType.BF16).to_tensor()), "bf16");
+  ts_eq(std.tensor.dtype_name(
+          nn.sliding_window_mask(2, 2, 1, 0, std.tensor.DType.F32).to_tensor()), "f32");
+  ts_eq(std.tensor.dtype_name(
+          nn.sinusoidal_position_encoding(2, 4, 10000.0, std.tensor.DType.F16)
             .to_tensor()), "f16");
-  ts_eq(std.tensor.dtype(
-          (nn.alibi_bias(1, 2, 2, 0, "f32"))[0].to_tensor()), "f32");
+  ts_eq(std.tensor.dtype_name(
+          (nn.alibi_bias(1, 2, 2, 0, std.tensor.DType.F32))[0].to_tensor()), "f32");
 });
 
 ts_test("nn quantized layers", func() {
@@ -1321,9 +1321,9 @@ ts_test("nn quantized layers", func() {
       x, weight, linalg.vector([0.5, 0.5])).to_tensor()));
 
   let batched = quantized.forward_tensor(
-    std.tensor.from_list([[[1.0, 2.0, 3.0]]], "f16"));
+    std.tensor.from_list([[[1.0, 2.0, 3.0]]], std.tensor.DType.F16));
   ts_eq(std.tensor.shape(batched), [1, 1, 2]);
-  ts_eq(std.tensor.dtype(batched), "f16");
+  ts_eq(std.tensor.dtype_name(batched), "f16");
 
   let state = quantized.state_dict();
   let restored = quantized.load_state_dict(state);
@@ -1353,7 +1353,7 @@ ts_test("nn quantized transformer block", func() {
   let x = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]);
   let out = block.forward(x);
   ts_eq(std.tensor.shape(out), [2, 2]);
-  ts_eq(std.tensor.dtype(out), "f64");
+  ts_eq(std.tensor.dtype_name(out), "f64");
   ts_eq(std.tensor.shape(
           block.forward(std.tensor.reshape(x, [1, 2, 2]))), [1, 2, 2]);
 

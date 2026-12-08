@@ -1467,6 +1467,9 @@ void structtype_install_builtin_enums() {
     install("std.bytes", "ByteOrder", {"Little", "Big"});
     install("std.net", "AddressFamily", {"Any", "Ipv4", "Ipv6"});
     install("std.net", "MulticastAction", {"Join", "Leave"});
+    install("std.tensor", "DType",
+            {"F32", "F64", "I32", "I64", "C64", "C128", "I8", "F16",
+             "BF16", "I16"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

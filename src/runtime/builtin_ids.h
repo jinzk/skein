@@ -717,7 +717,10 @@ enum bifs {
     /* Appended std.bytes byte-order parser. */
     B_bytes_byte_order,
     /* Appended std.net address-family parser. */
-    B_net_address_family
+    B_net_address_family,
+    /* Appended std.tensor dtype conversion helpers. */
+    B_tensor_dtype_name,
+    B_tensor_dtype_from_string
 };
 
 #endif

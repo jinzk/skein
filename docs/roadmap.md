@@ -75,6 +75,7 @@
 - 限定类型路径：类型注解、struct/enum 字面量、`Type.new(...)`、`is` / `as`、match pattern、`let` 解构和参数解构支持多级包路径（如 `aa.bb.T`、`std.linalg.Vector`），import 会注册完整可见路径别名并保留 namespace 的 logical package
 - `std.bytes.ByteOrder`：新增 native enum，`to_int` / `from_int` 改为 enum-only 字节序参数，补 `byte_order(text)` 解析入口和 enum 静态检查
 - `std.net.AddressFamily` / `MulticastAction`：TCP/UDP/resolve 的 family 和 membership mode 改为 enum，补 `address_family(text)` 解析入口与相关静态签名
+- `std.tensor.DType`：新增 native enum，`tensor.dtype()` 返回 `DType`，新增 `dtype_name` / `dtype_from_string`，tensor/array/linalg/nn/llm 的 dtype 参数与返回链路统一为 enum
 
 ---
 

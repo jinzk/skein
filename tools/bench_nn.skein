@@ -114,10 +114,10 @@ func check_results() {
     std.utils.die("conv2d_gemm result mismatch");
   }
 
-  let int_a = std.tensor.from_list([[100, 100], [100, 100]], "i8");
-  let int_b = std.tensor.from_list([[1, 0], [0, 1]], "i8");
+  let int_a = std.tensor.from_list([[100, 100], [100, 100]], std.tensor.DType.I8);
+  let int_b = std.tensor.from_list([[1, 0], [0, 1]], std.tensor.DType.I8);
   let int_expected = std.tensor.from_list(
-    [[100, 100], [100, 100]], "i32");
+    [[100, 100], [100, 100]], std.tensor.DType.I32);
   if (!std.tensor.all_close(
         std.tensor.matmul(int_a, int_b), int_expected)) {
     std.utils.die("i8 matmul result mismatch");
@@ -170,23 +170,23 @@ func main(options) {
     nn.quantized_conv2d_int8(image, kernel, null, 1, 1);
   }, iterations);
 
-  let int_a = std.tensor.full([128, 512], 1, "i8");
-  let int_b = std.tensor.full([512, 128], 1, "i8");
+  let int_a = std.tensor.full([128, 512], 1, std.tensor.DType.I8);
+  let int_b = std.tensor.full([512, 128], 1, std.tensor.DType.I8);
   let i8_ms = time_ms(func() {
     std.tensor.matmul(int_a, int_b);
   }, iterations);
 
   let half_a = std.tensor.astype(
-    std.tensor.full([128, 512], 0.5), "f16");
+    std.tensor.full([128, 512], 0.5), std.tensor.DType.F16);
   let half_b = std.tensor.astype(
-    std.tensor.full([512, 128], 0.5), "f16");
+    std.tensor.full([512, 128], 0.5), std.tensor.DType.F16);
   let f16_ms = time_ms(func() {
     std.tensor.matmul(half_a, half_b);
   }, iterations);
   let bf_a = std.tensor.astype(
-    std.tensor.full([128, 512], 0.5), "bf16");
+    std.tensor.full([128, 512], 0.5), std.tensor.DType.BF16);
   let bf_b = std.tensor.astype(
-    std.tensor.full([512, 128], 0.5), "bf16");
+    std.tensor.full([512, 128], 0.5), std.tensor.DType.BF16);
   let bf16_ms = time_ms(func() {
     std.tensor.matmul(bf_a, bf_b);
   }, iterations);
@@ -196,12 +196,12 @@ func main(options) {
   let wide_n = 256;
   let wide_f64_a = std.tensor.full([wide_m, wide_k], 0.5);
   let wide_f64_b = std.tensor.full([wide_k, wide_n], 0.5);
-  let wide_i8_a = std.tensor.full([wide_m, wide_k], 1, "i8");
-  let wide_i8_b = std.tensor.full([wide_k, wide_n], 1, "i8");
-  let wide_f16_a = std.tensor.astype(wide_f64_a, "f16");
-  let wide_f16_b = std.tensor.astype(wide_f64_b, "f16");
-  let wide_bf16_a = std.tensor.astype(wide_f64_a, "bf16");
-  let wide_bf16_b = std.tensor.astype(wide_f64_b, "bf16");
+  let wide_i8_a = std.tensor.full([wide_m, wide_k], 1, std.tensor.DType.I8);
+  let wide_i8_b = std.tensor.full([wide_k, wide_n], 1, std.tensor.DType.I8);
+  let wide_f16_a = std.tensor.astype(wide_f64_a, std.tensor.DType.F16);
+  let wide_f16_b = std.tensor.astype(wide_f64_b, std.tensor.DType.F16);
+  let wide_bf16_a = std.tensor.astype(wide_f64_a, std.tensor.DType.BF16);
+  let wide_bf16_b = std.tensor.astype(wide_f64_b, std.tensor.DType.BF16);
   let wide_f64_ms = time_ms(func() {
     std.tensor.matmul(wide_f64_a, wide_f64_b);
   }, iterations);

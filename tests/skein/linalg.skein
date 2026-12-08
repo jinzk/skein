@@ -62,10 +62,10 @@ ts_test("matrix identity and diag", func() {
   ts_eq(std.tensor.shape(i.to_tensor()), [3, 3]);
   ts_eq(std.tensor.to_list(i.to_tensor()),
         [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
-  ts_eq(std.tensor.dtype(i.to_tensor()), "f64");
+  ts_eq(std.tensor.dtype_name(i.to_tensor()), "f64");
 
-  let ii = linalg.identity(2, "i32");
-  ts_eq(std.tensor.dtype(ii.to_tensor()), "i32");
+  let ii = linalg.identity(2, std.tensor.DType.I32);
+  ts_eq(std.tensor.dtype_name(ii.to_tensor()), "i32");
   ts_eq(std.tensor.to_list(ii.to_tensor()), [1, 0, 0, 1]);
 
   let v = Vector.new(std.tensor.from_list([1.0, 2.0, 3.0]));
@@ -84,10 +84,8 @@ ts_test("matrix identity errors", func() {
   ts_eq(linalg_error_kind(func() {
     linalg.identity(-1);
   }), "tensor.shape");
-  ts_eq(linalg_error_kind(func() {
-    linalg.identity(2, "u8");
-  }), "tensor.unsupported_dtype");
-  ts_eq(std.tensor.dtype(linalg.identity(2, "i8").to_tensor()), "i8");
+  ts_eq(std.tensor.dtype_name(
+    linalg.identity(2, std.tensor.DType.I8).to_tensor()), "i8");
 });
 
 ts_test("matrix and vector operators", func() {
@@ -115,7 +113,7 @@ ts_test("matrix and vector operator errors", func() {
     a + Matrix.new(std.tensor.zeros([2, 3]));
   }), "tensor.shape_mismatch");
   ts_eq(linalg_error_kind(func() {
-    a + Matrix.new(std.tensor.zeros([2, 2], "i32"));
+    a + Matrix.new(std.tensor.zeros([2, 2], std.tensor.DType.I32));
   }), "tensor.dtype_mismatch");
   let v = Vector.new(std.tensor.from_list([1.0, 2.0]));
   ts_eq(linalg_error_kind(func() {
@@ -217,10 +215,10 @@ ts_test("linalg shape and dtype validation", func() {
     m.set_col(0, Vector.new(std.tensor.zeros([3])));
   }), "tensor.shape_mismatch");
   ts_eq(linalg_error_kind(func() {
-    m.set_row(0, Vector.new(std.tensor.zeros([3], "i32")));
+    m.set_row(0, Vector.new(std.tensor.zeros([3], std.tensor.DType.I32)));
   }), "tensor.dtype_mismatch");
   ts_eq(linalg_error_kind(func() {
-    m.set_col(0, Vector.new(std.tensor.zeros([2], "i32")));
+    m.set_col(0, Vector.new(std.tensor.zeros([2], std.tensor.DType.I32)));
   }), "tensor.dtype_mismatch");
 });
 
@@ -232,7 +230,7 @@ ts_test("vector dot product", func() {
     linalg.dot(a, Vector.new(std.tensor.from_list([1.0, 2.0])));
   }), "tensor.shape_mismatch");
   ts_eq(linalg_error_kind(func() {
-    linalg.dot(a, Vector.new(std.tensor.from_list([1, 2, 3], "i32")));
+    linalg.dot(a, Vector.new(std.tensor.from_list([1, 2, 3], std.tensor.DType.I32)));
   }), "tensor.dtype_mismatch");
 });
 
@@ -248,10 +246,10 @@ ts_test("matrix multiplication", func() {
 });
 
 ts_test("matrix multiplication with strided input", func() {
-  let raw = std.tensor.from_list([[1, 2], [3, 4]], "i32");
+  let raw = std.tensor.from_list([[1, 2], [3, 4]], std.tensor.DType.I32);
   let a = Matrix.new(std.tensor.transpose(raw));
   let b = Matrix.new(std.tensor.from_list(
-    [[5.0, 6.0], [7.0, 8.0]], "i32"));
+    [[5.0, 6.0], [7.0, 8.0]], std.tensor.DType.I32));
   let c = linalg.matmul(a, b);
   ts_eq(std.tensor.to_list(c.to_tensor()), [26, 30, 38, 44]);
 });
@@ -295,10 +293,10 @@ ts_test("matrix determinant dtype and shape errors", func() {
     linalg.det(Matrix.new(std.tensor.zeros([2, 3])));
   }), "linalg.not_square");
   ts_eq(linalg_error_kind(func() {
-    linalg.det(Matrix.new(std.tensor.zeros([2, 2], "i32")));
+    linalg.det(Matrix.new(std.tensor.zeros([2, 2], std.tensor.DType.I32)));
   }), "tensor.unsupported_dtype");
 
-  let f32 = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]], "f32"));
+  let f32 = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]], std.tensor.DType.F32));
   ts_true(std.math.abs(linalg.det(f32) + 2.0) < 0.00001);
 });
 
@@ -313,8 +311,8 @@ ts_test("matrix solve", func() {
   let result = linalg.solve(a, rhs);
   ts_true(linalg_close(result, [[1.0, -0.5], [2.0, 1.0]]));
 
-  let af = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]], "f32"));
-  let bf = Vector.new(std.tensor.from_list([10.0, 12.0], "f32"));
+  let af = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]], std.tensor.DType.F32));
+  let bf = Vector.new(std.tensor.from_list([10.0, 12.0], std.tensor.DType.F32));
   let xf = linalg.solve_vector(af, bf);
   ts_true(std.math.abs(std.tensor.get(xf.to_tensor(), 0) - 1.0) < 0.00001);
   ts_true(std.math.abs(std.tensor.get(xf.to_tensor(), 1) - 2.0) < 0.00001);
@@ -351,7 +349,7 @@ ts_test("matrix solve errors", func() {
     linalg.solve(a, Matrix.new(std.tensor.zeros([3, 1])));
   }), "tensor.shape_mismatch");
   ts_eq(linalg_error_kind(func() {
-    linalg.solve(a, Matrix.new(std.tensor.zeros([2, 1], "i32")));
+    linalg.solve(a, Matrix.new(std.tensor.zeros([2, 1], std.tensor.DType.I32)));
   }), "tensor.dtype_mismatch");
 });
 
@@ -373,7 +371,7 @@ ts_test("matrix inverse", func() {
     linalg.matmul(transposed, transposed_inv).to_tensor(),
     identity.to_tensor()));
 
-  let af = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]], "f32"));
+  let af = Matrix.new(std.tensor.from_list([[4.0, 3.0], [6.0, 3.0]], std.tensor.DType.F32));
   ts_eq(std.tensor.shape(linalg.inverse(af).to_tensor()), [2, 2]);
 });
 
@@ -387,7 +385,7 @@ ts_test("matrix inverse errors", func() {
     linalg.inverse(Matrix.new(std.tensor.zeros([2, 3])));
   }), "linalg.not_square");
   ts_eq(linalg_error_kind(func() {
-    linalg.inverse(Matrix.new(std.tensor.zeros([2, 2], "i32")));
+    linalg.inverse(Matrix.new(std.tensor.zeros([2, 2], std.tensor.DType.I32)));
   }), "tensor.unsupported_dtype");
 });
 
@@ -447,16 +445,16 @@ ts_test("linalg convenience constructors", func() {
   ts_eq(std.tensor.shape(m.to_tensor()), [2, 2]);
   ts_eq(std.tensor.to_list(m.to_tensor()), [1.0, 2.0, 3.0, 4.0]);
 
-  let mi = linalg.matrix([[1, 2], [3, 4]], "i32");
-  ts_eq(std.tensor.dtype(mi.to_tensor()), "i32");
+  let mi = linalg.matrix([[1, 2], [3, 4]], std.tensor.DType.I32);
+  ts_eq(std.tensor.dtype_name(mi.to_tensor()), "i32");
   ts_eq(std.tensor.to_list(mi.to_tensor()), [1, 2, 3, 4]);
 
   let v = linalg.vector([1, 2, 3]);
   ts_eq(v.len(), 3);
   ts_eq(std.tensor.to_list(v.to_tensor()), [1.0, 2.0, 3.0]);
 
-  let vi = linalg.vector([1, 2, 3], "i64");
-  ts_eq(std.tensor.dtype(vi.to_tensor()), "i64");
+  let vi = linalg.vector([1, 2, 3], std.tensor.DType.I64);
+  ts_eq(std.tensor.dtype_name(vi.to_tensor()), "i64");
   ts_eq(std.tensor.to_list(vi.to_tensor()), [1, 2, 3]);
 });
 
@@ -567,8 +565,8 @@ ts_test("complex constructors and views", func() {
   ts_eq(vector.get(1).im, 0.0);
   ts_eq(linalg.complex_vector_zeros(3).len(), 3);
 
-  let narrow = linalg.complex_matrix([[1.0]], [[2.0]], "f32");
-  ts_eq(std.tensor.dtype(narrow.real().to_tensor()), "f32");
+  let narrow = linalg.complex_matrix([[1.0]], [[2.0]], std.tensor.DType.F32);
+  ts_eq(std.tensor.dtype_name(narrow.real().to_tensor()), "f32");
   ts_eq(narrow.get(0, 0).im, 2.0);
 
   let a = linalg.complex_matrix(
@@ -591,7 +589,7 @@ ts_test("complex shape and dtype errors", func() {
   ts_eq(linalg_error_kind(func() {
     ComplexMatrix.new(
       linalg.matrix([[1.0]]),
-      linalg.matrix([[1]], "i32"));
+      linalg.matrix([[1]], std.tensor.DType.I32));
   }), "tensor.dtype_mismatch");
   ts_eq(linalg_error_kind(func() {
     ComplexVector.new(
@@ -627,9 +625,9 @@ ts_test("native qr fallback", func() {
     wide.to_tensor()));
 
   let tall32 = linalg.matrix(
-    [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], "f32");
+    [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], std.tensor.DType.F32);
   let qf = linalg.qr(tall32);
-  ts_eq(std.tensor.dtype(qf[0].to_tensor()), "f32");
+  ts_eq(std.tensor.dtype_name(qf[0].to_tensor()), "f32");
   ts_true(std.tensor.all_close(
     std.tensor.matmul(qf[0].to_tensor(), qf[1].to_tensor()),
     tall32.to_tensor()));
@@ -700,9 +698,9 @@ ts_test("native cholesky fallback", func() {
       lower, std.tensor.contiguous(std.tensor.transpose(lower))),
     spd.to_tensor()));
 
-  let spd32 = linalg.matrix([[4.0, 2.0], [2.0, 3.0]], "f32");
+  let spd32 = linalg.matrix([[4.0, 2.0], [2.0, 3.0]], std.tensor.DType.F32);
   let lower32 = linalg.cholesky(spd32).to_tensor();
-  ts_eq(std.tensor.dtype(lower32), "f32");
+  ts_eq(std.tensor.dtype_name(lower32), "f32");
   ts_true(std.tensor.all_close(
     std.tensor.matmul(
       lower32, std.tensor.contiguous(std.tensor.transpose(lower32))),
@@ -730,9 +728,9 @@ ts_test("native least squares fallback", func() {
   ts_true(linalg_near(minimum_norm.get(1), 0.4));
 
   let a32 = linalg.matrix(
-    [[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]], "f32");
-  let b32 = linalg.vector([1.0, 2.0, 2.0], "f32");
-  ts_eq(std.tensor.dtype(
+    [[1.0, 1.0], [1.0, 2.0], [1.0, 3.0]], std.tensor.DType.F32);
+  let b32 = linalg.vector([1.0, 2.0, 2.0], std.tensor.DType.F32);
+  ts_eq(std.tensor.dtype_name(
           linalg.least_squares(a32, b32).to_tensor()), "f32");
 
   ts_eq(linalg_error_kind(func() {

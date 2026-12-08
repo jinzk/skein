@@ -1,4 +1,5 @@
 #include "builtins_internal.h"
+#include "builtins_tensor_internal.h"
 
 #include "tensor_linalg.h"
 #include "tensor_op.h"
@@ -253,20 +254,10 @@ struct value_t *call_linalg_builtin(
             }
             tensor_dtype dtype = TENSOR_F64;
             if (args.size() == 2) {
-                if (!args[1] || args[1]->type != T_string) {
-                    tensor_error error;
-                    error.set("tensor.dtype_mismatch",
-                              "identity dtype must be a string");
+                tensor_error error;
+                if (!tensor_builtin::tensor_dtype_enum_arg(args[1], dtype,
+                                                           error))
                     return raise_linalg_error(error);
-                }
-                const char *name = ((struct string_value_t *)args[1])->value;
-                if (!tensor_dtype_parse(name, &dtype)) {
-                    tensor_error error;
-                    error.set("tensor.unsupported_dtype",
-                              std::string("unsupported tensor dtype: ") +
-                                  (name ? name : ""));
-                    return raise_linalg_error(error);
-                }
             }
             tensor_error error;
             tensor_storage_ptr result;

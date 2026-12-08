@@ -84,7 +84,7 @@ ts_test("llm transformer runtime", func() {
     position_embedding: linalg.matrix(
       [[0.1, 0.0], [0.0, 0.1], [0.1, 0.1], [0.0, 0.0]])
   };
-  let prompt = std.tensor.from_list([0, 1], "i32");
+  let prompt = std.tensor.from_list([0, 1], std.tensor.DType.I32);
   ts_eq(std.tensor.shape(model.forward(prompt)), [2, 4]);
   let state = model.prefill(prompt);
   ts_eq(std.tensor.shape(state["logits"]), [2, 4]);

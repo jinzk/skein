@@ -314,6 +314,8 @@ value_t *build_namespace_impl() {
         {"shape", B_tensor_shape},
         {"rank", B_tensor_rank},
         {"dtype", B_tensor_dtype},
+        {"dtype_name", B_tensor_dtype_name},
+        {"dtype_from_string", B_tensor_dtype_from_string},
         {"strides", B_tensor_strides},
         {"numel", B_tensor_numel},
         {"is_contiguous", B_tensor_is_contiguous},

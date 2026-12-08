@@ -344,7 +344,7 @@ package llm {
     return linalg.matrix(rows, dtype);
   }
 
-  export func kv_cache_new(dim: int, dtype: string = "f64"): KvCache {
+  export func kv_cache_new(dim: int, dtype: std.tensor.DType = std.tensor.DType.F64): KvCache {
     return KvCache {
       keys: Matrix.new(std.tensor.zeros([0, dim], dtype)),
       values: Matrix.new(std.tensor.zeros([0, dim], dtype))
@@ -380,7 +380,7 @@ package llm {
   }
 
   export func multi_layer_kv_cache_new(layers: int, dim: int,
-                                       dtype: string = "f64"): MultiLayerKvCache {
+                                       dtype: std.tensor.DType = std.tensor.DType.F64): MultiLayerKvCache {
     if (layers <= 0 || dim <= 0) {
       std.error.fail!(std.error.new(
         "nn.invalid_value",
@@ -511,7 +511,7 @@ package llm {
     let result = [];
     for (let beam in finished) {
       result = std.list.append(
-        result, linalg.vector(beam["tokens"], "f64"));
+        result, linalg.vector(beam["tokens"], std.tensor.DType.F64));
     }
     return result;
   }
@@ -583,14 +583,16 @@ package llm {
       return logits;
     }
 
-    func new_cache(self, batch: int, dtype: string = ""): list {
+    func new_cache(self, batch: int,
+                   dtype: std.tensor.DType? = null): list {
       if (batch <= 0) {
         std.error.fail!(std.error.new(
           "nn.invalid_value", "Transformer.new_cache requires batch > 0"));
       }
-      let resolved = dtype;
-      if (resolved == "") {
-        resolved = std.tensor.dtype(self.embedding.to_tensor());
+      let resolved: std.tensor.DType =
+        std.tensor.dtype(self.embedding.to_tensor());
+      if (dtype != null) {
+        resolved = dtype as std.tensor.DType;
       }
       let caches = [];
       for (let block in self.blocks) {
@@ -704,7 +706,7 @@ package llm {
         output.push(int(value));
       }
       if (max_new_tokens == 0) {
-        return std.tensor.from_list(output.build(), "i64");
+        return std.tensor.from_list(output.build(), std.tensor.DType.I64);
       }
       let state = self.prefill(prompt);
       let logits = Matrix.new(state["logits"]);
@@ -723,14 +725,14 @@ package llm {
           running = false;
         } else {
           let step = self.forward_cached(
-            std.tensor.from_list([next], "i32"), cache);
+            std.tensor.from_list([next], std.tensor.DType.I32), cache);
           cache = step["cache"];
           last = Vector.new(Matrix.new(step["logits"]).row(0).to_tensor());
           next = self._sample_token(
             last, strategy, temperature, top_k_value, top_p_value);
         }
       }
-      return std.tensor.from_list(output.build(), "i64");
+      return std.tensor.from_list(output.build(), std.tensor.DType.I64);
     }
 
     func generate_batch(self, prompt: tensor, max_new_tokens: int,
@@ -765,7 +767,7 @@ package llm {
         b = b + 1;
       }
       if (max_new_tokens == 0) {
-        return std.tensor.from_list(rows, "i64");
+        return std.tensor.from_list(rows, std.tensor.DType.I64);
       }
       let state = self.prefill(prompt);
       let last = Matrix.new(std.tensor.reshape(
@@ -796,7 +798,7 @@ package llm {
         }
         if (step + 1 < max_new_tokens) {
           let advanced = self.forward_cached(
-            std.tensor.from_list(feed, "i32"), state["cache"]);
+            std.tensor.from_list(feed, std.tensor.DType.I32), state["cache"]);
           state = {"logits": advanced["logits"], "cache": advanced["cache"]};
           last = Matrix.new(
             std.tensor.reshape(advanced["logits"], [batch, vocab]));
@@ -814,7 +816,7 @@ package llm {
         }
         step = step + 1;
       }
-      return std.tensor.from_list(rows, "i64");
+      return std.tensor.from_list(rows, std.tensor.DType.I64);
     }
 
     func generate_beam(self, prompt: tensor, max_new_tokens: int,
@@ -838,7 +840,7 @@ package llm {
       }
       let prompt_len = (prompt_tokens).length();
       if (max_new_tokens == 0) {
-        return std.tensor.from_list(prompt_tokens, "i64");
+        return std.tensor.from_list(prompt_tokens, std.tensor.DType.I64);
       }
       let model = self;
       let step = func(tokens) {
@@ -848,16 +850,16 @@ package llm {
         return Vector.new(Matrix.new(logits).row(count - 1).to_tensor());
       };
       let beams = beam_search(
-        step, linalg.vector(prompt_tokens, "f64"), beam_width,
+        step, linalg.vector(prompt_tokens, std.tensor.DType.F64), beam_width,
         prompt_len + max_new_tokens, eos, length_penalty, min_length);
       if ((beams).length() == 0) {
-        return std.tensor.from_list(prompt_tokens, "i64");
+        return std.tensor.from_list(prompt_tokens, std.tensor.DType.I64);
       }
       let best = [];
       for (let value in std.tensor.to_list(beams[0].to_tensor())) {
         best = std.list.append(best, int(value));
       }
-      return std.tensor.from_list(best, "i64");
+      return std.tensor.from_list(best, std.tensor.DType.I64);
     }
 
     func generate_beam_batch(self, prompts: tensor, max_new_tokens: int,
@@ -887,7 +889,7 @@ package llm {
           t = t + 1;
         }
         prompt_vectors = std.list.append(
-          prompt_vectors, linalg.vector(row, "f64"));
+          prompt_vectors, linalg.vector(row, std.tensor.DType.F64));
         b = b + 1;
       }
       let model = self;
@@ -904,14 +906,14 @@ package llm {
       for (let beams in results) {
         if ((beams).length() == 0) {
           output = std.list.append(
-            output, std.tensor.from_list([], "i64"));
+            output, std.tensor.from_list([], std.tensor.DType.I64));
         } else {
           let best = [];
           for (let value in std.tensor.to_list(beams[0].to_tensor())) {
             best = std.list.append(best, int(value));
           }
           output = std.list.append(
-            output, std.tensor.from_list(best, "i64"));
+            output, std.tensor.from_list(best, std.tensor.DType.I64));
         }
       }
       return output;

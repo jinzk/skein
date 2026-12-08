@@ -23,7 +23,7 @@ package linalg {
   }
 
   func _extension_name(name, value) {
-    if (std.tensor.dtype(value) == "f32") {
+    if (std.tensor.dtype(value) == std.tensor.DType.F32) {
       return name + "_f32";
     }
     return name;
@@ -31,7 +31,8 @@ package linalg {
 
   func _backend_name(name, value) {
     let dtype = std.tensor.dtype(value);
-    let backend = std.tensor.backend(name, {"dtype": dtype});
+    let backend = std.tensor.backend(
+      name, {"dtype": std.tensor.dtype_name(value)});
     if (backend != null) {
       return backend;
     }
@@ -739,7 +740,7 @@ package linalg {
     let factors = svd(a);
     let singular = std.tensor.to_list(factors[1].to_tensor());
     let dtype = std.tensor.dtype(a.to_tensor());
-    let tolerance = dtype == "f32" ? 0.000001 : 0.000000000001;
+    let tolerance = dtype == std.tensor.DType.F32 ? 0.000001 : 0.000000000001;
     let inverse_values = [];
     for (let value in singular) {
       if (value > tolerance) {
@@ -760,7 +761,7 @@ package linalg {
     let factors = svd(a);
     let singular = std.tensor.to_list(factors[1].to_tensor());
     let dtype = std.tensor.dtype(a.to_tensor());
-    let tolerance = dtype == "f32" ? 0.000001 : 0.000000000001;
+    let tolerance = dtype == std.tensor.DType.F32 ? 0.000001 : 0.000000000001;
     let count = 0;
     for (let value in singular) {
       if (value > tolerance) {
@@ -774,7 +775,7 @@ package linalg {
     let factors = svd(a);
     let singular = std.tensor.to_list(factors[1].to_tensor());
     let dtype = std.tensor.dtype(a.to_tensor());
-    let tolerance = dtype == "f32" ? 0.000001 : 0.000000000001;
+    let tolerance = dtype == std.tensor.DType.F32 ? 0.000001 : 0.000000000001;
     let largest = 0.0;
     let smallest = 0.0;
     let count = 0;
@@ -812,7 +813,7 @@ package linalg {
     return Matrix.new(std._linalg.inverse(a.to_tensor()));
   }
 
-  export func identity(n: int, dtype: string = "f64"): Matrix {
+  export func identity(n: int, dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     return Matrix.new(std._linalg.identity(n, dtype));
   }
 
@@ -820,28 +821,28 @@ package linalg {
     return Matrix.new(std._linalg.diag(v.to_tensor()));
   }
 
-  export func matrix(rows, dtype: string = "f64"): Matrix {
+  export func matrix(rows, dtype: std.tensor.DType = std.tensor.DType.F64): Matrix {
     return Matrix.new(std.tensor.from_list(rows, dtype));
   }
 
-  export func vector(values, dtype: string = "f64"): Vector {
+  export func vector(values, dtype: std.tensor.DType = std.tensor.DType.F64): Vector {
     return Vector.new(std.tensor.from_list(values, dtype));
   }
 
   export func complex_matrix(real_rows, imag_rows,
-                             dtype: string = "f64"): ComplexMatrix {
+                             dtype: std.tensor.DType = std.tensor.DType.F64): ComplexMatrix {
     return ComplexMatrix.new(
       matrix(real_rows, dtype), matrix(imag_rows, dtype));
   }
 
   export func complex_vector(real_values, imag_values,
-                             dtype: string = "f64"): ComplexVector {
+                             dtype: std.tensor.DType = std.tensor.DType.F64): ComplexVector {
     return ComplexVector.new(
       vector(real_values, dtype), vector(imag_values, dtype));
   }
 
   export func complex_identity(n: int,
-                               dtype: string = "f64"): ComplexMatrix {
+                               dtype: std.tensor.DType = std.tensor.DType.F64): ComplexMatrix {
     return ComplexMatrix.new(
       Matrix.new(std._linalg.identity(n, dtype)),
       Matrix.new(std.tensor.zeros([n, n], dtype)));
@@ -861,14 +862,14 @@ package linalg {
   }
 
   export func complex_zeros(rows: int, cols: int,
-                            dtype: string = "f64"): ComplexMatrix {
+                            dtype: std.tensor.DType = std.tensor.DType.F64): ComplexMatrix {
     return ComplexMatrix.new(
       Matrix.new(std.tensor.zeros([rows, cols], dtype)),
       Matrix.new(std.tensor.zeros([rows, cols], dtype)));
   }
 
   export func complex_vector_zeros(n: int,
-                                   dtype: string = "f64"): ComplexVector {
+                                   dtype: std.tensor.DType = std.tensor.DType.F64): ComplexVector {
     return ComplexVector.new(
       Vector.new(std.tensor.zeros([n], dtype)),
       Vector.new(std.tensor.zeros([n], dtype)));

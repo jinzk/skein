@@ -528,6 +528,21 @@ target_link_libraries(skein_builtins PUBLIC
   Threads::Threads
 )
 
+add_library(skein_engine STATIC
+  src/engine/skein_engine.cpp
+)
+set_target_properties(skein_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(skein_engine PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/engine
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/builtins
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/builtins/ffi
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/interpreter
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/runtime
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/platform
+  ${CMAKE_CURRENT_BINARY_DIR}
+)
+target_link_libraries(skein_engine PUBLIC skein_builtins)
+
 add_executable(${PROJECT_NAME}
   src/app/main.cpp
   src/app/watch.cpp
@@ -1086,6 +1101,25 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME tensor_kernel_test COMMAND tensor_kernel_test)
   set_tests_properties(tensor_kernel_test PROPERTIES LABELS "core")
+
+  add_executable(engine_c_api_test
+    tests/test_engine_c_api.cpp
+    tests/test_engine_c_header.c
+  )
+  target_link_libraries(engine_c_api_test PRIVATE skein_engine)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(engine_c_api_test PRIVATE -Wall -Wextra)
+  endif()
+  add_test(NAME engine_c_api_test COMMAND engine_c_api_test)
+  set_tests_properties(engine_c_api_test PROPERTIES
+    LABELS "core"
+    ENVIRONMENT "SKEIN_VM=0"
+  )
+  add_test(NAME engine_c_api_test_vm COMMAND engine_c_api_test)
+  set_tests_properties(engine_c_api_test_vm PROPERTIES
+    LABELS "core"
+    ENVIRONMENT "SKEIN_VM=1"
+  )
 
   find_package(Python3 COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)

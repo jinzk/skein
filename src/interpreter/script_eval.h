@@ -12,6 +12,9 @@ struct script_eval_options {
     std::string base_dir;
     bool isolated_scope = true;
     bool typecheck = true;
+    /* Capture structured diagnostics for parse failures and fill `error`.
+     * Intended for embedding hosts that do not print diagnostics. */
+    bool collect_diagnostics = false;
 };
 
 /* Parse and evaluate one script source in the current VM.  On success `result`

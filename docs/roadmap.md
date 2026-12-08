@@ -118,7 +118,7 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 
 ### 2.3 运行时脚本执行与嵌入内核（按需）
 
-状态：**E0 已完成；E1 / E2 按需**。当前不排期宿主嵌入或公开 `std.eval`。
+状态：**E0 / E1 已完成；E2 按需**。当前不排期公开 `std.eval`。
 
 结论：
 
@@ -132,7 +132,7 @@ skein_engine C API 是宿主嵌入的真正交付物
 
 ```text
 E0  内部 script_eval helper（已完成）
-E1  skein_engine C API
+E1  skein_engine C API（已完成）
 E2  std.eval / std.eval_file 薄封装（可选）
 ```
 
@@ -158,20 +158,24 @@ E0 是 E1 和 E2 的共同基础，不单独对外暴露。
 E1：宿主 C API：
 
 ```text
-skein_engine_new / free
+src/engine/skein_engine.h/.cpp      CMake 目标 skein_engine
+skein_engine_config_init / new / free
 skein_engine_eval / call
 skein_engine_global
 skein_value opaque handle
-skein_status + error
+skein_status + last_error_kind / last_error_message
+value 构造 / 读取 / list / dict
+tests/test_engine_c_api.cpp
+docs/embedding.md
 ```
 
 v1 约束：
 
 ```text
-单进程单 engine
-单线程或每线程一个 engine
+单线程同时一个 engine
+engine 只能在创建线程使用
 不做沙箱
-不承诺跨版本二进制 ABI
+不承诺跨版本二进制 ABI；config 用 size 版本化
 ```
 
 E2：可选脚本层 eval：
@@ -219,7 +223,7 @@ AOT / 磁盘字节码
 
 ```text
 E0 script_eval helper      已完成
-E1 skein_engine C API      2–3 周
+E1 skein_engine C API      已完成
 E2 std.eval 薄封装         约 1 周，可选
 ```
 
@@ -249,7 +253,7 @@ E2 std.eval 薄封装         约 1 周，可选
 | `std.web` 拆分（N4） | `std.web` 继续显著增长，observability / rate limit 被独立复用 | 候选拆为 `std.web_obs` / `std.web_limit`，不提前拆 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
-| 运行时脚本执行 / 嵌入内核 | 需要宿主嵌入或当前 VM 内动态脚本；worker-script / 子进程已覆盖的场景不触发 | E0 `script_eval` 已完成；E1 `skein_engine` C API 按需；E2 `std.eval` 非必要，仅在明确动态执行需求时提供；见 2.3 |
+| 运行时脚本执行 / 嵌入内核 | 需要宿主嵌入或当前 VM 内动态脚本；worker-script / 子进程已覆盖的场景不触发 | E0 `script_eval` 与 E1 `skein_engine` C API 已完成；E2 `std.eval` 非必要，仅在明确动态执行需求时提供；见 2.3 |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |
 | Windows x64 CI | 正式发布前 | 仅 MinGW-w64/GCC 构建与 CI 进入发布门槛，不含 MSVC |
 

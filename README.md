@@ -443,6 +443,7 @@ let folded = std.unicode.casefold("Straße");
 | [docs/migration.md](docs/migration.md) | 破坏性变更迁移指南，包括旧名到新名的映射 |
 | [docs/building.md](docs/building.md) | 构建选项、依赖、sanitizer / TSan 和平台说明 |
 | [docs/architecture.md](docs/architecture.md) | 运行时、解释器和 builtins 的分层架构 |
+| [docs/embedding.md](docs/embedding.md) | 宿主嵌入 C API：生命周期、求值、调用、值所有权和错误处理 |
 | [docs/bytecode.md](docs/bytecode.md) | 字节码 VM、指令和 AST 回退策略 |
 | [docs/ffi.md](docs/ffi.md) | FFI 契约、类型映射和示例 |
 | [docs/tensor-plugin-plan.md](docs/tensor-plugin-plan.md) | Tensor 扩展 op、native 插件 ABI、生命周期和分阶段计划 |

@@ -1,5 +1,6 @@
 #include "script_eval.h"
 
+#include "diag_collect.h"
 #include "diagnostics.h"
 #include "eval.h"
 #include "eval_context.h"
@@ -16,6 +17,7 @@
 #include <cstdio>
 #include <mutex>
 #include <string>
+#include <vector>
 
 extern FILE *yyin;
 extern int indent_count;
@@ -82,6 +84,10 @@ bool script_eval(const std::string &source,
     diag_set_package_name(options.package_name);
     diag_set_module_name(options.module_name);
 
+    std::vector<diagnostic_record> diagnostics;
+    if (options.collect_diagnostics)
+        diag_collect_begin(true);
+
     if (options.isolated_scope)
         eval_push_isolated_scope();
 
@@ -93,6 +99,8 @@ bool script_eval(const std::string &source,
 
     skein::typecheck::suppress_scope typecheck_scope(!options.typecheck);
     const int status = yyparse();
+    if (options.collect_diagnostics)
+        diagnostics = diag_collect_end();
 
     if (options.isolated_scope)
         eval_popscope();
@@ -110,6 +118,20 @@ bool script_eval(const std::string &source,
     } else {
         freeval(context.eval_statement_result);
         context.eval_statement_result = NULL;
+        for (const diagnostic_record &record : diagnostics) {
+            if (record.severity != DiagnosticSeverity::Error)
+                continue;
+            std::string text = record.message;
+            if (!record.category.empty())
+                text = record.category + ": " + text;
+            if (!record.source.empty() && record.line > 0) {
+                error = record.source + ":" + std::to_string(record.line) +
+                        ":" + std::to_string(record.column) + ": " + text;
+            } else {
+                error = text;
+            }
+            break;
+        }
         if (error.empty())
             error = "script evaluation failed";
     }

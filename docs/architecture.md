@@ -126,6 +126,7 @@ fast path。
 | L3 builtins | `src/builtins/` | `builtins.cpp`、`builtins_*.cpp`（math/meta/list/dict/string/convert/file/text/bytes/deque/heap/set）、`compress_builtin.*`、`compression.*`、`cookie.*`、`crypto_builtin.*`、`env_builtin.*`、`error.*`、`log.*`、`filetype.*`、`fs_extra.*`、`http.*`、`http1_parser.*`、`io.*`、`net.*`、`process_builtin.*`、`process_spawn.*`、`random_builtin.*`、`regex_builtin.*`、`result.*`、`time_builtin.*`、`websocket.*`、`worker_pool.*`、`tls.*`、`http2.*` |
 | L3 可选 FFI | `src/builtins/ffi/` | `ffi.cpp`、`ffi_types.*`、`ffi_value.*`、`ffi_marshal.*`、`ffi_callbacks.*`、`ffi_manifest.*`、`ffi_check.*`、`ffi_bindgen.*` |
 | L0 platform | `src/platform/` | `platform.h`、`platform_posix.cpp`、`platform_win.cpp`、`dynamic_library.*`、`runtime_state.*` |
+| 宿主 API | `src/engine/` | `skein_engine.h/.cpp`：嵌入 C API，组合 L2/L3 |
 | L4 CLI | `src/app/` | `main.cpp`、`tools/`（`lint_tool.*`、`format_tool.*`、`lsp_tool.*`、`lsp/` 传输与服务器、`tool_analysis.*`） |
 
 说明：
@@ -168,7 +169,8 @@ void skein_context_set(skein_context *ctx);
 - `runtime_error.cpp` 提供 `yyerror`：格式化后转发到 `skein_context::error`；
 - interpreter 安装 `runtime_error_report`，负责源码位置、捕获错误和 diagnostics；
 - L1 不再依赖 diagnostics/eval；
-- 外部 ABI 使用 `skein_status` + `skein_error { kind, message }`；
+- 外部 ABI 使用 `skein_status` + `skein_engine_last_error_kind/message`；
+- 宿主嵌入 API 位于 `src/engine/`，见 [`embedding.md`](embedding.md)；
 - 不允许 C++ 异常跨外部 ABI。
 
 ### 5.3 模块注册（当前 ABI v5）
@@ -205,11 +207,12 @@ typedef struct {
 - graph 邻接表与批量构造；
 - fsm 内部表示与批量 run；
 - P5 易用性、P6 基准；
-- 静态库拆分：`skein_platform` / `skein_runtime` / `skein_bytecode` / `skein_value_runtime` / `skein_vm` / `skein_interpreter` / `skein_builtins` / `skein`；
-- 源码按层落到 `src/platform` / `src/runtime` / `src/interpreter` / `src/builtins` / `src/app`，include 目录按层收敛；
+- 静态库拆分：`skein_platform` / `skein_runtime` / `skein_bytecode` / `skein_value_runtime` / `skein_vm` / `skein_interpreter` / `skein_builtins` / `skein_engine` / `skein`；
+- 源码按层落到 `src/platform` / `src/runtime` / `src/interpreter` / `src/builtins` / `src/engine` / `src/app`，include 目录按层收敛；
 - `builtins.cpp` 按内置域拆为 `builtins_*.cpp`，`eval.cpp` 拆出 `eval_control/ops/call/assign`；
 - `skein_context` 的 `call` / `call_builtin` / `call_builtin_raw` / `error` hook；
 - `builtin_ids.h`、`runtime_state.*`、`runtime_error.*`、`value_ops.*`；
+- `skein_engine` 宿主嵌入 C API（`src/engine/`），见 `docs/embedding.md`；
 - FFI Beta：类型/布局/marshal/回调/manifest/bindgen/原生模块，见 `docs/ffi.md`；
 - `tools/check_boundaries.py` 与 CTest `boundary_check_test`；
 - 字节码 VM：`src/interpreter/bytecode.*`、`compiler.*`、`vm.*`，

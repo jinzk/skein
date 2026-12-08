@@ -1788,6 +1788,7 @@ static struct ast *new_qualified_structlit(const std::string &path,
 %type <a> tuple_body
 %type <pf> pattern_fields pattern_field_items pattern_field
 %type <a> let_pattern
+%type <str> pattern_path
 %type <a> struct_decl impl_decl protocol_decl struct_members struct_member
 %type <a> enum_decl enum_variants enum_variant variant_fields variant_field
 %type <a> generic_params generic_param_list generic_param
@@ -2331,6 +2332,20 @@ ffi_const_value: INT                      { $$ = newint($1); }
     ;
 
 
+pattern_path: NAME '.' NAME {
+        std::string path = std::string($1) + "." + $3;
+        free($1);
+        free($3);
+        $$ = copy_text(path.c_str());
+      }
+    | pattern_path '.' NAME {
+        std::string path = std::string($1) + "." + $3;
+        free($1);
+        free($3);
+        $$ = copy_text(path.c_str());
+      }
+    ;
+
 let_pattern: NAME '{' pattern_fields '}'  {
         $$ = newpatternstruct($1,
                               copy_text(diag_current_source_name().c_str()),
@@ -2341,20 +2356,17 @@ let_pattern: NAME '{' pattern_fields '}'  {
                               copy_text(diag_current_source_name().c_str()),
                               NULL);
       }
-    | NAME '.' NAME                {
-        $$ = newpatternvariant($1,
-                               copy_text(diag_current_source_name().c_str()),
-                               $3, NULL);
+    | pattern_path {
+        $$ = newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), NULL);
       }
-    | NAME '.' NAME '{' pattern_fields '}' {
-        $$ = newpatternvariant($1,
-                               copy_text(diag_current_source_name().c_str()),
-                               $3, $5);
+    | pattern_path '{' pattern_fields '}' {
+        $$ = newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), $3);
       }
-    | NAME '.' NAME '{' EMPTY_DICT_CLOSE {
-        $$ = newpatternvariant($1,
-                               copy_text(diag_current_source_name().c_str()),
-                               $3, NULL);
+    | pattern_path '{' EMPTY_DICT_CLOSE {
+        $$ = newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), NULL);
       }
     | '{' pattern_fields '}'              { $$ = newpatterndict($2); }
     | '{' EMPTY_DICT_CLOSE                { $$ = newpatterndict(NULL); }
@@ -3380,20 +3392,17 @@ pattern: INT                              { $$ = newpatternlit(newint($1)); }
                               copy_text(diag_current_source_name().c_str()),
                               NULL);
       }
-    | NAME '.' NAME                {
-        $$ = newpatternvariant($1,
-                               copy_text(diag_current_source_name().c_str()),
-                               $3, NULL);
+    | pattern_path {
+        $$ = newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), NULL);
       }
-    | NAME '.' NAME '{' pattern_fields '}' {
-        $$ = newpatternvariant($1,
-                               copy_text(diag_current_source_name().c_str()),
-                               $3, $5);
+    | pattern_path '{' pattern_fields '}' {
+        $$ = newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), $3);
       }
-    | NAME '.' NAME '{' EMPTY_DICT_CLOSE {
-        $$ = newpatternvariant($1,
-                               copy_text(diag_current_source_name().c_str()),
-                               $3, NULL);
+    | pattern_path '{' EMPTY_DICT_CLOSE {
+        $$ = newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), NULL);
       }
     | '{' pattern_fields '}'              { $$ = newpatterndict($2); }
     | '{' EMPTY_DICT_CLOSE                { $$ = newpatterndict(NULL); }
@@ -3558,13 +3567,13 @@ param: NAME {
         $$ = new_destructure_param(newpatternstruct(
             $1, copy_text(diag_current_source_name().c_str()), NULL));
       }
-    | NAME '.' NAME '{' pattern_fields '}' {
-        $$ = new_destructure_param(newpatternvariant(
-            $1, copy_text(diag_current_source_name().c_str()), $3, $5));
+    | pattern_path '{' pattern_fields '}' {
+        $$ = new_destructure_param(newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), $3));
       }
-    | NAME '.' NAME '{' EMPTY_DICT_CLOSE {
-        $$ = new_destructure_param(newpatternvariant(
-            $1, copy_text(diag_current_source_name().c_str()), $3, NULL));
+    | pattern_path '{' EMPTY_DICT_CLOSE {
+        $$ = new_destructure_param(newpatternqualified(
+            $1, copy_text(diag_current_source_name().c_str()), NULL));
       }
     ;
 

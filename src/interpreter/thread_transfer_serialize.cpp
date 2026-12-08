@@ -1803,6 +1803,7 @@ bool write_pattern(writer &out, const skein::bc::PatternDesc &pattern,
         out.u32(slot.slot);
     }
     out.u8(pattern.is_dict ? 1 : 0);
+    out.u8(pattern.qualified ? 1 : 0);
     return true;
 }
 
@@ -1913,6 +1914,12 @@ bool read_pattern(reader &in, skein::bc::PatternDesc &pattern,
         return false;
     }
     pattern.is_dict = is_dict != 0;
+    uint8_t qualified = 0;
+    if (!in.u8(qualified)) {
+        error = in.error;
+        return false;
+    }
+    pattern.qualified = qualified != 0;
     return true;
 }
 

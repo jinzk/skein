@@ -69,6 +69,46 @@ def run_cases():
         run_ok(
             tmp,
             "import std;\n"
+            "import aa;\n"
+            "let p = aa.bb.T { x: 3 };\n"
+            "std.console.write_line(match (p) {\n"
+            "  case aa.bb.T { x } => str(x);\n"
+            "});\n"
+            "std.console.write_line(match (p) {\n"
+            "  case aa.bb.T => \"type\";\n"
+            "});\n"
+            "let e = aa.bb.E.A { n: 5 };\n"
+            "std.console.write_line(match (e) {\n"
+            "  case aa.bb.E.A { n } => str(n);\n"
+            "  case aa.bb.E.B => \"b\";\n"
+            "});\n"
+            "let aa.bb.T { x } = aa.bb.T { x: 9 };\n"
+            "std.console.write_line(str(x));\n"
+            "let aa.bb.E.A { n } = aa.bb.E.A { n: 7 };\n"
+            "std.console.write_line(str(n));\n"
+            "func show(aa.bb.T { x }) { return x; }\n"
+            "std.console.write_line(str(show(aa.bb.T { x: 4 })));\n",
+            ["3", "type", "5", "9", "7", "4"],
+        )
+
+        run_ok(
+            tmp,
+            "import std;\n"
+            "import aa;\n"
+            "func worker(ctx) {\n"
+            "  return match (aa.bb.T { x: 3 }) {\n"
+            "    case aa.bb.T { x } => x;\n"
+            "  };\n"
+            "}\n"
+            "let blob = std.entry.encode(worker);\n"
+            "let t = std.thread.spawn_entry(blob, std.thread.Message.from({}));\n"
+            "std.console.write_line(str(t.join()[\"value\"]));\n",
+            ["3"],
+        )
+
+        run_ok(
+            tmp,
+            "import std;\n"
             "import aa.bb;\n"
             "let u: aa.bb.cc.U = aa.bb.cc.U { n: 12 };\n"
             "std.console.write_line(str(u.n));\n"

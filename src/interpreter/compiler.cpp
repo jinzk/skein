@@ -3290,6 +3290,7 @@ struct Compiler {
                 desc.variant = pattern->variant ? pattern->variant : "";
                 desc.is_dict = pattern->name == NULL &&
                                pattern->variant == NULL;
+                desc.qualified = pattern->qualified;
                 for (struct pattern_field *field = pattern->fields; field;
                      field = field->next) {
                     skein::bc::PatternFieldDesc field_desc;

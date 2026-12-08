@@ -1515,9 +1515,14 @@ let {user: {name}} = {"user": {"name": "alice"}};
 
 struct P { x: int; y: int; }
 let P {x, y} = P { x: 1, y: 2 };
+
+import aa;
+let aa.bb.T { x } = aa.bb.T { x: 1 };
 ```
 
 规则：
+
+- 解构声明和 match pattern 都支持多级包路径，例如 `aa.bb.T { x }`、`aa.bb.E.A { n }`；
 
 - `:` 左边是**字面量 key**，右边是绑定名；省略 `:` 时绑定名等于 key；
 - dict 开放匹配：只要求列出的 key 存在，多余的忽略；
@@ -2264,6 +2269,18 @@ match (e) {
   case Event.ToolResult { ok: true, data: d } => d;
   case Event.Timeout => "timeout";
   default => "other";
+}
+```
+
+多级包路径可以直接出现在 pattern 中：
+
+```text
+import aa;
+
+match (value) {
+  case aa.bb.T { x } => x;
+  case aa.bb.E.A { n } => n;
+  case aa.bb.E.B => 0;
 }
 ```
 

@@ -827,6 +827,7 @@ static struct pattern_node *new_pattern_node(int nodetype) {
     a->fields = NULL;
     a->items = NULL;
     a->next = NULL;
+    a->qualified = false;
     return a;
 }
 
@@ -925,6 +926,16 @@ struct ast *newpatternvariant(char *name, char *source, char *variant,
     a->source = source;
     a->variant = variant;
     a->fields = fields;
+    return (struct ast *)a;
+}
+
+struct ast *newpatternqualified(char *path, char *source,
+                                struct pattern_field *fields) {
+    struct pattern_node *a = new_pattern_node(NODE_PATTERN_CONTAINER);
+    a->name = path;
+    a->source = source;
+    a->fields = fields;
+    a->qualified = true;
     return (struct ast *)a;
 }
 

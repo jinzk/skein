@@ -4,6 +4,7 @@
 #include "eval.h"
 #include "eval_helpers.h"
 #include "structtype.h"
+#include "structeval.h"
 #include "symbol.h"
 #include "valuetype.h"
 
@@ -152,19 +153,62 @@ bool match_pattern(struct ast *pattern_ast, struct value_t *value,
             return true;
         }
         case NODE_PATTERN_CONTAINER: {
-            if (pattern->variant) {
+            const char *pattern_name = pattern->name;
+            const char *pattern_source = pattern->source;
+            const char *variant_name = pattern->variant;
+            enum_def *qualified_enum = nullptr;
+            struct_def *qualified_struct = nullptr;
+            int qualified_variant = -1;
+            std::string fallback_name;
+            std::string fallback_variant;
+            if (pattern->qualified) {
+                qualified_literal_type qualified;
+                if (resolve_qualified_literal_type(
+                        pattern->source, pattern->name, qualified)) {
+                    if (qualified.structure) {
+                        qualified_struct = qualified.structure;
+                        pattern_name = qualified.structure->name.c_str();
+                        pattern_source =
+                            qualified.structure->source.c_str();
+                        variant_name = nullptr;
+                    } else if (qualified.enumeration) {
+                        qualified_enum = qualified.enumeration;
+                        qualified_variant = qualified.variant_index;
+                        pattern_name =
+                            qualified.enumeration->name.c_str();
+                        pattern_source =
+                            qualified.enumeration->source.c_str();
+                        variant_name = qualified.variant_name.c_str();
+                    }
+                } else {
+                    std::string text = pattern->name ? pattern->name : "";
+                    const std::size_t dot = text.rfind('.');
+                    if (dot != std::string::npos && dot > 0 &&
+                        dot + 1 < text.size()) {
+                        fallback_name = text.substr(0, dot);
+                        fallback_variant = text.substr(dot + 1);
+                        pattern_name = fallback_name.c_str();
+                        variant_name = fallback_variant.c_str();
+                    }
+                }
+            }
+            if (variant_name || qualified_enum) {
                 if (value->type != T_enum)
                     return false;
                 struct enum_value_t *instance = (struct enum_value_t *)value;
                 enum_def *def =
-                    structtype_find_enum(pattern->source, pattern->name);
+                    qualified_enum
+                        ? qualified_enum
+                        : structtype_find_enum(pattern_source, pattern_name);
                 if (!def || instance->def != def)
                     return false;
                 int variant_index =
-                    structtype_variant_index(def, pattern->variant);
+                    qualified_variant >= 0
+                        ? qualified_variant
+                        : structtype_variant_index(def, variant_name);
                 if (variant_index < 0) {
                     yyerror("unknown enum variant %s.%s", def->name.c_str(),
-                            pattern->variant);
+                            variant_name);
                     return false;
                 }
                 if (instance->variant != variant_index)
@@ -230,12 +274,14 @@ bool match_pattern(struct ast *pattern_ast, struct value_t *value,
                 }
                 return true;
             }
-            if (pattern->name) {
+            if (pattern_name) {
                 if (value->type != T_struct)
                     return false;
                 struct struct_value_t *instance = (struct struct_value_t *)value;
                 struct_def *def =
-                    structtype_find_struct(pattern->source, pattern->name);
+                    qualified_struct
+                        ? qualified_struct
+                        : structtype_find_struct(pattern_source, pattern_name);
                 if (!def || instance->def != def)
                     return false;
                 std::vector<bool> seen(def->fields.size(), false);
@@ -380,12 +426,41 @@ static bool pattern_enum_variant(enum_def *def,
                                  int &variant) {
     if (!def || !pattern)
         return false;
-    if (pattern->nodetype == NODE_PATTERN_CONTAINER && pattern->variant) {
-        enum_def *pattern_def =
-            structtype_find_enum(pattern->source, pattern->name);
+    if (pattern->nodetype == NODE_PATTERN_CONTAINER) {
+        const char *pattern_name = pattern->name;
+        const char *variant_name = pattern->variant;
+        enum_def *pattern_def = nullptr;
+        std::string fallback_name;
+        std::string fallback_variant;
+        if (pattern->qualified) {
+            qualified_literal_type qualified;
+            if (resolve_qualified_literal_type(
+                    pattern->source, pattern->name, qualified) &&
+                qualified.enumeration) {
+                pattern_def = qualified.enumeration;
+                pattern_name = qualified.enumeration->name.c_str();
+                fallback_variant = qualified.variant_name;
+                variant_name = fallback_variant.c_str();
+            } else {
+                std::string text = pattern->name ? pattern->name : "";
+                const std::size_t dot = text.rfind('.');
+                if (dot != std::string::npos && dot > 0 &&
+                    dot + 1 < text.size()) {
+                    fallback_name = text.substr(0, dot);
+                    fallback_variant = text.substr(dot + 1);
+                    pattern_name = fallback_name.c_str();
+                    variant_name = fallback_variant.c_str();
+                }
+            }
+        }
+        if (!variant_name)
+            return false;
+        if (!pattern_def)
+            pattern_def =
+                structtype_find_enum(pattern->source, pattern_name);
         if (pattern_def != def)
             return false;
-        variant = structtype_variant_index(def, pattern->variant);
+        variant = structtype_variant_index(def, variant_name);
         return variant >= 0;
     }
     if (pattern->nodetype == NODE_PATTERN_LITERAL && pattern->literal &&

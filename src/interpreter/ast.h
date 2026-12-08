@@ -358,6 +358,10 @@ struct pattern_node {
     struct pattern_field *fields;
     struct ast *items;
     struct ast *next;
+    /* True for a multi-level pattern path such as aa.bb.T or aa.bb.E.A.
+     * `name` holds the full visible path and the resolver decides whether it
+     * names a struct or an enum variant. */
+    bool qualified;
 };
 
 struct match_arm {
@@ -708,6 +712,8 @@ struct ast *newpatternstruct(char *name, char *source,
                              struct pattern_field *fields);
 struct ast *newpatternvariant(char *name, char *source, char *variant,
                               struct pattern_field *fields);
+struct ast *newpatternqualified(char *path, char *source,
+                                struct pattern_field *fields);
 struct pattern_field *newpatternfield(char *key, struct ast *pattern,
                                       struct pattern_field *next);
 struct pattern_field *newpatternrestfield(char *name,

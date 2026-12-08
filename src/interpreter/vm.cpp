@@ -5405,21 +5405,71 @@ public:
                 return true;
             }
             case skein::bc::PatternDesc::Kind::Container: {
-                if (!pattern.variant.empty()) {
+                const char *pattern_name =
+                    pattern.type_name.empty()
+                        ? nullptr
+                        : pattern.type_name.c_str();
+                const char *variant_name =
+                    pattern.variant.empty()
+                        ? nullptr
+                        : pattern.variant.c_str();
+                enum_def *qualified_enum = nullptr;
+                struct_def *qualified_struct = nullptr;
+                int qualified_variant = -1;
+                std::string fallback_name;
+                std::string fallback_variant;
+                if (pattern.qualified) {
+                    qualified_literal_type qualified;
+                    if (resolve_qualified_literal_type(
+                            pattern.source.c_str(),
+                            pattern.type_name.c_str(), qualified)) {
+                        if (qualified.structure) {
+                            qualified_struct = qualified.structure;
+                            pattern_name =
+                                qualified.structure->name.c_str();
+                            variant_name = nullptr;
+                        } else if (qualified.enumeration) {
+                            qualified_enum = qualified.enumeration;
+                            qualified_variant = qualified.variant_index;
+                            pattern_name =
+                                qualified.enumeration->name.c_str();
+                            fallback_variant = qualified.variant_name;
+                            variant_name = fallback_variant.c_str();
+                        }
+                    } else {
+                        const std::size_t dot =
+                            pattern.type_name.rfind('.');
+                        if (dot != std::string::npos && dot > 0 &&
+                            dot + 1 < pattern.type_name.size()) {
+                            fallback_name =
+                                pattern.type_name.substr(0, dot);
+                            fallback_variant =
+                                pattern.type_name.substr(dot + 1);
+                            pattern_name = fallback_name.c_str();
+                            variant_name = fallback_variant.c_str();
+                        }
+                    }
+                }
+                if (variant_name || qualified_enum) {
                     if (value->type != T_enum)
                         return false;
                     struct enum_value_t *instance =
                         (struct enum_value_t *)value;
-                    enum_def *def = structtype_find_enum(
-                        pattern.source.c_str(), pattern.type_name.c_str());
+                    enum_def *def =
+                        qualified_enum
+                            ? qualified_enum
+                            : structtype_find_enum(
+                                  pattern.source.c_str(), pattern_name);
                     if (!def || instance->def != def)
                         return false;
-                    int variant_index = structtype_variant_index(
-                        def, pattern.variant.c_str());
+                    int variant_index =
+                        qualified_variant >= 0
+                            ? qualified_variant
+                            : structtype_variant_index(def,
+                                                       variant_name);
                     if (variant_index < 0) {
                         yyerror("unknown enum variant %s.%s",
-                                def->name.c_str(),
-                                pattern.variant.c_str());
+                                def->name.c_str(), variant_name);
                         return false;
                     }
                     if (instance->variant != variant_index)
@@ -5493,13 +5543,16 @@ public:
                     return true;
                 }
 
-                if (!pattern.type_name.empty()) {
+                if (pattern_name) {
                     if (value->type != T_struct)
                         return false;
                     struct struct_value_t *instance =
                         (struct struct_value_t *)value;
-                    struct_def *def = structtype_find_struct(
-                        pattern.source.c_str(), pattern.type_name.c_str());
+                    struct_def *def =
+                        qualified_struct
+                            ? qualified_struct
+                            : structtype_find_struct(
+                                  pattern.source.c_str(), pattern_name);
                     if (!def || instance->def != def)
                         return false;
                     std::vector<bool> seen(def->fields.size(), false);
@@ -5654,17 +5707,53 @@ private:
                 collect_enum_variants_desc(def, child, covered);
             return;
         }
-        if ((pattern.kind ==
-                 skein::bc::PatternDesc::Kind::Container ||
-             pattern.kind ==
-                 skein::bc::PatternDesc::Kind::Literal) &&
-            !pattern.variant.empty()) {
-            enum_def *pattern_def = structtype_find_enum(
-                pattern.source.c_str(), pattern.type_name.c_str());
+        if (pattern.kind ==
+                skein::bc::PatternDesc::Kind::Container ||
+            pattern.kind ==
+                skein::bc::PatternDesc::Kind::Literal) {
+            const char *variant_name =
+                pattern.variant.empty() ? nullptr
+                                        : pattern.variant.c_str();
+            enum_def *pattern_def = nullptr;
+            std::string fallback_name;
+            std::string fallback_variant;
+            if (pattern.kind ==
+                    skein::bc::PatternDesc::Kind::Container &&
+                pattern.qualified) {
+                qualified_literal_type qualified;
+                if (resolve_qualified_literal_type(
+                        pattern.source.c_str(),
+                        pattern.type_name.c_str(), qualified) &&
+                    qualified.enumeration) {
+                    pattern_def = qualified.enumeration;
+                    fallback_variant = qualified.variant_name;
+                    variant_name = fallback_variant.c_str();
+                } else {
+                    const std::size_t dot =
+                        pattern.type_name.rfind('.');
+                    if (dot != std::string::npos && dot > 0 &&
+                        dot + 1 < pattern.type_name.size()) {
+                        fallback_name =
+                            pattern.type_name.substr(0, dot);
+                        fallback_variant =
+                            pattern.type_name.substr(dot + 1);
+                        variant_name = fallback_variant.c_str();
+                    }
+                }
+            }
+            if (!variant_name)
+                return;
+            if (!pattern_def) {
+                const char *pattern_name =
+                    pattern.qualified && !fallback_name.empty()
+                        ? fallback_name.c_str()
+                        : pattern.type_name.c_str();
+                pattern_def = structtype_find_enum(
+                    pattern.source.c_str(), pattern_name);
+            }
             if (pattern_def != def)
                 return;
-            int variant = structtype_variant_index(
-                def, pattern.variant.c_str());
+            int variant = structtype_variant_index(def, variant_name);
             if (variant >= 0)
                 covered[(size_t)variant] = true;
         }

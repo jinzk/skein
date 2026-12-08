@@ -3501,9 +3501,44 @@ struct Checker : public BuiltinContext {
                 return;
             }
             case NODE_PATTERN_CONTAINER: {
-                if (pattern->name) {
+                const char *pattern_name = pattern->name;
+                const char *pattern_source = pattern->source;
+                const char *pattern_variant = pattern->variant;
+                qualified_literal_type qualified;
+                std::string fallback_name;
+                std::string fallback_variant;
+                if (pattern->qualified) {
+                    if (resolve_qualified_literal_type(
+                            pattern->source, pattern->name, qualified)) {
+                        if (qualified.structure) {
+                            pattern_name = qualified.structure->name.c_str();
+                            pattern_source =
+                                qualified.structure->source.c_str();
+                            pattern_variant = nullptr;
+                        } else if (qualified.enumeration) {
+                            pattern_name =
+                                qualified.enumeration->name.c_str();
+                            pattern_source =
+                                qualified.enumeration->source.c_str();
+                            pattern_variant =
+                                qualified.variant_name.c_str();
+                        }
+                    } else {
+                        std::string text =
+                            pattern->name ? pattern->name : "";
+                        const std::size_t dot = text.rfind('.');
+                        if (dot != std::string::npos && dot > 0 &&
+                            dot + 1 < text.size()) {
+                            fallback_name = text.substr(0, dot);
+                            fallback_variant = text.substr(dot + 1);
+                            pattern_name = fallback_name.c_str();
+                            pattern_variant = fallback_variant.c_str();
+                        }
+                    }
+                }
+                if (pattern_name) {
                     const TypeNode *pattern_type =
-                        type_named(pattern->source, pattern->name);
+                        type_named(pattern_source, pattern_name);
                     structtype_lookup_result lookup;
                     ConstTypeMap *static_fields = NULL;
                     StaticTypeInfo *info =
@@ -3512,24 +3547,24 @@ struct Checker : public BuiltinContext {
                     struct_def *structure = NULL;
 
                     if (lookup_named_type(pattern_type, lookup)) {
-                        if (lookup.enumeration && pattern->variant) {
+                        if (lookup.enumeration && pattern_variant) {
                             auto vit =
                                 lookup.enumeration->variant_index.find(
-                                    pattern->variant);
+                                    pattern_variant);
                             if (vit !=
                                 lookup.enumeration->variant_index.end())
                                 variant = &lookup.enumeration->variants[
                                     (size_t)vit->second];
                             else if (info && info->is_enum)
                                 static_fields = &info->variants[
-                                    pattern->variant];
+                                    pattern_variant];
                         } else if (lookup.structure) {
                             structure = lookup.structure;
                         }
                     } else if (info) {
-                        if (info->is_enum && pattern->variant) {
+                        if (info->is_enum && pattern_variant) {
                             auto vit = info->variants.find(
-                                pattern->variant);
+                                pattern_variant);
                             if (vit != info->variants.end())
                                 static_fields = &vit->second;
                         } else if (!info->is_enum) {

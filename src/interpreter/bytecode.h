@@ -281,6 +281,9 @@ struct PatternDesc {
     std::vector<PatternFieldDesc> fields;
     std::vector<PatternSlotDesc> binding_slots;
     bool is_dict = false;
+    /* True when type_name is a full visible path such as aa.bb.T or
+     * aa.bb.E.A; runtime resolves struct vs enum variant. */
+    bool qualified = false;
 };
 
 struct MatchArmDesc {

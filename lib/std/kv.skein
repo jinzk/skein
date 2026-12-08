@@ -181,7 +181,8 @@ package kv {
       let current = std.bytes.get(prefix, i);
       if (current < 255) {
         let head = std.bytes.slice(prefix, 0, i);
-        let tail = std.bytes.from_int(current + 1, 1, "big");
+        let tail = std.bytes.from_int(current + 1, 1,
+                                      std.bytes.ByteOrder.Big);
         return std.bytes.concat(head, tail);
       }
       i = i - 1;

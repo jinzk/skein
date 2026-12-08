@@ -131,6 +131,8 @@ struct enum_value_t {
 void structtype_shutdown();
 /* Register prelude protocols (Hashable, Iterable, Callable).  Idempotent. */
 void structtype_install_builtin_protocols();
+/* Register closed-set enums owned by native std modules.  Idempotent. */
+void structtype_install_builtin_enums();
 
 /*
  * Visit long-lived function definitions owned by the type registry (impl

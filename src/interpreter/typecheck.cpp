@@ -5275,6 +5275,23 @@ struct Checker : public BuiltinContext {
                 const TypeNode *field = field_type(base, expr, env);
                 if (field->kind != TYPE_ANY)
                     return field;
+                if (base->kind == TYPE_ANY && expr->l &&
+                    expr->l->nodetype == 'N' && field_name) {
+                    const char *base_name =
+                        ((const struct symref *)expr->l)->name;
+                    const TypeNode *named =
+                        base_name ? type_named(source.c_str(), base_name)
+                                  : nullptr;
+                    structtype_lookup_result lookup;
+                    if (named && lookup_type_node(named, lookup) &&
+                        lookup.enumeration &&
+                        lookup.enumeration->variant_index.contains(
+                            field_name)) {
+                        return type_named(
+                            lookup.enumeration->source.c_str(),
+                            lookup.enumeration->name.c_str());
+                    }
+                }
                 if (member_right && member_right->nodetype == 'V') {
                     const struct value_t *value =
                         ((const struct val *)member_right)->val;

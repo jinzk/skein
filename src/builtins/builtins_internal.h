@@ -3,6 +3,7 @@
 
 #include "builtins.h"
 #include "builtin_ids.h"
+#include "builtin_enum.h"
 #include "dict.h"
 #include "encoding.h"
 #include "eval.h"

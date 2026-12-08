@@ -67,7 +67,7 @@ def run_cases():
         thread.start()
         net_proc = run(
             "import std;\n"
-            f'let s = std.net.tcp_connect("127.0.0.1", {port}, 1000, "ipv4");\n'
+            f'let s = std.net.tcp_connect("127.0.0.1", {port}, 1000, std.net.AddressFamily.Ipv4);\n'
             'std.net.tcp_send(s, "hello", 1000);\n'
             "let data = std.net.tcp_recv(s, 100, 1000);\n"
             "std.console.write_line(std.bytes.to_string(data));\n"
@@ -101,7 +101,7 @@ def run_cases():
         stream_proc = run(
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", {stream_port}, '
-            '1000, "ipv4");\n'
+            '1000, std.net.AddressFamily.Ipv4);\n'
             'std.io.write_text(s, "hello", {"timeout_ms": 1000});\n'
             "let data: any = std.io.read(s, 100, {\"timeout_ms\": 1000});\n"
             "std.console.write_line(std.bytes.to_string(data));\n"
@@ -136,7 +136,7 @@ def run_cases():
         async_stream_proc = run(
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", '
-            f'{async_stream_port}, 1000, "ipv4");\n'
+            f'{async_stream_port}, 1000, std.net.AddressFamily.Ipv4);\n'
             'await std.io.write_text_async(s, "hello", {"timeout_ms": 1000})\n'
             "let data: any = await std.io.read_async(s, 100, {\"timeout_ms\": 1000});\n"
             "std.console.write_line(std.bytes.to_string(data));\n"
@@ -5276,7 +5276,7 @@ def run_cases():
         async_proc = run(
             "import std;\n"
             f'let t = launch std.net.tcp_connect_async('
-            f'"127.0.0.1", {async_port}, 1000, "ipv4");\n'
+            f'"127.0.0.1", {async_port}, 1000, std.net.AddressFamily.Ipv4);\n'
             "let s = std.task.wait(t);\n"
             'let st = launch std.net.tcp_send_async(s, "hello", 1000);\n'
             "std.task.wait(st)\n"
@@ -5358,7 +5358,7 @@ def run_cases():
             async_server_proc.stdin.write(
                 "import std;\n"
                 f'let lt = launch std.net.tcp_listen_async('
-                f'"127.0.0.1", {async_listen_port}, 1000, "ipv4");\n'
+                f'"127.0.0.1", {async_listen_port}, 1000, std.net.AddressFamily.Ipv4);\n'
                 "let listener = std.task.wait(lt);\n"
                 "let at = launch std.net.tcp_accept_async(listener, 1000);\n"
                 "let client = std.task.wait(at);\n"
@@ -5405,10 +5405,10 @@ def run_cases():
                 "std net tcp_listen_async reuse_port",
                 "import std;\n"
                 'let a = std.task.wait(launch std.net.tcp_listen_async('
-                '"127.0.0.1", 0, 1000, "any", {"reuse_port": true}));\n'
+                '"127.0.0.1", 0, 1000, std.net.AddressFamily.Any, {"reuse_port": true}));\n'
                 'let port = std.net.local_addr(a)["port"];\n'
                 'let b = std.task.wait(launch std.net.tcp_listen_async('
-                '"127.0.0.1", port, 1000, "any", '
+                '"127.0.0.1", port, 1000, std.net.AddressFamily.Any, '
                 '{"reuse_port": true}));\n'
                 'std.console.write("same=" + str(std.net.local_addr(a)["port"] == '
                 'std.net.local_addr(b)["port"]));\n'
@@ -5465,11 +5465,16 @@ def run_cases():
         check(
             "std net ipv4 family",
             "import std;\n"
-            'let s = std.net.tcp_listen("localhost", 0, 100, "ipv4");\n'
+            'let s = std.net.tcp_listen("localhost", 0, 100, std.net.AddressFamily.Ipv4);\n'
             'std.net.local_addr(s)["family"]\n'
             "std.net.close(s);\n",
             stdout="= ipv4",
         )
+        check(
+            "std net address family parser",
+            "import std;\n"
+            'std.enum.tag(std.net.address_family("ipv6"))\n',
+            stdout="= std.net.AddressFamily.Ipv6")
         check(
             "std net listener misuse",
             "import std;\n"
@@ -5703,10 +5708,10 @@ def run_cases():
             "std net udp bind sendto recvfrom",
             "import std;\n"
             f'let s: udp_socket = std.net.udp_bind("127.0.0.1", '
-            f'{bind_port}, 0, "ipv4");\n'
+            f'{bind_port}, 0, std.net.AddressFamily.Ipv4);\n'
             "let addr = std.net.local_addr(s);\n"
             'let sent = std.net.udp_sendto(s, "ping", "127.0.0.1", '
-            'addr["port"], 1000, "ipv4");\n'
+            'addr["port"], 1000, std.net.AddressFamily.Ipv4);\n'
             "let packet = std.net.udp_recvfrom(s, 100, 1000);\n"
             'std.console.write_line(addr["family"]);\n'
             'std.console.write_line(str(sent));\n'
@@ -5730,7 +5735,7 @@ def run_cases():
             udp_proc.stdin.write(
                 "import std;\n"
                 f'let s = std.net.udp_bind("127.0.0.1", {udp_port}, '
-                '0, "ipv4");\n'
+                '0, std.net.AddressFamily.Ipv4);\n'
                 "let packet = std.net.udp_recvfrom(s, 100, 3000);\n"
                 'std.console.write_line(std.bytes.to_string(packet["data"]));\n'
                 "std.net.close(s);\n")
@@ -5760,10 +5765,10 @@ def run_cases():
             "std net udp task variants",
             "import std;\n"
             f'let s = std.net.udp_bind("127.0.0.1", {task_port}, '
-            '0, "ipv4");\n'
+            '0, std.net.AddressFamily.Ipv4);\n'
             "let recv = launch std.net.udp_recvfrom_async(s, 100, 2000);\n"
             f'await std.net.udp_sendto_async(s, "task", "127.0.0.1", {task_port}, '
-            '1000, "ipv4");\n'
+            '1000, std.net.AddressFamily.Ipv4);\n'
             "let packet = std.task.wait(recv);\n"
             'std.console.write_line(std.bytes.to_string(packet["data"]));\n'
             "std.net.close(s);\n",
@@ -5773,7 +5778,7 @@ def run_cases():
         check(
             "std net udp options",
             "import std;\n"
-            'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4", '
+            'let s = std.net.udp_bind("127.0.0.1", 0, 0, std.net.AddressFamily.Ipv4, '
             '{"reuseaddr": true});\n'
             "std.net.udp_set_broadcast(s, true);\n"
             "std.net.udp_set_ttl(s, 32);\n"
@@ -5785,8 +5790,8 @@ def run_cases():
         check(
             "std net udp_open auto bind",
             "import std;\n"
-            'let s = std.net.udp_open("ipv4");\n'
-            'std.net.udp_sendto(s, "x", "127.0.0.1", 9, 1000, "ipv4");\n'
+            'let s = std.net.udp_open(std.net.AddressFamily.Ipv4);\n'
+            'std.net.udp_sendto(s, "x", "127.0.0.1", 9, 1000, std.net.AddressFamily.Ipv4);\n'
             'std.console.write_line("ok");\n'
             "std.net.close(s);\n",
             stdout="ok",
@@ -5795,7 +5800,7 @@ def run_cases():
         check(
             "std net udp recvfrom timeout",
             "import std;\n"
-            'let s = std.net.udp_bind("127.0.0.1", 0, 0, "ipv4");\n'
+            'let s = std.net.udp_bind("127.0.0.1", 0, 0, std.net.AddressFamily.Ipv4);\n'
             "std.net.udp_recvfrom(s, 100, 50);\n"
             "std.net.close(s);\n",
             stderr="timed out",

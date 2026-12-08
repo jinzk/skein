@@ -807,7 +807,7 @@ def run_cases():
         "task net",
         "import std;\n"
         "func resolve_one() {\n"
-        '  return await std.net.resolve_async("localhost", 1000, "ipv4");\n'
+        '  return await std.net.resolve_async("localhost", 1000, std.net.AddressFamily.Ipv4);\n'
         "}\n"
         "(resolve_one()).length() > 0\n",
         stdout="= true",

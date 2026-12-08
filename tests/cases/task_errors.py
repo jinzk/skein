@@ -939,28 +939,28 @@ def run_cases():
     check(
         "std net resolve ipv4",
         'import std;\n'
-        '(std.net.resolve("localhost", 1000, "ipv4")).length() > 0\n',
+        '(std.net.resolve("localhost", 1000, std.net.AddressFamily.Ipv4)).length() > 0\n',
         stdout="= true",
     )
     check(
         "std net resolve async",
         "import std;\n"
-        'let t = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
+        'let t = launch std.net.resolve_async("localhost", 1000, std.net.AddressFamily.Ipv4);\n'
         "(std.task.wait(t)).length() > 0\n",
         stdout="= true",
     )
     check(
         "std net resolve task",
         "import std;\n"
-        'let t = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
+        'let t = launch std.net.resolve_async("localhost", 1000, std.net.AddressFamily.Ipv4);\n'
         "(std.task.wait(t)).length() > 0\n",
         stdout="= true",
     )
     check(
         "std net concurrent resolve async",
         "import std;\n"
-        'let a = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
-        'let b = launch std.net.resolve_async("localhost", 1000, "ipv4");\n'
+        'let a = launch std.net.resolve_async("localhost", 1000, std.net.AddressFamily.Ipv4);\n'
+        'let b = launch std.net.resolve_async("localhost", 1000, std.net.AddressFamily.Ipv4);\n'
         "let values = std.task.wait_all([a, b]);\n"
         "(values).length() == 2 && (values[0]).length() > 0 && (values[1]).length() > 0\n",
         stdout="= true",

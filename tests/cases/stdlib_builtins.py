@@ -3832,78 +3832,84 @@ def run_cases():
           'std.bytes.to_string(std.bytes.from_string("😀"))\n',
           stdout="= 😀")
     check("bytes_to_int little",
-          'std.bytes.to_int(std.bytes.from_hex("78563412"), 4, "little")\n',
+          'std.bytes.to_int(std.bytes.from_hex("78563412"), 4, std.bytes.ByteOrder.Little)\n',
           stdout="= 305419896")
     check("bytes_to_int big",
-          'std.bytes.to_int(std.bytes.from_hex("78563412"), 4, "big")\n',
+          'std.bytes.to_int(std.bytes.from_hex("78563412"), 4, std.bytes.ByteOrder.Big)\n',
           stdout="= 2018915346")
     check("bytes_to_int signed 16",
-          'std.bytes.to_int(std.bytes.from_hex("ffff"), 2, "little", 0, 1)\n',
+          'std.bytes.to_int(std.bytes.from_hex("ffff"), 2, std.bytes.ByteOrder.Little, 0, true)\n',
           stdout="= -1")
     check("bytes_to_int unsigned 16",
-          'std.bytes.to_int(std.bytes.from_hex("ffff"), 2, "little", 0, 0)\n',
+          'std.bytes.to_int(std.bytes.from_hex("ffff"), 2, std.bytes.ByteOrder.Little, 0, false)\n',
           stdout="= 65535")
     check("bytes_to_int signed 8",
-          'std.bytes.to_int(std.bytes.from_hex("80"), 1, "big", 0, 1)\n',
+          'std.bytes.to_int(std.bytes.from_hex("80"), 1, std.bytes.ByteOrder.Big, 0, true)\n',
           stdout="= -128")
     check("bytes_to_int offset",
-          'std.bytes.to_int(std.bytes.from_hex("00ff80"), 2, "big", 1)\n',
+          'std.bytes.to_int(std.bytes.from_hex("00ff80"), 2, std.bytes.ByteOrder.Big, 1)\n',
           stdout="= 65408")
     check("bytes_to_int signed 64",
-          'std.bytes.to_int(std.bytes.from_hex("ffffffffffffffff"), 8, "little", 0, 1)\n',
+          'std.bytes.to_int(std.bytes.from_hex("ffffffffffffffff"), 8, std.bytes.ByteOrder.Little, 0, true)\n',
           stdout="= -1")
     check("bytes_to_int unsigned 64 overflow",
-          'std.bytes.to_int(std.bytes.from_hex("ffffffffffffffff"), 8, "little")\n',
+          'std.bytes.to_int(std.bytes.from_hex("ffffffffffffffff"), 8, std.bytes.ByteOrder.Little)\n',
           stderr="unsigned 64-bit value is too large")
     check("bytes_to_int truncated",
-          'std.bytes.to_int(std.bytes.from_hex("0102"), 4, "little")\n',
+          'std.bytes.to_int(std.bytes.from_hex("0102"), 4, std.bytes.ByteOrder.Little)\n',
           stderr="need 4 bytes at offset 0, got 2")
     check("bytes_to_int size range",
-          'std.bytes.to_int(std.bytes.from_hex("01"), 0, "little")\n',
+          'std.bytes.to_int(std.bytes.from_hex("01"), 0, std.bytes.ByteOrder.Little)\n',
           stderr="size must be between 1 and 8")
     check("bytes_to_int byteorder",
-          'std.bytes.to_int(std.bytes.from_hex("01"), 1, "middle")\n',
-          stderr='byteorder must be "little" or "big"')
+          'std.bytes.byte_order("middle")\n',
+          stderr='bytes_byte_order must be "little" or "big"')
     check("bytes_to_int negative offset",
-          'std.bytes.to_int(std.bytes.from_hex("01"), 1, "little", -1)\n',
+          'std.bytes.to_int(std.bytes.from_hex("01"), 1, std.bytes.ByteOrder.Little, -1)\n',
           stderr="offset must be a non-negative integer")
-    check("bytes_to_int type", 'std.bytes.to_int("x", 1, "little")\n',
-          stderr="bytes_to_int expects bytes")
+    check("bytes_to_int type", 'std.bytes.to_int("x", 1, std.bytes.ByteOrder.Little)\n',
+          stderr="type error: expected bytes, got string")
     check("bytes_to_int arity",
           'std.bytes.to_int(std.bytes.from_hex("01"))\n',
           stderr="bytes_to_int expects 3 to 5 arguments")
     check("int_to_bytes little",
-          'std.bytes.hex(std.bytes.from_int(305419896, 4, "little"))\n',
+          'std.bytes.hex(std.bytes.from_int(305419896, 4, std.bytes.ByteOrder.Little))\n',
           stdout="= 78563412")
     check("int_to_bytes big",
-          'std.bytes.hex(std.bytes.from_int(305419896, 4, "big"))\n',
+          'std.bytes.hex(std.bytes.from_int(305419896, 4, std.bytes.ByteOrder.Big))\n',
           stdout="= 12345678")
     check("int_to_bytes negative",
-          'std.bytes.hex(std.bytes.from_int(-1, 2, "little"))\n', stdout="= ffff")
+          'std.bytes.hex(std.bytes.from_int(-1, 2, std.bytes.ByteOrder.Little))\n', stdout="= ffff")
     check("int_to_bytes negative big",
-          'std.bytes.hex(std.bytes.from_int(-2, 4, "big"))\n', stdout="= fffffffe")
+          'std.bytes.hex(std.bytes.from_int(-2, 4, std.bytes.ByteOrder.Big))\n', stdout="= fffffffe")
     check("int_to_bytes unsigned 32",
-          'std.bytes.hex(std.bytes.from_int(4294967295, 4, "little"))\n',
+          'std.bytes.hex(std.bytes.from_int(4294967295, 4, std.bytes.ByteOrder.Little))\n',
           stdout="= ffffffff")
     check("int_to_bytes range high",
-          'std.bytes.from_int(256, 1, "little")\n',
+          'std.bytes.from_int(256, 1, std.bytes.ByteOrder.Little)\n',
           stderr="does not fit in 1 bytes")
     check("int_to_bytes range low",
-          'std.bytes.from_int(-129, 1, "little")\n',
+          'std.bytes.from_int(-129, 1, std.bytes.ByteOrder.Little)\n',
           stderr="does not fit in 1 bytes")
     check("int_to_bytes size range",
-          'std.bytes.from_int(1, 9, "little")\n',
+          'std.bytes.from_int(1, 9, std.bytes.ByteOrder.Little)\n',
           stderr="size must be between 1 and 8")
     check("int_to_bytes byteorder",
-          'std.bytes.from_int(1, 4, "middle")\n',
-          stderr='byteorder must be "little" or "big"')
-    check("int_to_bytes type", 'std.bytes.from_int("x", 4, "little")\n',
+          'std.bytes.byte_order("middle")\n',
+          stderr='bytes_byte_order must be "little" or "big"')
+    check("byte_order parse little",
+          'std.enum.tag(std.bytes.byte_order("little"))\n',
+          stdout="= std.bytes.ByteOrder.Little")
+    check("byte_order parse big",
+          'std.enum.tag(std.bytes.byte_order("big"))\n',
+          stdout="= std.bytes.ByteOrder.Big")
+    check("int_to_bytes type", 'std.bytes.from_int("x", 4, std.bytes.ByteOrder.Little)\n',
           stderr="type error: expected int, got string")
     check("int_to_bytes arity", 'std.bytes.from_int(1, 4)\n',
           stderr="int_to_bytes expects 3 arguments")
     check("bytes/int roundtrip",
-          'std.bytes.to_int(std.bytes.from_int(-123456789, 8, "big"), '
-          '8, "big", 0, 1)\n',
+          'std.bytes.to_int(std.bytes.from_int(-123456789, 8, std.bytes.ByteOrder.Big), '
+          '8, std.bytes.ByteOrder.Big, 0, true)\n',
           stdout="= -123456789")
     check("bytes index read", 'std.bytes.from_string("hello")[1]\n',
           stdout="= 101")

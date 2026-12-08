@@ -2,10 +2,12 @@
 
 #include "ast.h"
 #include "async_support.h"
+#include "builtin_enum.h"
 #include "dict.h"
 #include "event_loop.h"
 #include "platform.h"
 #include "repl.h"
+#include "structtype.h"
 #include "task.h"
 #include "valuetype.h"
 
@@ -348,27 +350,85 @@ bool get_optional_timeout(const std::vector<value_t *> &args, size_t index,
     return true;
 }
 
+static bool parse_address_family_text(const char *text,
+                                      const char *&variant);
+
 bool get_optional_family(const std::vector<value_t *> &args, size_t index,
                          int &family) {
     family = AF_UNSPEC;
     if (args.size() <= index)
         return true;
-    if (args[index]->type != T_string) {
-        yyerror("family must be a string");
-        return false;
-    }
-    const char *text = ((struct string_value_t *)args[index])->value;
-    if (std::strcmp(text, "ipv4") == 0) {
-        family = AF_INET;
-    } else if (std::strcmp(text, "ipv6") == 0) {
-        family = AF_INET6;
-    } else if (std::strcmp(text, "any") == 0 || text[0] == '\0') {
-        family = AF_UNSPEC;
+    std::string name;
+    if (args[index]->type == T_string) {
+        /* Internal script wrappers may still pass the legacy spelling. */
+        const char *variant = NULL;
+        if (!parse_address_family_text(
+                ((string_value_t *)args[index])->value, variant)) {
+            yyerror("family must be std.net.AddressFamily");
+            return false;
+        }
+        name = variant;
     } else {
-        yyerror("family must be \"any\", \"ipv4\", or \"ipv6\"");
+        int variant = -1;
+        if (!builtin_enum_arg(args[index], "std.net", "AddressFamily",
+                              variant)) {
+            yyerror("family must be std.net.AddressFamily");
+            return false;
+        }
+        name = ((enum_value_t *)args[index])
+                   ->def->variants[(size_t)variant]
+                   .name;
+    }
+    if (name == "Any") {
+        family = AF_UNSPEC;
+    } else if (name == "Ipv4") {
+        family = AF_INET;
+    } else if (name == "Ipv6") {
+        family = AF_INET6;
+    } else {
+        yyerror("family must be std.net.AddressFamily.Any, .Ipv4, or .Ipv6");
         return false;
     }
     return true;
+}
+
+static bool parse_address_family_text(const char *text,
+                                      const char *&variant) {
+    if (std::strcmp(text, "ipv4") == 0) {
+        variant = "Ipv4";
+        return true;
+    }
+    if (std::strcmp(text, "ipv6") == 0) {
+        variant = "Ipv6";
+        return true;
+    }
+    if (std::strcmp(text, "any") == 0 || text[0] == '\0') {
+        variant = "Any";
+        return true;
+    }
+    return false;
+}
+
+value_t *net_address_family(const std::vector<value_t *> &args) {
+    if (args.size() != 1) {
+        yyerror("std.net.address_family expects 1 argument");
+        return NULL;
+    }
+    if (args[0]->type != T_string) {
+        yyerror("address_family expects a string");
+        return NULL;
+    }
+    const char *variant = NULL;
+    if (!parse_address_family_text(
+            ((string_value_t *)args[0])->value, variant)) {
+        yyerror("address_family must be \"any\", \"ipv4\", or \"ipv6\"");
+        return NULL;
+    }
+    value_t *result =
+        builtin_enum_value("std.net", "AddressFamily", variant);
+    if (!result)
+        yyerror("std.net.AddressFamily is not registered");
+    return result;
 }
 
 void report_timeout(const char *operation, long long timeout_ms) {
@@ -1478,19 +1538,27 @@ value_t *net_udp_set_membership(const std::vector<value_t *> &args) {
     std::shared_ptr<udp_socket_obj> udp = get_udp_socket(args[0]);
     if (!udp)
         return NULL;
-    if (args[1]->type != T_string || args[2]->type != T_string ||
-        args[3]->type != T_string) {
-        yyerror("udp_set_membership expects string addresses and mode");
+    if (args[1]->type != T_string || args[2]->type != T_string) {
+        yyerror("udp_set_membership expects string addresses and action");
         return NULL;
     }
-    const char *mode = ((struct string_value_t *)args[3])->value;
+    int action = -1;
+    if (!builtin_enum_arg(args[3], "std.net", "MulticastAction", action)) {
+        yyerror("udp_set_membership mode must be std.net.MulticastAction");
+        return NULL;
+    }
+    const std::string &mode =
+        ((enum_value_t *)args[3])
+            ->def->variants[(size_t)action]
+            .name;
     uv_membership membership;
-    if (std::strcmp(mode, "join") == 0) {
+    if (mode == "Join") {
         membership = UV_JOIN_GROUP;
-    } else if (std::strcmp(mode, "leave") == 0) {
+    } else if (mode == "Leave") {
         membership = UV_LEAVE_GROUP;
     } else {
-        yyerror("udp_set_membership mode must be \"join\" or \"leave\"");
+        yyerror("udp_set_membership mode must be "
+                "std.net.MulticastAction.Join or .Leave");
         return NULL;
     }
     const char *multicast =
@@ -2973,6 +3041,8 @@ struct value_t *call_net_builtin(
             return net_close(args);
         case B_net_resolve:
             return net_resolve(args);
+        case B_net_address_family:
+            return net_address_family(args);
         case B_net_tcp_shutdown:
             return net_socket_shutdown(args);
         case B_net_local_addr:

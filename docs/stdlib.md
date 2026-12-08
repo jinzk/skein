@@ -2200,6 +2200,28 @@ a.to_list();
 - dtype 是运行时元数据，不产生 `i16` / `f32` 标量类型；f16/bf16/f32 读取时已按存储精度舍入，再扩展为 `float`；
 - 当前不提供 `a[i] = value` 语法；使用 `a = a.set(i, value)` 或 `let b = a.set(i, value)`。
 
+### std.bytes.ByteOrder
+
+`std.bytes` 的字节序参数使用 enum：
+
+```skein
+std.bytes.ByteOrder.Little
+std.bytes.ByteOrder.Big
+
+std.bytes.to_int(data, 4, std.bytes.ByteOrder.Big)
+std.bytes.from_int(0x1234, 2, std.bytes.ByteOrder.Little)
+```
+
+配置或协议解析得到的字符串通过显式入口转换：
+
+```skein
+let order = std.bytes.byte_order(config["byte_order"]);
+std.bytes.to_int(data, 4, order)
+```
+
+`byte_order` 接受 `"little"` / `"le"` / `"little-endian"` 和
+`"big"` / `"be"` / `"big-endian"`；非法值报错。
+
 ### std.fn
 
 `std.fn` 提供函数组合与部分应用：
@@ -2614,8 +2636,15 @@ tcp_shutdown(tcp[, timeout_ms])                         → null
 ```
 
 `timeout_ms` 为 `0` 或省略时不设置超时；正数表示一次调用的总超时时间，检查精度约 10ms。
-`family` 支持 `"any"`、`"ipv4"`、`"ipv6"`。
-`"any"` 会使用解析结果中的第一个可绑定地址；需要同时监听 IPv4/IPv6 时应分别创建 listener。
+`family` 使用 `std.net.AddressFamily`：
+
+```text
+std.net.AddressFamily.Any
+std.net.AddressFamily.Ipv4
+std.net.AddressFamily.Ipv6
+```
+
+`Any` 会使用解析结果中的第一个可绑定地址；需要同时监听 IPv4/IPv6 时应分别创建 listener。
 
 `tcp_listen` 的 `options`：
 
@@ -2633,7 +2662,11 @@ reuse_port  bool，默认 false
 import std;
 std.net.local_addr(socket)
 std.net.tcp_peer_addr(tcp)
+std.net.address_family("ipv4")   // -> std.net.AddressFamily.Ipv4
 ```
+
+`address_family` 接受 `"any"` / `"ipv4"` / `"ipv6"`，用于把配置字符串转成
+`AddressFamily`。
 
 返回：
 
@@ -2706,14 +2739,14 @@ udp_set_membership(udp, multicast, interface, mode)      → null
 ```
 
 - `udp_open` 创建未绑定 socket，首次 `udp_sendto` 时由系统自动绑定；`family`
-  支持 `"any"` / `"ipv4"` / `"ipv6"`。
+  使用 `std.net.AddressFamily`。
 - `udp_bind` 的 `options` 支持 `{"reuseaddr": true}`，对应 libuv
   `UV_UDP_REUSEADDR`；libuv 没有 UDP `REUSEPORT`。
 - `udp_recvfrom` 返回 `{data: bytes, address: string, port: int, family: string}`；
   数据报在 socket 上排队，未取走的数据不会被丢弃。默认 `timeout_ms=0`
   表示无限等待。
-- `udp_set_membership` 的 `mode` 为 `"join"` 或 `"leave"`；`interface`
-  传空字符串表示系统默认接口。
+- `udp_set_membership` 的 `mode` 为 `std.net.MulticastAction.Join` 或
+  `std.net.MulticastAction.Leave`；`interface` 传空字符串表示系统默认接口。
 - `udp_socket` 是独立具体类型，只有 `udp_*` API 接受它。它属于 `socket`
   能力类型，可用 `close` / `local_addr`，但不是 `stream`，不能用 `std.io`
   读写，也不接受 `tcp_*` API。
@@ -6485,6 +6518,7 @@ std.net.close
 std.net.tcp_shutdown
 std.net.connection_registry
 std.net.resolve
+std.net.address_family
 std.net.local_addr
 std.net.tcp_peer_addr
 std.net.tcp_connect_async
@@ -6646,6 +6680,7 @@ std.bytes.hex
 std.bytes.from_hex
 std.bytes.to_int
 std.bytes.from_int
+std.bytes.byte_order
 std.bytes.to_string
 std.bytes.from_string
 std.bytes.from_char

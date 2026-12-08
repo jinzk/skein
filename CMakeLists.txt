@@ -455,6 +455,7 @@ add_dependencies(skein_interpreter skein_embedded_sources)
 
 add_library(skein_builtins STATIC
   src/builtins/builtins.cpp
+  src/builtins/builtin_enum.cpp
   src/builtins/builtins_script.cpp
   src/builtins/builtins_math.cpp
   src/builtins/builtins_tensor.cpp

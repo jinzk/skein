@@ -639,7 +639,9 @@ struct value_t *call_builtin_inner(int functype,
         return module_dir_builtin(args);
     if (functype == B_module_native)
         return module_native_builtin(args);
-    if (functype >= B_net_tcp_connect && functype <= B_net_udp_recvfrom_async)
+    if ((functype >= B_net_tcp_connect &&
+         functype <= B_net_udp_recvfrom_async) ||
+        functype == B_net_address_family)
         return call_net_builtin(functype, args);
     if (functype == B_net_connection_registry)
         return call_net_registry_builtin(functype, args);
@@ -1021,6 +1023,12 @@ struct value_t *call_builtin_inner(int functype,
     } else if (functype == B_int_to_bytes) {
         if (args.size() != 3) {
             yyerror("int_to_bytes expects 3 arguments, got %d",
+                    (int)args.size());
+            return NULL;
+        }
+    } else if (functype == B_bytes_byte_order) {
+        if (args.size() != 1) {
+            yyerror("bytes_byte_order expects 1 argument, got %d",
                     (int)args.size());
             return NULL;
         }
@@ -1469,7 +1477,8 @@ struct value_t *call_builtin_inner(int functype,
         return call_file_builtin(functype, args);
     if (functype >= B_split && functype <= B_substr)
         return call_text_builtin(functype, args);
-    if (functype >= B_bytes_from_string && functype <= B_append_bytes)
+    if ((functype >= B_bytes_from_string && functype <= B_append_bytes) ||
+        functype == B_bytes_byte_order)
         return call_bytes_builtin(functype, args);
     if (functype >= B_deque_new && functype <= B_deque_to_list)
         return call_deque_builtin(functype, args);

@@ -561,7 +561,7 @@ package server {
     let shared = std._ipc_shared.open(
       shared_path, {"slots": ["stopping", "served"]});
     let listener = std.net.tcp_listen(
-      host, port, 0, "any", {"reuse_port": true});
+      host, port, 0, std.net.AddressFamily.Any, {"reuse_port": true});
     let state = ref ServerState {
       protocol_object: protocol_object,
       handler: handler as Callable,
@@ -913,7 +913,7 @@ package server {
           let shared = std._ipc_shared.open(
             shared_path, {"slots": ["stopping", "served", "ready"]});
           let listener = std.net.tcp_listen(
-            host, port, 0, "any", {"reuse_port": true});
+            host, port, 0, std.net.AddressFamily.Any, {"reuse_port": true});
           shared.fetch_add("ready", 1);
           let registry = std.net.connection_registry();
           while (shared.load("stopping") == 0 &&

@@ -1232,6 +1232,20 @@ const TypeNode *file_type() { return type_builtin(TYPE_FILE); }
 const TypeNode *watcher_type() { return type_builtin(TYPE_FS_WATCHER); }
 const TypeNode *stream_type() { return type_builtin(TYPE_STREAM); }
 const TypeNode *bytes_type() { return type_builtin(TYPE_BYTES); }
+const TypeNode *byte_order_type() {
+    return type_named("std.bytes", "ByteOrder");
+}
+const TypeNode *address_family_type() {
+    return type_named("std.net", "AddressFamily");
+}
+const TypeNode *multicast_action_type() {
+    return type_named("std.net", "MulticastAction");
+}
+const TypeNode *tcp_socket_type() { return type_builtin(TYPE_TCP_SOCKET); }
+const TypeNode *tcp_listener_type() {
+    return type_builtin(TYPE_TCP_LISTENER);
+}
+const TypeNode *udp_socket_type() { return type_builtin(TYPE_UDP_SOCKET); }
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -1510,13 +1524,16 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
     const TypeNode *null_type = type_builtin(TYPE_NULL);
     const TypeNode *dict_any = poly_dict(text(), any_type());
 
+    if (path == "std.net.address_family")
+        return poly_builtin({text()}, address_family_type());
     if (path == "std.net.tcp_connect_async")
         return poly_builtin(
-            {text(), integer_type, integer_type, text()},
+            {text(), integer_type, integer_type, address_family_type()},
             tcp_socket_type, 2);
     if (path == "std.net.tcp_listen_async")
         return poly_builtin(
-            {text(), integer_type, integer_type, text(), dict_any},
+            {text(), integer_type, integer_type, address_family_type(),
+             dict_any},
             tcp_listener_type, 2);
     if (path == "std.net.tcp_accept_async")
         return poly_builtin({listener_type, integer_type},
@@ -1529,18 +1546,21 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
             {tcp_socket_type, integer_type, integer_type},
             bytes_type, 1);
     if (path == "std.net.resolve_async")
-        return poly_builtin({text(), integer_type, text()},
-                            poly_list(dict_any), 2);
+        return poly_builtin(
+            {text(), integer_type, address_family_type()},
+            poly_list(dict_any), 2);
     if (path == "std.net.tcp_shutdown_async")
         return poly_builtin({tcp_socket_type, integer_type},
                             null_type, 1);
 
     if (path == "std.net.tcp_connect")
         return poly_builtin(
-            {text(), integer_type, integer_type, text()}, tcp_socket_type, 2);
+            {text(), integer_type, integer_type, address_family_type()},
+            tcp_socket_type, 2);
     if (path == "std.net.tcp_listen")
         return poly_builtin(
-            {text(), integer_type, integer_type, text(), dict_any},
+            {text(), integer_type, integer_type, address_family_type(),
+             dict_any},
             tcp_listener_type, 3);
     if (path == "std.net.tcp_accept")
         return poly_builtin({listener_type, integer_type}, tcp_socket_type, 1);
@@ -1551,8 +1571,9 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
         return poly_builtin({tcp_socket_type, integer_type, integer_type},
                             bytes_type, 1);
     if (path == "std.net.resolve")
-        return poly_builtin({text(), integer_type, text()},
-                            poly_list(dict_any), 2);
+        return poly_builtin(
+            {text(), integer_type, address_family_type()},
+            poly_list(dict_any), 2);
     if (path == "std.net.tcp_shutdown")
         return poly_builtin({tcp_socket_type, integer_type}, null_type, 1);
     if (path == "std.net.local_addr")
@@ -1562,23 +1583,27 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
 
     const TypeNode *udp_datagram = poly_dict(text(), any_type());
     if (path == "std.net.udp_open")
-        return poly_builtin({text()}, udp_socket_type, 1);
+        return poly_builtin({address_family_type()}, udp_socket_type, 1);
     if (path == "std.net.udp_bind")
-        return poly_builtin({text(), integer_type, integer_type, text(),
-                             dict_any},
-                            udp_socket_type, 3);
+        return poly_builtin(
+            {text(), integer_type, integer_type, address_family_type(),
+             dict_any},
+            udp_socket_type, 3);
     if (path == "std.net.udp_bind_async")
-        return poly_builtin({text(), integer_type, integer_type, text(),
-                             dict_any},
-                            udp_socket_type, 3);
+        return poly_builtin(
+            {text(), integer_type, integer_type, address_family_type(),
+             dict_any},
+            udp_socket_type, 3);
     if (path == "std.net.udp_sendto")
-        return poly_builtin({udp_socket_type, any_type(), text(),
-                             integer_type, integer_type, text()},
-                            integer_type, 2);
+        return poly_builtin(
+            {udp_socket_type, any_type(), text(), integer_type,
+             integer_type, address_family_type()},
+            integer_type, 2);
     if (path == "std.net.udp_sendto_async")
-        return poly_builtin({udp_socket_type, any_type(), text(),
-                             integer_type, integer_type, text()},
-                            integer_type, 2);
+        return poly_builtin(
+            {udp_socket_type, any_type(), text(), integer_type,
+             integer_type, address_family_type()},
+            integer_type, 2);
     if (path == "std.net.udp_recvfrom")
         return poly_builtin({udp_socket_type, integer_type, integer_type},
                             udp_datagram, 1);
@@ -1592,8 +1617,9 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
         path == "std.net.udp_set_multicast_ttl")
         return poly_builtin({udp_socket_type, integer_type}, null_type);
     if (path == "std.net.udp_set_membership")
-        return poly_builtin({udp_socket_type, text(), text(), text()},
-                            null_type);
+        return poly_builtin(
+            {udp_socket_type, text(), text(), multicast_action_type()},
+            null_type);
 
     if (path == "std.io.read_async")
         return poly_builtin({stream_type, integer_type, dict_any},
@@ -2129,8 +2155,72 @@ const TypeNode *builtin_function_type(int functype) {
         case B_bytes_from_hex:
             return builtin_sig({text()}, type_builtin(TYPE_BYTES));
         case B_int_to_bytes:
-            return builtin_sig({integer(), integer(), text()},
-                               type_builtin(TYPE_BYTES));
+            return builtin_sig(
+                {integer(), integer(), byte_order_type()},
+                type_builtin(TYPE_BYTES));
+        case B_bytes_to_int:
+            return poly_builtin(
+                {bytes_type(), integer(), byte_order_type(), integer(),
+                 boolean()},
+                integer(), 2);
+        case B_bytes_byte_order:
+            return builtin_sig({text()}, byte_order_type());
+        case B_net_address_family:
+            return builtin_sig({text()}, address_family_type());
+        case B_net_tcp_connect:
+            return poly_builtin(
+                {text(), integer(), integer(), address_family_type()},
+                tcp_socket_type(), 2);
+        case B_net_tcp_connect_async:
+            return poly_builtin(
+                {text(), integer(), integer(), address_family_type()},
+                poly_task(tcp_socket_type()), 2);
+        case B_net_tcp_listen:
+            return poly_builtin(
+                {text(), integer(), integer(), address_family_type(),
+                 dict_any},
+                tcp_listener_type(), 3);
+        case B_net_tcp_listen_async:
+            return poly_builtin(
+                {text(), integer(), integer(), address_family_type(),
+                 dict_any},
+                poly_task(tcp_listener_type()), 3);
+        case B_net_resolve:
+            return poly_builtin(
+                {text(), integer(), address_family_type()},
+                poly_list(dict_any), 2);
+        case B_net_resolve_async:
+            return poly_builtin(
+                {text(), integer(), address_family_type()},
+                poly_task(poly_list(dict_any)), 2);
+        case B_net_udp_open:
+            return poly_builtin({address_family_type()},
+                                udp_socket_type(), 1);
+        case B_net_udp_bind:
+            return poly_builtin(
+                {text(), integer(), integer(), address_family_type(),
+                 dict_any},
+                udp_socket_type(), 3);
+        case B_net_udp_bind_async:
+            return poly_builtin(
+                {text(), integer(), integer(), address_family_type(),
+                 dict_any},
+                poly_task(udp_socket_type()), 3);
+        case B_net_udp_sendto:
+            return poly_builtin(
+                {udp_socket_type(), any_type(), text(), integer(),
+                 integer(), address_family_type()},
+                integer(), 2);
+        case B_net_udp_sendto_async:
+            return poly_builtin(
+                {udp_socket_type(), any_type(), text(), integer(),
+                 integer(), address_family_type()},
+                poly_task(integer()), 2);
+        case B_net_udp_set_membership:
+            return builtin_sig(
+                {udp_socket_type(), text(), text(),
+                 multicast_action_type()},
+                null_type());
         case B_fs_exists:
             return builtin_sig({text()}, boolean());
         case B_fs_open:

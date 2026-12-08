@@ -210,6 +210,7 @@ value_t *lookup_root_symbol(const char *name) {
 void initscope(scope_context &context) {
     if (context.current) return;
     structtype_install_builtin_protocols();
+    structtype_install_builtin_enums();
     std::shared_ptr<scope_t> root = std::make_shared<scope_t>();
     root->parent.reset();
     root->is_function = false;

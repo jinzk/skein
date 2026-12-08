@@ -980,6 +980,7 @@ static const char *builtin_field_name(int functype) {
         case B_bytes_from_hex: return "bytes_from_hex";
         case B_bytes_to_int: return "bytes_to_int";
         case B_int_to_bytes: return "int_to_bytes";
+        case B_bytes_byte_order: return "bytes_byte_order";
         case B_read_bytes: return "read_bytes";
         case B_write_bytes: return "write_bytes";
         case B_append_bytes: return "append_bytes";

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstring>
 #include <functional>
+#include <initializer_list>
 #include <mutex>
 #include <shared_mutex>
 #include <unordered_map>
@@ -1433,6 +1434,39 @@ void structtype_install_builtin_protocols() {
     result.kind = TYPE_GENERATOR;
     iter.return_type = std::make_shared<const type_constraint>(result);
     install("Iterable", {iter}, {"T"});
+}
+
+void structtype_install_builtin_enums() {
+    std::lock_guard<std::recursive_mutex> lock(type_registry_mutex);
+    auto install = [](const char *package, const char *name,
+                      std::initializer_list<const char *> variants) {
+        if (structtype_find_enum(package, name))
+            return;
+        enum_def *def = nullptr;
+        std::string error;
+        if (!structtype_prepare_enum(package, package, "", name, true, def,
+                                     error)) {
+            if (!error.empty())
+                yyerror("%s", error.c_str());
+            return;
+        }
+        std::vector<variant_def> declared;
+        declared.reserve(variants.size());
+        for (const char *variant : variants) {
+            variant_def item;
+            item.name = variant;
+            declared.push_back(std::move(item));
+        }
+        if (!structtype_finalize_enum(def, std::move(declared), error)) {
+            structtype_rollback_enum(def);
+            if (!error.empty())
+                yyerror("%s", error.c_str());
+        }
+    };
+
+    install("std.bytes", "ByteOrder", {"Little", "Big"});
+    install("std.net", "AddressFamily", {"Any", "Ipv4", "Ipv6"});
+    install("std.net", "MulticastAction", {"Join", "Leave"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

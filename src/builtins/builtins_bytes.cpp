@@ -63,7 +63,30 @@ static int hex_digit_value(char c) {
     return -1;
 }
 
-static bool parse_byteorder(const char *text, bool &little) {
+static bool parse_byteorder(struct value_t *value, const char *who,
+                            bool &little) {
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.bytes", "ByteOrder", variant)) {
+        yyerror("%s byteorder must be std.bytes.ByteOrder", who);
+        return false;
+    }
+    const std::string &name =
+        ((struct enum_value_t *)value)
+            ->def->variants[(size_t)variant]
+            .name;
+    if (name == "Little") {
+        little = true;
+        return true;
+    }
+    if (name == "Big") {
+        little = false;
+        return true;
+    }
+    yyerror("%s byteorder must be std.bytes.ByteOrder.Little or .Big", who);
+    return false;
+}
+
+static bool parse_byteorder_text(const char *text, bool &little) {
     if (std::strcmp(text, "little") == 0 || std::strcmp(text, "le") == 0 ||
         std::strcmp(text, "little-endian") == 0) {
         little = true;
@@ -291,16 +314,9 @@ struct value_t *call_bytes_builtin(
                 yyerror("bytes_to_int size must be between 1 and 8");
                 break;
             }
-            if (args[2]->type != T_string) {
-                yyerror("bytes_to_int byteorder must be a string");
-                break;
-            }
             bool little = false;
-            if (!parse_byteorder(((struct string_value_t *)args[2])->value,
-                                 little)) {
-                yyerror("bytes_to_int byteorder must be \"little\" or \"big\"");
+            if (!parse_byteorder(args[2], "bytes_to_int", little))
                 break;
-            }
             long long offset = 0;
             if (args.size() >= 4) {
                 if (args[3]->type != T_int ||
@@ -353,16 +369,9 @@ struct value_t *call_bytes_builtin(
                 yyerror("int_to_bytes size must be between 1 and 8");
                 break;
             }
-            if (args[2]->type != T_string) {
-                yyerror("int_to_bytes byteorder must be a string");
-                break;
-            }
             bool little = false;
-            if (!parse_byteorder(((struct string_value_t *)args[2])->value,
-                                 little)) {
-                yyerror("int_to_bytes byteorder must be \"little\" or \"big\"");
+            if (!parse_byteorder(args[2], "int_to_bytes", little))
                 break;
-            }
             long long value = ((struct int_value_t *)args[0])->value;
             if (size < 8) {
                 unsigned bits = (unsigned)(size * 8);
@@ -383,6 +392,24 @@ struct value_t *call_bytes_builtin(
                 bits >>= 8;
             }
             ret = newbytesval(std::move(data));
+            break;
+        }
+        case B_bytes_byte_order: {
+            if (args[0]->type != T_string) {
+                yyerror("bytes_byte_order expects a string, got %s",
+                        typename_of(args[0]));
+                break;
+            }
+            bool little = false;
+            if (!parse_byteorder_text(
+                    ((struct string_value_t *)args[0])->value, little)) {
+                yyerror("bytes_byte_order must be \"little\" or \"big\"");
+                break;
+            }
+            ret = builtin_enum_value("std.bytes", "ByteOrder",
+                                     little ? "Little" : "Big");
+            if (!ret)
+                yyerror("std.bytes.ByteOrder is not registered");
             break;
         }
         case B_read_bytes: {

@@ -713,7 +713,11 @@ enum bifs {
     B_script_eval,
     /* Appended exact integer power and numeric ** dispatch. */
     B_math_ipow,
-    B_pow_numeric
+    B_pow_numeric,
+    /* Appended std.bytes byte-order parser. */
+    B_bytes_byte_order,
+    /* Appended std.net address-family parser. */
+    B_net_address_family
 };
 
 #endif

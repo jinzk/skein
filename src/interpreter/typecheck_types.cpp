@@ -267,6 +267,8 @@ bool needs_static_check(const TypeNode *type) {
         if (lookup_named_type(type, lookup) && lookup.protocol &&
             lookup.protocol->builtin_kind != PROTOCOL_BUILTIN_NONE)
             return true;
+        if (lookup_named_type(type, lookup) && lookup.enumeration)
+            return true;
     }
     if (has_concrete_container_arg(type))
         return true;

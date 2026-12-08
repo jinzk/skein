@@ -1247,6 +1247,14 @@ skein::bc::ProtoPtr skein_vm_prepare_function_body(
     return prepare_function_body(def);
 }
 
+bool skein_vm_prepare_generator_body(
+    const std::shared_ptr<function_def> &def) {
+    if (!def || !def->code || !skein_vm_enabled())
+        return true;
+    prepare_function_body(def);
+    return !skein_vm_function_had_semantic_error(def->code.get());
+}
+
 static void populate_ast_upvalues(const std::shared_ptr<function_def> &def) {
     if (!def || !def->code || !def->code->upvalues.empty() || !def->closure)
         return;

@@ -156,6 +156,15 @@ bool skein_vm_try_execute_function_body(
 bool skein_vm_function_had_semantic_error(const function_code *code);
 
 /*
+ * Compile a generator body before the generator value is created, so source
+ * errors (for example goto inside a generator) surface at the call site
+ * instead of on the first iteration.  Returns false after a semantic error
+ * has been reported.
+ */
+bool skein_vm_prepare_generator_body(
+    const std::shared_ptr<function_def> &def);
+
+/*
  * Best-effort compile of methods reachable from a value into shared bytecode
  * caches before the value is handed to an AST-mode worker thread.  Custom key
  * methods are mandatory; other method failures are ignored so unused methods

@@ -69,10 +69,7 @@
 - 嵌入内核前置：内部 `script_eval` helper 与 `skein_engine` C API 完成，配套 `tests/test_engine_c_api.cpp`、`docs/embedding.md`；E2 `std.eval` 未公开，K0–K3 仅规划
 - 标量数值幂：新增 `**`、`**=` 与 `std.math.ipow`；整数非负指数走精确整数幂，显式 `int` 的 `**=` 对负指数报错，推断绑定可转 `float`
 - VM 方法派发修复：`new` 构造器不再被实例方法查找当作普通方法，AST / VM / JIT 行为对齐
-
-### 1.3 已知质量差异
-
-- no-JIT 构建的 `skein_vm_tests` 仍有 `goto in generator` 校验差异：generator body 的编译错误在部分路径被推迟到首次迭代。Release / JIT CI 不受影响；修复前不把 no-JIT 全量 ctest 作为发布门槛。
+- no-JIT generator 校验修复：generator body 在创建 generator 时编译，`goto in generator` 错误在调用点报告，与 JIT / Release 行为对齐
 
 ---
 

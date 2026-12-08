@@ -562,6 +562,10 @@ static struct value_t *invoke_value(
     }
 
     if (def->code->is_generator) {
+        if (!skein_vm_prepare_generator_body(def)) {
+            free_args(args);
+            return NULL;
+        }
         std::shared_ptr<std::vector<value_t *>> owned(
             new std::vector<value_t *>(std::move(args)),
             [](std::vector<value_t *> *values) {

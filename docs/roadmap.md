@@ -70,7 +70,7 @@
 
 ## 2. 按需触发条件
 
-2.1 已完成，2.2 是兼容入口决策，2.3 是运行时 eval / 嵌入内核的按需方案；当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
+2.1 已完成，2.2 是兼容入口决策，2.3 是运行时脚本执行 / 嵌入内核的按需方案；当前没有排期中的主线任务。下列事项只有出现明确需求时才启动。
 
 ### 2.1 统一模块导出机制（已完成）
 
@@ -116,43 +116,33 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 再单独决策
 ```
 
-### 2.3 运行时 eval 与嵌入内核（按需）
+### 2.3 运行时脚本执行与嵌入内核（按需）
 
-状态：**待决策 / 按需**。当前不排期；出现宿主嵌入、插件脚本或动态执行需求时启动。
+状态：**按需 / 待决策**。当前不排期。
+
+结论：
+
+```text
+std.eval 不是核心必需能力
+内部 script_eval 是嵌入内核的前置组件
+skein_engine C API 是宿主嵌入的真正交付物
+```
 
 目标路径：
 
 ```text
-E0  std.eval / std.eval_file
-E1  内部 script_eval helper
-E2  skein_engine C API
+E0  内部 script_eval helper（嵌入前置）
+E1  skein_engine C API
+E2  std.eval / std.eval_file 薄封装（可选）
 ```
 
-E0：在当前 VM 内执行动态源码
+E0：抽取 `src/interpreter/script_eval.*`，复用
+`parse_package_source` / `parse_worker_source_impl` 的 parser gate、
+scanner checkpoint、diag source 保存恢复和 isolated scope。
 
-```text
-std.eval(source[, options])      -> any
-std.eval_file(path[, options])   -> any
-std.try_eval(...)                -> result
-std.eval_module(path)            -> namespace
-```
+E0 是 E1 和 E2 的共同基础，不单独对外暴露。
 
-MVP 语义：
-
-```text
-默认 isolated scope
-允许 import
-返回最后表达式值
-错误 fail!；try_eval 返回 result
-单线程 / 当前 eval context
-无沙箱
-```
-
-E1：抽取 `src/interpreter/script_eval.*`，复用 `parse_package_source` /
-`parse_worker_source_impl` 的 parser gate、scanner checkpoint、diag source
-保存恢复和 isolated scope。
-
-E2：把同一套 helper 提升为宿主 C API：
+E1：宿主 C API：
 
 ```text
 skein_engine_new / free
@@ -171,13 +161,36 @@ v1 约束：
 不承诺跨版本二进制 ABI
 ```
 
+E2：可选脚本层 eval：
+
+```text
+std.eval(source[, options])      -> any
+std.eval_file(path[, options])   -> any
+std.try_eval(...)                -> result
+std.eval_module(path)            -> namespace
+```
+
+仅在出现“当前 VM、当前作用域内动态执行 Skein 源码”的真实需求时提供。
+没有该需求时，E2 可以长期不实现。
+
+E2 MVP 语义：
+
+```text
+默认 isolated scope
+允许 import
+返回最后表达式值
+错误 fail!；try_eval 返回 result
+单线程 / 当前 eval context
+无沙箱
+```
+
 启动条件：
 
 ```text
-需要从其他语言动态执行 Skein
-需要插件 / 脚本片段
-需要 worker-script 之外的动态代码
-需要最小嵌入内核
+需要宿主语言嵌入 Skein          -> E0 + E1
+需要最小嵌入内核                -> E0 + E1
+需要当前 VM 内动态插件/脚本片段 -> E2
+worker-script / 子进程已覆盖的场景不触发
 ```
 
 不包含：
@@ -189,8 +202,13 @@ v1 约束：
 AOT / 磁盘字节码
 ```
 
-工作量参考：E0 约 1 周，E1 约 1–2 周，E2 约 3–6 周，取决于最小构建和
-builtins/std 裁剪范围。
+工作量参考：
+
+```text
+E0 script_eval helper      1–2 周
+E1 skein_engine C API      2–3 周
+E2 std.eval 薄封装         约 1 周，可选
+```
 
 下列为按需触发事项：
 
@@ -218,7 +236,7 @@ builtins/std 裁剪范围。
 | `std.web` 拆分（N4） | `std.web` 继续显著增长，observability / rate limit 被独立复用 | 候选拆为 `std.web_obs` / `std.web_limit`，不提前拆 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
-| 运行时 eval / 嵌入内核 | 需要从其他语言动态执行 Skein、插件脚本或最小内核嵌入 | 先 E0 `std.eval`，再 E1 `script_eval`，最后 E2 `skein_engine` C API；见 2.3 |
+| 运行时脚本执行 / 嵌入内核 | 需要宿主嵌入或当前 VM 内动态脚本；worker-script / 子进程已覆盖的场景不触发 | 优先 E0 `script_eval` + E1 `skein_engine` C API；E2 `std.eval` 非必要，仅在明确动态执行需求时提供；见 2.3 |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |
 | Windows x64 CI | 正式发布前 | 仅 MinGW-w64/GCC 构建与 CI 进入发布门槛，不含 MSVC |
 

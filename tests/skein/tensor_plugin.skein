@@ -32,7 +32,7 @@ ts_test("tensor native plugin load and call", func() {
   let backends = std.tensor.backends();
   ts_eq((backends).length(), 1);
   ts_eq(backends[0]["op"], "matmul");
-  ts_eq(backends[0]["dtype"], "");
+  ts_eq(backends[0]["dtype"], null);
   ts_eq(backends[0]["backend"], "test.scale2");
   ts_true(std.tensor.clear_backend("matmul"));
   ts_eq((std.tensor.backends()).length(), 0);

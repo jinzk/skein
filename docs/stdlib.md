@@ -1115,7 +1115,8 @@ Backend override：
 - 设置 backend 会持有 bound op，插件在 `clear_backend` 前不能卸载；
 - `tensor.backend("matmul")` 返回通用 backend 名，`tensor.backend("matmul", {"dtype": std.tensor.DType.F32})` 返回按 dtype 解析后的 backend；
 - `tensor.backends()` 返回当前所有 backend override，每项形如
-  `{"op": ..., "dtype": ..., "backend": ...}`；空 `dtype` 表示通用 override；
+  `{"op": ..., "dtype": ..., "backend": ...}`；`dtype` 为 `null` 表示通用
+  override，否则是 `std.tensor.DType`；
 - `tensor.clear_backend("matmul")` 释放通用 backend；`clear_backend("matmul", {"dtype": std.tensor.DType.F32})` 释放对应 dtype 专用 backend；
 - 当前开放 `matmul`、`solve`、`inverse`、`det` 覆盖；`solve` 覆盖同时作用于
   `linalg.solve` / `linalg.solve_vector`；OpenBLAS 参考插件提供

@@ -51,7 +51,7 @@ std.tensor.set_backend("inverse", "openblas.inverse");
 std.tensor.set_backend("det", "openblas.det");
 
 std.tensor.set_backend("matmul", "openblas.matmul_f32",
-                       {"dtype": "f32"});
+                       {"dtype": std.tensor.DType.F32});
 ```
 
 分解 op 覆盖：
@@ -70,14 +70,14 @@ std.tensor.set_backend("lstsq", "openblas.lstsq");
 
 ```skein
 let items = std.tensor.backends();
-// [{"op": "matmul", "dtype": "", "backend": "openblas.matmul"}]
+// [{"op": "matmul", "dtype": null, "backend": "openblas.matmul"}]
 ```
 
 清除：
 
 ```skein
 std.tensor.clear_backend("matmul");
-std.tensor.clear_backend("matmul", {"dtype": "f32"});
+std.tensor.clear_backend("matmul", {"dtype": std.tensor.DType.F32});
 ```
 
 ## 生命周期

@@ -1,8 +1,10 @@
 #include "builtins_tensor_internal.h"
+#include "builtin_enum.h"
 #include "native_policy.h"
 #include "tensor_op.h"
 #include "tensor_plugin.h"
 
+#include <cctype>
 #include <cstring>
 #include <string>
 
@@ -549,8 +551,21 @@ struct value_t *call_tensor_ops_builtin(
                 struct dict_value_t *item = newdictval();
                 dict_append_item(item, newstrval("op"),
                                  newstrval(op_name.c_str()));
-                dict_append_item(item, newstrval("dtype"),
-                                 newstrval(dtype.c_str()));
+                value_t *dtype_value = nullptr;
+                if (dtype.empty()) {
+                    dtype_value = newnull();
+                } else {
+                    std::string variant;
+                    variant.reserve(dtype.size());
+                    for (char ch : dtype)
+                        variant.push_back((char)std::toupper(
+                            (unsigned char)ch));
+                    dtype_value = builtin_enum_value(
+                        "std.tensor", "DType", variant.c_str());
+                    if (!dtype_value)
+                        dtype_value = newnull();
+                }
+                dict_append_item(item, newstrval("dtype"), dtype_value);
                 dict_append_item(
                     item, newstrval("backend"),
                     newstrval(bound ? bound->desc.name.c_str() : ""));

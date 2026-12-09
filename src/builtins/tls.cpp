@@ -4,9 +4,11 @@
 #include "tls_server_options.h"
 
 #include "ast.h"
+#include "builtin_enum.h"
 #include "diagnostics.h"
 #include "fiber.h"
 #include "builtins_io.h"
+#include "structtype.h"
 #include "path.h"
 #include "platform.h"
 #include "repl.h"
@@ -1027,8 +1029,11 @@ std::string server_options_signature(value_t *options) {
     append_option_signature(
         signature, "client_ca",
         skein_path::resolve(option_string(options, "client_ca_path")));
-    append_option_signature(signature, "client_auth",
-                            option_string(options, "client_auth"));
+    std::string signature_auth;
+    if (!skein_tls_server_options::client_auth_string(
+            dict_get(options, "client_auth"), signature_auth))
+        signature_auth = "none";
+    append_option_signature(signature, "client_auth", signature_auth);
     value_t *certs = dict_get(options, "certs");
     if (certs && certs->type == T_list) {
         list_value_t *list = (list_value_t *)certs;
@@ -1075,13 +1080,9 @@ SSL_CTX *build_base_server_ctx(const std::string &cert_file,
         return NULL;
     }
 
-    std::string client_auth = option_string(options, "client_auth");
-    if (client_auth.empty())
-        client_auth = "none";
-    if (client_auth != "none" && client_auth != "optional" &&
-        client_auth != "required") {
-        error = "std.tls.server: client_auth must be none, optional, or "
-                "required";
+    std::string client_auth;
+    if (!skein_tls_server_options::option_client_auth(
+            options, client_auth, error, "std.tls.server")) {
         SSL_CTX_free(ctx);
         return NULL;
     }
@@ -1614,9 +1615,41 @@ value_t *tls_server_name(const std::vector<value_t *> &args) {
 
 } // namespace
 
+static struct value_t *tls_client_auth_mode(
+    const std::vector<struct value_t *> &args) {
+    if (args.size() != 1 || args[0]->type != T_string) {
+        yyerror("std.tls.client_auth expects 1 string argument");
+        return NULL;
+    }
+    const std::string text = ((string_value_t *)args[0])->value;
+    const char *variant = text == "none"       ? "None"
+                          : text == "optional" ? "Optional"
+                          : text == "required" ? "Required"
+                                               : nullptr;
+    if (!variant) {
+        yyerror("std.tls.client_auth must be \"none\", \"optional\", "
+                "or \"required\"");
+        return NULL;
+    }
+    enum_def *def = structtype_find_enum_by_name("std.tls", "ClientAuth",
+                                                 nullptr);
+    if (!def) {
+        yyerror("std.tls.ClientAuth is not registered");
+        return NULL;
+    }
+    int index = structtype_variant_index(def, variant);
+    if (index < 0) {
+        yyerror("std.tls.ClientAuth is not registered");
+        return NULL;
+    }
+    return newenumval(def, index, nullptr);
+}
+
 struct value_t *call_tls_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     switch (functype) {
+    case B_tls_client_auth:
+        return tls_client_auth_mode(args);
     case B_tls_client:
         return tls_client(args);
     case B_tls_server:

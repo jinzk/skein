@@ -1484,6 +1484,9 @@ void structtype_install_builtin_enums() {
             {"Nfc", "Nfd", "Nfkc", "Nfkd"});
     install("std.process", "StderrMode", {"Pipe", "Inherit"});
     install("std.path", "Style", {"Host", "Posix", "Windows"});
+    install("std.config", "Format", {"Json", "Toml"});
+    install("std.config", "MergeConflict", {"Overwrite", "Error"});
+    install("std.tls", "ClientAuth", {"None", "Optional", "Required"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

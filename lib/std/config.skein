@@ -9,6 +9,50 @@ package config {
     std.error.fail!(std.error.new(kind, message));
   }
 
+  export func format_name(format: std.config.Format): string {
+    if (format == std.config.Format.Json) {
+      return "json";
+    }
+    if (format == std.config.Format.Toml) {
+      return "toml";
+    }
+    _fail("config.invalid_format", "format must be std.config.Format");
+  }
+
+  export func format_from_string(text: string): std.config.Format {
+    if (text == "json") {
+      return std.config.Format.Json;
+    }
+    if (text == "toml") {
+      return std.config.Format.Toml;
+    }
+    _fail("config.invalid_format",
+          "format_from_string must be \"json\" or \"toml\"");
+  }
+
+  export func merge_conflict_name(
+      conflict: std.config.MergeConflict): string {
+    if (conflict == std.config.MergeConflict.Overwrite) {
+      return "overwrite";
+    }
+    if (conflict == std.config.MergeConflict.Error) {
+      return "error";
+    }
+    _fail("config.invalid_option", "conflict must be std.config.MergeConflict");
+  }
+
+  export func merge_conflict_from_string(
+      text: string): std.config.MergeConflict {
+    if (text == "overwrite") {
+      return std.config.MergeConflict.Overwrite;
+    }
+    if (text == "error") {
+      return std.config.MergeConflict.Error;
+    }
+    _fail("config.invalid_option",
+          "merge_conflict_from_string must be \"overwrite\" or \"error\"");
+  }
+
   func _require_fiber(who) {
     if (!std.task.in_fiber()) {
       _fail("async.requires_fiber", who + " must be launched");
@@ -91,10 +135,11 @@ package config {
 
   func _format_for_path(who, file_path, format, allow_toml: bool = false) {
     if (format != null) {
-      if (format != "json" && !(allow_toml && format == "toml")) {
-        _fail("config.invalid_format", who + ": unsupported format " + format);
+      let name = format_name(format);
+      if (name != "json" && !(allow_toml && name == "toml")) {
+        _fail("config.invalid_format", who + ": unsupported format " + name);
       }
-      return format;
+      return name;
     }
     let ext = _extension(file_path);
     let lower = std.string.to_lower(ext);
@@ -553,7 +598,7 @@ package config {
           out[key] = _merge_dicts(left, right, deep, conflict);
           continue;
         }
-        if (conflict == "error" && left != right) {
+        if (conflict == std.config.MergeConflict.Error && left != right) {
           _fail("config.merge_conflict", "conflicting value for key " + key);
         }
       }
@@ -565,10 +610,12 @@ package config {
   func _merge_options(who, options) {
     let opts = _check_options(who, options, ["deep", "conflict"]);
     let deep = _require_bool(who, std.dict.get(opts, "deep", true), "deep");
-    let conflict = std.dict.get(opts, "conflict", "overwrite");
-    if (conflict != "overwrite" && conflict != "error") {
-      _fail("config.invalid_option", who + ": conflict must be \"overwrite\" " +
-            "or \"error\"");
+    let conflict = std.dict.get(
+      opts, "conflict", std.config.MergeConflict.Overwrite);
+    if (conflict != std.config.MergeConflict.Overwrite &&
+        conflict != std.config.MergeConflict.Error) {
+      _fail("config.invalid_option", who + ": conflict must be " +
+            "std.config.MergeConflict");
     }
     return {"deep": deep, "conflict": conflict};
   }
@@ -708,7 +755,12 @@ package config {
   export func load_text(text, options = {}) {
     let opts = _check_options("std.config.load_text", options, ["format"]);
     _require_string("std.config.load_text", text, "text");
-    let format = std.dict.get(opts, "format", "json");
+    let format = std.dict.get(opts, "format", null);
+    if (format == null) {
+      format = "json";
+    } else {
+      format = format_name(format);
+    }
     if (format != "json" && format != "toml") {
       _fail("config.invalid_format", "std.config.load_text: unsupported format " +
             format);
@@ -834,7 +886,8 @@ package config {
     _require_dict(who, defaults, "defaults");
     let settings = _merge_options(who, {
       "deep": std.dict.get(opts, "deep", true),
-      "conflict": std.dict.get(opts, "conflict", "overwrite")
+      "conflict": std.dict.get(
+        opts, "conflict", std.config.MergeConflict.Overwrite)
     });
 
     let path = path_override;

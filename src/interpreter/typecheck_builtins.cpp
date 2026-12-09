@@ -1264,6 +1264,9 @@ const TypeNode *normalization_form_type() {
 const TypeNode *stderr_mode_type() {
     return type_named("std.process", "StderrMode");
 }
+const TypeNode *tls_client_auth_type() {
+    return type_named("std.tls", "ClientAuth");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -2158,6 +2161,8 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({text()}, normalization_form_type());
         case B_process_stderr_mode:
             return builtin_sig({text()}, stderr_mode_type());
+        case B_tls_client_auth:
+            return builtin_sig({text()}, tls_client_auth_type());
         case B_error_trace:
             return builtin_sig(
                 {type_builtin(TYPE_ERROR)},

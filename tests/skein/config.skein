@@ -56,7 +56,7 @@ ts_test("config TOML load", func() {
     "[inline]\n" +
     "point = { x = 1, y = 2 }\n";
 
-  let cfg = config.load_text(toml_text, {"format": "toml"});
+  let cfg = config.load_text(toml_text, {"format": config.Format.Toml});
   ts_eq(config.get(cfg, "title"), "demo");
   ts_same(config.get(cfg, "debug"), true);
   ts_eq(config.get(cfg, "db.host"), "file");
@@ -65,7 +65,7 @@ ts_test("config TOML load", func() {
   ts_same(config.get(cfg, "server.limits.max"), 1000);
   ts_same(config.get(cfg, "inline.point.x"), 1);
 
-  let dotted = config.load_text("a.b = 1\n", {"format": "toml"});
+  let dotted = config.load_text("a.b = 1\n", {"format": config.Format.Toml});
   ts_same(config.get(dotted, "a.b"), 1);
 
   let toml_file = config_temp + "/app.toml";
@@ -78,16 +78,16 @@ ts_test("config TOML load", func() {
 
 ts_test("config TOML errors", func() {
   ts_error(func() {
-    config.load_text("[[items]]\nname = \"x\"\n", {"format": "toml"});
+    config.load_text("[[items]]\nname = \"x\"\n", {"format": config.Format.Toml});
   }, "array of tables");
   ts_error(func() {
-    config.load_text("when = 1979-05-27T07:32:00Z\n", {"format": "toml"});
+    config.load_text("when = 1979-05-27T07:32:00Z\n", {"format": config.Format.Toml});
   }, "invalid TOML");
   ts_error(func() {
-    config.load_text("note = \"\"\"long\"\"\"\n", {"format": "toml"});
+    config.load_text("note = \"\"\"long\"\"\"\n", {"format": config.Format.Toml});
   }, "multiline strings");
   ts_error(func() {
-    config.load_text("x = 1\nx = 2\n", {"format": "toml"});
+    config.load_text("x = 1\nx = 2\n", {"format": config.Format.Toml});
   }, "duplicate TOML key");
 });
 
@@ -144,7 +144,7 @@ ts_test("config merge layers and snapshot", func() {
   ]);
   ts_eq(merged, {"a": {"x": 1, "y": 3, "z": 4}});
   ts_error(func() {
-    return config.merge({"a": 1}, {"a": 2}, {"conflict": "error"});
+    return config.merge({"a": 1}, {"a": 2}, {"conflict": config.MergeConflict.Error});
   }, "conflicting value");
 
   let original = config.load(config_file);
@@ -271,6 +271,25 @@ ts_test("config watch options validation", func() {
            "non-negative");
   ts_error(func() { return config.watch(""); }, "path");
   ts_error(func() { return config.watch(config_temp + "/noext"); }, "format");
+});
+
+ts_test("config enum parsers", func() {
+  ts_eq(std.enum.tag(config.format_from_string("toml")),
+        "std.config.Format.Toml");
+  ts_eq(std.enum.tag(config.format_from_string("json")),
+        "std.config.Format.Json");
+  ts_eq(config.format_name(config.Format.Toml), "toml");
+  ts_eq(std.enum.tag(config.merge_conflict_from_string("error")),
+        "std.config.MergeConflict.Error");
+  ts_eq(config.merge_conflict_name(config.MergeConflict.Overwrite),
+        "overwrite");
+  ts_error(func() { return config.format_from_string("yaml"); },
+           "format_from_string");
+  ts_error(func() { return config.merge_conflict_from_string("nope"); },
+           "merge_conflict_from_string");
+  ts_error(func() {
+    return config.load_text("x = 1\n", {"format": "toml"});
+  }, "expects std.config.Format, got string");
 });
 
 ts_finish();

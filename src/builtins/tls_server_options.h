@@ -5,6 +5,8 @@
 #include "path_option.h"
 #include "valuetype.h"
 
+#include "builtin_enum.h"
+
 #include <string>
 #include <vector>
 
@@ -52,6 +54,56 @@ inline bool read_optional_string(value_t *dict, const char *key,
     return true;
 }
 
+/* Public TLS options carry std.tls.ClientAuth; the server internals keep the
+ * lower-case spelling used by the OpenSSL configuration. */
+inline bool client_auth_string(value_t *value, std::string &out) {
+    out = "none";
+    if (!value || value->type == T_null)
+        return true;
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.tls", "ClientAuth", variant))
+        return false;
+    const std::string name = builtin_enum_variant_name(value);
+    if (name == "None") {
+        out = "none";
+        return true;
+    }
+    if (name == "Optional") {
+        out = "optional";
+        return true;
+    }
+    if (name == "Required") {
+        out = "required";
+        return true;
+    }
+    return false;
+}
+
+inline bool option_client_auth(value_t *dict, std::string &out,
+                               std::string &error, const char *who) {
+    if (!client_auth_string(skein_fs::dict_get(dict, "client_auth"), out)) {
+        error = std::string(who) + ": client_auth must be std.tls.ClientAuth";
+        return false;
+    }
+    return true;
+}
+
+/* S-expression spelling used when a worker source is generated. */
+inline const char *client_auth_literal(const std::string &name) {
+    if (name == "optional")
+        return "std.tls.ClientAuth.Optional";
+    if (name == "required")
+        return "std.tls.ClientAuth.Required";
+    return "std.tls.ClientAuth.None";
+}
+
+inline value_t *client_auth_value(const std::string &name) {
+    const char *variant = name == "optional"   ? "Optional"
+                          : name == "required" ? "Required"
+                                               : "None";
+    return builtin_enum_value("std.tls", "ClientAuth", variant);
+}
+
 inline bool parse(value_t *dict, const char *who, options &out,
                   std::string &error) {
     if (!dict)
@@ -69,17 +121,8 @@ inline bool parse(value_t *dict, const char *who, options &out,
                                  out.client_ca_path))
         return false;
 
-    if (!read_optional_string(dict, "client_auth", out.client_auth, error,
-                              who))
+    if (!option_client_auth(dict, out.client_auth, error, who))
         return false;
-    if (out.client_auth.empty())
-        out.client_auth = "none";
-    if (out.client_auth != "none" && out.client_auth != "optional" &&
-        out.client_auth != "required") {
-        error = std::string(who) +
-                ": client_auth must be none, optional, or required";
-        return false;
-    }
     if (out.client_auth != "none" && out.client_ca_path.empty()) {
         error = std::string(who) +
                 ": client_ca_path is required when client_auth is " +

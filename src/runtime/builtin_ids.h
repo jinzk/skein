@@ -731,7 +731,9 @@ enum bifs {
     /* Appended std.unicode normalization-form and std.process stderr-mode
      * parsers. */
     B_unicode_normalization_form,
-    B_process_stderr_mode
+    B_process_stderr_mode,
+    /* Appended std.tls client-auth parser. */
+    B_tls_client_auth
 };
 
 #endif

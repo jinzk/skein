@@ -261,7 +261,7 @@ std.server config.tls
   "cert_path": string,
   "key_path": string,
   "client_ca_path": string?,
-  "client_auth": "none" | "optional" | "required",
+  "client_auth": std.tls.ClientAuth,
   "alpn": list[string]?,
   "certs": list[dict]?
 }
@@ -278,7 +278,7 @@ src/builtins/tls_server_options.h
 ```text
 cert_path / key_path 成对校验
 client_ca_path
-client_auth = none / optional / required
+client_auth = ClientAuth.None / Optional / Required
 alpn 列表校验
 certs SNI 条目、通配符、重复 server_name
 路径解析与 fs.* 错误

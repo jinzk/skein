@@ -1108,13 +1108,11 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
                                              cert_file, key_file,
                                              client_ca_file))
         return NULL;
-    value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (client_auth_value) {
-        if (client_auth_value->type != T_string) {
-            yyerror("std.server: invalid client_auth");
-            return NULL;
-        }
-        client_auth = ((string_value_t *)client_auth_value)->value;
+    std::string client_auth_error;
+    if (!skein_tls_server_options::option_client_auth(
+            args[0], client_auth, client_auth_error, "std.server")) {
+        yyerror("%s", client_auth_error.c_str());
+        return NULL;
     }
     std::vector<skein_tls_server_options::sni_cert> sni_certs;
     if (!http_server_parse_tls_certs(args[0], "std.server", sni_certs))
@@ -1791,8 +1789,15 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             return NULL;
         }
         value_t *client_auth_value = dict_get(args[0], "client_auth");
-        if (client_auth_value && client_auth_value->type == T_string)
-            client_auth = ((string_value_t *)client_auth_value)->value;
+        if (client_auth_value &&
+            !skein_tls_server_options::client_auth_string(client_auth_value,
+                                                          client_auth)) {
+            http_server_net_call(B_net_close, {dupval(listener)});
+            yyerror("std.server: invalid client_auth");
+            return NULL;
+        }
+        if (!client_auth_value)
+            client_auth.clear();
         std::vector<skein_tls_server_options::sni_cert> sni_certs;
         if (!http_server_parse_tls_certs(args[0], "std.server",
                              sni_certs))
@@ -1964,13 +1969,11 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         return NULL;
     }
     value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (client_auth_value) {
-        if (client_auth_value->type != T_string) {
-            freeval(pool);
-            yyerror("std.server: invalid client_auth");
-            return NULL;
-        }
-        client_auth = ((string_value_t *)client_auth_value)->value;
+    if (!skein_tls_server_options::client_auth_string(client_auth_value,
+                                                      client_auth)) {
+        freeval(pool);
+        yyerror("std.server: invalid client_auth");
+        return NULL;
     }
     std::vector<skein_tls_server_options::sni_cert> sni_certs;
     if (!http_server_parse_tls_certs(args[0], "std.server", sni_certs)) {
@@ -3113,9 +3116,10 @@ static std::string make_reuse_port_bootstrap(
         if (!client_ca_file.empty())
             source += ", \"client_ca_path\": \"" +
                       http_server_escape_skein_string(client_ca_file) + "\"";
-        if (!client_auth.empty())
-            source += ", \"client_auth\": \"" +
-                      http_server_escape_skein_string(client_auth) + "\"";
+        if (client_auth != "none")
+            source += ", \"client_auth\": " +
+                      std::string(skein_tls_server_options::client_auth_literal(
+                          client_auth));
 #ifdef SKEIN_ENABLE_TLS
         if (!sni_certs.empty())
             source += ", \"certs\": " + tls_certs_source(sni_certs);

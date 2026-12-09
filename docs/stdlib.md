@@ -2921,7 +2921,7 @@ mTLS 服务端可以在 `listen_tls` 的第 6 个参数传入选项：
 import std;
 let s = std.http.listen_tls("127.0.0.1", 8443, "cert.pem", "key.pem", 0, {
   "client_ca_path": "ca.pem",
-  "client_auth": "required"
+  "client_auth": std.tls.ClientAuth.Required
 });
 ```
 
@@ -3150,7 +3150,7 @@ protocol  "auto" / "http1" / "http2"          // 默认 "auto"
     "cert_path": "cert.pem",
     "key_path": "key.pem",
     "client_ca_path": "...",    // 可选
-    "client_auth": "required",  // 可选
+    "client_auth": std.tls.ClientAuth.Required,  // 可选
     "alpn": ["h2", "http/1.1"], // 可选
     "certs": [...]              // 可选，SNI
   },
@@ -4353,7 +4353,7 @@ ca_path         // 客户端 CA 文件
 cert_path       // 客户端证书（mTLS）
 key_path        // 客户端私钥（mTLS）
 client_ca_path  // 服务端用于校验客户端证书的 CA 文件
-client_auth     // 服务端客户端证书策略：none（默认）/ optional / required
+client_auth     // 服务端客户端证书策略：std.tls.ClientAuth.None（默认）/ Optional / Required
 alpn            // 客户端/服务端 ALPN 协议列表
 session_reuse   // 客户端会话复用，默认 true
 certs           // 服务端 SNI 证书列表，见下节
@@ -4368,8 +4368,10 @@ cwd 解析。非字符串抛 `fs.invalid_path`，文件不存在抛 `fs.not_foun
 
 服务端 TLS 配置在 `std.tls.server`、`std.http.listen_tls` 与
 `std.server` 中共享同一套校验：
-`client_auth` 只能是 `none` / `optional` / `required`，非 `none` 时必须提供
-`client_ca_path`；`alpn` 必须是非空短字符串列表；`certs[]` 每项必须包含
+`client_auth` 只能是 `std.tls.ClientAuth.None` / `Optional` / `Required`，
+非 `None` 时必须提供 `client_ca_path`；配置字符串用
+`std.tls.client_auth("none" / "optional" / "required")` 转换。
+`alpn` 必须是非空短字符串列表；`certs[]` 每项必须包含
 `server_name`、`cert_path`、`key_path`，支持 `*.` 通配符且不允许重复。
 
 mTLS：
@@ -4379,7 +4381,7 @@ import std;
 // 服务端要求客户端证书
 let tls = std.tls.server(client, "cert.pem", "key.pem", {
   "client_ca_path": "ca.pem",
-  "client_auth": "required"
+  "client_auth": std.tls.ClientAuth.Required
 });
 
 // 客户端提供证书
@@ -4390,9 +4392,9 @@ let tls = std.tls.client(socket, "example.com", {
 });
 ```
 
-- `client_auth = "optional"`：请求客户端证书，但客户端不提供时仍继续握手；
-- `client_auth = "required"`：客户端必须提供可验证证书，否则握手失败；
-- `client_auth` 为 `optional`/`required` 时必须提供 `client_ca_path`；
+- `client_auth = std.tls.ClientAuth.Optional`：请求客户端证书，但客户端不提供时仍继续握手；
+- `client_auth = std.tls.ClientAuth.Required`：客户端必须提供可验证证书，否则握手失败；
+- `client_auth` 为 `Optional`/`Required` 时必须提供 `client_ca_path`；
 - 客户端 `cert_path` 与 `key_path` 必须成对提供；
 - 证书校验失败会报告 `tls: certificate verification failed: ...`。
 
@@ -4507,6 +4509,10 @@ config.get_float(config, key_path[, fallback])  -> float / fallback
 config.get_bool(config, key_path[, fallback])   -> bool / fallback
 config.get_list(config, key_path[, fallback])   -> list / fallback
 config.get_dict(config, key_path[, fallback])   -> dict / fallback
+config.format_from_string(text)                 -> std.config.Format
+config.format_name(format)                      -> "json" | "toml"
+config.merge_conflict_from_string(text)         -> std.config.MergeConflict
+config.merge_conflict_name(conflict)            -> "overwrite" | "error"
 ```
 
 `config.watch` 返回 `config_watcher`；其实现类型是包内导出的 `config.Watcher`，公开方法仍以 `config_watcher` 名称为准。
@@ -4523,7 +4529,7 @@ defaults -> JSON / TOML 文件 -> 环境变量 -> overrides
 
 | key | 适用 API | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `format` | `load` / `load_text` / `save` / `create` / `watch` | 从 `.json` / `.toml` 后缀推断；`load_text` 默认 `"json"` | 读取支持 `"json"` / `"toml"`；`save` 仍只支持 `"json"`；YAML / INI 未来按需求接入，不做内容嗅探 |
+| `format` | `load` / `load_text` / `save` / `create` / `watch` | 从 `.json` / `.toml` 后缀推断；`load_text` 默认 `Format.Json` | 读取支持 `std.config.Format.Json` / `Format.Toml`；`save` 仍只支持 `Json`；配置字符串用 `config.format_from_string`；YAML / INI 未来按需求接入，不做内容嗅探 |
 | `encoding` | `load` / `save` / `create` / `watch` | `null` | 传给 `std.fs` 的文本编码 |
 | `missing_ok` | `load` / `create` / `watch` | `false` | 文件不存在时是否回退到 `default` / `defaults` |
 | `default` | `load` / `create` / `watch` | `null` | `missing_ok` 时的文件层回退 dict |
@@ -4538,7 +4544,7 @@ defaults -> JSON / TOML 文件 -> 环境变量 -> overrides
 | `env_separator` / `env_parse` / `env_lower` | `create` / `watch` | 同 `env` | 配置环境变量层 |
 | `overrides` | `create` / `watch` | `{}` | 最高优先级层的 dict |
 | `deep` | `layers` / `merge` / `create` / `watch` | `true` | 是否递归合并 dict；list 始终整体替换 |
-| `conflict` | `layers` / `merge` / `create` / `watch` | `"overwrite"` | `"error"` 时对冲突叶子值报 `config.merge_conflict` |
+| `conflict` | `layers` / `merge` / `create` / `watch` | `MergeConflict.Overwrite` | `MergeConflict.Error` 时对冲突叶子值报 `config.merge_conflict`；配置字符串用 `config.merge_conflict_from_string` |
 
 `decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_async()` 返回配置事件，字段为 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
 
@@ -6613,6 +6619,7 @@ std.http.set_cookie
 
 std.tls.client
 std.tls.server
+std.tls.client_auth
 std.tls.alpn
 std.tls.reused
 std.tls.peer_subject

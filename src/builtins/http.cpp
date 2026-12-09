@@ -7,6 +7,7 @@
 #include "text_internal.h"
 #include "runtime_context.h"
 #include "ast.h"
+#include "builtin_enum.h"
 #include "compression.h"
 #include "cookie.h"
 #include "encoding.h"
@@ -2794,8 +2795,11 @@ value_t *http_listen_tls(const std::vector<value_t *> &args) {
             return NULL;
         value_t *client_auth = dict_get(tls_options, "client_auth");
         value_t *alpn = dict_get(tls_options, "alpn");
-        if (client_auth && client_auth->type != T_string) {
-            yyerror("std.http.listen_tls client_auth must be a string");
+        std::string ignored_auth;
+        if (!skein_tls_server_options::client_auth_string(
+                client_auth, ignored_auth)) {
+            yyerror("std.http.listen_tls client_auth must be "
+                    "std.tls.ClientAuth");
             return NULL;
         }
         if (alpn && alpn->type != T_list) {
@@ -3726,9 +3730,13 @@ task_ptr start_server_host(value_t *socket,
                     if (!config.client_ca_file.empty())
                         dict_set(options, "client_ca_path",
                                  newstrval(config.client_ca_file.c_str()));
-                    if (!config.client_auth.empty())
-                        dict_set(options, "client_auth",
-                                 newstrval(config.client_auth.c_str()));
+                    if (!config.client_auth.empty()) {
+                        value_t *mode =
+                            skein_tls_server_options::client_auth_value(
+                                config.client_auth);
+                        if (mode)
+                            dict_set(options, "client_auth", mode);
+                    }
                     if (!config.sni_certs.empty())
                         dict_set(options, "certs",
                                  tls_certs_value(config.sni_certs));
@@ -3943,12 +3951,10 @@ value_t *http_serve(const std::vector<value_t *> &args,
                                              client_ca_file))
         return NULL;
     value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (client_auth_value) {
-        if (client_auth_value->type != T_string) {
-            yyerror("std.server: invalid client_auth");
-            return NULL;
-        }
-        client_auth = ((string_value_t *)client_auth_value)->value;
+    if (!skein_tls_server_options::client_auth_string(client_auth_value,
+                                                      client_auth)) {
+        yyerror("std.server: invalid client_auth");
+        return NULL;
     }
 
     std::vector<tls_sni_cert> sni_certs;

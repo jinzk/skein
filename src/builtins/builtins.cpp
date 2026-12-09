@@ -751,6 +751,8 @@ struct value_t *call_builtin_inner(int functype,
 #ifdef SKEIN_ENABLE_TLS
     if (functype >= B_tls_client && functype <= B_tls_server_name)
         return call_tls_builtin(functype, args);
+    if (functype == B_tls_client_auth)
+        return call_tls_builtin(functype, args);
 #endif
     if (functype >= B_ws_connect && functype <= B_ws_close)
         return call_websocket_builtin(functype, args);

@@ -3381,7 +3381,24 @@ def run_cases():
                 mtls_client_cert, mtls_client_key = signed_cert(
                     "client", "skein-client")
 
+                check(
+                    "tls client_auth parser",
+                    "import std;\n"
+                    'std.console.write_line(std.enum.tag('
+                    'std.tls.client_auth("required")));\n'
+                    'std.enum.tag(std.tls.client_auth("none"))\n',
+                    stdout_all=["std.tls.ClientAuth.Required",
+                                "= std.tls.ClientAuth.None"],
+                )
+                check(
+                    "tls client_auth rejects junk",
+                    'std.tls.client_auth("nope")\n',
+                    stderr="client_auth must be",
+                )
+
                 def mtls_skein_server(auth):
+                    auth_variant = {"none": "None", "optional": "Optional",
+                                    "required": "Required"}[auth]
                     probe = socket.socket()
                     probe.bind(("127.0.0.1", 0))
                     port = probe.getsockname()[1]
@@ -3401,7 +3418,8 @@ def run_cases():
                         "let c = std.net.tcp_accept(l, 5000);\n"
                         f'let t = std.tls.server(c, "{mtls_server_cert}", '
                         f'"{mtls_server_key}", {{"client_ca_path": '
-                        f'"{ca_cert}", "client_auth": "{auth}"}});\n'
+                        f'"{ca_cert}", "client_auth": '
+                        f'std.tls.ClientAuth.{auth_variant}}});\n'
                         "let data = std.io.read(t, 100);\n"
                         'std.io.write_text(t, "mtls:" + '
                         "std.bytes.to_string(data));\n"
@@ -3616,7 +3634,7 @@ def run_cases():
                         f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{serve_mtls_port}, "{mtls_server_cert}", '
                         f'"{mtls_server_key}", 0, {{"client_ca_path": '
-                        f'"{ca_cert}", "client_auth": "required"}});\n'
+                        f'"{ca_cert}", "client_auth": std.tls.ClientAuth.Required}});\n'
                         "let srv = std.http.server({\n"
                         "  \"model\": \"fiber\",\n"
                         "  \"protocol\": \"http1\",\n"
@@ -3691,7 +3709,7 @@ def run_cases():
                         f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{h2_mtls_port}, "{mtls_server_cert}", '
                         f'"{mtls_server_key}", 0, {{"client_ca_path": '
-                        f'"{ca_cert}", "client_auth": "required"}});\n'
+                        f'"{ca_cert}", "client_auth": std.tls.ClientAuth.Required}});\n'
                         "let srv = std.http.server({\n"
                         "  \"model\": \"fiber\",\n"
                         "  \"protocol\": \"http2\",\n"

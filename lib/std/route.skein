@@ -1,5 +1,6 @@
 package route {
   import std;
+  import std.web;
 
   const _STATIC = 0;
   const _PARAM = 1;
@@ -18,35 +19,39 @@ package route {
     _use_after: Callable;
     _dispatch: Callable;
     _inspect: Callable;
+    _schema: Callable;
   }
 
   proto RouterApi {
-    func add(self, method: string, pattern: string, handler: any);
-    func get(self, pattern: string, handler: any);
-    func post(self, pattern: string, handler: any);
-    func put(self, pattern: string, handler: any);
-    func delete(self, pattern: string, handler: any);
+    func add(self, method: string, pattern: string, handler: any,
+             options: dict);
+    func get(self, pattern: string, handler: any, options: dict);
+    func post(self, pattern: string, handler: any, options: dict);
+    func put(self, pattern: string, handler: any, options: dict);
+    func delete(self, pattern: string, handler: any, options: dict);
     func use(self, middleware: any);
     func use_after(self, middleware: any);
     func dispatch(self, req: dict);
     func inspect(self);
+    func schema(self, method: string, pattern: string, options: dict);
   }
 
   impl Router {
-    func add(self, method: string, pattern: string, handler: any) {
-      self._add(method, pattern, handler);
+    func add(self, method: string, pattern: string, handler: any,
+             options: dict = {}) {
+      self._add(method, pattern, handler, options);
     }
-    func get(self, pattern: string, handler: any) {
-      self._get(pattern, handler);
+    func get(self, pattern: string, handler: any, options: dict = {}) {
+      self._get(pattern, handler, options);
     }
-    func post(self, pattern: string, handler: any) {
-      self._post(pattern, handler);
+    func post(self, pattern: string, handler: any, options: dict = {}) {
+      self._post(pattern, handler, options);
     }
-    func put(self, pattern: string, handler: any) {
-      self._put(pattern, handler);
+    func put(self, pattern: string, handler: any, options: dict = {}) {
+      self._put(pattern, handler, options);
     }
-    func delete(self, pattern: string, handler: any) {
-      self._delete(pattern, handler);
+    func delete(self, pattern: string, handler: any, options: dict = {}) {
+      self._delete(pattern, handler, options);
     }
     func use(self, middleware: any) {
       self._use(middleware);
@@ -59,6 +64,9 @@ package route {
     }
     func inspect(self) {
       return self._inspect();
+    }
+    func schema(self, method: string, pattern: string, options: dict) {
+      self._schema(method, pattern, options);
     }
   }
 
@@ -104,9 +112,13 @@ package route {
     return null;
   }
 
-  func _node_set_handler(node, method, handler) {
+  func _node_set_handler(node, method, handler, options, pattern) {
     let handlers = node.handlers;
-    handlers[method] = handler;
+    handlers[method] = {
+      "method": method,
+      "pattern": pattern,
+      "handler": handler
+    };
     node.handlers = handlers;
   }
 
@@ -203,9 +215,9 @@ package route {
     _check_route(child, segs, i + 1, method, pattern);
   }
 
-  func _insert_route(node, segs, i, method, handler) {
+  func _insert_route(node, segs, i, method, handler, options, pattern) {
     if (i >= (segs).length()) {
-      _node_set_handler(node, method, handler);
+      _node_set_handler(node, method, handler, options, pattern);
       return;
     }
 
@@ -219,7 +231,7 @@ package route {
         node.wild = child;
         node.wname = seg[1];
       }
-      _insert_route(child, segs, i + 1, method, handler);
+      _insert_route(child, segs, i + 1, method, handler, options, pattern);
       return;
     }
 
@@ -230,7 +242,7 @@ package route {
         node.param = child;
         node.pname = seg[1];
       }
-      _insert_route(child, segs, i + 1, method, handler);
+      _insert_route(child, segs, i + 1, method, handler, options, pattern);
       return;
     }
 
@@ -239,7 +251,7 @@ package route {
       child = _node_new();
       _node_set_child(node, seg[1], child);
     }
-    _insert_route(child, segs, i + 1, method, handler);
+    _insert_route(child, segs, i + 1, method, handler, options, pattern);
   }
 
   func _split_path(path) {
@@ -342,6 +354,121 @@ package route {
     return false;
   }
 
+  func _route_media_type(req) {
+    let headers = std.dict.get(req, "headers", null);
+    if (headers == null || std.type.kind_of(headers) != "dict") {
+      return "";
+    }
+    let value = std.dict.get(headers, "content-type", null);
+    if (value == null || std.type.kind_of(value) != "string") {
+      return "";
+    }
+    let parts = std.string.split(value, ";");
+    if (parts.length() == 0) {
+      return "";
+    }
+    return std.string.to_lower(std.string.trim(parts[0]));
+  }
+
+  func _route_body_value(req, schema) {
+    let media = _route_media_type(req);
+    let value = null;
+    if (media == "application/json" ||
+        std.string.ends_with(media, "+json")) {
+      value = web.body_json(req);
+      req["json"] = value;
+    } else if (media == "application/x-www-form-urlencoded") {
+      value = web.form_body(req);
+      req["form"] = value;
+    } else if (media == "multipart/form-data") {
+      let parsed = web.multipart_body(req);
+      req["multipart"] = parsed;
+      value = parsed["fields"];
+    } else if (media == "text/plain" && schema == "string") {
+      value = web.body_text(req);
+      req["body_text"] = value;
+    } else if ((media == "" || media == "application/octet-stream") &&
+               schema == "bytes") {
+      value = web.body_bytes(req);
+      req["body_bytes"] = value;
+    } else {
+      std.error.fail!(std.error.new(
+        "web.invalid_content_type",
+        "route body schema does not support content type " + media));
+    }
+    req["body_value"] = value;
+    std.assert.schema(value, schema);
+    return req;
+  }
+
+  func _route_validate(req, options) {
+    let params_schema = std.dict.get(options, "params", null);
+    if (params_schema != null) {
+      let result = std.result.capture(func() {
+        std.assert.schema(req["params"], params_schema);
+        return true;
+      });
+      if (std.result.is_err(result)) {
+        return {"ok": false, "source": "params",
+                "error": std.result.error(result)};
+      }
+    }
+
+    let query_schema = std.dict.get(options, "query", null);
+    if (query_schema != null) {
+      let query = std.dict.get(req, "query", {});
+      let result = std.result.capture(func() {
+        std.assert.schema(query, query_schema);
+        return true;
+      });
+      if (std.result.is_err(result)) {
+        return {"ok": false, "source": "query",
+                "error": std.result.error(result)};
+      }
+    }
+
+    let body_schema = std.dict.get(options, "body", null);
+    if (body_schema != null) {
+      let result = std.result.capture(func() {
+        return _route_body_value(req, body_schema);
+      });
+      if (std.result.is_err(result)) {
+        return {"ok": false, "source": "body",
+                "error": std.result.error(result)};
+      }
+      req = std.result.value(result);
+    }
+    return {"ok": true, "req": req};
+  }
+
+  func _route_bad_request(req, source, err) {
+    let response = std.http.json_error(
+      400, "invalid_request",
+      source + " validation failed: " + std.error.message(err),
+      {"source": source, "error_kind": std.error.kind(err)});
+    let request_id = std.dict.get(req, "request_id", null);
+    if (request_id != null) {
+      let headers = response["headers"];
+      headers["X-Request-Id"] = request_id;
+      response["headers"] = headers;
+    }
+    return response;
+  }
+
+  func _route_run_entry(req, entry, params, options) {
+    req["params"] = params;
+    if (options == null) {
+      options = {};
+    }
+    let checked = _route_validate(req, options);
+    if (!checked["ok"]) {
+      return _route_bad_request(
+        req, checked["source"], checked["error"]);
+    }
+    req = checked["req"];
+    return entry["handler"](req);
+  }
+
   func _response(status, body) {
     return {
       "status": status,
@@ -410,18 +537,25 @@ package route {
     let middlewares = [];
     let afterware = [];
     let entries = std.deque.new();
+    let schemas = {};
 
-    let add = func(method, pattern, handler) {
+    let add = func(method, pattern, handler, options) {
       if (std.type.kind_of(method) != "string") {
         std.error.fail!("route method must be a string");
       }
       if (std.type.kind_of(handler) != "function" && std.type.kind_of(handler) != "builtin") {
         std.error.fail!("route handler must be callable");
       }
+      if (options == null) {
+        options = {};
+      }
+      if (std.type.kind_of(options) != "dict") {
+        std.error.fail!("route options must be a dict");
+      }
 
       let segs = _parse_pattern(pattern);
       _check_route(root, segs, 0, method, pattern);
-      _insert_route(root, segs, 0, method, handler);
+      _insert_route(root, segs, 0, method, handler, options, pattern);
 
       let key = _static_key(pattern, segs);
       if (key != null) {
@@ -429,10 +563,15 @@ package route {
         if (table == null) {
           table = {};
         }
-        table[method] = handler;
+        table[method] = {
+          "method": method,
+          "pattern": pattern,
+          "handler": handler
+        };
         exact[key] = table;
       }
 
+      schemas[method + " " + pattern] = options;
       entries = std.deque.push_back(entries, {
         "method": method,
         "pattern": pattern,
@@ -446,13 +585,14 @@ package route {
 
       let table = _dict_get(exact, path);
       if (table != null) {
-        let handler = _dict_get(table, method);
-        if (handler == null) {
-          handler = _dict_get(table, "*");
+        let entry = _dict_get(table, method);
+        if (entry == null) {
+          entry = _dict_get(table, "*");
         }
-        if (handler != null) {
-          req["params"] = {};
-          return handler(req);
+        if (entry != null) {
+          let key = entry["method"] + " " + entry["pattern"];
+          return _route_run_entry(
+            req, entry, {}, _dict_get(schemas, key));
         }
       }
 
@@ -460,12 +600,13 @@ package route {
       let found = _walk(root, parts, 0, method, {});
       if (found["ok"]) {
         let handlers = found["node"].handlers;
-        let handler = _dict_get(handlers, method);
-        if (handler == null) {
-          handler = _dict_get(handlers, "*");
+        let entry = _dict_get(handlers, method);
+        if (entry == null) {
+          entry = _dict_get(handlers, "*");
         }
-        req["params"] = found["params"];
-        return handler(req);
+        let key = entry["method"] + " " + entry["pattern"];
+        return _route_run_entry(
+          req, entry, found["params"], _dict_get(schemas, key));
       }
 
       if (table != null || _walk_any(root, parts, 0)) {
@@ -603,20 +744,42 @@ package route {
       afterware = std.list.append(afterware, middleware);
     };
 
+    let schema = func(method, pattern, options) {
+      if (std.type.kind_of(method) != "string" ||
+          std.type.kind_of(pattern) != "string") {
+        std.error.fail!("route.schema method and pattern must be strings");
+      }
+      if (std.type.kind_of(options) != "dict") {
+        std.error.fail!("route.schema options must be a dict");
+      }
+      let key = method + " " + pattern;
+      if (!std.dict.has(schemas, key)) {
+        std.error.fail!("route.schema target not found: " + key);
+      }
+      schemas[key] = options;
+    };
+
     let inspect = func() {
-      return std.deque.to_list(entries);
+      let out = [];
+      for (let item in std.deque.to_list(entries)) {
+        let key = item["method"] + " " + item["pattern"];
+        item["options"] = _dict_get(schemas, key);
+        out = std.list.append(out, item);
+      }
+      return out;
     };
 
     return Router {
       _add: add,
-      _get: func(pattern, handler) { add("GET", pattern, handler); },
-      _post: func(pattern, handler) { add("POST", pattern, handler); },
-      _put: func(pattern, handler) { add("PUT", pattern, handler); },
-      _delete: func(pattern, handler) { add("DELETE", pattern, handler); },
+      _get: func(pattern, handler, options) { add("GET", pattern, handler, options); },
+      _post: func(pattern, handler, options) { add("POST", pattern, handler, options); },
+      _put: func(pattern, handler, options) { add("PUT", pattern, handler, options); },
+      _delete: func(pattern, handler, options) { add("DELETE", pattern, handler, options); },
       _use: use,
       _use_after: use_after,
       _dispatch: dispatch,
-      _inspect: inspect
+      _inspect: inspect,
+      _schema: schema
     };
   }
 }

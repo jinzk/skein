@@ -4689,7 +4689,36 @@ app.dispatch({"method": "GET", "path": "/users/42"});
 
 `route.dispatch` 在 handler、middleware、afterware 和 task 等待边界捕获未预期错误：请求 dict 上写入内部字段 `__route_error`、`__error_kind`、`__error_message`、`__error_location` 和 `__error_trace`（来自 `std.error.trace`，最多 64 帧），同时返回 JSON 500 `internal_error`。第一个错误胜出，后续清理错误不会覆盖；这些字段只供 afterware / 日志使用，不进入响应 body。
 
-`Router` 的操作是满足 `route.RouterApi` 的方法：`add` / `get` / `post` / `put` / `delete` / `use` / `use_after` / `dispatch` / `inspect`。函数参数可标注 `app: route.RouterApi` 获得结构式类型检查；handler / middleware 是否 callable 仍由运行时校验并给出原来的错误信息。原来的 callable 字段已改为方法；调用写法 `app.get(...)` 不变，仍可写 `let d = app.dispatch;` 取出方法值。
+路由注册支持可选的 API 元数据和校验配置：
+
+```skein
+app.post("/users", create_user, {
+  "summary": "Create user",
+  "tags": ["users"],
+  "body": {"name": "string", "age?": "int"},
+  "query": {"dry_run?": "bool"},
+  "params": {"tenant": "string"},
+  "response": {"200": {"id": "int"}}
+});
+```
+
+- `body` / `query` / `params` 使用 `std.assert.schema` 的纯数据描述校验；
+- `body` 存在时会根据 Content-Type 自动解析：
+  - `application/json` / `*+json` -> `req["json"]`；
+  - `application/x-www-form-urlencoded` -> `req["form"]`；
+  - `multipart/form-data` -> `req["multipart"]`，schema 校验 `fields`；
+  - `text/plain` + body schema `"string"` -> `req["body_text"]`；
+  - 省略 Content-Type 或 `application/octet-stream` + body schema `"bytes"` -> `req["body_bytes"]`；
+  - 解析后的值统一放在 `req["body_value"]`。
+- 校验失败返回 400 JSON：
+  ```json
+  {"error": {"code": "invalid_request", "message": "...",
+              "details": {"source": "body", "error_kind": "assert"}}}
+  ```
+- `summary` / `tags` / `response` 等字段会保留在 `app.inspect()` 的 `options` 中，供后续 OpenAPI 生成使用；
+- 校验发生在全局 middleware 之后、handler 之前，因此认证 / 限流等 middleware 仍先执行。
+
+`Router` 的操作是满足 `route.RouterApi` 的方法：`add` / `get` / `post` / `put` / `delete` / `use` / `use_after` / `dispatch` / `inspect` / `schema`。具体 `Router` 的 `add` / `get` / `post` / `put` / `delete` 支持省略末尾的 options；通过 `app: route.RouterApi` 标注的 facade 调用时，proto 签名要求显式传入 options（没有就写 `{}`），也可以注册后用 `r.schema(method, pattern, options)` 补充元数据。handler / middleware 是否 callable 仍由运行时校验并给出原来的错误信息。原来的 callable 字段已改为方法；调用写法 `app.get(...)` 不变，仍可写 `let d = app.dispatch;` 取出方法值。
 
 #### std.password
 

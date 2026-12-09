@@ -19,6 +19,13 @@ func ts_route_task_fail() {
   fail!("task boom");
 }
 
+func ts_route_configure(r: route.RouterApi) {
+  r.get("/typed", func(req) {
+    return {"status": 200, "body": str(req["query"]["limit"])};
+  });
+  r.schema("GET", "/typed", {"query": {"limit?": "int"}});
+}
+
 ts_test("route basic", func() {
   let app = route.new();
   app.get("/users/:id", func(req) {
@@ -470,6 +477,92 @@ ts_test("route captures task handler error stack", func() {
   ts_eq(response["status"], 500);
   ts_eq(seen["message"], "task boom");
   ts_true((seen["trace"]).length() > 0);
+});
+
+ts_test("route body and query validation", func() {
+  let app = route.new();
+  app.post("/users", func(req) {
+    return {
+      "status": 200,
+      "body": req["json"]["name"] + ":" + str(req["body_value"]["age"])
+    };
+  }, {"body": {"name": "string", "age?": "int"}});
+  app.get("/items/:id", func(req) {
+    return {
+      "status": 200,
+      "body": req["params"]["id"] + ":" + str(req["query"]["limit"])
+    };
+  }, {
+    "params": {"id": "string"},
+    "query": {"limit?": "int"}
+  });
+
+  let ok = app.dispatch({
+    "method": "POST",
+    "path": "/users",
+    "headers": {"content-type": "application/json"},
+    "body": std.bytes.from_string("{\"name\":\"alice\",\"age\":30}")
+  });
+  ts_eq(ok["status"], 200);
+  ts_eq(ok["body"], "alice:30");
+
+  let bad = app.dispatch({
+    "method": "POST",
+    "path": "/users",
+    "headers": {"content-type": "application/json"},
+    "body": std.bytes.from_string("{\"age\":30}")
+  });
+  ts_eq(bad["status"], 400);
+  let payload = std.json.parse(bad["body"]);
+  ts_eq(payload["error"]["code"], "invalid_request");
+  ts_eq(payload["error"]["details"]["source"], "body");
+
+  let query_ok = app.dispatch({
+    "method": "GET", "path": "/items/42", "query": {"limit": 10}
+  });
+  ts_eq(query_ok["status"], 200);
+  ts_eq(query_ok["body"], "42:10");
+
+  let query_bad = app.dispatch({
+    "method": "GET", "path": "/items/42", "query": {"limit": "x"}
+  });
+  ts_eq(query_bad["status"], 400);
+  let query_payload = std.json.parse(query_bad["body"]);
+  ts_eq(query_payload["error"]["details"]["source"], "query");
+});
+
+ts_test("route form body validation and inspect options", func() {
+  let app = route.new();
+  app.post("/form", func(req) {
+    return {"status": 200, "body": req["form"]["name"]};
+  }, {"body": {"name": "string"}, "summary": "form endpoint"});
+  let response = app.dispatch({
+    "method": "POST",
+    "path": "/form",
+    "headers": {
+      "content-type": "application/x-www-form-urlencoded"
+    },
+    "body": std.bytes.from_string("name=alice")
+  });
+  ts_eq(response["status"], 200);
+  ts_eq(response["body"], "alice");
+  let items = app.inspect();
+  ts_eq(items[0]["options"]["summary"], "form endpoint");
+});
+
+ts_test("route schema method through RouterApi", func() {
+  let app = route.new();
+  ts_route_configure(app);
+  let ok = app.dispatch({
+    "method": "GET", "path": "/typed", "query": {"limit": 5}
+  });
+  ts_eq(ok["status"], 200);
+  ts_eq(ok["body"], "5");
+  let bad = app.dispatch({
+    "method": "GET", "path": "/typed", "query": {"limit": "x"}
+  });
+  ts_eq(bad["status"], 400);
+  ts_eq((app.inspect())[0]["options"]["query"]["limit?"], "int");
 });
 
 ts_finish();

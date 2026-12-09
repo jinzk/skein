@@ -4,6 +4,7 @@
 #include "net_internal.h"
 #include "text_internal.h"
 #include "ast.h"
+#include "builtin_enum.h"
 #include "eval.h"
 #include "fiber.h"
 #include "http.h"
@@ -418,13 +419,19 @@ bool ws_write_frame(ws_connection *connection, int opcode,
     return ws_write(connection, frame, timeout_ms, async);
 }
 
+void set_message_type(value_t *message, const char *variant) {
+    value_t *type =
+        builtin_enum_value("std.websocket", "MessageType", variant);
+    dict_set(message, "type", type ? type : newnull());
+}
+
 value_t *ws_message(int opcode, const std::string &payload) {
     value_t *message = (value_t *)newdictval();
     if (opcode == 0x1) {
-        dict_set(message, "type", newstrval("text"));
+        set_message_type(message, "Text");
         dict_set(message, "data", newstrval(payload.c_str()));
     } else {
-        dict_set(message, "type", newstrval("binary"));
+        set_message_type(message, "Binary");
         dict_set(message, "data", newbytesval(payload));
     }
     return message;
@@ -444,7 +451,7 @@ value_t *ws_receive_impl(ws_connection *connection, long long timeout_ms,
                                timeout_ms, async);
             connection->closed = true;
             value_t *message = (value_t *)newdictval();
-            dict_set(message, "type", newstrval("close"));
+            set_message_type(message, "Close");
             int code = 1005;
             std::string reason;
             if (frame.payload.size() >= 2) {
@@ -464,7 +471,7 @@ value_t *ws_receive_impl(ws_connection *connection, long long timeout_ms,
         }
         if (frame.opcode == 0xA) {
             value_t *message = (value_t *)newdictval();
-            dict_set(message, "type", newstrval("pong"));
+            set_message_type(message, "Pong");
             dict_set(message, "data", newbytesval(frame.payload));
             return message;
         }

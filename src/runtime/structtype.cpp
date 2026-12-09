@@ -1499,6 +1499,10 @@ void structtype_install_builtin_enums() {
     install("std.fs", "FileKind", {"File", "Dir", "Other"});
     install("std.fs", "WatchEventType",
             {"Create", "Modify", "Delete", "Rename", "Overflow"});
+    install("std.websocket", "MessageType",
+            {"Text", "Binary", "Pong", "Close"});
+    install("std.meta", "TypeKind",
+            {"Builtin", "Struct", "Enum", "Proto"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

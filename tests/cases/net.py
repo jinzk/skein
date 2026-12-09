@@ -4540,6 +4540,7 @@ def run_cases():
             f'"ws://127.0.0.1:{ws_client_port}/");\n'
             'std.websocket.send(ws, "hello");\n'
             "let m = std.websocket.receive(ws);\n"
+            'std.console.write_line(std.enum.tag(m["type"]));\n'
             'std.console.write_line(m["data"]);\n'
             "std.websocket.close(ws);\n",
             timeout=15,
@@ -4547,6 +4548,8 @@ def run_cases():
         ws_client_thread.join(timeout=5)
         assert not ws_client_error, ws_client_error
         assert ws_client_proc.returncode == 0, ws_client_proc.stderr
+        assert "std.websocket.MessageType.Text" in ws_client_proc.stdout, (
+            ws_client_proc.stdout)
         assert "echo:hello" in ws_client_proc.stdout, (
             ws_client_proc.stdout)
 

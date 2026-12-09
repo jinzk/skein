@@ -463,6 +463,17 @@ struct value_t *enum_variants(const enum_def *definition) {
     return (struct value_t *)variants;
 }
 
+struct value_t *meta_kind_value(const char *variant) {
+    enum_def *def =
+        structtype_find_enum_by_name("std.meta", "TypeKind", nullptr);
+    if (!def)
+        return nullptr;
+    const int index = structtype_variant_index(def, variant);
+    if (index < 0)
+        return nullptr;
+    return newenumval(def, index, nullptr);
+}
+
 struct value_t *new_type_dict(const char *kind, const char *name,
                               const std::string &package,
                               const std::string &module,
@@ -473,7 +484,8 @@ struct value_t *new_type_dict(const char *kind, const char *name,
                               struct value_t *methods,
                               struct value_t *protocols) {
     struct dict_value_t *dict = newdictval();
-    dict_add(dict, "kind", newstrval(kind));
+    value_t *kind_value = meta_kind_value(kind);
+    dict_add(dict, "kind", kind_value ? kind_value : newnull());
     dict_add(dict, "name", newstrval(name));
     dict_add(dict, "package", newstrval(package.c_str()));
     dict_add(dict, "module", newstrval(module.c_str()));
@@ -489,27 +501,27 @@ struct value_t *new_type_dict(const char *kind, const char *name,
 struct value_t *make_type_info(const resolved_type &type) {
     switch (type.kind) {
         case RESOLVED_BUILTIN:
-            return new_type_dict("builtin", type.builtin_name, "", "", "",
+            return new_type_dict("Builtin", type.builtin_name, "", "", "",
                                  true, new_string_list(), new_string_list(),
                                  new_string_list(),
                                  builtin_protocols_list(type.builtin_name));
         case RESOLVED_STRUCT: {
             const struct_def *def = type.structure;
-            return new_type_dict("struct", def->name.c_str(), def->package,
+            return new_type_dict("Struct", def->name.c_str(), def->package,
                                  def->module, def->source, def->exported,
                                  struct_fields(def), new_string_list(),
                                  type_methods(def), type_protocols(def));
         }
         case RESOLVED_ENUM: {
             const enum_def *def = type.enumeration;
-            return new_type_dict("enum", def->name.c_str(), def->package,
+            return new_type_dict("Enum", def->name.c_str(), def->package,
                                  def->module, def->source, def->exported,
                                  new_string_list(), enum_variants(def),
                                  type_methods(def), type_protocols(def));
         }
         case RESOLVED_PROTOCOL: {
             const protocol_def *def = type.protocol;
-            return new_type_dict("proto", def->name.c_str(), def->package,
+            return new_type_dict("Proto", def->name.c_str(), def->package,
                                  def->module, def->source, def->exported,
                                  new_string_list(), new_string_list(),
                                  protocol_methods(def), new_string_list());
@@ -891,7 +903,8 @@ struct value_t *typeinfo_generic_info(const char *importer_source,
         struct dict_value_t *dict = newdictval();
         dict_add(dict, "type", newstrval(text.c_str()));
         dict_add(dict, "name", newstrval(builtin->canonical));
-        dict_add(dict, "kind", newstrval("builtin"));
+        value_t *kind_value = meta_kind_value("Builtin");
+        dict_add(dict, "kind", kind_value ? kind_value : newnull());
         dict_add(dict, "package", newstrval(""));
         dict_add(dict, "module", newstrval(""));
         dict_add(dict, "source", newstrval(""));
@@ -934,25 +947,25 @@ struct value_t *typeinfo_generic_info(const char *importer_source,
         defaulted = descriptor_default_args(type, args);
     }
 
-    const char *kind = "builtin";
+    const char *kind = "Builtin";
     std::string package;
     std::string module;
     std::string source;
     bool exported = false;
     if (type.kind == RESOLVED_STRUCT) {
-        kind = "struct";
+        kind = "Struct";
         package = type.structure->package;
         module = type.structure->module;
         source = type.structure->source;
         exported = type.structure->exported;
     } else if (type.kind == RESOLVED_ENUM) {
-        kind = "enum";
+        kind = "Enum";
         package = type.enumeration->package;
         module = type.enumeration->module;
         source = type.enumeration->source;
         exported = type.enumeration->exported;
     } else if (type.kind == RESOLVED_PROTOCOL) {
-        kind = "proto";
+        kind = "Proto";
         package = type.protocol->package;
         module = type.protocol->module;
         source = type.protocol->source;
@@ -963,7 +976,8 @@ struct value_t *typeinfo_generic_info(const char *importer_source,
     struct dict_value_t *dict = newdictval();
     dict_add(dict, "type", newstrval(text.c_str()));
     dict_add(dict, "name", newstrval(desc.name.c_str()));
-    dict_add(dict, "kind", newstrval(kind));
+    value_t *kind_value = meta_kind_value(kind);
+    dict_add(dict, "kind", kind_value ? kind_value : newnull());
     dict_add(dict, "package", newstrval(package.c_str()));
     dict_add(dict, "module", newstrval(module.c_str()));
     dict_add(dict, "source", newstrval(source.c_str()));

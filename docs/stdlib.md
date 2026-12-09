@@ -1899,7 +1899,7 @@ import std;
 
 struct Point { x: int; y: int = 0; }
 let info = std.meta.type_info("Point");
-std.console.write(info["kind"]);                  // struct
+std.console.write(info["kind"]);                  // std.meta.TypeKind.Struct
 std.console.write(info["fields"][0]["name"]);     // x
 std.console.write(std.meta.fields(Point { x: 1 }));
 std.console.write(std.meta.has_type("int"));      // true
@@ -1911,8 +1911,8 @@ std.console.write(std.meta.has_type("int"));      // true
 的类型必须 `export`；不可见类型报错，`has_type` 返回 `false`。
 `fields` / `variants` / `methods` / `protocols` 对不适用的类型返回空列表。
 `methods` 同时包含 struct 内联方法和 `impl Type` 追加的方法，二者共享方法表；
-`protocols` / `implements` 按结构式方法签名匹配检查 proto。反射 kind 字符串为
-`"proto"`。
+`protocols` / `implements` 按结构式方法签名匹配检查 proto。反射 `kind` 使用
+`std.meta.TypeKind.Builtin` / `Struct` / `Enum` / `Proto`。
 返回字典同时包含 `package`、`module`、`source`：
 `package` 是完整包身份，`module` 是 Module 容器名（普通包和入口为空字符串），
 `source` 是源文件路径。
@@ -3102,10 +3102,10 @@ std.websocket.close(ws);
 消息 dict：
 
 ```text
-text   → {"type": "text", "data": string}
-binary → {"type": "binary", "data": bytes}
-pong   → {"type": "pong", "data": bytes}
-close  → {"type": "close", "code": int, "reason": string}
+text   → {"type": std.websocket.MessageType.Text, "data": string}
+binary → {"type": std.websocket.MessageType.Binary, "data": bytes}
+pong   → {"type": std.websocket.MessageType.Pong, "data": bytes}
+close  → {"type": std.websocket.MessageType.Close, "code": int, "reason": string}
 ```
 
 规则：

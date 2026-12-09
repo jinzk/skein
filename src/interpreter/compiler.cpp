@@ -445,6 +445,10 @@ struct Compiler {
     };
 
     std::string pending_label;
+    /* Source file of the code being compiled.  Function bodies keep the
+     * defining file so import aliases resolve even when the compiler runs
+     * lazily from a caller in another file (for example an included helper). */
+    std::string source;
     std::vector<std::string> param_names;
     std::vector<std::string> upvalue_names;
     std::unordered_set<std::string> declared_names;
@@ -461,6 +465,40 @@ struct Compiler {
 
     explicit Compiler(const std::string &package) {
         proto.package = package;
+    }
+
+    std::string lookup_package() const {
+        return proto.package.empty() ? diag_current_package_name()
+                                     : proto.package;
+    }
+
+    /* Resolve a qualified name with the current diagnostic source first (the
+     * historical behavior) and fall back to the defining function's source.
+     * Lazy VM compilation can happen while a helper from another file is
+     * executing, so neither source alone is always the right importer. */
+    structtype_lookup_status lookup_qualified(
+        const std::string &path, structtype_lookup_result &lookup,
+        std::string &error, std::string &used_source) {
+        const std::string diag_source = diag_current_source_name();
+        const std::string diag_package = diag_current_package_name();
+        structtype_lookup_status status = structtype_lookup_type(
+            diag_source.c_str(), diag_package.c_str(), path.c_str(), lookup,
+            error);
+        used_source = diag_source;
+        if (status == STRUCTTYPE_LOOKUP_FOUND || source.empty() ||
+            source == diag_source)
+            return status;
+        structtype_lookup_result alternate;
+        std::string alternate_error;
+        structtype_lookup_status alternate_status = structtype_lookup_type(
+            source.c_str(), lookup_package().c_str(), path.c_str(),
+            alternate, alternate_error);
+        if (alternate_status == STRUCTTYPE_LOOKUP_FOUND) {
+            lookup = std::move(alternate);
+            used_source = source;
+            return alternate_status;
+        }
+        return status;
     }
 
     SourceLoc loc_of(const ast *node) const {
@@ -2265,20 +2303,18 @@ struct Compiler {
                              ->payload->is_namespace);
                     structtype_lookup_result lookup;
                     std::string error;
+                    std::string used_source;
                     structtype_lookup_status status =
                         allow_type_path
-                            ? structtype_lookup_type(
-                                  diag_current_source_name().c_str(),
-                                  diag_current_package_name().c_str(),
-                                  type_path.c_str(), lookup, error)
+                            ? lookup_qualified(type_path, lookup, error,
+                                               used_source)
                             : STRUCTTYPE_LOOKUP_NOT_FOUND;
                     if (status == STRUCTTYPE_LOOKUP_FOUND &&
                         ((lookup.kind == STRUCTTYPE_LOOKUP_ENUM) ||
                          (lookup.kind == STRUCTTYPE_LOOKUP_STRUCT &&
                           std::strcmp(field, "new") == 0))) {
                         uint32_t desc = add_field_or_enum(
-                            diag_current_source_name().c_str(),
-                            type_path.c_str(), field);
+                            used_source.c_str(), type_path.c_str(), field);
                         emit(Op::GetFieldOrEnum, 0, 0, desc, here);
                         return;
                     }
@@ -3700,11 +3736,10 @@ struct Compiler {
                         type_path.find('.') != std::string::npos) {
                         structtype_lookup_result lookup;
                         std::string error;
+                        std::string used_source;
                         qualified_constructor =
-                            structtype_lookup_type(
-                                diag_current_source_name().c_str(),
-                                diag_current_package_name().c_str(),
-                                type_path.c_str(), lookup, error) ==
+                            lookup_qualified(type_path, lookup, error,
+                                             used_source) ==
                                 STRUCTTYPE_LOOKUP_FOUND &&
                             lookup.kind == STRUCTTYPE_LOOKUP_STRUCT;
                     }
@@ -3911,6 +3946,7 @@ skein_compile_parameter_patterns(struct function_code *code,
 
     Compiler compiler(package);
     compiler.inside_function = true;
+    compiler.source = code->source;
     compiler.proto.name =
         (code->name.empty() ? std::string("<anonymous>") : code->name) +
         "$patterns";
@@ -3964,6 +4000,7 @@ ProtoPtr compile_function_body_impl(struct function_code *code,
 
     Compiler compiler(package);
     compiler.inside_function = true;
+    compiler.source = code->source;
     compiler.proto.name = code->name;
     for (struct symlist *param = code->sl; param; param = param->next) {
         compiler.param_names.push_back(

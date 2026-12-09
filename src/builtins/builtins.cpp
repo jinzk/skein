@@ -663,6 +663,8 @@ struct value_t *call_builtin_inner(int functype,
         return call_error_builtin(functype, args);
     if (functype >= B_log_new && functype <= B_log_enabled)
         return call_log_builtin(functype, args);
+    if (functype == B_log_levels)
+        return call_log_builtin(functype, args);
     if (functype >= B_list_builder && functype <= B_string_builder)
         return call_builder_builtin(functype, args);
     if (functype >= B_io_read && functype <= B_io_write_async)

@@ -686,6 +686,7 @@ std.log.log_to!(logger, level, message[, fields])      // 宏
 std.log.new(options?)                 → logger
 std.log.emit(level, message[, fields])
 std.log.enabled(level)                → bool
+std.log.levels()                      → list[string]
 std.log.flush()
 std.log.set_level(level)
 
@@ -718,6 +719,8 @@ writer:   func(record)                                    // 自定义输出，�
 - `logger` 是 `userdata`，`str(logger)` 返回 `logger(name)`；
 - 级别过滤在格式化之前完成，被过滤的调用不产生输出；
 - `std.log.enabled(level)` / `logger.enabled(level)` 返回该级别当前是否会输出，不修改 logger 状态；
+- `std.log.levels()` 返回 `["trace", "debug", "info", "warn", "error"]`，用于配置校验、CLI 帮助或 UI 下拉；
+- 日志级别保持 `string`：宏的 `level` 是 `ident[trace, debug, info, warn, error]`，展开期已校验闭集；而级别来自 `--log-level`、`SKEIN_LOG_LEVEL`、配置文件和请求选项等字符串边界，只作为输出阈值，不切换代码路径。闭集但纯属配置阈值的参数不强制 enum（对比 `std.bytes.ByteOrder`、`std.fs.OpenMode` 这类决定分支或格式的结构参数）；
 - 字段是最后一个 `dict` 参数，与 `fields` 及 `with` 的上下文合并；同名键以调用时参数为准；
 - `with` 返回新的 logger，不修改原 logger，共享同一个输出目标；
 - text 格式：`2026-11-20T12:34:56.789+08:00 INFO  app: message key=value`；
@@ -6669,6 +6672,7 @@ std.assert.schema
 std.log.new
 std.log.emit
 std.log.enabled
+std.log.levels
 std.log.flush
 std.log.set_level
 

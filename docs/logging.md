@@ -33,6 +33,7 @@ std.log.log_to!(logger, level, message[, fields])      // 宏
 std.log.new(options?)                  → logger
 std.log.emit(level, message[, fields])
 std.log.enabled(level)                 → bool
+std.log.levels()                       → list[string]
 std.log.flush()
 std.log.set_level(level)
 
@@ -47,7 +48,10 @@ logger.flush()
 logger。`level` 是宏的受限 `ident` 片段，调用点写裸标识符（如 `info`、`warn`），
 白名单由通用 `ident[trace, debug, info, warn, error]` 声明，在实参绑定时校验后
 字符串化为运行时 `level` 参数。用户宏可用同样的 `ident[a, b]` 写法，也可给 `expr` / `type` 片段声明约束（见 [`SYNTAX.md`](../SYNTAX.md) 宏章节）。
-运行时核心 `emit` / `enabled` 的 `level` 仍是字符串。
+运行时核心 `emit` / `enabled` 的 `level` 仍是字符串。这是有意保留的例外：级别来自
+`--log-level`、`SKEIN_LOG_LEVEL`、配置文件等字符串边界，只作为输出阈值，不切换代码
+路径；闭集但不是结构参数的配置项不强制 enum。需要把受支持级别暴露给配置校验或 UI
+时用 `std.log.levels()`，它返回 `["trace", "debug", "info", "warn", "error"]`。
 
 `logger` 是内置 `userdata` 类型：
 

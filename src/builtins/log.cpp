@@ -839,6 +839,23 @@ struct value_t *call_log_builtin(
         }
         case B_log_enabled:
             return log_enabled(default_logger(), args, "std.log.enabled");
+        case B_log_levels: {
+            if (!args.empty()) {
+                yyerror("std.log.levels expects 0 arguments");
+                return NULL;
+            }
+            struct list_value_t *levels = newlistval();
+            if (!levels)
+                return NULL;
+            levels->payload->items.reserve(skein::log_levels::level_count);
+            for (std::size_t i = 0; i < skein::log_levels::level_count; ++i) {
+                const std::string_view name =
+                    skein::log_levels::levels[i].name;
+                levels->payload->items.push_back(
+                    newstrval(name.data(), name.size()));
+            }
+            return (struct value_t *)levels;
+        }
         case B_log_set_level: {
             if (args.size() != 1) {
                 yyerror("std.log.set_level expects 1 argument");

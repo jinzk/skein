@@ -725,7 +725,9 @@ enum bifs {
     B_fs_open_mode,
     /* Appended std.io seek-whence and std.encoding error-mode parsers. */
     B_io_seek_whence,
-    B_encoding_error_mode
+    B_encoding_error_mode,
+    /* Appended std.log level introspection. */
+    B_log_levels
 };
 
 #endif

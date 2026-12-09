@@ -956,6 +956,7 @@ value_t *build_namespace_impl() {
             {"new", B_log_new},
             {"emit", B_log_emit},
             {"enabled", B_log_enabled},
+            {"levels", B_log_levels},
             {"flush", B_log_flush},
             {"set_level", B_log_set_level},
         })));

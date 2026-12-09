@@ -89,6 +89,17 @@ def run_cases():
 
     proc = run(
         "import std;\n"
+        "std.console.write_line(str(std.log.levels()));\n"
+        "std.console.write_line(str(std.type.kind_of(std.log.levels())));\n"
+    )
+    assert "[trace, debug, info, warn, error]" in proc.stdout, proc.stdout
+    assert "list" in proc.stdout, proc.stdout
+
+    proc = run("import std;\nstd.log.levels(1);\n")
+    assert "std.log.levels expects 0 arguments" in proc.stderr, proc.stderr
+
+    proc = run(
+        "import std;\n"
         'let lg = std.log.new({"name": "app"});\n'
         "std.console.write_line(std.type.kind_of(lg));\n"
         "std.console.write_line(str(lg));\n"

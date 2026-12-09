@@ -79,6 +79,7 @@
 - `std.fs.OpenMode`：`fs.open` 的 mode 改为 enum，新增 `fs.open_mode(text)` 动态解析
 - `std.io.SeekWhence` / `std.encoding.ErrorMode`：`io.seek` 的 `whence`、文本 I/O 与 `fs` 文本 API 的 `errors` 改为 enum，`encoding.decode` / `encode` 第三参数改为 `ErrorMode`，补 `seek_whence(text)` / `error_mode(text)` 解析入口和静态签名
 - `std.log` 级别保持 `string`：宏 `level` 的 `ident[...]` 已在展开期校验闭集，级别来自 `--log-level` / 环境变量 / 配置文件等字符串边界且只作输出阈值，因此不引入 `std.log.Level`；新增 `std.log.levels()` 供配置校验。规则：闭集但纯配置阈值、不切换代码路径的参数不强制 enum
+- `std.nn.Activation` / `std.nn.Reduction` / `std.nn.PaddingMode`：`activation_tensor` 的 activation、`cross_entropy` 的 reduction、`pad2d` 的 mode 改为 enum，Transformer 层的 `activation` 字段同步，新增 `activation(text)` / `reduction(text)` / `padding_mode(text)` 解析入口
 
 ---
 

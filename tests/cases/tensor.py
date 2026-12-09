@@ -75,6 +75,32 @@ def run_cases():
         stderr="expected DType, got int",
     )
     check(
+        "nn activation argument is statically checked",
+        "import std;\n"
+        "import std.nn;\n"
+        "std.nn.activation_tensor(\n"
+        "  std.tensor.from_list([1.0]), \"relu\");\n",
+        stderr="expected std.nn.Activation, got string",
+    )
+    check(
+        "nn reduction argument is statically checked",
+        "import std;\n"
+        "import std.nn;\n"
+        "std.nn.cross_entropy_tensor(\n"
+        "  std.tensor.zeros([1, 2]),\n"
+        "  std.tensor.zeros([1], std.tensor.DType.I32),\n"
+        "  0.0, -1, \"sum\");\n",
+        stderr="expected std.nn.Reduction, got string",
+    )
+    check(
+        "nn padding mode argument is statically checked",
+        "import std;\n"
+        "import std.nn;\n"
+        "std.nn.pad2d(\n"
+        "  std.tensor.zeros([1, 1, 2, 2]), 1, 1, 1, 1, \"reflect\");\n",
+        stderr="expected std.nn.PaddingMode, got string",
+    )
+    check(
         "tensor errors expose structured kinds",
         "import std;\n"
         "import std.tensor;\n"

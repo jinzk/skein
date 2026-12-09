@@ -72,7 +72,7 @@ ts_test("llm transformer runtime", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let model = Transformer {
     embedding: linalg.matrix(

@@ -57,7 +57,7 @@ package nn {
     bias_o: any = null;
     bias_1: any = null;
     bias_2: any = null;
-    activation: string = "gelu";
+    activation: std.nn.Activation = std.nn.Activation.Gelu;
   }
 
   export struct RMSNorm {
@@ -146,7 +146,7 @@ package nn {
     norm2: LayerNorm;
     ffn1: QuantizedLinear;
     ffn2: QuantizedLinear;
-    activation: string = "gelu";
+    activation: std.nn.Activation = std.nn.Activation.Gelu;
   }
 
   export func top_k(v: Vector, k: int) {
@@ -1055,7 +1055,8 @@ package nn {
   export func cross_entropy(logits: Matrix, targets: Vector,
                             label_smoothing: number = 0.0,
                             ignore_index: int = -1,
-                            reduction: string = "mean"): number {
+                            reduction: std.nn.Reduction =
+                              std.nn.Reduction.Mean): number {
     if (targets.len() != logits.rows()) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch",
@@ -1065,7 +1066,8 @@ package nn {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "label_smoothing must be in [0, 1)"));
     }
-    if (reduction != "mean" && reduction != "sum") {
+    if (reduction != std.nn.Reduction.Mean &&
+        reduction != std.nn.Reduction.Sum) {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "cross_entropy reduction must be mean or sum"));
     }
@@ -1103,7 +1105,7 @@ package nn {
     if (counted == 0) {
       return 0.0;
     }
-    if (reduction == "sum") {
+    if (reduction == std.nn.Reduction.Sum) {
       return total;
     }
     return total / float(counted);
@@ -1225,7 +1227,8 @@ package nn {
   export func cross_entropy_tensor(logits: tensor, targets: tensor,
                                    label_smoothing: number = 0.0,
                                    ignore_index: int = -1,
-                                   reduction: string = "mean"): number {
+                                   reduction: std.nn.Reduction =
+                                     std.nn.Reduction.Mean): number {
     if (std.tensor.rank(logits) != 2) {
       std.error.fail!(std.error.new(
         "nn.rank", "cross_entropy_tensor logits must be rank 2"));
@@ -1398,27 +1401,52 @@ package nn {
       std.tensor.from_list(out.build(), dtype), shape);
   }
 
-  func _activate_tensor(x: tensor, name: string): tensor {
-    if (name == "relu") {
+  export func activation(text: string): std.nn.Activation {
+    if (text == "relu") { return std.nn.Activation.Relu; }
+    if (text == "silu") { return std.nn.Activation.Silu; }
+    if (text == "gelu") { return std.nn.Activation.Gelu; }
+    if (text == "tanh") { return std.nn.Activation.Tanh; }
+    if (text == "sigmoid") { return std.nn.Activation.Sigmoid; }
+    std.error.fail!(std.error.new(
+      "nn.invalid_value", "unknown activation " + text));
+  }
+
+  export func reduction(text: string): std.nn.Reduction {
+    if (text == "mean") { return std.nn.Reduction.Mean; }
+    if (text == "sum") { return std.nn.Reduction.Sum; }
+    std.error.fail!(std.error.new(
+      "nn.invalid_value", "unknown reduction " + text));
+  }
+
+  export func padding_mode(text: string): std.nn.PaddingMode {
+    if (text == "constant") { return std.nn.PaddingMode.Constant; }
+    if (text == "reflect") { return std.nn.PaddingMode.Reflect; }
+    if (text == "replicate") { return std.nn.PaddingMode.Replicate; }
+    std.error.fail!(std.error.new(
+      "nn.invalid_value", "unknown padding mode " + text));
+  }
+
+  func _activate_tensor(x: tensor, name: std.nn.Activation): tensor {
+    if (name == std.nn.Activation.Relu) {
       return _tensor_map(x, func(value) {
         return value > 0.0 ? value : 0.0;
       });
     }
-    if (name == "silu") {
+    if (name == std.nn.Activation.Silu) {
       return _tensor_map(x, func(value) {
         return value / (1.0 + std.math.exp(-value));
       });
     }
-    if (name == "gelu") {
+    if (name == std.nn.Activation.Gelu) {
       return _tensor_map(x, func(value) {
         return 0.5 * value *
                (1.0 + std.math.erf(value / std.math.sqrt(2.0)));
       });
     }
-    if (name == "tanh") {
+    if (name == std.nn.Activation.Tanh) {
       return _tensor_map(x, func(value) { return std.math.tanh(value); });
     }
-    if (name == "sigmoid") {
+    if (name == std.nn.Activation.Sigmoid) {
       return _tensor_map(x, func(value) {
         return 1.0 / (1.0 + std.math.exp(-value));
       });
@@ -1751,7 +1779,8 @@ package nn {
   }
 
   export func activation_tensor(x: tensor,
-                                name: string = "relu"): tensor {
+                                name: std.nn.Activation =
+                                  std.nn.Activation.Relu): tensor {
     return _activate_tensor(x, name);
   }
 
@@ -2649,7 +2678,8 @@ package nn {
   }
 
   export func pad2d(x: tensor, top: int, bottom: int, left: int,
-                    right: int, mode: string = "constant",
+                    right: int,
+                    mode: std.nn.PaddingMode = std.nn.PaddingMode.Constant,
                     value: number = 0.0): tensor {
     let shape = std.tensor.shape(x);
     if ((shape).length() != 4) {
@@ -2660,15 +2690,19 @@ package nn {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "pad2d requires non-negative padding"));
     }
-    if (mode != "constant" && mode != "reflect" && mode != "replicate") {
+    if (mode != std.nn.PaddingMode.Constant &&
+        mode != std.nn.PaddingMode.Reflect &&
+        mode != std.nn.PaddingMode.Replicate) {
       std.error.fail!(std.error.new(
         "nn.invalid_value", "pad2d mode must be constant/reflect/replicate"));
     }
     let height = shape[2];
     let width = shape[3];
-    if ((mode == "reflect" && (height <= 1 || width <= 1)) ||
-        (mode == "reflect" && (top >= height || bottom >= height ||
-                               left >= width || right >= width))) {
+    if ((mode == std.nn.PaddingMode.Reflect &&
+         (height <= 1 || width <= 1)) ||
+        (mode == std.nn.PaddingMode.Reflect &&
+         (top >= height || bottom >= height ||
+          left >= width || right >= width))) {
       std.error.fail!(std.error.new(
         "nn.shape_mismatch", "pad2d reflect padding is too large"));
     }
@@ -2693,11 +2727,11 @@ package nn {
             let result = value;
             if (ih >= 0 && ih < height && iw >= 0 && iw < width) {
               result = flat[((n * shape[1] + c) * height + ih) * width + iw];
-            } else if (mode == "replicate") {
+            } else if (mode == std.nn.PaddingMode.Replicate) {
               let rh = ih < 0 ? 0 : (ih >= height ? height - 1 : ih);
               let rw = iw < 0 ? 0 : (iw >= width ? width - 1 : iw);
               result = flat[((n * shape[1] + c) * height + rh) * width + rw];
-            } else if (mode == "reflect") {
+            } else if (mode == std.nn.PaddingMode.Reflect) {
               let rh = ih < 0 ? -ih : (ih >= height ? 2 * (height - 1) - ih
                                                     : ih);
               let rw = iw < 0 ? -iw : (iw >= width ? 2 * (width - 1) - iw
@@ -3260,7 +3294,8 @@ package nn {
 
     func forward_tensor(self, x: tensor): tensor {
       return self.second.forward_tensor(
-        _activate_tensor(self.first.forward_tensor(x), "relu"));
+        _activate_tensor(self.first.forward_tensor(x),
+                         std.nn.Activation.Relu));
     }
 
     func state_dict(self): dict {
@@ -3562,7 +3597,8 @@ package nn {
     func forward(self, x: tensor): tensor {
       let hidden = linear_batch(x, self.weight_1, self.bias_1);
       let gate = _activate_tensor(
-        linear_batch(x, self.weight_3, self.bias_3), "silu");
+        linear_batch(x, self.weight_3, self.bias_3),
+        std.nn.Activation.Silu);
       let merged = std.tensor.mul(
         std.tensor.contiguous(hidden), std.tensor.contiguous(gate));
       return linear_batch(merged, self.weight_2, self.bias_2);

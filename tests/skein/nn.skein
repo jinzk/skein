@@ -254,6 +254,20 @@ ts_test("nn activations and row softmax", func() {
   ts_eq(std.tensor.shape(nn.glu(glu_input).to_tensor()), [1, 2]);
 });
 
+ts_test("nn enum parsers", func() {
+  ts_eq(std.enum.tag(nn.activation("gelu")), "std.nn.Activation.Gelu");
+  ts_eq(std.enum.tag(nn.activation("sigmoid")), "std.nn.Activation.Sigmoid");
+  ts_eq(std.enum.tag(nn.reduction("sum")), "std.nn.Reduction.Sum");
+  ts_eq(std.enum.tag(nn.padding_mode("reflect")),
+        "std.nn.PaddingMode.Reflect");
+  ts_eq(linalg_error_kind(func() { nn.activation("nope"); }),
+        "nn.invalid_value");
+  ts_eq(linalg_error_kind(func() { nn.reduction("nope"); }),
+        "nn.invalid_value");
+  ts_eq(linalg_error_kind(func() { nn.padding_mode("nope"); }),
+        "nn.invalid_value");
+});
+
 ts_test("nn affine norm and losses", func() {
   let x = linalg.matrix([[1.0, 3.0]]);
   let normalized = nn.layer_norm(x, 0.00001,
@@ -551,7 +565,7 @@ ts_test("nn transformer block", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let x = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]);
   let out = block.forward(x);
@@ -584,7 +598,7 @@ ts_test("nn transformer cached decode", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let model = Transformer {
     embedding: linalg.matrix(
@@ -647,7 +661,7 @@ ts_test("nn transformer generation", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let model = Transformer {
     embedding: linalg.matrix(
@@ -703,7 +717,7 @@ ts_test("nn transformer batched generation", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let model = Transformer {
     embedding: linalg.matrix(
@@ -760,7 +774,7 @@ ts_test("nn beam search length penalty and generate_beam", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let model = Transformer {
     embedding: linalg.matrix(
@@ -917,7 +931,7 @@ ts_test("nn decoding helpers and loss variants", func() {
   let logits_m = linalg.matrix([[1.0, 0.0], [0.0, 1.0]]);
   let targets = linalg.vector([0.0, 1.0]);
   let mean = nn.cross_entropy(logits_m, targets);
-  let sum = nn.cross_entropy(logits_m, targets, 0.0, -1, "sum");
+  let sum = nn.cross_entropy(logits_m, targets, 0.0, -1, nn.Reduction.Sum);
   ts_true(std.math.abs(sum - 2.0 * mean) < 0.000000001);
   let ignored = nn.cross_entropy(
     logits_m, linalg.vector([0.0, -1.0]), 0.0, -1);
@@ -954,10 +968,10 @@ ts_test("nn masks padding unfold and norms", func() {
   ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1)),
         [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 0.0,
          0.0, 3.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-  ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1, "replicate")),
+  ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1, nn.PaddingMode.Replicate)),
         [1.0, 1.0, 2.0, 2.0, 1.0, 1.0, 2.0, 2.0,
          3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 4.0, 4.0]);
-  ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1, "reflect")),
+  ts_eq(std.tensor.to_list(nn.pad2d(image, 1, 1, 1, 1, nn.PaddingMode.Reflect)),
         [4.0, 3.0, 4.0, 3.0, 2.0, 1.0, 2.0, 1.0,
          4.0, 3.0, 4.0, 3.0, 2.0, 1.0, 2.0, 1.0]);
 
@@ -1222,7 +1236,7 @@ ts_test("nn low precision layers", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let model = Transformer {
     embedding: Matrix.new(std.tensor.from_list(
@@ -1274,9 +1288,9 @@ ts_test("nn parameter traversal and tensor primitives", func() {
   ts_eq((mlp.parameters()).length(), 4);
 
   ts_eq(std.tensor.to_list(nn.activation_tensor(
-    std.tensor.from_list([[-1.0, 2.0]]), "relu")), [0.0, 2.0]);
+    std.tensor.from_list([[-1.0, 2.0]]), nn.Activation.Relu)), [0.0, 2.0]);
   ts_true(linalg_error_kind(func() {
-    nn.activation_tensor(std.tensor.from_list([1.0]), "unknown");
+    nn.activation("unknown");
   }) == "nn.invalid_value");
 });
 
@@ -1348,7 +1362,7 @@ ts_test("nn quantized transformer block", func() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     ffn1: quantized,
     ffn2: quantized,
-    activation: "relu"
+    activation: nn.Activation.Relu
   };
   let x = std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]);
   let out = block.forward(x);

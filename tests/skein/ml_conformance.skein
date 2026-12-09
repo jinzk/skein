@@ -145,7 +145,7 @@ ts_test("nn dtype and error matrix", func() {
     ts_eq(std.tensor.dtype(nn.linear_tensor(x, weight)), dtype);
     ts_eq(std.tensor.dtype(nn.layer_norm_last_dim(x)), dtype);
     ts_eq(std.tensor.dtype(nn.softmax_last_dim(x)), dtype);
-    ts_eq(std.tensor.dtype(nn.activation_tensor(x, "relu")), dtype);
+    ts_eq(std.tensor.dtype(nn.activation_tensor(x, nn.Activation.Relu)), dtype);
     ts_eq(std.tensor.dtype(
             nn.padding_mask(linalg.vector([1, 2]), 2, dtype).to_tensor()),
           dtype);
@@ -155,7 +155,7 @@ ts_test("nn dtype and error matrix", func() {
     nn.linear(linalg.matrix([[1.0, 2.0]]), linalg.identity(3));
   }), "nn.shape_mismatch");
   ts_eq(conformance_error_kind(func() {
-    nn.activation_tensor(std.tensor.from_list([1.0]), "nope");
+    nn.activation("nope");
   }), "nn.invalid_value");
   ts_eq(conformance_error_kind(func() {
     nn.cross_entropy_tensor(

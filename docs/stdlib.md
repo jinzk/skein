@@ -1563,7 +1563,8 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
 - `nn.adaptive_avg_pool2d` / `adaptive_max_pool2d` 接受 rank-4 tensor 和
   目标 `out_h` / `out_w`，按自适应窗口聚合；
 - `nn.pad2d(x, top, bottom, left, right[, mode[, value]])` 支持
-  `constant` / `reflect` / `replicate`；reflect 要求输入边和 padding 合法；
+  `std.nn.PaddingMode.Constant` / `Reflect` / `Replicate`；reflect 要求
+  输入边和 padding 合法；
 - `nn.unfold2d` 返回 `[N, C*KH*KW, out_h*out_w]` 的 im2col patch tensor，
   支持 stride / padding / dilation；内部委托 C++ `tensor.unfold2d`；
   `conv2d_gemm` / `quantized_conv2d_int8` 也复用它；
@@ -1599,7 +1600,8 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
 - `nn.TransformerBlock` 组合 pre-norm attention 与 FFN：
   `x = x + attention(norm1(x))`，`x = x + ffn(norm2(x))`；支持 rank-2
   `[T, D]` 或 rank-3 `[B, T, D]` 输入、GQA/MQA、可选 bias 和
-  `activation`（`relu` / `silu` / `gelu` / `tanh` / `sigmoid`）；
+  `activation`（`std.nn.Activation` 的 `Relu` / `Silu` / `Gelu` / `Tanh` /
+  `Sigmoid`）；
   `state_dict()` / `load_state_dict(state)` 保存全部配置和参数；
 - `nn.TransformerBlock.forward_cached(x, keys, values)` 在已有 K/V cache 上
   计算一个 block，返回 `{"output", "keys", "values"}`；`keys` / `values`
@@ -1646,7 +1648,8 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   `std.tensor.DType.F64`，便于低精度模型复用同 dtype 的 mask / bias；
 - `linear_tensor(x, weight[, bias])` 接受 tensor 权重并复用
   `linear_batch`；`activation_tensor(x[, name])` 提供 tensor-first
-  `relu` / `silu` / `gelu` / `tanh` / `sigmoid`；
+  activation，`name` 使用 `std.nn.Activation.Relu` / `Silu` / `Gelu` /
+  `Tanh` / `Sigmoid`；
 - `Linear` / `LayerNorm` / `Embedding` / `Mlp` 额外提供 `forward_tensor`
   入口，避免用户在上层手动包装 `Matrix` / `Vector`；
 - `fused_add_layer_norm(x, residual, ...)` 计算 `x + residual` 后做 layer
@@ -1687,8 +1690,8 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   额外限制 `c > offset + r - window`；可直接传给 attention 的 `mask`；
 - `nn.cross_entropy(logits, targets[, label_smoothing[, ignore_index[,
   reduction]]])` 返回交叉熵；targets 是每行类别索引；`label_smoothing` 在
-  `[0, 1)`；`ignore_index` 指定跳过的 target；`reduction` 支持 `mean` /
-  `sum`；
+  `[0, 1)`；`ignore_index` 指定跳过的 target；`reduction` 使用
+  `std.nn.Reduction.Mean` / `Sum`；
 - `nn.mse_loss(prediction, target)` 返回逐元素均方误差；
 - `nn.huber_loss(prediction, target[, delta])` 返回平均 Huber / smooth-L1
   误差；`nn.mae_loss` 返回平均绝对误差；
@@ -1708,6 +1711,42 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
   `q_len x k_len` 的 ALiBi 加性偏置 Matrix，可直接传给 `attention` 或
   `multi_head_attention` 的 `bias`；
 - `nn.multi_head_attention(query, key, value, heads[, causal[, mask[, bias]]])`
+
+### std.nn.Activation / std.nn.Reduction / std.nn.PaddingMode
+
+`std.nn` 的闭集参数使用 enum：
+
+```skein
+std.nn.Activation.Relu
+std.nn.Activation.Silu
+std.nn.Activation.Gelu
+std.nn.Activation.Tanh
+std.nn.Activation.Sigmoid
+
+std.nn.Reduction.Mean
+std.nn.Reduction.Sum
+
+std.nn.PaddingMode.Constant
+std.nn.PaddingMode.Reflect
+std.nn.PaddingMode.Replicate
+```
+
+`nn.TransformerBlock` / `nn.QuantizedTransformerBlock` 的 `activation` 字段、
+`nn.activation_tensor` 的 `name`、`nn.cross_entropy` / `cross_entropy_tensor`
+的 `reduction`、`nn.pad2d` 的 `mode` 都使用上述 enum。
+
+配置得到的字符串通过显式入口转换：
+
+```skein
+let activation = std.nn.activation(config["activation"]);
+let reduction = std.nn.reduction(config["reduction"]);
+let mode = std.nn.padding_mode(config["padding"]);
+```
+
+`nn.activation` 接受 `"relu"` / `"silu"` / `"gelu"` / `"tanh"` /
+`"sigmoid"`；`nn.reduction` 接受 `"mean"` / `"sum"`；`nn.padding_mode`
+接受 `"constant"` / `"reflect"` / `"replicate"`；非法值报
+`nn.invalid_value`。
 
 ### std.llm
 

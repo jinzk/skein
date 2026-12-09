@@ -1475,6 +1475,11 @@ void structtype_install_builtin_enums() {
              "AppendUpdate"});
     install("std.io", "SeekWhence", {"Set", "Current", "End"});
     install("std.encoding", "ErrorMode", {"Strict", "Replace", "Ignore"});
+    install("std.nn", "Activation",
+            {"Relu", "Silu", "Gelu", "Tanh", "Sigmoid"});
+    install("std.nn", "Reduction", {"Mean", "Sum"});
+    install("std.nn", "PaddingMode",
+            {"Constant", "Reflect", "Replicate"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

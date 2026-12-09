@@ -81,5 +81,4 @@ module rpc = script;
 module complex = script;
 module linalg = script;
 module nn = script;
-module llm = script;
 module config = script;

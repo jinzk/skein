@@ -1,3 +1,6 @@
+// Reference inference runtime example; not part of std.
+// Scope: sampling, KV cache, cached decode and Transformer wiring.
+// Non-goals: model formats, tokenizer, training, GPU / ONNX runtimes.
 package llm {
   import std;
   import std.linalg;
@@ -339,7 +342,7 @@ package llm {
       i = i + 1;
     }
     if ((rows).length() == 0) {
-      return Matrix.new(std.tensor.zeros([0, a.cols()], dtype));
+      return Matrix.new(std.tensor.zeros([0, a.cols() as int], dtype));
     }
     return linalg.matrix(rows, dtype);
   }
@@ -363,10 +366,11 @@ package llm {
     }
     return KvCache {
       keys: Matrix.new(std.tensor.concat(
-        [cache.keys.to_tensor(), std.tensor.contiguous(keys.to_tensor())], 0)),
+        [cache.keys.to_tensor() as tensor,
+         std.tensor.contiguous(keys.to_tensor()) as tensor], 0) as tensor),
       values: Matrix.new(std.tensor.concat(
-        [cache.values.to_tensor(), std.tensor.contiguous(values.to_tensor())],
-        0))
+        [cache.values.to_tensor() as tensor,
+         std.tensor.contiguous(values.to_tensor()) as tensor], 0) as tensor)
     };
   }
 
@@ -543,7 +547,7 @@ package llm {
         std.tensor.contiguous(tokens), [batch * seq]);
       let embedded = nn.embedding_lookup(
         self.embedding, Vector.new(flat)).to_tensor();
-      let dim = self.embedding.cols();
+      let dim = self.embedding.cols() as int;
       let x = std.tensor.reshape(embedded, [batch, seq, dim]);
       if (self.position_embedding != null) {
         if (position_offset + seq > self.position_embedding.rows()) {
@@ -578,25 +582,21 @@ package llm {
       let logits = nn.linear_batch(normed, self.lm_head, self.lm_bias);
       if (rank == 1) {
         return std.tensor.reshape(
-          logits, [seq, self.lm_head.cols()]);
+          logits, [seq, self.lm_head.cols() as int]);
       }
       return logits;
     }
 
-    func new_cache(self, batch: int,
-                   dtype: std.tensor.DType? = null): list {
+    func new_cache(self, batch: int): list {
       if (batch <= 0) {
         std.error.fail!(std.error.new(
           "nn.invalid_value", "Transformer.new_cache requires batch > 0"));
       }
       let resolved: std.tensor.DType =
         std.tensor.dtype(self.embedding.to_tensor());
-      if (dtype != null) {
-        resolved = dtype as std.tensor.DType;
-      }
       let caches = [];
       for (let block in self.blocks) {
-        let kv_dim = block.weight_k.cols();
+        let kv_dim = block.weight_k.cols() as int;
         caches = std.list.append(caches, {
           "keys": std.tensor.zeros([batch, 0, kv_dim], resolved),
           "values": std.tensor.zeros([batch, 0, kv_dim], resolved)
@@ -642,7 +642,7 @@ package llm {
       if (rank == 1) {
         return {
           "logits": std.tensor.reshape(
-            logits, [seq, self.lm_head.cols()]),
+            logits, [seq, self.lm_head.cols() as int]),
           "cache": next
         };
       }
@@ -752,7 +752,7 @@ package llm {
       }
       let batch = shape[0];
       let prompt_len = shape[1];
-      let vocab = self.lm_head.cols();
+      let vocab = self.lm_head.cols() as int;
       let flat = std.tensor.to_list(std.tensor.contiguous(prompt));
       let rows = [];
       let b = 0;

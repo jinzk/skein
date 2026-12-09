@@ -37,7 +37,7 @@ BASE_SCRIPT_MODULES = {
 
 APP_SCRIPT_MODULES = {
     "server", "route", "web", "auth", "metrics", "cache", "kv", "rpc",
-    "nn", "llm",
+    "nn",
 }
 
 SCRIPT_MODULES = BASE_SCRIPT_MODULES | APP_SCRIPT_MODULES

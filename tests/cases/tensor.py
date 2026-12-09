@@ -39,7 +39,11 @@ def run_cases():
     run_skein("tensor.skein")
     run_skein("linalg.skein")
     run_skein("nn.skein")
-    run_skein("llm.skein")
+    run_skein_path(
+        os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "..", "..", "examples", "llm", "llm_test.skein"),
+        "llm example test")
     run_skein("ml_conformance.skein")
 
     plugin = _find_plugin("skein_tensor_plugin")

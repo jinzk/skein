@@ -73,7 +73,6 @@ std.complex
 std.tensor
 std.linalg
 std.nn
-std.llm
 std.io
 std.console
 std.fs
@@ -1748,68 +1747,27 @@ let mode = std.nn.padding_mode(config["padding"]);
 接受 `"constant"` / `"reflect"` / `"replicate"`；非法值报
 `nn.invalid_value`。
 
-### std.llm
+### LLM 推理示例（examples/llm）
 
-`std.llm` 是内嵌 Skein 源码包，承载推理运行时、KV cache、采样策略和生成循环。
-`std.nn` 保留基础原语和 forward-only 参考层；依赖方向为
-`std.llm -> std.nn -> std.tensor / std.linalg`。
+生成循环、采样策略和 KV cache 的参考实现已移出 `std`，位于
+[`examples/llm`](../examples/llm/README.md)：
+
+```text
+examples/llm/llm.skein        package llm：采样、KV cache、Transformer 参考接线
+examples/llm/llm_test.skein   端到端测试
+```
+
+在示例目录中直接运行或复制该包：
 
 ```skein
 import std;
-import std.llm;
 import {Matrix, Vector} from std.linalg;
-import {Transformer} from std.llm;
+import llm;
 ```
 
-API：
-
-```text
-llm.temperature_softmax(v, temperature) -> Vector
-llm.sample(logits[, temperature]) -> int
-llm.sample_top_k(logits, k[, temperature]) -> int
-llm.sample_top_p(logits, p[, temperature]) -> int
-llm.sample_min_p(logits, min_p[, temperature]) -> int
-llm.sample_typical(logits, mass[, temperature]) -> int
-llm.no_repeat_ngram(logits, tokens, n) -> Vector
-llm.logit_bias(logits, tokens, value) -> Vector
-llm.repetition_penalty(logits, tokens, penalty) -> Vector
-llm.presence_penalty(logits, tokens, penalty) -> Vector
-llm.frequency_penalty(logits, tokens, penalty) -> Vector
-llm.beam_search(step, prompt, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list[Vector]
-llm.beam_search_batch(step, prompts, beam_width, max_length[, eos[, length_penalty[, min_length]]]) -> list
-
-llm.kv_cache_new(dim[, dtype]) -> KvCache
-llm.kv_cache_append(cache, keys, values) -> KvCache
-llm.kv_cache_len(cache) -> int
-llm.kv_cache_attention(query, cache[, causal[, mask]]) -> Matrix
-llm.multi_layer_kv_cache_new(layers, dim[, dtype]) -> MultiLayerKvCache
-llm.multi_layer_kv_cache_append(cache, keys, values) -> MultiLayerKvCache
-llm.multi_layer_kv_cache_len(cache) -> int
-llm.multi_layer_kv_cache_attention(query, cache, layer[, causal[, mask]]) -> Matrix
-
-llm.Transformer { ... }.forward(tokens) -> tensor
-llm.Transformer { ... }.prefill(tokens) -> dict
-llm.Transformer { ... }.new_cache(batch[, dtype]) -> list
-llm.Transformer { ... }.forward_cached(tokens, cache) -> dict
-llm.Transformer { ... }.generate(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
-llm.Transformer { ... }.generate_batch(prompt, max_new_tokens[, strategy[, temperature[, top_k[, top_p[, eos]]]]]) -> tensor
-llm.Transformer { ... }.generate_beam(prompt, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> tensor
-llm.Transformer { ... }.generate_beam_batch(prompts, max_new_tokens[, beam_width[, length_penalty[, min_length[, eos]]]]) -> list
-llm.Transformer { ... }.state_dict() / .load_state_dict(state)
-```
-
-规则：
-
-- `std.llm` 依赖 `std.nn`；`std.nn` 不依赖 `std.llm`。
-- `TransformerBlock.forward` 仍属于 `std.nn` 的参考层；`Transformer`、cache 和
-  `forward_cached` / `prefill` / `generate*` 属于 `std.llm`。
-- 采样策略与惩罚只修改 logits 或返回 token 索引，不改变模型权重。
-- `beam_search` 使用 `step(tokens) -> Vector` 回调，返回按归一化分数排序的
-  候选序列。
-- KV cache 是推理运行时状态；`kv_cache_append` / `multi_layer_kv_cache_append`
-  返回新的 cache 值，不隐式修改旧 cache。
-- 生成接口返回 `i64` token tensor；`eos >= 0` 时遇到该 token 停止。
-- 训练、autograd、optimizer、模型文件和 tokenizer 不属于 `std.llm`。
+它是 **reference runtime**：只做 forward 推理示例，不提供模型格式、
+tokenizer、训练 / autograd 或 GPU / ONNX Runtime 集成；这些由插件或
+用户层负责。`std.nn` 继续提供基础层与原语，不依赖该示例。
 
 ### std.fsm
 

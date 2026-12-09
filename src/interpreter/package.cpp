@@ -48,7 +48,6 @@
 #include "std_complex_source.inc"
 #include "std_linalg_source.inc"
 #include "std_nn_source.inc"
-#include "std_llm_source.inc"
 #include "std_config_source.inc"
 #include "std_modules_source.inc"
 
@@ -137,7 +136,6 @@ const embedded_package_source kEmbeddedPackages[] = {
     {"std.complex", kStdComplexSource},
     {"std.linalg", kStdLinalgSource},
     {"std.nn", kStdNnSource},
-    {"std.llm", kStdLlmSource},
     {"std.config", kStdConfigSource},
 };
 

@@ -42,8 +42,8 @@ if (port_text == null) {
 }
 let port = std.json.parse(port_text);
 let srv = server.new({
-  "model": "threads",
-  "strategy": "reuse_port",
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.ReusePort,
   "protocol": "line",
   "workers": 2,
   "listen": {"host": "127.0.0.1", "port": port},

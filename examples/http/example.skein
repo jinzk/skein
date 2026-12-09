@@ -8,11 +8,11 @@ import std.server;
 
 let info = std.sys.os_info();
 let use_processes = info["reuse_port"];
-let model = "threads";
-let strategy = "dispatch";
+let model = std.server.Model.Threads;
+let strategy = std.server.Strategy.Dispatch;
 if (use_processes) {
-  model = "processes";
-  strategy = "reuse_port";
+  model = std.server.Model.Processes;
+  strategy = std.server.Strategy.ReusePort;
 }
 
 let worker = path.join(

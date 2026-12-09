@@ -41,7 +41,7 @@ server.register_protocol("line", func(config) {
 });
 
 let srv = server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "line",
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(request) { return {"body": request["body"]}; },

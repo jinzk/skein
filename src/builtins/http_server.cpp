@@ -61,6 +61,91 @@ static value_t *dict_get(value_t *dict, const char *key) {
     return NULL;
 }
 
+/* Public server options use std.server enums; internals keep the lower-case
+ * names used by the scheduling logic and generated worker sources. */
+static bool read_server_model(value_t *value, std::string &out,
+                              const char *who) {
+    out = "fiber";
+    if (!value || value->type == T_null)
+        return true;
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.server", "Model", variant)) {
+        yyerror("%s model must be std.server.Model", who);
+        return false;
+    }
+    const std::string name = builtin_enum_variant_name(value);
+    if (name == "Fiber") {
+        out = "fiber";
+        return true;
+    }
+    if (name == "Threads") {
+        out = "threads";
+        return true;
+    }
+    if (name == "Processes") {
+        out = "processes";
+        return true;
+    }
+    yyerror("%s model must be std.server.Model", who);
+    return false;
+}
+
+static bool read_server_strategy(value_t *value, std::string &out,
+                                 const char *who) {
+    out = "auto";
+    if (!value || value->type == T_null)
+        return true;
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.server", "Strategy", variant)) {
+        yyerror("%s strategy must be std.server.Strategy", who);
+        return false;
+    }
+    const std::string name = builtin_enum_variant_name(value);
+    if (name == "Auto") {
+        out = "auto";
+        return true;
+    }
+    if (name == "Dispatch") {
+        out = "dispatch";
+        return true;
+    }
+    if (name == "ReusePort") {
+        out = "reuse_port";
+        return true;
+    }
+    yyerror("%s strategy must be std.server.Strategy", who);
+    return false;
+}
+
+static bool read_server_unsupported_policy(value_t *value, std::string &out,
+                                           const char *who) {
+    out = "error";
+    if (!value || value->type == T_null)
+        return true;
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.server", "UnsupportedPolicy",
+                          variant)) {
+        yyerror("%s on_unsupported must be std.server.UnsupportedPolicy",
+                who);
+        return false;
+    }
+    const std::string name = builtin_enum_variant_name(value);
+    if (name == "Error") {
+        out = "error";
+        return true;
+    }
+    if (name == "Warn") {
+        out = "warn";
+        return true;
+    }
+    if (name == "Status501") {
+        out = "501";
+        return true;
+    }
+    yyerror("%s on_unsupported must be std.server.UnsupportedPolicy", who);
+    return false;
+}
+
 static void dict_set(value_t *dict, const std::string &key, value_t *value) {
     if (!dict || dict->type != T_dict) {
         freeval(value);
@@ -1120,13 +1205,8 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
 
     std::string strategy = "auto";
     value_t *strategy_value = option("strategy");
-    if (strategy_value) {
-        if (strategy_value->type != T_string) {
-            yyerror("std.server strategy must be a string");
-            return NULL;
-        }
-        strategy = ((string_value_t *)strategy_value)->value;
-    }
+    if (!read_server_strategy(strategy_value, strategy, "std.server"))
+        return NULL;
     if (strategy == "auto") {
 #if SKEIN_HAS_REUSE_PORT
         strategy = "reuse_port";
@@ -1159,21 +1239,9 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
 
     std::string on_unsupported = "error";
     value_t *on_unsupported_value = option("on_unsupported");
-    if (on_unsupported_value) {
-        if (on_unsupported_value->type != T_string) {
-            yyerror("std.server on_unsupported must be a "
-                    "string");
-            return NULL;
-        }
-        on_unsupported =
-            ((string_value_t *)on_unsupported_value)->value;
-    }
-    if (on_unsupported != "error" && on_unsupported != "501" &&
-        on_unsupported != "warn") {
-        yyerror("std.server on_unsupported must be "
-                "\"error\", \"501\" or \"warn\"");
+    if (!read_server_unsupported_policy(on_unsupported_value,
+                                        on_unsupported, "std.server"))
         return NULL;
-    }
 
     std::vector<std::string> required;
     value_t *require_value = option("require");
@@ -1316,7 +1384,6 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     server->unsupported_501 = state->unsupported_501;
     server->unsupported_message = state->unsupported_message;
     if (args[0]->type == T_dict) {
-        dict_set(args[0], "strategy", newstrval(strategy.c_str()));
         dict_set(args[0], "platform",
                  newstrval(http_server_platform_name().c_str()));
         dict_set(args[0], "capabilities", http_server_capabilities_value(caps));
@@ -1421,13 +1488,8 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     std::string strategy = "auto";
     if (options) {
         value_t *value = dict_get(options, "strategy");
-        if (value) {
-            if (value->type != T_string) {
-                yyerror("std.server strategy must be a string");
-                return NULL;
-            }
-            strategy = ((string_value_t *)value)->value;
-        }
+        if (!read_server_strategy(value, strategy, "std.server"))
+            return NULL;
     }
     if (strategy == "auto") {
 #if SKEIN_HAS_REUSE_PORT
@@ -1452,15 +1514,10 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     std::string on_unsupported = "error";
     std::vector<std::string> required;
     if (options) {
-        value_t *value = dict_get(options, "on_unsupported");
-        if (value) {
-            if (value->type != T_string) {
-                yyerror("std.server on_unsupported must be a "
-                        "string");
-                return NULL;
-            }
-            on_unsupported = ((string_value_t *)value)->value;
-        }
+        if (!read_server_unsupported_policy(
+                dict_get(options, "on_unsupported"), on_unsupported,
+                "std.server"))
+            return NULL;
         value_t *require_value = dict_get(options, "require");
         if (require_value && require_value->type != T_null) {
             if (require_value->type == T_string) {
@@ -1721,8 +1778,6 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     dict_set(caps, "raw_socket", newboolval(false));
     dict_set(caps, "reuse_port", newboolval(reuse_mode));
     dict_set(caps, "dispatch", newboolval(!reuse_mode));
-    dict_set(args[0], "strategy",
-             newstrval(strategy.c_str()));
     dict_set(args[0], "platform",
              newstrval(http_server_platform_name().c_str()));
     dict_set(args[0], "capabilities", caps);
@@ -2631,8 +2686,9 @@ value_t *http_server_create(
     std::string model = "fiber";
     std::string strategy = "auto";
     std::string protocol = "auto";
-    if (!unified_read_string(cfg, "model", model) ||
-        !unified_read_string(cfg, "strategy", strategy) ||
+    if (!read_server_model(dict_get(cfg, "model"), model, "std.server") ||
+        !read_server_strategy(dict_get(cfg, "strategy"), strategy,
+                              "std.server") ||
         !unified_read_string(cfg, "protocol", protocol))
         return NULL;
     if (model != "fiber" && model != "threads" && model != "processes") {
@@ -2888,16 +2944,11 @@ value_t *http_server_create(
     }
 
     std::string on_unsupported = "error";
-    if (!unified_read_string(cfg, "on_unsupported", on_unsupported) ||
-        (!dict_get(cfg, "on_unsupported") && extra &&
-         !unified_read_string(extra, "on_unsupported", on_unsupported))) {
-        freeval(listener);
-        return NULL;
-    }
-    if (on_unsupported != "error" && on_unsupported != "warn" &&
-        on_unsupported != "501") {
-        yyerror("std.server: on_unsupported must be \"error\", "
-                "\"warn\" or \"501\"");
+    value_t *policy_value = dict_get(cfg, "on_unsupported");
+    if (!policy_value && extra)
+        policy_value = dict_get(extra, "on_unsupported");
+    if (!read_server_unsupported_policy(policy_value, on_unsupported,
+                                        "std.server")) {
         freeval(listener);
         return NULL;
     }
@@ -3013,7 +3064,15 @@ value_t *http_server_create(
         st->start_args.push_back(newintval(idle_timeout_ms));
     } else {
         value_t *options = (value_t *)newdictval();
-        dict_set(options, "strategy", newstrval(strategy.c_str()));
+        value_t *strategy_value = builtin_enum_value(
+            "std.server", "Strategy",
+            strategy == "reuse_port" ? "ReusePort" : "Dispatch");
+        if (!strategy_value) {
+            freeval(options);
+            yyerror("std.server.Strategy is not registered");
+            return NULL;
+        }
+        dict_set(options, "strategy", strategy_value);
         dict_set(options, "protocol", newstrval(protocol.c_str()));
         dict_set(options, "entry", newstrval(entry.c_str()));
         dict_set(options, "queue", newintval(1024));
@@ -3132,8 +3191,8 @@ static std::string make_reuse_port_bootstrap(
 #endif
         source += "},\n";
     }
-    source += "  \"model\": \"threads\",\n";
-    source += "  \"strategy\": \"reuse_port\",\n";
+    source += "  \"model\": std.server.Model.Threads,\n";
+    source += "  \"strategy\": std.server.Strategy.ReusePort,\n";
     source += "  \"protocol\": \"" + http_server_escape_skein_string(protocol) +
               "\",\n";
     source += "  \"entry\": {\"script\": \"" +

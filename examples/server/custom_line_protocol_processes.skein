@@ -13,8 +13,8 @@ let worker_script = std.path.join(
   [here, "custom_line_protocol_processes_worker.skein"]);
 
 let srv = server.new({
-  "model": "processes",
-  "strategy": "reuse_port",
+  "model": std.server.Model.Processes,
+  "strategy": std.server.Strategy.ReusePort,
   "protocol": "line",
   "workers": 2,
   "listen": {"host": "127.0.0.1", "port": port},

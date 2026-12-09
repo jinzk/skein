@@ -52,10 +52,10 @@ let key = std.env.get("SKEIN_TLS_KEY", null);
 if (cert == null || key == null) {
   std.error.fail!("SKEIN_TLS_CERT and SKEIN_TLS_KEY are required");
 }
-let model = std.env.get("SKEIN_SERVER_MODEL", "fiber");
-let strategy = "dispatch";
-if (model != "fiber")
-  strategy = "reuse_port";
+let model = server.model(std.env.get("SKEIN_SERVER_MODEL", "fiber"));
+let strategy = std.server.Strategy.Dispatch;
+if (model != std.server.Model.Fiber)
+  strategy = std.server.Strategy.ReusePort;
 let port = 0;
 let port_text = std.env.get("SKEIN_SERVER_PORT", null);
 if (port_text != null) {
@@ -75,7 +75,7 @@ let srv = server.new({
   "limits": {"max_requests": 1}
 });
 
-if (model == "fiber") {
+if (model == std.server.Model.Fiber) {
   std.console.write_line(str(srv.listener["port"]));
   std.io.flush(std.io.stdout);
   std.console.write_line("served=" + str(srv.serve()));

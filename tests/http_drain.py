@@ -27,7 +27,7 @@ func handle(req) {
 }
 
 let srv = std.http.server({
-    \"model\": \"fiber\",
+    \"model\": std.server.Model.Fiber,
     \"protocol\": \"http1\",
     \"listen\": {\"host\": \"127.0.0.1\", \"port\": 0},
     \"handler\": handle
@@ -41,8 +41,8 @@ srv.serve();
 PROCESS_SERVER = """import std;
 
 let srv = std.http.server({
-    \"model\": \"processes\",
-    \"strategy\": \"reuse_port\",
+    \"model\": std.server.Model.Processes,
+    \"strategy\": std.server.Strategy.ReusePort,
     \"protocol\": \"auto\",
     \"listen\": {\"host\": \"127.0.0.1\", \"port\": 0},
     \"entry\": {\"script\": \"@WORKER@\", \"func\": \"handle\"},
@@ -69,8 +69,8 @@ func handle(req) {
 DISPATCH_SERVER = """import std;
 
 let srv = std.http.server({
-    \"model\": \"processes\",
-    \"strategy\": \"dispatch\",
+    \"model\": std.server.Model.Processes,
+    \"strategy\": std.server.Strategy.Dispatch,
     \"protocol\": \"auto\",
     \"listen\": {\"host\": \"127.0.0.1\", \"port\": 0},
     \"entry\": {\"script\": \"@WORKER@\", \"func\": \"handle\"},

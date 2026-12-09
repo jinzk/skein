@@ -119,7 +119,7 @@ docs sync / boundary check 通过
 import std.server;
 
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http1",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) { return {"status": 200, "body": "ok"}; }

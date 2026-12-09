@@ -8,8 +8,8 @@ let worker = path.join(
     [path.dirname(std.sys.script(), {"style": path.HOST}), "worker.skein"],
     {"style": path.HOST});
 let srv = std.http.server({
-  "model": "threads",
-  "strategy": "dispatch",
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.Dispatch,
   "protocol": "http1",
   "listen": {"host": "127.0.0.1", "port": 0},
   "entry": {"script": worker, "func": "handle"},

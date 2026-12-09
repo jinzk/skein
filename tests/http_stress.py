@@ -29,8 +29,8 @@ def main():
             "import std;\n"
             "let base = std.thread.debug_counts();\n"
             "let srv = std.http.server({\n"
-            '  "model": "threads",\n'
-            '  "strategy": "dispatch",\n'
+            '  "model": std.server.Model.Threads,\n'
+            '  "strategy": std.server.Strategy.Dispatch,\n'
             '  "protocol": "auto",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'

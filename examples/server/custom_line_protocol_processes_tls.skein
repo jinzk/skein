@@ -16,8 +16,8 @@ let worker_script = std.path.join(
   [here, "custom_line_protocol_processes_worker.skein"]);
 
 let srv = server.new({
-  "model": "processes",
-  "strategy": "reuse_port",
+  "model": std.server.Model.Processes,
+  "strategy": std.server.Strategy.ReusePort,
   "protocol": "line",
   "alpn": {"line": "line", "line-v2": "line-v2"},
   "tls": {"cert_path": cert, "key_path": key,

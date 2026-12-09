@@ -79,6 +79,11 @@ def write_worker(path):
 
 
 def write_server(path, mode, workers, requests, port, worker_path):
+    model_literal = {
+        "fiber": "std.server.Model.Fiber",
+        "threads": "std.server.Model.Threads",
+        "processes": "std.server.Model.Processes",
+    }[mode]
     lines = [
         "import std;\n",
         "import std.server;\n",
@@ -87,10 +92,10 @@ def write_server(path, mode, workers, requests, port, worker_path):
         "  return line_protocol;\n",
         "});\n",
         "let srv = server.new({\n",
-        f'  "model": "{mode}",\n',
+        f'  "model": {model_literal},\n',
     ]
     if mode != "fiber":
-        lines.append('  "strategy": "reuse_port",\n')
+        lines.append('  "strategy": std.server.Strategy.ReusePort,\n')
     lines.extend([
         '  "protocol": "line",\n',
         '  "listen": {"host": "127.0.0.1", "port": '

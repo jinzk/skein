@@ -380,7 +380,7 @@ let m = try! {
 import std;
 
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {

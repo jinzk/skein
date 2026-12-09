@@ -2,6 +2,90 @@ package server {
   import std;
   import std.path;
 
+  export func model(text: string): std.server.Model {
+    if (text == "fiber") {
+      return std.server.Model.Fiber;
+    }
+    if (text == "threads") {
+      return std.server.Model.Threads;
+    }
+    if (text == "processes") {
+      return std.server.Model.Processes;
+    }
+    std.error.fail!(
+      "server model must be \"fiber\", \"threads\" or \"processes\"");
+  }
+
+  export func model_name(value: std.server.Model): string {
+    if (value == std.server.Model.Fiber) {
+      return "fiber";
+    }
+    if (value == std.server.Model.Threads) {
+      return "threads";
+    }
+    if (value == std.server.Model.Processes) {
+      return "processes";
+    }
+    std.error.fail!("server model must be std.server.Model");
+  }
+
+  export func strategy(text: string): std.server.Strategy {
+    if (text == "auto") {
+      return std.server.Strategy.Auto;
+    }
+    if (text == "dispatch") {
+      return std.server.Strategy.Dispatch;
+    }
+    if (text == "reuse_port") {
+      return std.server.Strategy.ReusePort;
+    }
+    std.error.fail!(
+      "server strategy must be \"auto\", \"dispatch\" or \"reuse_port\"");
+  }
+
+  export func strategy_name(value: std.server.Strategy): string {
+    if (value == std.server.Strategy.Auto) {
+      return "auto";
+    }
+    if (value == std.server.Strategy.Dispatch) {
+      return "dispatch";
+    }
+    if (value == std.server.Strategy.ReusePort) {
+      return "reuse_port";
+    }
+    std.error.fail!("server strategy must be std.server.Strategy");
+  }
+
+  export func unsupported_policy(
+      text: string): std.server.UnsupportedPolicy {
+    if (text == "error") {
+      return std.server.UnsupportedPolicy.Error;
+    }
+    if (text == "warn") {
+      return std.server.UnsupportedPolicy.Warn;
+    }
+    if (text == "501") {
+      return std.server.UnsupportedPolicy.Status501;
+    }
+    std.error.fail!(
+      "server on_unsupported must be \"error\", \"warn\" or \"501\"");
+  }
+
+  export func unsupported_policy_name(
+      value: std.server.UnsupportedPolicy): string {
+    if (value == std.server.UnsupportedPolicy.Error) {
+      return "error";
+    }
+    if (value == std.server.UnsupportedPolicy.Warn) {
+      return "warn";
+    }
+    if (value == std.server.UnsupportedPolicy.Status501) {
+      return "501";
+    }
+    std.error.fail!(
+      "server on_unsupported must be std.server.UnsupportedPolicy");
+  }
+
   // ---------------------------------------------------------------------------
   // Generic Fiber-only protocol host (G2)
   // ---------------------------------------------------------------------------
@@ -183,7 +267,10 @@ package server {
     if (std.type.kind_of(required) != "list") {
       std.error.fail!("std.server require must be a list");
     }
-    let on_unsupported = std.dict.get(config, "on_unsupported", "error");
+    let on_unsupported = unsupported_policy_name(
+      std.dict.get(config, "on_unsupported",
+                   std.server.UnsupportedPolicy.Error)
+      as std.server.UnsupportedPolicy);
     if (on_unsupported != "error" && on_unsupported != "warn") {
       std.error.fail!(
         "std.server on_unsupported must be \"error\" or \"warn\"");
@@ -231,16 +318,20 @@ package server {
   }
 
   func _custom_new(config) {
-    let model = std.dict.get(config, "model", "fiber");
+    let model = model_name(
+      std.dict.get(config, "model", std.server.Model.Fiber)
+      as std.server.Model);
     if (model != "fiber" && model != "threads" && model != "processes") {
       std.error.fail!(
         "custom protocols require model \"fiber\", \"threads\" or \"processes\"");
     }
-    let strategy = std.dict.get(config, "strategy", null);
-    if (strategy == null) {
-      strategy = "dispatch";
-      if (model != "fiber")
-        strategy = "reuse_port";
+    let strategy_value = std.dict.get(config, "strategy", null);
+    let strategy = "dispatch";
+    if (strategy_value != null) {
+      strategy = strategy_name(
+        strategy_value as std.server.Strategy);
+    } else if (model != "fiber") {
+      strategy = "reuse_port";
     }
     if (model == "fiber" && strategy != "dispatch") {
       std.error.fail!(
@@ -503,6 +594,10 @@ package server {
     if (std.type.kind_of(config) != "dict") {
       std.error.fail!(
         "SKEIN_SERVER_CONFIG must contain a JSON object");
+    }
+    let policy = std.dict.get(config, "on_unsupported", "error");
+    if (policy is string) {
+      config["on_unsupported"] = unsupported_policy(policy);
     }
     let host = std.dict.get(config, "host", "127.0.0.1");
     let port = std.dict.get(config, "port", 0);
@@ -846,8 +941,11 @@ package server {
           "idle_timeout_ms": self.state.idle_timeout_ms,
           "tls": self.state.tls_config,
           "require": std.dict.get(self.state.config, "require", []),
-          "on_unsupported": std.dict.get(
-            self.state.config, "on_unsupported", "error")
+          "on_unsupported": unsupported_policy_name(
+            std.dict.get(
+              self.state.config, "on_unsupported",
+              std.server.UnsupportedPolicy.Error)
+            as std.server.UnsupportedPolicy)
         });
         let executable = std.sys.executable();
         let children = [];
@@ -1292,19 +1390,19 @@ package server {
 
   export func fiber(config) {
     let options = config;
-    options["model"] = "fiber";
+    options["model"] = std.server.Model.Fiber;
     return new(options);
   }
 
   export func threads(config) {
     let options = config;
-    options["model"] = "threads";
+    options["model"] = std.server.Model.Threads;
     return new(options);
   }
 
   export func processes(config) {
     let options = config;
-    options["model"] = "processes";
+    options["model"] = std.server.Model.Processes;
     return new(options);
   }
 

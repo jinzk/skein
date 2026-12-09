@@ -1435,8 +1435,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -1494,8 +1494,8 @@ def check_extended_stdlib():
             "std.http serve_processes require fails fast",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            f'let srv = std.http.server({{"socket": s, "model": "processes", '
-            f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Processes, '
+            f'"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
             f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
             '"require": ["http2"]});\n'
             "srv.start();\n",
@@ -1505,8 +1505,8 @@ def check_extended_stdlib():
             "std.http require raises structured unsupported error",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            f'let srv = std.http.server({{"socket": s, "model": "processes", '
-            f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Processes, '
+            f'"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
             f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
             '"require": ["http2"]});\n'
             "let n = srv.start() on error(e) {\n"
@@ -1519,8 +1519,8 @@ def check_extended_stdlib():
             "std.http ProcessServer shutdown",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            f'let srv = std.http.server({{"socket": s, "model": "processes", '
-            f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Processes, '
+            f'"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
             f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}, '
             '"limits": {"max_requests": 0}});\n'
             "srv.start();\n"
@@ -1556,8 +1556,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{slow_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -1622,8 +1622,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                    f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                     f"\"workers\": 4, "
                     f"\"entry\": {{\"script\": \"{workers_reuse_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -1708,8 +1708,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                    f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                     f"\"workers\": 2, "
                     f"\"entry\": {{\"script\": \"{slow_worker_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -1753,8 +1753,8 @@ def check_extended_stdlib():
                 "std.http serve_threads reuse join timeout",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let srv = std.http.server({{"socket": s, "model": "threads", '
-                f'"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Threads, '
+                f'"strategy": std.server.Strategy.ReusePort, "protocol": "auto", "workers": 1, '
                 f'"entry": {{"script": "{workers_reuse_path}", "func": "handle"}}, '
                 '"limits": {"max_requests": 0}});\n'
                 "srv.start();\n"
@@ -1765,8 +1765,8 @@ def check_extended_stdlib():
                 "std.http serve_threads reuse shutdown",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let srv = std.http.server({{"socket": s, "model": "threads", '
-                f'"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Threads, '
+                f'"strategy": std.server.Strategy.ReusePort, "protocol": "auto", "workers": 1, '
                 f'"entry": {{"script": "{workers_reuse_path}", "func": "handle"}}, '
                 '"limits": {"max_requests": 0}});\n'
                 "srv.start();\n"
@@ -1780,8 +1780,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                    f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                     f"\"workers\": 2, "
                     f"\"entry\": {{\"script\": \"{workers_reuse_path}\", "
                     f"\"func\": \"handle\"}}}});\n"
@@ -1864,8 +1864,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                    f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                     f"\"workers\": 2, "
                     f"\"entry\": {{\"script\": \"{workers_stream_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -1927,8 +1927,8 @@ def check_extended_stdlib():
                 "std.http serve_processes reuse_port unsupported",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let srv = std.http.server({{"socket": s, "model": "processes", '
-                f'"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Processes, '
+                f'"strategy": std.server.Strategy.ReusePort, "protocol": "auto", "workers": 1, '
                 f'"entry": {{"script": "{serve_worker_path}", "func": "handle"}}}});\n',
                 stderr="reuse_port is not supported",
             )
@@ -1939,12 +1939,12 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
-                f"\"require\": [\"http2\"], \"on_unsupported\": \"501\", "
+                f"\"require\": [\"http2\"], \"on_unsupported\": std.server.UnsupportedPolicy.Status501, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
                 "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
@@ -1986,8 +1986,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{serve_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -2053,8 +2053,8 @@ def check_extended_stdlib():
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
                 "std.io.flush(std.io.stdout);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 2, "
                 f"\"entry\": {{\"script\": \"{slow_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -2143,8 +2143,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 2, "
                 f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -2219,8 +2219,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 2, "
                 f"\"entry\": {{\"script\": \"{slow_threads_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -2289,8 +2289,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{slow_threads_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -2333,8 +2333,8 @@ def check_extended_stdlib():
             "std.http serve_threads stream body rejected",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            'let srv = std.http.server({"socket": s, "model": "threads", '
-            '"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            'let srv = std.http.server({"socket": s, "model": std.server.Model.Threads, '
+            '"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
             '"entry": {"script": "missing.skein", "func": "handle"}, '
             '"stream_request_body": true});\n'
             'srv.start();\n',
@@ -2356,8 +2356,8 @@ def check_extended_stdlib():
         check(
             "std.http server capabilities dispatch",
             "import std;\n"
-            'let srv = std.http.server({"model": "threads", '
-            '"strategy": "dispatch", "protocol": "auto", '
+            'let srv = std.http.server({"model": std.server.Model.Threads, '
+            '"strategy": std.server.Strategy.Dispatch, "protocol": "auto", '
             '"listen": {"host": "127.0.0.1", "port": 0}, '
             '"entry": {"script": "missing.skein", "func": "handle"}, '
             '"workers": 1});\n'
@@ -2370,8 +2370,8 @@ def check_extended_stdlib():
             check(
                 "std.http server capabilities reuse_port",
                 "import std;\n"
-                'let srv = std.http.server({"model": "threads", '
-                '"strategy": "reuse_port", "protocol": "auto", '
+                'let srv = std.http.server({"model": std.server.Model.Threads, '
+                '"strategy": std.server.Strategy.ReusePort, "protocol": "auto", '
                 '"listen": {"host": "127.0.0.1", "port": 0}, '
                 '"entry": {"script": "missing.skein", "func": "handle"}, '
                 '"workers": 1, "stream_request_body": true});\n'
@@ -2384,8 +2384,8 @@ def check_extended_stdlib():
             check(
                 "std.http server capabilities reuse_port unsupported",
                 "import std;\n"
-                'let srv = std.http.server({"model": "threads", '
-                '"strategy": "reuse_port", "protocol": "auto", '
+                'let srv = std.http.server({"model": std.server.Model.Threads, '
+                '"strategy": std.server.Strategy.ReusePort, "protocol": "auto", '
                 '"listen": {"host": "127.0.0.1", "port": 0}, '
                 '"entry": {"script": "missing.skein", "func": "handle"}, '
                 '"workers": 1});\n',
@@ -2395,8 +2395,8 @@ def check_extended_stdlib():
             "std.http server require fails fast",
             "import std;\n"
             'let s = std.http.listen("127.0.0.1", 0);\n'
-            'let srv = std.http.server({"socket": s, "model": "threads", '
-            '"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+            'let srv = std.http.server({"socket": s, "model": std.server.Model.Threads, '
+            '"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
             '"entry": {"script": "missing.skein", "func": "handle"}, '
             '"require": ["http2"]});\n'
             'srv.start();\n',
@@ -2409,12 +2409,12 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
-                f"\"require\": [\"http2\"], \"on_unsupported\": \"501\", "
+                f"\"require\": [\"http2\"], \"on_unsupported\": std.server.UnsupportedPolicy.Status501, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
                 "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
@@ -2455,12 +2455,12 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
-                f"\"require\": [\"http2\"], \"on_unsupported\": \"warn\", "
+                f"\"require\": [\"http2\"], \"on_unsupported\": std.server.UnsupportedPolicy.Warn, "
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
                 "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
@@ -2500,8 +2500,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -2565,8 +2565,8 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                 f"\"workers\": 1, "
                 f"\"entry\": {{\"script\": \"{stream_response_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -2636,8 +2636,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                    f"\"strategy\": \"dispatch\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                    f"\"strategy\": std.server.Strategy.Dispatch, \"protocol\": \"auto\", "
                     f"\"workers\": 1, "
                     f"\"entry\": {{\"script\": \"{crash_threads_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -2703,8 +2703,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                    f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                     f"\"workers\": 4, "
                     f"\"entry\": {{\"script\": \"{reuse_worker_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -2791,8 +2791,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                    f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                     f"\"workers\": 1, "
                     f"\"entry\": {{\"script\": \"{sse_worker_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -2858,8 +2858,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     "let s = std.http.listen(\"127.0.0.1\", 0);\n"
-                    f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                    f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                    f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                    f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                     f"\"workers\": 2, "
                     f"\"entry\": {{\"script\": \"{stream_worker_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -2948,13 +2948,17 @@ def check_extended_stdlib():
                     worker_tmp, f"maxconn_{mode}.skein")
                 model = ("threads" if mode == "threads"
                          else "processes")
+                model_literal = {
+                    "threads": "std.server.Model.Threads",
+                    "processes": "std.server.Model.Processes",
+                }[model]
                 with open(script, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
                         'let s = std.http.listen("127.0.0.1", 0);\n'
                         "std.io.flush(std.io.stdout);\n"
-                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"{model}\", "
-                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": {model_literal}, "
+                        f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                         f"\"workers\": 2, "
                         f"\"entry\": {{\"script\": \"{worker_path}\", "
                         f"\"func\": \"handle\"}}, "
@@ -3137,8 +3141,8 @@ def check_extended_stdlib():
                 "  std.websocket.close(ws);\n"
                 '  return {"status": 101};\n'
                 "}\n"
-                'let srv = std.http.server({"model": "fiber", '
-                '"strategy": "auto", "protocol": "auto", '
+                'let srv = std.http.server({"model": std.server.Model.Fiber, '
+                '"strategy": std.server.Strategy.Auto, "protocol": "auto", '
                 '"listen": {"host": "127.0.0.1", "port": 0}, '
                 '"handler": handler, "limits": {"max_requests": 1}});\n'
                 'std.console.write_line(srv.listener["port"]);\n'
@@ -3150,8 +3154,8 @@ def check_extended_stdlib():
                 "threads",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                 f"\"workers\": 2, "
                 f"\"entry\": {{\"script\": \"{ws_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -3167,8 +3171,8 @@ def check_extended_stdlib():
                 "workers",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                 f"\"workers\": 2, "
                 f"\"entry\": {{\"script\": \"{ws_worker_path}\", "
                 f"\"func\": \"handle\"}}, "
@@ -3196,13 +3200,17 @@ def check_extended_stdlib():
             def run_h2c_case(label, model):
                 script = os.path.join(
                     worker_tmp, "h2c_" + label + ".skein")
+                model_literal = {
+                    "threads": "std.server.Model.Threads",
+                    "processes": "std.server.Model.Processes",
+                }[model]
                 with open(script, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
                         'let s = std.http.listen("127.0.0.1", 0);\n'
                         "std.io.flush(std.io.stdout);\n"
-                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"{model}\", "
-                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": {model_literal}, "
+                        f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                         f"\"workers\": 2, "
                         f"\"entry\": {{\"script\": \"{h2c_worker_path}\", "
                         f"\"func\": \"handle\"}}, "
@@ -3283,8 +3291,8 @@ def check_extended_stdlib():
                         f"let s = std.http.listen_tls(\"127.0.0.1\", 0, "
                         f"\"{tls_cert.replace(chr(92), chr(92) * 2)}\", "
                         f"\"{tls_key.replace(chr(92), chr(92) * 2)}\");\n"
-                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"threads\", "
-                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Threads, "
+                        f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                         f"\"workers\": 2, "
                         f"\"entry\": {{\"script\": \"{threads_worker_path}\", "
                         f"\"func\": \"handle\"}}, "
@@ -3349,8 +3357,8 @@ def check_extended_stdlib():
                         f"let s = std.http.listen_tls(\"127.0.0.1\", 0, "
                         f"\"{tls_cert.replace(chr(92), chr(92) * 2)}\", "
                         f"\"{tls_key.replace(chr(92), chr(92) * 2)}\");\n"
-                        f"let srv = std.http.server({{\"socket\": s, \"model\": \"processes\", "
-                        f"\"strategy\": \"reuse_port\", \"protocol\": \"auto\", "
+                        f"let srv = std.http.server({{\"socket\": s, \"model\": std.server.Model.Processes, "
+                        f"\"strategy\": std.server.Strategy.ReusePort, \"protocol\": \"auto\", "
                         f"\"workers\": 2, "
                         f"\"entry\": {{\"script\": \"{workers_reuse_path}\", "
                         f"\"func\": \"handle\"}}, "
@@ -3409,8 +3417,8 @@ def check_extended_stdlib():
                 "std.http serve_threads reuse_port unsupported",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                'let srv = std.http.server({"socket": s, "model": "threads", '
-                '"strategy": "reuse_port", "protocol": "auto", "workers": 1, '
+                'let srv = std.http.server({"socket": s, "model": std.server.Model.Threads, '
+                '"strategy": std.server.Strategy.ReusePort, "protocol": "auto", "workers": 1, '
                 '"entry": {"script": "missing.skein", "func": "handle"}});\n',
                 stderr="reuse_port is not supported",
             )
@@ -3900,7 +3908,7 @@ def check_extended_stdlib():
                     "  import std;\n"
                     '  let s = std.http.listen("127.0.0.1", 0);\n'
                     f"  export let srv = std.http.server({{\"socket\": s, "
-                    f"\"model\": \"threads\", \"strategy\": \"dispatch\", "
+                    f"\"model\": std.server.Model.Threads, \"strategy\": std.server.Strategy.Dispatch, "
                     f"\"protocol\": \"auto\", \"workers\": 1, "
                     f"\"entry\": {{\"script\": \"{http_worker_path}\", "
                     f"\"func\": \"handle\"}}, "
@@ -4199,8 +4207,8 @@ def check_extended_stdlib():
                 "std.http serve_threads join timeout",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let srv = std.http.server({{"socket": s, "model": "threads", '
-                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Threads, '
+                f'"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
                 f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
                 '"limits": {"max_requests": 0}});\n'
                 "srv.start();\n"
@@ -4211,8 +4219,8 @@ def check_extended_stdlib():
                 "std.http serve_threads stream body requires reuse_port",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let srv = std.http.server({{"socket": s, "model": "threads", '
-                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Threads, '
+                f'"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
                 f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
                 '"stream_request_body": true});\n'
                 "srv.start();\n",
@@ -4222,8 +4230,8 @@ def check_extended_stdlib():
                 "std.http serve_processes stream body requires reuse_port",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let srv = std.http.server({{"socket": s, "model": "processes", '
-                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Processes, '
+                f'"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
                 f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
                 '"stream_request_body": true});\n'
                 "srv.start();\n",
@@ -4233,8 +4241,8 @@ def check_extended_stdlib():
                 "std.http serve_threads shutdown",
                 "import std;\n"
                 'let s = std.http.listen("127.0.0.1", 0);\n'
-                f'let srv = std.http.server({{"socket": s, "model": "threads", '
-                f'"strategy": "dispatch", "protocol": "auto", "workers": 1, '
+                f'let srv = std.http.server({{"socket": s, "model": std.server.Model.Threads, '
+                f'"strategy": std.server.Strategy.Dispatch, "protocol": "auto", "workers": 1, '
                 f'"entry": {{"script": "{thread_worker_path}", "func": "handle"}}, '
                 '"limits": {"max_requests": 0}});\n'
                 "srv.start();\n"

@@ -45,13 +45,23 @@ def write_worker(path):
 
 
 def build_server(mode, workers, requests, strategy, worker_path):
+    model_literal = {
+        "fiber": "std.server.Model.Fiber",
+        "threads": "std.server.Model.Threads",
+        "processes": "std.server.Model.Processes",
+    }[mode]
     lines = [
         "import std;\n",
         "let srv = std.http.server({\n",
-        f'  "model": "{mode}",\n',
+        f'  "model": {model_literal},\n',
     ]
     if strategy:
-        lines.append(f'  "strategy": "{strategy}",\n')
+        strategy_literal = {
+            "auto": "std.server.Strategy.Auto",
+            "dispatch": "std.server.Strategy.Dispatch",
+            "reuse_port": "std.server.Strategy.ReusePort",
+        }[strategy]
+        lines.append(f'  "strategy": {strategy_literal},\n')
     lines.extend([
         '  "protocol": "auto",\n',
         '  "listen": {"host": "127.0.0.1", "port": 0},\n',

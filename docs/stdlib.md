@@ -3120,27 +3120,29 @@ std.http.server(config) → HttpServer     // 兼容入口，行为一致
 服务端先选模型，再选策略，最后选协议：
 
 ```text
-model     "fiber" / "threads" / "processes"   // 默认 "fiber"
-strategy  "auto" / "dispatch" / "reuse_port"  // 默认 "auto"
-protocol  "auto" / "http1" / "http2"          // 默认 "auto"
+model     std.server.Model.Fiber / Threads / Processes   // 默认 Fiber
+strategy  std.server.Strategy.Auto / Dispatch / ReusePort // 默认 Auto
+protocol  "auto" / "http1" / "http2" / 自定义协议名        // 默认 "auto"
 ```
 
-- `model` 决定 handler 在哪里执行：`fiber` 在当前事件循环中用 `handler` 函数，
-  `threads` / `processes` 使用 `entry` 指定的 worker 脚本；
-- `strategy: "auto"` 在支持 `reuse_port` 的平台为 `threads` / `processes`
-  解析为 `reuse_port`，其他平台解析为 `dispatch`；`fiber` 始终为 `dispatch`，
-  显式请求 `reuse_port` 会报错；
+- `model` 决定 handler 在哪里执行：`Fiber` 在当前事件循环中用 `handler` 函数，
+  `Threads` / `Processes` 使用 `entry` 指定的 worker 脚本；
+- `strategy: std.server.Strategy.Auto` 在支持 `reuse_port` 的平台为
+  `Threads` / `Processes` 解析为 `ReusePort`，其他平台解析为 `Dispatch`；
+  `Fiber` 始终为 `Dispatch`，显式请求 `ReusePort` 会报错；
 - `protocol: "auto"` 在 TLS 上通过 ALPN 协商 `h2` / `http/1.1`，明文探测
   h2c preface 并在失败时回退到 HTTP/1.1；`"http1"` 强制 HTTP/1.1；
-  `"http2"` 强制 HTTP/2，要求 `model: "fiber"` 或 `strategy: "reuse_port"`。
+  `"http2"` 强制 HTTP/2，要求 `model: std.server.Model.Fiber` 或
+  `strategy: std.server.Strategy.ReusePort`。`protocol` 还接受
+  `register_protocol` 注册的自定义协议名，因此保持字符串。
 
 完整配置形状：
 
 ```text
 {
-  "model": "fiber" | "threads" | "processes",
-  "strategy": "auto" | "dispatch" | "reuse_port",
-  "protocol": "auto" | "http1" | "http2",
+  "model": std.server.Model.Fiber,
+  "strategy": std.server.Strategy.Auto,
+  "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "socket": listener,
   "handler": func(req) {...},
@@ -3161,10 +3163,15 @@ protocol  "auto" / "http1" / "http2"          // 默认 "auto"
     "stream_request_body", "on_request_body"
   },
   "require": ["http2", "stream_request_body"],
-  "on_unsupported": "error" | "warn" | "501",
+  "on_unsupported": std.server.UnsupportedPolicy.Error,
   "options": {...}
 }
 ```
+
+配置字符串通过 `server.model("fiber" / "threads" / "processes")`、
+`server.strategy("auto" / "dispatch" / "reuse_port")` 和
+`server.unsupported_policy("error" / "warn" / "501")` 转换；
+`server.model_name` / `strategy_name` / `unsupported_policy_name` 返回字符串。
 
 `listen` 也可以用现成的低层 listener dict 代替：`"socket": existing_server`
 （也接受 `"listener"`）。`fiber` 模型用 `"handler": func(req) {...}`；
@@ -3175,8 +3182,8 @@ protocol  "auto" / "http1" / "http2"          // 默认 "auto"
 import std;
 
 let srv = std.server.new({
-  "model": "threads",
-  "strategy": "dispatch",
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.Dispatch,
   "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "entry": {"script": "worker.skein", "func": "handle"},
@@ -3192,7 +3199,7 @@ srv.serve();
 ```skein
 import std;
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http2",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {
@@ -3231,7 +3238,7 @@ srv.start();
 |---|---|
 | `auto` | TLS 用 ALPN 协商 `h2` / `http/1.1`；明文探测 h2c preface，失败回退 HTTP/1.1 |
 | `http1` | 强制 HTTP/1.1 |
-| `http2` | 强制 HTTP/2；要求 `model: "fiber"` 或 `strategy: "reuse_port"` |
+| `http2` | 强制 HTTP/2；要求 `model: std.server.Model.Fiber` 或 `strategy: std.server.Strategy.ReusePort` |
 
 能力由 `model` + `strategy` + `protocol` 共同决定：
 
@@ -3268,11 +3275,11 @@ srv.start();
   `limits.idle_timeout_ms` 控制何时发送 `Connection: close` 并关闭连接；
 - `join()` / `shutdown()` 返回已处理请求数。
 
-`model: "processes"` 的行为：
+`model: std.server.Model.Processes` 的行为：
 
-- `strategy: "dispatch"`：accept、TLS、keep-alive 由主进程处理，每个请求通过
+- `strategy: std.server.Strategy.Dispatch`：accept、TLS、keep-alive 由主进程处理，每个请求通过
   内部 bootstrap + hybrid IPC 发给进程 worker；
-- `strategy: "reuse_port"`：父进程创建 POSIX 共享内存并启动多个子进程，每个
+- `strategy: std.server.Strategy.ReusePort`：父进程创建 POSIX 共享内存并启动多个子进程，每个
   子进程独立 bind + listen + accept，并在本地执行 `handle(req)`；
   `max_requests` / `served` / `max_connections` 通过共享 mmap atomic 跨进程
   精确计数；
@@ -3297,7 +3304,7 @@ srv.start();
 import std;
 
 let srv = std.server.new({
-  "model": "processes",
+  "model": std.server.Model.Processes,
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
   "entry": {"script": "worker.skein", "func": "handle"},
@@ -3309,11 +3316,11 @@ std.console.write(srv.capabilities()["http1"]);
 let served = srv.join();
 ```
 
-`model: "threads"` 的行为：
+`model: std.server.Model.Threads` 的行为：
 
-- `strategy: "dispatch"`：accept、TLS、HTTP/1.1 解析和 keep-alive 在主线程
+- `strategy: std.server.Strategy.Dispatch`：accept、TLS、HTTP/1.1 解析和 keep-alive 在主线程
   event loop 中完成，每个请求通过线程池派发到 worker；
-- `strategy: "reuse_port"`：每个 worker 线程独立 bind + listen + accept +
+- `strategy: std.server.Strategy.ReusePort`：每个 worker 线程独立 bind + listen + accept +
   TLS + HTTP 解析，并在本地执行 `handle(req)`；
 - `reuse_port` 仅 Linux/FreeBSD/DragonFly/Solaris/AIX 支持；其他平台显式
   请求会报错；`max_requests` 使用共享原子计数，超过上限的请求返回 503，
@@ -3362,7 +3369,7 @@ func handle(req) {
 import std;
 
 let srv = std.server.new({
-  "model": "threads",
+  "model": std.server.Model.Threads,
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
   "entry": {"script": "worker.skein", "func": "handle"},
@@ -3394,33 +3401,33 @@ let served = srv.join();
 - `reuse_port` 由 libuv `UV_TCP_REUSEPORT` 提供，支持 Linux / FreeBSD /
   DragonFly / Solaris / AIX；
 - Windows、macOS 不支持 `reuse_port`：显式请求该模式时报
-  `reuse_port is not supported on this platform`；`strategy: "auto"` 是推荐
+  `reuse_port is not supported on this platform`；`strategy: std.server.Strategy.Auto` 是推荐
   值，在这类平台解析为 `dispatch`，不报错；
 - `stream_request_body` 仅在 `reuse_port` 下可用；dispatch 下
   capability 为 false，请求返回 501，`require` 含该能力时启动失败；
-- Windows / macOS 可以使用 `model: "processes"` + `strategy: "dispatch"` 做
-  进程隔离，也可以使用 `model: "threads"` + `strategy: "dispatch"` 或
-  `model: "fiber"`；`dispatch` 不支持 `stream_request_body` / WebSocket /
+- Windows / macOS 可以使用 `model: std.server.Model.Processes` + `strategy: std.server.Strategy.Dispatch` 做
+  进程隔离，也可以使用 `model: std.server.Model.Threads` + `strategy: std.server.Strategy.Dispatch` 或
+  `model: std.server.Model.Fiber`；`dispatch` 不支持 `stream_request_body` / WebSocket /
   SSE。平台名可通过 `std.sys.os_info()["reuse_port"]` 判断。
 
 统一模型下仍然是五种运行组合，但都由 `std.server` 表达：
 
 | 模型 + 策略 | 写法 | 平台 |
 |---|---|---|
-| fiber | `model: "fiber"` | 所有平台，轻量服务 |
-| 线程池 + dispatch | `model: "threads", strategy: "dispatch"` | 所有平台 |
-| 线程池 + reuse_port | `model: "threads", strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
-| 进程池 + dispatch | `model: "processes", strategy: "dispatch"` | 所有平台（能力受限） |
-| 进程池 + reuse_port | `model: "processes", strategy: "reuse_port"` | 仅支持 reuse_port 的平台 |
+| fiber | `model: std.server.Model.Fiber` | 所有平台，轻量服务 |
+| 线程池 + dispatch | `model: std.server.Model.Threads, strategy: std.server.Strategy.Dispatch` | 所有平台 |
+| 线程池 + reuse_port | `model: std.server.Model.Threads, strategy: std.server.Strategy.ReusePort` | 仅支持 reuse_port 的平台 |
+| 进程池 + dispatch | `model: std.server.Model.Processes, strategy: std.server.Strategy.Dispatch` | 所有平台（能力受限） |
+| 进程池 + reuse_port | `model: std.server.Model.Processes, strategy: std.server.Strategy.ReusePort` | 仅支持 reuse_port 的平台 |
 
 推荐（只是推荐，不强制）：
 
 - 支持 `reuse_port` 的平台优先进程池 + `reuse_port`：worker 独立
   bind/accept，`max_requests` / `max_connections` 通过共享 atomic 全局计数，
   进程隔离更好；
-- 不支持的平台用线程池 + `dispatch` 或 `model: "fiber"`：没有 `reuse_port`，
+- 不支持的平台用线程池 + `dispatch` 或 `model: std.server.Model.Fiber`：没有 `reuse_port`，
   线程池比进程 `dispatch` 少一层 IPC；
-- `strategy: "auto"` 按上述规则解析，是推荐值的便捷写法；平台名可用
+- `strategy: std.server.Strategy.Auto` 按上述规则解析，是推荐值的便捷写法；平台名可用
   `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
   [`examples/http/README.md`](../examples/http/README.md)。
 
@@ -3429,11 +3436,11 @@ let served = srv.join();
 ```skein
 import std;
 let srv = std.server.new({
-  "model": "threads",
+  "model": std.server.Model.Threads,
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
   "entry": {"script": "worker.skein", "func": "handle"},
-  "strategy": "reuse_port",
+  "strategy": std.server.Strategy.ReusePort,
   "require": ["http2", "stream_request_body"]
 });
 srv.start();
@@ -3447,7 +3454,7 @@ srv.start();
 - 已在执行的请求继续运行并正常返回，keep-alive 连接在空闲后关闭；
 - HTTP/2 连接发送 GOAWAY，等待已接受的 stream 完成；
 - 超过 drain 截止时间后强制关闭仍有活动的连接并取消对应 task；
-- `model: "processes"` 会把 `SIGTERM` 转发给 worker 进程，并按同一截止时间
+- `model: std.server.Model.Processes` 会把 `SIGTERM` 转发给 worker 进程，并按同一截止时间
   优雅退出；到期后强制终止剩余子进程；
 - drain 完成属于正常关机，进程退出码为 `0`；`Ctrl-C`（`SIGINT`）仍然是
   中断语义，不会等待请求完成。
@@ -3479,9 +3486,9 @@ SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
   触发 drain；
 - Windows 上 `uv_process_kill` 等价于 `TerminateProcess`，因此
   `std.process.kill(p)` 总是立即终止，信号编号不影响结果；
-  `model: "processes"` 的 `dispatch` 策略不依赖信号，而是关闭 worker 的
+  `model: std.server.Model.Processes` 的 `dispatch` 策略不依赖信号，而是关闭 worker 的
   stdin，让 worker 完成当前请求后自然退出；
-- `reuse_port` 仅 Linux/BSD 支持；Windows / macOS 上 `strategy: "auto"`
+- `reuse_port` 仅 Linux/BSD 支持；Windows / macOS 上 `strategy: std.server.Strategy.Auto`
   解析为 `dispatch`（显式请求 `reuse_port` 报错），因此不提供
   `stream_response` / `stream_request_body` / WebSocket 等仅 `reuse_port`
   支持的能力。
@@ -3492,7 +3499,7 @@ Kubernetes 部署要点：
   `SKEIN_DRAIN_TIMEOUT_MS=15000` 配 `terminationGracePeriodSeconds: 30`；
 - 用 `preStop` 留出负载均衡摘除时间，例如 `preStop: sleep 5`；
 - readiness 探针直接用统一 server 实现即可，例如用
-  `std.server.new({"model": "fiber", "handler": healthz})` 创建服务并调用
+  `std.server.new({"model": std.server.Model.Fiber, "handler": healthz})` 创建服务并调用
   `srv.start()` 暴露 `/healthz`，在 drain 开始后返回失败以尽快摘除流量；
 - 容器内 Skein 可能作为 PID 1 运行；运行时会安装 `SIGTERM` handler，
   因此不会因为 PID 1 的特殊信号语义而忽略关机请求。
@@ -3544,7 +3551,7 @@ func parts() {
 }
 
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {
     return {
@@ -3567,7 +3574,7 @@ srv.start();
 ```skein
 import std;
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) { return {"status": 200, "body": "ok"}; },
   "limits": {
@@ -3590,7 +3597,7 @@ handler 拉取请求 body：
 ```skein
 import std;
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {
     let body = "";
@@ -3915,7 +3922,7 @@ let responses2 = await std.http.request_many_async([
 ```skein
 import std;
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http2",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {
@@ -3982,7 +3989,7 @@ let a = std.http.get(url, {
 ```skein
 import std;
 let srv = std.server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http2",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) { return {"status": 200, "body": "ok"}; },
@@ -4018,8 +4025,8 @@ import std;
 import std.server;
 
 let srv = std.server.new({
-  "model": "fiber",
-  "strategy": "dispatch",
+  "model": std.server.Model.Fiber,
+  "strategy": std.server.Strategy.Dispatch,
   "protocol": "http1",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "handler": func(req) {
@@ -4085,7 +4092,7 @@ server.register_protocol("line", func(config) {
 });
 
 let srv = server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "line",
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(request) { return {"body": request["body"]}; }
@@ -4154,7 +4161,7 @@ TLS / ALPN 需要构建包含 std.tls
 
 ```skein
 let srv = server.new({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "line",
   "alpn": {"line": "line", "line-v2": "line-v2"},
   "tls": {
@@ -4163,7 +4170,7 @@ let srv = server.new({
     "alpn": ["line", "line-v2"]
   },
   "require": ["tls", "line"],
-  "on_unsupported": "error",
+  "on_unsupported": std.server.UnsupportedPolicy.Error,
   "listen": {"host": "127.0.0.1", "port": 8443},
   "handler": func(request) { return {"body": request["body"]}; }
 });
@@ -4190,14 +4197,14 @@ native fast path。TLS 示例见
 
 ##### Threads + reuse_port
 
-`model: "threads"` 使用同一套 `dict + Callable` adapter，通过
+`model: std.server.Model.Threads` 使用同一套 `dict + Callable` adapter，通过
 `std.thread.spawn_function` 把 adapter、handler 和 `ServerConnection`
 类型一起送入 worker。每个 worker 使用 `reuse_port` 独立 accept：
 
 ```skein
 let srv = server.new({
-  "model": "threads",
-  "strategy": "reuse_port",
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.ReusePort,
   "protocol": "line",
   "workers": 2,
   "listen": {"host": "127.0.0.1", "port": 8080},
@@ -4232,7 +4239,7 @@ if (!srv.wait_ready(5000)) {
 
 ##### Processes + reuse_port
 
-`model: "processes"` 使用 `entry.script` 指定的 worker 脚本。worker 脚本
+`model: std.server.Model.Processes` 使用 `entry.script` 指定的 worker 脚本。worker 脚本
 内部定义同一套 `dict + Callable` adapter 与 handler，并调用
 `server.process_worker`：
 
@@ -4258,8 +4265,8 @@ server.process_worker({
 
 ```skein
 let srv = server.new({
-  "model": "processes",
-  "strategy": "reuse_port",
+  "model": std.server.Model.Processes,
+  "strategy": std.server.Strategy.ReusePort,
   "protocol": "line",
   "workers": 2,
   "listen": {"host": "127.0.0.1", "port": 8080},

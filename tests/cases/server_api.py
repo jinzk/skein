@@ -58,6 +58,16 @@ def finish_server(proc, label):
 
 
 def serve_source(model, strategy, worker_literal):
+    model_literal = {
+        "fiber": "std.server.Model.Fiber",
+        "threads": "std.server.Model.Threads",
+        "processes": "std.server.Model.Processes",
+    }[model]
+    strategy_literal = {
+        "auto": "std.server.Strategy.Auto",
+        "dispatch": "std.server.Strategy.Dispatch",
+        "reuse_port": "std.server.Strategy.ReusePort",
+    }[strategy]
     entry = (
         '"entry": {"script": ' + worker_literal + ', "func": "handle"},\n'
     )
@@ -68,8 +78,8 @@ def serve_source(model, strategy, worker_literal):
         "import std;\n"
         "import std.server;\n"
         "let srv = std.server.new({\n"
-        f'  "model": "{model}",\n'
-        f'  "strategy": "{strategy}",\n'
+        f'  "model": {model_literal},\n'
+        f'  "strategy": {strategy_literal},\n'
         '  "protocol": "http1",\n'
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         + (handler if model == "fiber" else entry)
@@ -104,6 +114,39 @@ def run_cases():
             )
         worker_literal = json.dumps(worker)
 
+        check(
+            "std.server enum parsers",
+            "import std;\n"
+            "import std.server;\n"
+            'std.console.write_line(std.enum.tag(server.model("threads")));\n'
+            'std.console.write_line(std.enum.tag(server.strategy("reuse_port")));\n'
+            'std.console.write_line(std.enum.tag(server.unsupported_policy("501")));\n'
+            'std.console.write_line(server.model_name(std.server.Model.Processes));\n'
+            'std.console.write_line(server.strategy_name(std.server.Strategy.Dispatch));\n'
+            'std.console.write_line(server.unsupported_policy_name(\n'
+            '  std.server.UnsupportedPolicy.Warn));\n',
+            stdout_all=[
+                "std.server.Model.Threads",
+                "std.server.Strategy.ReusePort",
+                "std.server.UnsupportedPolicy.Status501",
+                "processes",
+                "dispatch",
+                "warn",
+            ],
+        )
+        check(
+            "std.server rejects string model",
+            "import std;\n"
+            "import std.server;\n"
+            "server.new({\n"
+            '  "model": "threads",\n'
+            '  "protocol": "http1",\n'
+            '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+            '  "handler": func(req) { return {"status": 200}; }\n'
+            "});\n",
+            stderr="std.server model must be std.server.Model",
+        )
+
         source = (
             "import std;\n"
             "import std.server;\n"
@@ -117,23 +160,23 @@ def run_cases():
             '    + str(c["sse"]);\n'
             "}\n"
             "let fiber = std.server.new({\n"
-            '  "model": "fiber",\n'
-            '  "strategy": "dispatch",\n'
+            '  "model": std.server.Model.Fiber,\n'
+            '  "strategy": std.server.Strategy.Dispatch,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
             "});\n"
             "let threads = std.server.new({\n"
-            '  "model": "threads",\n'
-            '  "strategy": "dispatch",\n'
+            '  "model": std.server.Model.Threads,\n'
+            '  "strategy": std.server.Strategy.Dispatch,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": {worker_literal}, "func": "handle"}},\n'
             '  "workers": 1\n'
             "});\n"
             "let processes = std.server.new({\n"
-            '  "model": "processes",\n'
-            '  "strategy": "dispatch",\n'
+            '  "model": std.server.Model.Processes,\n'
+            '  "strategy": std.server.Strategy.Dispatch,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": {worker_literal}, "func": "handle"}},\n'
@@ -159,7 +202,7 @@ def run_cases():
             "import std;\n"
             "import std.server;\n"
             "let srv = std.server.new({\n"
-            '  "model": "fiber",\n'
+            '  "model": std.server.Model.Fiber,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
@@ -174,8 +217,8 @@ def run_cases():
             "import std;\n"
             "import std.server;\n"
             "let srv = std.server.new({\n"
-            '  "model": "fiber",\n'
-            '  "strategy": "reuse_port",\n'
+            '  "model": std.server.Model.Fiber,\n'
+            '  "strategy": std.server.Strategy.ReusePort,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
@@ -197,7 +240,7 @@ def run_cases():
             "  }; }\n"
             "};\n"
             "server.new({\n"
-            '  "model": "fiber",\n'
+            '  "model": std.server.Model.Fiber,\n'
             '  "protocol": "line",\n'
             '  "protocol_factory": func(config) { return adapter; },\n'
             '  "handler": func(req) { return req; },\n'
@@ -212,7 +255,7 @@ def run_cases():
             "import std;\n"
             "import std.server;\n"
             "server.new({\n"
-            '  "model": "fiber",\n'
+            '  "model": std.server.Model.Fiber,\n'
             '  "protocol": "missing",\n'
             '  "handler": func(req) { return req; },\n'
             '  "listen": {"host": "127.0.0.1", "port": 0}\n'
@@ -230,7 +273,7 @@ def run_cases():
             '  "open": func(connection) { return {}; }\n'
             "};\n"
             "server.new({\n"
-            '  "model": "fiber",\n'
+            '  "model": std.server.Model.Fiber,\n'
             '  "protocol": "line",\n'
             '  "protocol_factory": func(config) { return adapter; },\n'
             '  "listen": {"host": "127.0.0.1", "port": 0}\n'
@@ -243,7 +286,7 @@ def run_cases():
             "import std;\n"
             "import std.server;\n"
             "server.new({\n"
-            '  "model": "fiber",\n'
+            '  "model": std.server.Model.Fiber,\n'
             '  "protocol": "line",\n'
             '  "protocol_factory": func(config) { return {}; },\n'
             '  "handler": func(req) { return req; },\n'
@@ -294,7 +337,7 @@ def run_cases():
                 '  "open": func(connection) { return {}; }\n'
                 "};\n"
                 "server.new({\n"
-                '  "model": "threads",\n'
+                '  "model": std.server.Model.Threads,\n'
                 '  "protocol": "line",\n'
                 '  "protocol_factory": func(config) { return adapter; },\n'
                 '  "handler": func(req) { return req; },\n'
@@ -308,7 +351,7 @@ def run_cases():
                 "import std;\n"
                 "import std.server;\n"
                 "server.new({\n"
-                '  "model": "processes",\n'
+                '  "model": std.server.Model.Processes,\n'
                 '  "protocol": "line",\n'
                 '  "listen": {"host": "127.0.0.1", "port": 8080}\n'
                 "});\n",
@@ -320,7 +363,7 @@ def run_cases():
             "import std;\n"
             "import std.server;\n"
             "let srv = std.server.new({\n"
-            '  "model": "fiber",\n'
+            '  "model": std.server.Model.Fiber,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'

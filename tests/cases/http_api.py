@@ -107,7 +107,7 @@ def run_cases():
 import std;
 
 let srv = std.http.server({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http1",
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) {
@@ -196,7 +196,7 @@ app.get(\"/ok\", func(req) {
 app.get(\"/boom\", func(req) { std.error.fail!(\"boom\"); });
 
 let srv = std.http.server({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http1",
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) { return app.dispatch(req); },
@@ -234,7 +234,7 @@ std.console.write_line(\"served \" + str(n));
 import std;
 
 let srv = std.http.server({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http1",
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) {
@@ -261,7 +261,7 @@ std.console.write_line(\"served \" + str(n));
 import std;
 
 let srv = std.http.server({
-  "model": "fiber",
+  "model": std.server.Model.Fiber,
   "protocol": "http2",
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) {
@@ -340,8 +340,8 @@ std.console.write_line(\"served \" + str(n));
         source = (
             "import std;\n"
             "let srv = std.http.server({\n"
-            '  "model": "threads",\n'
-            '  "strategy": "auto",\n'
+            '  "model": std.server.Model.Threads,\n'
+            '  "strategy": std.server.Strategy.Auto,\n'
             '  "protocol": "auto",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
@@ -373,8 +373,8 @@ std.console.write_line(\"served \" + str(n));
         source = (
             "import std;\n"
             "let srv = std.http.server({\n"
-            '  "model": "processes",\n'
-            '  "strategy": "auto",\n'
+            '  "model": std.server.Model.Processes,\n'
+            '  "strategy": std.server.Strategy.Auto,\n'
             '  "protocol": "auto",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
@@ -407,7 +407,7 @@ std.console.write_line(\"served \" + str(n));
         source = (
             "import std;\n"
             "let srv = std.http.server({\n"
-            '  "model": "fiber",\n'
+            '  "model": std.server.Model.Fiber,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             '  "handler": func(req) {\n'
@@ -433,8 +433,8 @@ std.console.write_line(\"served \" + str(n));
         source = (
             "import std;\n"
             "let srv = std.http.server({\n"
-            '  "model": "threads",\n'
-            '  "strategy": "dispatch",\n'
+            '  "model": std.server.Model.Threads,\n'
+            '  "strategy": std.server.Strategy.Dispatch,\n'
             '  "protocol": "http1",\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
@@ -457,7 +457,7 @@ std.console.write_line(\"served \" + str(n));
         "std.http.server exposes model, strategy and protocol",
         "import std;\n"
         "let srv = std.http.server({\n"
-        '  "model": "fiber",\n'
+        '  "model": std.server.Model.Fiber,\n'
         '  "protocol": "http1",\n'
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
@@ -471,7 +471,7 @@ std.console.write_line(\"served \" + str(n));
         "import std;\n"
         "import std.server;\n"
         'let srv = std.server.new({\n'
-        '  "model": "fiber",\n'
+        '  "model": std.server.Model.Fiber,\n'
         '  "protocol": "http1",\n'
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
@@ -522,8 +522,8 @@ std.console.write_line(\"served \" + str(n));
         "std.http.server auto strategy resolves by platform",
         "import std;\n"
         "let srv = std.http.server({\n"
-        '  "model": "threads",\n'
-        '  "strategy": "auto",\n'
+        '  "model": std.server.Model.Threads,\n'
+        '  "strategy": std.server.Strategy.Auto,\n'
         '  "protocol": "auto",\n'
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         f'  "entry": {{"script": "{cap_worker_text}", "func": "handle"}},\n'

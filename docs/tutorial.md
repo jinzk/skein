@@ -2919,7 +2919,7 @@ std.sys.capabilities() -> dict
 {
   "schema": 1,
   "platform": "linux",
-  "strategy": "auto",
+  "strategy": std.server.Strategy.Auto,
   "strategies": ["dispatch", "reuse_port"],
   "reuse_port": true,
   "dispatch": true,
@@ -2942,15 +2942,15 @@ std.sys.capabilities() -> dict
 
 ```skein
 let autoSrv = std.server.new({
-  "model": "threads",
-  "strategy": "auto",
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.Auto,
   "listen": {"host": "127.0.0.1", "port": 0},
   "entry": {"script": "worker.skein", "func": "handle"}
 });
 let caps = autoSrv.capabilities();
 let dispatchSrv = std.server.new({
-  "model": "threads",
-  "strategy": "dispatch",
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.Dispatch,
   "listen": {"host": "127.0.0.1", "port": 0},
   "entry": {"script": "worker.skein", "func": "handle"}
 });
@@ -2967,27 +2967,27 @@ let dispatch = dispatchSrv.capabilities();
 `protocol`。协议是模型下面的一层，客户端也在 `std.http.*` 内通过
 `options.protocol` 选择，不再有独立的 `std.http2` 模块。五种运行组合如下：
 
-- `model: "fiber"`：单进程事件循环，无池化开销，用 `handler` 函数；
-- `model: "threads"` + `strategy: "dispatch"` / `"reuse_port"`：线程池；
-- `model: "processes"` + `strategy: "dispatch"` / `"reuse_port"`：进程池。
+- `model: std.server.Model.Fiber`：单进程事件循环，无池化开销，用 `handler` 函数；
+- `model: std.server.Model.Threads` + `strategy: std.server.Strategy.Dispatch` / `std.server.Strategy.ReusePort`：线程池；
+- `model: std.server.Model.Processes` + `strategy: std.server.Strategy.Dispatch` / `std.server.Strategy.ReusePort`：进程池。
 
 `protocol` 取 `auto`（TLS ALPN / 明文 h2c 探测）、`http1` 或 `http2`；
-`http2` 要求 `model: "fiber"` 或 `strategy: "reuse_port"`。推荐：支持 `reuse_port` 的平台用进程池 +
+`http2` 要求 `model: std.server.Model.Fiber` 或 `strategy: std.server.Strategy.ReusePort`。推荐：支持 `reuse_port` 的平台用进程池 +
 `reuse_port`，利用独立 accept 和全局共享计数并获得进程隔离；不支持的平台用
-线程池 + `dispatch`。`strategy: "auto"` 按此规则解析。是否支持 reuse_port
+线程池 + `dispatch`。`strategy: std.server.Strategy.Auto` 按此规则解析。是否支持 reuse_port
 可用 `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
 [`examples/http/README.md`](../examples/http/README.md)。
 
 ```skein
 let srv = std.server.new({
-  "model": "threads",
-  "strategy": "reuse_port",
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.ReusePort,
   "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 8080},
   "entry": {"script": "worker.skein", "func": "handle"},
   "workers": 4,
   "require": ["http2"],
-  "on_unsupported": "501"
+  "on_unsupported": std.server.UnsupportedPolicy.Status501
 });
 srv.serve();
 ```
@@ -3060,11 +3060,11 @@ libuv `uv_os_uname()`，查询失败时为空串；`reuse_port` 是 bool，表�
 ```skein
 import std;
 let info = std.sys.os_info();
-let model = "threads";
-let strategy = "dispatch";
+let model = std.server.Model.Threads;
+let strategy = std.server.Strategy.Dispatch;
 if (info["reuse_port"]) {
-  model = "processes";
-  strategy = "reuse_port";
+  model = std.server.Model.Processes;
+  strategy = std.server.Strategy.ReusePort;
 }
 let srv = std.server.new({
   "model": model,
@@ -3077,7 +3077,7 @@ let srv = std.server.new({
 srv.start();
 ```
 
-五种组合始终由调用方选择，`strategy: "auto"` 只是便捷推荐值，不会阻止你显式指定。
+五种组合始终由调用方选择，`strategy: std.server.Strategy.Auto` 只是便捷推荐值，不会阻止你显式指定。
 
 旧名 `std.process.run` 已移除；请使用 `run_command`。
 
@@ -3808,12 +3808,12 @@ SKEIN_DRAIN_TIMEOUT_MS=15000 ./build/skein server.skein
 - 收到 `SIGTERM` 后停止 accept、关闭监听 socket，等待在途请求完成；
 - 超过 `SKEIN_DRAIN_TIMEOUT_MS`（默认 20000，`0` 表示不设截止时间）后强制
   关闭剩余连接；
-- `model: "processes"` 会把 `SIGTERM` 转发给 worker 并等待其退出；
+- `model: std.server.Model.Processes` 会把 `SIGTERM` 转发给 worker 并等待其退出；
 - drain 完成时退出码为 `0`；`Ctrl-C`（`SIGINT`）仍然是中断语义；
 - Windows 没有可捕获的 `SIGTERM`，drain 由控制台关闭/关机/注销事件触发
   （关闭窗口最多等待 5 秒）；`taskkill` 不会触发 drain；
-- Windows 不支持 `reuse_port`，`model: "processes"` 配合
-  `strategy: "auto"` 自动使用 `dispatch`，关闭时通过关闭 worker 的 stdin
+- Windows 不支持 `reuse_port`，`model: std.server.Model.Processes` 配合
+  `strategy: std.server.Strategy.Auto` 自动使用 `dispatch`，关闭时通过关闭 worker 的 stdin
   让其在完成当前请求后退出；
 - Kubernetes 中让 `terminationGracePeriodSeconds` 大于 drain 截止时间，
   并用 `preStop` 留出摘流时间；readiness 探针可以直接用 `std.http` 实现。

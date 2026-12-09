@@ -36,8 +36,8 @@ curl http://127.0.0.1:<port>/hello
 
 ```skein
 let srv = std.server.new({
-  "model": "threads",        // fiber / threads / processes
-  "strategy": "dispatch",    // auto / dispatch / reuse_port
+  "model": std.server.Model.Threads,        // Fiber / Threads / Processes
+  "strategy": std.server.Strategy.Dispatch, // Auto / Dispatch / ReusePort
   "protocol": "auto",        // auto / http1 / http2
   "listen": {"host": "127.0.0.1", "port": 0},
   "entry": {"script": "worker.skein", "func": "handle"},

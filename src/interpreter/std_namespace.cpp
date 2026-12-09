@@ -976,6 +976,20 @@ value_t *build_namespace_impl() {
         builtin_module({
             {"multipart", B_web_body_multipart},
         })));
+    root->payload->items.push_back(std::make_pair(
+        newstrval("_kv_rocks"),
+        builtin_module({
+            {"available", B_kv_rocks_available},
+            {"open", B_kv_rocks_open},
+            {"put", B_kv_rocks_put},
+            {"get", B_kv_rocks_get},
+            {"delete", B_kv_rocks_delete},
+            {"has", B_kv_rocks_has},
+            {"scan", B_kv_rocks_scan},
+            {"count", B_kv_rocks_count},
+            {"clear", B_kv_rocks_clear},
+            {"close", B_kv_rocks_close},
+        })));
     return (value_t *)root;
 }
 

@@ -746,7 +746,18 @@ enum bifs {
     B_http_same_site,
     B_http_same_site_name,
     /* Appended private std._web_body multipart parser. */
-    B_web_body_multipart
+    B_web_body_multipart,
+    /* Appended private std._kv_rocks backend. */
+    B_kv_rocks_available,
+    B_kv_rocks_open,
+    B_kv_rocks_put,
+    B_kv_rocks_get,
+    B_kv_rocks_delete,
+    B_kv_rocks_has,
+    B_kv_rocks_scan,
+    B_kv_rocks_count,
+    B_kv_rocks_clear,
+    B_kv_rocks_close
 };
 
 #endif

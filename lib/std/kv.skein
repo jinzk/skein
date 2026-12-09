@@ -1,5 +1,6 @@
 package kv {
   import std;
+  import std._kv_rocks as rocks_native;
 
   func _fail(kind, message) {
     std.error.fail!(std.error.new(kind, message));
@@ -271,6 +272,83 @@ package kv {
     };
   }
 
+  func _rocks_call(what, fn) {
+    let result = std.result.capture(fn);
+    if (std.result.is_err(result)) {
+      _db_error(what, std.result.error(result));
+    }
+    return std.result.value(result);
+  }
+
+  func _resolve_rocks_options(who, options) {
+    let opts = _check_options(who, options, ["create_if_missing"]);
+    let create_if_missing = std.dict.get(opts, "create_if_missing", true);
+    if (std.type.kind_of(create_if_missing) != "bool") {
+      _fail("kv.invalid_option",
+            who + ": create_if_missing must be a bool");
+    }
+    return {"create_if_missing": create_if_missing};
+  }
+
+  func _make_rocks_store(handle) {
+    let put = func(key, value) {
+      return _rocks_call("put", func() {
+        return rocks_native.put(handle, key, value);
+      });
+    };
+    let get = func(key) {
+      return _rocks_call("get", func() {
+        return rocks_native.get(handle, key);
+      });
+    };
+    let remove = func(key) {
+      return _rocks_call("delete", func() {
+        return rocks_native.delete(handle, key);
+      });
+    };
+    let has = func(key) {
+      return _rocks_call("has", func() {
+        return rocks_native.has(handle, key);
+      });
+    };
+    let scan = func(prefix = "", limit = 0) {
+      let p = _as_bytes(prefix, "prefix", "kv.invalid_prefix");
+      if (std.type.kind_of(limit) != "int" || limit < 0) {
+        _fail("kv.invalid_limit",
+              "std.kv scan limit must be a non-negative integer");
+      }
+      return _rocks_call("scan", func() {
+        return rocks_native.scan(handle, p, limit);
+      });
+    };
+    let count = func() {
+      return _rocks_call("count", func() {
+        return rocks_native.count(handle);
+      });
+    };
+    let clear = func() {
+      return _rocks_call("clear", func() {
+        return rocks_native.clear(handle);
+      });
+    };
+    let close = func() {
+      return _rocks_call("close", func() {
+        return rocks_native.close(handle);
+      });
+    };
+    return Store {
+      _put: put,
+      _get: get,
+      _delete: remove,
+      _has: has,
+      _scan: scan,
+      _count: count,
+      _clear: clear,
+      _close: close,
+      backend: "rocksdb"
+    };
+  }
+
   func _list_has(values, target) {
     for (let item in values) {
       if (item == target) {
@@ -316,17 +394,39 @@ package kv {
   }
 
   export func drivers() {
-    return ["sqlite"];
+    let out = [];
+    if (std.dict.has(std, "db")) {
+      out = std.list.append(out, "sqlite");
+    }
+    if (rocks_native.available()) {
+      out = std.list.append(out, "rocksdb");
+    }
+    return out;
   }
 
   export func open(path, options = {}) {
     if (std.type.kind_of(path) != "string" || path == "") {
       _fail("kv.invalid_path", "std.kv.open expects a non-empty path");
     }
-    if (std.string.starts_with(path, "rocksdb://") ||
-        std.string.starts_with(path, "leveldb://")) {
+    if (std.string.starts_with(path, "rocksdb://")) {
+      if (!rocks_native.available()) {
+        _fail("kv.backend_unavailable",
+              "std.kv: RocksDB backend is not enabled");
+      }
+      let opts = _resolve_rocks_options("std.kv.open", options);
+      let directory = std.string.substr(path, 10);
+      if (directory == "") {
+        _fail("kv.invalid_path",
+              "std.kv.open rocksdb path must not be empty");
+      }
+      let handle = _rocks_call("open", func() {
+        return rocks_native.open(directory, opts);
+      });
+      return _make_rocks_store(handle);
+    }
+    if (std.string.starts_with(path, "leveldb://")) {
       _fail("kv.backend_unavailable",
-            "std.kv: directory LSM backend is not enabled");
+            "std.kv: LevelDB backend is not enabled");
     }
     if (!std.dict.has(std, "db")) {
       _fail("kv.backend_unavailable",

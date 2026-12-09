@@ -490,6 +490,7 @@ add_library(skein_builtins STATIC
   src/builtins/fs_watch.cpp
   src/builtins/http.cpp
   src/builtins/web_body.cpp
+  src/builtins/kv_rocks.cpp
   src/builtins/http_server.cpp
   src/builtins/http_client.cpp
   src/builtins/http1_parser.cpp
@@ -807,11 +808,29 @@ if(SKEIN_ENABLE_FFI)
   endif()
 endif()
 
+option(SKEIN_ENABLE_ROCKSDB
+  "Enable the optional std.kv RocksDB backend when the client library is available" ON)
 option(SKEIN_ENABLE_SQLITE "Enable the optional std.db SQLite driver" ON)
 option(SKEIN_ENABLE_POSTGRES
   "Enable the optional std.db PostgreSQL driver when libpq is available" ON)
 option(SKEIN_ENABLE_MYSQL
   "Enable the optional std.db MySQL/MariaDB driver when a client is available" ON)
+
+if(SKEIN_ENABLE_ROCKSDB)
+  find_path(ROCKSDB_INCLUDE_DIR NAMES rocksdb/db.h)
+  find_library(ROCKSDB_LIBRARY NAMES rocksdb)
+  if(ROCKSDB_INCLUDE_DIR AND ROCKSDB_LIBRARY)
+    target_include_directories(skein_builtins PRIVATE
+      ${ROCKSDB_INCLUDE_DIR})
+    target_compile_definitions(skein_builtins PRIVATE
+      SKEIN_ENABLE_ROCKSDB=1)
+    target_link_libraries(skein_builtins PUBLIC ${ROCKSDB_LIBRARY})
+    message(STATUS "RocksDB backend enabled (${ROCKSDB_LIBRARY})")
+  else()
+    message(STATUS
+      "RocksDB not found; std.kv rocksdb backend is disabled")
+  endif()
+endif()
 
 set(SKEIN_DB_ENABLED OFF)
 if(SKEIN_ENABLE_SQLITE)

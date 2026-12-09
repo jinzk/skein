@@ -1488,7 +1488,6 @@ void structtype_install_builtin_enums() {
     install("std.config", "MergeConflict", {"Overwrite", "Error"});
     install("std.tls", "ClientAuth", {"None", "Optional", "Required"});
     install("std.ipc", "Protocol", {"Jsonl", "Hybrid"});
-    install("std.web", "StackPaths", {"Full", "Base", "None"});
     install("std.server", "Model", {"Fiber", "Threads", "Processes"});
     install("std.server", "Strategy", {"Auto", "Dispatch", "ReusePort"});
     install("std.server", "UnsupportedPolicy", {"Error", "Warn", "Status501"});

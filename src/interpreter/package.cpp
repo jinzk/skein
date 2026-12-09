@@ -29,11 +29,9 @@
 
 #include "std_fsm_source.inc"
 #include "std_server_source.inc"
-#include "std_route_source.inc"
 #include "std_auth_source.inc"
 #include "std_cache_source.inc"
 #include "std_kv_source.inc"
-#include "std_web_source.inc"
 #include "std_metrics_source.inc"
 #include "std_graph_source.inc"
 #include "std_arena_source.inc"
@@ -117,11 +115,9 @@ struct embedded_package_source {
 const embedded_package_source kEmbeddedPackages[] = {
     {"std.fsm", kStdFsmSource},
     {"std.server", kStdServerSource},
-    {"std.route", kStdRouteSource},
     {"std.auth", kStdAuthSource},
     {"std.cache", kStdCacheSource},
     {"std.kv", kStdKvSource},
-    {"std.web", kStdWebSource},
     {"std.metrics", kStdMetricsSource},
     {"std.graph", kStdGraphSource},
     {"std.arena", kStdArenaSource},

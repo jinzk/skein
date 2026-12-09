@@ -62,11 +62,9 @@ module tls = native if SKEIN_ENABLE_TLS;
 
 module fsm = script;
 module server = script;
-module route = script;
 module auth = script;
 module cache = script;
 module kv = script;
-module web = script;
 module metrics = script;
 module graph = script;
 module arena = script;

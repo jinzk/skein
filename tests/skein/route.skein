@@ -1,5 +1,5 @@
 import std;
-import std.route;
+import web.route;
 include "_support.skein";
 
 func ts_route_req(method, path) {

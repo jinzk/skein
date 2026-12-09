@@ -102,9 +102,8 @@ std.fsm（内嵌 Skein 源码包）
 std.set（原生实现）
 std.deque（原生实现）
 std.heap（原生实现）
-std.route（内嵌 Skein 源码包）
 std.auth（内嵌 Skein 源码包）
-std.web（内嵌 Skein 源码包）
+web（examples/web 模块，提供 route / web 包）
 std.metrics（内嵌 Skein 源码包）
 std.graph（内嵌 Skein 源码包）
 std.arena（内嵌 Skein 源码包）
@@ -116,6 +115,22 @@ std.traits（内嵌 Skein 源码包）
 std.ipc（内嵌 Skein 源码包）
 std.rpc（内嵌 Skein 源码包）
 std.config（内嵌 Skein 源码包）
+```
+
+高层 Web 框架的 `route` / `web` 包已迁到 `examples/web` module，不再属于
+`std`。使用前把 `examples` 加入 module 搜索路径：
+
+```bash
+SKEIN_PACKAGE_PATH=examples ./build/skein app.skein
+# 或
+./build/skein -I examples app.skein
+```
+
+应用代码使用：
+
+```skein
+import web.route;
+import web.web;
 ```
 
 ### 1.3 数学快速示例
@@ -4661,13 +4676,13 @@ for x in (Range { start: 1, end: 4 }) {
 - `std.meta.implements("list", "Iterable")`、`std.meta.protocols("int")` 等反射入口会看到内置 conformance。
 - `std.meta.implements` 的字符串参数目前不接受 `generator[int]` 这类带类型参数的文本，使用 `type_info` 或值本身查询。
 
-#### std.route
+#### web.route
 
-`std.route` 是显式注册的 Web 路由：
+`web.route` 是显式注册的 Web 路由：
 
 ```text
 import std;
-import std.route;
+import web.route;
 
 let app = route.new();
 app.get("/users/:id", func(req) {
@@ -5064,13 +5079,13 @@ let forbidden = auth.forbidden_response("forbidden");
 
 `SessionStore` 的操作是满足 `auth.SessionStoreApi` 的方法：`create` / `get` / `set` / `delete` / `rotate` / `cleanup`。函数参数可标注 `store: auth.SessionStoreApi` 做类型检查；原来的 callable 字段已改为方法，`cookie_name` 和 `ttl` 仍是公开数据字段，调用写法 `store.get(sid)` 不变。
 
-#### std.web
+#### web
 
-`std.web` 提供 CORS、安全响应头、可信代理客户端 IP 和限流：
+`web` 提供 CORS、安全响应头、可信代理客户端 IP 和限流：
 
 ```skein
 import std;
-import std.web;
+import web.web;
 
 let cors = web.cors({
   "origins": ["https://app.example.com"],
@@ -5115,7 +5130,7 @@ let ip = web.client_ip(req, {
   access log（request id、trace id、span id、method、path、status、latency、
   bytes、client ip）。
 - `web.stack_paths(text)` 把 `"full"` / `"base"` / `"none"` 转成
-  `std.web.StackPaths`；`web.stack_paths_name(paths)` 返回字符串；
+  `web.StackPaths`；`web.stack_paths_name(paths)` 返回字符串；
 - `web.error_log([options])` 是 after middleware，对 5xx 响应输出结构化错误
   日志，包含 request id、trace id、span id、路径、状态和截断后的响应 body。
   对 `route.dispatch` 捕获的错误额外写 `error_kind`、`error_message`、
@@ -5123,7 +5138,7 @@ let ip = web.client_ip(req, {
   可读 `stack_text`；stack 只写日志，不写响应 body。选项：`logger`、
   `max_body`（默认 4096）、`stack`（默认 `true`）、`max_frames`（默认 64）、
   `sample_rate`（默认 `1.0`，按 `trace_id` / `request_id` 稳定采样）、
-  `stack_paths`（`std.web.StackPaths.Full` / `Base` / `None`，默认 `Full`）。
+  `stack_paths`（`web.StackPaths.Full` / `Base` / `None`，默认 `Full`）。
   配置字符串用 `web.stack_paths("full" / "base" / "none")` 转换；授权 debug 请求还
   会带 `debug: true` 和 `debug_events`。
 - `web.debug(options)` 返回 `{before, after}` 请求级 debug middleware：
@@ -5221,7 +5236,7 @@ registry.reset()
 - `render()` 输出 Prometheus 文本格式；
 - histogram 自动输出 `_bucket` / `_sum` / `_count`；
 - 当前是进程内、非跨 worker 共享；多 worker 需要聚合或共享存储；
-- `std.metrics` 与 `std.web.metrics_middleware` 配合使用。
+- `std.metrics` 与 `web.metrics_middleware` 配合使用。
 
 `Registry` 的操作是满足 `metrics.RegistryApi` 的方法：`counter` / `gauge` / `observe` / `render` / `reset`。函数参数可标注 `registry: metrics.RegistryApi` 做类型检查；原来的 callable 字段已改为方法，`counter` / `observe` 仍支持默认参数，调用写法 `registry.counter(name)` 不变。
 

@@ -697,7 +697,7 @@ def main():
         route_jit = tmp_path / "route_jit.skein"
         route_jit.write_text(
             "import std;\n"
-            "import std.route;\n"
+            "import web.route;\n"
             "let app = route.new();\n"
             "app.get(\"/static\", func(req) {\n"
             "  return {\"status\": 200, \"body\": \"static\"};\n"

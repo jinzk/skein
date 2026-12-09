@@ -82,7 +82,7 @@
 - `std.nn.Activation` / `std.nn.Reduction` / `std.nn.PaddingMode`：`activation_tensor` 的 activation、`cross_entropy` 的 reduction、`pad2d` 的 mode 改为 enum，Transformer 层的 `activation` 字段同步，新增 `activation(text)` / `reduction(text)` / `padding_mode(text)` 解析入口
 - `std.path.Style` / `std.config.Format` / `std.config.MergeConflict` / `std.tls.ClientAuth`：路径风格、配置格式、合并冲突策略和 TLS 客户端认证改为 enum，补 `style(text)` / `format_from_string` / `merge_conflict_from_string` / `client_auth(text)` 等解析入口
 - `std.ipc.Protocol` / `std.rpc.Protocol`：IPC/RPC 的 `protocol` 改为 enum-only，新增 `ipc.protocol` / `ipc.protocol_name`，`std.rpc` 与 `std.worker.pool` 复用同一 enum
-- `std.web.StackPaths`：`web.error_log` 的 `stack_paths` 改为 enum，新增 `web.stack_paths` / `web.stack_paths_name`
+- `web.StackPaths`：`web.error_log` 的 `stack_paths` 改为 enum，新增 `web.stack_paths` / `web.stack_paths_name`
 - `std.server.Model` / `Strategy` / `UnsupportedPolicy`：server 的 `model`、`strategy`、`on_unsupported` 改为 enum-only；`protocol` 因 `register_protocol` 的自定义协议能力保持 string；补 `server.model` / `strategy` / `unsupported_policy` 及反向命名函数
 - `std.log.Format` / `Output` / `TimeZone` / `OnError`：`log.new` 的 `format`、`output`、`time`、`on_error` 改为 enum；`level` 继续作为字符串阈值；补 `log.format` / `output` / `timezone` / `on_error` 解析入口
 - `std.http.Protocol` / `SameSite`：HTTP 客户端与 `std.http.server` 共用 `protocol` enum，`std.server.new` 内置 HTTP 分支在边界内转换；`set_cookie` 的 `same_site` 改为 enum；补 `http.protocol` / `protocol_name` 和 `http.same_site` / `same_site_name`
@@ -345,7 +345,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 | fiber serve loop 迁移（N2c） | 有第二个 stream 协议需要复用 fiber server 运行时，或需要独立替换 fiber serve loop | 先抽协议配置 adapter，再迁移 `handle_connection` / `start_http_server` / `http_serve` |
 | server adapter 收敛（N7） | 新增 server 模型 / stream 协议入口，或 adapter 数量继续增长 | 把 `http.cpp` ↔ `http_server.cpp` 的双向 wrapper 收敛为单向协议服务接口 |
 | server runtime 基础能力抽取 | 用户需要不依赖 `std.server` 实现自定义服务 | 按 [`server-runtime-plan.md`](server-runtime-plan.md) 分阶段抽取：`std.sys` drain、POSIX `std.ipc.shared_state`、连接跟踪、HTTP/2 低层会话；model/strategy/worker 编排保留在 `std.server` |
-| `std.web` 拆分（N4） | `std.web` 继续显著增长，observability / rate limit 被独立复用 | 候选拆为 `std.web_obs` / `std.web_limit`，不提前拆 |
+| web 框架迁移（N4） | `std.route` / `std.web` 已迁入 `examples/web` module | 当前以示例包形式独立演进 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
 | 运行时脚本执行 / 嵌入内核 | 需要宿主嵌入或当前 VM 内动态脚本；worker-script / 子进程已覆盖的场景不触发 | E0 `script_eval` 与 E1 `skein_engine` C API 已完成；E2 `std.eval` 非必要，仅在明确动态执行需求时提供；见 2.3 |

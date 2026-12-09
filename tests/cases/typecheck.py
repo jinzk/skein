@@ -2417,7 +2417,7 @@ def run_cases():
     # SKEIN_TYPECHECK_EMBEDDED override keeps them covered by this suite.
     embedded_env = dict(os.environ, SKEIN_TYPECHECK="strict",
                         SKEIN_TYPECHECK_EMBEDDED="1")
-    proc = run("import std.web;\n"
+    proc = run("import web.web;\n"
                "import std.auth;\n"
                "import std.cache;\n"
                "import std.kv;\n"

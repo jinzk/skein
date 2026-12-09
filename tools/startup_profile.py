@@ -22,7 +22,7 @@ import time
 CASES = [
     ("empty", ""),
     ("import std", "import std;\n"),
-    ("import std.web", "import std.web;\n"),
+    ("import web", "import web.web;\n"),
 ]
 
 VARIANTS = [
@@ -117,6 +117,10 @@ def main():
     binary = os.path.abspath(args.bin)
     if not os.path.exists(binary):
         raise SystemExit(f"binary not found: {binary}")
+
+    examples = os.path.abspath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "examples"))
+    os.environ["SKEIN_PACKAGE_PATH"] = examples
 
     header = (f"{'variant':10s} {'case':14s} {'wall':>8s} {'main':>8s} "
               f"{'config':>8s} {'imports':>8s} {'std_ns':>8s} "

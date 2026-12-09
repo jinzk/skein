@@ -59,7 +59,7 @@ EOF
 ```
 
 带 `spans:` 的部分是嵌套区间，按缩进表示层级，例如：
-`import std.web` → `parse std.web` → `import std` → `std_adapters` →
+`import web.web` → `parse web.web` → `import std` → `std_adapters` →
 `parse std.adapter`。缩进不参与计时。
 
 `tools/startup_profile.py` 会多次采样，并给出 wall time 与 `main()` 内部各阶段

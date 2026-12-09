@@ -1,5 +1,5 @@
 import std;
-import std.route;
+import web.route;
 
 func _id_handler(req) {
   return {"status": 200, "body": req["params"]["id"]};

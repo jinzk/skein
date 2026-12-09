@@ -1,7 +1,7 @@
 import std;
 import std.metrics;
-import std.route;
-import std.web;
+import web.route;
+import web.web;
 include "_support.skein";
 
 ts_test("counter and gauge", func() {

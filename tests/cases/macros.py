@@ -441,7 +441,7 @@ def run_cases():
     check(
         "user macro generates route registration",
         'import std;\n'
-        'import std.route;\n'
+        'import web.route;\n'
         'macro get(app: expr, path: expr, h: expr) { #app.get(#path, #h); }\n'
         'let app = route.new();\n'
         'get!(app, "/x", func(req) { return {"status": 200, "body": "ok"}; });\n'

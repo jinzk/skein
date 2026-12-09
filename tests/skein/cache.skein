@@ -1,7 +1,7 @@
 import std;
 import std.auth;
 import std.cache;
-import std.web;
+import web.web;
 include "_support.skein";
 
 let dsn = std.env.get("SKEIN_TEST_REDIS_DSN", "");

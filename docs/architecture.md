@@ -133,7 +133,7 @@ fast path。
 
 - `repl.*`/`source_encoding.*` 暂时归入 L2，因为 lexer 的交互式读取直接依赖 REPL；后续可拆为独立的 input provider。`repl_ui.*` 只负责词法高亮和补全上下文，不依赖运行时，可独立单元测试。
 - `file_lock.*` 同时供 app 工具和运行时模块加载使用；运行时缓存锁是进程级共享锁，用来阻止 `mod clean` 删除正在读取的缓存。
-- `std.set` / `deque` / `heap` 的值类型在 L1，`std.lru` / `std.route` / `std.graph` / `std.arena` / `std.path` 等 `lib/std/*.skein` 包由 L2 的 package loader 加载。
+- `std.set` / `deque` / `heap` 的值类型在 L1，`std.lru` / `std.graph` / `std.arena` / `std.path` 等 `lib/std/*.skein` 包由 L2 的 package loader 加载；`route` / `web` 已迁入 `examples/web` module，由示例层加载。
 - 静态 native module 示例位于 `tests/native/example_binding.*`，仅在 `BUILD_TESTING` 下编译进测试用 `skein`，不计入生产 builtins 源码。
 - `lib/std/internal/container_adapter.skein` 是私有嵌入源，只由 `src/interpreter/std_namespace.cpp` 解析，不进入公开 package 列表。
 - `std.regex` 依赖 PCRE2、`std.compress` 依赖 zlib/brotli、`std.net` 依赖 libuv、`std.tls` 依赖 OpenSSL、`std.http` 的 HTTP/2 后端依赖 nghttp2、`std.ffi` 依赖 libffi：都属于 L3 可选模块。

@@ -369,7 +369,7 @@ let m = try! {
 - 系统：`std.fs`、`std.process`、`std.env`、`std.sys`、`std.time`、`std.random`；
 - 容器与工具：`std.list`、`std.dict`、`std.iter`、`std.set`、`std.deque`、`std.heap`、`std.lru`、`std.path`；
 - 元编程与接口：`std.meta`、`std.type`、`std.enum`、`std.struct`、`std.result`、`std.error`；
-- 部分标准库直接用 Skein 编写并嵌入解释器，例如 `std.fsm`、`std.route`、`std.graph`、`std.arena`；
+- 部分标准库直接用 Skein 编写并嵌入解释器，例如 `std.fsm`、`std.graph`、`std.arena`；高层 Web 框架 `route` / `web` 已迁入 `examples/web` module；
 - 可选 `std.ffi` 基于 libffi，支持原生模块、回调、manifest 和 bindgen。
 
 ### 网络与协议

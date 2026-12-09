@@ -1,9 +1,9 @@
 import std;
-import std.route;
+import web.route;
 import std.cache;
 import std.metrics;
 import std.auth;
-import std.web;
+import web.web;
 import std.kv;
 import std.fsm;
 include "_support.skein";

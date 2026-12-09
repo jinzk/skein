@@ -24,6 +24,14 @@ FFI_SHIM = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
 DEFAULT_TIMEOUT = float(os.environ.get("SKEIN_TEST_TIMEOUT", "5"))
 SKEIN_CASES_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "skein")
+EXAMPLES_DIR = os.path.abspath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "examples"))
+_FRAMEWORK_PATH = os.environ.get("SKEIN_PACKAGE_PATH", "")
+if _FRAMEWORK_PATH:
+    os.environ["SKEIN_PACKAGE_PATH"] = (
+        EXAMPLES_DIR + os.pathsep + _FRAMEWORK_PATH)
+else:
+    os.environ["SKEIN_PACKAGE_PATH"] = EXAMPLES_DIR
 SKEIN_FILE_TIMEOUT = float(
     os.environ.get("SKEIN_FILE_TEST_TIMEOUT", "300"))
 

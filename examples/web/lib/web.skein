@@ -2,6 +2,12 @@ package web {
   import std;
   import std._web_body as body_native;
 
+  export enum StackPaths {
+    Full;
+    Base;
+    None;
+  }
+
   func _list_has(values, target) {
     if (std.type.kind_of(values) != "list") {
       return false;
@@ -640,30 +646,30 @@ package web {
     return ((hash % 10000) / 10000.0) < rate;
   }
 
-  export func stack_paths(text: string): std.web.StackPaths {
+  export func stack_paths(text: string): StackPaths {
     if (text == "full") {
-      return std.web.StackPaths.Full;
+      return StackPaths.Full;
     }
     if (text == "base") {
-      return std.web.StackPaths.Base;
+      return StackPaths.Base;
     }
     if (text == "none") {
-      return std.web.StackPaths.None;
+      return StackPaths.None;
     }
     std.error.fail!("web stack_paths must be \"full\", \"base\" or \"none\"");
   }
 
-  export func stack_paths_name(paths: std.web.StackPaths): string {
-    if (paths == std.web.StackPaths.Full) {
+  export func stack_paths_name(paths: StackPaths): string {
+    if (paths == StackPaths.Full) {
       return "full";
     }
-    if (paths == std.web.StackPaths.Base) {
+    if (paths == StackPaths.Base) {
       return "base";
     }
-    if (paths == std.web.StackPaths.None) {
+    if (paths == StackPaths.None) {
       return "none";
     }
-    std.error.fail!("web stack_paths must be std.web.StackPaths");
+    std.error.fail!("web stack_paths must be web.StackPaths");
   }
 
   export func error_log(options = {}) {
@@ -697,13 +703,13 @@ package web {
       std.error.fail!("web.error_log sample_rate must be in 0..1");
     }
     let stack_paths_mode =
-      std.dict.get(options, "stack_paths", std.web.StackPaths.Full)
-      as std.web.StackPaths;
-    if (stack_paths_mode != std.web.StackPaths.Full &&
-        stack_paths_mode != std.web.StackPaths.Base &&
-        stack_paths_mode != std.web.StackPaths.None) {
+      std.dict.get(options, "stack_paths", StackPaths.Full)
+      as StackPaths;
+    if (stack_paths_mode != StackPaths.Full &&
+        stack_paths_mode != StackPaths.Base &&
+        stack_paths_mode != StackPaths.None) {
       std.error.fail!(
-        "web.error_log stack_paths must be std.web.StackPaths");
+        "web.error_log stack_paths must be web.StackPaths");
     }
     let stack_paths = stack_paths_name(stack_paths_mode);
     return func(req, response) {

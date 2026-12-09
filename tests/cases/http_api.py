@@ -179,7 +179,7 @@ std.console.write_line(\"served \" + str(n));
 
     source = """
 import std;
-import std.route;
+import web.route;
 
 let app = route.new();
 app.use_after(func(req, res) {

@@ -10,7 +10,9 @@
   module / plugin ABI，演示源码形式 module 的 `skein get` / `skein build`、
   ABI v2 异步 `query_async` 和 ABI v3 `new_string_len`；
 - [`http/`](http/README.md)：`std.http` 服务端的最小可运行示例，演示线程池
-  / 进程池两种模式和 Linux/BSD、Windows、macOS 的选择建议。
+  / 进程池两种模式和 Linux/BSD、Windows、macOS 的选择建议；
+- [`web/`](web/README.md)：从 `std` 迁出的高层 Web 框架示例模块，包含
+  `web.route` 路由/schema 校验和 `web.web` body parser、上传与中间件。
 
 ## 新增示例约定
 

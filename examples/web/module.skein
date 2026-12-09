@@ -1,0 +1,4 @@
+module web {
+  export package lib.route as route;
+  export package lib.web as web;
+}

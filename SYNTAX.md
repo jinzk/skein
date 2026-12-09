@@ -3721,9 +3721,7 @@ std.fsm（内嵌 Skein 源码包）
 std.set（原生实现）
 std.deque（原生实现）
 std.heap（原生实现）
-std.route（内嵌 Skein 源码包）
 std.auth（内嵌 Skein 源码包）
-std.web（内嵌 Skein 源码包）
 std.metrics（内嵌 Skein 源码包）
 std.graph（内嵌 Skein 源码包）
 std.arena（内嵌 Skein 源码包）
@@ -3744,11 +3742,13 @@ std.config（内嵌 Skein 源码包）
 | 核心 / 错误 / 并发 | `std.assert`、`std.error`、`std.result`、`std.task`、`std.thread`、`std.worker`、`std.process`、`std.sys`、`std.env`、`std.module`、`std.native`、`std.entry` |
 | 数据 / 容器 | `std.bytes`、`std.string`、`std.list`、`std.dict`、`std.set`、`std.deque`、`std.heap`、`std.tuple`、`std.pair`、`std.iter`、`std.generator`、`std.fn`、`std.enum`、`std.struct`、`std.type`、`std.meta`、`std.ref`、`std.utils` |
 | I/O / 数据格式 | `std.io`、`std.fs`、`std.console`、`std.encoding`、`std.unicode`、`std.time`、`std.random`、`std.json`、`std.compress`、`std.crypto`、`std.password`、`std.regex` |
-| 网络 / 服务 | `std.net`、`std.http`、`std.websocket`、`std.tls`、`std.db`，以及 `std.cache`、`std.kv`、`std.config`、`std.path`、`std.route`、`std.web`、`std.auth`、`std.rpc`、`std.metrics` |
+| 网络 / 服务 | `std.net`、`std.http`、`std.websocket`、`std.tls`、`std.db`，以及 `std.cache`、`std.kv`、`std.config`、`std.path`、`std.auth`、`std.rpc`、`std.metrics` |
 | 数学 / 张量 / FFI / 日志 | `std.math`、`std.complex`、`std.tensor`、`std.linalg`、`std.ffi`、`std.log` |
 
 标准库包还包含 `std.fsm`、`std.graph`、`std.arena`、`std.lru`、`std.ops`、
-`std.traits`、`std.dict_key` 等内嵌 Skein 源码包。
+`std.traits`、`std.dict_key` 等内嵌 Skein 源码包。高层 Web 框架的 `route` / `web`
+包位于 `examples/web` module，不再属于 `std`；使用 `-I examples` 或
+`SKEIN_PACKAGE_PATH=examples` 后 `import web.route;` / `import web.web;`。
 
 ### 11.3 与语法相关的约定
 

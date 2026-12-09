@@ -644,11 +644,9 @@ endif()
 set(SKEIN_EMBEDDED_SOURCES
   fsm.skein:kStdFsmSource:std_fsm_source.inc
   server.skein:kStdServerSource:std_server_source.inc
-  route.skein:kStdRouteSource:std_route_source.inc
   auth.skein:kStdAuthSource:std_auth_source.inc
   cache.skein:kStdCacheSource:std_cache_source.inc
   kv.skein:kStdKvSource:std_kv_source.inc
-  web.skein:kStdWebSource:std_web_source.inc
   metrics.skein:kStdMetricsSource:std_metrics_source.inc
   graph.skein:kStdGraphSource:std_graph_source.inc
   arena.skein:kStdArenaSource:std_arena_source.inc

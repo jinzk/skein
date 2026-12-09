@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""std.route: explicit registration, trie dispatch and async middleware.
+"""web.route: explicit registration, trie dispatch and async middleware.
 
 The cases live in tests/skein/route.skein; this module keeps the existing
 ctest module name and shard wiring.  One Python golden stays here as an
@@ -13,7 +13,7 @@ def run_cases():
     check(
         "route golden output",
         "import std;\n"
-        "import std.route;\n"
+        "import web.route;\n"
         "let app = route.new();\n"
         'app.get("/users/:id", func(req) { '
         'return {"status": 200, "body": req["params"]["id"]}; });\n'

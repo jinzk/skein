@@ -76,6 +76,7 @@
 - `std.bytes.ByteOrder`：新增 native enum，`to_int` / `from_int` 改为 enum-only 字节序参数，补 `byte_order(text)` 解析入口和 enum 静态检查
 - `std.net.AddressFamily` / `MulticastAction`：TCP/UDP/resolve 的 family 和 membership mode 改为 enum，补 `address_family(text)` 解析入口与相关静态签名
 - `std.tensor.DType`：新增 native enum，`tensor.dtype()` 返回 `DType`，新增 `dtype_name` / `dtype_from_string`，tensor/array/linalg/nn/llm 的 dtype 参数与返回链路统一为 enum
+- `std.fs.OpenMode`：`fs.open` 的 mode 改为 enum，新增 `fs.open_mode(text)` 动态解析
 
 ---
 

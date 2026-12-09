@@ -20,7 +20,7 @@ def run_cases():
         check(
             "file api read read_text eof close acceptance",
             f'std.fs.write_text("{quoted}", "hello");\n'
-            f'let f: file = std.fs.open("{quoted}", "r");\n'
+            f'let f: file = std.fs.open("{quoted}", std.fs.OpenMode.Read);\n'
             'let b: any = std.io.read(f, 16);\n'
             'std.bytes.to_string(b);\n'
             'std.io.seek(f, 0, {"whence": 0});\n'
@@ -211,7 +211,7 @@ def run_cases():
               stderr="type error: expected bytes, got string")
         check(
             "file handle binary seek/write",
-            f'let h = std.fs.open("{quoted_binary}", "w+");\n'
+            f'let h = std.fs.open("{quoted_binary}", std.fs.OpenMode.WriteUpdate);\n'
             'std.io.write(h, std.bytes.from_hex("01020304"));\n'
             'std.io.seek(h, 1, {"whence": 0});\n'
             'std.io.write(h, std.bytes.from_hex("ff"));\n'
@@ -221,7 +221,7 @@ def run_cases():
         )
         check(
             "file handle read bytes",
-            f'let h = std.fs.open("{quoted_binary}", "r");\n'
+            f'let h = std.fs.open("{quoted_binary}", std.fs.OpenMode.Read);\n'
             'let chunk: any = std.io.read(h, 2);\n'
             'std.bytes.hex(chunk);\n'
             'std.io.tell(h);\n'
@@ -231,7 +231,7 @@ def run_cases():
         )
         check(
             "file handle read bytes keeps NUL",
-            f'let h = std.fs.open("{quoted_nul}", "r");\n'
+            f'let h = std.fs.open("{quoted_nul}", std.fs.OpenMode.Read);\n'
             'std.bytes.hex(std.io.read_all(h, {"limit": 100}))\n',
             stdout="= 610062",
         )
@@ -244,7 +244,7 @@ def run_cases():
         check(
             "io file stream",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "w+");\n'
+            f'let f = std.fs.open("{quoted_stream}", std.fs.OpenMode.WriteUpdate);\n'
             f'std.io.readable(f)\n'
             f'std.io.writable(f)\n'
             f'std.io.seekable(f)\n'
@@ -272,7 +272,7 @@ def run_cases():
         check(
             "io text api",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_text_stream}", "w+");\n'
+            f'let f = std.fs.open("{quoted_text_stream}", std.fs.OpenMode.WriteUpdate);\n'
             f'std.io.write_text(f, "hello\\n", {{"encoding": "utf-8"}})\n'
             f'std.io.flush(f)\n'
             f'std.io.seek(f, 0, {{"whence": 0}})\n'
@@ -285,7 +285,7 @@ def run_cases():
         check(
             "io task variants",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream_copy}", "w+");\n'
+            f'let f = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.WriteUpdate);\n'
             f'await std.io.write_text_async(f, "hello\\n")\n'
             f'await std.io.flush_async(f)\n'
             f'std.io.seek(f, 0, {{"whence": 0}})\n'
@@ -298,7 +298,7 @@ def run_cases():
         check(
             "io composite task api",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_text_stream}", "w+");\n'
+            f'let f = std.fs.open("{quoted_text_stream}", std.fs.OpenMode.WriteUpdate);\n'
             f'await std.io.write_all_async(f, std.bytes.from_string('
             f'"hello\\nworld\\n"))\n'
             f'await std.io.flush_async(f)\n'
@@ -310,12 +310,12 @@ def run_cases():
             f'let line: any = await std.io.read_line_async(f);\n'
             f'std.bytes.to_string(line)\n'
             f'await std.io.close_async(f)\n'
-            f'let src = std.fs.open("{quoted_text_stream}", "r");\n'
-            f'let dst = std.fs.open("{quoted_stream_copy}", "w+");\n'
+            f'let src = std.fs.open("{quoted_text_stream}", std.fs.OpenMode.Read);\n'
+            f'let dst = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.WriteUpdate);\n'
             f'await std.io.copy_async(src, dst)\n'
             f'await std.io.close_async(dst)\n'
             f'await std.io.close_async(src)\n'
-            f'let check = std.fs.open("{quoted_stream_copy}", "r");\n'
+            f'let check = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.Read);\n'
             f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}}))\n'
             f'std.io.close(check)\n',
             stdout_all=[
@@ -326,7 +326,7 @@ def run_cases():
         check(
             "io structured error kind",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_text_stream}", "r");\n'
+            f'let f = std.fs.open("{quoted_text_stream}", std.fs.OpenMode.Read);\n'
             f'let r = std.result.capture(func() {{ '
             f'return std.io.read_exact(f, 100); }});\n'
             f'std.error.kind(std.result.error(r))\n'
@@ -336,7 +336,7 @@ def run_cases():
         check(
             "io file eof read",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "r");\n'
+            f'let f = std.fs.open("{quoted_stream}", std.fs.OpenMode.Read);\n'
             f'(std.io.read(f, 100)).length()\n'
             f'std.io.eof(f)\n'
             f'std.io.read(f, 100) == null\n'
@@ -346,12 +346,12 @@ def run_cases():
         check(
             "io copy",
             f'import std;\n'
-            f'let src = std.fs.open("{quoted_stream}", "r");\n'
-            f'let dst = std.fs.open("{quoted_stream_copy}", "w+");\n'
+            f'let src = std.fs.open("{quoted_stream}", std.fs.OpenMode.Read);\n'
+            f'let dst = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.WriteUpdate);\n'
             f'std.io.copy(src, dst)\n'
             f'std.io.close(dst)\n'
             f'std.io.close(src)\n'
-            f'let check = std.fs.open("{quoted_stream_copy}", "r");\n'
+            f'let check = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.Read);\n'
             f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}})) == "hello\\nworld\\n"\n'
             f'std.io.close(check)\n',
             stdout_all=["= 12", "= true", "= true", "= true", "= true"],
@@ -364,8 +364,8 @@ def run_cases():
             "io copy direction",
             f'import std;\n'
             f'std.fs.write_text("{quoted_copy_src}", "copied bytes");\n'
-            f'let src = std.fs.open("{quoted_copy_src}", "r");\n'
-            f'let dst = std.fs.open("{quoted_copy_dst}", "w");\n'
+            f'let src = std.fs.open("{quoted_copy_src}", std.fs.OpenMode.Read);\n'
+            f'let dst = std.fs.open("{quoted_copy_dst}", std.fs.OpenMode.Write);\n'
             'let n = std.io.copy(src, dst);\n'
             'let r = std.result.capture(func() { return '
             'std.io.copy(dst, src); });\n'
@@ -380,7 +380,7 @@ def run_cases():
         check(
             "io buffered read",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "r");\n'
+            f'let f = std.fs.open("{quoted_stream}", std.fs.OpenMode.Read);\n'
             f'let r = std.io.buffered(f, {{"size": 4}});\n'
             f'let c0: any = std.io.read(r, 2);\n'
             f'let c1: any = std.io.read(r, 2);\n'
@@ -405,11 +405,11 @@ def run_cases():
         check(
             "io buffered write close flush",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream_copy}", "w+");\n'
+            f'let f = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.WriteUpdate);\n'
             f'let w = std.io.buffered(f, {{"size": 4}});\n'
             f'std.io.write_text(w, "buffered data")\n'
             f'std.io.close(w)\n'
-            f'let check = std.fs.open("{quoted_stream_copy}", "r");\n'
+            f'let check = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.Read);\n'
             f'std.bytes.to_string(std.io.read_all(check, {{"limit": 100}}))\n'
             f'std.io.close(check)\n',
             stdout_all=["= 13", "= true", "= buffered data", "= true"],
@@ -417,7 +417,7 @@ def run_cases():
         check(
             "io seek tell",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "r");\n'
+            f'let f = std.fs.open("{quoted_stream}", std.fs.OpenMode.Read);\n'
             f'std.io.tell(f)\n'
             f'std.io.seek(f, 6, {{"whence": 0}})\n'
             f'std.io.tell(f)\n'
@@ -430,7 +430,7 @@ def run_cases():
         check(
             "io buffered seek tell",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "r");\n'
+            f'let f = std.fs.open("{quoted_stream}", std.fs.OpenMode.Read);\n'
             f'let b = std.io.buffered(f, {{"size": 4}});\n'
             f'std.io.tell(b)\n'
             f'let head: any = std.io.read(b, 2);\n'
@@ -445,10 +445,10 @@ def run_cases():
         check(
             "io file async",
             f'import std;\n'
-            f'let w = std.fs.open("{quoted_stream_copy}", "w+");\n'
+            f'let w = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.WriteUpdate);\n'
             f'await std.io.write_text_async(w, "file async data")\n'
             f'std.io.close(w)\n'
-            f'let r = std.fs.open("{quoted_stream_copy}", "r");\n'
+            f'let r = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.Read);\n'
             f'let first: any = await std.io.read_async(r, 4);\n'
             f'std.bytes.to_string(first)\n'
             f'(await std.io.read_async(r, 100)).length()\n'
@@ -463,7 +463,7 @@ def run_cases():
         check(
             "io file async pending",
             f'import std;\n'
-            f'let f = std.fs.open("{quoted_stream}", "r");\n'
+            f'let f = std.fs.open("{quoted_stream}", std.fs.OpenMode.Read);\n'
             f'let t = launch std.io.read_async(f, 4);\n'
             f'std.io.read(f, 1)\n',
             stderr="pending async operation",
@@ -521,7 +521,7 @@ def run_cases():
         quoted_handle = handle_path.replace("\\", "\\\\")
         check(
             "file handle seek from end via std.io",
-            f'let h = std.fs.open("{quoted_handle}", "w+");\n'
+            f'let h = std.fs.open("{quoted_handle}", std.fs.OpenMode.WriteUpdate);\n'
             'std.io.write_text(h, "hello");\n'
             'std.io.seek(h, -1, {"whence": 2});\n'
             'std.io.read_text(h, 1)\n',
@@ -529,7 +529,7 @@ def run_cases():
         )
         check(
             "file handle close invalidates copies via std.io",
-            f'let h = std.fs.open("{quoted_handle}", "r");\n'
+            f'let h = std.fs.open("{quoted_handle}", std.fs.OpenMode.Read);\n'
             "let g = h;\n"
             "std.io.close(h);\n"
             "std.io.read(g, 1)\n",
@@ -546,7 +546,7 @@ def run_cases():
             '  return {"write": write, "seek": seek, "read": read, '
             '"close": close};\n'
             "}\n"
-            f'let f = open_file("{quoted_handle}", "w+");\n'
+            f'let f = open_file("{quoted_handle}", std.fs.OpenMode.WriteUpdate);\n'
             'f["write"]("abcdef");\n'
             "f[\"seek\"](0);\n"
             "f[\"read\"](3);\n"
@@ -557,6 +557,10 @@ def run_cases():
               stderr="std.fs.open expects 2 or 3 arguments, got 1")
         fs_root = os.path.join(tmp, "fs-api")
         quoted_fs_root = fs_root.replace("\\", "\\\\").replace('"', '\\"')
+        check(
+            "std.fs open_mode parser",
+            'std.enum.tag(std.fs.open_mode("a+"))\n',
+            stdout="= std.fs.OpenMode.AppendUpdate")
         check(
             "std.fs mkdir stat and listdir options",
             "import std;\n"
@@ -766,9 +770,9 @@ def run_cases():
             'std.console.write_line("glob_recursive=" + kind(func() { return '
             'std.fs.glob(root + "/**/*.txt"); }));\n'
             'std.console.write_line("open_mode=" + kind(func() { return '
-            'std.fs.open(root + "/file.txt", "rb"); }));\n'
+            'std.fs.open_mode("rb"); }));\n'
             'std.console.write_line("open_option=" + kind(func() { return '
-            'std.fs.open(root + "/file.txt", "r", {"nope": 1}); }));\n'
+            'std.fs.open(root + "/file.txt", std.fs.OpenMode.Read, {"nope": 1}); }));\n'
             'std.console.write_line("mkdtemp_prefix=" + kind(func() { return '
             'std.fs.mkdtemp({"prefix": "a/b"}); }));\n',
             stdout_all=["read_missing=fs.not_found",
@@ -940,15 +944,18 @@ def run_cases():
             '  std.io.close(f);\n'
             '  return true;\n'
             '}\n'
-            'std.console.write_line("modes=" + str(ok("r")) + "," + str(ok("w")) + '
-            '"," + str(ok("a")) + "," + str(ok("r+")) + "," + '
-            'str(ok("w+")) + "," + str(ok("a+")));\n'
+            'std.console.write_line("modes=" + str(ok(std.fs.OpenMode.Read)) + "," + '
+            'str(ok(std.fs.OpenMode.Write)) + "," + '
+            'str(ok(std.fs.OpenMode.Append)) + "," + '
+            'str(ok(std.fs.OpenMode.ReadUpdate)) + "," + '
+            'str(ok(std.fs.OpenMode.WriteUpdate)) + "," + '
+            'str(ok(std.fs.OpenMode.AppendUpdate)));\n'
             'std.console.write_line("bad_rb=" + kind(func() { return '
-            'std.fs.open(path, "rb"); }));\n'
+            'std.fs.open_mode("rb"); }));\n'
             'std.console.write_line("bad_wb=" + kind(func() { return '
-            'std.fs.open(path, "wb"); }));\n'
+            'std.fs.open_mode("wb"); }));\n'
             'std.console.write_line("bad_rt=" + kind(func() { return '
-            'std.fs.open(path, "rt"); }));\n',
+            'std.fs.open_mode("rt"); }));\n',
             stdout_all=["modes=true,true,true,true,true,true",
                         "bad_rb=fs.invalid_mode", "bad_wb=fs.invalid_mode",
                         "bad_rt=fs.invalid_mode"],

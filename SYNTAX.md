@@ -3220,7 +3220,7 @@ std.error.message(error)
 ```text
 import std;
 func work() {
-  let h = std.fs.open("x", "w");
+  let h = std.fs.open("x", std.fs.OpenMode.Write);
   defer std.io.close(h);
   ...
 }

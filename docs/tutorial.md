@@ -2087,7 +2087,7 @@ std.io.close(handle)                              → bool
 
 ```text
 
-let h = std.fs.open("data.txt", "w+");
+let h = std.fs.open("data.txt", std.fs.OpenMode.WriteUpdate);
 std.io.write_text(h, "hello world");
 std.io.seek(h, 0, {"whence": 0});
 std.io.read_text(h, 5)
@@ -2108,7 +2108,7 @@ std.io.close(h)
 
 ```text
 func open_file(path) {
-  let h = std.fs.open(path, "r");
+  let h = std.fs.open(path, std.fs.OpenMode.Read);
 
   func read(n) { return std.io.read(h, n); }
   func seek(n) { return std.io.seek(h, n, {"whence": 0}); }
@@ -2175,8 +2175,8 @@ std.bytes.slice(bytes, start[, length]) → bytes
 std.bytes.concat(a, b)             → bytes
 std.bytes.hex(bytes)               → 十六进制字符串
 std.bytes.from_hex(text)            → bytes
-std.bytes.to_int(bytes, size, byteorder[, offset[, signed]]) → int
-std.bytes.from_int(value, size, byteorder) → bytes
+std.bytes.to_int(bytes, size, byteorder: std.bytes.ByteOrder[, offset[, signed]]) → int
+std.bytes.from_int(value, size, byteorder: std.bytes.ByteOrder) → bytes
 std.fs.read_bytes(path[, options])         → bytes
 std.fs.write_bytes(path, bytes[, options])  → int，覆盖写入
 std.fs.append_bytes(path, bytes[, options]) → int，追加写入
@@ -2203,15 +2203,15 @@ let c = std.bytes.from_string("abc");
 c[1] = 255;
 std.bytes.hex(c)                     → "61ff63"
 
-std.bytes.to_int(std.bytes.from_hex("78563412"), 4, "little")
+std.bytes.to_int(std.bytes.from_hex("78563412"), 4, std.bytes.ByteOrder.Little)
                                      → 305419896
-std.bytes.to_int(std.bytes.from_hex("78563412"), 4, "big")
+std.bytes.to_int(std.bytes.from_hex("78563412"), 4, std.bytes.ByteOrder.Big)
                                      → 2018915346
-std.bytes.to_int(std.bytes.from_hex("ffff"), 2, "little", 0, 1)
+std.bytes.to_int(std.bytes.from_hex("ffff"), 2, std.bytes.ByteOrder.Little, 0, true)
                                      → -1
-std.bytes.hex(std.bytes.from_int(305419896, 4, "little"))
+std.bytes.hex(std.bytes.from_int(305419896, 4, std.bytes.ByteOrder.Little))
                                      → "78563412"
-std.bytes.hex(std.bytes.from_int(-1, 2, "little"))
+std.bytes.hex(std.bytes.from_int(-1, 2, std.bytes.ByteOrder.Little))
                                      → "ffff"
 ```
 
@@ -2223,11 +2223,11 @@ std.bytes.hex(std.bytes.from_int(-1, 2, "little"))
 - 索引读取返回 `0..255` 的整数，索引赋值只接受 `0..255`；
 - `std.bytes.slice` 的 `start` / `length` 不能为负数，越界会截断；
 - `std.bytes.from_hex` 只接受偶数个十六进制数字，大小写均可；
-- `std.bytes.to_int` 的 `size` 为 1..8，`byteorder` 支持 `"little"` / `"big"`（也接受 `"le"` / `"be"`）；
-- `std.bytes.to_int` 的 `offset` 默认 0，`signed` 默认 0；`offset + size` 超出 buffer 会报错，不会静默截断；
-- `std.bytes.to_int(..., signed = 1)` 按二补码解释；无符号 64 位值超过 `int64` 上限时会报错；
+- `std.bytes.to_int` 的 `size` 为 1..8，`byteorder` 使用 `std.bytes.ByteOrder.Little` / `std.bytes.ByteOrder.Big`；
+- `std.bytes.to_int` 的 `offset` 默认 0，`signed` 默认 `false`；`offset + size` 超出 buffer 会报错，不会静默截断；
+- `std.bytes.to_int(..., signed = true)` 按二补码解释；无符号 64 位值超过 `int64` 上限时会报错；
 - `std.bytes.from_int` 的 `size` 为 1..8；值可以落在有符号下限到无符号上限之间，按低 `size` 字节编码；
-- 负数写入使用二补码，例如 `std.bytes.from_int(-1, 2, "little")` 得到 `ff ff`；
+- 负数写入使用二补码，例如 `std.bytes.from_int(-1, 2, std.bytes.ByteOrder.Little)` 得到 `ff ff`；
 - `std.bytes.to_string` 要求内容是合法 UTF-8 且不含 NUL，否则报错；
 - `std.fs.read_bytes` / `std.fs.write_bytes` / `std.fs.append_bytes` 不做文本 NUL 检查，写入函数返回实际写入的字节数；
 - `std.io.read_all(h)` 读取剩余全部内容，`std.io.read(h, n)` 最多读取 n 字节；
@@ -2532,7 +2532,7 @@ std.compress.inflate(bytes)       → bytes
 二进制文件读写：
 
 ```text
-let h = std.fs.open("data.bin", "r+");
+let h = std.fs.open("data.bin", std.fs.OpenMode.ReadUpdate);
 std.io.seek(h, 8, {"whence": 0});
 std.io.write_all(h, std.bytes.from_hex("00ff"));
 std.io.seek(h, 0, {"whence": 0});
@@ -2543,9 +2543,9 @@ std.io.close(h)
 读取固定宽度整数：
 
 ```text
-let h = std.fs.open("data.bin", "r");
-let magic = std.bytes.to_int(std.io.read_exact(h, 4), 4, "big");
-let length = std.bytes.to_int(std.io.read_exact(h, 4), 4, "little");
+let h = std.fs.open("data.bin", std.fs.OpenMode.Read);
+let magic = std.bytes.to_int(std.io.read_exact(h, 4), 4, std.bytes.ByteOrder.Big);
+let length = std.bytes.to_int(std.io.read_exact(h, 4), 4, std.bytes.ByteOrder.Little);
 std.io.close(h);
 ```
 

@@ -1249,6 +1249,9 @@ const TypeNode *udp_socket_type() { return type_builtin(TYPE_UDP_SOCKET); }
 const TypeNode *tensor_dtype_type() {
     return type_named("std.tensor", "DType");
 }
+const TypeNode *open_mode_type() {
+    return type_named("std.fs", "OpenMode");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -1663,7 +1666,10 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
     if (path == "std.io.buffered")
         return poly_builtin({stream_type, dict_any}, stream_type, 1);
     if (path == "std.fs.open")
-        return poly_builtin({text(), text(), dict_any}, file_type(), 1);
+        return poly_builtin({text(), open_mode_type(), dict_any},
+                            file_type(), 1);
+    if (path == "std.fs.open_mode")
+        return builtin_sig({text()}, open_mode_type());
     if (path == "std.fs.watch")
         return poly_builtin({text(), dict_any}, watcher_type(), 1);
 
@@ -2239,7 +2245,10 @@ const TypeNode *builtin_function_type(int functype) {
         case B_fs_exists:
             return builtin_sig({text()}, boolean());
         case B_fs_open:
-            return poly_builtin({text(), text(), dict_any}, file_type(), 1);
+            return poly_builtin({text(), open_mode_type(), dict_any},
+                                file_type(), 1);
+        case B_fs_open_mode:
+            return builtin_sig({text()}, open_mode_type());
         case B_input:
             return poly_builtin({text()}, type_nullable(text()), 1);
         case B_console_read_line:

@@ -720,7 +720,9 @@ enum bifs {
     B_net_address_family,
     /* Appended std.tensor dtype conversion helpers. */
     B_tensor_dtype_name,
-    B_tensor_dtype_from_string
+    B_tensor_dtype_from_string,
+    /* Appended std.fs open-mode parser. */
+    B_fs_open_mode
 };
 
 #endif

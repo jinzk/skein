@@ -1470,6 +1470,9 @@ void structtype_install_builtin_enums() {
     install("std.tensor", "DType",
             {"F32", "F64", "I32", "I64", "C64", "C128", "I8", "F16",
              "BF16", "I16"});
+    install("std.fs", "OpenMode",
+            {"Read", "Write", "Append", "ReadUpdate", "WriteUpdate",
+             "AppendUpdate"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

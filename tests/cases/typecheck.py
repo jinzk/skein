@@ -1779,7 +1779,7 @@ def run_cases():
           "  let cs: socket = s;\n"
           "  let u: udp_socket = std.net.udp_bind(\"127.0.0.1\", 0);\n"
           "  let cu: socket = u;\n"
-          "  let st: stream = std.fs.open(\"/tmp/x\", \"w\");\n"
+          "  let st: stream = std.fs.open(\"/tmp/x\", std.fs.OpenMode.Write);\n"
           "  let buf: stream = std.io.buffered(st, {\"size\": 1024});\n"
           "  let wt: websocket =\n"
           "    std.websocket.connect_async(\"ws://x\");\n"
@@ -1789,7 +1789,7 @@ def run_cases():
     check("file is a concrete stream handle",
           "import std;\n"
           "func check() {\n"
-          "  let f: file = std.fs.open(\"/tmp/x\", \"w\");\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", std.fs.OpenMode.Write);\n"
           "  let s: stream = f;\n"
           "}\n",
           not_stderr="type warning")
@@ -1798,7 +1798,7 @@ def run_cases():
           "import std;\n"
           "func check() {\n"
           "  let s: stream =\n"
-          "    std.io.buffered(std.fs.open(\"/tmp/x\", \"w\"), {\"size\": 4});\n"
+          "    std.io.buffered(std.fs.open(\"/tmp/x\", std.fs.OpenMode.Write), {\"size\": 4});\n"
           "  let f: file = s;\n"
           "}\n",
           stderr="type error: expected file, got stream")
@@ -1806,7 +1806,7 @@ def run_cases():
     check("file read and read_text nullable types",
           "import std;\n"
           "func check() {\n"
-          "  let f: file = std.fs.open(\"/tmp/x\", \"r\");\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", std.fs.OpenMode.Read);\n"
           "  let b: bytes? = std.io.read(f, 16);\n"
           "  let s: string? = std.io.read_text(f, 16);\n"
           "}\n",
@@ -1815,7 +1815,7 @@ def run_cases():
     check("file eof and close bool types",
           "import std;\n"
           "func check() {\n"
-          "  let f: file = std.fs.open(\"/tmp/x\", \"r\");\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", std.fs.OpenMode.Read);\n"
           "  let e: bool = std.io.eof(f);\n"
           "  let c: bool = std.io.close(f);\n"
           "}\n",
@@ -1825,7 +1825,7 @@ def run_cases():
           "import std;\n"
           "func check() {\n"
           "  let path = \"/tmp/x\";\n"
-          "  let f: file = std.fs.open(path, \"r\");\n"
+          "  let f: file = std.fs.open(path, std.fs.OpenMode.Read);\n"
           "  let t1: bytes? = std.io.read_async(f, 16);\n"
           "  let t2: bytes = std.fs.read_bytes_async(path, {});\n"
           "  let t3: string = std.fs.read_text_async(path, {});\n"
@@ -1879,7 +1879,7 @@ def run_cases():
     check("io read_async result type mismatch",
           "import std;\n"
           "func check() {\n"
-          "  let f: file = std.fs.open(\"/tmp/x\", \"r\");\n"
+          "  let f: file = std.fs.open(\"/tmp/x\", std.fs.OpenMode.Read);\n"
           "  let t: file = std.io.read_async(f, 16);\n"
           "}\n",
           stderr="type error: expected file, got bytes?")
@@ -1907,7 +1907,7 @@ def run_cases():
         check("removed fs read handle on opened file",
               'import std;\n'
               f'std.fs.write_text("{quoted_read_path}", "x");\n'
-              f'let f = std.fs.open("{quoted_read_path}", "r");\n'
+              f'let f = std.fs.open("{quoted_read_path}", std.fs.OpenMode.Read);\n'
               'std.fs.read(f, 16);\n',
               stderr="key not found")
     check("removed fs write handle name",

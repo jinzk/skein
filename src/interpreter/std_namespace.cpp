@@ -481,6 +481,7 @@ value_t *build_namespace_impl() {
             {"append_text", B_fs_append_text},
             {"exists", B_fs_exists},
             {"open", B_fs_open},
+            {"open_mode", B_fs_open_mode},
             {"listdir", B_fs_listdir},
             {"mkdir", B_fs_mkdir},
             {"remove", B_fs_remove},

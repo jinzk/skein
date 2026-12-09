@@ -892,6 +892,12 @@ struct value_t *call_builtin_inner(int functype,
                     (int)args.size());
             return NULL;
         }
+    } else if (functype == B_fs_open_mode) {
+        if (args.size() != 1) {
+            yyerror("std.fs.open_mode expects 1 argument, got %d",
+                    (int)args.size());
+            return NULL;
+        }
     } else if (functype == B_fs_watch) {
         if (args.empty() || args.size() > 2) {
             yyerror("std.fs.watch expects 1 or 2 arguments, got %d",
@@ -1460,7 +1466,8 @@ struct value_t *call_builtin_inner(int functype,
     /* Retained std.fs IDs and appended std.fs tasks. */
     if (functype == B_read_text || functype == B_write_text ||
         functype == B_fs_append_text || functype == B_fs_exists ||
-        functype == B_fs_open || functype == B_fs_read_text_async ||
+        functype == B_fs_open || functype == B_fs_open_mode ||
+        functype == B_fs_read_text_async ||
         functype == B_fs_write_text_async ||
         functype == B_fs_append_text_async || functype == B_fs_exists_async)
         return call_file_builtin(functype, args);

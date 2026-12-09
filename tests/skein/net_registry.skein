@@ -4,7 +4,7 @@ include "_support.skein";
 ts_test("connection registry tracks streams", func() {
   let directory = std.fs.mkdtemp({"prefix": "skein_net_registry_"});
   let path = std.path.join([directory, "connection.bin"]);
-  let file = std.fs.open(path, "w+");
+  let file = std.fs.open(path, std.fs.OpenMode.WriteUpdate);
   let registry = std.net.connection_registry();
 
   ts_eq(registry.size(), 0);

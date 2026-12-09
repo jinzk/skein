@@ -985,8 +985,8 @@ def check_extended_stdlib():
             f'std.fs.write_text("{rpc_in_path}", '
             '"{\\"id\\":1,\\"method\\":\\"add\\",\\"params\\":[2,3]}\\n'
             '{\\"id\\":2,\\"method\\":\\"nope\\",\\"params\\":[]}\\n", {"encoding": "utf-8"});\n'
-            f'let input = std.fs.open("{rpc_in_path}", "r");\n'
-            f'let output = std.fs.open("{rpc_out_path}", "w+");\n'
+            f'let input = std.fs.open("{rpc_in_path}", std.fs.OpenMode.Read);\n'
+            f'let output = std.fs.open("{rpc_out_path}", std.fs.OpenMode.WriteUpdate);\n'
             "let server = rpc.server(func(method, params) {\n"
             '  if (method == "add") { return params[0] + params[1]; }\n'
             '  std.error.fail!("unknown method " + method);\n'

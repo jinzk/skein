@@ -205,6 +205,32 @@ static bool valid_file_mode(const std::string &mode) {
            mode == "w+" || mode == "a+";
 }
 
+static const char *file_mode_variant_name(const std::string &mode) {
+    if (mode == "r") return "Read";
+    if (mode == "w") return "Write";
+    if (mode == "a") return "Append";
+    if (mode == "r+") return "ReadUpdate";
+    if (mode == "w+") return "WriteUpdate";
+    if (mode == "a+") return "AppendUpdate";
+    return NULL;
+}
+
+static bool file_mode_from_enum(struct value_t *value, std::string &mode) {
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.fs", "OpenMode", variant))
+        return false;
+    const std::string &name =
+        ((enum_value_t *)value)->def->variants[(size_t)variant].name;
+    if (name == "Read") mode = "r";
+    else if (name == "Write") mode = "w";
+    else if (name == "Append") mode = "a";
+    else if (name == "ReadUpdate") mode = "r+";
+    else if (name == "WriteUpdate") mode = "w+";
+    else if (name == "AppendUpdate") mode = "a+";
+    else return false;
+    return true;
+}
+
 
 struct value_t *call_file_builtin(
     int functype, const std::vector<struct value_t *> &args) {
@@ -298,14 +324,13 @@ struct value_t *call_file_builtin(
             struct value_t *options = NULL;
             if (!skein_fs::check_arg_count(args, 2, 3) ||
                 !skein_fs::require_string(args[0], "path", path) ||
-                !skein_fs::require_string(args[1], "mode", mode) ||
                 !skein_fs::get_options_arg(args, 2, options, "std.fs.open") ||
                 !skein_fs::validate_options(options, "std.fs.open", {}))
                 break;
-            if (!valid_file_mode(mode)) {
+            if (!file_mode_from_enum(args[1], mode)) {
                 skein_fs::raise_error(
                     "fs.invalid_mode",
-                    "mode must be one of r, w, a, r+, w+, a+");
+                    "mode must be std.fs.OpenMode");
                 break;
             }
             std::string error;
@@ -321,6 +346,24 @@ struct value_t *call_file_builtin(
                 skein_fs::report_message_error(error, "cannot open file");
             else
                 ret = new_file_value(file, resolved);
+            break;
+        }
+        case B_fs_open_mode: {
+            std::string mode;
+            if (!skein_fs::check_arg_count(args, 1, 1) ||
+                !skein_fs::require_string(args[0], "mode", mode))
+                break;
+            if (!valid_file_mode(mode)) {
+                skein_fs::raise_error(
+                    "fs.invalid_mode",
+                    "mode must be one of r, w, a, r+, w+, a+");
+                break;
+            }
+            ret = builtin_enum_value("std.fs", "OpenMode",
+                                     file_mode_variant_name(mode));
+            if (!ret)
+                skein_fs::raise_error("fs.invalid_mode",
+                                      "std.fs.OpenMode is not registered");
             break;
         }
         case B_fs_read_text_async: {

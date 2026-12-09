@@ -733,7 +733,7 @@ writer:   func(record)                                    // 自定义输出，�
 ```text
 import std;
 func work() {
-  let h = std.fs.open("x", "r");
+  let h = std.fs.open("x", std.fs.OpenMode.Read);
   defer std.io.close(h);
 
   ...
@@ -2416,7 +2416,7 @@ std.console.write_line(x + y);
 ```text
 import std;
 
-let f = std.fs.open("data.bin", "r");
+let f = std.fs.open("data.bin", std.fs.OpenMode.Read);
 defer std.io.close(f);
 
 std.io.readable(f)        // true
@@ -2457,7 +2457,7 @@ std.io.close(s);
 
 ```text
 import std;
-let f = std.fs.open("data.bin", "r");
+let f = std.fs.open("data.bin", std.fs.OpenMode.Read);
 
 let first = await std.io.read_async(f, 4096);
 let rest = await std.io.read_async(f, 4096);
@@ -2467,7 +2467,7 @@ std.io.close(f);
 
 ```text
 import std;
-let f = std.fs.open("out.bin", "w+");
+let f = std.fs.open("out.bin", std.fs.OpenMode.WriteUpdate);
 
 let n = await std.io.write_async(f, std.bytes.from_string("hello"));
 std.io.close(f);
@@ -2563,6 +2563,7 @@ std.fs.append_bytes(path, data, options = {})  → int
 std.fs.append_text(path, text, options = {})   → int
 std.fs.exists(path)                            → bool
 std.fs.open(path, mode, options = {})          → file
+std.fs.open_mode(text)                          → std.fs.OpenMode
 std.fs.listdir(path, options = {})             → list[string]
 std.fs.stat(path, options = {})                → dict
 std.fs.mkdir(path, options = {})               → bool
@@ -2586,7 +2587,18 @@ watcher.close()                                → bool
 `recursive` / `missing_ok`（`remove`）、`overwrite`（`rename` / `copy`）、
 `recursive`（`copy` / `glob`）和 `prefix`（`mkdtemp`）。
 
-`open` 的 `mode` 只能是 `r`、`w`、`a`、`r+`、`w+`、`a+`；文件流始终是二进制，
+`open` 的 `mode` 使用 `std.fs.OpenMode`：
+
+```text
+std.fs.OpenMode.Read          // r
+std.fs.OpenMode.Write         // w
+std.fs.OpenMode.Append        // a
+std.fs.OpenMode.ReadUpdate    // r+
+std.fs.OpenMode.WriteUpdate   // w+
+std.fs.OpenMode.AppendUpdate  // a+
+```
+
+动态模式字符串通过 `std.fs.open_mode(text)` 转换。文件流始终是二进制，
 文本通过 `std.io.read_text` / `std.io.write_text` 显式处理。旧名 `read_file` /
 `write_file` / `append_file`、`std.fs.read` 等句柄操作、`temp_dir` 和 `remove_all`
 均已移除；`std.fs.path_*` 也已移除，路径字符串操作请改用 `std.path.*`。
@@ -5489,8 +5501,8 @@ options:
 
 ```text
 import std;
-let input = std.fs.open("requests.jsonl", "r");
-let output = std.fs.open("responses.jsonl", "w+");
+let input = std.fs.open("requests.jsonl", std.fs.OpenMode.Read);
+let output = std.fs.open("responses.jsonl", std.fs.OpenMode.WriteUpdate);
 
 let server = rpc.server(handler, {
   "input": input,
@@ -6466,6 +6478,7 @@ std.fs.append_bytes
 std.fs.append_text
 std.fs.exists
 std.fs.open
+std.fs.open_mode
 std.fs.read_bytes_async
 std.fs.read_text_async
 std.fs.write_bytes_async

@@ -913,6 +913,8 @@ value_t *build_namespace_impl() {
             {"close", B_db_close},
             {"migrate", B_db_migrate},
             {"pool", B_db_pool},
+            {"drivers", B_db_drivers},
+            {"available", B_db_available},
         })));
 #endif
 #ifdef SKEIN_ENABLE_TLS

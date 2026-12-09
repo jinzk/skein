@@ -153,4 +153,19 @@ ts_test("sqlite pool relative path resolves at acquire", func() {
   std.fs.remove(temp, {"recursive": true, "missing_ok": true});
 });
 
+ts_test("db driver introspection", func() {
+  let drivers = std.db.drivers();
+  let names = ["sqlite", "postgres", "mysql"];
+  for (let name in names) {
+    let found = false;
+    for (let driver in drivers) {
+      if (driver == name) {
+        found = true;
+      }
+    }
+    ts_eq(found, std.db.available(name));
+  }
+  ts_false(std.db.available("nope"));
+});
+
 ts_finish();

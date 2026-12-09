@@ -776,6 +776,55 @@ struct value_t *db_migrate(const std::vector<struct value_t *> &args) {
     return result;
 }
 
+struct value_t *db_drivers(const std::vector<struct value_t *> &args) {
+    if (!args.empty()) {
+        yyerror("std.db.drivers expects no arguments");
+        return NULL;
+    }
+    struct list_value_t *list = newlistval();
+#ifdef SKEIN_ENABLE_SQLITE
+    list->payload->items.push_back(newstrval("sqlite"));
+#endif
+#ifdef SKEIN_ENABLE_POSTGRES
+    list->payload->items.push_back(newstrval("postgres"));
+#endif
+#ifdef SKEIN_ENABLE_MYSQL
+    list->payload->items.push_back(newstrval("mysql"));
+#endif
+    return (struct value_t *)list;
+}
+
+struct value_t *db_available(const std::vector<struct value_t *> &args) {
+    if (args.size() != 1 || !args[0] || args[0]->type != T_string) {
+        yyerror("std.db.available expects a driver string");
+        return NULL;
+    }
+    const std::string driver =
+        ((struct string_value_t *)args[0])->value;
+    if (driver == "sqlite") {
+#ifdef SKEIN_ENABLE_SQLITE
+        return newboolval(true);
+#else
+        return newboolval(false);
+#endif
+    }
+    if (driver == "postgres" || driver == "postgresql") {
+#ifdef SKEIN_ENABLE_POSTGRES
+        return newboolval(true);
+#else
+        return newboolval(false);
+#endif
+    }
+    if (driver == "mysql" || driver == "mariadb") {
+#ifdef SKEIN_ENABLE_MYSQL
+        return newboolval(true);
+#else
+        return newboolval(false);
+#endif
+    }
+    return newboolval(false);
+}
+
 struct value_t *db_close(const std::vector<struct value_t *> &args) {
     if (args.size() != 1) {
         yyerror("std.db.close expects one database handle");
@@ -830,6 +879,10 @@ struct value_t *call_db_builtin(
             return db_migrate(args);
         case B_db_pool:
             return db_pool_create(args);
+        case B_db_drivers:
+            return db_drivers(args);
+        case B_db_available:
+            return db_available(args);
         default:
             yyerror("unknown db function");
             return NULL;

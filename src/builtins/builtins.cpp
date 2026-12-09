@@ -739,6 +739,8 @@ struct value_t *call_builtin_inner(int functype,
 #ifdef SKEIN_ENABLE_DB
     if (functype >= B_db_open && functype <= B_db_pool)
         return call_db_builtin(functype, args);
+    if (functype == B_db_drivers || functype == B_db_available)
+        return call_db_builtin(functype, args);
 #endif
     if (functype >= B_compress_gzip && functype <= B_compress_inflate)
         return call_compress_builtin(functype, args);

@@ -4815,8 +4815,15 @@ std.db.begin(db) / std.db.commit(db) / std.db.rollback(db)
 std.db.close(db)
 std.db.migrate(db, migrations[, options]) -> {applied, current}
 std.db.pool(path_or_uri, options = {}) -> pool
+std.db.drivers() -> list[string]
+std.db.available(driver) -> bool
 pool.acquire() / pool.release(db) / pool.stats() / pool.close()
 ```
+
+- `std.db.drivers()` 返回当前构建可用的 driver，例如
+  `["sqlite", "postgres", "mysql"]`；
+- `std.db.available(driver)` 接受 `"sqlite"`、`"postgres"` / `"postgresql"`、
+  `"mysql"` / `"mariadb"`，其他名称返回 `false`；
 
 - 值可以是 int / float / bool / string / bytes / null；
 - SQLite / MySQL / MariaDB 参数占位符是 `?`；PostgreSQL 使用原生
@@ -5021,7 +5028,8 @@ store.backend -> string
 - SQLite 表结构为 `(key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`；
 - RocksDB / LevelDB 使用目录作为数据库，`rocksdb://` / `leveldb://` 后是目录路径；
 - `scan` 按 key 字典序返回，prefix 和 limit 可选；
-- `kv.drivers()` 返回当前构建可用的后端，例如
+- `kv.drivers()` 使用 `std.db.available("sqlite")` 判断 SQLite，避免在只启用
+  PostgreSQL/MySQL 的构建中误报 `sqlite`；返回当前构建可用的后端，例如
   `["sqlite", "rocksdb", "leveldb"]`；对应 `store.backend` 为 `"sqlite"`、
   `"rocksdb"` 或 `"leveldb"`；
 - `open_options` 接收并返回 SQLite 的 dict；`kv.open` 的 `options` 也只接受 dict；
@@ -6979,6 +6987,8 @@ std.db.rollback
 std.db.close
 std.db.migrate
 std.db.pool
+std.db.drivers
+std.db.available
 
 std.compress.gzip
 std.compress.gunzip

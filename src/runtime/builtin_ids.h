@@ -768,7 +768,10 @@ enum bifs {
     B_kv_leveldb_scan,
     B_kv_leveldb_count,
     B_kv_leveldb_clear,
-    B_kv_leveldb_close
+    B_kv_leveldb_close,
+    /* Appended std.db driver introspection. */
+    B_db_drivers,
+    B_db_available
 };
 
 #endif

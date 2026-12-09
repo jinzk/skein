@@ -5691,11 +5691,17 @@ def run_cases():
                 unified_h2_proc.wait(timeout=5)
 
         check(
-            "std http protocol validation",
+            "std http rejects string protocol",
             "import std;\n"
             'std.http.get("http://127.0.0.1:1/", '
             '{"protocol": "bogus"});\n',
-            stderr="unknown protocol",
+            stderr="protocol must be std.http.Protocol",
+        )
+        check(
+            "std http protocol value validation",
+            "import std;\n"
+            'std.http.protocol("bogus");\n',
+            stderr="std.http.protocol must be",
         )
         check(
             "std http http1 rejects settings",

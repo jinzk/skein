@@ -1191,6 +1191,24 @@ MatchResult match_type(const TypeNode *actual, const TypeNode *expected) {
         return MatchResult::Mismatch;
 
     if (actual->kind == TYPE_NAMED) {
+        /* Named types built from annotations may carry the importing file as
+         * their source (selective imports).  Resolve both sides to their
+         * declared definitions before comparing identities. */
+        structtype_lookup_result actual_lookup;
+        structtype_lookup_result expected_lookup_named;
+        if (lookup_named_type(actual, actual_lookup) &&
+            lookup_named_type(expected, expected_lookup_named) &&
+            actual_lookup.structure && expected_lookup_named.structure) {
+            if (actual_lookup.structure != expected_lookup_named.structure)
+                return MatchResult::Mismatch;
+            if (actual->args.size() != expected->args.size())
+                return MatchResult::Mismatch;
+            for (std::size_t i = 0; i < actual->args.size(); ++i) {
+                if (!type_equal(actual->args[i], expected->args[i]))
+                    return MatchResult::Mismatch;
+            }
+            return MatchResult::Ok;
+        }
         if (structtype_named_types_equal(actual->source.c_str(),
                                          actual->name.c_str(),
                                          expected->source.c_str(),

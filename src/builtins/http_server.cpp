@@ -1949,7 +1949,13 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     value_t *worker_count = dupval(args[1]);
     value_t *script = newstrval(bootstrap.path.c_str());
     value_t *pool_options = (value_t *)newdictval();
-    dict_set(pool_options, "protocol", newstrval("hybrid"));
+    value_t *pool_protocol =
+        builtin_enum_value("std.ipc", "Protocol", "Hybrid");
+    if (!pool_protocol) {
+        yyerror("std.ipc.Protocol is not registered");
+        return NULL;
+    }
+    dict_set(pool_options, "protocol", pool_protocol);
     std::vector<value_t *> pool_args{worker_count, script, pool_options};
     value_t *pool = call_worker_builtin(B_worker_pool, pool_args);
     freeval(worker_count);

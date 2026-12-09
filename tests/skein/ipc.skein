@@ -24,9 +24,9 @@ ts_test("ipc stream frame roundtrip", func() {
   let file = std.fs.open(path, std.fs.OpenMode.WriteUpdate);
   ipc.write_frame(
     file, {"id": 1, "ok": true}, std.bytes.from_string("payload"),
-    {"protocol": "hybrid"});
+    {"protocol": std.ipc.Protocol.Hybrid});
   std.io.seek(file, 0, {"whence": std.io.SeekWhence.Set});
-  let received = ipc.read_frame(file, {"protocol": "hybrid"});
+  let received = ipc.read_frame(file, {"protocol": std.ipc.Protocol.Hybrid});
   ts_eq(received["frame"]["id"], 1);
   ts_eq(received["frame"]["body_len"], 7);
   ts_eq(std.bytes.to_string(received["body"]), "payload");
@@ -61,15 +61,15 @@ ts_test("ipc frame limits", func() {
   ts_error(func() {
     ipc.write_frame(
       file, {"id": 1}, std.bytes.from_string("payload"),
-      {"protocol": "hybrid", "max_body_bytes": 4});
+      {"protocol": std.ipc.Protocol.Hybrid, "max_body_bytes": 4});
   }, "max_body_bytes");
 
   ipc.write_frame(
     file, {"id": 1}, std.bytes.from_string("payload"),
-    {"protocol": "hybrid"});
+    {"protocol": std.ipc.Protocol.Hybrid});
   std.io.seek(file, 0, {"whence": std.io.SeekWhence.Set});
   ts_error(func() {
-    ipc.read_frame(file, {"protocol": "hybrid", "max_body_bytes": 4});
+    ipc.read_frame(file, {"protocol": std.ipc.Protocol.Hybrid, "max_body_bytes": 4});
   }, "max_body_bytes");
 
   std.io.close(file);
@@ -96,6 +96,13 @@ ts_test("ipc line limit", func() {
   std.io.close(file);
   std.fs.remove(path);
   std.fs.remove(directory, {"recursive": true});
+});
+
+ts_test("ipc protocol parser", func() {
+  ts_eq(std.enum.tag(ipc.protocol("jsonl")), "std.ipc.Protocol.Jsonl");
+  ts_eq(std.enum.tag(ipc.protocol("hybrid")), "std.ipc.Protocol.Hybrid");
+  ts_eq(ipc.protocol_name(std.ipc.Protocol.Hybrid), "hybrid");
+  ts_error(func() { ipc.protocol("nope"); }, "protocol must be");
 });
 
 ts_finish();

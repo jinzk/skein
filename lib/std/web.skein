@@ -336,6 +336,32 @@ package web {
     return ((hash % 10000) / 10000.0) < rate;
   }
 
+  export func stack_paths(text: string): std.web.StackPaths {
+    if (text == "full") {
+      return std.web.StackPaths.Full;
+    }
+    if (text == "base") {
+      return std.web.StackPaths.Base;
+    }
+    if (text == "none") {
+      return std.web.StackPaths.None;
+    }
+    std.error.fail!("web stack_paths must be \"full\", \"base\" or \"none\"");
+  }
+
+  export func stack_paths_name(paths: std.web.StackPaths): string {
+    if (paths == std.web.StackPaths.Full) {
+      return "full";
+    }
+    if (paths == std.web.StackPaths.Base) {
+      return "base";
+    }
+    if (paths == std.web.StackPaths.None) {
+      return "none";
+    }
+    std.error.fail!("web stack_paths must be std.web.StackPaths");
+  }
+
   export func error_log(options = {}) {
     let logger = std.dict.get(options, "logger", null);
     if (logger == null) {
@@ -366,12 +392,16 @@ package web {
     if (sample_rate < 0.0 || sample_rate > 1.0) {
       std.error.fail!("web.error_log sample_rate must be in 0..1");
     }
-    let stack_paths = std.dict.get(options, "stack_paths", "full");
-    if (stack_paths != "full" && stack_paths != "base" &&
-        stack_paths != "none") {
+    let stack_paths_mode =
+      std.dict.get(options, "stack_paths", std.web.StackPaths.Full)
+      as std.web.StackPaths;
+    if (stack_paths_mode != std.web.StackPaths.Full &&
+        stack_paths_mode != std.web.StackPaths.Base &&
+        stack_paths_mode != std.web.StackPaths.None) {
       std.error.fail!(
-        "web.error_log stack_paths must be full, base, or none");
+        "web.error_log stack_paths must be std.web.StackPaths");
     }
+    let stack_paths = stack_paths_name(stack_paths_mode);
     return func(req, response) {
       let status = std.dict.get(response, "status", 0);
       if (status < 500) {

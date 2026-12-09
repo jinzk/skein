@@ -176,9 +176,19 @@ package rpc {
     }
   }
 
+  func _protocol(options): string {
+    let protocol = std.dict.get(
+      options, "protocol", std.ipc.Protocol.Jsonl) as std.ipc.Protocol;
+    if (protocol != std.ipc.Protocol.Jsonl &&
+        protocol != std.ipc.Protocol.Hybrid) {
+      std.error.fail!("rpc protocol must be std.ipc.Protocol");
+    }
+    return ipc.protocol_name(protocol);
+  }
+
   // Wrap an existing process_io transport and consume its ready frame.
   export func connect(io, options = {}) {
-    let protocol = std.dict.get(options, "protocol", "jsonl");
+    let protocol = _protocol(options);
     let channel = ipc.connect(io, options);
     if (std.dict.get(options, "ready", true)) {
       _handshake(
@@ -203,7 +213,7 @@ package rpc {
 
   // Spawn a child process with std.ipc and wrap it as an owning connection.
   export func spawn(command, options = {}) {
-    let protocol = std.dict.get(options, "protocol", "jsonl");
+    let protocol = _protocol(options);
     let timeout_ms = std.dict.get(options, "timeout_ms", 5000);
     let channel = ipc.spawn(command, options);
     let opened = std.result.capture(func() {
@@ -227,7 +237,7 @@ package rpc {
   }
 
   func _connection(channel, options, owns, reopen) {
-    let protocol = std.dict.get(options, "protocol", "jsonl");
+    let protocol = _protocol(options);
     let state = {
       "protocol": protocol,
       "next_id": 1,
@@ -708,7 +718,7 @@ package rpc {
     let stats = {
       "served": 0,
       "errors": 0,
-      "protocol": std.dict.get(options, "protocol", "jsonl")
+      "protocol": _protocol(options)
     };
     return Server {
       _serve: func() {
@@ -753,10 +763,7 @@ package rpc {
     if (std.type.kind_of(handler) != "function" && std.type.kind_of(handler) != "builtin") {
       std.error.fail!("rpc handler must be callable");
     }
-    let protocol = std.dict.get(options, "protocol", "jsonl");
-    if (protocol != "jsonl" && protocol != "hybrid") {
-      std.error.fail!("rpc server supports protocol \"jsonl\" or \"hybrid\"");
-    }
+    let protocol = _protocol(options);
     let hybrid = protocol == "hybrid";
     let input = std.dict.get(options, "input", std.io.stdin);
     let output = std.dict.get(options, "output", std.io.stdout);

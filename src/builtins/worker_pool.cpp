@@ -775,17 +775,18 @@ value_t *call_worker_builtin(
                 const std::string key =
                     ((string_value_t *)entry.first)->value;
                 if (key == "protocol") {
-                    if (entry.second->type != T_string) {
-                        yyerror("std.worker.pool protocol must be a string");
+                    std::string variant;
+                    if (!builtin_enum_arg_name(entry.second, "std.ipc",
+                                               "Protocol", variant)) {
+                        yyerror("std.worker.pool protocol must be "
+                                "std.ipc.Protocol");
                         return NULL;
                     }
-                    const std::string protocol =
-                        ((string_value_t *)entry.second)->value;
-                    if (protocol == "hybrid")
+                    if (variant == "Hybrid") {
                         pool->hybrid = true;
-                    else if (protocol != "jsonl") {
-                        yyerror("std.worker.pool: unknown protocol %s",
-                                protocol.c_str());
+                    } else if (variant != "Jsonl") {
+                        yyerror("std.worker.pool protocol must be "
+                                "std.ipc.Protocol");
                         return NULL;
                     }
                     continue;

@@ -5050,6 +5050,8 @@ let ip = web.client_ip(req, {
 - `web.access_log` 返回 `before` / `after` middleware，按请求输出结构化
   access log（request id、trace id、span id、method、path、status、latency、
   bytes、client ip）。
+- `web.stack_paths(text)` 把 `"full"` / `"base"` / `"none"` 转成
+  `std.web.StackPaths`；`web.stack_paths_name(paths)` 返回字符串；
 - `web.error_log([options])` 是 after middleware，对 5xx 响应输出结构化错误
   日志，包含 request id、trace id、span id、路径、状态和截断后的响应 body。
   对 `route.dispatch` 捕获的错误额外写 `error_kind`、`error_message`、
@@ -5057,7 +5059,8 @@ let ip = web.client_ip(req, {
   可读 `stack_text`；stack 只写日志，不写响应 body。选项：`logger`、
   `max_body`（默认 4096）、`stack`（默认 `true`）、`max_frames`（默认 64）、
   `sample_rate`（默认 `1.0`，按 `trace_id` / `request_id` 稳定采样）、
-  `stack_paths`（`full` / `base` / `none`，默认 `full`）。授权 debug 请求还
+  `stack_paths`（`std.web.StackPaths.Full` / `Base` / `None`，默认 `Full`）。
+  配置字符串用 `web.stack_paths("full" / "base" / "none")` 转换；授权 debug 请求还
   会带 `debug: true` 和 `debug_events`。
 - `web.debug(options)` 返回 `{before, after}` 请求级 debug middleware：
   `before` 检查小写化的 `X-Skein-Debug` 头（可用 `header` 改名）是否等于
@@ -5372,6 +5375,8 @@ API：
 ```text
 ipc.connect(io[, options]) -> Channel
 ipc.spawn(command[, options]) -> Channel
+ipc.protocol(text) -> std.ipc.Protocol
+ipc.protocol_name(protocol) -> string
 channel.send(frame[, body])
 channel.receive([timeout_ms]) -> {frame, body}
 channel.close()
@@ -5389,12 +5394,15 @@ ipc.shared_state(path[, options]) -> SharedState   // POSIX only
 `options`：
 
 ```text
-protocol   "jsonl"（默认）或 "hybrid"
+protocol   std.ipc.Protocol.Jsonl（默认）或 std.ipc.Protocol.Hybrid
 encode     func(frame) -> string，自定义编码
 decode     func(string) -> dict，自定义解码
 max_line_bytes   单个 frame 行上限，默认 16 MiB
 max_body_bytes   hybrid body 上限，默认 64 MiB
 ```
+
+配置字符串通过 `ipc.protocol("jsonl" / "hybrid")` 转换；
+`ipc.protocol_name(protocol)` 返回对应的字符串。
 
 规则：
 
@@ -5496,7 +5504,7 @@ rpc.serve(func(method, params, body) {
     return {"value": params[0], "body": body};
   }
   std.error.fail!("unknown method " + method);
-}, {"protocol": "hybrid"}) -> served
+}, {"protocol": std.ipc.Protocol.Hybrid}) -> served
 ```
 
 - 自动发送 ready 帧；hybrid 额外带 `"protocol":"hybrid"`；
@@ -5601,7 +5609,7 @@ let conn = rpc.spawn("skein", {"args": ["worker.skein"]});
 
 // 或复用已有管道：
 let io = std.process.spawn_pipe("skein", {"args": ["worker.skein"]});
-let conn2 = rpc.connect(io, {"protocol": "jsonl"});
+let conn2 = rpc.connect(io, {"protocol": std.ipc.Protocol.Jsonl});
 
 conn is RpcClient;   // true
 

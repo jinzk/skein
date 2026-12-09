@@ -2,12 +2,34 @@ package ipc {
   import std;
   import std._ipc_shared as shared_native;
 
-  func _protocol(options): string {
-    let protocol = std.dict.get(options, "protocol", "jsonl");
-    if (protocol != "jsonl" && protocol != "hybrid") {
-      std.error.fail!("ipc supports protocol \"jsonl\" or \"hybrid\"");
+  export func protocol(text: string): std.ipc.Protocol {
+    if (text == "jsonl") {
+      return std.ipc.Protocol.Jsonl;
     }
-    return protocol;
+    if (text == "hybrid") {
+      return std.ipc.Protocol.Hybrid;
+    }
+    std.error.fail!("ipc protocol must be \"jsonl\" or \"hybrid\"");
+  }
+
+  export func protocol_name(protocol: std.ipc.Protocol): string {
+    if (protocol == std.ipc.Protocol.Jsonl) {
+      return "jsonl";
+    }
+    if (protocol == std.ipc.Protocol.Hybrid) {
+      return "hybrid";
+    }
+    std.error.fail!("ipc protocol must be std.ipc.Protocol");
+  }
+
+  func _protocol(options): string {
+    let protocol = std.dict.get(
+      options, "protocol", std.ipc.Protocol.Jsonl) as std.ipc.Protocol;
+    if (protocol != std.ipc.Protocol.Jsonl &&
+        protocol != std.ipc.Protocol.Hybrid) {
+      std.error.fail!("ipc protocol must be std.ipc.Protocol");
+    }
+    return protocol_name(protocol);
   }
 
   func _encode(frame, options): string {

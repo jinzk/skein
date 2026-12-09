@@ -942,14 +942,14 @@ def check_extended_stdlib():
                 "    return {\"value\": params[0], \"body\": body};\n"
                 "  }\n"
                 "  std.error.fail!(\"unknown method \" + method);\n"
-                "}, {\"protocol\": \"hybrid\"});\n"
+                "}, {\"protocol\": std.ipc.Protocol.Hybrid});\n"
             )
         rpc_hybrid_path = rpc_hybrid_script.replace("\\", "\\\\")
         check(
             "std.rpc hybrid serve",
             "import std;\n"
             f'let pool = std.worker.pool(1, "{rpc_hybrid_path}", '
-            '{"protocol": "hybrid"});\n'
+            '{"protocol": std.ipc.Protocol.Hybrid});\n'
             'let reply = std.result.unwrap(pool.call_bytes('
             '"echo", ["ok"], std.bytes.from_string("payload")));\n'
             'std.console.write(reply["value"]);\n'
@@ -1068,7 +1068,7 @@ def check_extended_stdlib():
             f'let piped = std.process.spawn_pipe("{binary_path}", '
             f'{{"args": ["{rpc_hybrid_path}"]}});\n'
             'let conn = rpc.connect(piped["io"], '
-            '{"protocol": "hybrid"});\n'
+            '{"protocol": std.ipc.Protocol.Hybrid});\n'
             'let reply = std.result.unwrap(conn.call_bytes('
             '"echo", ["ok"], std.bytes.from_string("payload")));\n'
             'std.console.write("value=" + reply["value"]);\n'
@@ -1393,7 +1393,7 @@ def check_extended_stdlib():
             "std.worker hybrid call_bytes",
             "import std;\n"
             f'let pool = std.worker.pool(1, "{hybrid_path}", '
-            '{"protocol": "hybrid"});\n'
+            '{"protocol": std.ipc.Protocol.Hybrid});\n'
             'let reply = std.result.unwrap(std.worker.call_bytes('
             'pool, "echo", [7], std.bytes.from_string("raw-body-123")));\n'
             'std.console.write(reply["value"]);\n'
@@ -1405,7 +1405,7 @@ def check_extended_stdlib():
             "std.worker hybrid submit_bytes",
             "import std;\n"
             f'let pool = std.worker.pool(1, "{hybrid_path}", '
-            '{"protocol": "hybrid"});\n'
+            '{"protocol": std.ipc.Protocol.Hybrid});\n'
             'let job = std.worker.submit_bytes('
             'pool, "echo", [9], std.bytes.from_string("two"));\n'
             'let reply = std.result.unwrap(std.worker.wait(job));\n'

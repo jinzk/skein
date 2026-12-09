@@ -1487,6 +1487,8 @@ void structtype_install_builtin_enums() {
     install("std.config", "Format", {"Json", "Toml"});
     install("std.config", "MergeConflict", {"Overwrite", "Error"});
     install("std.tls", "ClientAuth", {"None", "Optional", "Required"});
+    install("std.ipc", "Protocol", {"Jsonl", "Hybrid"});
+    install("std.web", "StackPaths", {"Full", "Base", "None"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

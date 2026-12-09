@@ -206,7 +206,7 @@ ts_test("error log redacts stack paths", func() {
     "level": "debug",
     "name": "test"
   });
-  let middleware = web.error_log({"logger": logger, "stack_paths": "base"});
+  let middleware = web.error_log({"logger": logger, "stack_paths": std.web.StackPaths.Base});
   middleware(ts_web_stack_request(), {"status": 500, "body": "boom"});
   logger.flush();
 
@@ -227,7 +227,7 @@ ts_test("error log can omit stack paths", func() {
     "level": "debug",
     "name": "test"
   });
-  let middleware = web.error_log({"logger": logger, "stack_paths": "none"});
+  let middleware = web.error_log({"logger": logger, "stack_paths": std.web.StackPaths.None});
   middleware(ts_web_stack_request(), {"status": 500, "body": "boom"});
   logger.flush();
 
@@ -291,7 +291,14 @@ ts_test("error log options are validated", func() {
   }, "sample_rate must be in 0..1");
   ts_error(func() {
     web.error_log({"stack_paths": "relative"});
-  }, "stack_paths must be full, base, or none");
+  }, "stack_paths must be std.web.StackPaths");
+});
+
+ts_test("web stack_paths parser", func() {
+  ts_eq(std.enum.tag(web.stack_paths("base")), "std.web.StackPaths.Base");
+  ts_eq(std.enum.tag(web.stack_paths("none")), "std.web.StackPaths.None");
+  ts_eq(web.stack_paths_name(std.web.StackPaths.Full), "full");
+  ts_error(func() { web.stack_paths("nope"); }, "stack_paths must be");
 });
 
 ts_test("route error stack reaches error log", func() {

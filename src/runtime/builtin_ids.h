@@ -745,8 +745,8 @@ enum bifs {
     /* Appended std.http SameSite parser and name helper. */
     B_http_same_site,
     B_http_same_site_name,
-    /* Appended private std._web_body multipart parser. */
-    B_web_body_multipart,
+    /* Appended public std.http multipart parser. */
+    B_http_multipart,
     /* Appended private std._kv_rocks backend. */
     B_kv_rocks_available,
     B_kv_rocks_open,
@@ -771,7 +771,9 @@ enum bifs {
     B_kv_leveldb_close,
     /* Appended std.db driver introspection. */
     B_db_drivers,
-    B_db_available
+    B_db_available,
+    /* Appended std.bytes.find. */
+    B_bytes_find
 };
 
 #endif

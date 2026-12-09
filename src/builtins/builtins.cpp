@@ -755,7 +755,7 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_http_same_site ||
         functype == B_http_same_site_name)
         return call_http_builtin(functype, args);
-    if (functype == B_web_body_multipart)
+    if (functype == B_http_multipart)
         return call_web_body_builtin(functype, args);
     if (functype >= B_kv_rocks_available &&
         functype <= B_kv_rocks_close)
@@ -1433,6 +1433,8 @@ struct value_t *call_builtin_inner(int functype,
                functype == B_linalg_cholesky ||
                functype == B_linalg_lstsq) {
         /* Internal linalg builtins validate their own arity. */
+    } else if (functype == B_bytes_find) {
+        /* std.bytes.find validates its own 2-or-3 argument form. */
     } else if (args.size() != 1) {
         yyerror("built-in function expects 1 argument, got %d", (int)args.size());
         return NULL;
@@ -1520,6 +1522,8 @@ struct value_t *call_builtin_inner(int functype,
         return call_text_builtin(functype, args);
     if ((functype >= B_bytes_from_string && functype <= B_append_bytes) ||
         functype == B_bytes_byte_order)
+        return call_bytes_builtin(functype, args);
+    if (functype == B_bytes_find)
         return call_bytes_builtin(functype, args);
     if (functype >= B_deque_new && functype <= B_deque_to_list)
         return call_deque_builtin(functype, args);

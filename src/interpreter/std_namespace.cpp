@@ -109,6 +109,7 @@ value_t *build_namespace_impl() {
         {"get", B_bytes_get},
         {"slice", B_bytes_slice},
         {"concat", B_bytes_concat},
+        {"find", B_bytes_find},
         {"hex", B_bytes_hex},
         {"from_hex", B_bytes_from_hex},
         {"to_int", B_bytes_to_int},
@@ -896,6 +897,7 @@ value_t *build_namespace_impl() {
             {"protocol_name", B_http_protocol_name},
             {"same_site", B_http_same_site},
             {"same_site_name", B_http_same_site_name},
+            {"multipart", B_http_multipart},
 #ifdef SKEIN_ENABLE_HTTP2
             {"h2_session", B_http2_h2_session},
 #endif
@@ -972,11 +974,6 @@ value_t *build_namespace_impl() {
             {"output", B_log_output},
             {"timezone", B_log_timezone},
             {"on_error", B_log_on_error},
-        })));
-    root->payload->items.push_back(std::make_pair(
-        newstrval("_web_body"),
-        builtin_module({
-            {"multipart", B_web_body_multipart},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("_kv_rocks"),

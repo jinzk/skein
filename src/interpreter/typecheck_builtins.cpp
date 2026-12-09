@@ -2230,6 +2230,10 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig(
                 {type_builtin(TYPE_BYTES), type_builtin(TYPE_BYTES)},
                 type_builtin(TYPE_BYTES));
+        case B_bytes_find:
+            return poly_builtin(
+                {type_builtin(TYPE_BYTES), any_type(), integer()},
+                integer(), 1);
         case B_bytes_hex:
             return builtin_sig({type_builtin(TYPE_BYTES)}, text());
         case B_bytes_from_hex:

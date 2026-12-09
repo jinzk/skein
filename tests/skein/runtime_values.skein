@@ -92,4 +92,14 @@ ts_test("std math round negative halves down", func() {
   ts_eq(std.math.round(-1.4), -1);
 });
 
+ts_test("std bytes find", func() {
+  let data = std.bytes.from_string("abc\r\n--BOUND\r\ndef");
+  ts_eq(std.bytes.find(data, std.bytes.from_string("\r\n--BOUND")), 3);
+  ts_eq(std.bytes.find(data, "BOUND"), 7);
+  ts_eq(std.bytes.find(data, "BOUND", 8), -1);
+  ts_eq(std.bytes.find(data, ""), 0);
+  ts_error(func() { std.bytes.find(data, "x", -1); },
+           "non-negative");
+});
+
 ts_finish();

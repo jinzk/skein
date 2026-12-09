@@ -2,11 +2,13 @@
 
 #include "ast.h"
 #include "builtin_ids.h"
+#include "http.h"
 #include "valuetype.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -68,7 +70,7 @@ static bool read_int_option(struct value_t *options, const char *key,
     if (!value)
         return true;
     if (value->type != T_int || ((int_value_t *)value)->value < minimum) {
-        yyerror("std._web_body.multipart %s must be an integer >= %lld",
+        yyerror("std.http.multipart %s must be an integer >= %lld",
                 key, minimum);
         return false;
     }
@@ -218,15 +220,31 @@ static void append_field(struct value_t *fields, const std::string &name,
 static struct value_t *parse_multipart(struct value_t *body_value,
                                        struct value_t *content_type_value,
                                        struct value_t *options);
+static struct value_t *parse_request_multipart(struct value_t *request,
+                                               struct value_t *options);
 
 } // namespace
 
 struct value_t *call_web_body_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     switch (functype) {
-        case B_web_body_multipart: {
+        case B_http_multipart: {
+            if (args.empty()) {
+                yyerror("std.http.multipart expects a request or body");
+                return nullptr;
+            }
+            if (args[0] && args[0]->type == T_dict) {
+                if (args.size() > 2) {
+                    yyerror("std.http.multipart request form expects "
+                            "request and optional options");
+                    return nullptr;
+                }
+                struct value_t *options =
+                    args.size() == 2 ? args[1] : nullptr;
+                return parse_request_multipart(args[0], options);
+            }
             if (args.size() < 2 || args.size() > 3) {
-                yyerror("std._web_body.multipart expects body, content type "
+                yyerror("std.http.multipart expects body, content type "
                         "and optional options");
                 return nullptr;
             }
@@ -246,15 +264,15 @@ static struct value_t *parse_multipart(struct value_t *body_value,
                                        struct value_t *content_type_value,
                                        struct value_t *options) {
     if (!body_value || body_value->type != T_bytes) {
-        yyerror("std._web_body.multipart body must be bytes");
+        yyerror("std.http.multipart body must be bytes");
         return nullptr;
     }
     if (!content_type_value || content_type_value->type != T_string) {
-        yyerror("std._web_body.multipart content type must be a string");
+        yyerror("std.http.multipart content type must be a string");
         return nullptr;
     }
     if (options && options->type != T_dict) {
-        yyerror("std._web_body.multipart options must be a dict");
+        yyerror("std.http.multipart options must be a dict");
         return nullptr;
     }
 
@@ -264,12 +282,12 @@ static struct value_t *parse_multipart(struct value_t *body_value,
     parameter_list type_params;
     parse_parameters(content_type, type_params);
     if (lower_ascii(trim_ascii(type_params.main)) != "multipart/form-data") {
-        yyerror("std._web_body.multipart expects multipart/form-data");
+        yyerror("std.http.multipart expects multipart/form-data");
         return nullptr;
     }
     const std::string *boundary = find_parameter(type_params, "boundary");
     if (!boundary || boundary->empty()) {
-        yyerror("std._web_body.multipart missing boundary");
+        yyerror("std.http.multipart missing boundary");
         return nullptr;
     }
 
@@ -288,7 +306,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
     const std::string delimiter = "--" + *boundary;
     std::size_t position = body.find(delimiter);
     if (position == std::string::npos) {
-        yyerror("std._web_body.multipart boundary not found");
+        yyerror("std.http.multipart boundary not found");
         return nullptr;
     }
 
@@ -306,7 +324,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
     while (true) {
         if (position + 2 > body.size()) {
             freeval(result);
-            yyerror("std._web_body.multipart truncated body");
+            yyerror("std.http.multipart truncated body");
             return nullptr;
         }
         if (body.compare(position, 2, "--") == 0) {
@@ -314,7 +332,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
         }
         if (body.compare(position, 2, "\r\n") != 0) {
             freeval(result);
-            yyerror("std._web_body.multipart malformed boundary");
+            yyerror("std.http.multipart malformed boundary");
             return nullptr;
         }
         position += 2;
@@ -322,13 +340,13 @@ static struct value_t *parse_multipart(struct value_t *body_value,
         const std::size_t headers_end = body.find("\r\n\r\n", position);
         if (headers_end == std::string::npos) {
             freeval(result);
-            yyerror("std._web_body.multipart missing part headers");
+            yyerror("std.http.multipart missing part headers");
             return nullptr;
         }
         const std::size_t headers_size = headers_end - position;
         if ((long long)headers_size > limits.max_header_bytes) {
             freeval(result);
-            yyerror("std._web_body.multipart part headers too large");
+            yyerror("std.http.multipart part headers too large");
             return nullptr;
         }
 
@@ -347,7 +365,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
             const std::size_t colon = line.find(':');
             if (colon == std::string::npos) {
                 freeval(result);
-                yyerror("std._web_body.multipart malformed part header");
+                yyerror("std.http.multipart malformed part header");
                 return nullptr;
             }
             const std::string header_name =
@@ -358,7 +376,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
                 if (!read_content_disposition(header_value, field_name,
                                               filename, has_filename)) {
                     freeval(result);
-                    yyerror("std._web_body.multipart invalid "
+                    yyerror("std.http.multipart invalid "
                             "content-disposition");
                     return nullptr;
                 }
@@ -372,7 +390,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
         }
         if (!has_disposition || field_name.empty()) {
             freeval(result);
-            yyerror("std._web_body.multipart part missing name");
+            yyerror("std.http.multipart part missing name");
             return nullptr;
         }
 
@@ -381,7 +399,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
         const std::size_t next = body.find(marker, content_start);
         if (next == std::string::npos) {
             freeval(result);
-            yyerror("std._web_body.multipart missing final boundary");
+            yyerror("std.http.multipart missing final boundary");
             return nullptr;
         }
         const std::string part_content =
@@ -390,7 +408,7 @@ static struct value_t *parse_multipart(struct value_t *body_value,
         ++part_count;
         if (part_count > limits.max_parts) {
             freeval(result);
-            yyerror("std._web_body.multipart too many parts");
+            yyerror("std.http.multipart too many parts");
             return nullptr;
         }
 
@@ -398,12 +416,12 @@ static struct value_t *parse_multipart(struct value_t *body_value,
             ++file_count;
             if (file_count > limits.max_files) {
                 freeval(result);
-                yyerror("std._web_body.multipart too many files");
+                yyerror("std.http.multipart too many files");
                 return nullptr;
             }
             if ((long long)part_content.size() > limits.max_file_bytes) {
                 freeval(result);
-                yyerror("std._web_body.multipart file too large");
+                yyerror("std.http.multipart file too large");
                 return nullptr;
             }
             struct value_t *file = (struct value_t *)newdictval();
@@ -419,12 +437,12 @@ static struct value_t *parse_multipart(struct value_t *body_value,
             ++field_count;
             if (field_count > limits.max_fields) {
                 freeval(result);
-                yyerror("std._web_body.multipart too many fields");
+                yyerror("std.http.multipart too many fields");
                 return nullptr;
             }
             if ((long long)part_content.size() > limits.max_field_bytes) {
                 freeval(result);
-                yyerror("std._web_body.multipart field too large");
+                yyerror("std.http.multipart field too large");
                 return nullptr;
             }
             append_field(fields, field_name, part_content);
@@ -433,6 +451,80 @@ static struct value_t *parse_multipart(struct value_t *body_value,
         position = next + marker.size();
     }
 
+    return result;
+}
+
+static struct value_t *parse_request_multipart(struct value_t *request,
+                                               struct value_t *options) {
+    if (options && options->type != T_dict) {
+        yyerror("std.http.multipart options must be a dict");
+        return nullptr;
+    }
+    long long limit = 16 * 1024 * 1024;
+    if (!read_int_option(options, "max_bytes", 0, limit))
+        return nullptr;
+
+    std::string data;
+    struct value_t *body = dict_get(request, "body");
+    if (body && body->type == T_bytes) {
+        data = ((bytes_value_t *)body)->value.read();
+    } else if (body && body->type == T_string) {
+        data = ((string_value_t *)body)->value;
+    } else if (body && body->type != T_null) {
+        yyerror("std.http.multipart req.body must be bytes");
+        return nullptr;
+    }
+
+    if (data.empty()) {
+        struct value_t *reader_value = dict_get(request, "body_reader");
+        if (reader_value) {
+            std::shared_ptr<request_body> reader;
+            if (!get_request_body_value(reader_value, reader))
+                return nullptr;
+            while (true) {
+                struct value_t *chunk = nullptr;
+                bool done = false;
+                if (!reader->next(chunk, done)) {
+                    freeval(chunk);
+                    return nullptr;
+                }
+                if (done) {
+                    freeval(chunk);
+                    break;
+                }
+                if (!chunk || chunk->type != T_bytes) {
+                    freeval(chunk);
+                    yyerror("std.http.multipart body chunks must be bytes");
+                    return nullptr;
+                }
+                data += ((bytes_value_t *)chunk)->value.read();
+                freeval(chunk);
+                if ((long long)data.size() > limit) {
+                    yyerror("std.http.multipart body exceeds max_bytes");
+                    return nullptr;
+                }
+            }
+        }
+    }
+    if ((long long)data.size() > limit) {
+        yyerror("std.http.multipart body exceeds max_bytes");
+        return nullptr;
+    }
+
+    struct value_t *content_type = nullptr;
+    struct value_t *headers = dict_get(request, "headers");
+    struct value_t *header =
+        headers ? dict_get(headers, "content-type") : nullptr;
+    if (header && header->type == T_string)
+        content_type = dupval(header);
+    else
+        content_type = newstrval("");
+
+    struct value_t *body_value = newbytesval(std::move(data));
+    struct value_t *result =
+        parse_multipart(body_value, content_type, options);
+    freeval(body_value);
+    freeval(content_type);
     return result;
 }
 

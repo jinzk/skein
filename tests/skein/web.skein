@@ -562,6 +562,12 @@ ts_test("body multipart parser and upload", func() {
   ts_eq(parsed["files"][0]["filename"], "../a.txt");
   ts_eq(std.bytes.to_string(parsed["files"][0]["data"]), "file-data");
 
+  let direct = std.http.multipart(req);
+  ts_eq(direct["fields"]["title"], "hello");
+  let low = std.http.multipart(
+    req["body"], req["headers"]["content-type"]);
+  ts_eq(low["files"][0]["filename"], "../a.txt");
+
   let directory = std.fs.mkdtemp({"prefix": "skein_web_upload_"});
   let uploaded = web.upload_files(req, directory);
   let path = uploaded["files"][0]["path"];

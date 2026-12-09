@@ -1,6 +1,5 @@
 package web {
   import std;
-  import std._web_body as body_native;
 
   export enum StackPaths {
     Full;
@@ -285,10 +284,8 @@ package web {
     _body_options(options, "web.multipart_body");
     _body_require_type(req, "multipart/form-data", options,
                        "web.multipart_body");
-    let data = _request_body(req, options, "web.multipart_body");
-    let content_type = _content_type(req);
     let parsed = std.result.capture(func() {
-      return body_native.multipart(data, content_type, options);
+      return std.http.multipart(req, options);
     });
     if (std.result.is_err(parsed)) {
       _body_fail("web.invalid_multipart",

@@ -260,6 +260,42 @@ struct value_t *call_bytes_builtin(
             ret = newbytesval(std::move(data));
             break;
         }
+        case B_bytes_find: {
+            if (args.size() < 2 || args.size() > 3 ||
+                !args[0] || args[0]->type != T_bytes) {
+                yyerror("bytes_find expects bytes, needle and optional start");
+                break;
+            }
+            std::string needle;
+            if (args[1] && args[1]->type == T_bytes) {
+                needle = ((struct bytes_value_t *)args[1])->value.read();
+            } else if (args[1] && args[1]->type == T_string) {
+                needle = ((struct string_value_t *)args[1])->value;
+            } else {
+                yyerror("bytes_find needle must be bytes or string");
+                break;
+            }
+            long long start = 0;
+            if (args.size() == 3) {
+                if (!args[2] || args[2]->type != T_int ||
+                    ((struct int_value_t *)args[2])->value < 0) {
+                    yyerror("bytes_find start must be a non-negative integer");
+                    break;
+                }
+                start = ((struct int_value_t *)args[2])->value;
+            }
+            const std::string &data =
+                ((struct bytes_value_t *)args[0])->value.read();
+            if ((unsigned long long)start > data.size()) {
+                ret = newintval(-1);
+                break;
+            }
+            const size_t found = data.find(needle, (size_t)start);
+            ret = newintval(found == std::string::npos
+                                ? -1
+                                : (long long)found);
+            break;
+        }
         case B_bytes_hex: {
             if (arg->type != T_bytes) {
                 yyerror("bytes_hex expects bytes, got %s", typename_of(arg));

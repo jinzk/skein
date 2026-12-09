@@ -2233,6 +2233,26 @@ a.to_list();
 - dtype 是运行时元数据，不产生 `i16` / `f32` 标量类型；f16/bf16/f32 读取时已按存储精度舍入，再扩展为 `float`；
 - 当前不提供 `a[i] = value` 语法；使用 `a = a.set(i, value)` 或 `let b = a.set(i, value)`。
 
+### std.bytes.find
+
+`std.bytes.find` 在 bytes 中按字节查找子串：
+
+```skein
+let data = std.bytes.from_string("abc\r\n--BOUND\r\ndef");
+let at = std.bytes.find(data, "\r\n--BOUND"); // 3
+let next = std.bytes.find(data, "BOUND", at + 1); // -1
+```
+
+```text
+std.bytes.find(haystack, needle[, start]) -> int
+```
+
+- `haystack` 必须是 bytes；`needle` 可以是 bytes 或 string；
+- `start` 是可选的非负字节偏移；
+- 返回第一次匹配的 byte index，未找到返回 `-1`；
+- 不做 UTF-8 解码，二进制安全；
+- 空 `needle` 返回 `start`（`start` 超出范围时返回 `-1`）。
+
 ### std.bytes.ByteOrder
 
 `std.bytes` 的字节序参数使用 enum：
@@ -3702,6 +3722,28 @@ return {
 所有服务端响应都会自动补充 `X-Request-Id`，handler 显式设置时以 handler
 为准。handler 返回 null 或抛出错误时，`std.server` 会返回统一的
 JSON 500 错误。
+
+Multipart 请求体：
+
+```skein
+let parsed = std.http.multipart(req);
+parsed["fields"];   // dict
+parsed["files"];    // list[{name, filename, content_type, data, size}]
+```
+
+```text
+std.http.multipart(req[, options]) -> {fields: dict, files: list}
+std.http.multipart(body, content_type[, options]) -> {fields: dict, files: list}
+```
+
+- request 形式读取 `req["body"]`，启用 `stream_request_body` 时自动 drain
+  `body_reader`；
+- 原始字节形式适合在自定义协议/测试中复用解析器；
+- `options` 支持 `max_bytes`、`max_parts`、`max_fields`、`max_files`、
+  `max_field_bytes`、`max_file_bytes`、`max_header_bytes`；
+- 同名重复字段变成 list；文件内容保持在 `data` bytes 中，不负责写磁盘；
+- 文件名保留原始值，安全 basename / 路径穿越防护由上传层负责；
+- 解析失败抛运行时错误；`web.multipart_body` 会包装为 `web.invalid_multipart`。
 
 JSON 响应 helper：
 
@@ -6774,6 +6816,7 @@ std.http.protocol
 std.http.protocol_name
 std.http.same_site
 std.http.same_site_name
+std.http.multipart
 std.http.listen
 std.http.listen_tls
 std.http.h2_session
@@ -6906,6 +6949,7 @@ std.bytes.length
 std.bytes.get
 std.bytes.slice
 std.bytes.concat
+std.bytes.find
 std.bytes.hex
 std.bytes.from_hex
 std.bytes.to_int

@@ -98,7 +98,7 @@ func check_results() {
     norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
     weight_1: identity,
     weight_2: identity,
-    activation: "relu"
+    activation: std.nn.Activation.Relu
   };
   let out = block.forward(std.tensor.from_list([[1.0, 2.0]]));
   if (std.tensor.shape(out)[0] != 1) {

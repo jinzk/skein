@@ -134,7 +134,7 @@ let block = TransformerBlock {
   norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
   weight_1: wm,
   weight_2: wm,
-  activation: "gelu"
+  activation: std.nn.Activation.Gelu
 };
 let block_input = std.tensor.rand([8, 128]);
 let block_ms = time_ms(func() { block.forward(block_input); }, iterations);

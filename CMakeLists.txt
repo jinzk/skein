@@ -489,7 +489,7 @@ add_library(skein_builtins STATIC
   src/builtins/fs_extra.cpp
   src/builtins/fs_watch.cpp
   src/builtins/http.cpp
-  src/builtins/web_body.cpp
+  src/builtins/http_multipart.cpp
   src/builtins/kv_rocks.cpp
   src/builtins/kv_leveldb.cpp
   src/builtins/http_server.cpp

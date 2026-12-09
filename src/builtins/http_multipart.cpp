@@ -1,4 +1,4 @@
-#include "web_body.h"
+#include "http_multipart.h"
 
 #include "ast.h"
 #include "builtin_ids.h"
@@ -225,7 +225,7 @@ static struct value_t *parse_request_multipart(struct value_t *request,
 
 } // namespace
 
-struct value_t *call_web_body_builtin(
+struct value_t *call_http_multipart_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     switch (functype) {
         case B_http_multipart: {

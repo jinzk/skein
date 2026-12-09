@@ -29,7 +29,7 @@
 #include "http2.h"
 #include "kv_rocks.h"
 #include "kv_leveldb.h"
-#include "web_body.h"
+#include "http_multipart.h"
 #include "websocket.h"
 #include "builtins_io.h"
 #include "builtins_script.h"
@@ -756,7 +756,7 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_http_same_site_name)
         return call_http_builtin(functype, args);
     if (functype == B_http_multipart)
-        return call_web_body_builtin(functype, args);
+        return call_http_multipart_builtin(functype, args);
     if (functype >= B_kv_rocks_available &&
         functype <= B_kv_rocks_close)
         return call_kv_rocks_builtin(functype, args);

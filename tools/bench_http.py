@@ -63,7 +63,7 @@ def build_server(mode, workers, requests, strategy, worker_path):
         }[strategy]
         lines.append(f'  "strategy": {strategy_literal},\n')
     lines.extend([
-        '  "protocol": "auto",\n',
+        '  "protocol": std.http.Protocol.Auto,\n',
         '  "listen": {"host": "127.0.0.1", "port": 0},\n',
         f'  "entry": {{"script": "{escape_skein_path(worker_path)}", '
         f'"func": "handle"}},\n',

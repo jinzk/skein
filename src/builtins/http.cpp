@@ -3551,6 +3551,26 @@ static http_protocol_config make_http_protocol_config(
     return result;
 }
 
+bool http_protocol_name_from_enum(value_t *value, std::string &out) {
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.http", "Protocol", variant))
+        return false;
+    const std::string name = builtin_enum_variant_name(value);
+    if (name == "Auto") {
+        out = "auto";
+        return true;
+    }
+    if (name == "Http1") {
+        out = "http1";
+        return true;
+    }
+    if (name == "Http2") {
+        out = "http2";
+        return true;
+    }
+    return false;
+}
+
 static std::string read_protocol_option(value_t *options, value_t *server,
                                         const std::string &fallback) {
     value_t *value = options ? dict_get(options, "protocol") : nullptr;
@@ -3558,14 +3578,9 @@ static std::string read_protocol_option(value_t *options, value_t *server,
         value = server ? dict_get(server, "protocol") : nullptr;
     if (!value)
         return fallback;
-    if (value->type != T_string) {
-        yyerror("protocol must be a string: \"auto\", \"http1\" or \"http2\"");
-        return {};
-    }
-    std::string protocol = ((string_value_t *)value)->value;
-    if (protocol != "auto" && protocol != "http1" && protocol != "http2") {
-        yyerror("unknown protocol %s (expected auto, http1 or http2)",
-                protocol.c_str());
+    std::string protocol;
+    if (!http_protocol_name_from_enum(value, protocol)) {
+        yyerror("protocol must be std.http.Protocol");
         return {};
     }
     return protocol;
@@ -4530,6 +4545,10 @@ value_t *http_close(const std::vector<value_t *> &args) {
 
 } // namespace
 
+bool http_protocol_name_from_value(value_t *value, std::string &out) {
+    return http_protocol_name_from_enum(value, out);
+}
+
 value_t *new_header_values_dict() {
     return make_header_values_dict();
 }
@@ -4977,6 +4996,40 @@ void http_shutdown() {
     pool_shutdown();
 }
 
+static value_t *http_parse_protocol(const std::vector<value_t *> &args) {
+    if (args.size() != 1) {
+        yyerror("std.http.protocol expects 1 argument");
+        return nullptr;
+    }
+    if (!args[0] || args[0]->type != T_string) {
+        yyerror("std.http.protocol expects a string");
+        return nullptr;
+    }
+    const std::string text = ((string_value_t *)args[0])->value;
+    if (text == "auto")
+        return builtin_enum_value("std.http", "Protocol", "Auto");
+    if (text == "http1")
+        return builtin_enum_value("std.http", "Protocol", "Http1");
+    if (text == "http2")
+        return builtin_enum_value("std.http", "Protocol", "Http2");
+    yyerror("std.http.protocol must be \"auto\", \"http1\" or \"http2\"");
+    return nullptr;
+}
+
+static value_t *http_protocol_name_value(
+    const std::vector<value_t *> &args) {
+    if (args.size() != 1) {
+        yyerror("std.http.protocol_name expects 1 argument");
+        return nullptr;
+    }
+    std::string name;
+    if (!http_protocol_name_from_value(args[0], name)) {
+        yyerror("std.http.protocol_name expects std.http.Protocol");
+        return nullptr;
+    }
+    return newstrval(name.c_str());
+}
+
 struct value_t *call_http_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     switch (functype) {
@@ -5020,6 +5073,10 @@ struct value_t *call_http_builtin(
             return http_set_cookie(args);
         case B_http_server:
             return http_server_create(args);
+        case B_http_protocol:
+            return http_parse_protocol(args);
+        case B_http_protocol_name:
+            return http_protocol_name_value(args);
         default:
             yyerror("unknown http function");
             return NULL;

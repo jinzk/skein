@@ -31,7 +31,7 @@ def main():
             "let srv = std.http.server({\n"
             '  "model": std.server.Model.Threads,\n'
             '  "strategy": std.server.Strategy.Dispatch,\n'
-            '  "protocol": "auto",\n'
+            '  "protocol": std.http.Protocol.Auto,\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
             '  "workers": 2,\n'

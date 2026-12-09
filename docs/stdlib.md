@@ -3053,7 +3053,7 @@ std.io.close(stream);
 - 服务端返回 `101` 时，响应 dict 包含 `"upgraded": true` 和 `"socket"`；
 - `std.http.upgrade(request[, headers])` 发送 `101 Switching Protocols` 并返回原始 stream；
 - 升级后的读写使用 `std.io`；
-- `upgrade` 只适用于 HTTP/1.1；`protocol: "http2"` 时显式报错，HTTP/2 extended CONNECT 尚未实现。
+- `upgrade` 只适用于 HTTP/1.1；`protocol: std.http.Protocol.Http2` 时显式报错，HTTP/2 extended CONNECT 尚未实现。
 
 WebSocket：
 
@@ -3122,8 +3122,8 @@ close  → {"type": std.websocket.MessageType.Close, "code": int, "reason": stri
 统一 server 模型：
 
 ```text
-std.server.new(config) → HttpServer      // 推荐入口
-std.http.server(config) → HttpServer     // 兼容入口，行为一致
+std.server.new(config) → HttpServer      // 推荐入口，protocol 是字符串
+std.http.server(config) → HttpServer     // 内置 HTTP 入口，protocol 是 std.http.Protocol
 ```
 
 服务端先选模型，再选策略，最后选协议：
@@ -3133,6 +3133,10 @@ model     std.server.Model.Fiber / Threads / Processes   // 默认 Fiber
 strategy  std.server.Strategy.Auto / Dispatch / ReusePort // 默认 Auto
 protocol  "auto" / "http1" / "http2" / 自定义协议名        // 默认 "auto"
 ```
+
+`std.server.new` 的 `protocol` 保持字符串，以支持 `register_protocol` 的
+自定义协议；`std.http.server` 只承载内置 HTTP，使用
+`std.http.Protocol.Auto` / `Http1` / `Http2`。
 
 - `model` 决定 handler 在哪里执行：`Fiber` 在当前事件循环中用 `handler` 函数，
   `Threads` / `Processes` 使用 `entry` 指定的 worker 脚本；
@@ -3745,20 +3749,23 @@ return {
 
 ```text
 import std;
-let r = std.http.get(url, {"protocol": "auto", "decompress": true});
+let r = std.http.get(url, {"protocol": std.http.Protocol.Auto, "decompress": true});
 ```
 
 | `protocol` | 行为 |
 | --- | --- |
-| `auto`（默认） | HTTPS 先用 ALPN 协商；HTTP 先按 HTTP/1.1 请求，失败后再探测 h2c 并以 HTTP/2 重试 |
-| `http1` | 强制 HTTP/1.1 |
-| `http2` | 强制 HTTP/2；HTTPS 未协商出 `h2` 时报错，HTTP 使用 h2c prior knowledge |
+| `std.http.Protocol.Auto`（默认） | HTTPS 先用 ALPN 协商；HTTP 先按 HTTP/1.1 请求，失败后再探测 h2c 并以 HTTP/2 重试 |
+| `std.http.Protocol.Http1` | 强制 HTTP/1.1 |
+| `std.http.Protocol.Http2` | 强制 HTTP/2；HTTPS 未协商出 `h2` 时报错，HTTP 使用 h2c prior knowledge |
+
+配置字符串通过 `http.protocol("auto" / "http1" / "http2")` 转换；
+`http.protocol_name(protocol)` 返回对应字符串。
 
 - HTTPS 的 `auto` 探测只建立独立连接，不会重复发送业务请求；
 - HTTP 的 `auto` 首次失败后才探测 h2c；h2c 服务会在处理 HTTP/1.1 字节前拒绝
   连接，因此重试不会重复执行非幂等请求；探测结果按 origin 缓存；
 - `body_stream` 是一次性生成器，`auto` 不会在失败后重试；h2c 流式上传需显式
-  指定 `protocol: "http2"`；
+  指定 `protocol: std.http.Protocol.Http2`；
 - `http1` 下传 `settings` 或 `max_connections` 会报错；
 - `http2` 下传 `follow_redirects`、`max_redirects` 或 `upgrade` 会报错；
 - HTTP/2 不支持自动重定向，避免静默忽略选项；
@@ -3783,7 +3790,7 @@ let r = std.http.get(url, {
 - 跨 origin 重定向会删除 `Authorization` / `Cookie`；
 - 重定向时删除 `Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`Upgrade`；
 - `body_stream` 无法重放：`301/302/303` 会丢弃 body，`307/308` 会报错；
-- 仅 HTTP/1.1 支持；`protocol: "http2"` 时这些选项会报错。
+- 仅 HTTP/1.1 支持；`protocol: std.http.Protocol.Http2` 时这些选项会报错。
 
 Cookie：
 
@@ -3871,7 +3878,8 @@ s["max_connections"] = 100;
 - `std.http.accept` / `accept_async` 也使用 server dict 中的限制；
 - HTTP/2 的 `max_header_bytes` 映射为 `settings.max_header_list_size`；
   `max_headers` 保留给 HTTP/1.1；
-- `settings` 和 `max_connections` 仅在 `protocol: "http2"` 下有效。
+- `settings` 和 `max_connections` 仅在
+  `protocol: std.http.Protocol.Http2` 下有效。
 
 统一客户端 API：
 
@@ -3902,7 +3910,7 @@ std.console.write(str(a["status"]) + " " + a["protocol"]);
 std.console.write(std.bytes.to_string(a["body"]));
 
 let b = std.http.post("https://example.com/echo", "payload",
-                      {"protocol": "http2"});
+                      {"protocol": std.http.Protocol.Http2});
 let c = await std.http.get_async("https://example.com/async");
 ```
 
@@ -3914,7 +3922,7 @@ let responses = std.http.request_many([
   {"url": "https://example.com/a"},
   {"url": "https://example.com/b", "method": "POST", "body": "payload"},
   {"url": "https://example.com/c", "method": "PUT", "body": "x"}
-], {"protocol": "http2"});
+], {"protocol": std.http.Protocol.Http2});
 
 let responses2 = await std.http.request_many_async([
   {"url": "https://example.com/d"},
@@ -3950,8 +3958,8 @@ srv.start();
 
 规则：
 
-- `protocol: "http2"` 的 `http://` 使用 h2c prior knowledge；
-- `protocol: "http2"` 的 `https://` 通过 TLS ALPN 协商 `h2`，未协商成功会报错；
+- `protocol: std.http.Protocol.Http2` 的 `http://` 使用 h2c prior knowledge；
+- `protocol: std.http.Protocol.Http2` 的 `https://` 通过 TLS ALPN 协商 `h2`，未协商成功会报错；
 - 客户端 `auto` 在 HTTPS 上按 ALPN 结果选择协议，在明文上先走 HTTP/1.1、
   失败后探测 h2c 并重试；
 - 统一 server 的 `protocol: "auto"` / `"http2"` 支持 h2c / TLS 服务端；
@@ -3990,7 +3998,7 @@ HTTP/2 SETTINGS 与 flow control：
 ```text
 import std;
 let a = std.http.get(url, {
-  "protocol": "http2",
+  "protocol": std.http.Protocol.Http2,
   "settings": {"initial_window_size": 1048576}
 });
 ```
@@ -4064,7 +4072,8 @@ server.process_worker(options) -> int       // worker 脚本入口
 - 内置 `auto` / `http1` / `http2` 委托给 `std.http.server`（HTTP adapter）；
   自定义协议名走 Skein script host；
 - HTTP 解析、TLS 握手、WebSocket、路由和 middleware 不在这一层；
-- `config` 形状与 `std.http.server` 相同，迁移期两者行为一致；
+- `config` 形状与 `std.http.server` 相同，但 `std.server` 的 `protocol` 是
+  字符串，`std.http.server` 使用 `std.http.Protocol`；
 - `std.http.server` 保留为长期兼容入口，文档和示例优先使用 `std.server`；
   `std.server` 配置与 runtime 已在 `http_server.cpp` 落地，fiber serve loop
   仍留在 `http.cpp`；剩余条件触发项见 [`network-plan.md`](network-plan.md)。
@@ -6628,6 +6637,8 @@ std.http.post_async
 std.http.request_many
 std.http.request_many_async
 std.http.server
+std.http.protocol
+std.http.protocol_name
 std.http.listen
 std.http.listen_tls
 std.http.h2_session

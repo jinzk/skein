@@ -164,6 +164,15 @@ static value_t *server_strategy_enum(const std::string &strategy) {
     return builtin_enum_value("std.server", "Strategy", variant);
 }
 
+static value_t *http_protocol_enum(const std::string &protocol) {
+    const char *variant = "Auto";
+    if (protocol == "http1")
+        variant = "Http1";
+    else if (protocol == "http2")
+        variant = "Http2";
+    return builtin_enum_value("std.http", "Protocol", variant);
+}
+
 static void dict_set(value_t *dict, const std::string &key, value_t *value) {
     if (!dict || dict->type != T_dict) {
         freeval(value);
@@ -2706,11 +2715,16 @@ value_t *http_server_create(
     std::string model = "fiber";
     std::string strategy = "auto";
     std::string protocol = "auto";
+    value_t *protocol_value = dict_get(cfg, "protocol");
     if (!read_server_model(dict_get(cfg, "model"), model, "std.server") ||
         !read_server_strategy(dict_get(cfg, "strategy"), strategy,
-                              "std.server") ||
-        !unified_read_string(cfg, "protocol", protocol))
+                              "std.server"))
         return NULL;
+    if (protocol_value &&
+        !http_protocol_name_from_value(protocol_value, protocol)) {
+        yyerror("std.server: protocol must be std.http.Protocol");
+        return NULL;
+    }
     if (model != "fiber" && model != "threads" && model != "processes") {
         yyerror("std.server: unknown model %s", model.c_str());
         return NULL;
@@ -3050,7 +3064,7 @@ value_t *http_server_create(
         return NULL;
     }
 
-    dict_set(listener, "protocol", newstrval(protocol.c_str()));
+    dict_set(listener, "protocol", http_protocol_enum(protocol));
     dict_set(listener, "max_connections", newintval(max_connections));
     dict_set(listener, "max_header_bytes", newintval(max_header_bytes));
     dict_set(listener, "max_headers", newintval(max_headers));
@@ -3093,7 +3107,7 @@ value_t *http_server_create(
             return NULL;
         }
         dict_set(options, "strategy", strategy_value);
-        dict_set(options, "protocol", newstrval(protocol.c_str()));
+        dict_set(options, "protocol", http_protocol_enum(protocol));
         dict_set(options, "entry", newstrval(entry.c_str()));
         dict_set(options, "queue", newintval(1024));
         dict_set(options, "worker_timeout_ms",

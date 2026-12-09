@@ -1378,8 +1378,14 @@ package server {
   export func new(config) {
     let protocol = std.dict.get(config, "protocol", "auto");
     if (protocol == "auto" || protocol == "http1" || protocol == "http2") {
-      // Built-in HTTP adapter.  The native fast path stays in std.http.
-      return std.http.server(config);
+      // Built-in HTTP adapter accepts the shared std.http.Protocol enum;
+      // std.server keeps a string protocol so custom protocols still work.
+      let options = {};
+      for key in std.dict.keys(config) {
+        options[key] = config[key];
+      }
+      options["protocol"] = std.http.protocol(protocol);
+      return std.http.server(options);
     }
     return _custom_new(config);
   }

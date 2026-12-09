@@ -347,12 +347,12 @@ protocol_choice protocol_from_options(value_t *options, bool &ok) {
     value_t *value = dict_get(options, "protocol");
     if (!value)
         return PROTOCOL_AUTO;
-    if (value->type != T_string) {
-        yyerror("std.http: protocol must be a string");
+    std::string name;
+    if (!http_protocol_name_from_value(value, name)) {
+        yyerror("std.http: protocol must be std.http.Protocol");
         ok = false;
         return PROTOCOL_AUTO;
     }
-    std::string name = ((string_value_t *)value)->value;
     if (name == "auto")
         return PROTOCOL_AUTO;
     if (name == "http1")

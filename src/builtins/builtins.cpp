@@ -746,6 +746,8 @@ struct value_t *call_builtin_inner(int functype,
          functype <= B_http_set_cookie) ||
         functype == B_http_server)
         return call_http_builtin(functype, args);
+    if (functype == B_http_protocol || functype == B_http_protocol_name)
+        return call_http_builtin(functype, args);
 #ifdef SKEIN_ENABLE_HTTP2
     if ((functype >= B_http2_request && functype <= B_http2_serve) ||
         functype == B_http2_h2_session)

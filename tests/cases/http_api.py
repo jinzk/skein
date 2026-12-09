@@ -108,7 +108,7 @@ import std;
 
 let srv = std.http.server({
   "model": std.server.Model.Fiber,
-  "protocol": "http1",
+  "protocol": std.http.Protocol.Http1,
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) {
     return std.http.json_response(200, {
@@ -197,7 +197,7 @@ app.get(\"/boom\", func(req) { std.error.fail!(\"boom\"); });
 
 let srv = std.http.server({
   "model": std.server.Model.Fiber,
-  "protocol": "http1",
+  "protocol": std.http.Protocol.Http1,
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) { return app.dispatch(req); },
   "limits": {"max_requests": 3}
@@ -235,7 +235,7 @@ import std;
 
 let srv = std.http.server({
   "model": std.server.Model.Fiber,
-  "protocol": "http1",
+  "protocol": std.http.Protocol.Http1,
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) {
     return std.task.sleep(500);
@@ -262,7 +262,7 @@ import std;
 
 let srv = std.http.server({
   "model": std.server.Model.Fiber,
-  "protocol": "http2",
+  "protocol": std.http.Protocol.Http2,
   "listen": {"host": "127.0.0.1", "port": 0},
   "handler": func(req) {
     if (req[\"path\"] == \"/boom\") {
@@ -342,7 +342,7 @@ std.console.write_line(\"served \" + str(n));
             "let srv = std.http.server({\n"
             '  "model": std.server.Model.Threads,\n'
             '  "strategy": std.server.Strategy.Auto,\n'
-            '  "protocol": "auto",\n'
+            '  "protocol": std.http.Protocol.Auto,\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
             '  "workers": 2,\n'
@@ -375,7 +375,7 @@ std.console.write_line(\"served \" + str(n));
             "let srv = std.http.server({\n"
             '  "model": std.server.Model.Processes,\n'
             '  "strategy": std.server.Strategy.Auto,\n'
-            '  "protocol": "auto",\n'
+            '  "protocol": std.http.Protocol.Auto,\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
             '  "workers": 1,\n'
@@ -408,7 +408,7 @@ std.console.write_line(\"served \" + str(n));
             "import std;\n"
             "let srv = std.http.server({\n"
             '  "model": std.server.Model.Fiber,\n'
-            '  "protocol": "http1",\n'
+            '  "protocol": std.http.Protocol.Http1,\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             '  "handler": func(req) {\n'
             '    return {"status": 200,\n'
@@ -435,7 +435,7 @@ std.console.write_line(\"served \" + str(n));
             "let srv = std.http.server({\n"
             '  "model": std.server.Model.Threads,\n'
             '  "strategy": std.server.Strategy.Dispatch,\n'
-            '  "protocol": "http1",\n'
+            '  "protocol": std.http.Protocol.Http1,\n'
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             f'  "entry": {{"script": "{worker_text}", "func": "handle"}},\n'
             '  "workers": 2,\n'
@@ -454,11 +454,38 @@ std.console.write_line(\"served \" + str(n));
             stop_server(proc)
 
     check(
+        "std.http protocol parser",
+        "import std;\n"
+        'std.console.write_line(std.enum.tag(std.http.protocol("auto")));\n'
+        'std.console.write_line(std.enum.tag(std.http.protocol("http1")));\n'
+        'std.console.write_line(std.enum.tag(std.http.protocol("http2")));\n'
+        'std.console.write_line(std.http.protocol_name(\n'
+        '  std.http.Protocol.Http2));\n',
+        stdout_all=[
+            "std.http.Protocol.Auto",
+            "std.http.Protocol.Http1",
+            "std.http.Protocol.Http2",
+            "http2",
+        ],
+    )
+    check(
+        "std.http rejects string server protocol",
+        "import std;\n"
+        "std.http.server({\n"
+        '  "model": std.server.Model.Fiber,\n'
+        '  "protocol": "http1",\n'
+        '  "listen": {"host": "127.0.0.1", "port": 0},\n'
+        '  "handler": func(req) { return {"status": 200}; }\n'
+        "});\n",
+        stderr="protocol must be std.http.Protocol",
+    )
+
+    check(
         "std.http.server exposes model, strategy and protocol",
         "import std;\n"
         "let srv = std.http.server({\n"
         '  "model": std.server.Model.Fiber,\n'
-        '  "protocol": "http1",\n'
+        '  "protocol": std.http.Protocol.Http1,\n'
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
         "});\n"
@@ -526,7 +553,7 @@ std.console.write_line(\"served \" + str(n));
         "let srv = std.http.server({\n"
         '  "model": std.server.Model.Threads,\n'
         '  "strategy": std.server.Strategy.Auto,\n'
-        '  "protocol": "auto",\n'
+        '  "protocol": std.http.Protocol.Auto,\n'
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         f'  "entry": {{"script": "{cap_worker_text}", "func": "handle"}},\n'
         '  "workers": 1\n'

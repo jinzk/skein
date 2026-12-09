@@ -738,7 +738,10 @@ enum bifs {
     B_log_format,
     B_log_output,
     B_log_timezone,
-    B_log_on_error
+    B_log_on_error,
+    /* Appended std.http protocol parser and name helper. */
+    B_http_protocol,
+    B_http_protocol_name
 };
 
 #endif

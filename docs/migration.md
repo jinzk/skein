@@ -148,10 +148,10 @@ let b = std.http2.post(url, "payload");
 
 ```text
 let a = std.http.get("https://example.com/", {
-  "protocol": "http2",
+  "protocol": std.http.Protocol.Http2,
   "decompress": true
 });
-let b = std.http.post(url, "payload", {"protocol": "http2"});
+let b = std.http.post(url, "payload", {"protocol": std.http.Protocol.Http2});
 ```
 
 `http2` 下 `follow_redirects`、`max_redirects`、`upgrade` 会显式报错；

@@ -8,6 +8,10 @@
 #include <string>
 #include <vector>
 
+/* Convert a std.http.Protocol enum value to its canonical option string
+ * ("auto", "http1" or "http2"). Returns false for non-matching values. */
+bool http_protocol_name_from_value(struct value_t *value, std::string &out);
+
 /* Shared counters for servers that may run across worker threads. */
 struct http_shared_state {
     std::atomic<long long> claimed{0};

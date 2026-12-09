@@ -482,11 +482,11 @@ def run_cases():
             "}\n"
             f'let a = std.http.post('
             f'"http://127.0.0.1:{request_stream_port}/a", '
-            '{"protocol": "http1", "body_stream": parts()});\n'
+            '{"protocol": std.http.Protocol.Http1, "body_stream": parts()});\n'
             'std.console.write_line(std.bytes.to_string(a["body"]));\n'
             f'let b = await std.http.post_async('
             f'"http://127.0.0.1:{request_stream_port}/b", '
-            '{"protocol": "http1", "body_stream": async_parts()});\n'
+            '{"protocol": std.http.Protocol.Http1, "body_stream": async_parts()});\n'
             'std.console.write_line(std.bytes.to_string(b["body"]));\n',
             timeout=15,
         )
@@ -509,7 +509,7 @@ def run_cases():
             "std.io.flush(std.io.stdout);\n"
             "let srv = std.http.server({\n"
             "  \"model\": std.server.Model.Fiber,\n"
-            "  \"protocol\": \"http1\",\n"
+            "  \"protocol\": std.http.Protocol.Http1,\n"
             "  \"socket\": s,\n"
             "  \"handler\": func(req) {\n"
             '  return {"status": 200, "headers": '
@@ -767,7 +767,7 @@ def run_cases():
                     f"{http2_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  let body = std.bytes.to_string(req["body"]);\n'
@@ -929,7 +929,7 @@ def run_cases():
                 '"initial_window_size": 16384};\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http2\",\n"
+                "  \"protocol\": std.http.Protocol.Http2,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '  if (req["path"] == "/download") {\n'
@@ -983,7 +983,7 @@ def run_cases():
                 '"initial_window_size": 16384};\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http2\",\n"
+                "  \"protocol\": std.http.Protocol.Http2,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 "  let total = 0;\n"
@@ -1031,7 +1031,7 @@ def run_cases():
                 '"initial_window_size": 16384};\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http2\",\n"
+                "  \"protocol\": std.http.Protocol.Http2,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 + h2_build_body +
@@ -1081,7 +1081,7 @@ def run_cases():
                 '"initial_window_size": 16384};\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http2\",\n"
+                "  \"protocol\": std.http.Protocol.Http2,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 "  std.time.sleep(5);\n"
@@ -1142,7 +1142,7 @@ def run_cases():
                     f"{http2_goaway_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
@@ -1213,7 +1213,7 @@ def run_cases():
                     f"{http2_stream_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "echo:" + '
@@ -1306,7 +1306,7 @@ def run_cases():
                     f"{http2_send_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body_stream": parts()};\n'
@@ -1370,7 +1370,7 @@ def run_cases():
                     f"{http2_many_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
@@ -1468,7 +1468,7 @@ def run_cases():
                     f"{http2_ms_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
@@ -1555,7 +1555,7 @@ def run_cases():
                     '"max_concurrent_streams": 1};\n'
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "len=" + '
@@ -1624,7 +1624,7 @@ def run_cases():
                 's["settings"] = {"enable_push": true};\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http2\",\n"
+                "  \"protocol\": std.http.Protocol.Http2,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '    return {"status": 200, "body": "x"};\n'
@@ -1663,7 +1663,7 @@ def run_cases():
                     f"{http2_cookie_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  if (req["path"] == "/set") {\n'
@@ -1771,7 +1771,7 @@ def run_cases():
                     f"{http2_many2_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  if (req["path"] == "/set") {\n'
@@ -1875,7 +1875,7 @@ def run_cases():
                     f"{h2_maxconn_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": handler,\n"
                     "  \"limits\": {\"max_requests\": 2, \"max_connections\": 1}\n"
@@ -1950,7 +1950,7 @@ def run_cases():
                     f'let s = std.http.listen("127.0.0.1", {rb2_port});\n'
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "handler_body=" + '
@@ -2030,7 +2030,7 @@ def run_cases():
                     f"{http2_conc_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": handler,\n"
                     "  \"limits\": {\"max_requests\": 3}\n"
@@ -2110,7 +2110,7 @@ def run_cases():
                     f"{http2_mc_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": handler,\n"
                     "  \"limits\": {\"max_requests\": 2}\n"
@@ -2193,7 +2193,7 @@ def run_cases():
                     f"{http2_shared_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": handler,\n"
                     "  \"limits\": {\"max_requests\": 6}\n"
@@ -2290,7 +2290,7 @@ def run_cases():
                     f"{http2_shared_go_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
@@ -2369,7 +2369,7 @@ def run_cases():
                     f"{http2_retry_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
@@ -2447,7 +2447,7 @@ def run_cases():
                     f"{http2_drain_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": handler,\n"
                     "  \"limits\": {\"max_requests\": 2}\n"
@@ -2517,7 +2517,7 @@ def run_cases():
                     f"{http2_ss_port});\n"
                     "let srv = std.http.server({\n"
                     "  \"model\": std.server.Model.Fiber,\n"
-                    "  \"protocol\": \"http2\",\n"
+                    "  \"protocol\": std.http.Protocol.Http2,\n"
                     "  \"socket\": s,\n"
                     "  \"handler\": func(req) {\n"
                     '  return {"status": 200, "body": "cid=" + '
@@ -2878,7 +2878,7 @@ def run_cases():
                         f'{h2_tls_port}, "{tls_cert}", "{tls_key}");\n'
                         "let srv = std.http.server({\n"
                         "  \"model\": std.server.Model.Fiber,\n"
-                        "  \"protocol\": \"http2\",\n"
+                        "  \"protocol\": std.http.Protocol.Http2,\n"
                         "  \"socket\": s,\n"
                         "  \"handler\": func(req) {\n"
                         '  return {"status": 200, "body": "tls-h2:" + '
@@ -3637,7 +3637,7 @@ def run_cases():
                         f'"{ca_cert}", "client_auth": std.tls.ClientAuth.Required}});\n'
                         "let srv = std.http.server({\n"
                         "  \"model\": std.server.Model.Fiber,\n"
-                        "  \"protocol\": \"http1\",\n"
+                        "  \"protocol\": std.http.Protocol.Http1,\n"
                         "  \"socket\": s,\n"
                         "  \"handler\": func(req) {\n"
                         '  return {"status": 200, "body": "http-mtls:" + '
@@ -3712,7 +3712,7 @@ def run_cases():
                         f'"{ca_cert}", "client_auth": std.tls.ClientAuth.Required}});\n'
                         "let srv = std.http.server({\n"
                         "  \"model\": std.server.Model.Fiber,\n"
-                        "  \"protocol\": \"http2\",\n"
+                        "  \"protocol\": std.http.Protocol.Http2,\n"
                         "  \"socket\": s,\n"
                         "  \"handler\": func(req) {\n"
                         '  return {"status": 200, "body": "h2-mtls:" + '
@@ -3816,7 +3816,7 @@ def run_cases():
                         "let srv = std.http.server({\n"
                         f"  \"model\": {model_literal},\n"
                         f"  \"strategy\": {strategy_literal},\n"
-                        "  \"protocol\": \"auto\",\n"
+                        "  \"protocol\": std.http.Protocol.Auto,\n"
                         "  \"socket\": s,\n"
                         f"  \"entry\": {{\"script\": \"{cluster_worker_path}\", \"func\": \"handle\"}},\n"
                         "  \"workers\": 2,\n"
@@ -3927,7 +3927,7 @@ def run_cases():
                         "let srv = std.http.server({\n"
                         f"  \"model\": {model_literal},\n"
                         f"  \"strategy\": {strategy_literal},\n"
-                        "  \"protocol\": \"auto\",\n"
+                        "  \"protocol\": std.http.Protocol.Auto,\n"
                         "  \"socket\": s,\n"
                         f"  \"entry\": {{\"script\": \"{sni_worker_path}\", \"func\": \"handle\"}},\n"
                         "  \"workers\": 2,\n"
@@ -4015,7 +4015,7 @@ def run_cases():
                             "let srv = std.http.server({\n"
                             "  \"model\": std.server.Model.Processes,\n"
                             "  \"strategy\": std.server.Strategy.ReusePort,\n"
-                            "  \"protocol\": \"auto\",\n"
+                            "  \"protocol\": std.http.Protocol.Auto,\n"
                             "  \"socket\": s,\n"
                             f"  \"entry\": {{\"script\": \"{rp_worker_path}\", \"func\": \"handle\"}},\n"
                             "  \"workers\": 2,\n"
@@ -4099,7 +4099,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {serve_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http1\",\n"
+                "  \"protocol\": std.http.Protocol.Http1,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "headers": {"Content-Type": '
@@ -4167,7 +4167,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {serve_limit_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http1\",\n"
+                "  \"protocol\": std.http.Protocol.Http1,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "body": "limit"};\n'
@@ -4231,7 +4231,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {serve_idle_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http1\",\n"
+                "  \"protocol\": std.http.Protocol.Http1,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "body": "idle"};\n'
@@ -4312,7 +4312,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {http1_mc_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http1\",\n"
+                "  \"protocol\": std.http.Protocol.Http1,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": handler,\n"
                 "  \"limits\": {\"max_requests\": 2}\n"
@@ -5007,7 +5007,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {maxconn_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http1\",\n"
+                "  \"protocol\": std.http.Protocol.Http1,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": handler,\n"
                 "  \"limits\": {\"max_requests\": 2, \"max_connections\": 1}\n"
@@ -5081,7 +5081,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {rb1_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http1\",\n"
+                "  \"protocol\": std.http.Protocol.Http1,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '  return {"status": 200, "body": "handler_body=" + '
@@ -5155,7 +5155,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {pull1_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http1\",\n"
+                "  \"protocol\": std.http.Protocol.Http1,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '  let out = "";\n'
@@ -5232,7 +5232,7 @@ def run_cases():
                 f'let s = std.http.listen("127.0.0.1", {pull2_port});\n'
                 "let srv = std.http.server({\n"
                 "  \"model\": std.server.Model.Fiber,\n"
-                "  \"protocol\": \"http2\",\n"
+                "  \"protocol\": std.http.Protocol.Http2,\n"
                 "  \"socket\": s,\n"
                 "  \"handler\": func(req) {\n"
                 '  let out = "";\n'
@@ -5271,11 +5271,11 @@ def run_cases():
                 "}\n"
                 f'let a = std.http.post('
                 f'"http://127.0.0.1:{pull2_port}/a", '
-                '{"protocol": "http2", "body_stream": parts()});\n'
+                '{"protocol": std.http.Protocol.Http2, "body_stream": parts()});\n'
                 'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 f'let b = std.http.get('
                 f'"http://127.0.0.1:{pull2_port}/b", '
-                '{"protocol": "http2"});\n'
+                '{"protocol": std.http.Protocol.Http2});\n'
                 'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 timeout=15,
             )
@@ -5601,7 +5601,7 @@ def run_cases():
             "std.io.flush(std.io.stdout);\n"
             'let srv = std.http.server({\n'
             '  "model": std.server.Model.Fiber,\n'
-            '  "protocol": "http1",\n'
+            '  "protocol": std.http.Protocol.Http1,\n'
             '  "socket": s,\n'
             '  "handler": handler,\n'
             '  "limits": {"max_requests": 16}\n'
@@ -5619,7 +5619,7 @@ def run_cases():
                 'std.console.write_line(a["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 'let b = await std.http.get_async(url, '
-                '{"protocol": "http1"});\n'
+                '{"protocol": std.http.Protocol.Http1});\n'
                 'std.console.write_line(b["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 stdout_all=[
@@ -5635,7 +5635,7 @@ def run_cases():
                 '  {"url": url + "/a"},\n'
                 '  {"method": "POST", "url": url + "/b", "body": "x"},\n'
                 '  {"url": url + "/c"}\n'
-                '], {"protocol": "http1"});\n'
+                '], {"protocol": std.http.Protocol.Http1});\n'
                 'std.console.write_line(str(rs.length()));\n'
                 'for r in rs {\n'
                 '  std.console.write_line(r["protocol"] + " " + '
@@ -5663,7 +5663,7 @@ def run_cases():
             "std.io.flush(std.io.stdout);\n"
             'let srv = std.http.server({\n'
             '  "model": std.server.Model.Fiber,\n'
-            '  "protocol": "http2",\n'
+            '  "protocol": std.http.Protocol.Http2,\n'
             '  "socket": s,\n'
             '  "handler": handler,\n'
             '  "limits": {"max_requests": 16}\n'
@@ -5680,7 +5680,7 @@ def run_cases():
                 'std.console.write_line(a["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(a["body"]));\n'
                 'let b = await std.http.get_async(url, '
-                '{"protocol": "http2"});\n'
+                '{"protocol": std.http.Protocol.Http2});\n'
                 'std.console.write_line(b["protocol"]);\n'
                 'std.console.write_line(std.bytes.to_string(b["body"]));\n',
                 stdout_all=["h2", "h2:GET:/auto"],
@@ -5701,14 +5701,14 @@ def run_cases():
             "std http http1 rejects settings",
             "import std;\n"
             'std.http.get("http://127.0.0.1:1/", '
-            '{"protocol": "http1", "settings": {}});\n',
+            '{"protocol": std.http.Protocol.Http1, "settings": {}});\n',
             stderr="require",
         )
         check(
             "std http http2 rejects upgrade",
             "import std;\n"
             'std.http.get("http://127.0.0.1:1/", '
-            '{"protocol": "http2", "upgrade": true});\n',
+            '{"protocol": std.http.Protocol.Http2, "upgrade": true});\n',
             stderr="not supported with protocol",
         )
 

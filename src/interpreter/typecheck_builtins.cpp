@@ -1279,6 +1279,9 @@ const TypeNode *log_timezone_type() {
 const TypeNode *log_on_error_type() {
     return type_named("std.log", "OnError");
 }
+const TypeNode *http_protocol_type() {
+    return type_named("std.http", "Protocol");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -2183,6 +2186,10 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({text()}, log_timezone_type());
         case B_log_on_error:
             return builtin_sig({text()}, log_on_error_type());
+        case B_http_protocol:
+            return builtin_sig({text()}, http_protocol_type());
+        case B_http_protocol_name:
+            return builtin_sig({http_protocol_type()}, text());
         case B_error_trace:
             return builtin_sig(
                 {type_builtin(TYPE_ERROR)},

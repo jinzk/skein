@@ -3709,8 +3709,10 @@ std.http.set_cookie(name, value[, options]) -> string
 ```
 
 `options` 支持 `path`（默认 `/`）、`domain`、`max_age`、`secure`、
-`http_only`、`same_site`（`Lax` / `Strict` / `None`）。`value = null` 表示
-删除 Cookie（自动设置 `Max-Age=0`）。返回值可直接放进响应 headers：
+`http_only`、`same_site`（`std.http.SameSite.Lax` / `Strict` / `None`）。
+`value = null` 表示删除 Cookie（自动设置 `Max-Age=0`）。配置字符串用
+`http.same_site("lax" / "strict" / "none")` 转换；`http.same_site_name(...)`
+返回对应字符串。返回值可直接放进响应 headers：
 
 ```skein
 import std;
@@ -3720,7 +3722,7 @@ return {
     "Set-Cookie": [
       std.http.set_cookie("sid", sid, {
         "path": "/", "http_only": true, "secure": true,
-        "same_site": "Lax", "max_age": 3600
+        "same_site": std.http.SameSite.Lax, "max_age": 3600
       })
     ]
   },
@@ -6639,6 +6641,8 @@ std.http.request_many_async
 std.http.server
 std.http.protocol
 std.http.protocol_name
+std.http.same_site
+std.http.same_site_name
 std.http.listen
 std.http.listen_tls
 std.http.h2_session

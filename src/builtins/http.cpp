@@ -3571,6 +3571,26 @@ bool http_protocol_name_from_enum(value_t *value, std::string &out) {
     return false;
 }
 
+bool http_same_site_name_from_enum(value_t *value, std::string &out) {
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.http", "SameSite", variant))
+        return false;
+    const std::string name = builtin_enum_variant_name(value);
+    if (name == "Lax") {
+        out = "Lax";
+        return true;
+    }
+    if (name == "Strict") {
+        out = "Strict";
+        return true;
+    }
+    if (name == "None") {
+        out = "None";
+        return true;
+    }
+    return false;
+}
+
 static std::string read_protocol_option(value_t *options, value_t *server,
                                         const std::string &fallback) {
     value_t *value = options ? dict_get(options, "protocol") : nullptr;
@@ -4380,11 +4400,11 @@ value_t *http_set_cookie(const std::vector<value_t *> &args) {
         }
         option = dict_get(args[2], "same_site");
         if (option && option->type != T_null) {
-            if (option->type != T_string) {
-                yyerror("std.http.set_cookie same_site must be a string");
+            if (!http_same_site_name_from_enum(option, same_site)) {
+                yyerror("std.http.set_cookie same_site must be "
+                        "std.http.SameSite");
                 return NULL;
             }
-            same_site = ((string_value_t *)option)->value;
         }
     }
 
@@ -5030,6 +5050,41 @@ static value_t *http_protocol_name_value(
     return newstrval(name.c_str());
 }
 
+static value_t *http_parse_same_site(
+    const std::vector<value_t *> &args) {
+    if (args.size() != 1) {
+        yyerror("std.http.same_site expects 1 argument");
+        return nullptr;
+    }
+    if (!args[0] || args[0]->type != T_string) {
+        yyerror("std.http.same_site expects a string");
+        return nullptr;
+    }
+    const std::string text = ((string_value_t *)args[0])->value;
+    if (text == "lax" || text == "Lax")
+        return builtin_enum_value("std.http", "SameSite", "Lax");
+    if (text == "strict" || text == "Strict")
+        return builtin_enum_value("std.http", "SameSite", "Strict");
+    if (text == "none" || text == "None")
+        return builtin_enum_value("std.http", "SameSite", "None");
+    yyerror("std.http.same_site must be \"lax\", \"strict\" or \"none\"");
+    return nullptr;
+}
+
+static value_t *http_same_site_name_value(
+    const std::vector<value_t *> &args) {
+    if (args.size() != 1) {
+        yyerror("std.http.same_site_name expects 1 argument");
+        return nullptr;
+    }
+    std::string name;
+    if (!http_same_site_name_from_enum(args[0], name)) {
+        yyerror("std.http.same_site_name expects std.http.SameSite");
+        return nullptr;
+    }
+    return newstrval(name.c_str());
+}
+
 struct value_t *call_http_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     switch (functype) {
@@ -5077,6 +5132,10 @@ struct value_t *call_http_builtin(
             return http_parse_protocol(args);
         case B_http_protocol_name:
             return http_protocol_name_value(args);
+        case B_http_same_site:
+            return http_parse_same_site(args);
+        case B_http_same_site_name:
+            return http_same_site_name_value(args);
         default:
             yyerror("unknown http function");
             return NULL;

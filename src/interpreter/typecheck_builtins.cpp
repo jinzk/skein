@@ -1282,6 +1282,9 @@ const TypeNode *log_on_error_type() {
 const TypeNode *http_protocol_type() {
     return type_named("std.http", "Protocol");
 }
+const TypeNode *http_same_site_type() {
+    return type_named("std.http", "SameSite");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -2190,6 +2193,10 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({text()}, http_protocol_type());
         case B_http_protocol_name:
             return builtin_sig({http_protocol_type()}, text());
+        case B_http_same_site:
+            return builtin_sig({text()}, http_same_site_type());
+        case B_http_same_site_name:
+            return builtin_sig({http_same_site_type()}, text());
         case B_error_trace:
             return builtin_sig(
                 {type_builtin(TYPE_ERROR)},

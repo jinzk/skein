@@ -741,7 +741,10 @@ enum bifs {
     B_log_on_error,
     /* Appended std.http protocol parser and name helper. */
     B_http_protocol,
-    B_http_protocol_name
+    B_http_protocol_name,
+    /* Appended std.http SameSite parser and name helper. */
+    B_http_same_site,
+    B_http_same_site_name
 };
 
 #endif

@@ -894,6 +894,8 @@ value_t *build_namespace_impl() {
             {"set_cookie", B_http_set_cookie},
             {"protocol", B_http_protocol},
             {"protocol_name", B_http_protocol_name},
+            {"same_site", B_http_same_site},
+            {"same_site_name", B_http_same_site_name},
 #ifdef SKEIN_ENABLE_HTTP2
             {"h2_session", B_http2_h2_session},
 #endif

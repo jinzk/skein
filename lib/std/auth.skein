@@ -305,7 +305,7 @@ package auth {
       "path": "/",
       "http_only": true,
       "secure": true,
-      "same_site": "Lax"
+      "same_site": std.http.SameSite.Lax
     };
     for (let key in std.dict.keys(options)) {
       settings[key] = options[key];
@@ -318,7 +318,7 @@ package auth {
       "path": "/",
       "http_only": true,
       "secure": true,
-      "same_site": "Lax",
+      "same_site": std.http.SameSite.Lax,
       "max_age": 0
     };
     for (let key in std.dict.keys(options)) {

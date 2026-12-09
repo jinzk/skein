@@ -7,7 +7,7 @@ ts_test("set cookie header", func() {
     "path": "/",
     "http_only": true,
     "secure": true,
-    "same_site": "Lax",
+    "same_site": std.http.SameSite.Lax,
     "max_age": 60
   });
   ts_eq(header,
@@ -18,7 +18,7 @@ ts_test("delete cookie", func() {
   let header = std.http.set_cookie("sid", null, {
     "path": "/",
     "secure": false,
-    "same_site": "Strict"
+    "same_site": std.http.SameSite.Strict
   });
   ts_eq(header, "sid=; Path=/; Max-Age=0; SameSite=Strict");
 });
@@ -26,7 +26,7 @@ ts_test("delete cookie", func() {
 ts_test("invalid cookie option", func() {
   ts_error(func() {
     std.http.set_cookie("sid", "abc", {"same_site": "sometimes"});
-  }, "invalid name, value or option");
+  }, "same_site must be std.http.SameSite");
 });
 
 ts_test("session store lifecycle", func() {
@@ -163,6 +163,18 @@ ts_test("csrf helpers", func() {
   ts_true(auth.csrf_verify(a, a));
   ts_false(auth.csrf_verify(a, b));
   ts_false(auth.csrf_verify(a, null));
+});
+
+ts_test("http same site parser", func() {
+  ts_eq(std.enum.tag(std.http.same_site("Lax")),
+        "std.http.SameSite.Lax");
+  ts_eq(std.enum.tag(std.http.same_site("strict")),
+        "std.http.SameSite.Strict");
+  ts_eq(std.enum.tag(std.http.same_site("none")),
+        "std.http.SameSite.None");
+  ts_eq(std.http.same_site_name(std.http.SameSite.Strict), "Strict");
+  ts_error(func() { std.http.same_site("sometimes"); },
+           "same_site must be");
 });
 
 ts_finish();

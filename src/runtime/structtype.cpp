@@ -1504,6 +1504,7 @@ void structtype_install_builtin_enums() {
     install("std.meta", "TypeKind",
             {"Builtin", "Struct", "Enum", "Proto"});
     install("std.http", "Protocol", {"Auto", "Http1", "Http2"});
+    install("std.http", "SameSite", {"Lax", "Strict", "None"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

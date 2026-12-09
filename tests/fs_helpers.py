@@ -22,7 +22,7 @@ def main():
             f'let root = "{root}";\n'
             'std.fs.mkdir(root, {"recursive": true});\n'
             'let base = std.fs.mkdtemp({"prefix": "skein-fs-"});\n'
-            'std.console.write_line("mkdtemp=" + str(std.fs.stat(base, {})["kind"] == "dir"));\n'
+            'std.console.write_line("mkdtemp=" + str(std.fs.stat(base, {})["kind"] == std.fs.FileKind.Dir));\n'
             'std.fs.mkdir(path.join([base, "a/b/c"], {"style": path.HOST}), '
             '{"recursive": true});\n'
             'std.fs.write_text(path.join([base, "a/b/c/one.txt"], '

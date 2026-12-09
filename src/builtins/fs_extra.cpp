@@ -3,6 +3,7 @@
 #include "fs_api.h"
 
 #include "ast.h"
+#include "builtin_enum.h"
 #include "path.h"
 #include "runtime_state.h"
 #include "valuetype.h"
@@ -315,11 +316,11 @@ struct value_t *fs_do_stat(const fs::path &path, bool follow_symlinks) {
         return NULL;
     }
 
-    const char *kind = "other";
+    const char *kind = "Other";
     if (fs::is_regular_file(status))
-        kind = "file";
+        kind = "File";
     else if (fs::is_directory(status))
-        kind = "dir";
+        kind = "Dir";
 
     long long size = 0;
     if (fs::is_regular_file(status)) {
@@ -346,8 +347,15 @@ struct value_t *fs_do_stat(const fs::path &path, bool follow_symlinks) {
             .count();
 
     struct dict_value_t *result = newdictval();
+    value_t *kind_value =
+        builtin_enum_value("std.fs", "FileKind", kind);
+    if (!kind_value) {
+        freeval((value_t *)result);
+        yyerror("std.fs.FileKind is not registered");
+        return NULL;
+    }
     result->payload->items.push_back(std::make_pair(
-        newstrval("kind"), newstrval(kind)));
+        newstrval("kind"), kind_value));
     result->payload->items.push_back(std::make_pair(
         newstrval("size"), newintval(size)));
     result->payload->items.push_back(std::make_pair(

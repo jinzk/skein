@@ -1,5 +1,6 @@
 #include "fs_watch.h"
 
+#include "builtin_enum.h"
 #include "builtins_internal.h"
 #include "fiber.h"
 #include "fs_api.h"
@@ -50,15 +51,15 @@ namespace fs = skein::fs;
 
 enum class event_type { create, modify, remove, rename, overflow };
 
-const char *event_type_name(event_type type) {
+const char *event_type_variant(event_type type) {
     switch (type) {
-        case event_type::create: return "create";
-        case event_type::modify: return "modify";
-        case event_type::remove: return "delete";
-        case event_type::rename: return "rename";
-        case event_type::overflow: return "overflow";
+        case event_type::create: return "Create";
+        case event_type::modify: return "Modify";
+        case event_type::remove: return "Delete";
+        case event_type::rename: return "Rename";
+        case event_type::overflow: return "Overflow";
     }
-    return "modify";
+    return "Modify";
 }
 
 struct watch_event {
@@ -1055,8 +1056,13 @@ bool watcher_timeout_arg(const std::vector<value_t *> &args,
 
 value_t *event_dict(const watch_event &event) {
     dict_value_t *dict = newdictval();
-    dict_append_item(dict, newstrval("type"),
-                     newstrval(event_type_name(event.type)));
+    value_t *type_value = builtin_enum_value(
+        "std.fs", "WatchEventType", event_type_variant(event.type));
+    if (!type_value) {
+        freeval((value_t *)dict);
+        return nullptr;
+    }
+    dict_append_item(dict, newstrval("type"), type_value);
     dict_append_item(dict, newstrval("path"),
                      newstrval(event.path.c_str()));
     if (event.has_old_path)
@@ -1069,8 +1075,11 @@ value_t *event_dict(const watch_event &event) {
 value_t *event_list(const std::vector<watch_event> &events) {
     list_value_t *list = newlistval();
     list->payload->items.reserve(events.size());
-    for (const watch_event &event : events)
-        list->payload->items.push_back(event_dict(event));
+    for (const watch_event &event : events) {
+        value_t *item = event_dict(event);
+        if (item)
+            list->payload->items.push_back(item);
+    }
     return (value_t *)list;
 }
 

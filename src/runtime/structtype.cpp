@@ -1496,6 +1496,9 @@ void structtype_install_builtin_enums() {
     install("std.log", "Output", {"Stderr", "Stdout", "File"});
     install("std.log", "TimeZone", {"Local", "Utc"});
     install("std.log", "OnError", {"Fail", "Warn", "Ignore"});
+    install("std.fs", "FileKind", {"File", "Dir", "Other"});
+    install("std.fs", "WatchEventType",
+            {"Create", "Modify", "Delete", "Rename", "Overflow"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

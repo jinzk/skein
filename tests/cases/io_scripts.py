@@ -605,7 +605,7 @@ def run_cases():
             'std.fs.write_text(root + "/a/b/b.bin", "second");\n'
             'let st = std.fs.stat(root + "/a/b/a.txt", {});\n'
             'std.console.write_line("mkdir=" + str(first) + "," + str(second));\n'
-            'std.console.write_line("stat=" + st["kind"] + "," + str(st["size"]) + '
+            'std.console.write_line("stat=" + std.enum.tag(st["kind"]) + "," + str(st["size"]) + '
             '"," + str(std.dict.has(st, "mtime_ns") == 1));\n'
             'std.console.write_line("listdir=" + '
             'str(std.fs.listdir(root + "/a/b", {})));\n'
@@ -613,10 +613,10 @@ def run_cases():
             'std.fs.listdir(root + "/a/b", '
             '{"absolute": true, "sorted": false}).length() == 2));\n'
             'std.console.write_line("dir_kind=" + '
-            'std.fs.stat(root + "/a/b", {})["kind"]);\n',
-            stdout_all=["mkdir=true,false", "stat=file,5,true",
+            'std.enum.tag(std.fs.stat(root + "/a/b", {})["kind"]));\n',
+            stdout_all=["mkdir=true,false", "stat=std.fs.FileKind.File,5,true",
                         "listdir=[a.txt, b.bin]", "absolute=true",
-                        "dir_kind=dir"],
+                        "dir_kind=std.fs.FileKind.Dir"],
         )
         check(
             "std.fs mkdir exist_ok false",
@@ -695,13 +695,13 @@ def run_cases():
             'str((none).length() == 0));\n'
             'let temp = std.fs.mkdtemp({"prefix": "skein-io-"});\n'
             'std.console.write_line("mkdtemp=" + '
-            'str(std.fs.stat(temp, {})["kind"]) + "," + str('
+            'std.enum.tag(std.fs.stat(temp, {})["kind"]) + "," + str('
             'std.string.starts_with(path.basename(temp, {"style": path.HOST}), '
             '"skein-io-") == 1));\n'
             'std.console.write_line("mkdtemp_removed=" + str(std.fs.remove(temp, '
             '{"recursive": true, "missing_ok": true})));\n',
             stdout_all=["which=true,null", "glob=true,true,true",
-                        "mkdtemp=dir,true", "mkdtemp_removed=true"],
+                        "mkdtemp=std.fs.FileKind.Dir,true", "mkdtemp_removed=true"],
         )
         check(
             "std.fs which and glob no-match exact results",
@@ -761,7 +761,8 @@ def run_cases():
             'std.console.write_line("writes=" + str(w) + "," + str(wb) + "," + '
             'str(at) + "," + str(ab));\n'
             'std.console.write_line("reads=" + rt + "," + rb);\n'
-            'std.console.write_line("exists_stat=" + str(ex) + "," + st["kind"] + '
+            'std.console.write_line("exists_stat=" + str(ex) + "," + '
+            'std.enum.tag(st["kind"]) + '
             '"," + str(st["size"]));\n'
             'std.console.write_line("listdir=" + str((ld).length()));\n'
             'std.console.write_line("copy_rename=" + str(cp) + "," + str(rn));\n'
@@ -772,7 +773,7 @@ def run_cases():
             'std.console.write_line("remove=" + str(rm1) + "," + str(rm2) + "," + '
             'str(rmtemp));\n',
             stdout_all=["mkdir=true", "writes=3,2,2,1",
-                        "reads=abcde,00ff10", "exists_stat=true,file,5",
+                        "reads=abcde,00ff10", "exists_stat=true,std.fs.FileKind.File,5",
                         "listdir=2", "copy_rename=5,null",
                         "glob_which=2,null", "mkdtemp=true",
                         "remove=true,true,true"],
@@ -832,12 +833,12 @@ def run_cases():
             'std.fs.write_text(root + "/sync/a.txt", "hello");\n'
             'let events = w.events(2000);\n'
             'std.console.write_line("events=" + str(events.length() > 0));\n'
-            'std.console.write_line("first=" + events[0]["type"]);\n'
+            'std.console.write_line("first=" + std.enum.tag(events[0]["type"]));\n'
             'std.console.write_line("path=" + str(std.string.ends_with('
             'events[0]["path"], "a.txt")));\n'
             'std.console.write_line("close=" + str(w.close()) + "," + '
             'str(w.close()));\n',
-            stdout_all=["events=true", "first=create", "path=1",
+            stdout_all=["events=true", "first=std.fs.WatchEventType.Create", "path=1",
                         "close=true,true"],
         )
         check(
@@ -916,7 +917,7 @@ def run_cases():
             'let renamed = false;\n'
             'let old_path = false;\n'
             'for event in events {\n'
-            '  if (event["type"] == "rename") {\n'
+            '  if (event["type"] == std.fs.WatchEventType.Rename) {\n'
             '    renamed = true;\n'
             '    if (std.dict.has(event, "old_path") == 1) {\n'
             '      old_path = true;\n'
@@ -932,7 +933,7 @@ def run_cases():
             'let deleted_events = d.events(2000);\n'
             'let deleted = false;\n'
             'for event in deleted_events {\n'
-            '  if (event["type"] == "delete") {\n'
+            '  if (event["type"] == std.fs.WatchEventType.Delete) {\n'
             '    deleted = true;\n'
             '  }\n'
             '}\n'

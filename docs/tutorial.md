@@ -2536,7 +2536,7 @@ std.compress.inflate(bytes)       → bytes
 `std.fs.stat` 返回：
 
 ```text
-{"kind": "file" / "dir" / "other", "size": int, "mtime_ns": int}
+{"kind": std.fs.FileKind, "size": int, "mtime_ns": int}
 ```
 
 压缩函数需要构建时启用 zlib；未启用时调用会报告 `zlib support is disabled`。

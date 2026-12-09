@@ -2634,7 +2634,7 @@ std.fs.OpenMode.AppendUpdate  // a+
 
 旧名迁移见 [`migration.md`](migration.md)。
 
-`stat` 返回 `kind`（`file` / `dir` / `other`）、`size` 和 `mtime_ns`。
+`stat` 返回 `kind`（`std.fs.FileKind.File` / `Dir` / `Other`）、`size` 和 `mtime_ns`。
 `which` 未找到时返回 `null`，`glob` 无匹配时返回空列表。
 失败抛出结构化 error，公开 `kind` 包括 `fs.not_found`、`fs.already_exists`、
 `fs.not_dir`、`fs.is_dir`、`fs.permission`、`fs.invalid_path`、`fs.invalid_mode`
@@ -2644,7 +2644,8 @@ std.fs.OpenMode.AppendUpdate  // a+
 `inotify`、macOS `FSEvents`），不轮询。文件监听通过父目录过滤实现，因此
 delete / rename 也能可靠上报。`options` 只接受 `recursive`（默认 `false`）、
 `filter`（glob 字符串，默认 `null`）和 `timeout_ms`（默认 `5000`）。事件 dict
-含 `type`（`create` / `modify` / `delete` / `rename` / `overflow`）、`path`、
+含 `type`（`std.fs.WatchEventType.Create` / `Modify` / `Delete` / `Rename` /
+`Overflow`）、`path`、
 可选的 `old_path`（rename）和 `is_dir`。内核队列溢出时只上报一条 `overflow`
 事件，调用方应重新扫描目录恢复状态。`events()` 最多等待 `timeout_ms`，超时
 返回空列表；`events_async()` 在 fiber 内挂起等待事件，返回事件列表，
@@ -2716,7 +2717,7 @@ std.net.address_family("ipv4")   // -> std.net.AddressFamily.Ipv4
 返回：
 
 ```text
-{address: "127.0.0.1", port: 8080, family: "ipv4"}
+{address: "127.0.0.1", port: 8080, family: std.net.AddressFamily.Ipv4}
 ```
 
 `local_addr` 接受 `socket` 能力类型：`tcp_socket`、`tcp_listener` 和 `udp_socket`
@@ -2787,7 +2788,7 @@ udp_set_membership(udp, multicast, interface, mode)      → null
   使用 `std.net.AddressFamily`。
 - `udp_bind` 的 `options` 支持 `{"reuseaddr": true}`，对应 libuv
   `UV_UDP_REUSEADDR`；libuv 没有 UDP `REUSEPORT`。
-- `udp_recvfrom` 返回 `{data: bytes, address: string, port: int, family: string}`；
+- `udp_recvfrom` 返回 `{data: bytes, address: string, port: int, family: std.net.AddressFamily}`；
   数据报在 socket 上排队，未取走的数据不会被丢弃。默认 `timeout_ms=0`
   表示无限等待。
 - `udp_set_membership` 的 `mode` 为 `std.net.MulticastAction.Join` 或
@@ -4561,7 +4562,7 @@ defaults -> JSON / TOML 文件 -> 环境变量 -> overrides
 | `deep` | `layers` / `merge` / `create` / `watch` | `true` | 是否递归合并 dict；list 始终整体替换 |
 | `conflict` | `layers` / `merge` / `create` / `watch` | `MergeConflict.Overwrite` | `MergeConflict.Error` 时对冲突叶子值报 `config.merge_conflict`；配置字符串用 `config.merge_conflict_from_string` |
 
-`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_async()` 返回配置事件，字段为 `type` / `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
+`decode(value, schema)` 使用 `std.struct.decode`；`schema` 也可以是自定义函数。`config.watch` 基于 `std.fs.watch` 的 OS 原生事件自动重载完整配置；若文件不存在且 `missing_ok` 为 `true`，会监听其父目录并在文件创建时重载。`config()` 返回当前配置；`events()` / `events_async()` 返回配置事件，字段为 `type`（`std.fs.WatchEventType`）/ `path` / `is_dir`、rename 的 `old_path`、`ok`、`config` 和 `error`。重载成功时 `ok == true` 且 `error == null`；失败时保留上一次成功的 `config`，`error` 是结构化错误对象。`close()` 幂等。
 
 TOML 当前是**只读的务实子集**：
 
@@ -6985,7 +6986,7 @@ std.thread.broadcast
 - `std.meta` 提供只读类型反射，查询字段、变体、方法和 proto；
 - `std.net` 提供同步和 task 形式异步的 TCP/DNS，数据使用 `bytes`，底层由 libuv 驱动；
 - `std.net` 的阻塞操作支持可选 `timeout_ms`，超时是运行时错误；
-- `std.net` 的 `local_addr` / `peer_addr` 返回 `address`、`port`、`family` 三项 dict；
+- `std.net` 的 `local_addr` / `peer_addr` 返回 `address`、`port`、`family` 三项 dict，`family` 是 `std.net.AddressFamily`；
 - `std.net.*_async` 返回同步版本的值，底层复用同一事件循环；
 - `std.http` 提供统一 HTTP/1.1 / HTTP/2 客户端和统一服务端；客户端支持 sync 和 `*_async`；
 - `std.tls` 提供基于 OpenSSL 的同步 TLS 流包装（可选）；

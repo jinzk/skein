@@ -259,7 +259,7 @@ ts_test("config watch missing file creates", func() {
   std.fs.write_text(path, "{\"x\":9}");
   let events = w.events(2000);
   ts_true((events).length() > 0);
-  ts_eq(events[0]["type"], "create");
+  ts_eq(events[0]["type"], std.fs.WatchEventType.Create);
   ts_same(config.get_int(w.config(), "x"), 9);
   ts_true(w.close());
 });

@@ -475,7 +475,7 @@ bool address_parts(const struct sockaddr *address, std::string &host,
         if (uv_ip4_name(ipv4, text, sizeof text) != 0)
             return false;
         host = text;
-        family = "ipv4";
+        family = "Ipv4";
         port = (int)ntohs(ipv4->sin_port);
     } else if (address->sa_family == AF_INET6) {
         const struct sockaddr_in6 *ipv6 =
@@ -483,7 +483,7 @@ bool address_parts(const struct sockaddr *address, std::string &host,
         if (uv_ip6_name(ipv6, text, sizeof text) != 0)
             return false;
         host = text;
-        family = "ipv6";
+        family = "Ipv6";
         port = (int)ntohs(ipv6->sin6_port);
     } else {
         return false;
@@ -499,12 +499,19 @@ value_t *address_value(const struct sockaddr *address) {
         return NULL;
 
     struct dict_value_t *result = newdictval();
+    value_t *family_value =
+        builtin_enum_value("std.net", "AddressFamily", family.c_str());
+    if (!family_value) {
+        freeval((value_t *)result);
+        yyerror("std.net.AddressFamily is not registered");
+        return NULL;
+    }
     result->payload->items.push_back(std::make_pair(
         newstrval("address"), newstrval(host.c_str())));
     result->payload->items.push_back(std::make_pair(
         newstrval("port"), newintval(port)));
     result->payload->items.push_back(std::make_pair(
-        newstrval("family"), newstrval(family.c_str())));
+        newstrval("family"), family_value));
     return (value_t *)result;
 }
 
@@ -1357,6 +1364,13 @@ value_t *udp_datagram_value(const udp_datagram &datagram) {
         return NULL;
     }
     struct dict_value_t *result = newdictval();
+    value_t *family_value =
+        builtin_enum_value("std.net", "AddressFamily", family.c_str());
+    if (!family_value) {
+        freeval((value_t *)result);
+        yyerror("std.net.AddressFamily is not registered");
+        return NULL;
+    }
     result->payload->items.push_back(std::make_pair(
         newstrval("data"), newbytesval(datagram.data)));
     result->payload->items.push_back(std::make_pair(
@@ -1364,7 +1378,7 @@ value_t *udp_datagram_value(const udp_datagram &datagram) {
     result->payload->items.push_back(std::make_pair(
         newstrval("port"), newintval(port)));
     result->payload->items.push_back(std::make_pair(
-        newstrval("family"), newstrval(family.c_str())));
+        newstrval("family"), family_value));
     return (value_t *)result;
 }
 

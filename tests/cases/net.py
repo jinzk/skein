@@ -5457,10 +5457,10 @@ def run_cases():
             "std net accept timeout",
             "import std;\n"
             'let s = std.net.tcp_listen("127.0.0.1", 0, 100);\n'
-            "std.net.local_addr(s)[\"family\"]\n"
+            "std.enum.tag(std.net.local_addr(s)[\"family\"])\n"
             "std.net.tcp_accept(s, 100);\n"
             "std.net.close(s);\n",
-            stdout="= ipv4",
+            stdout="= std.net.AddressFamily.Ipv4",
             stderr="timed out",
         )
         check(
@@ -5502,9 +5502,9 @@ def run_cases():
             "std net ipv4 family",
             "import std;\n"
             'let s = std.net.tcp_listen("localhost", 0, 100, std.net.AddressFamily.Ipv4);\n'
-            'std.net.local_addr(s)["family"]\n'
+            'std.enum.tag(std.net.local_addr(s)["family"])\n'
             "std.net.close(s);\n",
-            stdout="= ipv4",
+            stdout="= std.net.AddressFamily.Ipv4",
         )
         check(
             "std net address family parser",
@@ -5579,11 +5579,11 @@ def run_cases():
             "std net address and shutdown",
             "import std;\n"
             f'let s = std.net.tcp_connect("127.0.0.1", {close_port}, 100);\n'
-            'std.net.local_addr(s)["family"]\n'
-            'std.net.tcp_peer_addr(s)["family"]\n'
+            'std.enum.tag(std.net.local_addr(s)["family"])\n'
+            'std.enum.tag(std.net.tcp_peer_addr(s)["family"])\n'
             "std.net.tcp_shutdown(s, 100);\n"
             "std.net.close(s);\n",
-            stdout_all=["= ipv4", "= ipv4"],
+            stdout_all=["= std.net.AddressFamily.Ipv4", "= std.net.AddressFamily.Ipv4"],
         )
         close_thread.join(timeout=5)
 
@@ -5749,13 +5749,14 @@ def run_cases():
             'let sent = std.net.udp_sendto(s, "ping", "127.0.0.1", '
             'addr["port"], 1000, std.net.AddressFamily.Ipv4);\n'
             "let packet = std.net.udp_recvfrom(s, 100, 1000);\n"
-            'std.console.write_line(addr["family"]);\n'
+            'std.console.write_line(std.enum.tag(addr["family"]));\n'
             'std.console.write_line(str(sent));\n'
             'std.console.write_line(std.bytes.to_string(packet["data"]));\n'
             'std.console.write_line(packet["address"]);\n'
-            'std.console.write_line(packet["family"]);\n'
+            'std.console.write_line(std.enum.tag(packet["family"]));\n'
             "std.net.close(s);\n",
-            stdout_all=["ipv4", "4", "ping", "127.0.0.1", "ipv4"],
+            stdout_all=["std.net.AddressFamily.Ipv4", "4", "ping", "127.0.0.1",
+                        "std.net.AddressFamily.Ipv4"],
         )
 
         udp_port = free_udp_port()

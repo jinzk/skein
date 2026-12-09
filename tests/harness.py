@@ -643,7 +643,7 @@ def check_extended_stdlib():
             f'std.fs.mkdir("{base}/a/b", {{"recursive": true}});\n'
             f'std.fs.write_text("{base}/a/b/x.txt", "hi");\n'
             f'std.console.write(std.fs.listdir("{base}/a/b", {{}}));\n'
-            f'std.console.write(std.fs.stat("{base}/a/b/x.txt", {{}})["kind"]);\n'
+            f'std.console.write(std.enum.tag(std.fs.stat("{base}/a/b/x.txt", {{}})["kind"]));\n'
             f'std.console.write(std.fs.stat("{base}/a/b/x.txt", {{}})["size"]);\n'
             f'std.console.write(path.join(["{base}", "a", "b", "x.txt"], '
             f'{{"style": path.HOST}}));\n'
@@ -659,7 +659,7 @@ def check_extended_stdlib():
             f'std.console.write(std.fs.exists("{base}/a/b/y.txt"));\n'
             f'std.fs.remove("{base}/a/b/y.txt", {{}});\n'
             f'std.fs.exists("{base}/a/b/y.txt")\n',
-            stdout_all=["[x.txt]", "file", "2",
+            stdout_all=["[x.txt]", "std.fs.FileKind.File", "2",
                         host_join, "x.txt",
                         f"{tmp}{host_sep}a{host_sep}b",
                         ".txt", host_join, "true", "= false"],

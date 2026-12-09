@@ -31,8 +31,7 @@ package linalg {
 
   func _backend_name(name, value) {
     let dtype = std.tensor.dtype(value);
-    let backend = std.tensor.backend(
-      name, {"dtype": std.tensor.dtype_name(value)});
+    let backend = std.tensor.backend(name, {"dtype": dtype});
     if (backend != null) {
       return backend;
     }

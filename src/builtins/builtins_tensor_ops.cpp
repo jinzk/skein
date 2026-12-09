@@ -148,12 +148,20 @@ bool parse_backend_dtype(int functype, struct value_t *value,
                     key);
             return false;
         }
-        if (!entry.second || entry.second->type != T_string) {
-            yyerror("%s: option dtype expects string",
+        if (!entry.second) {
+            yyerror("%s: option dtype expects std.tensor.DType",
                     tensor_builtin_name(functype));
             return false;
         }
-        dtype = ((struct string_value_t *)entry.second)->value;
+        tensor_error dtype_error;
+        tensor_dtype parsed_dtype = TENSOR_F64;
+        if (!tensor_dtype_enum_arg(entry.second, parsed_dtype,
+                                   dtype_error)) {
+            yyerror("%s: %s", tensor_builtin_name(functype),
+                    dtype_error.message.c_str());
+            return false;
+        }
+        dtype = tensor_dtype_name(parsed_dtype);
     }
     return true;
 }

@@ -904,4 +904,13 @@ ts_test("tensor serialization and random", func() {
   }), "tensor.invalid_value");
 });
 
+ts_test("tensor backend dtype options use enum", func() {
+  ts_eq(std.tensor.backend(
+          "matmul", {"dtype": std.tensor.DType.F32}), null);
+  let result = std.result.capture(func() {
+    std.tensor.backend("matmul", {"dtype": "f32"});
+  });
+  ts_false(std.result.is_ok(result));
+});
+
 ts_finish();

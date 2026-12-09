@@ -67,13 +67,13 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_true(std.tensor.all_close(
     std.tensor.matmul(factors32[0].to_tensor(), factors32[1].to_tensor()),
     a32));
-  ts_eq(std.tensor.set_backend("qr", "qr_f32", {"dtype": "f32"}), "qr_f32");
+  ts_eq(std.tensor.set_backend("qr", "qr_f32", {"dtype": std.tensor.DType.F32}), "qr_f32");
   let backend_factors32 = linalg.qr(Matrix.new(a32));
   ts_true(std.tensor.all_close(
     std.tensor.matmul(backend_factors32[0].to_tensor(),
                       backend_factors32[1].to_tensor()),
     a32));
-  ts_true(std.tensor.clear_backend("qr", {"dtype": "f32"}));
+  ts_true(std.tensor.clear_backend("qr", {"dtype": std.tensor.DType.F32}));
   let decomp32 = linalg.svd(Matrix.new(a32));
   let sigma32 = linalg.diag(decomp32[1]);
   let svd32 = std.tensor.matmul(
@@ -175,9 +175,9 @@ ts_test("OpenBLAS tensor plugin", func() {
         [58.0, 64.0, 139.0, 154.0]);
 
   ts_eq(std.tensor.set_backend(
-         "matmul", "openblas.matmul_f32", {"dtype": "f32"}),
+         "matmul", "openblas.matmul_f32", {"dtype": std.tensor.DType.F32}),
        "openblas.matmul_f32");
-  ts_eq(std.tensor.backend("matmul", {"dtype": "f32"}),
+  ts_eq(std.tensor.backend("matmul", {"dtype": std.tensor.DType.F32}),
         "openblas.matmul_f32");
   ts_true(std.tensor.all_close(
     std.tensor.matmul(af, bf),
@@ -204,13 +204,13 @@ ts_test("OpenBLAS tensor plugin", func() {
   let system32 = linalg.matrix([[4.0, 3.0], [6.0, 3.0]], std.tensor.DType.F32);
   let rhs32 = linalg.matrix([[10.0, 1.0], [12.0, 0.0]], std.tensor.DType.F32);
   ts_eq(std.tensor.set_backend(
-         "solve", "openblas.solve_f32", {"dtype": "f32"}),
+         "solve", "openblas.solve_f32", {"dtype": std.tensor.DType.F32}),
        "openblas.solve_f32");
   ts_true(std.tensor.all_close(
     linalg.solve(system32, rhs32).to_tensor(),
     std.tensor.from_list([[1.0, -0.5], [2.0, 1.0]], std.tensor.DType.F32)));
   ts_eq(std.tensor.set_backend(
-         "inverse", "openblas.inverse_f32", {"dtype": "f32"}),
+         "inverse", "openblas.inverse_f32", {"dtype": std.tensor.DType.F32}),
        "openblas.inverse_f32");
   let inverted32 = linalg.inverse(system32);
   let product32 = std.tensor.to_list(std.tensor.matmul(
@@ -223,7 +223,7 @@ ts_test("OpenBLAS tensor plugin", func() {
   ts_eq(std.tensor.set_backend("det", "openblas.det"), "openblas.det");
   ts_true(std.math.abs(linalg.det(system) + 6.0) < 0.000000001);
   ts_eq(std.tensor.set_backend(
-         "det", "openblas.det_f32", {"dtype": "f32"}),
+         "det", "openblas.det_f32", {"dtype": std.tensor.DType.F32}),
        "openblas.det_f32");
   ts_true(std.math.abs(linalg.det(system32) + 6.0) < 0.00001);
 
@@ -320,15 +320,15 @@ ts_test("OpenBLAS tensor plugin", func() {
   }, "busy");
 
   ts_true(std.tensor.clear_backend("matmul"));
-  ts_true(std.tensor.clear_backend("matmul", {"dtype": "f32"}));
+  ts_true(std.tensor.clear_backend("matmul", {"dtype": std.tensor.DType.F32}));
   ts_true(std.tensor.clear_backend("solve"));
   ts_true(std.tensor.clear_backend("inverse"));
-  ts_true(std.tensor.clear_backend("solve", {"dtype": "f32"}));
-  ts_true(std.tensor.clear_backend("inverse", {"dtype": "f32"}));
+  ts_true(std.tensor.clear_backend("solve", {"dtype": std.tensor.DType.F32}));
+  ts_true(std.tensor.clear_backend("inverse", {"dtype": std.tensor.DType.F32}));
   ts_true(std.tensor.clear_backend("det"));
-  ts_true(std.tensor.clear_backend("det", {"dtype": "f32"}));
+  ts_true(std.tensor.clear_backend("det", {"dtype": std.tensor.DType.F32}));
   ts_eq(std.tensor.backend("matmul"), null);
-  ts_eq(std.tensor.backend("matmul", {"dtype": "f32"}), null);
+  ts_eq(std.tensor.backend("matmul", {"dtype": std.tensor.DType.F32}), null);
   ts_eq(std.tensor.to_list(std.tensor.matmul(a, b)),
         [58.0, 64.0, 139.0, 154.0]);
 

@@ -27,6 +27,7 @@
 #include "generator.h"
 #include "http.h"
 #include "http2.h"
+#include "web_body.h"
 #include "websocket.h"
 #include "builtins_io.h"
 #include "builtins_script.h"
@@ -750,6 +751,8 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_http_same_site ||
         functype == B_http_same_site_name)
         return call_http_builtin(functype, args);
+    if (functype == B_web_body_multipart)
+        return call_web_body_builtin(functype, args);
 #ifdef SKEIN_ENABLE_HTTP2
     if ((functype >= B_http2_request && functype <= B_http2_serve) ||
         functype == B_http2_h2_session)

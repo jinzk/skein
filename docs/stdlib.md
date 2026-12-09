@@ -5117,6 +5117,51 @@ let ip = web.client_ip(req, {
 
 `Limiter` 的操作是满足 `web.LimiterApi` 的方法：`check` / `middleware` / `reset` / `cleanup`，其中 `check` 和 `middleware` 接受请求 dict。函数参数可标注 `limiter: web.LimiterApi` 做类型检查；原来的 callable 字段已改为方法，`limit` 和 `window_ms` 仍是公开数据字段。仍可写 `app.use(limiter.middleware)` 取出方法值。
 
+请求体解析和文件上传：
+
+```text
+web.body_bytes(req[, options])            -> bytes
+web.body_text(req[, options])             -> string
+web.body_json(req[, options])             -> any
+web.form_body(req[, options])             -> dict
+web.multipart_body(req[, options])        -> {fields: dict, files: list}
+web.upload_files(req, directory[, options]) -> {fields: dict, files: list}
+```
+
+`options`：
+
+```text
+max_bytes             16 MiB  请求体总大小上限
+require_content_type  true    JSON/form/multipart 是否校验 Content-Type
+allow_empty           false   body_json 是否允许空 body（返回 null）
+max_fields            128     form / multipart 字段数上限
+max_parts             256     multipart part 数上限
+max_files             128     multipart 文件数上限
+max_field_bytes       1 MiB   multipart 单字段上限
+max_file_bytes        16 MiB  multipart 单文件上限
+max_header_bytes      16 KiB  multipart 单 part header 上限
+create_dir            true    upload_files 是否递归创建目录
+overwrite             false   upload_files 是否覆盖同名文件
+```
+
+规则：
+
+- 优先读取 `req["body"]`；如果启用了 `stream_request_body` 且 body 为空，会自动通过
+  `std.http.read_body(req)` 读完剩余 body。解析函数会消耗流式 body，不要重复调用；
+- `body_json` 接受 `application/json` 和 `application/*+json`，返回解析后的值；
+  空 body 在 `allow_empty: true` 时返回 `null`；
+- `form_body` 解析 `application/x-www-form-urlencoded`，重复字段名变成 list，
+  `+` 解码为空格，百分号解码按 UTF-8 校验；
+- `multipart_body` 返回 `fields`（重复字段为 list）和 `files`；
+  文件元素包含 `name` / `filename` / `content_type` / `data` / `size`，文件顺序保留；
+- `upload_files` 在 `multipart_body` 基础上把文件写入 `directory`，文件名只保留
+  basename、替换不安全字符，并防止 `..` 路径穿越；同名文件默认追加 `-N`，
+  `overwrite: true` 时才覆盖。返回的文件元素额外带 `path`；
+- `body_text` 要求 body 是合法 UTF-8；
+- 错误 kind 包括 `web.invalid_content_type`、`web.invalid_json`、`web.invalid_form`、
+  `web.invalid_multipart`、`web.body_too_large`、`web.invalid_body`、
+  `web.invalid_request`、`web.invalid_option` 和 `web.upload_collision`。
+
 #### std.metrics
 
 `std.metrics` 提供进程内 Prometheus 指标：

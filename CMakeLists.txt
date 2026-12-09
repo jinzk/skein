@@ -489,6 +489,7 @@ add_library(skein_builtins STATIC
   src/builtins/fs_extra.cpp
   src/builtins/fs_watch.cpp
   src/builtins/http.cpp
+  src/builtins/web_body.cpp
   src/builtins/http_server.cpp
   src/builtins/http_client.cpp
   src/builtins/http1_parser.cpp

@@ -1,5 +1,6 @@
 package web {
   import std;
+  import std._web_body as body_native;
 
   func _list_has(values, target) {
     if (std.type.kind_of(values) != "list") {
@@ -63,6 +64,309 @@ package web {
       return null;
     }
     return value;
+  }
+
+  func _body_fail(kind, message) {
+    std.error.fail!(std.error.new(kind, message));
+  }
+
+  func _body_options(options, who) {
+    if (std.type.kind_of(options) != "dict") {
+      _body_fail("web.invalid_option", who + " options must be a dict");
+    }
+  }
+
+  func _body_int_option(options, key, fallback, who) {
+    let value = std.dict.get(options, key, fallback);
+    if (std.type.kind_of(value) != "int" || value < 0) {
+      _body_fail("web.invalid_option",
+                 who + " " + key + " must be a non-negative integer");
+    }
+    return value;
+  }
+
+  func _body_bool_option(options, key, fallback, who) {
+    let value = std.dict.get(options, key, fallback);
+    if (std.type.kind_of(value) != "bool") {
+      _body_fail("web.invalid_option", who + " " + key + " must be a bool");
+    }
+    return value;
+  }
+
+  func _body_max_bytes(options, who) {
+    return _body_int_option(options, "max_bytes", 16 * 1024 * 1024, who);
+  }
+
+  func _request_body(req, options, who) {
+    if (std.type.kind_of(req) != "dict") {
+      _body_fail("web.invalid_request", who + " expects a request dict");
+    }
+    let limit = _body_max_bytes(options, who);
+    let body = std.dict.get(req, "body", null);
+    let data = std.bytes.from_string("");
+    if (body != null) {
+      if (std.type.kind_of(body) == "bytes") {
+        data = body;
+      } else if (std.type.kind_of(body) == "string") {
+        data = std.bytes.from_string(body);
+      } else {
+        _body_fail("web.invalid_body", who + " req.body must be bytes");
+      }
+    }
+    if (std.bytes.length(data) > limit) {
+      _body_fail("web.body_too_large", who + " body exceeds max_bytes");
+    }
+    if (std.dict.has(req, "body_reader") &&
+        std.bytes.length(data) == 0) {
+      while (true) {
+        let chunk = std.http.read_body(req);
+        if (chunk == null) {
+          break;
+        }
+        if (std.type.kind_of(chunk) != "bytes") {
+          _body_fail("web.invalid_body", who + " body chunks must be bytes");
+        }
+        data = std.bytes.concat(data, chunk);
+        if (std.bytes.length(data) > limit) {
+          _body_fail("web.body_too_large", who + " body exceeds max_bytes");
+        }
+      }
+    }
+    return data;
+  }
+
+  func _content_type(req) {
+    let value = _header(req, "content-type");
+    if (value == null) {
+      return "";
+    }
+    return value;
+  }
+
+  func _media_type(req) {
+    let parts = std.string.split(_content_type(req), ";");
+    if (parts.length() == 0) {
+      return "";
+    }
+    return std.string.to_lower(std.string.trim(parts[0]));
+  }
+
+  func _body_require_type(req, expected, options, who) {
+    if (!_body_bool_option(options, "require_content_type", true, who)) {
+      return;
+    }
+    let actual = _media_type(req);
+    if (actual == expected) {
+      return;
+    }
+    if (expected == "application/json" &&
+        std.string.ends_with(actual, "+json")) {
+      return;
+    }
+    _body_fail("web.invalid_content_type",
+               who + " expects " + expected + ", got " + actual);
+  }
+
+  export func body_bytes(req, options = {}) {
+    _body_options(options, "web.body_bytes");
+    return _request_body(req, options, "web.body_bytes");
+  }
+
+  export func body_text(req, options = {}) {
+    _body_options(options, "web.body_text");
+    let data = _request_body(req, options, "web.body_text");
+    let text = std.result.capture(func() {
+      return std.bytes.to_string(data);
+    });
+    if (std.result.is_err(text)) {
+      _body_fail("web.invalid_body",
+                 "web.body_text body is not valid UTF-8: " +
+                 str(std.result.error(text)));
+    }
+    return std.result.unwrap(text);
+  }
+
+  export func body_json(req, options = {}) {
+    _body_options(options, "web.body_json");
+    _body_require_type(req, "application/json", options, "web.body_json");
+    let data = _request_body(req, options, "web.body_json");
+    if (std.bytes.length(data) == 0 &&
+        _body_bool_option(options, "allow_empty", false, "web.body_json")) {
+      return null;
+    }
+    let parsed = std.result.capture(func() {
+      return std.json.parse(data);
+    });
+    if (std.result.is_err(parsed)) {
+      _body_fail("web.invalid_json",
+                 "web.body_json invalid JSON: " +
+                 str(std.result.error(parsed)));
+    }
+    return std.result.unwrap(parsed);
+  }
+
+  func _body_add_value(table, key, value) {
+    let current = std.dict.get(table, key, null);
+    if (current == null) {
+      table[key] = value;
+    } else if (std.type.kind_of(current) == "list") {
+      table[key] = std.list.append(current, value);
+    } else {
+      table[key] = [current, value];
+    }
+    return table;
+  }
+
+  func _body_decode_component(text, who) {
+    let decoded = std.result.capture(func() {
+      return std.encoding.url_decode(text);
+    });
+    if (std.result.is_err(decoded)) {
+      _body_fail("web.invalid_form",
+                 who + " invalid form encoding: " +
+                 str(std.result.error(decoded)));
+    }
+    return std.result.unwrap(decoded);
+  }
+
+  export func form_body(req, options = {}) {
+    _body_options(options, "web.form_body");
+    _body_require_type(req, "application/x-www-form-urlencoded",
+                       options, "web.form_body");
+    let data = _request_body(req, options, "web.form_body");
+    let text_result = std.result.capture(func() {
+      return std.bytes.to_string(data);
+    });
+    if (std.result.is_err(text_result)) {
+      _body_fail("web.invalid_form",
+                 "web.form_body body is not valid UTF-8: " +
+                 str(std.result.error(text_result)));
+    }
+    let text = std.result.unwrap(text_result);
+    let fields = {};
+    if (text == "") {
+      return fields;
+    }
+    let pairs = std.string.split(text, "&");
+    let max_fields = _body_int_option(options, "max_fields", 128,
+                                      "web.form_body");
+    if (pairs.length() > max_fields) {
+      _body_fail("web.invalid_form", "web.form_body too many fields");
+    }
+    for pair in pairs {
+      if (pair == "") {
+        continue;
+      }
+      let separator = std.string.find(pair, "=");
+      let raw_key = pair;
+      let raw_value = "";
+      if (separator >= 0) {
+        raw_key = std.string.substr(pair, 0, separator);
+        raw_value = std.string.substr(
+          pair, separator + 1, std.string.length(pair) - separator - 1);
+      }
+      if (raw_key == "") {
+        _body_fail("web.invalid_form", "web.form_body field name is empty");
+      }
+      let key = _body_decode_component(raw_key, "web.form_body");
+      let value = _body_decode_component(raw_value, "web.form_body");
+      fields = _body_add_value(fields, key, value);
+    }
+    return fields;
+  }
+
+  export func multipart_body(req, options = {}) {
+    _body_options(options, "web.multipart_body");
+    _body_require_type(req, "multipart/form-data", options,
+                       "web.multipart_body");
+    let data = _request_body(req, options, "web.multipart_body");
+    let content_type = _content_type(req);
+    let parsed = std.result.capture(func() {
+      return body_native.multipart(data, content_type, options);
+    });
+    if (std.result.is_err(parsed)) {
+      _body_fail("web.invalid_multipart",
+                 "web.multipart_body invalid multipart body: " +
+                 str(std.result.error(parsed)));
+    }
+    return std.result.unwrap(parsed);
+  }
+
+  func _upload_name(filename, index) {
+    let text = std.string.replace(filename, "\\", "/");
+    let parts = std.string.split(text, "/");
+    let base = parts[parts.length() - 1];
+    let out = std.string.builder();
+    for ch in base {
+      let code = int(ch);
+      if (code < 32 || code == 127 ||
+          std.string.find("/\\:*?\"<>|", str(ch)) >= 0) {
+        out.push("_");
+      } else {
+        out.push(ch);
+      }
+    }
+    let name = out.build();
+    if (name == "" || name == "." || name == "..") {
+      name = "upload-" + str(index);
+    }
+    if (std.string.length(name) > 128) {
+      name = std.string.substr(name, 0, 128);
+    }
+    return name;
+  }
+
+  func _upload_path(directory, name, overwrite) {
+    let suffix = 0;
+    while (suffix < 10000) {
+      let candidate = name;
+      if (suffix > 0) {
+        candidate = name + "-" + str(suffix);
+      }
+      let path = std.path.join([directory, candidate],
+                               {"style": std.path.HOST});
+      if (overwrite || !std.fs.exists(path)) {
+        return path;
+      }
+      suffix = suffix + 1;
+    }
+    _body_fail("web.upload_collision",
+               "web.upload_files could not allocate a unique file name");
+  }
+
+  export func upload_files(req, directory, options = {}) {
+    _body_options(options, "web.upload_files");
+    if ((directory is string) == false || directory == "") {
+      _body_fail("web.invalid_option",
+                 "web.upload_files directory must be a non-empty string");
+    }
+    if (_body_bool_option(options, "create_dir", true,
+                          "web.upload_files")) {
+      std.fs.mkdir(directory, {"recursive": true});
+    } else if (!std.fs.exists(directory)) {
+      _body_fail("web.invalid_option",
+                 "web.upload_files directory does not exist");
+    }
+    let overwrite = _body_bool_option(options, "overwrite", false,
+                                      "web.upload_files");
+    let parsed = multipart_body(req, options);
+    let files = parsed["files"];
+    let saved = [];
+    let index = 0;
+    for file in files {
+      let filename = file["filename"];
+      if (std.type.kind_of(filename) != "string") {
+        filename = "";
+      }
+      let name = _upload_name(filename, index);
+      let path = _upload_path(directory, name, overwrite);
+      std.fs.write_bytes(path, file["data"]);
+      file["path"] = path;
+      saved = std.list.append(saved, file);
+      index = index + 1;
+    }
+    parsed["files"] = saved;
+    return parsed;
   }
 
   func _cors_origin(req, options) {

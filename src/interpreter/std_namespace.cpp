@@ -971,6 +971,11 @@ value_t *build_namespace_impl() {
             {"timezone", B_log_timezone},
             {"on_error", B_log_on_error},
         })));
+    root->payload->items.push_back(std::make_pair(
+        newstrval("_web_body"),
+        builtin_module({
+            {"multipart", B_web_body_multipart},
+        })));
     return (value_t *)root;
 }
 

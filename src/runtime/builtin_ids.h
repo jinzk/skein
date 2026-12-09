@@ -744,7 +744,9 @@ enum bifs {
     B_http_protocol_name,
     /* Appended std.http SameSite parser and name helper. */
     B_http_same_site,
-    B_http_same_site_name
+    B_http_same_site_name,
+    /* Appended private std._web_body multipart parser. */
+    B_web_body_multipart
 };
 
 #endif

@@ -507,4 +507,77 @@ ts_test("rate limit", func() {
   ts_eq(std.dict.has(denied["headers"], "Retry-After"), 1);
 });
 
+ts_test("body json parser", func() {
+  let req = {
+    "headers": {"content-type": "application/json; charset=utf-8"},
+    "body": std.bytes.from_string("{\"ok\":true,\"n\":2}")
+  };
+  let parsed = web.body_json(req);
+  ts_eq(parsed["ok"], true);
+  ts_eq(parsed["n"], 2);
+  ts_error(func() {
+    web.body_json({
+      "headers": {"content-type": "text/plain"},
+      "body": std.bytes.from_string("{}")
+    });
+  }, "expects application/json");
+  ts_error(func() {
+    web.body_json({
+      "headers": {"content-type": "application/json"},
+      "body": std.bytes.from_string("{")
+    });
+  }, "invalid JSON");
+});
+
+ts_test("body form parser", func() {
+  let req = {
+    "headers": {"content-type": "application/x-www-form-urlencoded"},
+    "body": std.bytes.from_string("name=alice&x=1&x=2&text=hello+world")
+  };
+  let fields = web.form_body(req);
+  ts_eq(fields["name"], "alice");
+  ts_eq(str(fields["x"]), "[1, 2]");
+  ts_eq(fields["text"], "hello world");
+});
+
+ts_test("body multipart parser and upload", func() {
+  let raw = "--BOUND\r\n" +
+    "Content-Disposition: form-data; name=\"title\"\r\n\r\n" +
+    "hello\r\n" +
+    "--BOUND\r\n" +
+    "Content-Disposition: form-data; name=\"upload\"; " +
+    "filename=\"../a.txt\"\r\n" +
+    "Content-Type: text/plain\r\n\r\n" +
+    "file-data\r\n" +
+    "--BOUND--\r\n";
+  let req = {
+    "headers": {
+      "content-type": "multipart/form-data; boundary=BOUND"
+    },
+    "body": std.bytes.from_string(raw)
+  };
+  let parsed = web.multipart_body(req);
+  ts_eq(parsed["fields"]["title"], "hello");
+  ts_eq(parsed["files"][0]["name"], "upload");
+  ts_eq(parsed["files"][0]["filename"], "../a.txt");
+  ts_eq(std.bytes.to_string(parsed["files"][0]["data"]), "file-data");
+
+  let directory = std.fs.mkdtemp({"prefix": "skein_web_upload_"});
+  let uploaded = web.upload_files(req, directory);
+  let path = uploaded["files"][0]["path"];
+  ts_true(std.fs.exists(path));
+  ts_eq(std.fs.read_text(path), "file-data");
+  ts_eq(std.path.basename(path, {"style": std.path.HOST}), "a.txt");
+  std.fs.remove(directory, {"recursive": true});
+
+  ts_error(func() {
+    web.multipart_body({
+      "headers": {
+        "content-type": "multipart/form-data; boundary=BOUND"
+      },
+      "body": std.bytes.from_string("not a multipart body")
+    });
+  }, "invalid multipart body");
+});
+
 ts_finish();

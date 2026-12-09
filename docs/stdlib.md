@@ -2175,6 +2175,10 @@ f16 / bf16 / f32 / f64
 complex64 / complex128 不支持
 ```
 
+`std` 根默认可见，因此即使只写 `import std.array;`，也可以直接使用
+`std.tensor.DType`，不需要额外 `import std.tensor;`。dtype 与 tensor 共用同一
+enum，`std.array` 不再提供重复的 `Array.DType` 别名。
+
 ```text
 std.array.new(values, dtype = std.tensor.DType.F64)       -> Array
 std.array.zeros(n, dtype = std.tensor.DType.F64)          -> Array
@@ -2182,7 +2186,8 @@ std.array.full(n, value, dtype = std.tensor.DType.F64)    -> Array
 std.array.from_tensor(t)                   -> Array
 std.array.to_tensor(a)                     -> tensor
 std.array.len(a)                           -> int
-std.array.dtype(a)                         -> string
+std.array.dtype(a)                         -> std.tensor.DType
+std.array.dtype_name(a)                    -> string
 std.array.get(a, i)                        -> number
 std.array.set(a, i, value)                 -> Array
 std.array.slice(a, start, stop)            -> Array

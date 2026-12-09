@@ -21,6 +21,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def run(binary, script, jit, threshold="1", debug=False):
     env = dict(os.environ)
+    examples = str(ROOT / "examples")
+    existing = env.get("SKEIN_PACKAGE_PATH", "")
+    env["SKEIN_PACKAGE_PATH"] = (
+        examples + os.pathsep + existing if existing else examples)
     env["SKEIN_VM"] = "1"
     env["SKEIN_JIT"] = "1" if jit else "0"
     # The JIT compiles after `jit_hits >= threshold`; 0 would disable it

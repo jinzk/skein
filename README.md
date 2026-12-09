@@ -374,7 +374,7 @@ let m = try! {
 
 ### 网络与协议
 
-`std.net` 基于 libuv，HTTP/1.1 解析器使用 vendored llhttp；HTTP/2、WebSocket 和 TLS 都是内置模块。统一服务入口是 `std.server.new`，`std.http.server` 保留为兼容别名：
+`std.net` 基于 libuv，HTTP/1.1 解析器使用 vendored llhttp；HTTP/2、WebSocket 和 TLS 都是内置模块。统一服务入口是 `std.server.new`，`std.http.server` 保留为内置 HTTP 的兼容入口：
 
 ```skein
 import std;
@@ -392,9 +392,10 @@ let srv = std.server.new({
   },
   "limits": {"max_requests": 100}
 });
-
 srv.serve();
 ```
+
+`std.server.new` 的 `protocol` 保持字符串，以支持 `register_protocol` 注册的自定义协议；`std.http.server` 只承载内置 HTTP，`protocol` 使用 `std.http.Protocol.Auto` / `Http1` / `Http2`。
 
 服务端先选 `model`（fiber / threads / processes），再选 `strategy`
 （dispatch / reuse_port），最后选 `protocol`（auto / http1 / http2）。

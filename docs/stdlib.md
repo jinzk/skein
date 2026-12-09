@@ -5181,14 +5181,17 @@ API：`new` / `from_list` / `add` / `get` / `set` / `remove` / `has` / `length` 
 `std.path` 是纯词法的跨平台路径库，不访问文件系统；它是内嵌 Skein 源码包
 （`lib/std/path.skein`），不是 C++ builtin 模块，因此其 API 不列入下文的
 C++ 内建函数注册表。风格通过最后的 `options` dict 显式指定：`std.path.POSIX`
-和 `std.path.WINDOWS` 是固定风格，`std.path.HOST` 是当前 OS 的宿主风格，
-不再根据输入字符串自动探测；因此可以在 Linux 上完整测试 Windows 路径：
+和 `std.path.WINDOWS` 是固定的 `std.path.Style` 常量，`std.path.HOST` 是
+当前 OS 的宿主风格，不再根据输入字符串自动探测；因此可以在 Linux 上完整
+测试 Windows 路径。配置字符串用 `path.style_from_string` 转换，展示用
+`path.style_name`；`path.parse` 返回的 `"style"` 字段仍是字符串（`"posix"` /
+`"windows"`）：
 
 ```text
 import std;
 import std.path;
 
-path.style()                                       // "posix" / "windows"，宿主风格
+path.style()                                       // std.path.Style，宿主风格
 let p = path.parse("C:/Users/alice/../notes.txt", {"style": path.WINDOWS});
 p["style"]       // "windows"
 p["root"]        // "C:\\"
@@ -5209,10 +5212,12 @@ path.to_posix("C:/a/b", {"style": path.WINDOWS})        // "C:/a/b"
 API：
 
 ```text
-std.path.POSIX                             = "posix"
-std.path.WINDOWS                           = "windows"
-std.path.HOST                              = "host"
-std.path.style()                           -> "posix" | "windows"
+std.path.POSIX                             = std.path.Style.Posix
+std.path.WINDOWS                           = std.path.Style.Windows
+std.path.HOST                              = std.path.Style.Host
+std.path.style()                           -> std.path.Style
+std.path.style_name(style)                 -> "posix" | "windows" | "host"
+std.path.style_from_string(text)           -> std.path.Style
 std.path.sep(options = {})                 -> "/" | "\\"
 std.path.delimiter(options = {})           -> ":" | ";"
 std.path.parse(text, options = {})         -> dict
@@ -6735,6 +6740,7 @@ std.encoding.error_mode
 
 std.unicode.normalize
 std.unicode.is_normalized
+std.unicode.normalization_form
 std.unicode.version
 std.unicode.casefold
 
@@ -6844,6 +6850,7 @@ std.process.pid
 std.process.rss
 std.process.children
 std.process.tree_rss
+std.process.stderr_mode
 
 std.worker.pool
 std.worker.call

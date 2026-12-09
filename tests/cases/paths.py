@@ -83,7 +83,7 @@ def run_cases():
     check(
         "path golden output",
         "import std.path;\n"
-        'let p = path.parse("/a/b/../c.txt", {"style": "posix"});\n'
+        'let p = path.parse("/a/b/../c.txt", {"style": path.POSIX});\n'
         'std.console.write(p["style"]);\n'
         'std.console.write(p["parts"]);\n'
         'std.console.write(p["normalized"]);\n',

@@ -1480,6 +1480,10 @@ void structtype_install_builtin_enums() {
     install("std.nn", "Reduction", {"Mean", "Sum"});
     install("std.nn", "PaddingMode",
             {"Constant", "Reflect", "Replicate"});
+    install("std.unicode", "NormalizationForm",
+            {"Nfc", "Nfd", "Nfkc", "Nfkd"});
+    install("std.process", "StderrMode", {"Pipe", "Inherit"});
+    install("std.path", "Style", {"Host", "Posix", "Windows"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

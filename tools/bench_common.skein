@@ -38,7 +38,7 @@ package bench_common {
     let child = std.process.spawn_command(binary, {
       "args": [script],
       "env": env,
-      "stderr": "inherit"
+      "stderr": std.process.StderrMode.Inherit
     });
     std.io.read_all(child["stdout"]);
     let status = std.process.wait(child);

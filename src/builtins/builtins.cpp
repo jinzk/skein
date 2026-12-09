@@ -684,6 +684,8 @@ struct value_t *call_builtin_inner(int functype,
         return call_encoding_builtin(functype, args);
     if (functype >= B_unicode_normalize && functype <= B_unicode_casefold)
         return call_unicode_builtin(functype, args);
+    if (functype == B_unicode_normalization_form)
+        return call_unicode_builtin(functype, args);
     if (functype >= B_regex_match && functype <= B_regex_split)
         return call_regex_builtin(functype, args);
     if (functype >= B_time_now && functype <= B_time_sleep)
@@ -709,7 +711,8 @@ struct value_t *call_builtin_inner(int functype,
     if ((functype >= B_process_spawn_command &&
          functype <= B_process_result) ||
         functype == B_process_run_function ||
-        functype == B_process_spawn_function)
+        functype == B_process_spawn_function ||
+        functype == B_process_stderr_mode)
         return call_process_spawn_builtin(functype, args);
     if (functype >= B_process_spawn_pipe && functype <= B_process_io)
         return call_process_io_builtin(functype, args);

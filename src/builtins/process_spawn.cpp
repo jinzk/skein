@@ -3,6 +3,7 @@
 
 #include "ast.h"
 #include "async_support.h"
+#include "builtin_enum.h"
 #include "builtin_ids.h"
 #include "builtins_io.h"
 #include "dict.h"
@@ -10,6 +11,7 @@
 #include "path.h"
 #include "platform.h"
 #include "runtime_state.h"
+#include "structtype.h"
 #include "task.h"
 #include "thread_channel.h"
 #include "valuetype.h"
@@ -809,6 +811,7 @@ const char *process_name(int functype) {
         case B_process_rss: return "std.process.rss";
         case B_process_children: return "std.process.children";
         case B_process_tree_rss: return "std.process.tree_rss";
+        case B_process_stderr_mode: return "std.process.stderr_mode";
         default: return "std.process";
     }
 }
@@ -967,8 +970,16 @@ value_t *spawn_entry_process(const value_t *entry, const value_t *message,
             }
         }
     }
-    if (!has_stderr)
-        process_dict_set(spawn_options, "stderr", newstrval("inherit"));
+    if (!has_stderr) {
+        value_t *inherit_mode =
+            builtin_enum_value("std.process", "StderrMode", "Inherit");
+        if (!inherit_mode) {
+            freeval(spawn_options);
+            error = "std.process.StderrMode is not registered";
+            return nullptr;
+        }
+        process_dict_set(spawn_options, "stderr", inherit_mode);
+    }
     std::string executable = platform_executable_path();
     if (executable.empty()) {
         freeval(spawn_options);
@@ -1060,9 +1071,63 @@ bool process_try_wait(struct value_t *value, long long &status) {
     return true;
 }
 
+static bool stderr_mode_from_value(value_t *value, bool &inherit,
+                                   const char *name) {
+    inherit = false;
+    if (!value || value->type != T_enum) {
+        yyerror("%s stderr must be std.process.StderrMode", name);
+        return false;
+    }
+    const enum_value_t *instance = (const enum_value_t *)value;
+    if (!instance->def || instance->def->package != "std.process" ||
+        instance->def->name != "StderrMode" || instance->variant < 0 ||
+        (size_t)instance->variant >= instance->def->variants.size()) {
+        yyerror("%s stderr must be std.process.StderrMode", name);
+        return false;
+    }
+    const std::string &variant =
+        instance->def->variants[(size_t)instance->variant].name;
+    if (variant == "Pipe") {
+        inherit = false;
+        return true;
+    }
+    if (variant == "Inherit") {
+        inherit = true;
+        return true;
+    }
+    yyerror("%s stderr must be std.process.StderrMode", name);
+    return false;
+}
+
 value_t *call_process_spawn_builtin(
     int functype, const std::vector<value_t *> &args) {
     const char *name = process_name(functype);
+    if (functype == B_process_stderr_mode) {
+        if (args.size() != 1 || args[0]->type != T_string) {
+            yyerror("std.process.stderr_mode expects 1 string argument");
+            return NULL;
+        }
+        const std::string text = ((string_value_t *)args[0])->value;
+        const char *variant = text == "pipe"      ? "Pipe"
+                              : text == "inherit" ? "Inherit"
+                                                  : nullptr;
+        if (!variant) {
+            yyerror("std.process.stderr_mode must be \"pipe\" or \"inherit\"");
+            return NULL;
+        }
+        enum_def *def = structtype_find_enum_by_name(
+            "std.process", "StderrMode", nullptr);
+        if (!def) {
+            yyerror("std.process.StderrMode is not registered");
+            return NULL;
+        }
+        int index = structtype_variant_index(def, variant);
+        if (index < 0) {
+            yyerror("std.process.StderrMode is not registered");
+            return NULL;
+        }
+        return newenumval(def, index, nullptr);
+    }
     if (functype == B_process_spawn_command) {
         if (args.empty() || args.size() > 2) {
             yyerror("%s expects 1 or 2 arguments, got %d", name,
@@ -1128,20 +1193,9 @@ value_t *call_process_spawn_builtin(
                     }
                     cwd = ((string_value_t *)entry.second)->value;
                 } else if (key == "stderr") {
-                    if (entry.second->type != T_string) {
-                        yyerror("%s stderr must be \"pipe\" or \"inherit\"",
-                                name);
+                    if (!stderr_mode_from_value(entry.second, inherit_stderr,
+                                                name))
                         return NULL;
-                    }
-                    const std::string value =
-                        ((string_value_t *)entry.second)->value;
-                    if (value == "inherit") {
-                        inherit_stderr = true;
-                    } else if (value != "pipe") {
-                        yyerror("%s stderr must be \"pipe\" or \"inherit\"",
-                                name);
-                        return NULL;
-                    }
                 }
             }
         }

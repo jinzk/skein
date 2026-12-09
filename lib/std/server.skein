@@ -859,7 +859,7 @@ package server {
           let child = std.process.spawn_command(executable, {
             "args": args,
             "env": {"SKEIN_SERVER_CONFIG": encoded},
-            "stderr": "inherit"
+            "stderr": std.process.StderrMode.Inherit
           });
           let ready = std.result.capture(func() {
             return std.io.read_line(

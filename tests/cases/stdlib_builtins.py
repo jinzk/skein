@@ -2084,13 +2084,13 @@ def run_cases():
         "import std;\n"
         'let decomposed = std.encoding.decode(std.bytes.from_hex("65cc81"), "utf-8");\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(decomposed, "nfc"), "utf-8")));\n'
+        'std.unicode.normalize(decomposed, std.unicode.NormalizationForm.Nfc), "utf-8")));\n'
         'let composed = std.encoding.decode(std.bytes.from_hex("c3a9"), "utf-8");\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(composed, "nfd"), "utf-8")));\n'
+        'std.unicode.normalize(composed, std.unicode.NormalizationForm.Nfd), "utf-8")));\n'
         'let circled = std.encoding.decode(std.bytes.from_hex("e291a0"), "utf-8");\n'
-        'std.console.write(std.unicode.normalize(circled, "nfkc"));\n'
-        'std.console.write(std.unicode.normalize(circled, "nfkd"));\n'
+        'std.console.write(std.unicode.normalize(circled, std.unicode.NormalizationForm.Nfkc));\n'
+        'std.console.write(std.unicode.normalize(circled, std.unicode.NormalizationForm.Nfkd));\n'
         'std.unicode.version()\n',
         stdout_all=["c3a9", "65cc81", "1", "1", "= 16.0.0"],
     )
@@ -2099,20 +2099,20 @@ def run_cases():
         "import std;\n"
         'let decomposed = std.encoding.decode(std.bytes.from_hex("65cc81"), "utf-8");\n'
         'let composed = std.encoding.decode(std.bytes.from_hex("c3a9"), "utf-8");\n'
-        'std.unicode.is_normalized(decomposed, "nfc")\n'
-        'std.unicode.is_normalized(composed, "nfc")\n'
-        'std.unicode.is_normalized(composed, "nfd")\n',
+        'std.unicode.is_normalized(decomposed, std.unicode.NormalizationForm.Nfc)\n'
+        'std.unicode.is_normalized(composed, std.unicode.NormalizationForm.Nfc)\n'
+        'std.unicode.is_normalized(composed, std.unicode.NormalizationForm.Nfd)\n',
         stdout_all=["= false", "= true", "= false"],
     )
     check(
         "std unicode quick check",
         "import std;\n"
         'let plain = std.encoding.decode(std.bytes.from_hex("e4b8ad"), "utf-8");\n'
-        'std.unicode.is_normalized(plain, "nfc")\n'
+        'std.unicode.is_normalized(plain, std.unicode.NormalizationForm.Nfc)\n'
         'let marks = std.encoding.decode(std.bytes.from_hex("61cc95cc80"), "utf-8");\n'
-        'std.unicode.is_normalized(marks, "nfd")\n'
+        'std.unicode.is_normalized(marks, std.unicode.NormalizationForm.Nfd)\n'
         'let ordered = std.encoding.decode(std.bytes.from_hex("61cc80cc95"), "utf-8");\n'
-        'std.unicode.is_normalized(ordered, "nfd")\n',
+        'std.unicode.is_normalized(ordered, std.unicode.NormalizationForm.Nfd)\n',
         stdout_all=["= true", "= false", "= true"],
     )
     check(
@@ -2120,11 +2120,11 @@ def run_cases():
         "import std;\n"
         'let ligature = std.encoding.decode(std.bytes.from_hex("efac81"), "utf-8");\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(ligature, "nfc"), "utf-8")));\n'
+        'std.unicode.normalize(ligature, std.unicode.NormalizationForm.Nfc), "utf-8")));\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(ligature, "nfkc"), "utf-8")));\n'
+        'std.unicode.normalize(ligature, std.unicode.NormalizationForm.Nfkc), "utf-8")));\n'
         'let fullwidth = std.encoding.decode(std.bytes.from_hex("efbc91"), "utf-8");\n'
-        'std.console.write(std.unicode.normalize(fullwidth, "nfkc"));\n',
+        'std.console.write(std.unicode.normalize(fullwidth, std.unicode.NormalizationForm.Nfkc));\n',
         stdout_all=["efac81", "6669", "1"],
     )
     check(
@@ -2132,7 +2132,7 @@ def run_cases():
         "import std;\n"
         'let jamo = std.encoding.decode(std.bytes.from_hex("e18480e185a1"), "utf-8");\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(jamo, "nfc"), "utf-8")));\n',
+        'std.unicode.normalize(jamo, std.unicode.NormalizationForm.Nfc), "utf-8")));\n',
         stdout_all=["eab080"],
     )
     check(
@@ -2140,25 +2140,35 @@ def run_cases():
         "import std;\n"
         'let angstrom = std.encoding.decode(std.bytes.from_hex("e284ab"), "utf-8");\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(angstrom, "nfc"), "utf-8")));\n'
+        'std.unicode.normalize(angstrom, std.unicode.NormalizationForm.Nfc), "utf-8")));\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(angstrom, "nfd"), "utf-8")));\n'
+        'std.unicode.normalize(angstrom, std.unicode.NormalizationForm.Nfd), "utf-8")));\n'
         'let marks = std.encoding.decode(std.bytes.from_hex("61cc95cc80"), "utf-8");\n'
         'std.console.write(std.bytes.hex(std.encoding.encode('
-        'std.unicode.normalize(marks, "nfd"), "utf-8")));\n',
+        'std.unicode.normalize(marks, std.unicode.NormalizationForm.Nfd), "utf-8")));\n',
         stdout_all=["c385", "41cc8a", "61cc80cc95"],
     )
     check(
         "std unicode unknown form",
         "import std;\n"
-        'std.unicode.normalize("x", "invalid")\n',
-        stderr="unknown normalization form",
+        'std.unicode.normalization_form("invalid")\n',
+        stderr="normalization_form must be",
+    )
+    check(
+        "std unicode normalization form parser",
+        "import std;\n"
+        'std.console.write_line(std.enum.tag('
+        'std.unicode.normalization_form("nfkc")));\n'
+        'std.console.write_line(std.enum.tag('
+        'std.unicode.normalization_form("nfd")));\n',
+        stdout_all=["std.unicode.NormalizationForm.Nfkc",
+                    "std.unicode.NormalizationForm.Nfd"],
     )
     check(
         "std unicode source type",
         "import std;\n"
-        'std.unicode.normalize(1, "nfc")\n',
-        stderr="expects a string",
+        'std.unicode.normalize(1, std.unicode.NormalizationForm.Nfc)\n',
+        stderr="expected string, got int",
     )
     check(
         "std string case mapping",
@@ -3636,6 +3646,33 @@ def run_cases():
             "std.process.kill(p, 9);\n"
             "let status = std.process.wait(p);\n",
             stdout="true",
+        )
+        check(
+            "process stderr_mode parser",
+            "import std;\n"
+            'std.console.write_line(std.enum.tag('
+            'std.process.stderr_mode("pipe")));\n'
+            'std.enum.tag(std.process.stderr_mode("inherit"))\n',
+            stdout_all=["std.process.StderrMode.Pipe",
+                        "= std.process.StderrMode.Inherit"],
+        )
+        check(
+            "process stderr option uses enum",
+            "import std;\n"
+            f'let p = std.process.spawn_command("{skein_path}", '
+            f'{{"args": ["{script_path}"], '
+            '"stderr": std.process.StderrMode.Inherit});\n'
+            'std.console.write_line(str(std.process.pid(p) > 0));\n'
+            "std.process.kill(p, 9);\n"
+            "std.process.wait(p);\n",
+            stdout="true",
+        )
+        check(
+            "process stderr string rejected",
+            "import std;\n"
+            f'std.process.spawn_command("{skein_path}", '
+            f'{{"args": ["{script_path}"], "stderr": "inherit"}})\n',
+            stderr="stderr must be std.process.StderrMode",
         )
     if os.name != "nt":
         check(

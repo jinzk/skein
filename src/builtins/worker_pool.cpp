@@ -1,6 +1,7 @@
 #include "worker_pool.h"
 
 #include "ast.h"
+#include "builtin_enum.h"
 #include "builtins_io.h"
 #include "fiber.h"
 #include "json.h"
@@ -362,8 +363,15 @@ bool spawn_worker(worker_slot &slot, const std::string &script,
     dict_value_t *options = newdictval();
     options->payload->items.push_back(std::make_pair(
         newstrval("args"), (value_t *)args));
+    value_t *inherit_mode =
+        builtin_enum_value("std.process", "StderrMode", "Inherit");
+    if (!inherit_mode) {
+        error = "std.process.StderrMode is not registered";
+        freeval((value_t *)options);
+        return false;
+    }
     options->payload->items.push_back(std::make_pair(
-        newstrval("stderr"), newstrval("inherit")));
+        newstrval("stderr"), inherit_mode));
 
     value_t *executable_value = newstrval(executable.c_str());
     value_t *process = call_process_spawn_builtin(

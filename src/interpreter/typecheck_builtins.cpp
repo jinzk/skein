@@ -1258,6 +1258,12 @@ const TypeNode *seek_whence_type() {
 const TypeNode *encoding_error_mode_type() {
     return type_named("std.encoding", "ErrorMode");
 }
+const TypeNode *normalization_form_type() {
+    return type_named("std.unicode", "NormalizationForm");
+}
+const TypeNode *stderr_mode_type() {
+    return type_named("std.process", "StderrMode");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -2144,6 +2150,14 @@ const TypeNode *builtin_function_type(int functype) {
         case B_string_to_upper:
         case B_unicode_casefold:
             return builtin_sig({text()}, text());
+        case B_unicode_normalize:
+            return builtin_sig({text(), normalization_form_type()}, text());
+        case B_unicode_is_normalized:
+            return builtin_sig({text(), normalization_form_type()}, boolean());
+        case B_unicode_normalization_form:
+            return builtin_sig({text()}, normalization_form_type());
+        case B_process_stderr_mode:
+            return builtin_sig({text()}, stderr_mode_type());
         case B_error_trace:
             return builtin_sig(
                 {type_builtin(TYPE_ERROR)},

@@ -2302,12 +2302,15 @@ std.encoding.supports("gb18030")               // true
 `std.unicode` 提供显式的 NFC / NFD / NFKC / NFKD 归一化：
 
 ```text
-std.unicode.normalize(text, form)      → string
-std.unicode.is_normalized(text, form)  → bool
+std.unicode.normalize(text, form: std.unicode.NormalizationForm) → string
+std.unicode.is_normalized(text, form: std.unicode.NormalizationForm) → bool
+std.unicode.normalization_form(text)   → std.unicode.NormalizationForm
 std.unicode.version()                  → string
 ```
 
-`form` 支持 `nfc`、`nfd`、`nfkc`、`nfkd`，大小写不敏感。底层使用 vendored
+`form` 使用 `std.unicode.NormalizationForm.Nfc` / `Nfd` / `Nfkc` / `Nfkd`；
+配置字符串通过 `std.unicode.normalization_form("nfc" / "nfd" / "nfkc" /
+"nfkd")` 转换，大小写不敏感。底层使用 vendored
 `utf8proc` 2.10.0，Unicode 版本为 16.0.0。
 
 示例：
@@ -2315,14 +2318,14 @@ std.unicode.version()                  → string
 ```text
 
 let decomposed = std.encoding.decode(std.bytes.from_hex("65cc81"), "utf-8");
-let composed = std.unicode.normalize(decomposed, "nfc");
+let composed = std.unicode.normalize(decomposed, std.unicode.NormalizationForm.Nfc);
 std.bytes.hex(std.encoding.encode(composed, "utf-8"))  // c3a9
 
-std.unicode.is_normalized(decomposed, "nfc")       // false
-std.unicode.is_normalized(composed, "nfc")         // true
+std.unicode.is_normalized(decomposed, std.unicode.NormalizationForm.Nfc)       // false
+std.unicode.is_normalized(composed, std.unicode.NormalizationForm.Nfc)         // true
 
 let circled = std.encoding.decode(std.bytes.from_hex("e291a0"), "utf-8");
-std.unicode.normalize(circled, "nfkc")             // "1"
+std.unicode.normalize(circled, std.unicode.NormalizationForm.Nfkc)             // "1"
 std.unicode.version()                              // "16.0.0"
 ```
 
@@ -2474,8 +2477,10 @@ std.fs.glob(pattern[, options])     → list[string]
 import std;
 import std.path;
 
-path.POSIX / path.WINDOWS / path.HOST  // 固定风格 / 当前 OS 的宿主风格
-path.style()                           → "posix" | "windows"
+path.POSIX / path.WINDOWS / path.HOST  // std.path.Style 常量
+path.style()                           → std.path.Style
+path.style_name(style)                 → "posix" | "windows" | "host"
+path.style_from_string(text)           → std.path.Style
 path.parse(text, options = {})         → dict
 path.join(parts, options = {})         → string，parts 是路径片段列表
 path.normalize(text, options = {})     → string
@@ -3218,8 +3223,10 @@ std.process.tree_rss(process_or_pid) → int（字节）
 args   list[string]，不包含 argv[0]；程序路径由 file 提供
 env    dict[string, string]；省略时继承父进程环境
 cwd    string
-stderr "pipe"（默认）或 "inherit"
+stderr std.process.StderrMode.Pipe（默认）或 std.process.StderrMode.Inherit
 ```
+
+配置字符串通过 `std.process.stderr_mode("pipe" / "inherit")` 转换。
 
 `spawn_command` 直接执行 `file`，不经过 shell。返回：
 

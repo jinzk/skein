@@ -2,6 +2,7 @@
 
 #include "symbol.h"
 #include "builtin_ids.h"
+#include "structtype.h"
 #include "valuetype.h"
 
 #include "utf8proc.h"
@@ -317,19 +318,55 @@ namespace {
 
 static bool read_form_argument(const std::vector<struct value_t *> &args,
                                const char *name, NormalizationForm &form) {
-    if (args[1]->type != T_string) {
-        yyerror("%s expects a normalization form string, got %s", name,
-                typename_of(args[1]));
+    struct value_t *value = args[1];
+    if (!value || value->type != T_enum) {
+        yyerror("%s expects std.unicode.NormalizationForm, got %s", name,
+                typename_of(value));
         return false;
     }
-    const std::string form_name =
-        ((struct string_value_t *)args[1])->value;
-    if (!parse_form(form_name, form)) {
-        yyerror("%s: unknown normalization form \"%s\"", name,
-                form_name.c_str());
+    const struct enum_value_t *instance = (const struct enum_value_t *)value;
+    if (!instance->def || instance->def->package != "std.unicode" ||
+        instance->def->name != "NormalizationForm" || instance->variant < 0 ||
+        (size_t)instance->variant >= instance->def->variants.size()) {
+        yyerror("%s expects std.unicode.NormalizationForm", name);
+        return false;
+    }
+    const std::string &variant =
+        instance->def->variants[(size_t)instance->variant].name;
+    if (variant == "Nfc") form = NormalizationForm::Nfc;
+    else if (variant == "Nfd") form = NormalizationForm::Nfd;
+    else if (variant == "Nfkc") form = NormalizationForm::Nfkc;
+    else if (variant == "Nfkd") form = NormalizationForm::Nfkd;
+    else {
+        yyerror("%s expects std.unicode.NormalizationForm", name);
         return false;
     }
     return true;
+}
+
+struct value_t *normalization_form_value(const std::string &text) {
+    NormalizationForm form = NormalizationForm::Nfc;
+    if (!parse_form(text, form)) {
+        yyerror("std.unicode.normalization_form must be \"nfc\", \"nfd\", "
+                "\"nfkc\", or \"nfkd\"");
+        return NULL;
+    }
+    enum_def *def = structtype_find_enum_by_name(
+        "std.unicode", "NormalizationForm", nullptr);
+    if (!def) {
+        yyerror("std.unicode.NormalizationForm is not registered");
+        return NULL;
+    }
+    const char *variant = form == NormalizationForm::Nfc    ? "Nfc"
+                          : form == NormalizationForm::Nfd  ? "Nfd"
+                          : form == NormalizationForm::Nfkc ? "Nfkc"
+                                                            : "Nfkd";
+    int index = structtype_variant_index(def, variant);
+    if (index < 0) {
+        yyerror("std.unicode.NormalizationForm is not registered");
+        return NULL;
+    }
+    return newenumval(def, index, nullptr);
 }
 
 }  // namespace
@@ -442,6 +479,15 @@ struct value_t *call_unicode_builtin(
             return NULL;
         }
         return newstrval(folded.c_str());
+    }
+
+    if (functype == B_unicode_normalization_form) {
+        if (args.size() != 1 || args[0]->type != T_string) {
+            yyerror("std.unicode.normalization_form expects 1 string argument");
+            return NULL;
+        }
+        return normalization_form_value(
+            ((struct string_value_t *)args[0])->value);
     }
 
     const bool is_normalize = functype == B_unicode_normalize;

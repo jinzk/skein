@@ -197,6 +197,7 @@ value_t *build_namespace_impl() {
         builtin_module({
             {"normalize", B_unicode_normalize},
             {"is_normalized", B_unicode_is_normalized},
+            {"normalization_form", B_unicode_normalization_form},
             {"version", B_unicode_version},
             {"casefold", B_unicode_casefold},
         })));
@@ -582,6 +583,7 @@ value_t *build_namespace_impl() {
             {"rss", B_process_rss},
             {"children", B_process_children},
             {"tree_rss", B_process_tree_rss},
+            {"stderr_mode", B_process_stderr_mode},
         })));
     root->payload->items.push_back(std::make_pair(
         newstrval("_ipc_shared"),

@@ -374,10 +374,13 @@ def check_unicode_normalization_samples():
             f'let sample{index} = std.encoding.decode('
             f'std.bytes.from_hex("{hex_data}"), "utf-8");'
         )
+        variants = {"nfc": "Nfc", "nfd": "Nfd",
+                    "nfkc": "Nfkc", "nfkd": "Nfkd"}
         for form in forms:
             lines.append(
                 f'std.bytes.hex(std.encoding.encode('
-                f'std.unicode.normalize(sample{index}, "{form}"), "utf-8"))'
+                f'std.unicode.normalize(sample{index}, '
+                f'std.unicode.NormalizationForm.{variants[form]}), "utf-8"))'
             )
             expected.append(
                 "= " + unicodedata.normalize(

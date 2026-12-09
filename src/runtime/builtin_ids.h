@@ -727,7 +727,11 @@ enum bifs {
     B_io_seek_whence,
     B_encoding_error_mode,
     /* Appended std.log level introspection. */
-    B_log_levels
+    B_log_levels,
+    /* Appended std.unicode normalization-form and std.process stderr-mode
+     * parsers. */
+    B_unicode_normalization_form,
+    B_process_stderr_mode
 };
 
 #endif

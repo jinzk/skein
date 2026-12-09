@@ -4,9 +4,9 @@ package path {
   // Pure lexical path manipulation.  HOST is the concrete style of the current
   // OS; the input path is never inspected to guess a style.
 
-  export const POSIX = "posix";
-  export const WINDOWS = "windows";
-  export const HOST = "host";
+  export const POSIX: std.path.Style = std.path.Style.Posix;
+  export const WINDOWS: std.path.Style = std.path.Style.Windows;
+  export const HOST: std.path.Style = std.path.Style.Host;
 
   func _is_drive_prefix(text) {
     if ((text).length() < 2) {
@@ -56,9 +56,8 @@ package path {
     if (std.dict.has(options, "style")) {
       style = options["style"];
     }
-    if (std.type.kind_of(style) != "string" ||
-        (style != HOST && style != POSIX && style != WINDOWS)) {
-      std.error.fail!(who + ": style must be \"host\", \"posix\" or \"windows\"");
+    if (style != HOST && style != POSIX && style != WINDOWS) {
+      std.error.fail!(who + ": style must be std.path.Style");
     }
     if (style == HOST) {
       return host();
@@ -352,7 +351,7 @@ package path {
     let extension = _split_ext(base);
     let clean_parts = _clean(parts, info["rooted"]);
     return {
-      "style": style,
+      "style": style_name(style),
       "input": text,
       "root": info["root"],
       "drive": info["drive"],
@@ -538,6 +537,33 @@ package path {
       return WINDOWS;
     }
     return POSIX;
+  }
+
+  export func style_name(style: std.path.Style): string {
+    if (style == WINDOWS) {
+      return "windows";
+    }
+    if (style == POSIX) {
+      return "posix";
+    }
+    if (style == HOST) {
+      return "host";
+    }
+    std.error.fail!("path.style_name expects std.path.Style");
+  }
+
+  export func style_from_string(text: string): std.path.Style {
+    if (text == "host") {
+      return HOST;
+    }
+    if (text == "posix") {
+      return POSIX;
+    }
+    if (text == "windows") {
+      return WINDOWS;
+    }
+    std.error.fail!(
+      "path.style_from_string must be \"host\", \"posix\" or \"windows\"");
   }
 
   export func style() {

@@ -23,24 +23,29 @@
 
 ```text
 import std;
-std.unicode.normalize(text, form)      → string
-std.unicode.is_normalized(text, form)  → bool
+std.unicode.normalize(text, form: std.unicode.NormalizationForm) → string
+std.unicode.is_normalized(text, form: std.unicode.NormalizationForm) → bool
+std.unicode.normalization_form(text)   → std.unicode.NormalizationForm
 std.unicode.version()                  → string
 std.unicode.casefold(text)             → string
 ```
 
-`form`：
+`form` 使用 `std.unicode.NormalizationForm`：
 
 ```text
-"nfc" "nfd" "nfkc" "nfkd"
+std.unicode.NormalizationForm.Nfc
+std.unicode.NormalizationForm.Nfd
+std.unicode.NormalizationForm.Nfkc
+std.unicode.NormalizationForm.Nfkd
 ```
 
-大小写不敏感。
+配置字符串可通过 `std.unicode.normalization_form(text)` 转换；`text` 是
+`"nfc"` / `"nfd"` / `"nfkc"` / `"nfkd"`，大小写不敏感。
 
 参数约束：
 
 - `text` 必须是 `string`，内部按合法 UTF-8 处理。
-- `form` 必须是 `string`。
+- `form` 必须是 `std.unicode.NormalizationForm`。
 - `version` 不接受参数。
 - `casefold` 接受一个 `string`，返回折叠后的新字符串。
 - 未知 form、参数类型错误、参数个数错误都会报运行时错误。
@@ -172,7 +177,8 @@ to_lower(to_upper("ß")) == "ss"          // 回不到 "ß"
 ```text
 import std;
 std.unicode.normalize(std.unicode.casefold(
-    std.unicode.normalize(text, "nfc")), "nfc")
+    std.unicode.normalize(text, std.unicode.NormalizationForm.Nfc)),
+    std.unicode.NormalizationForm.Nfc)
 ```
 
 `casefold` 本身不做归一化，`Å` 与 `A` + `U+030A` 折叠后仍然不同。

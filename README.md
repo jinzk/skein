@@ -413,7 +413,8 @@ srv.serve();
 
 ```skein
 let café = "café";
-let nfc = std.unicode.normalize(café, "nfc");
+let nfc = std.unicode.normalize(
+  café, std.unicode.NormalizationForm.Nfc);
 let folded = std.unicode.casefold("Straße");
 ```
 

@@ -80,6 +80,14 @@
 - `std.io.SeekWhence` / `std.encoding.ErrorMode`：`io.seek` 的 `whence`、文本 I/O 与 `fs` 文本 API 的 `errors` 改为 enum，`encoding.decode` / `encode` 第三参数改为 `ErrorMode`，补 `seek_whence(text)` / `error_mode(text)` 解析入口和静态签名
 - `std.log` 级别保持 `string`：宏 `level` 的 `ident[...]` 已在展开期校验闭集，级别来自 `--log-level` / 环境变量 / 配置文件等字符串边界且只作输出阈值，因此不引入 `std.log.Level`；新增 `std.log.levels()` 供配置校验。规则：闭集但纯配置阈值、不切换代码路径的参数不强制 enum
 - `std.nn.Activation` / `std.nn.Reduction` / `std.nn.PaddingMode`：`activation_tensor` 的 activation、`cross_entropy` 的 reduction、`pad2d` 的 mode 改为 enum，Transformer 层的 `activation` 字段同步，新增 `activation(text)` / `reduction(text)` / `padding_mode(text)` 解析入口
+- `std.path.Style` / `std.config.Format` / `std.config.MergeConflict` / `std.tls.ClientAuth`：路径风格、配置格式、合并冲突策略和 TLS 客户端认证改为 enum，补 `style(text)` / `format_from_string` / `merge_conflict_from_string` / `client_auth(text)` 等解析入口
+- `std.ipc.Protocol` / `std.rpc.Protocol`：IPC/RPC 的 `protocol` 改为 enum-only，新增 `ipc.protocol` / `ipc.protocol_name`，`std.rpc` 与 `std.worker.pool` 复用同一 enum
+- `std.web.StackPaths`：`web.error_log` 的 `stack_paths` 改为 enum，新增 `web.stack_paths` / `web.stack_paths_name`
+- `std.server.Model` / `Strategy` / `UnsupportedPolicy`：server 的 `model`、`strategy`、`on_unsupported` 改为 enum-only；`protocol` 因 `register_protocol` 的自定义协议能力保持 string；补 `server.model` / `strategy` / `unsupported_policy` 及反向命名函数
+- `std.log.Format` / `Output` / `TimeZone` / `OnError`：`log.new` 的 `format`、`output`、`time`、`on_error` 改为 enum；`level` 继续作为字符串阈值；补 `log.format` / `output` / `timezone` / `on_error` 解析入口
+- `std.http.Protocol` / `SameSite`：HTTP 客户端与 `std.http.server` 共用 `protocol` enum，`std.server.new` 内置 HTTP 分支在边界内转换；`set_cookie` 的 `same_site` 改为 enum；补 `http.protocol` / `protocol_name` 和 `http.same_site` / `same_site_name`
+- 输出闭集：`fs.stat` 的 `kind`、`fs.watch` / `config.watch` 的 `type`、`net.local_addr` / `tcp_peer_addr` / `udp_recvfrom` 的 `family`、WebSocket 消息 `type`、`meta.type_info` / `generic_info` 的 `kind`、server 访问器与 `stats()` / `capabilities()` 的 model/strategy、`tensor.backends()` 的 dtype 改为 enum；通用 backend override 的 dtype 返回 `null`
+- 明确保留 string：`std.server.protocol`（自定义协议名开放集合）、`std.type.kind_of`（包含 `return` / `break` / `continue` / `class` / `unknown` 等内部 kind，且用于反射和错误消息拼接）、HTTP 响应 `protocol`（`http/1.1` / `h2` wire 标签）、日志 level 阈值、HTTP method、encoding 名、backend / plugin / op 名、URL scheme / driver 等开放集合
 
 ---
 

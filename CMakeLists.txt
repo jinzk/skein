@@ -491,6 +491,7 @@ add_library(skein_builtins STATIC
   src/builtins/http.cpp
   src/builtins/web_body.cpp
   src/builtins/kv_rocks.cpp
+  src/builtins/kv_leveldb.cpp
   src/builtins/http_server.cpp
   src/builtins/http_client.cpp
   src/builtins/http1_parser.cpp
@@ -810,6 +811,8 @@ endif()
 
 option(SKEIN_ENABLE_ROCKSDB
   "Enable the optional std.kv RocksDB backend when the client library is available" ON)
+option(SKEIN_ENABLE_LEVELDB
+  "Enable the optional std.kv LevelDB backend when the client library is available" ON)
 option(SKEIN_ENABLE_SQLITE "Enable the optional std.db SQLite driver" ON)
 option(SKEIN_ENABLE_POSTGRES
   "Enable the optional std.db PostgreSQL driver when libpq is available" ON)
@@ -829,6 +832,22 @@ if(SKEIN_ENABLE_ROCKSDB)
   else()
     message(STATUS
       "RocksDB not found; std.kv rocksdb backend is disabled")
+  endif()
+endif()
+
+if(SKEIN_ENABLE_LEVELDB)
+  find_path(LEVELDB_INCLUDE_DIR NAMES leveldb/db.h)
+  find_library(LEVELDB_LIBRARY NAMES leveldb)
+  if(LEVELDB_INCLUDE_DIR AND LEVELDB_LIBRARY)
+    target_include_directories(skein_builtins PRIVATE
+      ${LEVELDB_INCLUDE_DIR})
+    target_compile_definitions(skein_builtins PRIVATE
+      SKEIN_ENABLE_LEVELDB=1)
+    target_link_libraries(skein_builtins PUBLIC ${LEVELDB_LIBRARY})
+    message(STATUS "LevelDB backend enabled (${LEVELDB_LIBRARY})")
+  else()
+    message(STATUS
+      "LevelDB not found; std.kv leveldb backend is disabled")
   endif()
 endif()
 

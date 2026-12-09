@@ -127,8 +127,6 @@ ts_test("kv errors use kv kind", func() {
   store.close();
   let bad_path = std.result.capture(func() { kv.open(""); });
   ts_eq(std.error.kind(std.result.error(bad_path)), "kv.invalid_path");
-  let bad_lsm = std.result.capture(func() { kv.open("leveldb://x"); });
-  ts_eq(std.error.kind(std.result.error(bad_lsm)), "kv.backend_unavailable");
   let bad_option = std.result.capture(func() {
     kv.open(db_path, {"nope": 1});
   });
@@ -171,6 +169,44 @@ ts_test("kv rocksdb backend", func() {
                                      {"style": path.HOST});
   let store = kv.open(uri);
   ts_eq(store.backend, "rocksdb");
+  ts_eq(store.put("a", "1"), 1);
+  ts_eq(std.bytes.to_string(store.get("a")), "1");
+  ts_true(store.has("a"));
+  ts_eq(store.put("p:1", "x"), 1);
+  ts_eq(store.put("p:2", "y"), 1);
+  ts_eq((store.scan("p:")).length(), 2);
+  ts_eq(store.count(), 3);
+  ts_eq(store.delete("a"), 1);
+  ts_eq(store.delete("a"), 0);
+  ts_eq(store.clear(), 2);
+  ts_eq(store.count(), 0);
+  store.close();
+  ts_true(store.close());
+
+  let reopened = kv.open(uri);
+  ts_eq(reopened.put("persisted", "yes"), 1);
+  reopened.close();
+  let verify = kv.open(uri);
+  ts_eq(std.bytes.to_string(verify.get("persisted")), "yes");
+  verify.close();
+  std.fs.remove(directory, {"recursive": true, "missing_ok": true});
+});
+
+ts_test("kv leveldb backend", func() {
+  if (!kv_has_driver("leveldb")) {
+    let unavailable = std.result.capture(func() {
+      kv.open("leveldb://unavailable");
+    });
+    ts_eq(std.error.kind(std.result.error(unavailable)),
+          "kv.backend_unavailable");
+    return;
+  }
+
+  let directory = std.fs.mkdtemp({"prefix": "skein-kv-leveldb-"});
+  let uri = "leveldb://" + path.join([directory, "store"],
+                                     {"style": path.HOST});
+  let store = kv.open(uri);
+  ts_eq(store.backend, "leveldb");
   ts_eq(store.put("a", "1"), 1);
   ts_eq(std.bytes.to_string(store.get("a")), "1");
   ts_true(store.has("a"));

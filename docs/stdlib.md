@@ -4936,7 +4936,7 @@ client.close() -> bool
 
 #### std.kv
 
-`std.kv` 是嵌入式持久化 KV，支持 SQLite 单文件和可选的 RocksDB 目录后端：
+`std.kv` 是嵌入式持久化 KV，支持 SQLite 单文件和可选的 RocksDB / LevelDB 目录后端：
 
 ```skein
 import std;
@@ -4959,6 +4959,14 @@ import std.kv;
 let store = kv.open("rocksdb://data/kv",
                     {"create_if_missing": true});
 store.put("user:1", "alice");
+store.close();
+```
+
+LevelDB 使用同样的目录模式：
+
+```skein
+let store = kv.open("leveldb://data/kv",
+                    {"create_if_missing": true});
 store.close();
 ```
 
@@ -5008,26 +5016,26 @@ store.backend -> string
 写操作统一返回影响行数（`int`）：`put` 恒为 `1`，`delete` 为删除条数，`clear`
 为清空条数；`*_async` 变体直接返回同一结果，必须通过 `launch` / `await` 调用。
 
-- key / value 支持 string 或 bytes；SQLite 内部按 BLOB 存储，RocksDB 按原始
-  byte key / value 存储；
+- key / value 支持 string 或 bytes；SQLite 内部按 BLOB 存储，RocksDB / LevelDB
+  按原始 byte key / value 存储；
 - SQLite 表结构为 `(key BLOB PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID`；
-- RocksDB 使用目录作为数据库，`rocksdb://` 后是目录路径；
+- RocksDB / LevelDB 使用目录作为数据库，`rocksdb://` / `leveldb://` 后是目录路径；
 - `scan` 按 key 字典序返回，prefix 和 limit 可选；
-- `kv.drivers()` 返回当前构建可用的后端，例如 `["sqlite", "rocksdb"]`；
-  对应 `store.backend` 为 `"sqlite"` 或 `"rocksdb"`；
+- `kv.drivers()` 返回当前构建可用的后端，例如
+  `["sqlite", "rocksdb", "leveldb"]`；对应 `store.backend` 为 `"sqlite"`、
+  `"rocksdb"` 或 `"leveldb"`；
 - `open_options` 接收并返回 SQLite 的 dict；`kv.open` 的 `options` 也只接受 dict；
   - SQLite：`table`（默认 `skein_kv`）和 `busy_timeout_ms`（默认 `5000`）；
-  - RocksDB：`create_if_missing`（默认 `true`）；
+  - RocksDB / LevelDB：`create_if_missing`（默认 `true`）；
   - `table` 必须是合法标识符、`busy_timeout_ms` 必须是非负整数，未知 key 会报错；
 - `kv.open` 的相对路径与 `std.db.open` 一致，按当前线程的工作目录解析；
-- RocksDB 后端需要构建时启用 `SKEIN_ENABLE_ROCKSDB` 并找到 RocksDB 头文件和库；
-  未启用时 `kv.drivers()` 不含 `rocksdb`，打开 `rocksdb://` 报
-  `kv.backend_unavailable`；
+- RocksDB / LevelDB 后端分别需要构建时启用 `SKEIN_ENABLE_ROCKSDB` /
+  `SKEIN_ENABLE_LEVELDB` 并找到对应头文件和库；未启用时 `kv.drivers()` 不含
+  对应后端，打开相应 URI 报 `kv.backend_unavailable`；
 - 错误 `kind` 统一为 `kv.*`：`invalid_key` / `invalid_value` / `invalid_prefix` /
   `invalid_limit` / `invalid_table` / `invalid_option` / `invalid_path` /
-  `backend_unavailable` / `backend_error`；底层 SQLite / RocksDB 错误会包装为
-  `kv.backend_error`，不直接暴露；
-- LevelDB 目录后端仍未启用；
+  `backend_unavailable` / `backend_error`；底层 SQLite / RocksDB / LevelDB 错误
+  会包装为 `kv.backend_error`，不直接暴露；
 - 不等同于 `std.cache`：`std.kv` 是本地持久化，`std.cache` 是 Redis/Valkey。
 
 #### std.crypto

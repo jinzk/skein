@@ -757,7 +757,18 @@ enum bifs {
     B_kv_rocks_scan,
     B_kv_rocks_count,
     B_kv_rocks_clear,
-    B_kv_rocks_close
+    B_kv_rocks_close,
+    /* Appended private std._kv_leveldb backend. */
+    B_kv_leveldb_available,
+    B_kv_leveldb_open,
+    B_kv_leveldb_put,
+    B_kv_leveldb_get,
+    B_kv_leveldb_delete,
+    B_kv_leveldb_has,
+    B_kv_leveldb_scan,
+    B_kv_leveldb_count,
+    B_kv_leveldb_clear,
+    B_kv_leveldb_close
 };
 
 #endif

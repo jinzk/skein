@@ -990,6 +990,20 @@ value_t *build_namespace_impl() {
             {"clear", B_kv_rocks_clear},
             {"close", B_kv_rocks_close},
         })));
+    root->payload->items.push_back(std::make_pair(
+        newstrval("_kv_leveldb"),
+        builtin_module({
+            {"available", B_kv_leveldb_available},
+            {"open", B_kv_leveldb_open},
+            {"put", B_kv_leveldb_put},
+            {"get", B_kv_leveldb_get},
+            {"delete", B_kv_leveldb_delete},
+            {"has", B_kv_leveldb_has},
+            {"scan", B_kv_leveldb_scan},
+            {"count", B_kv_leveldb_count},
+            {"clear", B_kv_leveldb_clear},
+            {"close", B_kv_leveldb_close},
+        })));
     return (value_t *)root;
 }
 

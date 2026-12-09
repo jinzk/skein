@@ -1497,6 +1497,9 @@ struct ast *clone_node(const struct ast *node, expansion_state &state,
         case 'Z': {
             const struct funcdef *source = (const struct funcdef *)node;
             struct funcdef *copy = copy_node(source);
+            copy->source = source->source ? copy_string(source->source) : NULL;
+            copy->package =
+                source->package ? copy_string(source->package) : NULL;
             if (source->generic_params) {
                 report_at(node->line, node->column,
                           "macro template cannot generate generic syntax");

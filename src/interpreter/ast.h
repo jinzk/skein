@@ -232,6 +232,11 @@ struct funcdef {
     int line;
     int column;
     char *name;
+    /* Source file and package captured when the definition is parsed.  They
+     * keep closure metadata stable when a function value is created later
+     * from included helpers or another file. */
+    char *source;
+    char *package;
     struct generic_param *generic_params;
     struct symlist *sl;
     struct ast *ast;

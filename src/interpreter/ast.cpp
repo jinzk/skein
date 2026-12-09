@@ -1005,6 +1005,8 @@ struct ast *newfunc(char *s, struct symlist *sl, struct ast *ast,
         func_locations.pop_back();
     }
     a->name = s;
+    a->source = copy_string(diag_current_source_name().c_str());
+    a->package = copy_string(diag_current_package_name().c_str());
     a->generic_params = NULL;
     a->sl = sl;
     if (ast && ast->nodetype != 'R') {
@@ -1297,9 +1299,13 @@ std::shared_ptr<function_code> get_function_code(struct funcdef *node) {
     code->is_generator = node->is_generator != 0;
     code->def_line = node->ast ? node->ast->line : 0;
     code->def_column = node->ast ? node->ast->column : 0;
-    code->package = diag_current_package_name();
+    code->package = (node->package && *node->package)
+                        ? node->package
+                        : diag_current_package_name();
     code->module = diag_current_module_name();
-    code->source = diag_current_source_name();
+    code->source = (node->source && *node->source)
+                       ? node->source
+                       : diag_current_source_name();
     if (node->ret_type) {
         code->ret_type =
             std::make_shared<type_constraint>(*node->ret_type);
@@ -2073,6 +2079,8 @@ void treefree(struct ast *a) {
             free_type_constraint(f->method_self_type);
             free_generic_params(f->generic_params);
             std::free(f->name);
+            std::free(f->source);
+            std::free(f->package);
             break;
         }
         case 'I':

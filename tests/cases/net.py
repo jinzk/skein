@@ -4024,7 +4024,7 @@ def run_cases():
                             'std.console.write_line(str(srv.listener["port"]));\n'
                             "std.io.flush(std.io.stdout);\n"
                             "srv.start();\n"
-                            'std.console.write_line("info=" + srv.strategy + ":" + \n'
+                            'std.console.write_line("info=" + std.server.strategy_name(srv.strategy) + ":" + \n'
                             'str(srv.capabilities()["reuse_port"]) + ":" + \n'
                             'str(srv.capabilities()["http2"]));\n'
                             "std.io.flush(std.io.stdout);\n"

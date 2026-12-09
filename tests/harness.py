@@ -1444,10 +1444,10 @@ def check_extended_stdlib():
                 "std.console.write_line(srv.listener[\"port\"]);\n"
                 "std.io.flush(std.io.stdout);\n"
                 "srv.start();\n"
-                "std.console.write_line(\"server=\" + srv.strategy + \":\" + "
+                "std.console.write_line(\"server=\" + std.server.strategy_name(srv.strategy) + \":\" + "
                 "srv.capabilities()[\"platform\"] + \":\" + "
                 "str(srv.capabilities()[\"http1\"]));\n"
-                "std.console.write_line(\"ps=\" + srv.strategy + \":\" + "
+                "std.console.write_line(\"ps=\" + std.server.strategy_name(srv.strategy) + \":\" + "
                 "str(srv.capabilities()[\"dispatch\"]) + \":\" + "
                 "str(srv.stats()[\"workers\"]));\n"
                 "std.console.write_line(srv.join(5000));\n"
@@ -1632,7 +1632,7 @@ def check_extended_stdlib():
                     "std.console.write_line(srv.listener[\"port\"]);\n"
                     "std.io.flush(std.io.stdout);\n"
                     "srv.start();\n"
-                    "std.console.write_line(\"info=\" + srv.strategy + \":\" + "
+                    "std.console.write_line(\"info=\" + std.server.strategy_name(srv.strategy) + \":\" + "
                     "str(srv.capabilities()[\"reuse_port\"]) + \":\" + "
                     "str(srv.stats()[\"workers\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
@@ -2151,12 +2151,12 @@ def check_extended_stdlib():
                 f"\"limits\": {{\"max_requests\": 1}}}});\n"
                 "srv.start();\n"
                 "std.console.write_line(srv.listener[\"port\"]);\n"
-                "std.console.write_line(\"server=\" + srv.strategy + \":\" + "
+                "std.console.write_line(\"server=\" + std.server.strategy_name(srv.strategy) + \":\" + "
                 "srv.capabilities()[\"platform\"] + \":\" + "
                 "str(srv.capabilities()[\"http1\"]));\n"
                 "std.console.write_line(\"caps=\" + str(srv.capabilities()[\"http1\"]) + "
                 "\":\" + str(srv.capabilities()[\"http2\"]));\n"
-                "std.console.write_line(\"strategy=\" + srv.strategy);\n"
+                "std.console.write_line(\"strategy=\" + std.server.strategy_name(srv.strategy));\n"
                 "std.io.flush(std.io.stdout);\n"
                 "std.console.write_line(\"served=\" + str(srv.join(5000)));\n"
             )
@@ -2362,7 +2362,7 @@ def check_extended_stdlib():
             '"entry": {"script": "missing.skein", "func": "handle"}, '
             '"workers": 1});\n'
             'let c = srv.capabilities();\n'
-            'std.console.write(c["strategy"] + ":" + str(c["http2"]) + ":" + '
+            'std.console.write(std.server.strategy_name(c["strategy"]) + ":" + str(c["http2"]) + ":" + '
             'str(c["stream_request_body"]));\n',
             stdout="dispatch:false:false",
         )
@@ -2376,7 +2376,7 @@ def check_extended_stdlib():
                 '"entry": {"script": "missing.skein", "func": "handle"}, '
                 '"workers": 1, "stream_request_body": true});\n'
                 'let c = srv.capabilities();\n'
-                'std.console.write(c["strategy"] + ":" + str(c["http2"]) + ":" + '
+                'std.console.write(std.server.strategy_name(c["strategy"]) + ":" + str(c["http2"]) + ":" + '
                 'str(c["stream_request_body"]));\n',
                 stdout="reuse_port:true:true",
             )
@@ -2711,7 +2711,7 @@ def check_extended_stdlib():
                     f"\"limits\": {{\"max_requests\": 8}}}});\n"
                     "srv.start();\n"
                     "std.console.write_line(\"info=\" + str(srv.listener[\"port\"]) + \":\" + "
-                    "srv.strategy + \":\" + "
+                    "std.server.strategy_name(srv.strategy) + \":\" + "
                     "str(srv.capabilities()[\"reuse_port\"]));\n"
                     "std.io.flush(std.io.stdout);\n"
                     "std.console.write_line(\"served=\" + str(srv.join(30000)));\n"

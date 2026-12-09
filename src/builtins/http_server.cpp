@@ -146,6 +146,24 @@ static bool read_server_unsupported_policy(value_t *value, std::string &out,
     return false;
 }
 
+static value_t *server_model_enum(const std::string &model) {
+    const char *variant = "Fiber";
+    if (model == "threads")
+        variant = "Threads";
+    else if (model == "processes")
+        variant = "Processes";
+    return builtin_enum_value("std.server", "Model", variant);
+}
+
+static value_t *server_strategy_enum(const std::string &strategy) {
+    const char *variant = "Auto";
+    if (strategy == "dispatch")
+        variant = "Dispatch";
+    else if (strategy == "reuse_port")
+        variant = "ReusePort";
+    return builtin_enum_value("std.server", "Strategy", variant);
+}
+
 static void dict_set(value_t *dict, const std::string &key, value_t *value) {
     if (!dict || dict->type != T_dict) {
         freeval(value);
@@ -450,7 +468,8 @@ value_t *process_server_build_stats(process_server_state *server) {
              newintval(server->shared
                            ? server->shared->active_connections.load()
                            : 0));
-    dict_set(stats, "strategy", newstrval(server->strategy.c_str()));
+    dict_set(stats, "strategy",
+             server_strategy_enum(server->strategy));
     dict_set(stats, "max_requests", newintval(server->max_requests));
     return stats;
 }
@@ -550,7 +569,7 @@ value_t *process_server_get_field(value_t *self, void *data,
             });
     }
     if (std::strcmp(name, "strategy") == 0)
-        return newstrval(server->strategy.c_str());
+        return server_strategy_enum(server->strategy);
     if (std::strcmp(name, "served") == 0)
         return newintval(server->shared ? server->shared->served.load() : 0);
     if (std::strcmp(name, "capabilities") == 0) {
@@ -809,7 +828,7 @@ value_t *thread_server_get_field(value_t *self, void *data,
                                            ? shared->active_connections.load()
                                            : 0));
                     dict_set(stats, "strategy",
-                             newstrval(server->strategy.c_str()));
+                             server_strategy_enum(server->strategy));
                     dict_set(stats, "max_requests",
                              newintval(
                                  (long long)server->reuse->max_requests()));
@@ -833,7 +852,7 @@ value_t *thread_server_get_field(value_t *self, void *data,
                                              ->active_connections.load()
                                        : 0));
                 dict_set(stats, "strategy",
-                         newstrval(server->strategy.c_str()));
+                         server_strategy_enum(server->strategy));
                 dict_set(stats, "max_requests",
                          newintval(server->http
                                        ? server->http->max_requests
@@ -842,7 +861,7 @@ value_t *thread_server_get_field(value_t *self, void *data,
             });
     }
     if (std::strcmp(name, "strategy") == 0)
-        return newstrval(server->strategy.c_str());
+        return server_strategy_enum(server->strategy);
     if (std::strcmp(name, "served") == 0)
         return newintval(server->http && server->http->shared
                              ? server->http->shared->served.load()
@@ -1757,13 +1776,13 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     dict_set(caps, "schema", newintval(1));
     dict_set(caps, "platform",
              newstrval(http_server_platform_name().c_str()));
-    dict_set(caps, "strategy", newstrval(strategy.c_str()));
+    dict_set(caps, "strategy", server_strategy_enum(strategy));
     value_t *strategies = (value_t *)newlistval();
     ((list_value_t *)strategies)
-        ->payload->items.push_back(newstrval("dispatch"));
+        ->payload->items.push_back(server_strategy_enum("dispatch"));
 #if SKEIN_HAS_REUSE_PORT
     ((list_value_t *)strategies)
-        ->payload->items.push_back(newstrval("reuse_port"));
+        ->payload->items.push_back(server_strategy_enum("reuse_port"));
 #endif
     dict_set(caps, "strategies", strategies);
     dict_set(caps, "http1", newboolval(true));
@@ -2376,9 +2395,9 @@ static value_t *unified_server_get_field(value_t *self, void *data,
     };
 
     if (std::strcmp(name, "model") == 0)
-        return newstrval(server->model.c_str());
+        return server_model_enum(server->model);
     if (std::strcmp(name, "strategy") == 0)
-        return newstrval(server->strategy.c_str());
+        return server_strategy_enum(server->strategy);
     if (std::strcmp(name, "protocol") == 0)
         return newstrval(server->protocol.c_str());
     if (std::strcmp(name, "served") == 0)
@@ -2546,8 +2565,9 @@ static value_t *unified_server_get_field(value_t *self, void *data,
                 return (value_t *)nullptr;
             }
             value_t *stats = (value_t *)newdictval();
-            dict_set(stats, "model", newstrval(server->model.c_str()));
-            dict_set(stats, "strategy", newstrval(server->strategy.c_str()));
+            dict_set(stats, "model", server_model_enum(server->model));
+            dict_set(stats, "strategy",
+                     server_strategy_enum(server->strategy));
             dict_set(stats, "protocol", newstrval(server->protocol.c_str()));
             dict_set(stats, "started", newboolval(server->started));
             dict_set(stats, "served", newintval(server->served));

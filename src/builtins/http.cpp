@@ -4106,11 +4106,23 @@ value_t *capabilities_value(const http_capabilities &caps) {
     value_t *result = (value_t *)newdictval();
     dict_set(result, "schema", newintval(1));
     dict_set(result, "platform", newstrval(caps.platform.c_str()));
-    dict_set(result, "strategy", newstrval(caps.strategy.c_str()));
+    value_t *strategy_value = builtin_enum_value(
+        "std.server", "Strategy",
+        caps.strategy == "reuse_port"
+            ? "ReusePort"
+            : (caps.strategy == "auto" ? "Auto" : "Dispatch"));
+    dict_set(result, "strategy",
+             strategy_value ? strategy_value : newnull());
     value_t *strategies = (value_t *)newlistval();
-    for (const std::string &name : caps.strategies)
+    for (const std::string &name : caps.strategies) {
+        value_t *item = builtin_enum_value(
+            "std.server", "Strategy",
+            name == "reuse_port"
+                ? "ReusePort"
+                : (name == "auto" ? "Auto" : "Dispatch"));
         ((list_value_t *)strategies)
-            ->payload->items.push_back(newstrval(name.c_str()));
+            ->payload->items.push_back(item ? item : newnull());
+    }
     dict_set(result, "strategies", strategies);
     dict_set(result, "http1", newboolval(caps.http1));
     dict_set(result, "http2", newboolval(caps.http2));

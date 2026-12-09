@@ -462,7 +462,8 @@ std.console.write_line(\"served \" + str(n));
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
         "});\n"
-        'std.console.write_line(srv.model + " " + srv.strategy + " " + srv.protocol);\n',
+        'std.console.write_line(std.server.model_name(srv.model) + " "'
+        ' + std.server.strategy_name(srv.strategy) + " " + srv.protocol);\n',
         stdout="fiber dispatch http1",
     )
 
@@ -476,7 +477,8 @@ std.console.write_line(\"served \" + str(n));
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
         '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
         "});\n"
-        'std.console.write_line(srv.model + " " + srv.strategy + " " + srv.protocol);\n',
+        'std.console.write_line(std.server.model_name(srv.model) + " "'
+        ' + std.server.strategy_name(srv.strategy) + " " + srv.protocol);\n',
         stdout="fiber dispatch http1",
     )
 
@@ -529,7 +531,8 @@ std.console.write_line(\"served \" + str(n));
         f'  "entry": {{"script": "{cap_worker_text}", "func": "handle"}},\n'
         '  "workers": 1\n'
         "});\n"
-        'std.console.write_line(srv.capabilities()["strategy"]);\n',
+        'std.console.write_line(std.server.strategy_name('
+        'srv.capabilities()["strategy"]));\n',
         stdout="reuse_port" if reuse_supported else "dispatch",
     )
     check(

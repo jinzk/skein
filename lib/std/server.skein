@@ -164,8 +164,8 @@ package server {
   }
 
   export struct Server {
-    model: string;
-    strategy: string;
+    model: std.server.Model;
+    strategy: std.server.Strategy;
     protocol: string;
     listener: dict;
     state: ref ServerState;
@@ -318,32 +318,28 @@ package server {
   }
 
   func _custom_new(config) {
-    let model = model_name(
-      std.dict.get(config, "model", std.server.Model.Fiber)
-      as std.server.Model);
-    if (model != "fiber" && model != "threads" && model != "processes") {
-      std.error.fail!(
-        "custom protocols require model \"fiber\", \"threads\" or \"processes\"");
-    }
+    let model = std.dict.get(
+      config, "model", std.server.Model.Fiber) as std.server.Model;
     let strategy_value = std.dict.get(config, "strategy", null);
-    let strategy = "dispatch";
+    let strategy = std.server.Strategy.Dispatch;
     if (strategy_value != null) {
-      strategy = strategy_name(
-        strategy_value as std.server.Strategy);
-    } else if (model != "fiber") {
-      strategy = "reuse_port";
+      strategy = strategy_value as std.server.Strategy;
+    } else if (model != std.server.Model.Fiber) {
+      strategy = std.server.Strategy.ReusePort;
     }
-    if (model == "fiber" && strategy != "dispatch") {
+    if (model == std.server.Model.Fiber &&
+        strategy != std.server.Strategy.Dispatch) {
       std.error.fail!(
         "fiber custom protocols require strategy \"dispatch\"");
     }
-    if (model != "fiber" && strategy != "reuse_port") {
+    if (model != std.server.Model.Fiber &&
+        strategy != std.server.Strategy.ReusePort) {
       std.error.fail!(
-        model + " custom protocols require strategy \"reuse_port\"");
+        model_name(model) + " custom protocols require strategy \"reuse_port\"");
     }
-    if (model != "fiber" && !std.sys.os_info()["reuse_port"]) {
+    if (model != std.server.Model.Fiber && !std.sys.os_info()["reuse_port"]) {
       std.error.fail!(
-        model + " custom protocols require reuse_port support");
+        model_name(model) + " custom protocols require reuse_port support");
     }
 
     let protocol = std.dict.get(config, "protocol", "");
@@ -391,7 +387,7 @@ package server {
     }
     let server_caps = _server_capabilities(tls_config);
 
-    if (model == "processes") {
+    if (model == std.server.Model.Processes) {
       let entry = std.dict.get(config, "entry", null);
       if (entry == null || std.type.kind_of(entry) != "dict") {
         std.error.fail!(
@@ -439,8 +435,8 @@ package server {
         config: config
       };
       return ref Server {
-        model: "processes",
-        strategy: "reuse_port",
+        model: std.server.Model.Processes,
+        strategy: std.server.Strategy.ReusePort,
         protocol: protocol,
         listener: {"host": host, "port": port},
         state: state
@@ -504,7 +500,7 @@ package server {
     }
     let multiplexed = _bool_cap(caps, "multiplexed");
 
-    if (model == "fiber") {
+    if (model == std.server.Model.Fiber) {
       let listener = std.net.tcp_listen(host, port);
       let address = std.net.local_addr(listener);
       let state = ref ServerState {
@@ -525,8 +521,8 @@ package server {
         config: config
       };
       return ref Server {
-        model: "fiber",
-        strategy: "dispatch",
+        model: std.server.Model.Fiber,
+        strategy: std.server.Strategy.Dispatch,
         protocol: protocol,
         listener: {
           "socket": listener,
@@ -570,8 +566,8 @@ package server {
       config: config
     };
     return ref Server {
-      model: "threads",
-      strategy: "reuse_port",
+      model: std.server.Model.Threads,
+      strategy: std.server.Strategy.ReusePort,
       protocol: protocol,
       listener: {"host": host, "port": port},
       state: state
@@ -683,8 +679,8 @@ package server {
     if (!(protocol_name is string) || protocol_name == "")
       protocol_name = "custom";
     let srv = ref Server {
-      model: "processes",
-      strategy: "reuse_port",
+      model: std.server.Model.Processes,
+      strategy: std.server.Strategy.ReusePort,
       protocol: protocol_name,
       listener: {"socket": listener, "host": host, "port": port},
       state: state
@@ -735,7 +731,7 @@ package server {
     }
 
     func _ready_workers(self): int {
-      if (self.model == "threads" && self.state.shared_state != null)
+      if (self.model == std.server.Model.Threads && self.state.shared_state != null)
         return self.state.shared_state.load("ready");
       return self.state.ready_workers;
     }
@@ -927,7 +923,7 @@ package server {
       if (self.state.started)
         return;
       self.state.started = true;
-      if (self.model == "processes" && self.state.role == "server") {
+      if (self.model == std.server.Model.Processes && self.state.role == "server") {
         let entry = self.state.entry;
         let script = std.dict.get(entry, "script", "");
         let extra_args = std.dict.get(entry, "args", []);
@@ -997,7 +993,7 @@ package server {
         self.state.workers = children;
         return;
       }
-      if (self.model == "threads") {
+      if (self.model == std.server.Model.Threads) {
         let fallback_adapter = self.state.protocol_object;
         let alpn_adapters = self.state.alpn_adapters;
         let tls_config = self.state.tls_config;
@@ -1233,7 +1229,7 @@ package server {
     func join(self, timeout_ms: int = 0): int {
       if (self.state.joined)
         return self.state.served;
-      if (self.model == "processes" && self.state.role == "server") {
+      if (self.model == std.server.Model.Processes && self.state.role == "server") {
         for (let child in self.state.workers) {
           let waited = null;
           if (timeout_ms > 0) {
@@ -1267,7 +1263,7 @@ package server {
         self.state.joined = true;
         return self.state.served;
       }
-      if (self.model == "threads") {
+      if (self.model == std.server.Model.Threads) {
         for (let worker in self.state.workers) {
           let result = worker.join(timeout_ms);
           if (std.type.kind_of(result) == "dict" &&
@@ -1311,9 +1307,9 @@ package server {
     func wait_ready(self, timeout_ms: int = 0): bool {
       if (timeout_ms < 0)
         std.error.fail!("wait_ready timeout must be non-negative");
-      if (self.model == "fiber")
+      if (self.model == std.server.Model.Fiber)
         return true;
-      if (self.model == "processes" && self.state.role == "worker")
+      if (self.model == std.server.Model.Processes && self.state.role == "worker")
         return true;
       let deadline = 0;
       if (timeout_ms > 0)
@@ -1366,12 +1362,12 @@ package server {
       caps["strategy"] = self.strategy;
       caps["protocol"] = self.protocol;
       caps["platform"] = std.sys.os_info()["name"];
-      if (self.strategy == "reuse_port") {
-        caps["strategies"] = ["reuse_port"];
+      if (self.strategy == std.server.Strategy.ReusePort) {
+        caps["strategies"] = [std.server.Strategy.ReusePort];
         caps["dispatch"] = false;
         caps["reuse_port"] = true;
       } else {
-        caps["strategies"] = ["dispatch"];
+        caps["strategies"] = [std.server.Strategy.Dispatch];
         caps["dispatch"] = true;
         caps["reuse_port"] = false;
       }

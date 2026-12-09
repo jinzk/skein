@@ -3238,8 +3238,8 @@ srv.start();
 方法：`start()` 启动但不等待；`serve()` 等于 `start()` + `join()`；
 `join([timeout_ms])` 等待结束并返回已处理请求数；`stop()` 请求停止；
 `shutdown([timeout_ms])` 优雅关闭；`stats()` / `capabilities()` 返回字典。
-字段：`model` / `strategy` / `protocol` / `served` / `started` /
-`listener` / `config`。
+字段：`model`（`std.server.Model`）/ `strategy`（`std.server.Strategy`）/
+`protocol` / `served` / `started` / `listener` / `config`。
 
 协议是模型下面的一层：
 
@@ -3268,8 +3268,9 @@ srv.start();
 
 `std.server.new(config)` 是惰性的：构造时只创建并配置 listener，不会立即接受
 请求。除 `serve()` / `join()` 会隐式启动外，必须显式调用 `start()` 才会开始
-服务。构造后立即可用 `listener` / `strategy` / `protocol` /
-`capabilities()` 以及启动前的 `stats()`；池内 worker 的统计指标只在
+服务。构造后立即可用 `listener` / `model` / `strategy` / `protocol` /
+`capabilities()` 以及启动前的 `stats()`；`model` / `strategy` 返回
+`std.server.Model` / `std.server.Strategy`。池内 worker 的统计指标只在
 `start()` 之后才会出现在 `stats()` 中。
 
 请求处理语义：
@@ -3320,7 +3321,7 @@ let srv = std.server.new({
   "limits": {"max_requests": 1000}
 });
 srv.start();
-std.console.write(srv.strategy);
+std.console.write(std.server.strategy_name(srv.strategy));
 std.console.write(srv.capabilities()["http1"]);
 let served = srv.join();
 ```
@@ -3351,7 +3352,8 @@ let served = srv.join();
   `HttpServer.shutdown timed out`；
 - `stats()` 报告池状态，`capabilities()` 报告 `http1` / `http2` /
   `stream_request_body` / `reuse_port` / `strategies` / `platform`；
-  worker 级统计需先调用 `start()`；
+  `model`、`strategy` 和 `strategies` 使用 `std.server.Model` /
+  `std.server.Strategy`；worker 级统计需先调用 `start()`；
 - `require` 在启动时检查能力，缺失时按 `on_unsupported` 处理；
 - `reuse_port` 支持 WebSocket upgrade（handler 内通过
   `std.websocket.accept(req)` 完成升级并收发，随后返回 `{"status": 101}`）
@@ -3385,7 +3387,7 @@ let srv = std.server.new({
   "limits": {"max_requests": 1000}
 });
 srv.start();
-std.console.write(srv.strategy);
+std.console.write(std.server.strategy_name(srv.strategy));
 std.console.write(srv.capabilities()["http1"]);
 let served = srv.join();
 ```

@@ -94,8 +94,8 @@ def serve_source(model, strategy, worker_literal):
         + "let stats = srv.stats();\n"
         'std.console.write_line("served=" + str(served));\n'
         'std.console.write_line("shutdown=" + str(stopped));\n'
-        'std.console.write_line("stats=" + stats["model"] + ","'
-        ' + stats["strategy"] + "," + stats["protocol"]);\n'
+        'std.console.write_line("stats=" + std.server.model_name(stats["model"]) + ","'
+        ' + std.server.strategy_name(stats["strategy"]) + "," + stats["protocol"]);\n'
     )
 
 
@@ -152,8 +152,13 @@ def run_cases():
             "import std.server;\n"
             "func caps(srv) {\n"
             '  let c = srv.capabilities();\n'
-            '  return srv.model + "|" + c["strategy"] + "|"\n'
-            '    + std.string.join(c["strategies"], ",") + "|"\n'
+            '  let names = [];\n'
+            '  for s in c["strategies"] {\n'
+            '    names = std.list.append(names, std.server.strategy_name(s));\n'
+            '  }\n'
+            '  return std.server.model_name(srv.model) + "|"'
+            ' + std.server.strategy_name(c["strategy"]) + "|"\n'
+            '    + std.string.join(names, ",") + "|"\n'
             '    + str(c["http1"]) + "|" + str(c["http2"]) + "|"\n'
             '    + str(c["dispatch"]) + "|" + str(c["reuse_port"]) + "|"\n'
             '    + str(c["stream_response"]) + "|" + str(c["websocket"]) + "|"\n'
@@ -207,7 +212,8 @@ def run_cases():
             '  "listen": {"host": "127.0.0.1", "port": 0},\n'
             '  "handler": func(req) { return {"status": 200, "body": "ok"}; }\n'
             "});\n"
-            'std.console.write_line(srv.model + " " + srv.strategy + " "'
+            'std.console.write_line(std.server.model_name(srv.model) + " "'
+            ' + std.server.strategy_name(srv.strategy) + " "'
             ' + srv.protocol);\n',
             stdout="fiber dispatch http1",
         )

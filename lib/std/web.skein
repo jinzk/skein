@@ -366,8 +366,8 @@ package web {
     let logger = std.dict.get(options, "logger", null);
     if (logger == null) {
       logger = std.log.new({
-        "format": "json",
-        "output": "stderr",
+        "format": std.log.Format.Json,
+        "output": std.log.Output.Stderr,
         "name": "error"
       });
     }
@@ -608,8 +608,8 @@ package web {
     let logger = std.dict.get(options, "logger", null);
     if (logger == null) {
       logger = std.log.new({
-        "format": "json",
-        "output": "stderr",
+        "format": std.log.Format.Json,
+        "output": std.log.Output.Stderr,
         "level": level,
         "name": "debug"
       });
@@ -714,8 +714,8 @@ package web {
     let logger = std.dict.get(options, "logger", null);
     if (logger == null) {
       logger = std.log.new({
-        "format": "json",
-        "output": "stdout",
+        "format": std.log.Format.Json,
+        "output": std.log.Output.Stdout,
         "name": "access"
       });
     }

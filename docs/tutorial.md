@@ -1014,6 +1014,10 @@ std.log.log_to!(logger, level, message[, fields])    // 宏
 
 std.log.new(options?)                  → logger
 std.log.emit(level, message[, fields])
+std.log.format(text)                   → std.log.Format
+std.log.output(text)                   → std.log.Output
+std.log.timezone(text)                 → std.log.TimeZone
+std.log.on_error(text)                 → std.log.OnError
 logger.emit(level, message[, fields])
 logger.with(fields)                    → logger
 ```
@@ -1025,7 +1029,7 @@ logger.with(fields)                    → logger
 let lg = std.log.new({
   "name": "app",
   "level": "info",
-  "format": "text",
+  "format": std.log.Format.Text,
   "fields": {"service": "demo"}
 });
 
@@ -1044,7 +1048,7 @@ std.log.log_to!(lg, error, "failed", {"code": 500});
 JSON 输出：
 
 ```text
-let lg = std.log.new({"format": "json", "time": "utc", "name": "app"});
+let lg = std.log.new({"format": std.log.Format.Json, "time": std.log.TimeZone.Utc, "name": "app"});
 std.log.log_to!(lg, info, "done", {"ms": 12});
 ```
 
@@ -1056,7 +1060,7 @@ std.log.log_to!(lg, info, "done", {"ms": 12});
 
 ```text
 let lg = std.log.new({
-  "output": "file",
+  "output": std.log.Output.File,
   "path": "logs/app.log",
   "append": true
 });

@@ -44,7 +44,7 @@ def run_cases():
 
     proc = run(
         "import std;\n"
-        'let lg = std.log.new({"output": "stdout", "level": "trace", '
+        'let lg = std.log.new({"output": std.log.Output.Stdout, "level": "trace", '
         '"name": "macro"});\n'
         'std.log.log_to!(lg, debug, "to logger", {"k": 1});\n'
     )
@@ -53,7 +53,7 @@ def run_cases():
 
     proc = run(
         "import std;\n"
-        'let lg = std.log.new({"output": "stdout", "level": "trace"});\n'
+        'let lg = std.log.new({"output": std.log.Output.Stdout, "level": "trace"});\n'
         'func get_logger() {\n'
         '  std.console.write_line("get");\n'
         '  return lg;\n'
@@ -130,7 +130,7 @@ def run_cases():
     check(
         "canonical log_to macro path",
         'import std;\n'
-        'let lg = std.log.new({"output": "stdout", "level": "trace", '
+        'let lg = std.log.new({"output": std.log.Output.Stdout, "level": "trace", '
         '"name": "macro"});\n'
         'std.log.log_to!(lg, debug, "canonical", {"k": 2});\n',
         stdout="DEBUG macro: canonical k=2",

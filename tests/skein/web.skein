@@ -79,7 +79,7 @@ ts_test("trusted proxy client ip", func() {
 ts_test("error log middleware", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -106,7 +106,7 @@ ts_test("error log middleware", func() {
 ts_test("error log captures structured stack", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -151,7 +151,7 @@ ts_test("error log captures structured stack", func() {
 ts_test("error log stack can be disabled", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -199,7 +199,7 @@ func ts_web_stack_request() {
 ts_test("error log redacts stack paths", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -220,7 +220,7 @@ ts_test("error log redacts stack paths", func() {
 ts_test("error log can omit stack paths", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -241,7 +241,7 @@ ts_test("error log can omit stack paths", func() {
 ts_test("error log samples stack deterministically", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -265,7 +265,7 @@ ts_test("error log samples stack deterministically", func() {
 ts_test("error log ignores non-5xx responses", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -304,7 +304,7 @@ ts_test("web stack_paths parser", func() {
 ts_test("route error stack reaches error log", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -348,7 +348,7 @@ ts_test("debug middleware options are validated", func() {
 ts_test("debug middleware requires authorized header", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -382,7 +382,7 @@ ts_test("debug middleware requires authorized header", func() {
 ts_test("debug events are capped and redacted", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -417,7 +417,7 @@ ts_test("debug events are capped and redacted", func() {
 ts_test("debug span records duration and preserves failure", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },
@@ -451,7 +451,7 @@ ts_test("debug span records duration and preserves failure", func() {
 ts_test("error log includes debug events", func() {
   let records = [];
   let logger = std.log.new({
-    "format": "json",
+    "format": std.log.Format.Json,
     "writer": func(record) {
       records = std.list.append(records, record);
     },

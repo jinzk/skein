@@ -688,6 +688,10 @@ std.log.enabled(level)                → bool
 std.log.levels()                      → list[string]
 std.log.flush()
 std.log.set_level(level)
+std.log.format(text)                  → std.log.Format
+std.log.output(text)                  → std.log.Output
+std.log.timezone(text)                → std.log.TimeZone
+std.log.on_error(text)                → std.log.OnError
 
 logger.emit(level, message[, fields])
 logger.enabled(level)                 → bool
@@ -700,17 +704,21 @@ logger.flush()
 
 ```text
 level:    "trace" | "debug" | "info" | "warn" | "error"   // 默认 info
-format:   "text" | "json"                                 // 默认 text
-output:   "stderr" | "stdout" | "file"                     // 默认 stderr
-path:     string                                          // output=file 时必填
+format:   std.log.Format.Text | Json                       // 默认 Text
+output:   std.log.Output.Stderr | Stdout | File            // 默认 Stderr
+path:     string                                          // output=File 时必填
 append:   bool                                            // 默认 true
-time:     "utc" | "local"                                 // 默认 local
+time:     std.log.TimeZone.Local | Utc                     // 默认 Local
 name:     string                                          // 默认 ""
 fields:   dict                                            // 基础上下文字段
 flush:    bool                                            // 每条记录后 flush，默认 true
-on_error: "fail" | "warn" | "ignore"                       // 默认 fail
+on_error: std.log.OnError.Fail | Warn | Ignore             // 默认 Fail
 writer:   func(record)                                    // 自定义输出，接收格式化后的整行
 ```
+
+配置字符串通过 `log.format("text" / "json")`、`log.output("stderr" / "stdout" / "file")`、
+`log.timezone("local" / "utc")` 和 `log.on_error("fail" / "warn" / "ignore")`
+转换为 enum。
 
 规则：
 
@@ -725,7 +733,7 @@ writer:   func(record)                                    // 自定义输出，�
 - text 格式：`2026-11-20T12:34:56.789+08:00 INFO  app: message key=value`；
 - json 格式：每行一个 JSON 对象，包含 `time` / `level` / `logger` / `message` / `fields`；
 - JSON 中的 `bytes` 编码为 `hex:...`，无法表示的值退化为字符串；
-- `output=file` 使用追加或覆盖模式打开文件，`flush` 默认每条记录后执行；
+- `std.log.Output.File` 使用追加或覆盖模式打开文件，`flush` 默认每条记录后执行；
 - `writer` 接收完整记录文本，与 `output` / `path` 互斥；
 - 写入失败默认通过 `fail` 报错，可改为只警告或忽略；
 - 日志默认写 stderr，不污染普通 `print` 输出。
@@ -6699,6 +6707,10 @@ std.log.enabled
 std.log.levels
 std.log.flush
 std.log.set_level
+std.log.format
+std.log.output
+std.log.timezone
+std.log.on_error
 
 std.ffi.open
 std.ffi.close

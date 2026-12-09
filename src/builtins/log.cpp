@@ -1,6 +1,7 @@
 #include "log.h"
 
 #include "ast.h"
+#include "builtin_enum.h"
 #include "builtins_internal.h"
 #include "log_levels.h"
 #include "path_option.h"
@@ -348,6 +349,62 @@ bool read_bool_option(const struct value_t *options, const char *key,
     return true;
 }
 
+const char *const kLogFormatNames[] = {"text", "json"};
+const char *const kLogFormatVariants[] = {"Text", "Json"};
+const char *const kLogOutputNames[] = {"stderr", "stdout", "file"};
+const char *const kLogOutputVariants[] = {"Stderr", "Stdout", "File"};
+const char *const kLogTimeNames[] = {"local", "utc"};
+const char *const kLogTimeVariants[] = {"Local", "Utc"};
+const char *const kLogOnErrorNames[] = {"fail", "warn", "ignore"};
+const char *const kLogOnErrorVariants[] = {"Fail", "Warn", "Ignore"};
+
+bool read_enum_option(const struct value_t *options, const char *key,
+                      const char *type, const char *const *names,
+                      const char *const *variants, std::size_t count,
+                      std::string &out) {
+    struct value_t *value = nullptr;
+    if (!dict_lookup(options, key, &value))
+        return true;
+    int variant = -1;
+    if (!builtin_enum_arg(value, "std.log", type, variant)) {
+        yyerror("std.log.new: %s must be std.log.%s", key, type);
+        return false;
+    }
+    const std::string name = builtin_enum_variant_name(value);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (name == variants[i]) {
+            out = names[i];
+            return true;
+        }
+    }
+    yyerror("std.log.new: %s must be std.log.%s", key, type);
+    return false;
+}
+
+struct value_t *parse_log_enum(const std::vector<value_t *> &args,
+                               const char *function, const char *type,
+                               const char *const *names,
+                               const char *const *variants,
+                               std::size_t count,
+                               const char *expected) {
+    if (args.size() != 1) {
+        yyerror("std.log.%s expects 1 argument", function);
+        return nullptr;
+    }
+    if (!args[0] || args[0]->type != T_string) {
+        yyerror("std.log.%s expects a string", function);
+        return nullptr;
+    }
+    const std::string text =
+        ((const string_value_t *)args[0])->value;
+    for (std::size_t i = 0; i < count; ++i) {
+        if (text == names[i])
+            return builtin_enum_value("std.log", type, variants[i]);
+    }
+    yyerror("std.log.%s must be %s", function, expected);
+    return nullptr;
+}
+
 bool make_field(const struct value_t *key, const struct value_t *value,
                 log_field &field) {
     if (!key || key->type != T_string) {
@@ -570,12 +627,24 @@ std::shared_ptr<log_state> make_logger(const std::vector<value_t *> &args) {
             }
         }
         if (!read_string_option(options, "level", level) ||
-            !read_string_option(options, "format", format) ||
-            !read_string_option(options, "output", output) ||
+            !read_enum_option(options, "format", "Format",
+                              kLogFormatNames, kLogFormatVariants,
+                              sizeof(kLogFormatNames) /
+                                  sizeof(kLogFormatNames[0]), format) ||
+            !read_enum_option(options, "output", "Output",
+                              kLogOutputNames, kLogOutputVariants,
+                              sizeof(kLogOutputNames) /
+                                  sizeof(kLogOutputNames[0]), output) ||
             !skein_path::option_output_path(const_cast<value_t *>(options),
                                             "path", "std.log.new", path) ||
-            !read_string_option(options, "time", time) ||
-            !read_string_option(options, "on_error", on_error) ||
+            !read_enum_option(options, "time", "TimeZone",
+                              kLogTimeNames, kLogTimeVariants,
+                              sizeof(kLogTimeNames) /
+                                  sizeof(kLogTimeNames[0]), time) ||
+            !read_enum_option(options, "on_error", "OnError",
+                              kLogOnErrorNames, kLogOnErrorVariants,
+                              sizeof(kLogOnErrorNames) /
+                                  sizeof(kLogOnErrorNames[0]), on_error) ||
             !read_string_option(options, "name", name) ||
             !read_bool_option(options, "append", append) ||
             !read_bool_option(options, "flush", flush_each))
@@ -876,6 +945,30 @@ struct value_t *call_log_builtin(
                                           std::memory_order_relaxed);
             return newnull();
         }
+        case B_log_format:
+            return parse_log_enum(
+                args, "format", "Format", kLogFormatNames,
+                kLogFormatVariants,
+                sizeof(kLogFormatNames) / sizeof(kLogFormatNames[0]),
+                "\"text\" or \"json\"");
+        case B_log_output:
+            return parse_log_enum(
+                args, "output", "Output", kLogOutputNames,
+                kLogOutputVariants,
+                sizeof(kLogOutputNames) / sizeof(kLogOutputNames[0]),
+                "\"stderr\", \"stdout\" or \"file\"");
+        case B_log_timezone:
+            return parse_log_enum(
+                args, "timezone", "TimeZone", kLogTimeNames,
+                kLogTimeVariants,
+                sizeof(kLogTimeNames) / sizeof(kLogTimeNames[0]),
+                "\"local\" or \"utc\"");
+        case B_log_on_error:
+            return parse_log_enum(
+                args, "on_error", "OnError", kLogOnErrorNames,
+                kLogOnErrorVariants,
+                sizeof(kLogOnErrorNames) / sizeof(kLogOnErrorNames[0]),
+                "\"fail\", \"warn\" or \"ignore\"");
         default:
             yyerror("unknown log function");
             return NULL;

@@ -733,7 +733,12 @@ enum bifs {
     B_unicode_normalization_form,
     B_process_stderr_mode,
     /* Appended std.tls client-auth parser. */
-    B_tls_client_auth
+    B_tls_client_auth,
+    /* Appended std.log format, output, timezone and on-error parsers. */
+    B_log_format,
+    B_log_output,
+    B_log_timezone,
+    B_log_on_error
 };
 
 #endif

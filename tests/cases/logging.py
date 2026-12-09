@@ -14,7 +14,7 @@ def run_cases():
     proc = run(
         "import std;\n"
         'let lg = std.log.new({"name": "app", "level": "info", '
-        '"time": "utc"});\n'
+        '"time": std.log.TimeZone.Utc});\n'
         'lg.emit("debug", "hidden");\n'
         'lg.emit("info", "hello", {"count": 3, "ok": true});\n'
     )
@@ -26,6 +26,39 @@ def run_cases():
         lines[0]
     assert " INFO  app: hello count=3 ok=true" in lines[0], lines[0]
     assert "hidden" not in proc.stderr, proc.stderr
+
+    check(
+        "std.log enum parsers",
+        "import std;\n"
+        'std.console.write_line(std.enum.tag(std.log.format("json")));\n'
+        'std.console.write_line(std.enum.tag(std.log.output("file")));\n'
+        'std.console.write_line(std.enum.tag(std.log.timezone("utc")));\n'
+        'std.console.write_line(std.enum.tag(std.log.on_error("warn")));\n',
+        stdout_all=[
+            "std.log.Format.Json",
+            "std.log.Output.File",
+            "std.log.TimeZone.Utc",
+            "std.log.OnError.Warn",
+        ],
+    )
+    check(
+        "std.log rejects string format",
+        "import std;\n"
+        'std.log.new({"format": "json"});\n',
+        stderr="format must be std.log.Format",
+    )
+    check(
+        "std.log rejects string output",
+        "import std;\n"
+        'std.log.new({"output": "file", "path": "unused.log"});\n',
+        stderr="output must be std.log.Output",
+    )
+    check(
+        "std.log rejects string on_error",
+        "import std;\n"
+        'std.log.new({"on_error": "warn"});\n',
+        stderr="on_error must be std.log.OnError",
+    )
 
     proc = run(
         "import std;\n"
@@ -41,7 +74,7 @@ def run_cases():
 
     proc = run(
         "import std;\n"
-        'let lg = std.log.new({"format": "json", "name": "j", "time": "utc"});\n'
+        'let lg = std.log.new({"format": std.log.Format.Json, "name": "j", "time": std.log.TimeZone.Utc});\n'
         'lg.emit("info", "msg", {"s": "x\\"y", "n": null, "l": [1, 2], '
         '"b": true, "f": 1.5});\n'
     )
@@ -111,8 +144,8 @@ def run_cases():
         path = os.path.join(temporary, "app.log")
         proc = run(
             "import std;\n"
-            f'let lg = std.log.new({{"output": "file", '
-            f'"path": {skein_string(path)}, "format": "json", '
+            f'let lg = std.log.new({{"output": std.log.Output.File, '
+            f'"path": {skein_string(path)}, "format": std.log.Format.Json, '
             '"name": "file"});\n'
             'lg.emit("info", "one", {"x": 1});\n'
             'lg.emit("warn", "two");\n'
@@ -126,8 +159,8 @@ def run_cases():
 
         proc = run(
             "import std;\n"
-            f'let lg = std.log.new({{"output": "file", '
-            f'"path": {skein_string(path)}, "format": "json", '
+            f'let lg = std.log.new({{"output": std.log.Output.File, '
+            f'"path": {skein_string(path)}, "format": std.log.Format.Json, '
             '"append": false});\n'
             'lg.emit("info", "truncated");\n'
             "lg.flush();\n"
@@ -150,14 +183,14 @@ def run_cases():
     )
     check(
         "std log file needs path",
-        'import std;\nstd.log.new({"output": "file"});\n',
+        'import std;\nstd.log.new({"output": std.log.Output.File});\n',
         stderr='requires a path',
     )
     check(
         "std log file path type",
         "import std;\n"
         "let r = std.result.capture(func() { return "
-        'std.log.new({"output": "file", "path": 123}); });\n'
+        'std.log.new({"output": std.log.Output.File, "path": 123}); });\n'
         "std.error.kind(std.result.error(r));\n",
         stdout="= fs.invalid_path",
     )
@@ -167,7 +200,7 @@ def run_cases():
             "std log file path missing",
             "import std;\n"
             "let r = std.result.capture(func() { return "
-            'std.log.new({"output": "file", "path": ' +
+            'std.log.new({"output": std.log.Output.File, "path": ' +
             skein_string(missing) + '}); });\n'
             "std.error.kind(std.result.error(r));\n",
             stdout="= fs.not_found",
@@ -175,7 +208,7 @@ def run_cases():
     check(
         "std log writer conflict",
         'import std;\n'
-        'std.log.new({"writer": func(r) { }, "output": "stderr"});\n',
+        'std.log.new({"writer": func(r) { }, "output": std.log.Output.Stderr});\n',
         stderr="cannot be combined",
     )
     check(

@@ -962,6 +962,10 @@ value_t *build_namespace_impl() {
             {"levels", B_log_levels},
             {"flush", B_log_flush},
             {"set_level", B_log_set_level},
+            {"format", B_log_format},
+            {"output", B_log_output},
+            {"timezone", B_log_timezone},
+            {"on_error", B_log_on_error},
         })));
     return (value_t *)root;
 }

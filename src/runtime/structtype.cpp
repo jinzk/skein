@@ -1492,6 +1492,10 @@ void structtype_install_builtin_enums() {
     install("std.server", "Model", {"Fiber", "Threads", "Processes"});
     install("std.server", "Strategy", {"Auto", "Dispatch", "ReusePort"});
     install("std.server", "UnsupportedPolicy", {"Error", "Warn", "Status501"});
+    install("std.log", "Format", {"Text", "Json"});
+    install("std.log", "Output", {"Stderr", "Stdout", "File"});
+    install("std.log", "TimeZone", {"Local", "Utc"});
+    install("std.log", "OnError", {"Fail", "Warn", "Ignore"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

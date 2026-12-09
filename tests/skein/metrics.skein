@@ -78,7 +78,7 @@ ts_test("access log", func() {
   let path = std.fs.mkdtemp({}) + "/skein_access_" +
              std.random.uuid() + ".log";
   let logger = std.log.new({
-    "format": "json", "output": "file", "path": path, "append": false
+    "format": std.log.Format.Json, "output": std.log.Output.File, "path": path, "append": false
   });
   let middleware = web.access_log({"logger": logger});
   let req = {

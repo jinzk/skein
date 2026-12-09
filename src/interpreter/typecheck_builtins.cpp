@@ -1267,6 +1267,18 @@ const TypeNode *stderr_mode_type() {
 const TypeNode *tls_client_auth_type() {
     return type_named("std.tls", "ClientAuth");
 }
+const TypeNode *log_format_type() {
+    return type_named("std.log", "Format");
+}
+const TypeNode *log_output_type() {
+    return type_named("std.log", "Output");
+}
+const TypeNode *log_timezone_type() {
+    return type_named("std.log", "TimeZone");
+}
+const TypeNode *log_on_error_type() {
+    return type_named("std.log", "OnError");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -2163,6 +2175,14 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({text()}, stderr_mode_type());
         case B_tls_client_auth:
             return builtin_sig({text()}, tls_client_auth_type());
+        case B_log_format:
+            return builtin_sig({text()}, log_format_type());
+        case B_log_output:
+            return builtin_sig({text()}, log_output_type());
+        case B_log_timezone:
+            return builtin_sig({text()}, log_timezone_type());
+        case B_log_on_error:
+            return builtin_sig({text()}, log_on_error_type());
         case B_error_trace:
             return builtin_sig(
                 {type_builtin(TYPE_ERROR)},

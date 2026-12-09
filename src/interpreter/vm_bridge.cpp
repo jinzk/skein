@@ -1187,6 +1187,8 @@ static void ensure_vm_host() {
         vm_host &host = skein_vm_host();
         host.fn_bind_pattern_value = &bind_pattern_value;
         host.fn_free_pattern_bindings = &free_pattern_bindings;
+        host.fn_resolve_qualified_literal_type =
+            &resolve_qualified_literal_type;
         host.fn_build_struct_value = &build_struct_value;
         host.fn_build_enum_value = &build_enum_value;
         host.fn_declare_struct_meta = &declare_struct_meta;

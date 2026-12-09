@@ -18,6 +18,9 @@ struct vm_host {
     decltype(&bind_pattern_value) fn_bind_pattern_value = nullptr;
     decltype(&free_pattern_bindings) fn_free_pattern_bindings = nullptr;
 
+    decltype(&resolve_qualified_literal_type) fn_resolve_qualified_literal_type =
+        nullptr;
+
     decltype(&build_struct_value) fn_build_struct_value = nullptr;
     decltype(&build_enum_value) fn_build_enum_value = nullptr;
     decltype(&declare_struct_meta) fn_declare_struct_meta = nullptr;

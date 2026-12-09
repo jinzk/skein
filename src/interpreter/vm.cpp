@@ -5420,9 +5420,13 @@ public:
                 std::string fallback_variant;
                 if (pattern.qualified) {
                     qualified_literal_type qualified;
-                    if (resolve_qualified_literal_type(
-                            pattern.source.c_str(),
-                            pattern.type_name.c_str(), qualified)) {
+                    bool resolved = false;
+                    if (skein_vm_host().fn_resolve_qualified_literal_type)
+                        resolved =
+                            skein_vm_host().fn_resolve_qualified_literal_type(
+                                pattern.source.c_str(),
+                                pattern.type_name.c_str(), qualified);
+                    if (resolved) {
                         if (qualified.structure) {
                             qualified_struct = qualified.structure;
                             pattern_name =
@@ -5721,10 +5725,13 @@ private:
                     skein::bc::PatternDesc::Kind::Container &&
                 pattern.qualified) {
                 qualified_literal_type qualified;
-                if (resolve_qualified_literal_type(
-                        pattern.source.c_str(),
-                        pattern.type_name.c_str(), qualified) &&
-                    qualified.enumeration) {
+                bool resolved = false;
+                if (skein_vm_host().fn_resolve_qualified_literal_type)
+                    resolved =
+                        skein_vm_host().fn_resolve_qualified_literal_type(
+                            pattern.source.c_str(),
+                            pattern.type_name.c_str(), qualified);
+                if (resolved && qualified.enumeration) {
                     pattern_def = qualified.enumeration;
                     fallback_variant = qualified.variant_name;
                     variant_name = fallback_variant.c_str();

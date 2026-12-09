@@ -1473,6 +1473,8 @@ void structtype_install_builtin_enums() {
     install("std.fs", "OpenMode",
             {"Read", "Write", "Append", "ReadUpdate", "WriteUpdate",
              "AppendUpdate"});
+    install("std.io", "SeekWhence", {"Set", "Current", "End"});
+    install("std.encoding", "ErrorMode", {"Strict", "Replace", "Ignore"});
 }
 
 bool structtype_prepare_enum(const char *source, const char *package,

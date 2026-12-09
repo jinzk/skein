@@ -2035,8 +2035,8 @@ std.fs.write_text(path, text, options = {})  → int
 std.fs.append_text(path, text, options = {}) → int
 ```
 
-`options` 的 `encoding` 使用 `std.encoding` 支持的编码名，`errors` 支持 `strict`（默认）、
-`replace`、`ignore`。写入函数返回实际写入的字节数。
+`options` 的 `encoding` 使用 `std.encoding` 支持的编码名，`errors` 是
+`std.encoding.ErrorMode`（默认 `Strict`）。写入函数返回实际写入的字节数。
 
 示例：
 
@@ -2053,8 +2053,8 @@ std.fs.read_text("out-utf16.txt", {"encoding": "utf-16"})     // 中
 
 - `read_text` 先读取字节，再按指定编码解码为 UTF-8 `string`；
 - `write_text` / `append_text` 先把 `string` 编码成字节，再写入文件；
-- `errors = "replace"` 时，解码用 `U+FFFD` 替换，编码用 `?` 替换；
-- `errors = "ignore"` 时跳过非法序列或不可表示字符；
+- `errors = std.encoding.ErrorMode.Replace` 时，解码用 `U+FFFD` 替换，编码用 `?` 替换；
+- `errors = std.encoding.ErrorMode.Ignore` 时跳过非法序列或不可表示字符；
 - 解码结果包含 `U+0000` 时报错；
 - `utf-16` / `utf-32` 会按 BOM 规则处理；显式字节序版本不自动剥离 BOM；
 - `utf-8` 不自动剥离 UTF-8 BOM，BOM 会作为 `U+FEFF` 保留；
@@ -2089,7 +2089,7 @@ std.io.close(handle)                              → bool
 
 let h = std.fs.open("data.txt", std.fs.OpenMode.WriteUpdate);
 std.io.write_text(h, "hello world");
-std.io.seek(h, 0, {"whence": 0});
+std.io.seek(h, 0, {"whence": std.io.SeekWhence.Set});
 std.io.read_text(h, 5)
 std.io.close(h)
 ```
@@ -2111,7 +2111,7 @@ func open_file(path) {
   let h = std.fs.open(path, std.fs.OpenMode.Read);
 
   func read(n) { return std.io.read(h, n); }
-  func seek(n) { return std.io.seek(h, n, {"whence": 0}); }
+  func seek(n) { return std.io.seek(h, n, {"whence": std.io.SeekWhence.Set}); }
   func close() { return std.io.close(h); }
 
   return {"read": read, "seek": seek, "close": close};
@@ -2243,6 +2243,7 @@ std.bytes.hex(std.bytes.from_int(-1, 2, std.bytes.ByteOrder.Little))
 std.encoding.decode(bytes, encoding[, errors])  → string
 std.encoding.encode(string, encoding[, errors]) → bytes
 std.encoding.supports(encoding)                 → bool
+std.encoding.error_mode(text)                   → ErrorMode
 ```
 
 支持的编码：
@@ -2255,13 +2256,15 @@ gbk / cp936
 gb18030
 ```
 
-`errors` 支持：
+`errors` 是 `std.encoding.ErrorMode`：
 
 ```text
-"strict"   默认，非法序列或不可表示字符报错
-"replace"  decode 用 U+FFFD 替换；encode 用 "?" 替换
-"ignore"   跳过非法序列或不可表示字符
+std.encoding.ErrorMode.Strict   默认，非法序列或不可表示字符报错
+std.encoding.ErrorMode.Replace  decode 用 U+FFFD 替换；encode 用 "?" 替换
+std.encoding.ErrorMode.Ignore   跳过非法序列或不可表示字符
 ```
+
+动态字符串用 `std.encoding.error_mode("strict" / "replace" / "ignore")` 转换。
 
 示例：
 
@@ -2533,9 +2536,9 @@ std.compress.inflate(bytes)       → bytes
 
 ```text
 let h = std.fs.open("data.bin", std.fs.OpenMode.ReadUpdate);
-std.io.seek(h, 8, {"whence": 0});
+std.io.seek(h, 8, {"whence": std.io.SeekWhence.Set});
 std.io.write_all(h, std.bytes.from_hex("00ff"));
-std.io.seek(h, 0, {"whence": 0});
+std.io.seek(h, 0, {"whence": std.io.SeekWhence.Set});
 std.bytes.hex(std.io.read_all(h, {"limit": 16}))
 std.io.close(h)
 ```

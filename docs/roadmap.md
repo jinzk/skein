@@ -77,6 +77,7 @@
 - `std.net.AddressFamily` / `MulticastAction`：TCP/UDP/resolve 的 family 和 membership mode 改为 enum，补 `address_family(text)` 解析入口与相关静态签名
 - `std.tensor.DType`：新增 native enum，`tensor.dtype()` 返回 `DType`，新增 `dtype_name` / `dtype_from_string`，tensor/array/linalg/nn/llm 的 dtype 参数与返回链路统一为 enum
 - `std.fs.OpenMode`：`fs.open` 的 mode 改为 enum，新增 `fs.open_mode(text)` 动态解析
+- `std.io.SeekWhence` / `std.encoding.ErrorMode`：`io.seek` 的 `whence`、文本 I/O 与 `fs` 文本 API 的 `errors` 改为 enum，`encoding.decode` / `encode` 第三参数改为 `ErrorMode`，补 `seek_whence(text)` / `error_mode(text)` 解析入口和静态签名
 
 ---
 

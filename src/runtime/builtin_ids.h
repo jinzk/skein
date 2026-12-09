@@ -722,7 +722,10 @@ enum bifs {
     B_tensor_dtype_name,
     B_tensor_dtype_from_string,
     /* Appended std.fs open-mode parser. */
-    B_fs_open_mode
+    B_fs_open_mode,
+    /* Appended std.io seek-whence and std.encoding error-mode parsers. */
+    B_io_seek_whence,
+    B_encoding_error_mode
 };
 
 #endif

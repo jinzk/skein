@@ -77,7 +77,7 @@ GBK 和 GB18030 都不依赖平台后端，因此 `std.encoding.supports("gbk")`
 
   ```text
 import std;
-  std.encoding.decode(bytes, "utf-8", "strict")
+  std.encoding.decode(bytes, "utf-8", std.encoding.ErrorMode.Strict)
   ```
 
 - `std.bytes.from_string(string)` 保持现有行为。
@@ -103,6 +103,7 @@ import std;
 std.encoding.decode(bytes, encoding[, errors])  → string
 std.encoding.encode(string, encoding[, errors]) → bytes
 std.encoding.supports(encoding)                 → bool
+std.encoding.error_mode(text)                   → ErrorMode
 ```
 
 参数说明：
@@ -110,16 +111,20 @@ std.encoding.supports(encoding)                 → bool
 - `bytes`：必须是 `bytes` 类型。
 - `string`：必须是 `string` 类型，内部按合法 UTF-8 处理。
 - `encoding`：编码名字符串，大小写不敏感。
-- `errors`：错误策略，默认 `"strict"`。
-  - `"strict"`：遇到非法序列或不可表示字符时报错。
-  - `"replace"`：解码时用 U+FFFD 替换；编码时用 `?`（0x3F）替换。
-  - `"ignore"`：跳过非法序列或不可表示字符。
+- `errors`：错误策略，类型是 `std.encoding.ErrorMode`，默认
+  `std.encoding.ErrorMode.Strict`。
+  - `Strict`：遇到非法序列或不可表示字符时报错。
+  - `Replace`：解码时用 U+FFFD 替换；编码时用 `?`（0x3F）替换。
+  - `Ignore`：跳过非法序列或不可表示字符。
+- `std.encoding.error_mode(text)` 把 `"strict"` / `"replace"` / `"ignore"`
+  转成 `ErrorMode`，用于配置里的动态字符串。
 - 返回值：
   - `decode` 返回 `string`。
   - `encode` 返回 `bytes`。
   - `supports` 返回 `bool`。
 
-参数数量或类型错误、未知编码名、未知 `errors` 值都会报错。
+参数数量或类型错误、未知编码名、非 `std.encoding.ErrorMode` 的 `errors`
+值都会报错。
 
 ### 4.2 编码名与别名
 
@@ -164,7 +169,7 @@ std.console.write(std.bytes.hex(b));                           // d6d0b9fa
 std.console.write(std.encoding.supports("gbk"));           // 1 / true
 std.console.write(std.encoding.supports("gb18030"));       // 1 / true
 
-let e = std.encoding.decode(std.bytes.from_hex("ff"), "utf-8", "replace");
+let e = std.encoding.decode(std.bytes.from_hex("ff"), "utf-8", std.encoding.ErrorMode.Replace);
 std.console.write(e);                                      // U+FFFD
 ```
 
@@ -494,7 +499,7 @@ tools/gen_encoding_tables.py
 - 编码名归一化与别名解析
 - UTF-8 / ASCII / Latin-1 / Windows-1252 / UTF-16 编解码
 - GBK / GB18030 编解码
-- `strict` / `replace` / `ignore`
+- `std.encoding.ErrorMode` 的 `Strict` / `Replace` / `Ignore`
 - 错误信息与偏移量
 - 调用内置表
 

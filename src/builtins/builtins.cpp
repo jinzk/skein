@@ -669,9 +669,13 @@ struct value_t *call_builtin_inner(int functype,
         return call_io_builtin(functype, args);
     if (functype >= B_io_read_text && functype <= B_io_close_async)
         return call_io_builtin(functype, args);
+    if (functype == B_io_seek_whence)
+        return call_io_builtin(functype, args);
     if (functype >= B_json_parse && functype <= B_json_stringify)
         return call_json_builtin(functype, args);
     if (functype >= B_encoding_decode && functype <= B_encoding_supports)
+        return call_encoding_builtin(functype, args);
+    if (functype == B_encoding_error_mode)
         return call_encoding_builtin(functype, args);
     if (functype >= B_encoding_base64_encode &&
         functype <= B_encoding_url_decode)

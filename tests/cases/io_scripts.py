@@ -23,7 +23,7 @@ def run_cases():
             f'let f: file = std.fs.open("{quoted}", std.fs.OpenMode.Read);\n'
             'let b: any = std.io.read(f, 16);\n'
             'std.bytes.to_string(b);\n'
-            'std.io.seek(f, 0, {"whence": 0});\n'
+            'std.io.seek(f, 0, {"whence": std.io.SeekWhence.Set});\n'
             'let s: any = std.io.read_text(f, 16);\n'
             's;\n'
             'std.type.kind_of(std.io.eof(f));\n'
@@ -115,7 +115,7 @@ def run_cases():
             "std.fs write_text errors replace option",
             "import std;\n"
             f'let n = std.fs.write_text("{quoted_text}", "é", '
-            '{"encoding": "ascii", "errors": "replace"});\n'
+            '{"encoding": "ascii", "errors": std.encoding.ErrorMode.Replace});\n'
             'std.console.write_line(str(n));\n'
             f'std.bytes.hex(std.fs.read_bytes("{quoted_text}"))\n',
             stdout_all=["1", "3f"],
@@ -138,14 +138,14 @@ def run_cases():
             "std.fs read_text replace option",
             'import std;\n'
             f'std.fs.read_text("{quoted_invalid_text}", '
-            '{"encoding": "gbk", "errors": "replace"})\n',
+            '{"encoding": "gbk", "errors": std.encoding.ErrorMode.Replace})\n',
             stdout="= \ufffd",
         )
         check(
             "std.fs read_text ignore option",
             'import std;\n'
             f'(std.fs.read_text("{quoted_invalid_text}", '
-            '{"encoding": "gbk", "errors": "ignore"})).length()\n',
+            '{"encoding": "gbk", "errors": std.encoding.ErrorMode.Ignore})).length()\n',
             stdout="= 0",
         )
         check(
@@ -213,7 +213,7 @@ def run_cases():
             "file handle binary seek/write",
             f'let h = std.fs.open("{quoted_binary}", std.fs.OpenMode.WriteUpdate);\n'
             'std.io.write(h, std.bytes.from_hex("01020304"));\n'
-            'std.io.seek(h, 1, {"whence": 0});\n'
+            'std.io.seek(h, 1, {"whence": std.io.SeekWhence.Set});\n'
             'std.io.write(h, std.bytes.from_hex("ff"));\n'
             'std.io.close(h);\n'
             f'std.bytes.hex(std.fs.read_bytes("{quoted_binary}"))\n',
@@ -250,16 +250,16 @@ def run_cases():
             f'std.io.seekable(f)\n'
             f'std.io.write_text(f, "hello\\nworld\\n")\n'
             f'std.io.flush(f)\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'let first: any = std.io.read(f, 5);\n'
             f'std.bytes.to_string(first)\n'
-            f'std.io.seek(f, 6, {{"whence": 0}})\n'
+            f'std.io.seek(f, 6, {{"whence": std.io.SeekWhence.Set}})\n'
             f'let line: any = std.io.read_line(f);\n'
             f'std.bytes.to_string(line)\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'(std.io.read_all(f, {{"limit": 100}})).length()\n'
             f'std.io.eof(f)\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'std.bytes.to_string(std.io.read_exact(f, 5))\n'
             f'std.io.close(f)\n'
             f'std.io.close(f)\n',
@@ -275,9 +275,9 @@ def run_cases():
             f'let f = std.fs.open("{quoted_text_stream}", std.fs.OpenMode.WriteUpdate);\n'
             f'std.io.write_text(f, "hello\\n", {{"encoding": "utf-8"}})\n'
             f'std.io.flush(f)\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'std.io.read_text(f, 16, {{"encoding": "utf-8"}})\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'std.io.read_line_text(f, {{"encoding": "utf-8"}})\n'
             f'std.io.close(f)\n',
             stdout_all=["= 6", "= 0", "= hello\n", "= hello", "= true"],
@@ -288,9 +288,9 @@ def run_cases():
             f'let f = std.fs.open("{quoted_stream_copy}", std.fs.OpenMode.WriteUpdate);\n'
             f'await std.io.write_text_async(f, "hello\\n")\n'
             f'await std.io.flush_async(f)\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'await std.io.read_text_async(f, 16)\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'await std.io.read_line_text_async(f)\n'
             f'await std.io.close_async(f)\n',
             stdout_all=["= 6", "= 0", "= hello\n", "= hello", "= true"],
@@ -302,11 +302,11 @@ def run_cases():
             f'await std.io.write_all_async(f, std.bytes.from_string('
             f'"hello\\nworld\\n"))\n'
             f'await std.io.flush_async(f)\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'std.bytes.to_string(await std.io.read_exact_async(f, 5))\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'(await std.io.read_all_async(f, {{"limit": 100}})).length()\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'let line: any = await std.io.read_line_async(f);\n'
             f'std.bytes.to_string(line)\n'
             f'await std.io.close_async(f)\n'
@@ -419,10 +419,10 @@ def run_cases():
             f'import std;\n'
             f'let f = std.fs.open("{quoted_stream}", std.fs.OpenMode.Read);\n'
             f'std.io.tell(f)\n'
-            f'std.io.seek(f, 6, {{"whence": 0}})\n'
+            f'std.io.seek(f, 6, {{"whence": std.io.SeekWhence.Set}})\n'
             f'std.io.tell(f)\n'
             f'std.bytes.to_string(std.io.read_exact(f, 1))\n'
-            f'std.io.seek(f, 0, {{"whence": 0}})\n'
+            f'std.io.seek(f, 0, {{"whence": std.io.SeekWhence.Set}})\n'
             f'std.io.tell(f)\n'
             f'std.io.close(f)\n',
             stdout_all=["= 0", "= 6", "= 6", "= w", "= 0", "= 0", "= true"],
@@ -436,7 +436,7 @@ def run_cases():
             f'let head: any = std.io.read(b, 2);\n'
             f'std.bytes.to_string(head)\n'
             f'std.io.tell(b)\n'
-            f'std.io.seek(b, 6, {{"whence": 0}})\n'
+            f'std.io.seek(b, 6, {{"whence": std.io.SeekWhence.Set}})\n'
             f'std.io.tell(b)\n'
             f'std.bytes.to_string(std.io.read_exact(b, 1))\n'
             f'std.io.close(b)\n',
@@ -523,7 +523,7 @@ def run_cases():
             "file handle seek from end via std.io",
             f'let h = std.fs.open("{quoted_handle}", std.fs.OpenMode.WriteUpdate);\n'
             'std.io.write_text(h, "hello");\n'
-            'std.io.seek(h, -1, {"whence": 2});\n'
+            'std.io.seek(h, -1, {"whence": std.io.SeekWhence.End});\n'
             'std.io.read_text(h, 1)\n',
             stdout="= o",
         )
@@ -540,7 +540,7 @@ def run_cases():
             "func open_file(path, mode) {\n"
             "  let h = std.fs.open(path, mode);\n"
             "  func write(s) { return std.io.write_text(h, s); }\n"
-            '  func seek(n) { return std.io.seek(h, n, {"whence": 0}); }\n'
+            '  func seek(n) { return std.io.seek(h, n, {"whence": std.io.SeekWhence.Set}); }\n'
             "  func read(n) { return std.io.read_text(h, n); }\n"
             "  func close() { return std.io.close(h); }\n"
             '  return {"write": write, "seek": seek, "read": read, '
@@ -561,6 +561,40 @@ def run_cases():
             "std.fs open_mode parser",
             'std.enum.tag(std.fs.open_mode("a+"))\n',
             stdout="= std.fs.OpenMode.AppendUpdate")
+        check(
+            "std.io seek_whence parser",
+            'std.enum.tag(std.io.seek_whence("current"))\n',
+            stdout="= std.io.SeekWhence.Current")
+        check(
+            "std.encoding error_mode parser",
+            'std.enum.tag(std.encoding.error_mode("replace"))\n',
+            stdout="= std.encoding.ErrorMode.Replace")
+        check(
+            "std.io seek_whence rejects junk",
+            'std.io.seek_whence("nope")\n',
+            stderr='std.io.seek_whence must be "set", "current", or "end"')
+        check(
+            "std.encoding error_mode rejects junk",
+            'std.encoding.error_mode("nope")\n',
+            stderr="std.encoding.error_mode must be")
+        check(
+            "std.io seek whence must be enum",
+            "import std;\n"
+            f'let f = std.fs.open("{quoted_text_stream}", std.fs.OpenMode.Read);\n'
+            'std.io.seek(f, 0, {"whence": 0})\n',
+            stderr="std.io.seek option whence must be std.io.SeekWhence")
+        check(
+            "std.io text errors must be enum",
+            "import std;\n"
+            f'std.io.read_text(std.fs.open("{quoted_text_stream}", '
+            'std.fs.OpenMode.Read), 4, {"errors": "replace"})\n',
+            stderr="option errors must be std.encoding.ErrorMode")
+        check(
+            "std.fs text errors must be enum",
+            "import std;\n"
+            f'std.fs.read_text("{quoted_invalid_text}", '
+            '{"encoding": "gbk", "errors": "replace"})\n',
+            stderr="option errors must be std.encoding.ErrorMode")
         check(
             "std.fs mkdir stat and listdir options",
             "import std;\n"

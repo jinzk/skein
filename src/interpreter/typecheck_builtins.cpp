@@ -1252,6 +1252,12 @@ const TypeNode *tensor_dtype_type() {
 const TypeNode *open_mode_type() {
     return type_named("std.fs", "OpenMode");
 }
+const TypeNode *seek_whence_type() {
+    return type_named("std.io", "SeekWhence");
+}
+const TypeNode *encoding_error_mode_type() {
+    return type_named("std.encoding", "ErrorMode");
+}
 const TypeNode *tensor_type() { return type_builtin(TYPE_TENSOR); }
 const TypeNode *null_type() { return type_builtin(TYPE_NULL); }
 
@@ -2249,6 +2255,20 @@ const TypeNode *builtin_function_type(int functype) {
                                 file_type(), 1);
         case B_fs_open_mode:
             return builtin_sig({text()}, open_mode_type());
+        case B_io_seek_whence:
+            return builtin_sig({text()}, seek_whence_type());
+        case B_encoding_error_mode:
+            return builtin_sig({text()}, encoding_error_mode_type());
+        case B_encoding_decode:
+            return poly_builtin(
+                {bytes_type(), text(), encoding_error_mode_type()},
+                text(), 1);
+        case B_encoding_encode:
+            return poly_builtin(
+                {text(), text(), encoding_error_mode_type()},
+                bytes_type(), 1);
+        case B_encoding_supports:
+            return builtin_sig({text()}, boolean());
         case B_input:
             return poly_builtin({text()}, type_nullable(text()), 1);
         case B_console_read_line:

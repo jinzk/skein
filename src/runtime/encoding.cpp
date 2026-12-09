@@ -2,6 +2,7 @@
 
 #include "symbol.h"
 #include "builtin_ids.h"
+#include "structtype.h"
 #include "valuetype.h"
 
 #include <array>
@@ -1199,14 +1200,25 @@ static bool read_error_mode(const std::vector<struct value_t *> &args,
                             const char *name, ErrorMode &mode) {
     if (args.size() < 3)
         return true;
-    if (args[2]->type != T_string) {
-        yyerror("%s expects an errors string, got %s", name,
+    if (!args[2] || args[2]->type != T_enum) {
+        yyerror("%s expects std.encoding.ErrorMode, got %s", name,
                 typename_of(args[2]));
         return false;
     }
-    const std::string mode_name = ((struct string_value_t *)args[2])->value;
-    if (!parse_error_mode(mode_name, mode)) {
-        yyerror("%s: unknown errors mode \"%s\"", name, mode_name.c_str());
+    const enum_value_t *value = (const enum_value_t *)args[2];
+    if (!value->def || value->def->package != "std.encoding" ||
+        value->def->name != "ErrorMode" || value->variant < 0 ||
+        (size_t)value->variant >= value->def->variants.size()) {
+        yyerror("%s expects std.encoding.ErrorMode", name);
+        return false;
+    }
+    const std::string &variant =
+        value->def->variants[(size_t)value->variant].name;
+    if (variant == "Strict") mode = ErrorMode::Strict;
+    else if (variant == "Replace") mode = ErrorMode::Replace;
+    else if (variant == "Ignore") mode = ErrorMode::Ignore;
+    else {
+        yyerror("%s expects std.encoding.ErrorMode", name);
         return false;
     }
     return true;
@@ -1291,6 +1303,33 @@ bool decode_to_utf8(const std::string &input, const std::string &encoding,
 
 struct value_t *call_encoding_builtin(
     int functype, const std::vector<struct value_t *> &args) {
+    if (functype == B_encoding_error_mode) {
+        if (args.size() != 1 || args[0]->type != T_string) {
+            yyerror("std.encoding.error_mode expects 1 string argument");
+            return NULL;
+        }
+        std::string name = ((struct string_value_t *)args[0])->value;
+        if (name == "strict") name = "Strict";
+        else if (name == "replace") name = "Replace";
+        else if (name == "ignore") name = "Ignore";
+        else {
+            yyerror("std.encoding.error_mode must be \"strict\", "
+                    "\"replace\", or \"ignore\"");
+            return NULL;
+        }
+        enum_def *def = structtype_find_enum_by_name(
+            "std.encoding", "ErrorMode", nullptr);
+        if (!def) {
+            yyerror("std.encoding.ErrorMode is not registered");
+            return NULL;
+        }
+        int variant = structtype_variant_index(def, name);
+        if (variant < 0) {
+            yyerror("std.encoding.ErrorMode is not registered");
+            return NULL;
+        }
+        return newenumval(def, variant, nullptr);
+    }
     if (functype == B_encoding_base64_encode) {
         if (args.size() != 1 || args[0]->type != T_bytes) {
             yyerror("std.encoding.base64_encode expects 1 bytes argument");

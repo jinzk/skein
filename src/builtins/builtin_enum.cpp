@@ -23,6 +23,16 @@ bool builtin_enum_arg(struct value_t *value, const char *package,
     return true;
 }
 
+bool builtin_enum_arg_name(struct value_t *value, const char *package,
+                           const char *name, std::string &variant_name) {
+    int variant = -1;
+    if (!builtin_enum_arg(value, package, name, variant))
+        return false;
+    variant_name =
+        ((enum_value_t *)value)->def->variants[(size_t)variant].name;
+    return true;
+}
+
 bool builtin_enum_variant_index(const char *package, const char *name,
                                 const char *variant, int &index) {
     index = -1;

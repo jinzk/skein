@@ -2054,9 +2054,9 @@ def run_cases():
     check(
         "std encoding error modes",
         "import std;\n"
-        'std.console.write(std.encoding.decode(std.bytes.from_hex("ff"), "utf-8", "replace"));\n'
-        'std.console.write(std.bytes.hex(std.encoding.encode("é", "ascii", "replace")));\n'
-        '(std.encoding.encode("é", "ascii", "ignore")).length()\n',
+        'std.console.write(std.encoding.decode(std.bytes.from_hex("ff"), "utf-8", std.encoding.ErrorMode.Replace));\n'
+        'std.console.write(std.bytes.hex(std.encoding.encode("é", "ascii", std.encoding.ErrorMode.Replace)));\n'
+        '(std.encoding.encode("é", "ascii", std.encoding.ErrorMode.Ignore)).length()\n',
         stdout_all=["�", "3f", "= 0"],
     )
     check(
@@ -2077,7 +2077,7 @@ def run_cases():
         "std encoding source type",
         "import std;\n"
         'std.encoding.decode("abc", "gbk")\n',
-        stderr="expects bytes",
+        stderr="expected bytes, got string",
     )
     check(
         "std unicode normalization forms",

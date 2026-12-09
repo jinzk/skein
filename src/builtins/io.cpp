@@ -2,6 +2,7 @@
 
 #include "ast.h"
 #include "async_support.h"
+#include "builtin_enum.h"
 #include "dict.h"
 #include "encoding.h"
 #include "eval.h"
@@ -130,14 +131,46 @@ bool size_option(value_t *options, const char *key, std::size_t fallback,
 }
 
 bool whence_option(value_t *options, int &whence, const char *who) {
-    long long value = 0;
-    if (!option_int(options, "whence", 0, value, who))
-        return false;
-    if (value < 0 || value > 2) {
-        yyerror("%s option whence must be 0, 1, or 2", who);
+    whence = 0;
+    if (!options || options->type != T_dict)
+        return true;
+    value_t *value = dict_get(options, "whence");
+    if (!value)
+        return true;
+    std::string name;
+    if (!builtin_enum_arg_name(value, "std.io", "SeekWhence", name)) {
+        yyerror("%s option whence must be std.io.SeekWhence", who);
         return false;
     }
-    whence = (int)value;
+    if (name == "Set") whence = 0;
+    else if (name == "Current") whence = 1;
+    else if (name == "End") whence = 2;
+    else {
+        yyerror("%s option whence must be std.io.SeekWhence", who);
+        return false;
+    }
+    return true;
+}
+
+bool errors_option(value_t *options, std::string &errors, const char *who) {
+    errors = "strict";
+    if (!options || options->type != T_dict)
+        return true;
+    value_t *value = dict_get(options, "errors");
+    if (!value)
+        return true;
+    std::string name;
+    if (!builtin_enum_arg_name(value, "std.encoding", "ErrorMode", name)) {
+        yyerror("%s option errors must be std.encoding.ErrorMode", who);
+        return false;
+    }
+    if (name == "Strict") errors = "strict";
+    else if (name == "Replace") errors = "replace";
+    else if (name == "Ignore") errors = "ignore";
+    else {
+        yyerror("%s option errors must be std.encoding.ErrorMode", who);
+        return false;
+    }
     return true;
 }
 
@@ -955,8 +988,7 @@ value_t *io_write_text(const std::vector<value_t *> &args) {
     if (!timeout_option(options, timeout_ms, "std.io.write_text") ||
         !option_string(options, "encoding", encoding, encoding,
                        "std.io.write_text") ||
-        !option_string(options, "errors", errors, errors,
-                       "std.io.write_text"))
+        !errors_option(options, errors, "std.io.write_text"))
         return NULL;
     return do_write_text(stream, text, timeout_ms, encoding, errors);
 }
@@ -1028,6 +1060,30 @@ value_t *io_seek(const std::vector<value_t *> &args) {
     if (!whence_option(options, whence, "std.io.seek"))
         return NULL;
     return do_seek(stream, ((int_value_t *)args[1])->value, whence);
+}
+
+value_t *io_seek_whence(const std::vector<value_t *> &args) {
+    if (args.size() != 1) {
+        yyerror("std.io.seek_whence expects 1 argument");
+        return NULL;
+    }
+    if (args[0]->type != T_string) {
+        yyerror("std.io.seek_whence expects a string, got %s",
+                typename_of(args[0]));
+        return NULL;
+    }
+    std::string name = ((string_value_t *)args[0])->value;
+    if (name == "set") name = "Set";
+    else if (name == "current") name = "Current";
+    else if (name == "end") name = "End";
+    else {
+        yyerror("std.io.seek_whence must be \"set\", \"current\", or \"end\"");
+        return NULL;
+    }
+    value_t *result = builtin_enum_value("std.io", "SeekWhence", name.c_str());
+    if (!result)
+        yyerror("std.io.SeekWhence is not registered");
+    return result;
 }
 
 value_t *io_tell(const std::vector<value_t *> &args) {
@@ -1121,8 +1177,7 @@ value_t *io_read_text(const std::vector<value_t *> &args) {
     if (!timeout_option(options, timeout_ms, "std.io.read_text") ||
         !option_string(options, "encoding", encoding, encoding,
                        "std.io.read_text") ||
-        !option_string(options, "errors", errors, errors,
-                       "std.io.read_text"))
+        !errors_option(options, errors, "std.io.read_text"))
         return NULL;
     return do_read_text(stream, max_bytes, timeout_ms, encoding, errors);
 }
@@ -1147,8 +1202,7 @@ value_t *io_read_line_text(const std::vector<value_t *> &args) {
         !timeout_option(options, timeout_ms, "std.io.read_line_text") ||
         !option_string(options, "encoding", encoding, encoding,
                        "std.io.read_line_text") ||
-        !option_string(options, "errors", errors, errors,
-                       "std.io.read_line_text"))
+        !errors_option(options, errors, "std.io.read_line_text"))
         return NULL;
     return do_read_line_text(stream, limit, timeout_ms, encoding, errors);
 }
@@ -1323,8 +1377,7 @@ value_t *io_read_text_async(const std::vector<value_t *> &args) {
     if (!timeout_option(options, timeout_ms, "std.io.read_text_async") ||
         !option_string(options, "encoding", encoding, encoding,
                        "std.io.read_text_async") ||
-        !option_string(options, "errors", errors, errors,
-                       "std.io.read_text_async"))
+        !errors_option(options, errors, "std.io.read_text_async"))
         return NULL;
     return spawn_io_task(
         [stream, max_bytes, timeout_ms, encoding, errors]() -> value_t * {
@@ -1353,8 +1406,7 @@ value_t *io_read_line_text_async(const std::vector<value_t *> &args) {
         !timeout_option(options, timeout_ms, "std.io.read_line_text_async") ||
         !option_string(options, "encoding", encoding, encoding,
                        "std.io.read_line_text_async") ||
-        !option_string(options, "errors", errors, errors,
-                       "std.io.read_line_text_async"))
+        !errors_option(options, errors, "std.io.read_line_text_async"))
         return NULL;
     return spawn_io_task(
         [stream, limit, timeout_ms, encoding, errors]() -> value_t * {
@@ -1405,8 +1457,7 @@ value_t *io_write_text_async(const std::vector<value_t *> &args) {
     if (!timeout_option(options, timeout_ms, "std.io.write_text_async") ||
         !option_string(options, "encoding", encoding, encoding,
                        "std.io.write_text_async") ||
-        !option_string(options, "errors", errors, errors,
-                       "std.io.write_text_async"))
+        !errors_option(options, errors, "std.io.write_text_async"))
         return NULL;
     return spawn_io_task(
         [stream, text, timeout_ms, encoding, errors]() -> value_t * {
@@ -1702,6 +1753,8 @@ struct value_t *call_io_builtin(
             return io_capability(args, functype);
         case B_io_seek:
             return io_seek(args);
+        case B_io_seek_whence:
+            return io_seek_whence(args);
         case B_io_tell:
             return io_tell(args);
         case B_io_read_exact:

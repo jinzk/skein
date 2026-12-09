@@ -1812,6 +1812,33 @@ def run_cases():
           "}\n",
           not_stderr="type warning")
 
+    check("encoding error mode argument is statically checked",
+          "import std;\n"
+          "func check() {\n"
+          "  let s: string = std.encoding.decode(\n"
+          "    std.bytes.from_hex(\"ff\"), \"utf-8\", \"replace\");\n"
+          "}\n",
+          stderr="expected ErrorMode, got string")
+
+    check("encoding error mode argument accepts enum",
+          "import std;\n"
+          "func check() {\n"
+          "  let s: string = std.encoding.decode(\n"
+          "    std.bytes.from_hex(\"ff\"), \"utf-8\",\n"
+          "    std.encoding.ErrorMode.Replace);\n"
+          "  let b: bytes = std.encoding.encode(\n"
+          "    s, \"utf-8\", std.encoding.error_mode(\"ignore\"));\n"
+          "}\n",
+          not_stderr="type warning")
+
+    check("io seek whence helper returns SeekWhence",
+          "import std;\n"
+          "func check() {\n"
+          "  let w = std.io.seek_whence(\"end\");\n"
+          "  let tag: string = std.enum.tag(w);\n"
+          "}\n",
+          not_stderr="type warning")
+
     check("file eof and close bool types",
           "import std;\n"
           "func check() {\n"

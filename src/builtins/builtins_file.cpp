@@ -1,4 +1,6 @@
 #include "builtins_internal.h"
+#include "builtin_enum.h"
+#include "dict.h"
 #include "fs_api.h"
 #include "runtime_state.h"
 
@@ -149,6 +151,32 @@ static bool read_console_line(const char *prompt, std::string &line,
     }
 }
 
+static bool file_errors_option(value_t *options, std::string &errors,
+                               const char *who) {
+    (void)who;
+    errors = "strict";
+    if (!options || options->type != T_dict)
+        return true;
+    value_t *value = skein_fs::dict_get(options, "errors");
+    if (!value)
+        return true;
+    std::string name;
+    if (!builtin_enum_arg_name(value, "std.encoding", "ErrorMode", name)) {
+        skein_fs::raise_error("fs.invalid_option",
+                              "option errors must be std.encoding.ErrorMode");
+        return false;
+    }
+    if (name == "Strict") errors = "strict";
+    else if (name == "Replace") errors = "replace";
+    else if (name == "Ignore") errors = "ignore";
+    else {
+        skein_fs::raise_error("fs.invalid_option",
+                              "option errors must be std.encoding.ErrorMode");
+        return false;
+    }
+    return true;
+}
+
 static bool parse_text_options(const std::vector<struct value_t *> &args,
                                std::size_t index, const char *who, bool task,
                                std::string &encoding, std::string &errors,
@@ -157,7 +185,7 @@ static bool parse_text_options(const std::vector<struct value_t *> &args,
     timeout_ms = 0;
     if (!skein_fs::get_options_arg(args, index, options, who) ||
         !skein_fs::option_string(options, "encoding", "utf-8", encoding, who) ||
-        !skein_fs::option_string(options, "errors", "strict", errors, who))
+        !file_errors_option(options, errors, who))
         return false;
     if (task && !skein_fs::timeout_option(options, timeout_ms, who))
         return false;

@@ -2427,7 +2427,7 @@ let first = std.io.read(f, 4096);     // bytes，EOF 时是 null
 let rest = std.io.read_all(f, {"limit": 16 * 1024 * 1024});
 std.io.eof(f)
 
-std.io.seek(f, 0, {"whence": 0});
+std.io.seek(f, 0, {"whence": std.io.SeekWhence.Set});
 std.io.tell(f)
 
 let buffered = std.io.buffered(f, {"size": 8192});
@@ -2502,6 +2502,7 @@ std.io.readable(stream)                            → bool
 std.io.writable(stream)                            → bool
 std.io.seekable(stream)                            → bool
 std.io.seek(stream, offset, options = {})          → int
+std.io.seek_whence(text)                           → SeekWhence
 std.io.tell(stream)                                → int
 std.io.copy(src, dst, options = {})                → int
 std.io.buffered(stream, options = {})              → stream
@@ -2526,9 +2527,28 @@ std.io.close_async(stream, options = {})            → bool
 | `timeout_ms` | `0` | 超时（毫秒） |
 | `limit` | `16 MiB` / `4096` | `read_all` / `read_line` 上限；`copy` 为 `0`（不限） |
 | `encoding` | `"utf-8"` | 文本读编码 |
-| `errors` | `"strict"` | 编码错误策略 |
-| `whence` | `0` | `seek` 基准位置 |
+| `errors` | `ErrorMode.Strict` | 编码错误策略 |
+| `whence` | `SeekWhence.Set` | `seek` 基准位置 |
 | `size` | `8192` | `buffered` 缓冲区大小 |
+
+`errors` 使用 `std.encoding.ErrorMode`：
+
+```text
+std.encoding.ErrorMode.Strict
+std.encoding.ErrorMode.Replace
+std.encoding.ErrorMode.Ignore
+```
+
+`whence` 使用 `std.io.SeekWhence`：
+
+```text
+std.io.SeekWhence.Set
+std.io.SeekWhence.Current
+std.io.SeekWhence.End
+```
+
+配置里的动态字符串可以用 `std.io.seek_whence(text)` 和
+`std.encoding.error_mode(text)` 转成 enum。
 
 规则：
 
@@ -2582,7 +2602,8 @@ watcher.close()                                → bool
 ```
 
 每个阻塞 API 都有对应的 `*_async` 版本，参数与同步版本一致，可选 `options` 支持
-`timeout_ms`。`options` 还包含 `encoding` / `errors`（文本读写）、`follow_symlinks`
+`timeout_ms`。`options` 还包含 `encoding` / `errors`（文本读写，`errors` 是
+`std.encoding.ErrorMode`）、`follow_symlinks`
 （`stat`）、`absolute` / `sorted`（`listdir`）、`recursive` / `exist_ok`（`mkdir`）、
 `recursive` / `missing_ok`（`remove`）、`overwrite`（`rename` / `copy`）、
 `recursive`（`copy` / `glob`）和 `prefix`（`mkdtemp`）。
@@ -6709,6 +6730,7 @@ std.bytes.to_char
 std.encoding.decode
 std.encoding.encode
 std.encoding.supports
+std.encoding.error_mode
 
 std.unicode.normalize
 std.unicode.is_normalized

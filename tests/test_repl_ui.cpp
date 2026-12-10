@@ -50,7 +50,7 @@ void test_tokens() {
     require(find(broken, token_kind::error, unclosed) != nullptr,
             "unclosed string should be an error token");
 
-    const std::string command = ":load demo.skein";
+    const std::string command = ":load demo.ski";
     const std::vector<token_span> command_spans =
         skein::repl_ui::tokenize(command);
     require(command_spans.size() == 1 &&
@@ -136,7 +136,7 @@ void test_path_completions() {
         fs::temp_directory_path() /
         ("skein-repl-ui-" + std::to_string((long long)stamp));
     fs::create_directories(root / "alps");
-    std::ofstream(root / "alpha.skein") << "x";
+    std::ofstream(root / "alpha.ski") << "x";
     std::ofstream(root / "alpine.txt") << "x";
 
     const std::string prefix = skein::path_to_utf8(root / "al");

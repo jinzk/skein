@@ -238,18 +238,47 @@ bool validate_package_parts(const std::string &dotted,
     return true;
 }
 
+bool is_source_extension(const fs::path &path) {
+    const std::string extension = path_to_utf8(path.extension());
+    return extension == ".ski" || extension == ".skein";
+}
+
+fs::path module_manifest_path(const fs::path &root) {
+    std::error_code ec;
+    fs::path ski = root / "module.ski";
+    if (fs::is_regular_file(ski, ec))
+        return ski;
+    return root / "module.skein";
+}
+
+bool has_module_manifest(const fs::path &root) {
+    std::error_code ec;
+    return fs::is_regular_file(module_manifest_path(root), ec);
+}
+
+bool is_module_manifest_name(const fs::path &path) {
+    const std::string name = path_to_utf8(path.filename());
+    return name == "module.ski" || name == "module.skein";
+}
+
 bool resolve_package_file(const fs::path &parent, const std::string &last,
                           resolved_package &resolved) {
     std::error_code ec;
     if (!fs::is_directory(parent, ec))
         return false;
-    fs::path file = parent / path_from_utf8(last + ".skein");
-    if (!fs::is_regular_file(file, ec))
-        return false;
-    resolved.directory = parent;
-    resolved.file = file;
-    resolved.key = canonical_file(file);
-    return true;
+    const char *extensions[] = {".ski", ".skein"};
+    for (const char *extension : extensions) {
+        fs::path file = parent / path_from_utf8(last + extension);
+        if (!fs::is_regular_file(file, ec)) {
+            ec.clear();
+            continue;
+        }
+        resolved.directory = parent;
+        resolved.file = file;
+        resolved.key = canonical_file(file);
+        return true;
+    }
+    return false;
 }
 
 std::string package_cache_key(const std::string &canonical_path) {
@@ -293,7 +322,9 @@ bool resolve_package_at(const fs::path &base, const std::string &dotted,
 
     error = "package not found";
     error += "\n  searched: ";
-    error += path_to_utf8(parent / path_from_utf8(parts.back() + ".skein"));
+    error += path_to_utf8(parent / path_from_utf8(parts.back() + ".ski"));
+    error += "\n           ";
+    error += path_to_utf8(parent / path_from_utf8(parts.back() + ".ski"));
     return false;
 }
 
@@ -469,7 +500,9 @@ std::vector<manifest_token> lex_module_manifest(const std::string &text,
     return tokens;
 }
 
-bool parse_module_manifest(const fs::path &root, const std::string &text,
+bool parse_module_manifest(const fs::path &root,
+                           const fs::path &manifest_path,
+                           const std::string &text,
                            module_manifest &manifest,
                            std::string &error) {
     std::vector<manifest_token> tokens = lex_module_manifest(text, error);
@@ -545,7 +578,7 @@ bool parse_module_manifest(const fs::path &root, const std::string &text,
     };
 
     manifest.root = root;
-    manifest.source_path = path_to_utf8(root / "module.skein");
+    manifest.source_path = path_to_utf8(manifest_path);
     if (!expect_ident("module"))
         return false;
     if (current().kind != manifest_token_kind::Ident)
@@ -633,7 +666,7 @@ bool find_nested_module_manifest(const fs::path &root, fs::path &nested) {
             ec.clear();
             continue;
         }
-        if (it->path().filename() == "module.skein" &&
+        if (is_module_manifest_name(it->path()) &&
             it->path().parent_path() != root) {
             nested = it->path();
             return true;
@@ -657,7 +690,7 @@ const module_manifest *load_module_manifest(const fs::path &root,
         std::make_shared<module_manifest_cache_entry>();
     entry->key = key;
     entry->loaded = true;
-    const fs::path path = root / "module.skein";
+    const fs::path path = module_manifest_path(root);
     std::string source;
     if (!load_source_file(path_to_utf8(path), source_encoding_get(), source,
                           entry->error)) {
@@ -667,7 +700,7 @@ const module_manifest *load_module_manifest(const fs::path &root,
         error = module_manifest_cache().back()->error;
         return nullptr;
     }
-    entry->ok = parse_module_manifest(root, source, entry->manifest,
+    entry->ok = parse_module_manifest(root, path, source, entry->manifest,
                                       entry->error);
     if (entry->ok) {
         const std::string directory_name =
@@ -682,25 +715,41 @@ const module_manifest *load_module_manifest(const fs::path &root,
     if (entry->ok) {
         std::error_code ec;
         const std::string &module_name = entry->manifest.name;
-        if (module_name != "module" &&
-            fs::is_regular_file(root /
-                                    path_from_utf8(module_name + ".skein"),
-                                ec)) {
+        fs::path root_package;
+        if (module_name != "module") {
+            const char *extensions[] = {".ski", ".skein"};
+            for (const char *extension : extensions) {
+                fs::path candidate =
+                    root / path_from_utf8(module_name + extension);
+                if (fs::is_regular_file(candidate, ec)) {
+                    root_package = candidate;
+                    break;
+                }
+                ec.clear();
+            }
+        }
+        fs::path root_index;
+        if (fs::is_regular_file(root / "index.ski", ec))
+            root_index = root / "index.ski";
+        else if (fs::is_regular_file(root / "index.ski", ec))
+            root_index = root / "index.ski";
+        if (!root_package.empty()) {
             entry->ok = false;
             entry->error = "module root cannot contain package file '" +
-                           module_name + ".skein'; move it into a package "
-                           "directory";
-        } else if (fs::is_regular_file(root / "index.skein", ec)) {
+                           path_to_utf8(root_package.filename()) +
+                           "'; move it into a package directory";
+        } else if (!root_index.empty()) {
             entry->ok = false;
-            entry->error = "module root cannot contain index.skein; move it "
-                           "into a package directory";
+            entry->error = "module root cannot contain " +
+                           path_to_utf8(root_index.filename()) +
+                           "; move it into a package directory";
         }
     }
     if (entry->ok) {
         fs::path nested;
         if (find_nested_module_manifest(root, nested)) {
             entry->ok = false;
-            entry->error = "nested module.skein is not supported: " +
+            entry->error = "nested module manifest is not supported: " +
                            path_to_utf8(nested);
         }
     }
@@ -739,8 +788,7 @@ bool find_module_root_at(const fs::path &search_root,
         return false;
     }
     fs::path candidate = search_root / path_from_utf8(parts[0]);
-    std::error_code ec;
-    if (fs::is_regular_file(candidate / "module.skein", ec)) {
+    if (has_module_manifest(candidate)) {
         root = candidate;
         name = parts[0];
         return true;
@@ -797,12 +845,11 @@ bool find_enclosing_module(const fs::path &file, fs::path &root,
                            std::string &module_name, bool &found,
                            std::string &error) {
     found = false;
-    std::error_code ec;
     fs::path directory = file.parent_path();
     if (directory.empty())
         return true;
     for (;;) {
-        if (fs::is_regular_file(directory / "module.skein", ec)) {
+        if (has_module_manifest(directory)) {
             const module_manifest *manifest =
                 load_module_manifest(directory, error);
             if (!manifest)
@@ -1281,7 +1328,7 @@ bool find_external_require(const std::string &project_root,
             suggestion += parts[i];
         }
         error = "external module not required: " + path +
-                "; run 'skein get " + suggestion + "'";
+                "; run 'ski get " + suggestion + "'";
         return false;
     }
 
@@ -1352,9 +1399,9 @@ value_t *import_external_module(const std::string &path,
 
     const fs::path root = path_from_utf8(
         skein::modfile::cache_path(module, version));
-    std::error_code ec;
-    if (!fs::is_regular_file(root / "module.skein", ec)) {
-        error = "external module is missing module.skein: " + module;
+    if (!has_module_manifest(root)) {
+        error = "external module is missing module.ski or module.skein: " +
+                module;
         return NULL;
     }
 
@@ -1741,7 +1788,7 @@ value_t *package_import_impl(const char *dotted_path, const char *base_dir,
     }
 
     /*
-     * A top-level directory with module.skein is a module boundary.  Imports
+     * A top-level directory with module.ski is a module boundary.  Imports
      * from outside the module may only use the public namespace or a package
      * alias declared in the manifest; internal packages keep using normal
      * physical imports.
@@ -1893,7 +1940,7 @@ bool load_child_packages(const std::string &dotted,
             ec.clear();
             continue;
         }
-        if (it->path().extension() != ".skein")
+        if (!is_source_extension(it->path()))
             continue;
         std::string child = path_to_utf8(it->path().stem());
         if (!is_identifier(child))
@@ -2444,7 +2491,7 @@ bool package_validate_external_import(const char *path, std::string &error) {
     const fs::path root =
         path_from_utf8(skein::modfile::cache_path(module, version));
     std::error_code ec;
-    if (!fs::is_regular_file(root / "module.skein", ec))
+    if (!has_module_manifest(root))
         return true;
 
     const std::string module_name =

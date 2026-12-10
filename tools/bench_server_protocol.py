@@ -6,8 +6,8 @@ sends a fixed number of newline-framed requests over keep-alive connections,
 and reports throughput plus latency percentiles.
 
 Usage:
-    python tools/bench_server_protocol.py --bin ./build/skein --mode fiber
-    python tools/bench_server_protocol.py --bin ./build/skein --mode both
+    python tools/bench_server_protocol.py --bin ./build/ski --mode fiber
+    python tools/bench_server_protocol.py --bin ./build/ski --mode both
 """
 
 import argparse
@@ -213,9 +213,9 @@ def stop_server(proc):
 
 def run_case(binary, mode, workers, requests, concurrency, timeout):
     with tempfile.TemporaryDirectory() as tmp:
-        worker_path = os.path.join(tmp, "bench_worker.skein")
+        worker_path = os.path.join(tmp, "bench_worker.ski")
         write_worker(worker_path)
-        server_path = os.path.join(tmp, "bench_server.skein")
+        server_path = os.path.join(tmp, "bench_server.ski")
         port = free_port()
         write_server(server_path, mode, workers, requests, port, worker_path)
         proc = subprocess.Popen(
@@ -283,7 +283,7 @@ def print_result(result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="./skein",
+    parser.add_argument("--bin", default="./ski",
                         help="path to the skein interpreter")
     parser.add_argument("--mode", choices=["fiber", "threads", "processes",
                                            "both", "all"],

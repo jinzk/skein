@@ -18,15 +18,15 @@ Windows:     %LOCALAPPDATA%\skein\mod
 ## 2. 命令
 
 ```text
-skein mod init [module/path]
-skein get <module/path>[@version]
-skein get <module/path>@<version> --offline
-skein build
-skein mod download [--offline] [--force]
-skein mod verify
-skein mod tidy [--offline] [--force]
-skein mod prune [--dry-run] [--all]
-skein mod clean [--dry-run] [--force]
+ski mod init [module/path]
+ski get <module/path>[@version]
+ski get <module/path>@<version> --offline
+ski build
+ski mod download [--offline] [--force]
+ski mod verify
+ski mod tidy [--offline] [--force]
+ski mod prune [--dry-run] [--all]
+ski mod clean [--dry-run] [--force]
 ```
 
 ## 3. 依赖解析
@@ -102,8 +102,8 @@ skein mod clean [--dry-run] [--force]
 ## 7. 缓存裁剪
 
 ```text
-skein mod prune
-skein mod prune --all
+ski mod prune
+ski mod prune --all
 ```
 
 - 默认只列出当前项目 `skein.mod` 未引用的缓存 `module@version`，不会删除。
@@ -115,7 +115,7 @@ skein mod prune --all
 
 ## 8. Native module
 
-源码 native module 由 `skein build` 显式构建，产物位于：
+源码 native module 由 `ski build` 显式构建，产物位于：
 
 ```text
 <SKEINMODCACHE>/.../.build/<os>-<arch>-<compiler>/
@@ -126,7 +126,7 @@ skein mod prune --all
 - 第三方 module 的 native 加载要求 `SKEIN_ALLOW_NATIVE=1`
 - check-only 工具不加载/执行 native
 - 产物不进入 `dirhash` / `skein.sum`
-- `skein build` 写入 `artifact.meta`：
+- `ski build` 写入 `artifact.meta`：
   - 源码 hash
   - 产物 hash
   - 编译器

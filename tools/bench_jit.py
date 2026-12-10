@@ -55,7 +55,7 @@ def jit_active(binary):
     env["SKEIN_JIT_THRESHOLD"] = "1"
     env["SKEIN_JIT_DEBUG"] = "1"
     proc = subprocess.run(
-        [str(binary), str(ROOT / "benchmarks" / "jit_probe.skein")],
+        [str(binary), str(ROOT / "benchmarks" / "jit_probe.ski")],
         env=env,
         text=True,
         capture_output=True,
@@ -93,7 +93,7 @@ def measure(binary, script, jit, repeats):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="./build/skein")
+    parser.add_argument("--bin", default="./build/ski")
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--json", action="store_true")
@@ -119,7 +119,7 @@ def main():
     results = []
     failures = []
     for name in BENCHMARKS:
-        script = ROOT / "benchmarks" / f"{name}.skein"
+        script = ROOT / "benchmarks" / f"{name}.ski"
         vm = measure(binary, script, False, args.repeats)
         jit = measure(binary, script, True, args.repeats)
         ratio = jit / vm if vm > 0 else 0.0

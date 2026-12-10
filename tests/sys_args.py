@@ -11,7 +11,7 @@ BIN = os.path.abspath(sys.argv[1])
 
 def main():
     with tempfile.TemporaryDirectory(prefix="skein-sys-args-") as tmp:
-        script = os.path.join(tmp, "probe.skein")
+        script = os.path.join(tmp, "probe.ski")
         with open(script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -24,7 +24,7 @@ def main():
         # builds, where the first flag only needs to prove that interpreter
         # flags before the script path are not forwarded as script args.
         proc = subprocess.run(
-            [BIN, "--vm", script, "--bin", "build/skein", "--check",
+            [BIN, "--vm", script, "--bin", "build/ski", "--check",
              "a b"],
             text=True,
             encoding="utf-8",
@@ -35,7 +35,7 @@ def main():
             sys.stderr.write(proc.stdout + proc.stderr)
             return 1
         expected = [
-            "[--bin, build/skein, --check, a b]",
+            "[--bin, build/ski, --check, a b]",
             "count=4",
             "script=" + script,
         ]
@@ -104,7 +104,7 @@ def main():
             sys.stderr.write(proc.stdout + proc.stderr)
             return 1
 
-        bad_script = os.path.join(tmp, "bad_exit.skein")
+        bad_script = os.path.join(tmp, "bad_exit.ski")
         with open(bad_script, "w", encoding="utf-8") as handle:
             handle.write("import std;\nstd.sys.exit(256);\n")
         proc = subprocess.run(
@@ -118,7 +118,7 @@ def main():
             sys.stderr.write(proc.stdout + proc.stderr)
             return 1
 
-        helper = os.path.join(tmp, "helper.skein")
+        helper = os.path.join(tmp, "helper.ski")
         with open(helper, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -127,7 +127,7 @@ def main():
                 "  export func call_main(fn) { return fn(); }\n"
                 "}\n"
             )
-        main_script = os.path.join(tmp, "is_main.skein")
+        main_script = os.path.join(tmp, "is_main.ski")
         with open(main_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"

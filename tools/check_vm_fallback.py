@@ -24,7 +24,7 @@ def is_known(reason):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="build/skein")
+    parser.add_argument("--bin", default="build/ski")
     parser.add_argument("--check", action="store_true",
                         help="fail if any unexpected fallback reason is recorded")
     parser.add_argument("--strict", action="store_true",

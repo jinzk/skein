@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI tests for `skein fmt`."""
+"""CLI tests for `ski fmt`."""
 
 import os
 import subprocess
@@ -31,7 +31,7 @@ EXPECTED = (
 )
 
 
-def write_temp(source, suffix=".skein", newline="\n"):
+def write_temp(source, suffix=".ski", newline="\n"):
     handle = tempfile.NamedTemporaryFile(
         "wb", suffix=suffix, delete=False
     )

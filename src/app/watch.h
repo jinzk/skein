@@ -6,7 +6,7 @@
 
 /*
  * Development watch mode: run `command` as a child process, watch the given
- * source directories, and restart the child when a `.skein` file changes.
+ * source directories, and restart the child when a `.ski` file changes.
  *
  * The watcher never loads the language runtime itself.  It is deliberately a
  * process-level supervisor, so a restart always starts from a clean runtime.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Consolidated dict/set key semantics tests.
 
-Non-thread cases live in tests/skein/key_semantics.skein.  Cross-thread method
+Non-thread cases live in tests/skein/key_semantics.ski.  Cross-thread method
 and key transfer cases stay here because they need host-level thread control and
 remain part of the TSan coverage.
 """
@@ -22,7 +22,7 @@ USER_KEYEQ = (
 
 
 def run_cases():
-    run_skein("key_semantics.skein")
+    run_skein("key_semantics.ski")
 
     check(
         "key scalar golden",
@@ -34,7 +34,7 @@ def run_cases():
     )
 
     with tempfile.TemporaryDirectory() as thread_tmp:
-        worker = os.path.join(thread_tmp, "keyeq_worker.skein")
+        worker = os.path.join(thread_tmp, "keyeq_worker.ski")
         with open(worker, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(
                 "import std;\n"
@@ -59,7 +59,7 @@ def run_cases():
         )
 
     with tempfile.TemporaryDirectory() as method_tmp:
-        method_worker = os.path.join(method_tmp, "method_worker.skein")
+        method_worker = os.path.join(method_tmp, "method_worker.ski")
         with open(method_worker, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(
                 "import std;\n"

@@ -1,14 +1,14 @@
 {
-  "name": "skein",
-  "displayName": "Skein",
-  "description": "Skein language support: LSP diagnostics, completion, formatting, syntax highlighting, snippets, and run commands.",
+  "name": "ski",
+  "displayName": "Ski",
+  "description": "Ski language support: LSP diagnostics, completion, formatting, syntax highlighting, snippets, and run commands.",
   "version": "0.1.0",
   "publisher": "jinzk",
   "license": "MIT",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/jinzk/skein.git"
+    "url": "https://github.com/jinzk/ski-lang.git"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -17,7 +17,7 @@
     "Programming Languages"
   ],
   "keywords": [
-    "skein",
+    "ski",
     "lsp",
     "syntax",
     "snippets"
@@ -26,18 +26,19 @@
     "workspace"
   ],
   "activationEvents": [
-    "onLanguage:skein"
+    "onLanguage:ski"
   ],
   "main": "./extension.js",
   "contributes": {
     "languages": [
       {
-        "id": "skein",
+        "id": "ski",
         "aliases": [
-          "Skein",
-          "skein"
+          "Ski",
+          "ski"
         ],
         "extensions": [
+          ".ski",
           ".skein"
         ],
         "configuration": "./language-configuration.json"
@@ -45,49 +46,49 @@
     ],
     "grammars": [
       {
-        "language": "skein",
-        "scopeName": "source.skein",
-        "path": "./syntaxes/skein.tmLanguage.json"
+        "language": "ski",
+        "scopeName": "source.ski",
+        "path": "./syntaxes/ski.tmLanguage.json"
       }
     ],
     "snippets": [
       {
-        "language": "skein",
-        "path": "./snippets/skein.json"
+        "language": "ski",
+        "path": "./snippets/ski.json"
       }
     ],
     "commands": [
       {
-        "command": "skein.runFile",
-        "title": "Skein: Run Current File"
+        "command": "ski.runFile",
+        "title": "Ski: Run Current File"
       },
       {
-        "command": "skein.openRepl",
-        "title": "Skein: Open REPL"
+        "command": "ski.openRepl",
+        "title": "Ski: Open REPL"
       },
       {
-        "command": "skein.formatDocument",
-        "title": "Skein: Format Document"
+        "command": "ski.formatDocument",
+        "title": "Ski: Format Document"
       }
     ],
     "menus": {
       "editor/context": [
         {
-          "command": "skein.runFile",
-          "when": "editorLangId == skein",
+          "command": "ski.runFile",
+          "when": "editorLangId == ski",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "Skein",
+      "title": "Ski",
       "properties": {
-        "skein.executablePath": {
+        "ski.executablePath": {
           "type": "string",
-          "default": "skein",
-          "description": "Path to the Skein interpreter. Relative paths are resolved from the workspace root."
+          "default": "ski",
+          "description": "Path to the Ski interpreter. Relative paths are resolved from the workspace root."
         },
-        "skein.extraArgs": {
+        "ski.extraArgs": {
           "type": "array",
           "items": {
             "type": "string"
@@ -95,17 +96,17 @@
           "default": [],
           "description": "Extra arguments passed before the script path, for example [\"--typecheck=strict\"]."
         },
-        "skein.saveBeforeRun": {
+        "ski.saveBeforeRun": {
           "type": "boolean",
           "default": true,
           "description": "Save the current file before running it."
         },
-        "skein.lsp.enabled": {
+        "ski.lsp.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Start the Skein language server for .skein files."
+          "description": "Start the Ski language server for .ski files."
         },
-        "skein.typecheck": {
+        "ski.typecheck": {
           "type": "string",
           "enum": [
             "off",
@@ -116,7 +117,7 @@
           "default": "warn",
           "description": "Typecheck mode passed to the language server."
         },
-        "skein.packagePaths": {
+        "ski.packagePaths": {
           "type": "array",
           "items": {
             "type": "string"

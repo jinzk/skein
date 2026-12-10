@@ -2035,11 +2035,11 @@ def run_cases():
     check("worker and thread jobs share the job capability",
           "import std;\n"
           "func check() {\n"
-          "  let pool: worker_pool = std.worker.pool(1, \"worker.skein\");\n"
+          "  let pool: worker_pool = std.worker.pool(1, \"worker.ski\");\n"
           "  let job: worker_job = std.worker.submit(pool, \"echo\", [1]);\n"
           "  let generic: job = job;\n"
           "  let value: any = std.worker.wait(job);\n"
-          "  let threads = std.thread.pool(1, \"worker.skein\");\n"
+          "  let threads = std.thread.pool(1, \"worker.ski\");\n"
           "  let future: thread_future = threads.submit(1);\n"
           "  let future_job: job = future;\n"
           "}\n",
@@ -2048,7 +2048,7 @@ def run_cases():
     check("job capability rejects reverse conversion",
           "import std;\n"
           "func check() {\n"
-          "  let threads = std.thread.pool(1, \"worker.skein\");\n"
+          "  let threads = std.thread.pool(1, \"worker.ski\");\n"
           "  let future = threads.submit(1);\n"
           "  let generic: job = future;\n"
           "  let raw: thread_future = generic;\n"
@@ -2058,7 +2058,7 @@ def run_cases():
     check("worker call rejects invalid timeout type",
           "import std;\n"
           "func check() {\n"
-          "  let pool = std.worker.pool(1, \"worker.skein\");\n"
+          "  let pool = std.worker.pool(1, \"worker.ski\");\n"
           "  pool.call(\"echo\", [1], \"soon\");\n"
           "}\n",
           stderr="expected int, got string")
@@ -2131,7 +2131,7 @@ def run_cases():
           "func check() {\n"
           "  let msg = std.thread.Message.from({\"x\": 1});\n"
           "  let opts = {\"channel\": 1, \"entry\": \"main\"};\n"
-          "  let t: thread = std.thread.spawn_script(\"worker.skein\", msg, opts);\n"
+          "  let t: thread = std.thread.spawn_script(\"worker.ski\", msg, opts);\n"
           "}\n",
           not_stderr="type warning")
 
@@ -2279,7 +2279,7 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         pkg_dir = os.path.join(tmp, "app")
         os.makedirs(pkg_dir)
-        with open(os.path.join(pkg_dir, "aa.skein"), "w",
+        with open(os.path.join(pkg_dir, "aa.ski"), "w",
                   encoding="utf-8") as f:
             f.write(
                 "package aa {\n"
@@ -2299,7 +2299,7 @@ def run_cases():
                 "  export let changed = [1];\n"
                 "  changed = [\"x\"];\n"
                 "}\n")
-        main = os.path.join(tmp, "app", "main.skein")
+        main = os.path.join(tmp, "app", "main.ski")
         with open(main, "w", encoding="utf-8") as f:
             f.write(
                 "import aa;\n"

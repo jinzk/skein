@@ -107,7 +107,7 @@ def nm_symbols(archive, defined, errors):
 
 
 def check_module_layers(source_dir, errors):
-    manifest = source_dir / "lib" / "std" / "modules.skein"
+    manifest = source_dir / "lib" / "std" / "modules.ski"
     try:
         text = manifest.read_text(encoding="utf-8")
     except OSError as exc:
@@ -143,7 +143,7 @@ def check_module_layers(source_dir, errors):
 
 def check_script_dependencies(source_dir, errors):
     for name in sorted(BASE_SCRIPT_MODULES):
-        path = source_dir / "lib" / "std" / f"{name}.skein"
+        path = source_dir / "lib" / "std" / f"{name}.ski"
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as exc:

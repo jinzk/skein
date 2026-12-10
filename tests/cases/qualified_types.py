@@ -15,14 +15,14 @@ def write(tmp, rel, text):
 
 
 def run_ok(tmp, source, expected):
-    main = write(tmp, "main.skein", source)
+    main = write(tmp, "main.ski", source)
     proc = run_file(main)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.splitlines() == expected, proc.stdout
 
 
 def run_error(tmp, source, expected):
-    main = write(tmp, "main.skein", source)
+    main = write(tmp, "main.ski", source)
     proc = run_file(main)
     assert proc.returncode != 0, proc.stdout
     assert expected in proc.stderr, proc.stderr
@@ -31,10 +31,10 @@ def run_error(tmp, source, expected):
 def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         open(os.path.join(tmp, ".skeinroot"), "w", encoding="utf-8").close()
-        write(tmp, "aa.skein", "package aa { export let root = \"aa\"; }\n")
+        write(tmp, "aa.ski", "package aa { export let root = \"aa\"; }\n")
         write(
             tmp,
-            "aa/bb.skein",
+            "aa/bb.ski",
             "package bb {\n"
             "  export struct T { x: int; }\n"
             "  impl T {\n"
@@ -45,7 +45,7 @@ def run_cases():
         )
         write(
             tmp,
-            "aa/bb/cc.skein",
+            "aa/bb/cc.ski",
             "package cc { export struct U { n: int; } }\n",
         )
 

@@ -9,9 +9,9 @@ from harness import BIN, check, run, run_file, run_skein
 
 
 def run_cases():
-    run_skein("macros_assert.skein")
-    run_skein("macros_capture.skein")
-    run_skein("macros_iter.skein")
+    run_skein("macros_assert.ski")
+    run_skein("macros_capture.ski")
+    run_skein("macros_iter.ski")
 
     proc = run(
         "import std;\n"
@@ -1139,9 +1139,9 @@ def run_cases():
             return path
 
         def run_main(source):
-            return run_file(write("main.skein", source))
+            return run_file(write("main.ski", source))
 
-        write("util.skein",
+        write("util.ski",
               'import std;\nstd.console.write_line("UTIL RAN");\n'
               'package util {\n'
               '  export func twice() { return 7; }\n'
@@ -1186,7 +1186,7 @@ def run_cases():
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["3"], proc.stdout
 
-        write("types.skein",
+        write("types.ski",
               'package types {\n'
               '  export struct P { x: int; }\n'
               '  proto D { func d(self); }\n'
@@ -1196,7 +1196,7 @@ def run_cases():
               '  export func make() { return P { x: 7 }; }\n'
               '  export macro typed() { let x: P = types.make(); return x.x; }\n'
               '}\n')
-        write("typed_main.skein",
+        write("typed_main.ski",
               'import std;\nimport types;\n'
               'import types as lib;\n'
               'import {typed!} from types;\n'
@@ -1206,15 +1206,15 @@ def run_cases():
               'func test_typed(): int { return typed!(); }\n'
               'std.console.write_line(str(test()));\n'
               'std.console.write_line(str(test_typed()));\n')
-        proc = run_file(os.path.join(tmp, "typed_main.skein"))
+        proc = run_file(os.path.join(tmp, "typed_main.ski"))
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["true", "7"], proc.stdout
 
-        write("helpers.skein",
+        write("helpers.ski",
               'package helpers {\n'
               '  export macro scale(x: expr) { #x * 3; }\n'
               '}\n')
-        write("chain.skein",
+        write("chain.ski",
               'package chain {\n'
               '  import {scale!} from helpers;\n'
               '  export macro six(x: expr) { scale!(#x) * 2; }\n'
@@ -1231,12 +1231,12 @@ def run_cases():
         assert "macro not exported by package: missing" in proc.stderr, \
             proc.stderr
 
-        write("a.skein",
+        write("a.ski",
               'package a {\n'
               '  import {bm!} from b;\n'
               '  export macro am(x: expr) { bm!(#x); }\n'
               '}\n')
-        write("b.skein",
+        write("b.ski",
               'package b {\n'
               '  import {am!} from a;\n'
               '  export macro bm(x: expr) { am!(#x); }\n'
@@ -1245,12 +1245,12 @@ def run_cases():
         assert proc.returncode != 0, proc.stdout
         assert "cyclic macro import" in proc.stderr, proc.stderr
 
-        write("a2.skein",
+        write("a2.ski",
               'package a2 {\n'
               '  export macro am(x: expr) { #x; }\n'
               '  import {bm!} from b2;\n'
               '}\n')
-        write("b2.skein",
+        write("b2.ski",
               'package b2 {\n'
               '  import {am!} from a2;\n'
               '  export macro bm(x: expr) { am!(#x); }\n'
@@ -1272,7 +1272,7 @@ def run_cases():
         assert proc.returncode != 0, proc.stdout
         assert "duplicate import alias" in proc.stderr, proc.stderr
 
-        write("shadow.skein",
+        write("shadow.ski",
               'package shadow {\n'
               '  export macro info(x: expr) { #x + 1; }\n'
               '}\n')
@@ -1287,7 +1287,7 @@ def run_cases():
         assert proc.stderr == "", proc.stderr
 
         main_path = write(
-            "lint_main.skein",
+            "lint_main.ski",
             'import {twice!} from util;\n'
             'func test(): int { return twice!(21); }\n')
         proc = subprocess.run(

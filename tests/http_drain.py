@@ -145,7 +145,7 @@ def start_server(tmp, source, drain_ms, name):
 
 
 def graceful_drain(tmp):
-    proc = start_server(tmp, SERVER, 8000, "server.skein")
+    proc = start_server(tmp, SERVER, 8000, "server.ski")
     try:
         port = read_port(proc)
         results = []
@@ -183,7 +183,7 @@ def graceful_drain(tmp):
 
 
 def drain_deadline(tmp):
-    proc = start_server(tmp, SERVER, 300, "stuck_server.skein")
+    proc = start_server(tmp, SERVER, 300, "stuck_server.ski")
     try:
         port = read_port(proc)
         results = []
@@ -215,11 +215,11 @@ def drain_deadline(tmp):
 
 
 def process_server_drain(tmp):
-    worker_path = os.path.join(tmp, "worker.skein")
+    worker_path = os.path.join(tmp, "worker.ski")
     write_file(worker_path, WORKER)
     source = PROCESS_SERVER.replace(
         "@WORKER@", worker_path.replace("\\", "\\\\"))
-    proc = start_server(tmp, source, 8000, "process_server.skein")
+    proc = start_server(tmp, source, 8000, "process_server.ski")
     try:
         port = read_port(proc)
         results = []
@@ -263,11 +263,11 @@ def dispatch_shutdown(tmp):
     Unlike SIGTERM this path also exists on Windows, where signals cannot be
     delivered to a console process and drain is driven by console events.
     """
-    worker_path = os.path.join(tmp, "dispatch_worker.skein")
+    worker_path = os.path.join(tmp, "dispatch_worker.ski")
     write_file(worker_path, DISPATCH_WORKER)
     source = DISPATCH_SERVER.replace(
         "@WORKER@", worker_path.replace("\\", "\\\\"))
-    proc = start_server(tmp, source, 8000, "dispatch_server.skein")
+    proc = start_server(tmp, source, 8000, "dispatch_server.ski")
     try:
         port = read_port(proc)
         results = []

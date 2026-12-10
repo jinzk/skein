@@ -230,7 +230,7 @@ bool validate_native_artifact(const std::string &module_path,
     const fs::path metadata = metadata_path(module_path, version);
     std::error_code ec;
     if (!fs::is_regular_file(metadata, ec)) {
-        error = "native artifact metadata is missing; run 'skein build " +
+        error = "native artifact metadata is missing; run 'ski build " +
                 module_path + "'";
         return false;
     }
@@ -241,20 +241,20 @@ bool validate_native_artifact(const std::string &module_path,
         return false;
     }
     if (fields["version"] != kMetadataVersion) {
-        error = "unsupported native artifact metadata version; run 'skein "
+        error = "unsupported native artifact metadata version; run 'ski "
                 "build " + module_path + "'";
         return false;
     }
     const std::string artifact_name = fields["artifact_name"];
     if (!valid_artifact_name(artifact_name)) {
-        error = "invalid native artifact metadata; run 'skein build " +
+        error = "invalid native artifact metadata; run 'ski build " +
                 module_path + "'";
         return false;
     }
     if (!output.empty()) {
         const std::string expected = skein::modfile::native_library_name(output);
         if (artifact_name != expected) {
-            error = "native artifact name changed; run 'skein build " +
+            error = "native artifact name changed; run 'ski build " +
                     module_path + "'";
             return false;
         }
@@ -262,7 +262,7 @@ bool validate_native_artifact(const std::string &module_path,
 
     const fs::path candidate = directory / artifact_name;
     if (!fs::is_regular_file(candidate, ec)) {
-        error = "native artifact is missing; run 'skein build " + module_path +
+        error = "native artifact is missing; run 'ski build " + module_path +
                 "'";
         return false;
     }
@@ -282,7 +282,7 @@ bool validate_native_artifact(const std::string &module_path,
     if (!hash_file(skein::path_to_utf8(candidate), artifact_hash, error))
         return false;
     if (fields["artifact_hash"] != artifact_hash) {
-        error = "native artifact checksum mismatch; run 'skein build " +
+        error = "native artifact checksum mismatch; run 'ski build " +
                 module_path + "'";
         return false;
     }
@@ -297,7 +297,7 @@ bool validate_native_artifact(const std::string &module_path,
         native_compiler_version(native_compiler_from_env(), current_version,
                                 available, ignored);
         if (available && current_version != recorded_version) {
-            error = "native artifact compiler changed; run 'skein build " +
+            error = "native artifact compiler changed; run 'ski build " +
                     module_path + "'";
             return false;
         }

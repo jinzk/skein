@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-platform lexical paths provided by std.path.
 
-The cases live in tests/skein/paths.skein; this module keeps the existing
+The cases live in tests/skein/paths.ski; this module keeps the existing
 ctest module name and shard wiring.  One Python golden stays here as an
 independent check of list/string formatting.  Both Windows and POSIX exercise
 non-ASCII paths through the CLI, FFI generation, SQLite, and std.log.
@@ -17,7 +17,7 @@ from harness import BIN, check, run, run_file, run_skein, skein_string
 
 def _utf8_path_cases():
     with tempfile.TemporaryDirectory(prefix="skein_路径_") as directory:
-        script = os.path.join(directory, "脚本.skein")
+        script = os.path.join(directory, "脚本.ski")
         with open(script, "w", encoding="utf-8") as handle:
             handle.write('std.console.write("中文脚本");\n')
         proc = run_file(script)
@@ -79,7 +79,7 @@ def _relative_path_option_cases():
 
 
 def run_cases():
-    run_skein("paths.skein")
+    run_skein("paths.ski")
     check(
         "path golden output",
         "import std.path;\n"

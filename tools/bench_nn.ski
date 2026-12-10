@@ -1,0 +1,267 @@
+// Micro-benchmarks for the batched tensor and attention primitives.
+//
+// Prints median wall-clock milliseconds per iteration for tensor.bmm,
+// nn.attention_batch and nn.multi_head_attention_batch. In --check mode the
+// script also verifies the numeric results and exits non-zero on mismatch.
+
+import std;
+import std.nn;
+import std.linalg;
+import {Matrix} from std.linalg;
+import {LayerNorm, TransformerBlock} from std.nn;
+
+func usage_text() {
+  return "usage: bench_nn.ski [--iterations N] [--check]";
+}
+
+func parse_args(argv) {
+  let iterations = 20;
+  let check = false;
+  let i = 0;
+  while (i < (argv).length()) {
+    let arg = argv[i];
+    if (arg == "--iterations") {
+      i = i + 1;
+      if (i >= (argv).length()) {
+        std.utils.die("--iterations requires a value\n" + usage_text());
+      }
+      iterations = int(argv[i]);
+    } else if (arg == "--check") {
+      check = true;
+    } else if (arg == "-h" || arg == "--help") {
+      std.console.write_line(usage_text());
+      std.sys.exit(0);
+    } else {
+      std.utils.die("unknown argument: " + arg + "\n" + usage_text());
+    }
+    i = i + 1;
+  }
+  if (iterations <= 0) {
+    std.utils.die("--iterations must be positive");
+  }
+  return {"iterations": iterations, "check": check};
+}
+
+func time_ms(fn, iterations: int): float {
+  let start = std.time.monotonic_ms();
+  let i = 0;
+  while (i < iterations) {
+    fn();
+    i = i + 1;
+  }
+  let elapsed = std.time.monotonic_ms() - start;
+  return float(elapsed) / float(iterations);
+}
+
+func check_results() {
+  let a = std.tensor.from_list([
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[5.0, 6.0], [7.0, 8.0]]
+  ]);
+  let expected = std.tensor.from_list([
+    [[7.0, 10.0], [15.0, 22.0]],
+    [[67.0, 78.0], [91.0, 106.0]]
+  ]);
+  if (!std.tensor.all_close(std.tensor.bmm(a, a), expected)) {
+    std.utils.die("bmm result mismatch");
+  }
+
+  let query = std.tensor.from_list([[[1.0, 0.0], [0.0, 1.0]]]);
+  let value = std.tensor.from_list([[[10.0, 20.0], [30.0, 40.0]]]);
+  let attended = nn.attention_batch(query, query, value);
+  let aflat = std.tensor.to_list(attended);
+  if (std.math.abs(aflat[0] - 16.60476901346686) > 0.000001 ||
+      std.math.abs(aflat[3] - 33.395230986533136) > 0.000001) {
+    std.utils.die("attention_batch result mismatch");
+  }
+
+  let grouped = nn.multi_head_attention_batch(
+    std.tensor.from_list([[[1.0, 0.0, 0.0, 0.0]]]),
+    std.tensor.from_list([[[1.0, 0.0]]]),
+    std.tensor.from_list([[[10.0, 20.0]]]), 4, false, null, 2);
+  let gflat = std.tensor.to_list(grouped);
+  if (gflat[0] != 10.0 || gflat[1] != 10.0 ||
+      gflat[2] != 20.0 || gflat[3] != 20.0) {
+    std.utils.die("grouped attention result mismatch");
+  }
+
+  let identity = linalg.identity(2);
+  let block = TransformerBlock {
+    heads: 1,
+    kv_heads: 1,
+    causal: true,
+    norm1: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_q: identity,
+    weight_k: identity,
+    weight_v: identity,
+    weight_o: identity,
+    norm2: LayerNorm { eps: 0.00001, weight: null, bias: null },
+    weight_1: identity,
+    weight_2: identity,
+    activation: std.nn.Activation.Relu
+  };
+  let out = block.forward(std.tensor.from_list([[1.0, 2.0]]));
+  if (std.tensor.shape(out)[0] != 1) {
+    std.utils.die("transformer block shape mismatch");
+  }
+
+  let image = std.tensor.from_list([[
+    [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]
+  ]]);
+  let kernel = std.tensor.from_list([[[[1.0, 0.0], [0.0, -1.0]]]]);
+  if (!std.tensor.all_close(
+        nn.conv2d(image, kernel), nn.conv2d_naive(image, kernel))) {
+    std.utils.die("conv2d_gemm result mismatch");
+  }
+
+  let int_a = std.tensor.from_list([[100, 100], [100, 100]], std.tensor.DType.I8);
+  let int_b = std.tensor.from_list([[1, 0], [0, 1]], std.tensor.DType.I8);
+  let int_expected = std.tensor.from_list(
+    [[100, 100], [100, 100]], std.tensor.DType.I32);
+  if (!std.tensor.all_close(
+        std.tensor.matmul(int_a, int_b), int_expected)) {
+    std.utils.die("i8 matmul result mismatch");
+  }
+
+  let linear_x = Matrix.new(std.tensor.from_list([[1.0, 2.0, 3.0]]));
+  let linear_w = Matrix.new(std.tensor.from_list(
+    [[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]]));
+  let packed = nn.quantize_linear_weight(linear_w, 8);
+  let quantized = std.tensor.to_list(
+    nn.quantized_linear_packed(linear_x, packed).to_tensor());
+  let expected_values = std.tensor.to_list(
+    nn.linear(linear_x, linear_w).to_tensor());
+  let i = 0;
+  while (i < (expected_values).length()) {
+    if (std.math.abs(quantized[i] - expected_values[i]) > 0.1) {
+      std.utils.die("quantized linear result mismatch");
+    }
+    i = i + 1;
+  }
+}
+
+func main(options) {
+  let batch = 4;
+  let seq = 32;
+  let dim = 32;
+  let heads = 4;
+  let iterations = options["iterations"];
+
+  let q = std.tensor.full([batch, seq, dim], 0.1);
+  let k = std.tensor.full([batch, seq, dim], 0.1);
+  let v = std.tensor.full([batch, seq, dim], 0.1);
+
+  let bmm_ms = time_ms(func() {
+    std.tensor.bmm(q, k);
+  }, iterations);
+  let attention_ms = time_ms(func() {
+    nn.attention_batch(q, k, v);
+  }, iterations);
+  let mha_ms = time_ms(func() {
+    nn.multi_head_attention_batch(q, k, v, heads);
+  }, iterations);
+
+  let image = std.tensor.full([1, 4, 16, 16], 0.1);
+  let kernel = std.tensor.full([8, 4, 3, 3], 0.05);
+  let conv_ms = time_ms(func() {
+    nn.conv2d_gemm(image, kernel, null, 1, 1);
+  }, iterations);
+  let qconv_ms = time_ms(func() {
+    nn.quantized_conv2d_int8(image, kernel, null, 1, 1);
+  }, iterations);
+
+  let int_a = std.tensor.full([128, 512], 1, std.tensor.DType.I8);
+  let int_b = std.tensor.full([512, 128], 1, std.tensor.DType.I8);
+  let i8_ms = time_ms(func() {
+    std.tensor.matmul(int_a, int_b);
+  }, iterations);
+
+  let half_a = std.tensor.astype(
+    std.tensor.full([128, 512], 0.5), std.tensor.DType.F16);
+  let half_b = std.tensor.astype(
+    std.tensor.full([512, 128], 0.5), std.tensor.DType.F16);
+  let f16_ms = time_ms(func() {
+    std.tensor.matmul(half_a, half_b);
+  }, iterations);
+  let bf_a = std.tensor.astype(
+    std.tensor.full([128, 512], 0.5), std.tensor.DType.BF16);
+  let bf_b = std.tensor.astype(
+    std.tensor.full([512, 128], 0.5), std.tensor.DType.BF16);
+  let bf16_ms = time_ms(func() {
+    std.tensor.matmul(bf_a, bf_b);
+  }, iterations);
+
+  let wide_m = 256;
+  let wide_k = 1024;
+  let wide_n = 256;
+  let wide_f64_a = std.tensor.full([wide_m, wide_k], 0.5);
+  let wide_f64_b = std.tensor.full([wide_k, wide_n], 0.5);
+  let wide_i8_a = std.tensor.full([wide_m, wide_k], 1, std.tensor.DType.I8);
+  let wide_i8_b = std.tensor.full([wide_k, wide_n], 1, std.tensor.DType.I8);
+  let wide_f16_a = std.tensor.astype(wide_f64_a, std.tensor.DType.F16);
+  let wide_f16_b = std.tensor.astype(wide_f64_b, std.tensor.DType.F16);
+  let wide_bf16_a = std.tensor.astype(wide_f64_a, std.tensor.DType.BF16);
+  let wide_bf16_b = std.tensor.astype(wide_f64_b, std.tensor.DType.BF16);
+  let wide_f64_ms = time_ms(func() {
+    std.tensor.matmul(wide_f64_a, wide_f64_b);
+  }, iterations);
+  let wide_i8_ms = time_ms(func() {
+    std.tensor.matmul(wide_i8_a, wide_i8_b);
+  }, iterations);
+  let wide_f16_ms = time_ms(func() {
+    std.tensor.matmul(wide_f16_a, wide_f16_b);
+  }, iterations);
+  let wide_bf16_ms = time_ms(func() {
+    std.tensor.matmul(wide_bf16_a, wide_bf16_b);
+  }, iterations);
+
+  let linear_x = Matrix.new(std.tensor.full([128, 512], 0.01));
+  let linear_w = Matrix.new(std.tensor.full([512, 256], 0.02));
+  let packed_w = nn.quantize_linear_weight(linear_w, 8);
+  let linear_ms = time_ms(func() {
+    nn.linear(linear_x, linear_w);
+  }, iterations);
+  let packed_ms = time_ms(func() {
+    nn.quantized_linear_packed(linear_x, packed_w);
+  }, iterations);
+
+  std.console.write_line("nn benchmark: batch=" + str(batch) +
+                         " seq=" + str(seq) + " dim=" + str(dim) +
+                         " heads=" + str(heads) +
+                         " iterations=" + str(iterations));
+  std.console.write_line("  tensor.bmm                     " +
+                         str(bmm_ms) + " ms");
+  std.console.write_line("  nn.attention_batch             " +
+                         str(attention_ms) + " ms");
+  std.console.write_line("  nn.multi_head_attention_batch  " + str(mha_ms) +
+                         " ms");
+  std.console.write_line("  nn.conv2d_gemm                 " + str(conv_ms) +
+                         " ms");
+  std.console.write_line("  nn.quantized_conv2d_int8       " + str(qconv_ms) +
+                         " ms");
+  std.console.write_line("  tensor.matmul(i8)              " + str(i8_ms) +
+                         " ms");
+  std.console.write_line("  tensor.matmul(f16)             " + str(f16_ms) +
+                         " ms");
+  std.console.write_line("  tensor.matmul(bf16)            " + str(bf16_ms) +
+                         " ms");
+  std.console.write_line("  nn.linear                      " + str(linear_ms) +
+                         " ms");
+  std.console.write_line("  nn.quantized_linear_packed     " + str(packed_ms) +
+                         " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 f64        " + str(wide_f64_ms) + " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 i8         " + str(wide_i8_ms) + " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 f16        " + str(wide_f16_ms) + " ms");
+  std.console.write_line(
+    "  matmul 256x1024x256 bf16       " + str(wide_bf16_ms) + " ms");
+
+  if (options["check"]) {
+    check_results();
+    std.console.write_line("nn benchmark: checks passed");
+  }
+}
+
+main(parse_args(std.sys.args()));

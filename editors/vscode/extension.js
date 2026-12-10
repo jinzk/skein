@@ -7,14 +7,14 @@ let languageClient = null;
 let languageClientStart = null;
 
 function configuration() {
-  return vscode.workspace.getConfiguration('skein');
+  return vscode.workspace.getConfiguration('ski');
 }
 
 function executablePath() {
-  let executable = configuration().get('executablePath', 'skein');
+  let executable = configuration().get('executablePath', 'ski');
   executable = typeof executable === 'string' ? executable.trim() : '';
   if (!executable) {
-    executable = 'skein';
+    executable = 'ski';
   }
   if (path.isAbsolute(executable)) {
     return executable;
@@ -53,8 +53,8 @@ async function ensureSaved(document) {
 
 async function runFile() {
   const editor = vscode.window.activeTextEditor;
-  if (!editor || editor.document.languageId !== 'skein') {
-    vscode.window.showErrorMessage('Skein: open a .skein file first.');
+  if (!editor || editor.document.languageId !== 'ski') {
+    vscode.window.showErrorMessage('Ski: open a .ski file first.');
     return;
   }
 
@@ -66,21 +66,21 @@ async function runFile() {
   const configured = configuration().get('extraArgs', []);
   const extra = Array.isArray(configured) ? configured.map(String) : [];
   const command = [executablePath(), ...extra, file].map(quote).join(' ');
-  const terminal = getTerminal('Skein');
+  const terminal = getTerminal('Ski');
   terminal.show(true);
   terminal.sendText(command, true);
 }
 
 function openRepl() {
-  const terminal = getTerminal('Skein REPL');
+  const terminal = getTerminal('Ski REPL');
   terminal.show(true);
   terminal.sendText(quote(executablePath()) + ' -i', true);
 }
 
 async function formatDocument() {
   const editor = vscode.window.activeTextEditor;
-  if (!editor || editor.document.languageId !== 'skein') {
-    vscode.window.showErrorMessage('Skein: open a .skein file first.');
+  if (!editor || editor.document.languageId !== 'ski') {
+    vscode.window.showErrorMessage('Ski: open a .ski file first.');
     return;
   }
   await vscode.commands.executeCommand('editor.action.formatDocument');
@@ -118,7 +118,7 @@ function startLanguageClient() {
     clientModule = require('vscode-languageclient/node');
   } catch (error) {
     vscode.window.showWarningMessage(
-      'Skein: vscode-languageclient is not installed; LSP features are disabled.'
+      'Ski: vscode-languageclient is not installed; LSP features are disabled.'
     );
     return;
   }
@@ -138,18 +138,18 @@ function startLanguageClient() {
   };
   const clientOptions = {
     documentSelector: [
-      { scheme: 'file', language: 'skein' },
-      { scheme: 'untitled', language: 'skein' },
+      { scheme: 'file', language: 'ski' },
+      { scheme: 'untitled', language: 'ski' },
     ],
     synchronize: {
-      configurationSection: 'skein',
-      filePatterns: '**/*.skein',
+      configurationSection: 'ski',
+      filePatterns: '**/*.ski',
     },
   };
 
   languageClient = new LanguageClient(
-    'skein',
-    'Skein Language Server',
+    'ski',
+    'Ski Language Server',
     serverOptions,
     clientOptions
   );
@@ -158,10 +158,10 @@ function startLanguageClient() {
 
 function watchConfiguration(context) {
   const keys = [
-    'skein.lsp.enabled',
-    'skein.executablePath',
-    'skein.typecheck',
-    'skein.packagePaths',
+    'ski.lsp.enabled',
+    'ski.executablePath',
+    'ski.typecheck',
+    'ski.packagePaths',
   ];
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((event) => {
@@ -175,9 +175,9 @@ function watchConfiguration(context) {
 
 function activate(context) {
   context.subscriptions.push(
-    vscode.commands.registerCommand('skein.runFile', runFile),
-    vscode.commands.registerCommand('skein.openRepl', openRepl),
-    vscode.commands.registerCommand('skein.formatDocument', formatDocument),
+    vscode.commands.registerCommand('ski.runFile', runFile),
+    vscode.commands.registerCommand('ski.openRepl', openRepl),
+    vscode.commands.registerCommand('ski.formatDocument', formatDocument),
     { dispose: stopLanguageClient }
   );
   startLanguageClient();

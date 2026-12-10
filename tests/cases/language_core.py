@@ -2,18 +2,18 @@
 """Core language: literals, operators, control flow, switch.
 
 Numeric literal and operator cases live in
-tests/skein/language_core_numbers.skein.  Iteration cases live in
-tests/skein/language_core_iteration.skein.  Logical, bitwise, bool, and
-ternary cases live in tests/skein/language_core_operators.skein.  Switch
-cases live in tests/skein/language_core_switch.skein.  Pattern matching cases
-live in tests/skein/language_core_match.skein.  Increment, compound assignment,
+tests/skein/language_core_numbers.ski.  Iteration cases live in
+tests/skein/language_core_iteration.ski.  Logical, bitwise, bool, and
+ternary cases live in tests/skein/language_core_operators.ski.  Switch
+cases live in tests/skein/language_core_switch.ski.  Pattern matching cases
+live in tests/skein/language_core_match.ski.  Increment, compound assignment,
 const propagation, and slice cases live in
-tests/skein/language_core_updates.skein.  Default-parameter and closure cases
-live in tests/skein/language_core_defaults.skein.  Lambda, pipe, placeholder,
-string-append, and protocol cases live in tests/skein/language_core_functions.skein
-and tests/skein/language_core_traits.skein.  Ref / weak / `?.` cases live in
-tests/skein/language_core_refs.skein.  Control-flow header forms live in
-tests/skein/language_core_headers.skein.
+tests/skein/language_core_updates.ski.  Default-parameter and closure cases
+live in tests/skein/language_core_defaults.ski.  Lambda, pipe, placeholder,
+string-append, and protocol cases live in tests/skein/language_core_functions.ski
+and tests/skein/language_core_traits.ski.  Ref / weak / `?.` cases live in
+tests/skein/language_core_refs.ski.  Control-flow header forms live in
+tests/skein/language_core_headers.ski.
 """
 import os
 
@@ -24,27 +24,27 @@ OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
 
 
 def run_cases():
-    run_skein("language_core_numbers.skein")
-    run_skein("language_core_iteration.skein")
-    run_skein("language_core_operators.skein")
-    run_skein("language_core_switch.skein")
-    run_skein("language_core_match.skein")
-    run_skein("language_core_updates.skein")
-    run_skein("language_core_defaults.skein")
-    run_skein("language_core_functions.skein")
-    run_skein("generic_functions.skein")
-    run_skein("generic_structs.skein")
-    run_skein("generic_enums.skein")
-    run_skein("generic_protocols.skein")
-    run_skein("std_ops.skein")
-    run_skein("generic_meta.skein")
-    run_skein("generic_serde.skein")
-    run_skein("iterator_methods.skein")
-    run_skein("container_methods.skein")
-    run_skein("traits.skein")
-    run_skein("language_core_traits.skein")
-    run_skein("language_core_refs.skein")
-    run_skein("language_core_headers.skein")
+    run_skein("language_core_numbers.ski")
+    run_skein("language_core_iteration.ski")
+    run_skein("language_core_operators.ski")
+    run_skein("language_core_switch.ski")
+    run_skein("language_core_match.ski")
+    run_skein("language_core_updates.ski")
+    run_skein("language_core_defaults.ski")
+    run_skein("language_core_functions.ski")
+    run_skein("generic_functions.ski")
+    run_skein("generic_structs.ski")
+    run_skein("generic_enums.ski")
+    run_skein("generic_protocols.ski")
+    run_skein("std_ops.ski")
+    run_skein("generic_meta.ski")
+    run_skein("generic_serde.ski")
+    run_skein("iterator_methods.ski")
+    run_skein("container_methods.ski")
+    run_skein("traits.ski")
+    run_skein("language_core_traits.ski")
+    run_skein("language_core_refs.ski")
+    run_skein("language_core_headers.ski")
     check(
         "numeric golden output",
         "1.5*2\n"
@@ -369,7 +369,7 @@ def run_cases():
     check("bare do block is a value expression",
           "do { 7; };\n",
           stdout="= 7")
-    fd, path = tempfile.mkstemp(suffix=".skein")
+    fd, path = tempfile.mkstemp(suffix=".ski")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write('do { std.console.write("body"); }\nprintln("after");\n')
@@ -401,7 +401,7 @@ def run_cases():
           "}\n"
           "test();\n",
           stdout_all=["after"])
-    fd, path = tempfile.mkstemp(suffix=".skein")
+    fd, path = tempfile.mkstemp(suffix=".ski")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(

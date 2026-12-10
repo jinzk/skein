@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI tests for source-distributed native modules (`skein build`)."""
+"""CLI tests for source-distributed native modules (`ski build`)."""
 
 import glob
 import os
@@ -85,7 +85,7 @@ def run_cases():
         git(repo, "init", "-q")
         git(repo, "config", "user.email", "test@example.com")
         git(repo, "config", "user.name", "Skein Test")
-        write(repo, "module.skein",
+        write(repo, "module.ski",
               "module nativeutil {\n"
               "  export package api;\n"
               "  native {\n"
@@ -93,7 +93,7 @@ def run_cases():
               '    output "nativeutil";\n'
               "  }\n"
               "}\n")
-        write(repo, "api.skein",
+        write(repo, "api.ski",
               "package api {\n"
               "  import std;\n"
               '  std.native.load(std.module.native("' + MODULE + '"));\n'
@@ -119,7 +119,7 @@ def run_cases():
         fetched = run_skein(["get", "-C", project, MODULE + "@" + TAG], env)
         assert fetched.returncode == 0, fetched.stderr
 
-        main = write(project, "main.skein",
+        main = write(project, "main.ski",
                      "import std;\n"
                      'import "' + MODULE + '/api";\n'
                      "import nativeutil;\n"
@@ -129,7 +129,7 @@ def run_cases():
         missing = run_skein([main], dict(env, SKEIN_ALLOW_NATIVE="1"),
                             cwd=project)
         assert missing.returncode == 1, missing.stdout
-        assert "run 'skein build" in missing.stderr, missing.stderr
+        assert "run 'ski build" in missing.stderr, missing.stderr
 
         built = run_skein(["build", "-C", project, MODULE + "@" + TAG], env)
         assert built.returncode == 0, built.stderr
@@ -178,7 +178,7 @@ def run_cases():
             handle.write(b"tampered")
         tampered = run_skein([main], allowed, cwd=project)
         assert tampered.returncode == 1, tampered.stdout
-        assert "run 'skein build" in tampered.stderr, tampered.stderr
+        assert "run 'ski build" in tampered.stderr, tampered.stderr
 
         rebuilt = run_skein(["build", "-C", project, MODULE + "@" + TAG], env)
         assert rebuilt.returncode == 0, rebuilt.stderr
@@ -190,7 +190,7 @@ def run_cases():
         os.remove(metadata)
         unverified = run_skein([main], allowed, cwd=project)
         assert unverified.returncode == 1, unverified.stdout
-        assert "run 'skein build" in unverified.stderr, unverified.stderr
+        assert "run 'ski build" in unverified.stderr, unverified.stderr
         rebuilt_again = run_skein(
             ["build", "-C", project, MODULE + "@" + TAG], env)
         assert rebuilt_again.returncode == 0, rebuilt_again.stderr

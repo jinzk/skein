@@ -2,7 +2,7 @@
 #define SKEIN_ANALYSIS_MODE_H
 
 /*
- * Analysis-only modes used by `skein lint` and future language services.
+ * Analysis-only modes used by `ski lint` and future language services.
  *
  * When g_check_only is true the parser still builds the AST and runs the
  * static typechecker, but skips evaluation of statements that have runtime

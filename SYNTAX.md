@@ -1,4 +1,4 @@
-# Skein 语法参考
+# Ski 语法参考
 
 本文描述当前实现的语言语法、求值语义和必要的运行时约定。标准库函数清单、
 参数、错误和示例统一见 [标准库指南](docs/stdlib.md)；入门内容见
@@ -122,7 +122,7 @@ contextual keyword，不是全局保留字：`launch f()` 启动 task，`await f
 /* 块注释，可以跨行 */
 ```
 
-`//` 注释到行尾结束；`/* ... */` 注释可以跨行、不嵌套，内部换行不作为语句分隔。`skein fmt` 会把 `//` 固定在行尾，让 `/*` 另起一行，并让 `*/` 后若有内容也另起一行。
+`//` 注释到行尾结束；`/* ... */` 注释可以跨行、不嵌套，内部换行不作为语句分隔。`ski fmt` 会把 `//` 固定在行尾，让 `/*` 另起一行，并让 `*/` 后若有内容也另起一行。
 
 ### 1.4 空白和换行
 
@@ -130,7 +130,7 @@ contextual keyword，不是全局保留字：`launch f()` 启动 task，`await f
 - 在 `()`、`[]`、`{}` 内部，换行会被忽略，因此可以多行书写表达式和字面量；
 - 提倡紧凑 K&R 风格：`{` 跟头部同行。唯一强制要求是省略括号的控制头（`if cond`、`while cond`、`for x in xs`）的 `{` 必须与头部在同一行（见 7.2）；进入 `{}` 之后可以自由换行；
 - 在括号外的换行通常表示语句结束；
-- 有 `> ` 提示符的交互模式（终端或 `skein -i`）中，头部之后遇到换行就结束当前语句，**不会**等待下一行的 `{`；例如 `if (true)` 单独一行会报错，下一行才写 `{ ... }` 会被当成新的作用域块。没有提示符时（脚本文件、管道输入）会吞掉这个换行，允许 `{` 写在下一行；
+- 有 `> ` 提示符的交互模式（终端或 `ski -i`）中，头部之后遇到换行就结束当前语句，**不会**等待下一行的 `{`；例如 `if (true)` 单独一行会报错，下一行才写 `{ ... }` 会被当成新的作用域块。没有提示符时（脚本文件、管道输入）会吞掉这个换行，允许 `{` 写在下一行；
 - 同级语句可以用分号分隔；
 - 脚本第一行的 `#!` shebang 会被跳过；
 - 文件开头会按 BOM 识别 UTF-8 / UTF-16 / UTF-32 并转成 UTF-8；
@@ -2059,7 +2059,7 @@ let q: lib.P = lib.make();
 多级包路径同样可用于类型位置、构造和字面量：
 
 ```text
-// aa/bb.skein
+// aa/bb.ski
 package bb {
   export struct T { x: int; }
   export enum E { A { n: int; }; B; }
@@ -2521,12 +2521,12 @@ opcode。用户宏另有受限 `type` 片段，把调用点的类型放进类型
 是否强制分号取决于**是否指定了脚本文件**，而不是是否显示 `> ` 提示符：
 
 ```text
-1 + 2;   // skein script.skein
+1 + 2;   // ski script.ski
 1 + 2    // 管道输入或 REPL（无脚本文件）
 ```
 
-- 运行脚本文件（`skein script.skein`）是非交互模式，顶层普通表达式必须写结尾 `;`。
-- 没有脚本文件时按交互顶层处理，包括无提示符的管道输入和 `skein -i` 的提示符 REPL：普通表达式、赋值和自增可以省略结尾分号；`let` / `const`（含解构）、`import` / `include`、`defer`、`return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要。
+- 运行脚本文件（`ski script.ski`）是非交互模式，顶层普通表达式必须写结尾 `;`。
+- 没有脚本文件时按交互顶层处理，包括无提示符的管道输入和 `ski -i` 的提示符 REPL：普通表达式、赋值和自增可以省略结尾分号；`let` / `const`（含解构）、`import` / `include`、`defer`、`return` / `break` / `continue` / `goto` 必须写分号；`if` / `while` / `for` / `switch` / `func` / `struct` / `enum` / `proto` / `macro` 等块语句不需要。
 - `do { ... }` 块表达式语句和 `expr on error(e) { ... }` 表达式语句在脚本文件中必须写结尾 `;`；交互顶层按普通表达式规则可省略。
 - 带尾块的宏调用作为语句时，在脚本和交互顶层都可省略结尾分号：词法器在 `}` 后 peek，若下一个 token 不能延续表达式（换行就是这种情况）就自动补上分隔符。因此交互模式按回车即求值，不会为了等待下一行而阻塞。
 
@@ -2580,9 +2580,9 @@ if (d == {"a": 1}) { ... }
 if ((Point { x: 1 }) is Point) { ... }
 ```
 
-Skein 提倡紧凑 K&R 风格：`{` 贴头部行，`}` 与后续 `else` / `while` 同行，末尾 `}` 单独一行；`skein fmt` 统一输出该风格。唯一强制要求是省略括号的控制头必须严格紧凑：`if cond` / `else if cond` / `while cond` / `for x in xs` 的 `{` 不允许换行。进入 `{}` 后可以自由换行，表达式和字面量内部的换行仍然会被忽略。
+Ski 提倡紧凑 K&R 风格：`{` 贴头部行，`}` 与后续 `else` / `while` 同行，末尾 `}` 单独一行；`ski fmt` 统一输出该风格。唯一强制要求是省略括号的控制头必须严格紧凑：`if cond` / `else if cond` / `while cond` / `for x in xs` 的 `{` 不允许换行。进入 `{}` 后可以自由换行，表达式和字面量内部的换行仍然会被忽略。
 
-`skein fmt --max-width N`（默认 `100`，`0` 表示关闭）控制自动折行。行宽超出时，只在 `()` 参数/实参、`[]` 列表/类型参数、`{}` 字典字面量以及 `do {}` 块的分隔符后折行：参数按逗号一项一行，`do {}` 内按分号一条语句一行，闭合符号和尾随 `;` 留在最后一项所在行。带 `//` 行尾注释的行不参与自动折行，注释位置保持不变。折行只插入换行和缩进，不增删 token。
+`ski fmt --max-width N`（默认 `100`，`0` 表示关闭）控制自动折行。行宽超出时，只在 `()` 参数/实参、`[]` 列表/类型参数、`{}` 字典字面量以及 `do {}` 块的分隔符后折行：参数按逗号一项一行，`do {}` 内按分号一条语句一行，闭合符号和尾随 `;` 留在最后一项所在行。带 `//` 行尾注释的行不参与自动折行，注释位置保持不变。折行只插入换行和缩进，不增删 token。
 
 ### 7.3 while / do while
 
@@ -2604,7 +2604,7 @@ do {
 } while condition;
 ```
 
-`do ... while` 至少执行一次循环体。`}` 后直接跟 `while` 时按循环解析；独立的取值块在 `}` 后要写 `;`，再跟 `while` 就是另一条语句。推荐把循环的 `while` 紧接在 `}` 后面，`skein fmt` 会输出成 `} while (...);` 的紧凑形式。带括号形式的结尾分号可以省略，也可以保留（会当作空语句）；省略条件括号的形式必须以 `;` 结尾。
+`do ... while` 至少执行一次循环体。`}` 后直接跟 `while` 时按循环解析；独立的取值块在 `}` 后要写 `;`，再跟 `while` 就是另一条语句。推荐把循环的 `while` 紧接在 `}` 后面，`ski fmt` 会输出成 `} while (...);` 的紧凑形式。带括号形式的结尾分号可以省略，也可以保留（会当作空语句）；省略条件括号的形式必须以 `;` 结尾。
 
 ### 7.4 for
 
@@ -2733,7 +2733,7 @@ for a, b, c in triples() {
 
 `std.iter.for_each(iterable, fn)` 逐个调用 `fn` 并返回 `null`：
 
-```skein
+```ski
 import std;
 
 std.iter.for_each([1, 2, 3], func(x) { std.console.write(x); });
@@ -3030,7 +3030,7 @@ let n = parse_positive("0") on error(e) {
 - `call() on error(e) { ... }` 捕获 `fail`、运行时错误和 `result.err`；
   `on` / `error` 只在紧贴表达式的 `on error(...)` 中作为 contextual keyword，
   变量名 `on` / `error`、字段 `.on` / `.error` 与类型名 `error` 不受影响；
-  两者之间只有空格、制表符或换行且没有注释时，`skein fmt` 会合并到同一行；
+  两者之间只有空格、制表符或换行且没有注释时，`ski fmt` 会合并到同一行；
 - `result.ok(v) on error(...)` 直接得到 `v`，不执行 handler；
 - `e` 是 `error` 值，只在 handler 作用域内有效；
 - `str(e)` 或 `std.error.message(e)` 取得消息；
@@ -3403,11 +3403,11 @@ import "github.com/acme/util/json" as jsonutil;
 - 带引号的 import 路径只用于 `skein.mod` 中 `require` 的第三方 module；本地包和 module 仍使用点号路径；
 - 默认绑定最后一个 `/` 段（上例为 `json`）；非法标识符字符会替换为 `_`，也可用 `as` 指定别名；
 - 路径按最长 `require` 前缀匹配；剩余段的第一段必须是 module 的公共 package 导出别名，后续段在导出目标下按文件路径解析；没有前缀匹配时直接报错，不会联网；
-- 每个外部 module 的根目录必须有 `module.skein`，模块名与路径最后一段一致（`/vN` 路径取前一段）；
-- `skein mod init [module/path]` 创建 `skein.mod`；`skein get <module/path>@<version>` 通过 git 克隆 tag，解析完整依赖图，写入 `require` 和 `skein.sum`；`skein mod verify` 校验缓存，`skein mod download` 预取，`skein mod tidy` 从直接依赖重算，`skein mod clean` 删除全局缓存（`--dry-run` 只预览）；`get --offline` 禁止联网；
-- `skein get` 使用 MVS（最小版本选择）：遍历所有依赖的 `skein.mod`，同一 module path 选最高 semver 版本，结果写回主项目 `skein.mod`，非直接依赖标记为 `// indirect`；`skein.mod` 是最终完整构建列表，运行时只读它；
+- 每个外部 module 的根目录必须有 `module.ski`，模块名与路径最后一段一致（`/vN` 路径取前一段）；
+- `ski mod init [module/path]` 创建 `skein.mod`；`ski get <module/path>@<version>` 通过 git 克隆 tag，解析完整依赖图，写入 `require` 和 `skein.sum`；`ski mod verify` 校验缓存，`ski mod download` 预取，`ski mod tidy` 从直接依赖重算，`ski mod clean` 删除全局缓存（`--dry-run` 只预览）；`get --offline` 禁止联网；
+- `ski get` 使用 MVS（最小版本选择）：遍历所有依赖的 `skein.mod`，同一 module path 选最高 semver 版本，结果写回主项目 `skein.mod`，非直接依赖标记为 `// indirect`；`skein.mod` 是最终完整构建列表，运行时只读它；
 - `/vN`（如 `/v2`）是 module path 的一部分，用于并存不兼容 major 版本：版本 major 必须匹配 N，缓存路径与 import 都保持区分；匹配 `require` 前缀时 `/vN` 不会当作普通子包；
-- 不写版本时 `skein get` 用 `git ls-remote --tags --refs` 选择最高 semver tag；`SKEIN_MODULE_URL` 可覆盖仓库 URL（单个 URL 或 `path=url,path=url` 映射，均支持 `{path}` / `{version}` 模板，测试/镜像用）；
+- 不写版本时 `ski get` 用 `git ls-remote --tags --refs` 选择最高 semver tag；`SKEIN_MODULE_URL` 可覆盖仓库 URL（单个 URL 或 `path=url,path=url` 映射，均支持 `{path}` / `{version}` 模板，测试/镜像用）；
 - 默认缓存目录为 `~/.skein/mod`（Windows 为 `%LOCALAPPDATA%\skein\mod`），可用 `SKEINMODCACHE` 覆盖；`get` / `build` 使用项目锁、缓存共享锁和 `module@version` 模块锁，`mod clean` 使用缓存独占锁；`skein.mod` / `skein.sum` 以临时文件替换方式写入；
 - `skein.sum` 使用 `h1:` dirhash（按相对路径排序的文件 SHA-256 清单再做 SHA-256/base64）；运行时校验缓存，哈希不符直接失败；
 - import 是只读的：缺少 `require`、`skein.sum`、缓存或校验失败都是硬错误，运行时不会隐式 `get`；`lint` / `fmt` / `lsp` 不下载、不执行外部包。
@@ -3415,7 +3415,7 @@ import "github.com/acme/util/json" as jsonutil;
 ### 9.2.2 include 声明包含
 
 ```text
-include "shared/helpers.skein";
+include "shared/helpers.ski";
 ```
 
 - 只在声明层允许（顶层或 `package {}` 内）；
@@ -3430,42 +3430,42 @@ include "shared/helpers.skein";
 
 ### 9.3 文件包目录约定
 
-项目内的普通文件包和 module 内的包都使用文件包布局：每个可导入包必须是真实 `.skein` 文件：
+项目内的普通文件包和 module 内的包都使用文件包布局：每个可导入包必须是真实 `.ski` 文件：
 
 ```text
 aa/
-  bb.skein
+  bb.ski
   bb/
-    cc.skein
+    cc.ski
 ```
 
 ```text
 import aa.bb;
 ```
 
-- 包块名只写叶子名：`aa/bb/cc.skein` 写 `package cc`；
+- 包块名只写叶子名：`aa/bb/cc.ski` 写 `package cc`；
 - 项目内的普通文件包必须位于 `project_root` 内；module 内的文件包必须位于 module root 内；
 - 子包根目录 = 包文件父目录 / 包文件 stem；
-- `bb.cc` 需要 `aa/bb/cc.skein` 存在；
-- 不支持 `<name>/<name>.skein`、`index.skein`、单文件目录或隐式命名空间容器；
+- `bb.cc` 需要 `aa/bb/cc.ski` 存在；
+- 不支持 `<name>/<name>.ski`、`index.ski`、单文件目录或隐式命名空间容器；
 - 直接 `import aa.bb.cc` 按文件路径解析，不要求中间包文件存在。
 
 ### 9.4 Module
 
-Module 是唯一的模块机制；源码层不存在 Module v1 或兼容层。顶层目录包含 `module.skein` 时成为 module。module 内仍然只使用文件包：
+Module 是唯一的模块机制；源码层不存在 Module v1 或兼容层。顶层目录包含 `module.ski` 时成为 module。module 内仍然只使用文件包：
 
 ```text
 math/
-  module.skein
-  add.skein
-  vector.skein
+  module.ski
+  add.ski
+  vector.ski
   internal/
-    helpers.skein
+    helpers.ski
 ```
 
 manifest：
 
-```skein
+```ski
 module math {
   export add.add;
   export vector.sum as sum;
@@ -3475,7 +3475,7 @@ module math {
 ```
 
 - `module` 名必须匹配目录名；
-- `module` 只作为 `module.skein` manifest 的结构关键字；在 `.skein` 源码中不是
+- `module` 只作为 `module.ski` manifest 的结构关键字；在 `.ski` 源码中不是
   保留字，可作为普通标识符；
 - package 名必须匹配文件名（只写叶子名）；
 - `export <path>.<symbol> [as alias]` 扁平化导出符号；
@@ -3487,8 +3487,8 @@ module math {
 - module 内部使用普通相对导入；绝对 `import math` / `import math.helpers`
   也解析为公共 API，不能用于访问未导出的内部 package；
 - module 内相对导入不能越过 module root；
-- module 根目录不能包含 `<module>.skein` 或 `index.skein`；
-- 禁止嵌套 `module.skein`；
+- module 根目录不能包含 `<module>.ski` 或 `index.ski`；
+- 禁止嵌套 `module.ski`；
 - 直接运行 module 内文件按独立 `main` 入口处理；
 - manifest 中的目标 package/符号不存在、别名重复、module 名不匹配都会报错；
 - `std.type.package_name(x)` 返回 `math.add` 等完整包身份，`std.type.module_name(x)` 返回 `math`。
@@ -3535,8 +3535,8 @@ export NAME = expr;
 示例：
 
 ```bash
-./skein -I ./lib --package-path ./vendor app/main.skein
-SKEIN_PACKAGE_PATH=./lib:./vendor ./skein app/main.skein
+./ski -I ./lib --package-path ./vendor app/main.ski
+SKEIN_PACKAGE_PATH=./lib:./vendor ./ski app/main.ski
 ```
 
 POSIX 使用 `:`，Windows 使用 `;`。
@@ -3684,8 +3684,8 @@ std.sys
 std.crypto
 std.password
 std.db（可选）
-std.cache（内嵌 Skein 源码包）
-std.kv（内嵌 Skein 源码包）
+std.cache（内嵌 Ski 源码包）
+std.kv（内嵌 Ski 源码包）
 std.compress
 std.math
 std.complex
@@ -3717,22 +3717,22 @@ std.error
 std.enum
 std.struct
 std.ffi（可选）
-std.fsm（内嵌 Skein 源码包）
+std.fsm（内嵌 Ski 源码包）
 std.set（原生实现）
 std.deque（原生实现）
 std.heap（原生实现）
-std.auth（内嵌 Skein 源码包）
-std.metrics（内嵌 Skein 源码包）
-std.graph（内嵌 Skein 源码包）
-std.arena（内嵌 Skein 源码包）
-std.path（内嵌 Skein 源码包）
-std.lru（内嵌 Skein 源码包）
-std.dict_key（内嵌 Skein 源码包）
-std.ops（内嵌 Skein 源码包）
-std.traits（内嵌 Skein 源码包）
-std.ipc（内嵌 Skein 源码包）
-std.rpc（内嵌 Skein 源码包）
-std.config（内嵌 Skein 源码包）
+std.auth（内嵌 Ski 源码包）
+std.metrics（内嵌 Ski 源码包）
+std.graph（内嵌 Ski 源码包）
+std.arena（内嵌 Ski 源码包）
+std.path（内嵌 Ski 源码包）
+std.lru（内嵌 Ski 源码包）
+std.dict_key（内嵌 Ski 源码包）
+std.ops（内嵌 Ski 源码包）
+std.traits（内嵌 Ski 源码包）
+std.ipc（内嵌 Ski 源码包）
+std.rpc（内嵌 Ski 源码包）
+std.config（内嵌 Ski 源码包）
 ```
 
 按用途分组：
@@ -3746,7 +3746,7 @@ std.config（内嵌 Skein 源码包）
 | 数学 / 张量 / FFI / 日志 | `std.math`、`std.complex`、`std.tensor`、`std.linalg`、`std.ffi`、`std.log` |
 
 标准库包还包含 `std.fsm`、`std.graph`、`std.arena`、`std.lru`、`std.ops`、
-`std.traits`、`std.dict_key` 等内嵌 Skein 源码包。高层 Web 框架的 `route` / `web`
+`std.traits`、`std.dict_key` 等内嵌 Ski 源码包。高层 Web 框架的 `route` / `web`
 包位于 `examples/web` module，不再属于 `std`；使用 `-I examples` 或
 `SKEIN_PACKAGE_PATH=examples` 后 `import web.route;` / `import web.web;`。
 
@@ -3816,7 +3816,7 @@ c()             // 2
 脚本默认在第一条错误后停止；REPL 继续交互。
 
 ```text
-skein -k script.skein
+ski -k script.ski
 ```
 
 `-k` / `--keep-going` 会继续执行后续顶层语句，但最终退出码仍为 `1`。

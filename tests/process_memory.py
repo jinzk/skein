@@ -15,8 +15,8 @@ def skein_path(path):
 
 def main():
     with tempfile.TemporaryDirectory(prefix="skein-proc-mem-") as tmp:
-        leaf = os.path.join(tmp, "leaf.skein")
-        parent = os.path.join(tmp, "parent.skein")
+        leaf = os.path.join(tmp, "leaf.ski")
+        parent = os.path.join(tmp, "parent.ski")
         with open(leaf, "w", encoding="utf-8") as handle:
             handle.write("import std;\nstd.task.sleep(1500).wait();\n")
         with open(parent, "w", encoding="utf-8") as handle:

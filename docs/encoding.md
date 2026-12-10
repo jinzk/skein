@@ -1,4 +1,4 @@
-# Skein 编码支持方案（首版已实现，后续为可选扩展）
+# Ski 编码支持方案（首版已实现，后续为可选扩展）
 
 > 当前状态与总优先级见 [`roadmap.md`](roadmap.md)。
 
@@ -9,7 +9,7 @@
 
 ## 1. 背景与目标
 
-Skein 当前的 `string` 是 UTF-8 文本，二进制数据使用独立的 `bytes` 类型。
+Ski 当前的 `string` 是 UTF-8 文本，二进制数据使用独立的 `bytes` 类型。
 现有的 `std.bytes.to_string` 只接受合法 UTF-8，并且拒绝 NUL 字节；这满足内部一致性，
 但无法处理 GBK、GB18030 等常见中文编码。
 
@@ -211,7 +211,7 @@ GB18030 覆盖全部 Unicode 标量值，因此正常合法 `string` 中的字�
 
 ### 5.2 NUL 约束
 
-Skein 的 `string` 以 `char*` 保存，`newstrval` 通过 `strlen` 复制，
+Ski 的 `string` 以 `char*` 保存，`newstrval` 通过 `strlen` 复制，
 不能保存内嵌 NUL。因此：
 
 - `decode` 的结果中只要出现 `U+0000`，无论 `errors` 是什么，都必须报错。

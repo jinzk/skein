@@ -21,7 +21,7 @@
 ## 1. 分层
 
 ```text
-Skein 用户代码
+Ski 用户代码
   std.tensor.* / std.linalg.*
         ↓
 脚本 facade

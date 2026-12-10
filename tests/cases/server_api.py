@@ -104,7 +104,7 @@ def run_cases():
     strategies = "dispatch,reuse_port" if has_reuse else "dispatch"
 
     with tempfile.TemporaryDirectory(prefix="skein-server-api-") as tmp:
-        worker = os.path.join(tmp, "worker.skein")
+        worker = os.path.join(tmp, "worker.ski")
         with open(worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -408,7 +408,7 @@ def run_cases():
                     proc.wait(timeout=5)
 
     proc, port = start_server_file(
-        os.path.join(EXAMPLES_SERVER_DIR, "custom_http1.skein"),
+        os.path.join(EXAMPLES_SERVER_DIR, "custom_http1.ski"),
         "custom http1 example")
     try:
         status, headers, body = request(port, "/example")
@@ -418,7 +418,7 @@ def run_cases():
         stop_server(proc)
 
     proc, port = start_server_file(
-        os.path.join(EXAMPLES_SERVER_DIR, "custom_tcp_echo.skein"),
+        os.path.join(EXAMPLES_SERVER_DIR, "custom_tcp_echo.ski"),
         "custom tcp echo example")
     try:
         with connect_with_retry(port) as client:
@@ -429,7 +429,7 @@ def run_cases():
         stop_server(proc)
 
     proc, port = start_server_file(
-        os.path.join(EXAMPLES_SERVER_DIR, "custom_line_protocol.skein"),
+        os.path.join(EXAMPLES_SERVER_DIR, "custom_line_protocol.ski"),
         "custom line protocol example")
     try:
         with connect_with_retry(port) as client:
@@ -446,7 +446,7 @@ def run_cases():
 
     proc, port = start_server_file(
         os.path.join(EXAMPLES_SERVER_DIR,
-                     "custom_line_protocol_multiplexed.skein"),
+                     "custom_line_protocol_multiplexed.ski"),
         "custom line protocol multiplexed example")
     try:
         with connect_with_retry(port) as client:
@@ -469,7 +469,7 @@ def run_cases():
         env = dict(os.environ, SKEIN_SERVER_PORT=str(thread_port))
         proc, port = start_server_file(
             os.path.join(EXAMPLES_SERVER_DIR,
-                         "custom_line_protocol_threads.skein"),
+                         "custom_line_protocol_threads.ski"),
             "custom line protocol threads example", env=env)
         try:
             ready_line = proc.stdout.readline().strip()
@@ -504,7 +504,7 @@ def run_cases():
         env = dict(os.environ, SKEIN_SERVER_PORT=str(process_port))
         proc, port = start_server_file(
             os.path.join(EXAMPLES_SERVER_DIR,
-                         "custom_line_protocol_processes.skein"),
+                         "custom_line_protocol_processes.ski"),
             "custom line protocol processes example", env=env)
         try:
             with connect_with_retry(port) as client:
@@ -520,7 +520,7 @@ def run_cases():
             stop_server(proc)
 
     tls_example = os.path.join(EXAMPLES_SERVER_DIR,
-                               "custom_line_protocol_tls.skein")
+                               "custom_line_protocol_tls.ski")
     if shutil.which("openssl") and os.path.exists(tls_example):
         with tempfile.TemporaryDirectory(prefix="skein-server-tls-") as tls_tmp:
             cert = os.path.join(tls_tmp, "cert.pem")
@@ -536,7 +536,7 @@ def run_cases():
                     (tls_example, "threads", "line", b"line:"))
                 tls_cases.append(
                     (os.path.join(EXAMPLES_SERVER_DIR,
-                                  "custom_line_protocol_processes_tls.skein"),
+                                  "custom_line_protocol_processes_tls.ski"),
                      "processes", "line-v2", b"v2:"))
             for example_path, model, alpn, prefix in tls_cases:
                 probe = socket.socket()

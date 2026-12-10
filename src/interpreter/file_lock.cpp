@@ -105,7 +105,7 @@ bool file_lock::acquire(const std::string &file, const std::string &label,
             return false;
         }
         if (!waiting_printed) {
-            std::fprintf(stderr, "skein: waiting for %s...\n", label.c_str());
+            std::fprintf(stderr, "ski: waiting for %s...\n", label.c_str());
             waiting_printed = true;
         }
         if (timeout_ms <= 0) {
@@ -151,7 +151,7 @@ bool file_lock::acquire(const std::string &file, const std::string &label,
             return false;
         }
         if (!waiting_printed) {
-            std::fprintf(stderr, "skein: waiting for %s...\n", label.c_str());
+            std::fprintf(stderr, "ski: waiting for %s...\n", label.c_str());
             waiting_printed = true;
         }
         if (timeout_ms <= 0) {
@@ -207,7 +207,7 @@ bool acquire_module_lock(const std::string &module, const std::string &version,
 
 bool acquire_project_lock(const std::string &root, file_lock &lock,
                           lock_mode mode, std::string &error) {
-    const fs::path file = skein::path_from_utf8(root) / ".skein" / "lock";
+    const fs::path file = skein::path_from_utf8(root) / ".ski" / "lock";
     return lock.acquire(skein::path_to_utf8(file), "project lock " + root, mode,
                         error);
 }

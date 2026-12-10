@@ -1,4 +1,4 @@
-# Skein 标准库指南
+# Ski 标准库指南
 
 `import std;` 会加载内置标准库。本文件按模块介绍常用 API、参数、返回值和
 行为细节；语言语法见 [SYNTAX.md](../SYNTAX.md)，入门内容见
@@ -65,8 +65,8 @@ std.sys
 std.crypto
 std.password
 std.db（可选）
-std.cache（内嵌 Skein 源码包）
-std.kv（内嵌 Skein 源码包）
+std.cache（内嵌 Ski 源码包）
+std.kv（内嵌 Ski 源码包）
 std.compress
 std.math
 std.complex
@@ -98,37 +98,37 @@ std.error
 std.enum
 std.struct
 std.ffi（可选）
-std.fsm（内嵌 Skein 源码包）
+std.fsm（内嵌 Ski 源码包）
 std.set（原生实现）
 std.deque（原生实现）
 std.heap（原生实现）
-std.auth（内嵌 Skein 源码包）
+std.auth（内嵌 Ski 源码包）
 web（examples/web 模块，提供 route / web 包）
-std.metrics（内嵌 Skein 源码包）
-std.graph（内嵌 Skein 源码包）
-std.arena（内嵌 Skein 源码包）
-std.path（内嵌 Skein 源码包）
-std.lru（内嵌 Skein 源码包）
-std.dict_key（内嵌 Skein 源码包）
-std.ops（内嵌 Skein 源码包）
-std.traits（内嵌 Skein 源码包）
-std.ipc（内嵌 Skein 源码包）
-std.rpc（内嵌 Skein 源码包）
-std.config（内嵌 Skein 源码包）
+std.metrics（内嵌 Ski 源码包）
+std.graph（内嵌 Ski 源码包）
+std.arena（内嵌 Ski 源码包）
+std.path（内嵌 Ski 源码包）
+std.lru（内嵌 Ski 源码包）
+std.dict_key（内嵌 Ski 源码包）
+std.ops（内嵌 Ski 源码包）
+std.traits（内嵌 Ski 源码包）
+std.ipc（内嵌 Ski 源码包）
+std.rpc（内嵌 Ski 源码包）
+std.config（内嵌 Ski 源码包）
 ```
 
 高层 Web 框架的 `route` / `web` 包已迁到 `examples/web` module，不再属于
 `std`。使用前把 `examples` 加入 module 搜索路径：
 
 ```bash
-SKEIN_PACKAGE_PATH=examples ./build/skein app.skein
+SKEIN_PACKAGE_PATH=examples ./build/ski app.ski
 # 或
-./build/skein -I examples app.skein
+./build/ski -I examples app.ski
 ```
 
 应用代码使用：
 
-```skein
+```ski
 import web.route;
 import web.web;
 ```
@@ -207,7 +207,7 @@ std.task.bounded_parallel_map(items, limit, fn) → list[result]
 
 `std.task.scope(fn)` 把 `fn` 放进一个子 task/fiber 中执行。`fn` 返回后，scope 会等待其内部所有未 detach 的子任务，再返回 `fn` 的结果：
 
-```skein
+```ski
 import std;
 let v = std.task.scope(func() {
   launch work(1);   // 不需要显式 wait
@@ -220,7 +220,7 @@ let v = std.task.scope(func() {
 
 如果 `fn` 自己已经等待了所有任务，直接调用也能得到相同结果；`scope` 的价值主要是自动 join、失败取消和错误传播：
 
-```skein
+```ski
 func work_all() {
   let a = launch work(1);
   let b = launch work(2);
@@ -240,13 +240,13 @@ let v = work_all();   // 显式等待，等价于同步调用
 `task[fn 的返回类型]`。它适合管道组合；需要立即等待时把 task 管道给
 `std.task.wait`：
 
-```skein
+```ski
 let v = task_body |> std.task.launch |> std.task.wait;
 ```
 
 带参数的调用使用闭包，避免改变参数求值时机：
 
-```skein
+```ski
 let t = std.task.launch(func() { return work(3); });
 let v = t |> std.task.wait;
 ```
@@ -804,7 +804,7 @@ drain_effective_timeout
 
 示例：
 
-```skein
+```ski
 import std;
 
 while (!std.sys.drain_requested()) {
@@ -820,10 +820,10 @@ while (!std.sys.drain_requested()) {
 
 ### std.complex
 
-`std.complex` 是内嵌 Skein 源码包，提供复数类型和常用复数运算。`Complex`
+`std.complex` 是内嵌 Ski 源码包，提供复数类型和常用复数运算。`Complex`
 是普通的 struct 值类型；C++ 后端只实现数学内核，对脚本不可见。
 
-```skein
+```ski
 import std;
 import std.complex;
 
@@ -877,7 +877,7 @@ complex.sinh(z) / cosh(z) / tanh(z) -> Complex
 当前实现提供存储、元数据、一维 flat 访问、共享视图、逐元素运算、
 归约、轴归约、形状变换、排序、序列化、随机初始化和矩阵乘：
 
-```skein
+```ski
 import std;
 import std.tensor;
 
@@ -1189,13 +1189,13 @@ Backend override：
 
 ### std.linalg
 
-`std.linalg` 是内嵌 Skein 源码包，提供基于 `tensor` 的 `Vector` / `Matrix`
+`std.linalg` 是内嵌 Ski 源码包，提供基于 `tensor` 的 `Vector` / `Matrix`
 rank 1 / rank 2 包装类型。包装只保存 tensor handle，不复制底层数据。
 同一包还提供可选的 `ComplexVector` / `ComplexMatrix` 封装；tensor 核心已支持
 交错的 `complex64` / `complex128` dtype，当前 Complex 包装仍用一对实数
 tensor 表示，后续可迁移到单 complex tensor。
 
-```skein
+```ski
 import std;
 import std.linalg;
 import {Matrix, Vector} from std.linalg;
@@ -1328,7 +1328,7 @@ m.set_row(i, v) / m.set_col(j, v) -> ComplexMatrix
 `linalg.Matrix` / `linalg.ComplexVector` / `linalg.ComplexMatrix`。
 要使用裸类型名和 `Type.new(...)`，必须选择导入类型：
 
-```skein
+```ski
 import {Vector, Matrix, ComplexVector, ComplexMatrix} from std.linalg;
 
 let m = Matrix.new(std.tensor.zeros([2, 2]));
@@ -1773,7 +1773,7 @@ nn.alibi_bias(heads, q_len, k_len[, offset[, dtype]]) -> list[Matrix]
 
 `std.nn` 的闭集参数使用 enum：
 
-```skein
+```ski
 std.nn.Activation.Relu
 std.nn.Activation.Silu
 std.nn.Activation.Gelu
@@ -1794,7 +1794,7 @@ std.nn.PaddingMode.Replicate
 
 配置得到的字符串通过显式入口转换：
 
-```skein
+```ski
 let activation = std.nn.activation(config["activation"]);
 let reduction = std.nn.reduction(config["reduction"]);
 let mode = std.nn.padding_mode(config["padding"]);
@@ -1811,13 +1811,13 @@ let mode = std.nn.padding_mode(config["padding"]);
 [`examples/llm`](../examples/llm/README.md)：
 
 ```text
-examples/llm/llm.skein        package llm：采样、KV cache、Transformer 参考接线
-examples/llm/llm_test.skein   端到端测试
+examples/llm/llm.ski        package llm：采样、KV cache、Transformer 参考接线
+examples/llm/llm_test.ski   端到端测试
 ```
 
 在示例目录中直接运行或复制该包：
 
-```skein
+```ski
 import std;
 import {Matrix, Vector} from std.linalg;
 import llm;
@@ -1829,7 +1829,7 @@ tokenizer、训练 / autograd 或 GPU / ONNX Runtime 集成；这些由插件或
 
 ### std.fsm
 
-`std.fsm` 是内嵌 Skein 源码标准库，源码位于 `lib/std/fsm.skein`，构建时嵌入解释器，不需要安装额外文件：
+`std.fsm` 是内嵌 Ski 源码标准库，源码位于 `lib/std/fsm.ski`，构建时嵌入解释器，不需要安装额外文件：
 
 ```text
 import std;
@@ -1999,7 +1999,7 @@ std.meta.type_info("list[int]")       // kind=builtin, name=list
 
 ### std.lru
 
-`std.lru` 是内嵌 Skein 源码包（`lib/std/lru.skein`），需要 `import std.lru;`：
+`std.lru` 是内嵌 Ski 源码包（`lib/std/lru.ski`），需要 `import std.lru;`：
 
 ```text
 import std;
@@ -2022,7 +2022,7 @@ API：`new` / `get` / `peek` / `put` / `delete` / `has` / `keys` / `values` / `l
 
 ### std.dict_key
 
-`std.dict_key` 是内嵌 Skein 源码包（`lib/std/dict_key.skein`），定义自定义 struct/enum key hash 接口。完整的 key 规则见 [key-semantics.md](key-semantics.md)：
+`std.dict_key` 是内嵌 Ski 源码包（`lib/std/dict_key.ski`），定义自定义 struct/enum key hash 接口。完整的 key 规则见 [key-semantics.md](key-semantics.md)：
 
 ```text
 import std;
@@ -2056,7 +2056,7 @@ struct User {
 
 ### std.ops
 
-`std.ops` 是内嵌 Skein 源码包（`lib/std/ops.skein`），提供操作符相关 proto：
+`std.ops` 是内嵌 Ski 源码包（`lib/std/ops.ski`），提供操作符相关 proto：
 `Add[R, O]` / `Sub[R, O]` / `Mul[R, O]` / `Div[R, O]` / `Mod[R, O]` /
 `Neg[O]`、组合协议 `Arithmetic[R, O]`、`Equatable[R]`、`Comparable[R]` 和组合协议
 `Ordered[R]`。它们是普通结构式 proto，可用在泛型约束中；组合协议只是把已有
@@ -2118,7 +2118,7 @@ func ordered_eq[T proto Ordered[T]](a: T, b: T): bool {
 
 ### std.traits
 
-`std.traits` 是内嵌 Skein 源码包（`lib/std/traits.skein`），提供内置 trait proto。`Hashable`、`Iterable`、`Callable` 都是默认导入的 prelude proto，无需显式 import。
+`std.traits` 是内嵌 Ski 源码包（`lib/std/traits.ski`），提供内置 trait proto。`Hashable`、`Iterable`、`Callable` 都是默认导入的 prelude proto，无需显式 import。
 
 `Hashable` 是 marker proto，conformance 由内置 key contract 计算：
 
@@ -2249,7 +2249,7 @@ std.array.copy(a)                          -> Array
 
 `Array` 也提供同名方法：
 
-```skein
+```ski
 let a = std.array.new([1, 2, 3], std.tensor.DType.I16);
 a.len();
 a.get(0);
@@ -2276,7 +2276,7 @@ a.to_list();
 
 `std.bytes.find` 在 bytes 中按字节查找子串：
 
-```skein
+```ski
 let data = std.bytes.from_string("abc\r\n--BOUND\r\ndef");
 let at = std.bytes.find(data, "\r\n--BOUND"); // 3
 let next = std.bytes.find(data, "BOUND", at + 1); // -1
@@ -2296,7 +2296,7 @@ std.bytes.find(haystack, needle[, start]) -> int
 
 `std.bytes` 的字节序参数使用 enum：
 
-```skein
+```ski
 std.bytes.ByteOrder.Little
 std.bytes.ByteOrder.Big
 
@@ -2306,7 +2306,7 @@ std.bytes.from_int(0x1234, 2, std.bytes.ByteOrder.Little)
 
 配置或协议解析得到的字符串通过显式入口转换：
 
-```skein
+```ski
 let order = std.bytes.byte_order(config["byte_order"]);
 std.bytes.to_int(data, 4, order)
 ```
@@ -3076,7 +3076,7 @@ std.http.h2_session(stream, handler[, options]) -> int
 - stream 多路复用、flow control、GOAWAY 由 `h2_session` 内部处理；
 - 该入口只在启用 HTTP/2 的构建中存在。
 
-```skein
+```ski
 import std;
 
 let listener = std.net.tcp_listen("127.0.0.1", 9000);
@@ -3239,7 +3239,7 @@ protocol  "auto" / "http1" / "http2" / 自定义协议名        // 默认 "auto
   "listen": {"host": "127.0.0.1", "port": 8080},
   "socket": listener,
   "handler": func(req) {...},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "workers": 4,
   "tls": {
     "cert_path": "cert.pem",
@@ -3271,7 +3271,7 @@ protocol  "auto" / "http1" / "http2" / 自定义协议名        // 默认 "auto
 `threads` / `processes` 模型用 `entry.script` 导出的 `handle(req)`（函数名可用
 `entry.func` 覆盖），`workers` 指定池大小。示例：
 
-```skein
+```ski
 import std;
 
 let srv = std.server.new({
@@ -3279,7 +3279,7 @@ let srv = std.server.new({
   "strategy": std.server.Strategy.Dispatch,
   "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 8080},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "workers": 4,
   "limits": {"max_requests": 0}
 });
@@ -3289,7 +3289,7 @@ srv.serve();
 
 `fiber` 模型可以直接内联 handler：
 
-```skein
+```ski
 import std;
 let srv = std.server.new({
   "model": std.server.Model.Fiber,
@@ -3394,14 +3394,14 @@ srv.start();
 - `shutdown([timeout_ms])` 先优雅停止，超时后强制关闭：dispatch 终止 worker
   进程并关闭活动连接，reuse_port 直接终止子进程；完成后返回已处理请求数。
 
-```skein
+```ski
 import std;
 
 let srv = std.server.new({
   "model": std.server.Model.Processes,
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "limits": {"max_requests": 1000}
 });
 srv.start();
@@ -3446,7 +3446,7 @@ let served = srv.join();
 
 worker 脚本导出 `handle(req)`，返回 response dict：
 
-```skein
+```ski
 func handle(req) {
     return {
         "status": 200,
@@ -3460,14 +3460,14 @@ func handle(req) {
 `restart_limit`（默认 0）、`worker_vm`（默认 false；启用后 VM/JIT，已验证
 并发 stress/TSAN）和 `shared_state_path`。
 
-```skein
+```ski
 import std;
 
 let srv = std.server.new({
   "model": std.server.Model.Threads,
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "limits": {"max_requests": 1000}
 });
 srv.start();
@@ -3528,13 +3528,13 @@ let served = srv.join();
 
 `require` 示例：
 
-```skein
+```ski
 import std;
 let srv = std.server.new({
   "model": std.server.Model.Threads,
   "workers": 4,
   "listen": {"host": "127.0.0.1", "port": 8080},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "strategy": std.server.Strategy.ReusePort,
   "require": ["http2", "stream_request_body"]
 });
@@ -3566,7 +3566,7 @@ SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
 平台滚动更新 + 运行时 SIGTERM drain；watcher 自身收到 `SIGTERM` 时会先
 停止子进程再退出。
 
-对 Skein 子进程，POSIX 上 `std.process.kill(p)` 默认发送的 `SIGTERM`
+对 Ski 子进程，POSIX 上 `std.process.kill(p)` 默认发送的 `SIGTERM`
 同样表示 drain 而不是立即终止；需要强制结束请使用
 `std.process.kill(p, 9)`。Windows 上信号不可捕获，见下面的平台差异。
 
@@ -3596,7 +3596,7 @@ Kubernetes 部署要点：
 - readiness 探针直接用统一 server 实现即可，例如用
   `std.server.new({"model": std.server.Model.Fiber, "handler": healthz})` 创建服务并调用
   `srv.start()` 暴露 `/healthz`，在 drain 开始后返回失败以尽快摘除流量；
-- 容器内 Skein 可能作为 PID 1 运行；运行时会安装 `SIGTERM` handler，
+- 容器内 Ski 可能作为 PID 1 运行；运行时会安装 `SIGTERM` handler，
   因此不会因为 PID 1 的特殊信号语义而忽略关机请求。
 
 ```yaml
@@ -3637,7 +3637,7 @@ let received = std.http.get(url, {
 
 服务端也可以返回流式响应：
 
-```skein
+```ski
 import std;
 func parts() {
   yield "hello";
@@ -3666,7 +3666,7 @@ srv.start();
 
 服务端请求 body 流式回调：
 
-```skein
+```ski
 import std;
 let srv = std.server.new({
   "model": std.server.Model.Fiber,
@@ -3689,7 +3689,7 @@ srv.start();
 
 handler 拉取请求 body：
 
-```skein
+```ski
 import std;
 let srv = std.server.new({
   "model": std.server.Model.Fiber,
@@ -3747,7 +3747,7 @@ status, status_text, headers, body, http_major, http_minor
 string，也可以是 string list；list 会展开成多个同名响应头，适合
 `Set-Cookie`：
 
-```skein
+```ski
 return {
   "status": 200,
   "headers": {
@@ -3764,7 +3764,7 @@ JSON 500 错误。
 
 Multipart 请求体：
 
-```skein
+```ski
 let parsed = std.http.multipart(req);
 parsed["fields"];   // dict
 parsed["files"];    // list[{name, filename, content_type, data, size}]
@@ -3792,7 +3792,7 @@ std.http.json_response(status, value[, headers]) -> response
 std.http.json_error(status, code, message[, details]) -> response
 ```
 
-```skein
+```ski
 import std;
 return std.http.json_response(200, {"ok": true});
 
@@ -3816,7 +3816,7 @@ std.http.set_cookie(name, value[, options]) -> string
 `http.same_site("lax" / "strict" / "none")` 转换；`http.same_site_name(...)`
 返回对应字符串。返回值可直接放进响应 headers：
 
-```skein
+```ski
 import std;
 return {
   "status": 200,
@@ -4042,7 +4042,7 @@ let responses2 = await std.http.request_many_async([
 
 服务端（统一入口）：
 
-```skein
+```ski
 import std;
 let srv = std.server.new({
   "model": std.server.Model.Fiber,
@@ -4109,7 +4109,7 @@ let a = std.http.get(url, {
 
 服务端（统一入口）：
 
-```skein
+```ski
 import std;
 let srv = std.server.new({
   "model": std.server.Model.Fiber,
@@ -4143,7 +4143,7 @@ enable_push              // 仅客户端，bool
 `std.server` 是服务运行时门面，配置解析与 runtime 已由 `http_server.cpp`
 承接；协议、TLS 和低层 I/O 仍由 `std.http` / `std.tls` / `std.net` 提供。
 
-```skein
+```ski
 import std;
 import std.server;
 
@@ -4174,7 +4174,7 @@ server.process_worker(options) -> int       // worker 脚本入口
 
 - `std.server` 负责服务生命周期、并发模型、策略、limits、caps 和统计；
 - 内置 `auto` / `http1` / `http2` 委托给 `std.http.server`（HTTP adapter）；
-  自定义协议名走 Skein script host；
+  自定义协议名走 Ski script host；
 - HTTP 解析、TLS 握手、WebSocket、路由和 middleware 不在这一层；
 - `config` 形状与 `std.http.server` 相同，但 `std.server` 的 `protocol` 是
   字符串，`std.http.server` 使用 `std.http.Protocol`；
@@ -4187,7 +4187,7 @@ server.process_worker(options) -> int       // worker 脚本入口
 `std.server` 支持用户协议 adapter。adapter 使用
 `dict[string, Callable]` 形式，便于 Fiber / Threads 复用和 closure 传输：
 
-```skein
+```ski
 import std;
 import std.server;
 
@@ -4283,7 +4283,7 @@ TLS / ALPN 需要构建包含 std.tls
 
 ##### TLS、ALPN 与 require
 
-```skein
+```ski
 let srv = server.new({
   "model": std.server.Model.Fiber,
   "protocol": "line",
@@ -4315,9 +4315,9 @@ capabilities 包含 tls / alpn / alpn_protocols / multiplexed
 
 多流协议可以实现 `ProtocolSession.run(handler)`；内置 HTTP/2 仍然走
 native fast path。TLS 示例见
-[`examples/server/custom_line_protocol_tls.skein`](../examples/server/custom_line_protocol_tls.skein)。
+[`examples/server/custom_line_protocol_tls.ski`](../examples/server/custom_line_protocol_tls.ski)。
 
-可运行示例见 [`examples/server/custom_line_protocol.skein`](../examples/server/custom_line_protocol.skein)。
+可运行示例见 [`examples/server/custom_line_protocol.ski`](../examples/server/custom_line_protocol.ski)。
 
 ##### Threads + reuse_port
 
@@ -4325,7 +4325,7 @@ native fast path。TLS 示例见
 `std.thread.spawn_function` 把 adapter、handler 和 `ServerConnection`
 类型一起送入 worker。每个 worker 使用 `reuse_port` 独立 accept：
 
-```skein
+```ski
 let srv = server.new({
   "model": std.server.Model.Threads,
   "strategy": std.server.Strategy.ReusePort,
@@ -4351,7 +4351,7 @@ strategy 固定为 "reuse_port"
 `stopping` 标志通知 worker；`shutdown(timeout_ms)` 等价于
 `stop()` + `join()`。
 
-```skein
+```ski
 srv.start();
 if (!srv.wait_ready(5000)) {
   std.error.fail!("thread server workers did not become ready");
@@ -4359,7 +4359,7 @@ if (!srv.wait_ready(5000)) {
 ```
 
 可运行示例见
-[`examples/server/custom_line_protocol_threads.skein`](../examples/server/custom_line_protocol_threads.skein)。
+[`examples/server/custom_line_protocol_threads.ski`](../examples/server/custom_line_protocol_threads.ski)。
 
 ##### Processes + reuse_port
 
@@ -4367,8 +4367,8 @@ if (!srv.wait_ready(5000)) {
 内部定义同一套 `dict + Callable` adapter 与 handler，并调用
 `server.process_worker`：
 
-```skein
-// worker.skein
+```ski
+// worker.ski
 import std;
 import std.server;
 
@@ -4387,14 +4387,14 @@ server.process_worker({
 
 父脚本：
 
-```skein
+```ski
 let srv = server.new({
   "model": std.server.Model.Processes,
   "strategy": std.server.Strategy.ReusePort,
   "protocol": "line",
   "workers": 2,
   "listen": {"host": "127.0.0.1", "port": 8080},
-  "entry": {"script": "worker.skein"},
+  "entry": {"script": "worker.ski"},
   "limits": {"max_requests": 1000}
 });
 srv.serve();
@@ -4417,15 +4417,15 @@ worker 并等待其输出 `ready`；`serve()` 等待所有 worker 退出；`stop
 自定义协议性能基准：
 
 ```text
-python tools/bench_server_protocol.py --bin ./build/skein --mode all
-python tools/bench_server_protocol.py --bin ./build/skein --mode fiber --check-rate 200
+python tools/bench_server_protocol.py --bin ./build/ski --mode all
+python tools/bench_server_protocol.py --bin ./build/ski --mode fiber --check-rate 200
 ```
 
 可运行示例：
 
 ```text
-examples/server/custom_line_protocol_processes.skein
-examples/server/custom_line_protocol_processes_worker.skein
+examples/server/custom_line_protocol_processes.ski
+examples/server/custom_line_protocol_processes_worker.ski
 ```
 
 ### 5.4 TLS
@@ -4566,7 +4566,7 @@ std.tls.server_name(tls)     // 服务端收到的 SNI；客户端为空字符�
 - 会话缓存只保存 OpenSSL 判定为 resumable 的会话，最多 64 条；
 - 跨进程 worker 之间不共享客户端会话缓存。
 
-OCSP / 吊销检查：Skein 不实现自定义 OCSP 拉取或 stapling，证书吊销检查
+OCSP / 吊销检查：Ski 不实现自定义 OCSP 拉取或 stapling，证书吊销检查
 遵循当前操作系统的信任库和 OpenSSL 默认策略；需要固定 CA 时通过 `ca_path`
 或 `client_ca_path` 指定。
 
@@ -4596,7 +4596,7 @@ std.tls.alpn(tls)   // "h2" / "http/1.1" / ""
 
 #### std.config
 
-`std.config` 是分层配置库，源码位于 `lib/std/config.skein`，构建时嵌入解释器；它负责配置层合并、key path 访问、类型化读取和 JSON / TOML 配置读取，不重新实现 JSON 解析，也不替代各模块自己的 options 校验：
+`std.config` 是分层配置库，源码位于 `lib/std/config.ski`，构建时嵌入解释器；它负责配置层合并、key path 访问、类型化读取和 JSON / TOML 配置读取，不重新实现 JSON 解析，也不替代各模块自己的 options 校验：
 
 ```text
 import std;
@@ -4654,7 +4654,7 @@ config.merge_conflict_name(conflict)            -> "overwrite" | "error"
 defaults -> JSON / TOML 文件 -> 环境变量 -> overrides
 ```
 
-`key_path` 可以是点分字符串（`"db.port"`）或字符串列表（`["db", "port"]`）。Skein 的 dict/list 是值语义，因此 `set` 返回更新后的新 dict，不修改原参数；`snapshot` 也会递归复制 dict/list。
+`key_path` 可以是点分字符串（`"db.port"`）或字符串列表（`["db", "port"]`）。Ski 的 dict/list 是值语义，因此 `set` 返回更新后的新 dict，不修改原参数；`snapshot` 也会递归复制 dict/list。
 
 `options`：
 
@@ -4787,7 +4787,7 @@ app.dispatch({"method": "GET", "path": "/users/42"});
 
 路由注册支持可选的 API 元数据和校验配置：
 
-```skein
+```ski
 app.post("/users", create_user, {
   "summary": "Create user",
   "tags": ["users"],
@@ -4820,7 +4820,7 @@ app.post("/users", create_user, {
 
 `std.password` 提供 Argon2id 密码哈希：
 
-```skein
+```ski
 import std;
 import std.password;
 
@@ -4843,7 +4843,7 @@ let ok = std.password.verify("secret", encoded);
 
 `std.db` 是可选 SQLite / PostgreSQL / MySQL / MariaDB 驱动（构建时找到对应客户端库才启用）：
 
-```skein
+```ski
 import std;
 
 let db = std.db.open("app.db", {"busy_timeout_ms": 5000});
@@ -4861,7 +4861,7 @@ std.db.close(db);
 
 PostgreSQL 使用 URI：
 
-```skein
+```ski
 import std;
 let db = std.db.open(
   "postgresql://user:password@localhost:5432/app",
@@ -4873,7 +4873,7 @@ std.db.close(db);
 
 MySQL / MariaDB 也使用 URI：
 
-```skein
+```ski
 import std;
 let db = std.db.open(
   "mysql://user:password@localhost:3306/app",
@@ -4928,7 +4928,7 @@ pool.acquire() / pool.release(db) / pool.stats() / pool.close()
 
 Migration：
 
-```skein
+```ski
 import std;
 let migrations = [
   {"version": 1, "name": "create_users",
@@ -4952,7 +4952,7 @@ let result = std.db.migrate(db, migrations);
 
 Connection pool：
 
-```skein
+```ski
 import std;
 let pool = std.db.pool("postgresql://user:password@localhost/app",
                        {"max": 8});
@@ -4978,7 +4978,7 @@ pool.close();
 
 `std.cache` 提供 Redis / Valkey 的最小 TTL key-value 客户端：
 
-```skein
+```ski
 import std;
 import std.cache;
 
@@ -5026,7 +5026,7 @@ client.close() -> bool
 
 `std.kv` 是嵌入式持久化 KV，支持 SQLite 单文件和可选的 RocksDB / LevelDB 目录后端：
 
-```skein
+```ski
 import std;
 import std.kv;
 
@@ -5040,7 +5040,7 @@ store.close();
 
 RocksDB 使用 URI 前缀；是否可用由构建时是否找到 RocksDB 决定：
 
-```skein
+```ski
 import std;
 import std.kv;
 
@@ -5052,7 +5052,7 @@ store.close();
 
 LevelDB 使用同样的目录模式：
 
-```skein
+```ski
 let store = kv.open("leveldb://data/kv",
                     {"create_if_missing": true});
 store.close();
@@ -5060,7 +5060,7 @@ store.close();
 
 SQLite 选项使用 dict，可以直接传字面量，也可以用 `open_options` 构造：
 
-```skein
+```ski
 import std;
 import std.kv;
 
@@ -5137,7 +5137,7 @@ store.backend -> string
 
 `std.auth` 提供 Cookie Session、CSRF、HMAC token 和 JWT 的基础能力：
 
-```skein
+```ski
 import std;
 import std.auth;
 
@@ -5171,7 +5171,7 @@ let forbidden = auth.forbidden_response("forbidden");
 ```
 
 - Session store 默认是进程内内存实现；传入 `{"cache": cache_client}` 可切换到
-  `std.cache` 共享 store，此时 `prefix` 默认是 `skein:session:`。
+  `std.cache` 共享 store，此时 `prefix` 默认是 `ski:session:`。
 - 共享 Session store 的 value 必须可 JSON 序列化；TTL 由 Redis/Valkey 维护，
   `cleanup()` 返回 0。
 - `sign_token` / `verify_token` 是简化的 HMAC token；`jwt_sign` / `jwt_verify`
@@ -5200,7 +5200,7 @@ let forbidden = auth.forbidden_response("forbidden");
 
 `web` 提供 CORS、安全响应头、可信代理客户端 IP 和限流：
 
-```skein
+```ski
 import std;
 import web.web;
 
@@ -5234,7 +5234,7 @@ let ip = web.client_ip(req, {
 - `web.client_ip` 只有在 `remote_addr` 命中 `trusted_proxies` 时才信任
   `X-Forwarded-For`。
 - `web.rate_limit` 默认是进程内固定窗口限流；传入 `{"cache": cache_client}`
-  可切换到 `std.cache` 共享 store，`prefix` 默认是 `skein:rate:`。
+  可切换到 `std.cache` 共享 store，`prefix` 默认是 `ski:rate:`。
 - 共享限流使用 `cache.incr_window` 原子计数；返回 `429`、`Retry-After` 和
   `X-RateLimit-*`。共享模式下 `limiter.reset(key)` 必须提供 key；
   `limiter.cleanup()` 返回 0，过期由 Redis/Valkey 维护。
@@ -5259,7 +5259,7 @@ let ip = web.client_ip(req, {
   配置字符串用 `web.stack_paths("full" / "base" / "none")` 转换；授权 debug 请求还
   会带 `debug: true` 和 `debug_events`。
 - `web.debug(options)` 返回 `{before, after}` 请求级 debug middleware：
-  `before` 检查小写化的 `X-Skein-Debug` 头（可用 `header` 改名）是否等于
+  `before` 检查小写化的 `X-Ski-Debug` 头（可用 `header` 改名）是否等于
   `secret`，`after` 输出 `request_debug` 日志，包含 latency 和事件时间线。
   授权后可用 `web.debug_event(req, name, fields)` 记录事件，或用
   `web.debug_span(req, name, fn[, options])` 自动记录耗时；span 出错时
@@ -5327,7 +5327,7 @@ overwrite             false   upload_files 是否覆盖同名文件
 
 `std.metrics` 提供进程内 Prometheus 指标：
 
-```skein
+```ski
 import std;
 import std.metrics;
 
@@ -5428,8 +5428,8 @@ API：`new` / `from_list` / `add` / `get` / `set` / `remove` / `has` / `length` 
 
 #### std.path
 
-`std.path` 是纯词法的跨平台路径库，不访问文件系统；它是内嵌 Skein 源码包
-（`lib/std/path.skein`），不是 C++ builtin 模块，因此其 API 不列入下文的
+`std.path` 是纯词法的跨平台路径库，不访问文件系统；它是内嵌 Ski 源码包
+（`lib/std/path.ski`），不是 C++ builtin 模块，因此其 API 不列入下文的
 C++ 内建函数注册表。风格通过最后的 `options` dict 显式指定：`std.path.POSIX`
 和 `std.path.WINDOWS` 是固定的 `std.path.Style` 常量，`std.path.HOST` 是
 当前 OS 的宿主风格，不再根据输入字符串自动探测；因此可以在 Linux 上完整
@@ -5596,15 +5596,15 @@ job.done
 
 ### std.ipc
 
-`std.ipc` 是内嵌 Skein 源码包，提供进程间通信的传输/分帧层。它建立在
+`std.ipc` 是内嵌 Ski 源码包，提供进程间通信的传输/分帧层。它建立在
 `std.process.spawn_pipe` 的 `process_io` 和 `std.io` 流之上，不依赖
 `std.net` / `std.http`，也不是网络协议。
 
-```skein
+```ski
 import std;
 import std.ipc;
 
-let channel = ipc.spawn("worker", {"args": ["worker.skein"]});
+let channel = ipc.spawn("worker", {"args": ["worker.ski"]});
 channel.send({"op": "ping"});
 let reply = channel.receive(5000);
 std.console.write(str(reply["frame"]));
@@ -5676,7 +5676,7 @@ max_body_bytes   hybrid body 上限，默认 64 MiB
 `processes + reuse_port` 服务。仅支持 POSIX；Windows 返回
 `ipc.unsupported_platform`。
 
-```skein
+```ski
 import std;
 import std.ipc;
 
@@ -5807,7 +5807,7 @@ func dec(line: string): dict {
 
 let server = rpc.server(handler, {"encode": enc, "decode": dec});
 let conn = rpc.spawn("skein", {
-  "args": ["worker.skein"],
+  "args": ["worker.ski"],
   "encode": enc,
   "decode": dec
 });
@@ -5846,10 +5846,10 @@ server.stats();        // {"served": ..., "errors": ..., "protocol": "jsonl"}
 
 ```text
 import std;
-let conn = rpc.spawn("skein", {"args": ["worker.skein"]});
+let conn = rpc.spawn("skein", {"args": ["worker.ski"]});
 
 // 或复用已有管道：
-let io = std.process.spawn_pipe("skein", {"args": ["worker.skein"]});
+let io = std.process.spawn_pipe("skein", {"args": ["worker.ski"]});
 let conn2 = rpc.connect(io, {"protocol": std.ipc.Protocol.Jsonl});
 
 conn is RpcClient;   // true
@@ -5894,8 +5894,8 @@ a.wait(5000);        // ok(3)，直接取缓存
 连接池 `rpc.pool(clients)` 把多个 `RpcClient` 包装成 round-robin 客户端。传入的 clients 可以是 `rpc.Connection`、`std.worker.pool` 或任何满足 `RpcClient` 的对象：
 
 ```text
-let a = rpc.spawn("skein", {"args": ["worker.skein"]});
-let b = rpc.spawn("skein", {"args": ["worker.skein"]});
+let a = rpc.spawn("skein", {"args": ["worker.ski"]});
+let b = rpc.spawn("skein", {"args": ["worker.ski"]});
 let pool = rpc.pool([a, b]);
 
 pool is RpcClient;   // true
@@ -6098,7 +6098,7 @@ std.ffi.call_address(fn, "i32", ["i32", "i32"], [9, 4]);
 `ffi.symbol(lib, name)` 可以直接解析任意导出符号，配合 `ffi.call_address`
 或 `ffi.cast` 使用：
 
-```skein
+```ski
 import std;
 let sym = std.ffi.symbol(lib, "strlen");
 std.ffi.call_address(sym, "usize", ["cstring"], ["hello"]);
@@ -6301,14 +6301,14 @@ example.math.ANSWER;
   ABI v3 追加了 `new_string_len`，从 `(data, len)` 构造字符串（输入不必 NUL
   结尾，内嵌 NUL 会存入值缓冲；但脚本字符串操作仍是 UTF-8 语义），检查
   `api->size >= offsetof(skein_api, new_string_len) + sizeof(api->new_string_len)`；
-  ABI v4 追加了 `post_callback` / `cancel_post_callback`：worker 线程可把 Skein
+  ABI v4 追加了 `post_callback` / `cancel_post_callback`：worker 线程可把 Ski
   函数投递到 owner 线程执行，参数被复制，投递可用 id 撤销；检查
   `api->size >= offsetof(skein_api, cancel_post_callback) + sizeof(api->cancel_post_callback)`；
 - 静态绑定在启动时注册，动态插件通过 `std.native.load` 加载；
 - `std.native.unload(name)` 只移除注册表；已存在的绑定函数/userdata 会继续持有
   模块引用，最后一份引用释放时才调用 `fini` 并 `dlclose`；静态模块不能卸载；
 - 模块名是建议 import path，内部 key 由 loader 生成；
-- 源码形式发布的 module 由 `skein build` 显式编译；封装包可用
+- 源码形式发布的 module 由 `ski build` 显式编译；封装包可用
   `std.module.dir(path)` 取得缓存源码目录、`std.module.native(path)` 取得
   动态库路径，再交给 `std.native.load` / `std.ffi.open`；
 - 主脚本允许加载原生库；第三方 module 内默认禁止，需显式
@@ -6362,7 +6362,7 @@ static skein_status twice_async(skein_context *ctx,
 从 C 头文件生成 manifest：
 
 ```text
-skein --ffi-gen \
+ski --ffi-gen \
   --header include/shape.h \
   --ffi-include include \
   --ffi-define SHAPE_API= \
@@ -6403,7 +6403,7 @@ skein --ffi-gen \
 校验 manifest 与库是否匹配（不执行脚本）：
 
 ```text
-skein --check-ffi ./libshape.so shape.ffi.json
+ski --check-ffi ./libshape.so shape.ffi.json
 ```
 
 - 加载库和 manifest，校验 ABI/布局，并解析所有声明的符号；

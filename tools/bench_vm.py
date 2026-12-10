@@ -16,16 +16,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCHMARKS = [
-    ("slot", ROOT / "benchmarks" / "slot_bench.skein", 1.5),
-    ("fib", ROOT / "benchmarks" / "fib_bench.skein", 1.5),
-    ("call", ROOT / "benchmarks" / "call_bench.skein", 1.5),
-    ("pattern", ROOT / "benchmarks" / "pattern_bench.skein", 1.5),
-    ("field", ROOT / "benchmarks" / "field_bench.skein", 1.5),
-    ("method", ROOT / "benchmarks" / "method_bench.skein", 1.5),
-    ("global", ROOT / "benchmarks" / "global_bench.skein", 1.5),
-    ("index", ROOT / "benchmarks" / "index_bench.skein", 1.5),
-    ("index_write", ROOT / "benchmarks" / "index_write_bench.skein", 1.5),
-    ("scope", ROOT / "benchmarks" / "scope_bench.skein", 1.5),
+    ("slot", ROOT / "benchmarks" / "slot_bench.ski", 1.5),
+    ("fib", ROOT / "benchmarks" / "fib_bench.ski", 1.5),
+    ("call", ROOT / "benchmarks" / "call_bench.ski", 1.5),
+    ("pattern", ROOT / "benchmarks" / "pattern_bench.ski", 1.5),
+    ("field", ROOT / "benchmarks" / "field_bench.ski", 1.5),
+    ("method", ROOT / "benchmarks" / "method_bench.ski", 1.5),
+    ("global", ROOT / "benchmarks" / "global_bench.ski", 1.5),
+    ("index", ROOT / "benchmarks" / "index_bench.ski", 1.5),
+    ("index_write", ROOT / "benchmarks" / "index_write_bench.ski", 1.5),
+    ("scope", ROOT / "benchmarks" / "scope_bench.ski", 1.5),
 ]
 
 
@@ -58,7 +58,7 @@ def measure(binary, script, vm, repeats):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="./build/skein")
+    parser.add_argument("--bin", default="./build/ski")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--max-ratio", type=float, default=0)

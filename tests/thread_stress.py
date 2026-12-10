@@ -22,7 +22,7 @@ func main(ctx) {
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        worker = os.path.join(tmp, "worker.skein")
+        worker = os.path.join(tmp, "worker.ski")
         with open(worker, "w", encoding="utf-8") as handle:
             handle.write(WORKER)
         worker_text = worker.replace("\\", "\\\\")

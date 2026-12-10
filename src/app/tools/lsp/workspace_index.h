@@ -23,7 +23,7 @@ struct index_entry {
 /**
  * Index of symbols exported by modules under the workspace roots.
  *
- * The index is built by scanning module manifests (module.skein) and the
+ * The index is built by scanning module manifests (module.ski) and the
  * package files they export.  All file analysis goes through the check-only
  * front end so opening a workspace never executes target code.
  */

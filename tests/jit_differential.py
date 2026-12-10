@@ -432,7 +432,7 @@ def outcome(proc):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", nargs="?", default="./skein")
+    parser.add_argument("binary", nargs="?", default="./ski")
     args = parser.parse_args()
 
     binary = Path(args.binary)
@@ -443,7 +443,7 @@ def main():
     ok = True
     with tempfile.TemporaryDirectory() as temporary:
         for entry in CASES:
-            script = Path(temporary) / (entry["name"] + ".skein")
+            script = Path(temporary) / (entry["name"] + ".ski")
             script.write_text(entry["source"], encoding="utf-8")
 
             baseline = run(binary, script, False, entry["extra_env"])

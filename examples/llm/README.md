@@ -1,6 +1,6 @@
 # llm 示例：参考推理运行时
 
-`llm.skein` 是 `std` 之外的参考实现，演示如何组合
+`llm.ski` 是 `std` 之外的参考实现，演示如何组合
 `std.tensor` / `std.linalg` / `std.nn` 完成 forward 推理：
 
 - 采样策略与惩罚：`top_k` / `top_p` / `min_p` / `typical` / n-gram /
@@ -23,9 +23,9 @@
 
 ## 使用
 
-在示例目录中运行，或把 `llm.skein` 复制到项目内作为普通源码包：
+在示例目录中运行，或把 `llm.ski` 复制到项目内作为普通源码包：
 
-```skein
+```ski
 import std;
 import {Matrix, Vector} from std.linalg;
 import llm;
@@ -34,8 +34,8 @@ import llm;
 ## 测试
 
 ```text
-../../build-wsl-jit/skein llm_test.skein
+../../build-wsl-jit/ski llm_test.ski
 ```
 
-`llm_test.skein` 覆盖采样、KV cache、beam search、cached decode、
+`llm_test.ski` 覆盖采样、KV cache、beam search、cached decode、
 生成和低精度传播。

@@ -1,16 +1,16 @@
 # MySQL native plugin 示例
 
-这个目录用 MySQL C client 验证 Skein 的 native module / plugin ABI，同时也是
+这个目录用 MySQL C client 验证 Ski 的 native module / plugin ABI，同时也是
 一个源码形式发布的 native module：
 
-- `module.skein`：模块声明、`native { ... }` 构建配置和导出表；
+- `module.ski`：模块声明、`native { ... }` 构建配置和导出表；
 - `native/mysql_module.cpp`：纯 C ABI 插件，只包含随模块分发的
   `skein_module.h`，不链接解释器符号；通过 opaque userdata 持有
   `MYSQL*` / `MYSQL_RES*`；
-- `native/mysql_headers.h`：兼容 CMake 构建和 `skein build` 源码构建的
+- `native/mysql_headers.h`：兼容 CMake 构建和 `ski build` 源码构建的
   MySQL/MariaDB 头文件探测层；
-- `api/mysql.skein`：Skein 侧封装，提供 `Connection` / `Result` 方法；
-- `example.skein`：最小可运行示例。
+- `api/mysql.ski`：Ski 侧封装，提供 `Connection` / `Result` 方法；
+- `example.ski`：最小可运行示例。
 
 它不是核心语言的依赖，也不随默认构建产出。需要先安装 MySQL/MariaDB
 客户端开发库（Debian/Ubuntu 上是 `libmysqlclient-dev` 或
@@ -22,12 +22,12 @@
 `skein.examples/mysql`。在应用项目里：
 
 ```bash
-skein get skein.examples/mysql@v0.1.0
-skein build skein.examples/mysql@v0.1.0
-SKEIN_ALLOW_NATIVE=1 ./skein main.skein
+ski get skein.examples/mysql@v0.1.0
+ski build skein.examples/mysql@v0.1.0
+SKEIN_ALLOW_NATIVE=1 ./ski main.ski
 ```
 
-`main.skein`：
+`main.ski`：
 
 ```text
 import std;
@@ -37,7 +37,7 @@ std.console.write_line(mysql.library_version());
 ```
 
 第三方 module 内的 `std.native.load` 默认禁止，因此运行脚本时必须设置
-`SKEIN_ALLOW_NATIVE=1`。`skein build` 会在缓存目录旁生成动态库，封装包通过
+`SKEIN_ALLOW_NATIVE=1`。`ski build` 会在缓存目录旁生成动态库，封装包通过
 `std.module.native("skein.examples/mysql")` 取得路径，不绑定固定 `.so` 位置。
 
 本地验证时可以用 URL override 指向仓库副本：
@@ -61,7 +61,7 @@ cmake --build build --parallel
 产物是 `build/libskein_mysql_module.so`（Linux）。CMake 只在找到
 `mysql.h` 和客户端库时构建该目标；找不到时目标与测试会跳过。
 
-直接复制 `api/mysql.skein` 到项目里时，封装包优先读取
+直接复制 `api/mysql.ski` 到项目里时，封装包优先读取
 `SKEIN_MYSQL_PLUGIN`，未设置才回退到 `std.module.native`：
 
 ```bash
@@ -71,7 +71,7 @@ export SKEIN_TEST_MYSQL_PORT=3306
 export SKEIN_TEST_MYSQL_USER=root
 export SKEIN_TEST_MYSQL_PASSWORD=
 export SKEIN_TEST_MYSQL_DATABASE=skein_test
-./build/skein examples/mysql/example.skein
+./build/ski examples/mysql/example.ski
 ```
 
 ## API
@@ -106,14 +106,14 @@ client.Result.close()               -> null
 ```
 
 原生插件导出模块名 `skein.mysql`，函数都是同步的；错误通过
-`skein_api.error` 返回，Skein 侧看到 `runtime` 错误类别。
+`skein_api.error` 返回，Ski 侧看到 `runtime` 错误类别。
 
 ## 数据类型对齐
 
 MySQL 列类型不需要显式声明映射关系。native 层根据 `MYSQL_FIELD` 元数据自动
 转换，规则如下：
 
-| MySQL 类型 | Skein 类型 | 说明 |
+| MySQL 类型 | Ski 类型 | 说明 |
 |---|---|---|
 | `NULL` | `null` | `row[col] == NULL` |
 | `BLOB` / `TINY_BLOB` / `MEDIUM_BLOB` / `LONG_BLOB` / `BIT` | `bytes` | `new_bytes(data, len)`，保留内嵌 NUL |
@@ -123,7 +123,7 @@ MySQL 列类型不需要显式声明映射关系。native 层根据 `MYSQL_FIELD
 | 文本 (`CHAR`, `VARCHAR`, `TEXT`, `ENUM`, `SET`, `JSON`) | `string` | 用 ABI v3 `new_string_len` 按长度构造 |
 
 文本/数值列统一是 `string`，避免 `BIGINT` 溢出和 `DECIMAL` 精度丢失；调用方
-按需用 `mysql.as_int` / `mysql.as_float` / `mysql.as_bool` 转成 Skein 原生类型，
+按需用 `mysql.as_int` / `mysql.as_float` / `mysql.as_bool` 转成 Ski 原生类型，
 `null` 或空字符串返回 `null`，不抛错：
 
 ```text
@@ -140,7 +140,7 @@ let active = mysql.as_bool(row["active"]); // bool | null
 ## 异步查询（ABI v2，v5 字段名 call_async）
 
 `query_async` 使用 `skein_api.call_async` 在 worker 线程执行 SQL，返回标准
-Skein task。task 的结果是需要包装的 native userdata，用 `mysql.wrap_result`
+Ski task。task 的结果是需要包装的 native userdata，用 `mysql.wrap_result`
 转成 `client.Result`：
 
 ```text
@@ -181,5 +181,5 @@ ctest --test-dir build -R mysql_plugin_test --output-on-failure
   复制出来的多个 `Connection` 指向同一个 MySQL 连接；
 - MySQL 连接不要跨线程共享。插件内部用 mutex 防止同一连接的并发 C API
   调用，但这不等于连接池或事务隔离；
-- 文本列通过 `new_string_len` 保留底层长度，但 Skein 的 `length()` / 字符串操作
+- 文本列通过 `new_string_len` 保留底层长度，但 Ski 的 `length()` / 字符串操作
   基于 UTF-8 文本语义，内嵌 NUL 的展示仍可能截断；需要完整字节请用 BLOB 列。

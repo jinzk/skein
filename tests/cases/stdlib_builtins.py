@@ -18,11 +18,11 @@ GC_STRESS_ENV = dict(os.environ, SKEIN_GC_STRESS="1")
 
 
 def run_cases():
-    run_skein("ipc.skein")
+    run_skein("ipc.ski")
     if sys.platform != "win32":
-        run_skein("ipc_shared.skein")
-    run_skein("net_registry.skein")
-    run_skein("complex.skein")
+        run_skein("ipc_shared.ski")
+    run_skein("net_registry.ski")
+    run_skein("complex.ski")
     check(
         "manifest native modules import directly",
         "import std;\n"
@@ -1335,7 +1335,7 @@ def run_cases():
     )
     with tempfile.TemporaryDirectory() as native_thread_dir:
         native_thread_worker = os.path.join(
-            native_thread_dir, "native_thread_worker.skein")
+            native_thread_dir, "native_thread_worker.ski")
         with open(native_thread_worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import example.math;\n"
@@ -3629,7 +3629,7 @@ def run_cases():
           'import std;\nlet run = std.process.command;\nrun("echo ok")\n',
           stdout="= ok")
     with tempfile.TemporaryDirectory() as sleep_dir:
-        sleep_script = os.path.join(sleep_dir, "child_sleep.skein")
+        sleep_script = os.path.join(sleep_dir, "child_sleep.ski")
         with open(sleep_script, "w", encoding="utf-8") as handle:
             handle.write("import std;\nstd.task.sleep(2000).wait();\n")
         skein_path = os.path.abspath(BIN).replace("\\", "\\\\")

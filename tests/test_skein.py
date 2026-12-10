@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Golden/smoke tests for the skein interpreter.
+"""Golden/smoke tests for the Ski interpreter.
 
 The individual feature groups live in tests/cases/ and share tests/harness.py.
 """

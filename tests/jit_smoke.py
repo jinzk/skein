@@ -106,7 +106,7 @@ def check_jit_interrupt(binary, script, fn_name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="./build/skein")
+    parser.add_argument("--bin", default="./build/ski")
     args = parser.parse_args()
 
     binary = Path(args.bin)
@@ -115,28 +115,28 @@ def main():
         return 2
 
     ok = True
-    ok &= compare(binary, "fib-bench", ROOT / "benchmarks" / "fib_bench.skein")
-    ok &= compare(binary, "slot-bench", ROOT / "benchmarks" / "slot_bench.skein")
-    ok &= compare(binary, "scope-bench", ROOT / "benchmarks" / "scope_bench.skein")
+    ok &= compare(binary, "fib-bench", ROOT / "benchmarks" / "fib_bench.ski")
+    ok &= compare(binary, "slot-bench", ROOT / "benchmarks" / "slot_bench.ski")
+    ok &= compare(binary, "scope-bench", ROOT / "benchmarks" / "scope_bench.ski")
     ok &= compare(binary, "global-bench",
-                  ROOT / "benchmarks" / "global_bench.skein")
+                  ROOT / "benchmarks" / "global_bench.ski")
     ok &= compare(binary, "field-bench",
-                  ROOT / "benchmarks" / "field_bench.skein")
+                  ROOT / "benchmarks" / "field_bench.ski")
     ok &= compare(binary, "index-bench",
-                  ROOT / "benchmarks" / "index_bench.skein")
+                  ROOT / "benchmarks" / "index_bench.ski")
     ok &= compare(binary, "index-write-bench",
-                  ROOT / "benchmarks" / "index_write_bench.skein")
+                  ROOT / "benchmarks" / "index_write_bench.ski")
     ok &= compare(binary, "method-bench",
-                  ROOT / "benchmarks" / "method_bench.skein")
+                  ROOT / "benchmarks" / "method_bench.ski")
     ok &= compare(binary, "call-bench",
-                  ROOT / "benchmarks" / "call_bench.skein")
+                  ROOT / "benchmarks" / "call_bench.ski")
     ok &= compare(binary, "pattern-bench",
-                  ROOT / "benchmarks" / "pattern_bench.skein")
+                  ROOT / "benchmarks" / "pattern_bench.ski")
 
     with tempfile.TemporaryDirectory(prefix="skein-jit-") as tmp:
         tmp_path = Path(tmp)
 
-        values = tmp_path / "values.skein"
+        values = tmp_path / "values.ski"
         values.write_text(
             "import std;\nfunc fib(n) {\n"
             "  if (n < 2) { return n; }\n"
@@ -151,7 +151,7 @@ def main():
         )
         ok &= compare(binary, "fib-values", values)
 
-        bad = tmp_path / "bad.skein"
+        bad = tmp_path / "bad.ski"
         bad.write_text(
             "func fib(n) {\n"
             "  if (n < 2) { return n; }\n"
@@ -162,7 +162,7 @@ def main():
         )
         ok &= compare(binary, "fib-type-error", bad)
 
-        slot_error = tmp_path / "slot_error.skein"
+        slot_error = tmp_path / "slot_error.ski"
         slot_error.write_text(
             "func f(n) {\n"
             "  let x: int = n;\n"
@@ -174,7 +174,7 @@ def main():
         )
         ok &= compare(binary, "slot-type-error", slot_error)
 
-        const_error = tmp_path / "const_error.skein"
+        const_error = tmp_path / "const_error.ski"
         const_error.write_text(
             "func f(n) {\n"
             "  const x = n;\n"
@@ -186,7 +186,7 @@ def main():
         )
         ok &= compare(binary, "const-error", const_error)
 
-        field_error = tmp_path / "field_error.skein"
+        field_error = tmp_path / "field_error.ski"
         field_error.write_text(
             "struct Point { x: int; y: int; }\n"
             "func f(n) {\n"
@@ -198,7 +198,7 @@ def main():
         )
         ok &= compare(binary, "field-error", field_error)
 
-        index_error = tmp_path / "index_error.skein"
+        index_error = tmp_path / "index_error.ski"
         index_error.write_text(
             'let mapping = {"key": 1};\n'
             "func f(n) {\n"
@@ -209,7 +209,7 @@ def main():
         )
         ok &= compare(binary, "index-error", index_error)
 
-        method_error = tmp_path / "method_error.skein"
+        method_error = tmp_path / "method_error.ski"
         method_error.write_text(
             "struct Counter { n: int; }\n"
             "impl Counter {\n"
@@ -224,7 +224,7 @@ def main():
         )
         ok &= compare(binary, "method-error", method_error)
 
-        top_error = tmp_path / "top_error.skein"
+        top_error = tmp_path / "top_error.ski"
         top_error.write_text(
             "import std;\nlet total = 0;\n"
             "let i = 0;\n"
@@ -237,7 +237,7 @@ def main():
         )
         ok &= compare(binary, "top-level-error", top_error)
 
-        tail = tmp_path / "tail.skein"
+        tail = tmp_path / "tail.ski"
         tail.write_text(
             "import std;\nfunc tail(n, acc) {\n"
             "  if (n <= 0) { return acc; }\n"
@@ -248,7 +248,7 @@ def main():
         )
         ok &= compare(binary, "tail-recursion", tail)
 
-        tail_deep = tmp_path / "tail_deep.skein"
+        tail_deep = tmp_path / "tail_deep.ski"
         tail_deep.write_text(
             "import std;\nfunc tail(n, acc) {\n"
             "  if (n <= 0) { return acc; }\n"
@@ -259,7 +259,7 @@ def main():
         )
         ok &= compare(binary, "tail-deep-recursion", tail_deep)
 
-        mutual_tail = tmp_path / "mutual_tail.skein"
+        mutual_tail = tmp_path / "mutual_tail.ski"
         mutual_tail.write_text(
             "import std;\nfunc even(n) {\n"
             "  if (n == 0) { return true; }\n"
@@ -274,7 +274,7 @@ def main():
         )
         ok &= compare(binary, "mutual-tail-recursion", mutual_tail)
 
-        tail_nonjit = tmp_path / "tail_nonjit.skein"
+        tail_nonjit = tmp_path / "tail_nonjit.ski"
         tail_nonjit.write_text(
             "import std;\nfunc target(x) {\n"
             "  let l = [1, 2, 3];\n"
@@ -291,7 +291,7 @@ def main():
         )
         ok &= compare(binary, "tail-call-non-jit-target", tail_nonjit)
 
-        dict_error = tmp_path / "dict_error.skein"
+        dict_error = tmp_path / "dict_error.ski"
         dict_error.write_text(
             "func f() {\n"
             "  return {[1]: 2};\n"
@@ -301,7 +301,7 @@ def main():
         )
         ok &= compare(binary, "dict-key-error", dict_error)
 
-        ops = tmp_path / "ops.skein"
+        ops = tmp_path / "ops.ski"
         ops.write_text(
             "import std;\nfunc calc(n) {\n"
             "  let x = n; x *= 3; x += 4; x -= 2; x /= 2;\n"
@@ -315,7 +315,7 @@ def main():
         )
         ok &= compare(binary, "compound-and-bitops", ops)
 
-        ops_param = tmp_path / "ops_param.skein"
+        ops_param = tmp_path / "ops_param.ski"
         ops_param.write_text(
             "import std;\nfunc calc(p, xs, i) {\n"
             "  p += 2;\n"
@@ -336,7 +336,7 @@ def main():
         )
         ok &= compare(binary, "compound-param-index", ops_param)
 
-        compound_const = tmp_path / "compound_const.skein"
+        compound_const = tmp_path / "compound_const.ski"
         compound_const.write_text(
             "func f(n) {\n"
             "  const x = n;\n"
@@ -348,7 +348,7 @@ def main():
         )
         ok &= compare(binary, "compound-const-error", compound_const)
 
-        global_ops = tmp_path / "global_ops.skein"
+        global_ops = tmp_path / "global_ops.ski"
         global_ops.write_text(
             "import std;\nlet g = 1;\n"
             "func f(n) {\n"
@@ -365,7 +365,7 @@ def main():
         )
         ok &= compare(binary, "global-compound-unary", global_ops)
 
-        global_const = tmp_path / "global_const.skein"
+        global_const = tmp_path / "global_const.ski"
         global_const.write_text(
             "const g = 1;\n"
             "func f() { g += 1; return g; }\n"
@@ -374,7 +374,7 @@ def main():
         )
         ok &= compare(binary, "global-const-error", global_const)
 
-        pattern_error = tmp_path / "pattern_error.skein"
+        pattern_error = tmp_path / "pattern_error.ski"
         pattern_error.write_text(
             "import std;\nfunc add([a, b]) { return a + b; }\n"
             "std.console.write_line(add([1, 2]));\n"
@@ -383,7 +383,7 @@ def main():
         )
         ok &= compare(binary, "pattern-list-error", pattern_error)
 
-        pattern_dict_error = tmp_path / "pattern_dict_error.skein"
+        pattern_dict_error = tmp_path / "pattern_dict_error.ski"
         pattern_dict_error.write_text(
             "import std;\nfunc pair({x, y}) { return x + y; }\n"
             'std.console.write_line(pair({"x": 1, "y": 2}));\n'
@@ -392,7 +392,7 @@ def main():
         )
         ok &= compare(binary, "pattern-dict-error", pattern_dict_error)
 
-        suspend_gen = tmp_path / "suspend_gen.skein"
+        suspend_gen = tmp_path / "suspend_gen.ski"
         suspend_gen.write_text(
             "import std;\n"
             "func work(n) { yield n + 1; }\n"
@@ -414,7 +414,7 @@ def main():
 
         # Closures read/write captured locals through upvalue cells.  Only the
         # inner closure is JIT-compiled; the outer function still creates it.
-        closure_ops = tmp_path / "closure_ops.skein"
+        closure_ops = tmp_path / "closure_ops.ski"
         closure_ops.write_text(
             "import std;\nfunc make_counter(start) {\n"
             "  let n = start;\n"
@@ -457,7 +457,7 @@ def main():
 
         # Closure creation inside a JIT frame: params, slots and inherited
         # upvalues are captured into cells and closed when the frame returns.
-        closure_create = tmp_path / "closure_create.skein"
+        closure_create = tmp_path / "closure_create.ski"
         closure_create.write_text(
             "import std;\nfunc make_adder(x) {\n"
             "  func add(y) { return x + y; }\n"
@@ -500,7 +500,7 @@ def main():
         # A body with a backward branch is compiled on its first call even
         # when the call-count threshold is not reached: one call can still
         # run a hot loop.  Loopless helpers must stay interpreted.
-        loop_first = tmp_path / "loop_first.skein"
+        loop_first = tmp_path / "loop_first.ski"
         loop_first.write_text(
             "import std;\nfunc count(n) {\n"
             "  let total = 0;\n"
@@ -555,7 +555,7 @@ def main():
 
         # for-in over the container kinds the JIT lowers directly, including
         # two-variable dict iteration, nested loops and early exits.
-        iterators = tmp_path / "iterators.skein"
+        iterators = tmp_path / "iterators.ski"
         iterators.write_text(
             "import std;\n"
             "import std.deque;\n"
@@ -661,7 +661,7 @@ def main():
         # binding through LOAD_NAME/STORE_NAME/COMPOUND_NAME.
         pkg_dir = tmp_path / "name_mode_pkg"
         pkg_dir.mkdir()
-        (pkg_dir / "demo.skein").write_text(
+        (pkg_dir / "demo.ski").write_text(
             "package demo {\n"
             "  export let value = 41;\n"
             "  export func bump() {\n"
@@ -675,7 +675,7 @@ def main():
             "}\n",
             encoding="utf-8",
         )
-        name_main = pkg_dir / "main.skein"
+        name_main = pkg_dir / "main.ski"
         name_main.write_text(
             "import std;\nimport demo;\n"
             "let i = 0;\n"
@@ -698,7 +698,7 @@ def main():
 
         # Route dispatch exercises name-mode recursion, string splitting with
         # for-in, index assignment into a dict and value comparisons.
-        route_jit = tmp_path / "route_jit.skein"
+        route_jit = tmp_path / "route_jit.ski"
         route_jit.write_text(
             "import std;\n"
             "import web.route;\n"
@@ -737,7 +737,7 @@ def main():
             ok = False
 
         # Enum variants are resolved through GET_FIELD_OR_ENUM.
-        enum_ops = tmp_path / "enum_ops.skein"
+        enum_ops = tmp_path / "enum_ops.ski"
         enum_ops.write_text(
             "import std;\n"
             "enum Color { Red; Green; Blue; }\n"
@@ -774,7 +774,7 @@ def main():
             ok = False
 
         # Index assignment whose base is a captured (upvalue) container.
-        upvalue_index = tmp_path / "upvalue_index.skein"
+        upvalue_index = tmp_path / "upvalue_index.ski"
         upvalue_index.write_text(
             "import std;\nfunc make() {\n"
             "  let store = {\"n\": 0};\n"
@@ -803,7 +803,7 @@ def main():
             ok = False
 
         # `fail` inside a compiled function propagates to a VM handler.
-        fail_probe = tmp_path / "fail_probe.skein"
+        fail_probe = tmp_path / "fail_probe.ski"
         fail_probe.write_text(
             "import std;\n"
             "func boom(n) {\n"
@@ -838,7 +838,7 @@ def main():
 
         # Handlers: nested on-error, pass to an outer handler, runtime errors
         # inside a handler body and Result unwrapping (CHECK_RESULT).
-        handler_ops = tmp_path / "handler_ops.skein"
+        handler_ops = tmp_path / "handler_ops.ski"
         handler_ops.write_text(
             "import std;\n"
             "func risky(n) {\n"
@@ -907,7 +907,7 @@ def main():
 
         # defer: LIFO order, block scopes, captures, early return and a
         # deferred fail propagating to the caller's handler.
-        defer_ops = tmp_path / "defer_ops.skein"
+        defer_ops = tmp_path / "defer_ops.ski"
         defer_ops.write_text(
             "import std;\n"
             "func basic(n) {\n"
@@ -982,7 +982,7 @@ def main():
             ok = False
 
         # Top-level statements: import, function binding, loops and calls.
-        top_level = tmp_path / "top_level.skein"
+        top_level = tmp_path / "top_level.ski"
         top_level.write_text(
             "import std;\n"
             "func add(a, b) { return a + b; }\n"
@@ -1009,7 +1009,7 @@ def main():
         # Builtin callbacks (map/filter/sort) go through the generic invoke
         # path; eligible callbacks must still enter the JIT, including when
         # they contain the hot loop themselves.
-        callback_jit = tmp_path / "callback_jit.skein"
+        callback_jit = tmp_path / "callback_jit.ski"
         callback_jit.write_text(
             "import std;\n"
             "func heavy(x) {\n"
@@ -1047,7 +1047,7 @@ def main():
             print(f"  rc={rc} out={out!r} err={err!r}", file=sys.stderr)
             ok = False
 
-        closure_const = tmp_path / "closure_const.skein"
+        closure_const = tmp_path / "closure_const.ski"
         closure_const.write_text(
             "import std;\nfunc make_const() {\n"
             "  const c = 5;\n"
@@ -1065,7 +1065,7 @@ def main():
         )
         ok &= compare(binary, "closure-const-error", closure_const)
 
-        native_worker = tmp_path / "native_wait_worker.skein"
+        native_worker = tmp_path / "native_wait_worker.ski"
         native_worker.write_text(
             "import std;\n"
             "func inner(n) {\n"
@@ -1077,7 +1077,7 @@ def main():
             encoding="utf-8",
         )
         native_worker_text = str(native_worker).replace("\\", "\\\\")
-        native_wait = tmp_path / "native_wait.skein"
+        native_wait = tmp_path / "native_wait.ski"
         native_wait.write_text(
             "import std;\n"
             f'let pool = std.thread.pool(2, "{native_worker_text}", '
@@ -1110,7 +1110,7 @@ def main():
         # `launch` starts a fiber; the JIT must reject functions containing
         # it instead of calling the callee synchronously in the caller's
         # fiber.  A `fail` in a detached task must stay attached to the task.
-        launch_task = tmp_path / "launch_task.skein"
+        launch_task = tmp_path / "launch_task.ski"
         launch_task.write_text(
             "import std;\n"
             "func bad() {\n"
@@ -1147,7 +1147,7 @@ def main():
         # A JIT-compiled loop used to ignore SIGINT because generated code
         # only polled g_interrupted after a call helper returned.  A tight
         # loop with no calls had to be killed with SIGKILL.
-        interrupt_loop = tmp_path / "interrupt_loop.skein"
+        interrupt_loop = tmp_path / "interrupt_loop.ski"
         interrupt_loop.write_text(
             "func burn() {\n"
             "  let i = 0;\n"
@@ -1162,7 +1162,7 @@ def main():
 
         # Self tail calls jump back to pc 0 without a bytecode backedge;
         # the same header poll must cover that path too.
-        interrupt_tail = tmp_path / "interrupt_tail.skein"
+        interrupt_tail = tmp_path / "interrupt_tail.ski"
         interrupt_tail.write_text(
             "func spin(n) { return spin(n + 1); }\n"
             "spin(0);\n",
@@ -1173,7 +1173,7 @@ def main():
     # Default-on: without SKEIN_JIT in the environment the JIT must run.
     # SKEIN_JIT=0 remains the kill switch.
     with tempfile.TemporaryDirectory(prefix="skein-jit-default-") as tmp:
-        default_probe = Path(tmp) / "default_probe.skein"
+        default_probe = Path(tmp) / "default_probe.ski"
         default_probe.write_text(
             "import std;\nfunc ping(n) { return n + 1; }\n"
             "let i = 0;\n"

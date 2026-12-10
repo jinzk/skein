@@ -1,6 +1,6 @@
 # Dict / Set Key Semantics
 
-本文集中说明 Skein 中 `dict` key 和 `set` 元素的规则。相关 API 的完整列表见
+本文集中说明 Ski 中 `dict` key 和 `set` 元素的规则。相关 API 的完整列表见
 [stdlib.md](stdlib.md)，语言语法见 [SYNTAX.md](../SYNTAX.md)。
 
 ## 1. Key 模型
@@ -25,7 +25,7 @@ eq(a, b)   -> 确认两个 key 是否为同一个 key
 
 类型已知时，类型检查器会检查 `dict[K, V]` 的 `K` 和 `set[T]` 的 `T`：
 
-```skein
+```ski
 struct Bad {
   xs: list[int];
 }
@@ -62,7 +62,7 @@ let s: set[Bad] = ...;        // 类型错误：Bad 不可哈希
 tuple/pair 字面量、`zip`、`dict.items`、`iter.enumerate` 产生的 pair 是 frozen
 list，不可索引赋值。
 
-```skein
+```ski
 let d = {
   (1, "a"): 1,
   (2, ("b", true)): 2,
@@ -77,7 +77,7 @@ d[(1, "a")]
 
 `std.dict_key.DictHashable` 允许 struct/enum 跳过字段递归检查，使用自定义 hash：
 
-```skein
+```ski
 import std;
 import std.dict_key;
 
@@ -107,7 +107,7 @@ impl User {
 
 `KeyEquatable` 是可选的 key 相等接口：
 
-```skein
+```ski
 impl User {
   func key_eq(self, other) {
     return self.id == other.id;
@@ -137,13 +137,13 @@ a.key_eq(b) == true  =>  dict_hash(a) == dict_hash(b)
 
 实现 `KeyEquatable` 后可能出现：
 
-```skein
+```ski
 a != b
 ```
 
 但：
 
-```skein
+```ski
 d[a] 与 d[b] 命中同一个 key
 ```
 
@@ -155,7 +155,7 @@ d[a] 与 d[b] 命中同一个 key
 struct 是 copy-on-write 值类型。struct 作为 key 后，修改原变量不会改变 dict 中
 保存的 key 快照：
 
-```skein
+```ski
 let k = Key { id: 1 };
 let d = {k: "x"};
 
@@ -171,7 +171,7 @@ d[k]              // 查找失败
 
 如果不需要 `d[user]` 语法，而只是想按字段建立索引，优先使用显式投影：
 
-```skein
+```ski
 import std;
 let by_id = std.dict.index_by(users, func(u) { return u.id; });
 by_id[user.id]

@@ -55,7 +55,7 @@ def check(label, proc, expected):
 def pool_isolation(tmp):
     worker_dir = os.path.join(tmp, "pool")
     os.makedirs(worker_dir, exist_ok=True)
-    worker = os.path.join(worker_dir, "worker.skein")
+    worker = os.path.join(worker_dir, "worker.ski")
     with open(worker, "w", encoding="utf-8") as handle:
         handle.write(
             "import std;\n"
@@ -117,7 +117,7 @@ def pool_isolation(tmp):
 def spawn_inheritance(tmp):
     directory = os.path.join(tmp, "inherit")
     os.makedirs(directory, exist_ok=True)
-    worker = os.path.join(directory, "child.skein")
+    worker = os.path.join(directory, "child.ski")
     with open(worker, "w", encoding="utf-8") as handle:
         handle.write(
             "import std;\n"
@@ -159,14 +159,14 @@ def spawn_inheritance(tmp):
 def child_process_worker(tmp):
     directory = os.path.join(tmp, "proc")
     os.makedirs(directory, exist_ok=True)
-    probe = os.path.join(directory, "probe.skein")
+    probe = os.path.join(directory, "probe.ski")
     with open(probe, "w", encoding="utf-8") as handle:
         handle.write(
             "import std;\n"
             "std.console.write_line(\"env=\" + std.env.get(\"SKEIN_CHILD_ENV\", \"\"));\n"
             "std.console.write_line(\"cwd=\" + std.fs.cwd());\n"
         )
-    worker = os.path.join(directory, "worker.skein")
+    worker = os.path.join(directory, "worker.ski")
     with open(worker, "w", encoding="utf-8") as handle:
         handle.write(
             "import std;\n"
@@ -224,7 +224,7 @@ def ffi_concurrency(tmp):
         return True
     directory = os.path.join(tmp, "ffi")
     os.makedirs(directory, exist_ok=True)
-    worker = os.path.join(directory, "worker.skein")
+    worker = os.path.join(directory, "worker.ski")
     with open(worker, "w", encoding="utf-8") as handle:
         handle.write(
             "import std;\n"

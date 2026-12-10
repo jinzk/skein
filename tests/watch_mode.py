@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise --watch: restart a child when a .skein file changes."""
+"""Exercise --watch: restart a child when a .ski file changes."""
 
 import os
 import signal
@@ -59,7 +59,7 @@ def check_usage_errors():
             f"{proc.stdout}\n{proc.stderr}")
 
     with tempfile.TemporaryDirectory(prefix="skein-watch-bad-") as tmp:
-        script_path = os.path.join(tmp, "app.skein")
+        script_path = os.path.join(tmp, "app.ski")
         write_text(script_path, "import std;\nstd.console.write(1);\n")
         proc = subprocess.run(
             [BIN, "--watch", "--watch-dir", os.path.join(tmp, "missing"),
@@ -77,12 +77,12 @@ def check_usage_errors():
 
 def check_restart():
     with tempfile.TemporaryDirectory(prefix="skein-watch-") as tmp:
-        script_path = os.path.join(tmp, "app.skein")
+        script_path = os.path.join(tmp, "app.ski")
         output_path = os.path.join(tmp, "run.txt")
         write_text(script_path, script("v1"))
 
         proc = subprocess.Popen(
-            [BIN, "--watch", "app.skein"],
+            [BIN, "--watch", "app.ski"],
             cwd=tmp,
             text=True,
             encoding="utf-8",
@@ -122,12 +122,12 @@ def check_restart():
 
 def check_sigterm_stops_watcher():
     with tempfile.TemporaryDirectory(prefix="skein-watch-term-") as tmp:
-        script_path = os.path.join(tmp, "app.skein")
+        script_path = os.path.join(tmp, "app.ski")
         output_path = os.path.join(tmp, "run.txt")
         write_text(script_path, script("v1"))
 
         proc = subprocess.Popen(
-            [BIN, "--watch", "app.skein"],
+            [BIN, "--watch", "app.ski"],
             cwd=tmp,
             text=True,
             encoding="utf-8",

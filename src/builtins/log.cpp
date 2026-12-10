@@ -514,7 +514,7 @@ struct value_t *handle_write_failure(const std::shared_ptr<log_state> &state,
     if (state->sink->on_error == "ignore")
         return newnull();
     if (state->sink->on_error == "warn") {
-        std::fprintf(stderr, "skein: log: %s\n", error.c_str());
+        std::fprintf(stderr, "ski: log: %s\n", error.c_str());
         std::fflush(stderr);
         return newnull();
     }

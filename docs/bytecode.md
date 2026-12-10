@@ -1,4 +1,4 @@
-# Skein 字节码与 VM
+# Ski 字节码与 VM
 
 本文描述当前已经落地的字节码执行器。未完成的“后续阶段”作为历史记录保留；当前状态与优先级以 [`roadmap.md`](roadmap.md) 为准。
 
@@ -17,47 +17,47 @@
 
 ```bash
 # 默认使用 VM
-./build/skein script.skein
+./build/ski script.ski
 
 # 显式开关
-./build/skein --vm script.skein
-./build/skein --no-vm script.skein
+./build/ski --vm script.ski
+./build/ski --no-vm script.ski
 
 # 环境变量
-SKEIN_VM=1 ./build/skein script.skein
-SKEIN_VM=0 ./build/skein script.skein
+SKEIN_VM=1 ./build/ski script.ski
+SKEIN_VM=0 ./build/ski script.ski
 
 # 打印编译后的字节码和每步执行
-SKEIN_VM=1 SKEIN_VM_TRACE=1 ./build/skein script.skein
+SKEIN_VM=1 SKEIN_VM_TRACE=1 ./build/ski script.ski
 
 # 查看无法编译、回退到 AST 的原因
-SKEIN_VM=1 SKEIN_VM_DEBUG=1 ./build/skein script.skein
+SKEIN_VM=1 SKEIN_VM_DEBUG=1 ./build/ski script.ski
 
 # 限制 VM 递归深度（默认 1000；sanitizer 测试使用更小的值）
-SKEIN_VM=1 SKEIN_VM_MAX_DEPTH=128 ./build/skein script.skein
+SKEIN_VM=1 SKEIN_VM_MAX_DEPTH=128 ./build/ski script.ski
 
 # 限制 AST 参考后端调用深度（默认 1000；sanitizer 帧更大）
-SKEIN_VM=0 SKEIN_MAX_CALL_DEPTH=128 ./build/skein script.skein
+SKEIN_VM=0 SKEIN_MAX_CALL_DEPTH=128 ./build/ski script.ski
 
 # 对比 / 调试：关闭参数 symbol 复用
-SKEIN_VM=1 SKEIN_VM_PARAM_POOL=0 ./build/skein script.skein
+SKEIN_VM=1 SKEIN_VM_PARAM_POOL=0 ./build/ski script.ski
 
 # 对比 / 调试：关闭局部 slot symbol 复用
-SKEIN_VM=1 SKEIN_VM_SLOT_POOL=0 ./build/skein script.skein
+SKEIN_VM=1 SKEIN_VM_SLOT_POOL=0 ./build/ski script.ski
 
 # 保留函数体/默认参数/参数 pattern 的 AST，便于调试或运行期切换后端
-SKEIN_VM=1 SKEIN_KEEP_AST=1 ./build/skein script.skein
+SKEIN_VM=1 SKEIN_KEEP_AST=1 ./build/ski script.ski
 
 # 输出 VM 统计：编译/回退数、调用数、IC、栈深、opcode 直方图
-./build/skein --vm-stats script.skein
-SKEIN_VM_STATS=1 ./build/skein script.skein
+./build/ski --vm-stats script.ski
+SKEIN_VM_STATS=1 ./build/ski script.ski
 
 # VM-only 构建：不编译 AST 参考后端，--no-vm 不可用
 cmake -S . -B build-vm-only -DSKEIN_VM_ONLY=ON
 cmake --build build-vm-only
 
 # task / generator fiber 栈大小（KB，默认 1024）
-SKEIN_FIBER_STACK_KB=8192 ./build/skein script.skein
+SKEIN_FIBER_STACK_KB=8192 ./build/ski script.ski
 
 # 统一检查：Debug/Release、ASan+UBSan、LSan、VM-only、
 # runtime-only 链接、docs/boundary/diff
@@ -68,14 +68,14 @@ tools/check_fast.sh
 tools/check_fast.sh --vm-only
 
 # opcode 覆盖：运行标准测试集并输出未覆盖清单
-python3 tools/check_opcode_coverage.py --bin ./build/skein --check
+python3 tools/check_opcode_coverage.py --bin ./build/ski --check
 
 # VM fallback 回归：已知回退白名单，意外回退失败
-python3 tools/check_vm_fallback.py --bin ./build/skein --check
+python3 tools/check_vm_fallback.py --bin ./build/ski --check
 
 # 差分 / 长时间 fuzz；失败时自动逐行最小化
-python3 tests/vm_differential.py ./build/skein 400 --seed 1
-python3 tests/vm_differential.py ./build/skein --fuzz-seconds 60
+python3 tests/vm_differential.py ./build/ski 400 --seed 1
+python3 tests/vm_differential.py ./build/ski --fuzz-seconds 60
 ```
 
 ## 3. 执行模型
@@ -297,7 +297,7 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
 缓存，避免重新分配后悬空。非 string 操作数回退到普通 `+`。JIT 通过
 `skein_jit_string_append_self` helper 执行。
 
-每个 Proto 编译完成后会经过 `skein::bc::verify()`：
+每个 Proto 编译完成后会经过 `ski::bc::verify()`：
 
 - 校验 opcode、跳转目标、栈下溢和 CFG 汇合处的栈深；
 - 校验 slot / 参数 / 常量 / declaration / pattern / iterator /

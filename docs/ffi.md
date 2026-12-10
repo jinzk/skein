@@ -97,7 +97,7 @@ ABI 校验：
 
 ## 5. C 头文件生成
 
-`skein --ffi-gen` 支持：
+`ski --ffi-gen` 支持：
 
 - typedef、标准布局 struct、enum、指针、定长数组、函数声明、函数指针 typedef；
 - struct 里的函数指针字段（inline callback）；
@@ -145,9 +145,9 @@ opaque 类型的函数、变量和 struct 会被跳过并记录 warning。它适
 - 第三方 module 内的原生加载（含 `extern "c" lib` 绑定）默认禁止，需
   `SKEIN_ALLOW_NATIVE=1` 显式 opt-in；
   `0` / `false` / `off` / `no` 会全局禁用原生加载。源码形式发布的 module
-  用 `skein build` 显式编译，详见 `docs/tutorial.md`；
+  用 `ski build` 显式编译，详见 `docs/tutorial.md`；
 - `examples/mysql` 是用真实 MySQL C client 验证上述 ABI 的示例插件，
-  也演示源码形式 native module 的 `skein get` / `skein build` 流程、
+  也演示源码形式 native module 的 `ski get` / `ski build` 流程、
   ABI v2 异步 `query_async` 和 ABI v3 `new_string_len` 的安全文本传输，见
   [`examples/mysql/README.md`](../examples/mysql/README.md)。
 
@@ -164,7 +164,7 @@ opaque 类型的函数、变量和 struct 会被跳过并记录 warning。它适
 
 两者都涉及"后台回调脚本"，但能力现状不同：
 
-- FFI 组件**已有**跨线程回调：`ffi.callback` 把 Skein 函数包装成 C 函数指针，
+- FFI 组件**已有**跨线程回调：`ffi.callback` 把 Ski 函数包装成 C 函数指针，
   后台线程中触发时由 `ffi_callback_entry` 走 `background_queue` / 阻塞 job，
   在 owner 线程的 `background_drain` 里执行（见
   `src/builtins/ffi/ffi_callbacks.cpp`）。FFI 不需要 `post_callback`；
@@ -214,8 +214,8 @@ task 完成队列被 drain，因此 worker "先投递再返回" 能保证回调�
 
 - **P2：惰性迭代协议（候选）**：新增 native iterator userdata，约定
   `next()` / `close()`；优先用现有 userdata + wrapper 实现，不改 ABI；
-- **P3：C++ 实现 Skein proto（暂不计划）**：需要 vtable 双向绑定和
-  跨语言类型检查，复杂度高、收益场景少。继续推荐 wrapper 模式：Skein struct
+- **P3：C++ 实现 Ski proto（暂不计划）**：需要 vtable 双向绑定和
+  跨语言类型检查，复杂度高、收益场景少。继续推荐 wrapper 模式：Ski struct
   定义接口，方法体调用 native 函数；方法可以直接写在 struct 内，也可以随后用
   `impl Type` 追加，两种写法对 FFI 调用点没有区别。
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Golden/smoke tests for the skein interpreter."""
+"""Golden/smoke tests for the Ski interpreter."""
 
 import base64
 import hashlib
@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 
 
-BIN = sys.argv[1] if len(sys.argv) > 1 else "./skein"
+BIN = sys.argv[1] if len(sys.argv) > 1 else "./ski"
 FFI_SHIM = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
 DEFAULT_TIMEOUT = float(os.environ.get("SKEIN_TEST_TIMEOUT", "5"))
 SKEIN_CASES_DIR = os.path.join(
@@ -535,7 +535,7 @@ def check_extended_stdlib():
                     "= fallback"],
     )
     with tempfile.TemporaryDirectory() as env_tmp:
-        env_worker = os.path.join(env_tmp, "env_worker.skein")
+        env_worker = os.path.join(env_tmp, "env_worker.ski")
         with open(env_worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -568,7 +568,7 @@ def check_extended_stdlib():
         with open(os.path.join(cwd_child, "marker.txt"), "w",
                   encoding="utf-8") as handle:
             handle.write("child-data")
-        cwd_worker = os.path.join(env_tmp, "cwd_worker.skein")
+        cwd_worker = os.path.join(env_tmp, "cwd_worker.ski")
         with open(cwd_worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -596,7 +596,7 @@ def check_extended_stdlib():
                         "parent_same=true"],
         )
 
-        spawn_child = os.path.join(env_tmp, "spawn_child.skein")
+        spawn_child = os.path.join(env_tmp, "spawn_child.ski")
         with open(spawn_child, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -853,7 +853,7 @@ def check_extended_stdlib():
     )
 
     with tempfile.TemporaryDirectory() as worker_tmp:
-        worker_script = os.path.join(worker_tmp, "worker.skein")
+        worker_script = os.path.join(worker_tmp, "worker.ski")
         with open(worker_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -918,7 +918,7 @@ def check_extended_stdlib():
             stdout_all=["5", "true", "true", "9",
                         "std.traits.RpcClient", "std.traits.RpcJob"],
         )
-        rpc_worker_script = os.path.join(worker_tmp, "rpc_worker.skein")
+        rpc_worker_script = os.path.join(worker_tmp, "rpc_worker.ski")
         with open(rpc_worker_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -940,7 +940,7 @@ def check_extended_stdlib():
             'pool.shutdown();\n',
             stdout_all=["5", "true"],
         )
-        rpc_hybrid_script = os.path.join(worker_tmp, "rpc_hybrid_worker.skein")
+        rpc_hybrid_script = os.path.join(worker_tmp, "rpc_hybrid_worker.ski")
         with open(rpc_hybrid_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -965,7 +965,7 @@ def check_extended_stdlib():
             'pool.shutdown();\n',
             stdout_all=["ok", "payload"],
         )
-        rpc_object_script = os.path.join(worker_tmp, "rpc_server_object.skein")
+        rpc_object_script = os.path.join(worker_tmp, "rpc_server_object.ski")
         with open(rpc_object_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1084,7 +1084,7 @@ def check_extended_stdlib():
             "conn.close();\n",
             stdout_all=["value=ok", "body=payload"],
         )
-        rpc_codec_script = os.path.join(worker_tmp, "rpc_codec_worker.skein")
+        rpc_codec_script = os.path.join(worker_tmp, "rpc_codec_worker.ski")
         with open(rpc_codec_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1172,7 +1172,7 @@ def check_extended_stdlib():
                         "jobrpc=true", "j=9", "calls=4", "closed=true",
                         "after=true"],
         )
-        rpc_double_script = os.path.join(worker_tmp, "rpc_double_worker.skein")
+        rpc_double_script = os.path.join(worker_tmp, "rpc_double_worker.ski")
         with open(rpc_double_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1275,7 +1275,7 @@ def check_extended_stdlib():
             "p.close();\n",
             stdout_all=["open=true", "cool=false", "r3=7", "failures=1"],
         )
-        restart_script = os.path.join(worker_tmp, "restart.skein")
+        restart_script = os.path.join(worker_tmp, "restart.ski")
         with open(restart_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1370,7 +1370,7 @@ def check_extended_stdlib():
             'std.worker.shutdown(pool);\n',
             stdout_all=["true", "5", "true", "9"],
         )
-        hybrid_script = os.path.join(worker_tmp, "hybrid_worker.skein")
+        hybrid_script = os.path.join(worker_tmp, "hybrid_worker.ski")
         with open(hybrid_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1423,7 +1423,7 @@ def check_extended_stdlib():
             stdout_all=["9", "two"],
         )
         serve_worker_script = os.path.join(
-            worker_tmp, "serve_worker.skein")
+            worker_tmp, "serve_worker.ski")
         with open(serve_worker_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1438,7 +1438,7 @@ def check_extended_stdlib():
                 "}\n"
             )
         serve_worker_path = serve_worker_script.replace("\\", "\\\\")
-        serve_script = os.path.join(worker_tmp, "serve_processes.skein")
+        serve_script = os.path.join(worker_tmp, "serve_processes.ski")
         with open(serve_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1537,7 +1537,7 @@ def check_extended_stdlib():
         )
 
         slow_worker_script = os.path.join(
-            worker_tmp, "serve_slow_worker.skein")
+            worker_tmp, "serve_slow_worker.ski")
         with open(slow_worker_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1559,7 +1559,7 @@ def check_extended_stdlib():
                 client_result["error"] = repr(exc)
 
         shutdown_script = os.path.join(
-            worker_tmp, "serve_processes_shutdown.skein")
+            worker_tmp, "serve_processes_shutdown.ski")
         with open(shutdown_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1612,7 +1612,7 @@ def check_extended_stdlib():
 
         if reuse_platform:
             workers_reuse_worker = os.path.join(
-                worker_tmp, "serve_processes_reuse_worker.skein")
+                worker_tmp, "serve_processes_reuse_worker.ski")
             with open(workers_reuse_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -1625,7 +1625,7 @@ def check_extended_stdlib():
                 )
             workers_reuse_path = workers_reuse_worker.replace("\\", "\\\\")
             workers_reuse_script = os.path.join(
-                worker_tmp, "serve_processes_reuse.skein")
+                worker_tmp, "serve_processes_reuse.ski")
             with open(workers_reuse_script, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -1711,7 +1711,7 @@ def check_extended_stdlib():
                     server.wait()
 
             workers_shutdown_script = os.path.join(
-                worker_tmp, "serve_processes_reuse_shutdown.skein")
+                worker_tmp, "serve_processes_reuse_shutdown.ski")
             with open(workers_shutdown_script, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -1783,7 +1783,7 @@ def check_extended_stdlib():
             )
 
             workers_stop_script = os.path.join(
-                worker_tmp, "serve_processes_stop.skein")
+                worker_tmp, "serve_processes_stop.ski")
             with open(workers_stop_script, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -1851,7 +1851,7 @@ def check_extended_stdlib():
                     server.wait()
 
             workers_stream_worker = os.path.join(
-                worker_tmp, "serve_processes_stream_worker.skein")
+                worker_tmp, "serve_processes_stream_worker.ski")
             with open(workers_stream_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -1867,7 +1867,7 @@ def check_extended_stdlib():
                 )
             workers_stream_path = workers_stream_worker.replace("\\", "\\\\")
             workers_stream_script = os.path.join(
-                worker_tmp, "serve_processes_stream.skein")
+                worker_tmp, "serve_processes_stream.ski")
             with open(workers_stream_script, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -1942,7 +1942,7 @@ def check_extended_stdlib():
             )
 
         workers_501_script = os.path.join(
-            worker_tmp, "serve_processes_require_501.skein")
+            worker_tmp, "serve_processes_require_501.ski")
         with open(workers_501_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -1989,7 +1989,7 @@ def check_extended_stdlib():
                 server.wait()
 
         workers_features_script = os.path.join(
-            worker_tmp, "serve_processes_features.skein")
+            worker_tmp, "serve_processes_features.ski")
         with open(workers_features_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2042,7 +2042,7 @@ def check_extended_stdlib():
                 server.wait()
 
         slow_script = os.path.join(
-            worker_tmp, "slow_hybrid_worker.skein")
+            worker_tmp, "slow_hybrid_worker.ski")
         with open(slow_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2055,7 +2055,7 @@ def check_extended_stdlib():
             )
         slow_path = slow_script.replace("\\", "\\\\")
         concurrent_script = os.path.join(
-            worker_tmp, "serve_processes_concurrent.skein")
+            worker_tmp, "serve_processes_concurrent.ski")
         with open(concurrent_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2130,7 +2130,7 @@ def check_extended_stdlib():
                 server.wait()
 
         threads_worker = os.path.join(
-            worker_tmp, "serve_threads_worker.skein")
+            worker_tmp, "serve_threads_worker.ski")
         with open(threads_worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2146,7 +2146,7 @@ def check_extended_stdlib():
                 "}\n"
             )
         threads_worker_path = threads_worker.replace("\\", "\\\\")
-        threads_script = os.path.join(worker_tmp, "serve_threads.skein")
+        threads_script = os.path.join(worker_tmp, "serve_threads.ski")
         with open(threads_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2211,7 +2211,7 @@ def check_extended_stdlib():
                 server.wait()
 
         slow_threads_worker = os.path.join(
-            worker_tmp, "serve_threads_slow.skein")
+            worker_tmp, "serve_threads_slow.ski")
         with open(slow_threads_worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2222,7 +2222,7 @@ def check_extended_stdlib():
             )
         slow_threads_path = slow_threads_worker.replace("\\", "\\\\")
         concurrent_threads_script = os.path.join(
-            worker_tmp, "serve_threads_concurrent.skein")
+            worker_tmp, "serve_threads_concurrent.ski")
         with open(concurrent_threads_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2292,7 +2292,7 @@ def check_extended_stdlib():
                 server.wait()
 
         timeout_threads_script = os.path.join(
-            worker_tmp, "serve_threads_timeout.skein")
+            worker_tmp, "serve_threads_timeout.ski")
         with open(timeout_threads_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2343,7 +2343,7 @@ def check_extended_stdlib():
             'let s = std.http.listen("127.0.0.1", 0);\n'
             'let srv = std.http.server({"socket": s, "model": std.server.Model.Threads, '
             '"strategy": std.server.Strategy.Dispatch, "protocol": std.http.Protocol.Auto, "workers": 1, '
-            '"entry": {"script": "missing.skein", "func": "handle"}, '
+            '"entry": {"script": "missing.ski", "func": "handle"}, '
             '"stream_request_body": true});\n'
             'srv.start();\n',
             stderr="stream_request_body requires reuse_port",
@@ -2367,7 +2367,7 @@ def check_extended_stdlib():
             'let srv = std.http.server({"model": std.server.Model.Threads, '
             '"strategy": std.server.Strategy.Dispatch, "protocol": std.http.Protocol.Auto, '
             '"listen": {"host": "127.0.0.1", "port": 0}, '
-            '"entry": {"script": "missing.skein", "func": "handle"}, '
+            '"entry": {"script": "missing.ski", "func": "handle"}, '
             '"workers": 1});\n'
             'let c = srv.capabilities();\n'
             'std.console.write(std.server.strategy_name(c["strategy"]) + ":" + str(c["http2"]) + ":" + '
@@ -2381,7 +2381,7 @@ def check_extended_stdlib():
                 'let srv = std.http.server({"model": std.server.Model.Threads, '
                 '"strategy": std.server.Strategy.ReusePort, "protocol": std.http.Protocol.Auto, '
                 '"listen": {"host": "127.0.0.1", "port": 0}, '
-                '"entry": {"script": "missing.skein", "func": "handle"}, '
+                '"entry": {"script": "missing.ski", "func": "handle"}, '
                 '"workers": 1, "stream_request_body": true});\n'
                 'let c = srv.capabilities();\n'
                 'std.console.write(std.server.strategy_name(c["strategy"]) + ":" + str(c["http2"]) + ":" + '
@@ -2395,7 +2395,7 @@ def check_extended_stdlib():
                 'let srv = std.http.server({"model": std.server.Model.Threads, '
                 '"strategy": std.server.Strategy.ReusePort, "protocol": std.http.Protocol.Auto, '
                 '"listen": {"host": "127.0.0.1", "port": 0}, '
-                '"entry": {"script": "missing.skein", "func": "handle"}, '
+                '"entry": {"script": "missing.ski", "func": "handle"}, '
                 '"workers": 1});\n',
                 stderr="reuse_port is not supported",
             )
@@ -2405,14 +2405,14 @@ def check_extended_stdlib():
             'let s = std.http.listen("127.0.0.1", 0);\n'
             'let srv = std.http.server({"socket": s, "model": std.server.Model.Threads, '
             '"strategy": std.server.Strategy.Dispatch, "protocol": std.http.Protocol.Auto, "workers": 1, '
-            '"entry": {"script": "missing.skein", "func": "handle"}, '
+            '"entry": {"script": "missing.ski", "func": "handle"}, '
             '"require": ["http2"]});\n'
             'srv.start();\n',
             stderr="missing capabilities: http2",
         )
 
         require_501_script = os.path.join(
-            worker_tmp, "serve_threads_require_501.skein")
+            worker_tmp, "serve_threads_require_501.ski")
         with open(require_501_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2458,7 +2458,7 @@ def check_extended_stdlib():
                 server.wait()
 
         require_warn_script = os.path.join(
-            worker_tmp, "serve_threads_require_warn.skein")
+            worker_tmp, "serve_threads_require_warn.ski")
         with open(require_warn_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2503,7 +2503,7 @@ def check_extended_stdlib():
                 server.wait()
 
         feature_script = os.path.join(
-            worker_tmp, "serve_threads_unsupported_features.skein")
+            worker_tmp, "serve_threads_unsupported_features.ski")
         with open(feature_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2556,7 +2556,7 @@ def check_extended_stdlib():
                 server.wait()
 
         stream_response_worker = os.path.join(
-            worker_tmp, "serve_threads_stream_response_worker.skein")
+            worker_tmp, "serve_threads_stream_response_worker.ski")
         with open(stream_response_worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2568,7 +2568,7 @@ def check_extended_stdlib():
         stream_response_worker_path = stream_response_worker.replace(
             "\\", "\\\\")
         stream_response_script = os.path.join(
-            worker_tmp, "serve_threads_stream_response.skein")
+            worker_tmp, "serve_threads_stream_response.ski")
         with open(stream_response_script, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -2621,7 +2621,7 @@ def check_extended_stdlib():
                     '{"shim_throw": {"result": "void", "args": []}}}\n'
                 )
             crash_threads_worker = os.path.join(
-                worker_tmp, "serve_threads_crash_worker.skein")
+                worker_tmp, "serve_threads_crash_worker.ski")
             with open(crash_threads_worker, "w",
                       encoding="utf-8") as handle:
                 handle.write(
@@ -2638,7 +2638,7 @@ def check_extended_stdlib():
                 )
             crash_threads_path = crash_threads_worker.replace("\\", "\\\\")
             crash_threads_script = os.path.join(
-                worker_tmp, "serve_threads_crash.skein")
+                worker_tmp, "serve_threads_crash.ski")
             with open(crash_threads_script, "w",
                       encoding="utf-8") as handle:
                 handle.write(
@@ -2693,7 +2693,7 @@ def check_extended_stdlib():
         reuse_supported = reuse_platform
         if reuse_supported:
             reuse_worker = os.path.join(
-                worker_tmp, "serve_threads_reuse_worker.skein")
+                worker_tmp, "serve_threads_reuse_worker.ski")
             with open(reuse_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -2706,7 +2706,7 @@ def check_extended_stdlib():
                 )
             reuse_worker_path = reuse_worker.replace("\\", "\\\\")
             reuse_script = os.path.join(
-                worker_tmp, "serve_threads_reuse.skein")
+                worker_tmp, "serve_threads_reuse.ski")
             with open(reuse_script, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -2777,7 +2777,7 @@ def check_extended_stdlib():
                     server.wait()
 
             sse_worker = os.path.join(
-                worker_tmp, "serve_threads_reuse_sse_worker.skein")
+                worker_tmp, "serve_threads_reuse_sse_worker.ski")
             with open(sse_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -2794,7 +2794,7 @@ def check_extended_stdlib():
                 )
             sse_worker_path = sse_worker.replace("\\", "\\\\")
             sse_script = os.path.join(
-                worker_tmp, "serve_threads_reuse_sse.skein")
+                worker_tmp, "serve_threads_reuse_sse.ski")
             with open(sse_script, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -2845,7 +2845,7 @@ def check_extended_stdlib():
                     server.wait()
 
             stream_worker = os.path.join(
-                worker_tmp, "serve_threads_stream_worker.skein")
+                worker_tmp, "serve_threads_stream_worker.ski")
             with open(stream_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -2861,7 +2861,7 @@ def check_extended_stdlib():
                 )
             stream_worker_path = stream_worker.replace("\\", "\\\\")
             stream_script = os.path.join(
-                worker_tmp, "serve_threads_stream.skein")
+                worker_tmp, "serve_threads_stream.ski")
             with open(stream_script, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -2925,7 +2925,7 @@ def check_extended_stdlib():
                     server.wait()
 
             maxconn_threads_worker = os.path.join(
-                worker_tmp, "maxconn_threads_worker.skein")
+                worker_tmp, "maxconn_threads_worker.ski")
             with open(maxconn_threads_worker, "w",
                       encoding="utf-8") as handle:
                 handle.write(
@@ -2938,7 +2938,7 @@ def check_extended_stdlib():
             maxconn_threads_path = maxconn_threads_worker.replace(
                 "\\", "\\\\")
             maxconn_process_worker = os.path.join(
-                worker_tmp, "maxconn_process_worker.skein")
+                worker_tmp, "maxconn_process_worker.ski")
             with open(maxconn_process_worker, "w",
                       encoding="utf-8") as handle:
                 handle.write(
@@ -2953,7 +2953,7 @@ def check_extended_stdlib():
 
             def run_connection_limit(label, mode, worker_path):
                 script = os.path.join(
-                    worker_tmp, f"maxconn_{mode}.skein")
+                    worker_tmp, f"maxconn_{mode}.ski")
                 model = ("threads" if mode == "threads"
                          else "processes")
                 model_literal = {
@@ -3055,7 +3055,7 @@ def check_extended_stdlib():
                 maxconn_process_path)
 
             ws_worker = os.path.join(
-                worker_tmp, "serve_ws_worker.skein")
+                worker_tmp, "serve_ws_worker.ski")
             with open(ws_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3071,7 +3071,7 @@ def check_extended_stdlib():
 
             def run_ws_case(label, source, wait_ready):
                 script = os.path.join(
-                    worker_tmp, "ws_" + label + ".skein")
+                    worker_tmp, "ws_" + label + ".ski")
                 with open(script, "w", encoding="utf-8") as handle:
                     handle.write(source)
                 server = subprocess.Popen(
@@ -3194,7 +3194,7 @@ def check_extended_stdlib():
                 True)
 
             h2c_worker = os.path.join(
-                worker_tmp, "serve_h2c_worker.skein")
+                worker_tmp, "serve_h2c_worker.ski")
             with open(h2c_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3207,7 +3207,7 @@ def check_extended_stdlib():
 
             def run_h2c_case(label, model):
                 script = os.path.join(
-                    worker_tmp, "h2c_" + label + ".skein")
+                    worker_tmp, "h2c_" + label + ".ski")
                 model_literal = {
                     "threads": "std.server.Model.Threads",
                     "processes": "std.server.Model.Processes",
@@ -3292,7 +3292,7 @@ def check_extended_stdlib():
                     capture_output=True, text=True)
                 assert cert_proc.returncode == 0, cert_proc.stderr
                 h2_script = os.path.join(
-                    worker_tmp, "serve_threads_h2_tls.skein")
+                    worker_tmp, "serve_threads_h2_tls.ski")
                 with open(h2_script, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
@@ -3357,7 +3357,7 @@ def check_extended_stdlib():
                         server.wait()
 
                 process_h2_script = os.path.join(
-                    worker_tmp, "serve_processes_h2_tls.skein")
+                    worker_tmp, "serve_processes_h2_tls.ski")
                 with open(process_h2_script, "w",
                           encoding="utf-8") as handle:
                     handle.write(
@@ -3427,20 +3427,20 @@ def check_extended_stdlib():
                 'let s = std.http.listen("127.0.0.1", 0);\n'
                 'let srv = std.http.server({"socket": s, "model": std.server.Model.Threads, '
                 '"strategy": std.server.Strategy.ReusePort, "protocol": std.http.Protocol.Auto, "workers": 1, '
-                '"entry": {"script": "missing.skein", "func": "handle"}});\n',
+                '"entry": {"script": "missing.ski", "func": "handle"}});\n',
                 stderr="reuse_port is not supported",
             )
 
         with tempfile.TemporaryDirectory() as deadlock_tmp:
             deadlock_worker = os.path.join(
-                deadlock_tmp, "deadlock_worker.skein")
+                deadlock_tmp, "deadlock_worker.ski")
             with open(deadlock_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
                     "func handle(payload) { return payload; }\n"
                 )
             deadlock_worker_path = deadlock_worker.replace("\\", "\\\\")
-            with open(os.path.join(deadlock_tmp, "deadlockpkg.skein"),
+            with open(os.path.join(deadlock_tmp, "deadlockpkg.ski"),
                       "w", encoding="utf-8") as handle:
                 handle.write(
                     "package deadlockpkg {\n"
@@ -3454,7 +3454,7 @@ def check_extended_stdlib():
                     "  pool.join();\n"
                     "}\n"
                 )
-            deadlock_main = os.path.join(deadlock_tmp, "main.skein")
+            deadlock_main = os.path.join(deadlock_tmp, "main.ski")
             with open(deadlock_main, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\nimport deadlockpkg;\n"
@@ -3474,7 +3474,7 @@ def check_extended_stdlib():
             assert proc.stdout.strip() == "7", proc.stdout
 
             spawn_worker = os.path.join(
-                deadlock_tmp, "deadlock_spawn_worker.skein")
+                deadlock_tmp, "deadlock_spawn_worker.ski")
             with open(spawn_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3483,7 +3483,7 @@ def check_extended_stdlib():
                     "}\n"
                 )
             spawn_worker_path = spawn_worker.replace("\\", "\\\\")
-            with open(os.path.join(deadlock_tmp, "spawnpkg.skein"),
+            with open(os.path.join(deadlock_tmp, "spawnpkg.ski"),
                       "w", encoding="utf-8") as handle:
                 handle.write(
                     "package spawnpkg {\n"
@@ -3494,7 +3494,7 @@ def check_extended_stdlib():
                     '  export let value = r["value"]["x"];\n'
                     "}\n"
                 )
-            spawn_main = os.path.join(deadlock_tmp, "spawn_main.skein")
+            spawn_main = os.path.join(deadlock_tmp, "spawn_main.ski")
             with open(spawn_main, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\nimport spawnpkg;\n"
@@ -3513,7 +3513,7 @@ def check_extended_stdlib():
             )
             assert proc.stdout.strip() == "42", proc.stdout
 
-            with open(os.path.join(deadlock_tmp, "threadpkg.skein"),
+            with open(os.path.join(deadlock_tmp, "threadpkg.ski"),
                       "w", encoding="utf-8") as handle:
                 handle.write(
                     "package threadpkg {\n"
@@ -3524,7 +3524,7 @@ def check_extended_stdlib():
                     "}\n"
                 )
             transfer_main = os.path.join(deadlock_tmp,
-                                         "thread_import_main.skein")
+                                         "thread_import_main.ski")
             with open(transfer_main, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3555,7 +3555,7 @@ def check_extended_stdlib():
             )
             assert proc.stdout.strip() == "17", proc.stdout
 
-            encode_path = os.path.join(deadlock_tmp, "encode_main.skein")
+            encode_path = os.path.join(deadlock_tmp, "encode_main.ski")
             with open(encode_path, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3571,7 +3571,7 @@ def check_extended_stdlib():
                     "std.entry.encode(make_worker()));\n"
                     'std.console.write("encoded");\n'
                 )
-            decode_path = os.path.join(deadlock_tmp, "decode_main.skein")
+            decode_path = os.path.join(deadlock_tmp, "decode_main.ski")
             with open(decode_path, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3592,7 +3592,7 @@ def check_extended_stdlib():
                 "thread encode failed: "
                 f"{enc.stdout!r} {enc.stderr!r}"
             )
-            os.remove(os.path.join(deadlock_tmp, "threadpkg.skein"))
+            os.remove(os.path.join(deadlock_tmp, "threadpkg.ski"))
             dec = subprocess.run(
                 [os.path.abspath(BIN), decode_path],
                 cwd=deadlock_tmp,
@@ -3607,7 +3607,7 @@ def check_extended_stdlib():
             assert dec.stdout.strip() == "17", dec.stdout
 
             typed_encode = os.path.join(deadlock_tmp,
-                                        "typed_encode_main.skein")
+                                        "typed_encode_main.ski")
             with open(typed_encode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3630,7 +3630,7 @@ def check_extended_stdlib():
                     "std.entry.encode(make_worker(p, e)));\n"
                 )
             typed_decode = os.path.join(deadlock_tmp,
-                                        "typed_decode_main.skein")
+                                        "typed_decode_main.ski")
             with open(typed_decode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3668,7 +3668,7 @@ def check_extended_stdlib():
             assert dec.stdout.strip() == "1:2:6:8", dec.stdout
 
             proto1_encode = os.path.join(deadlock_tmp,
-                                         "proto1_encode_main.skein")
+                                         "proto1_encode_main.ski")
             with open(proto1_encode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3697,7 +3697,7 @@ def check_extended_stdlib():
                     "std.entry.encode(make_worker(Counter { value: 7 })));\n"
                 )
             proto1_decode = os.path.join(deadlock_tmp,
-                                         "proto1_decode_main.skein")
+                                         "proto1_decode_main.ski")
             with open(proto1_decode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3735,7 +3735,7 @@ def check_extended_stdlib():
             assert dec.stdout.strip() == "108:112:113:113", dec.stdout
 
             proto3_encode = os.path.join(deadlock_tmp,
-                                         "proto3_encode_main.skein")
+                                         "proto3_encode_main.ski")
             with open(proto3_encode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3779,7 +3779,7 @@ def check_extended_stdlib():
                     "std.entry.encode(make_worker(box)));\n"
                 )
             proto3_decode = os.path.join(deadlock_tmp,
-                                         "proto3_decode_main.skein")
+                                         "proto3_decode_main.ski")
             with open(proto3_decode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3824,7 +3824,7 @@ def check_extended_stdlib():
             ), dec.stdout
 
             proto2_encode = os.path.join(deadlock_tmp,
-                                         "proto2_encode_main.skein")
+                                         "proto2_encode_main.ski")
             with open(proto2_encode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3844,7 +3844,7 @@ def check_extended_stdlib():
                     'std.fs.write_bytes("proto2_payload.bin", blob);\n'
                 )
             proto2_decode = os.path.join(deadlock_tmp,
-                                         "proto2_decode_main.skein")
+                                         "proto2_decode_main.ski")
             with open(proto2_decode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3900,7 +3900,7 @@ def check_extended_stdlib():
             )
 
             http_worker = os.path.join(
-                deadlock_tmp, "deadlock_http_worker.skein")
+                deadlock_tmp, "deadlock_http_worker.ski")
             with open(http_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -3909,7 +3909,7 @@ def check_extended_stdlib():
                     "}\n"
                 )
             http_worker_path = http_worker.replace("\\", "\\\\")
-            with open(os.path.join(deadlock_tmp, "httpservepkg.skein"),
+            with open(os.path.join(deadlock_tmp, "httpservepkg.ski"),
                       "w", encoding="utf-8") as handle:
                 handle.write(
                     "package httpservepkg {\n"
@@ -3925,7 +3925,7 @@ def check_extended_stdlib():
                     '  export let port = srv.listener["port"];\n'
                     "}\n"
                 )
-            http_main = os.path.join(deadlock_tmp, "http_main.skein")
+            http_main = os.path.join(deadlock_tmp, "http_main.ski")
             with open(http_main, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4158,7 +4158,7 @@ def check_extended_stdlib():
         )
 
         with tempfile.TemporaryDirectory() as thread_tmp:
-            thread_worker = os.path.join(thread_tmp, "thread_worker.skein")
+            thread_worker = os.path.join(thread_tmp, "thread_worker.ski")
             with open(thread_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "func handle(payload) {\n"
@@ -4186,7 +4186,7 @@ def check_extended_stdlib():
                 'pool.join();\n',
                 stdout_all=["r1=true:42", "r2=true:10", "fail=false"],
             )
-            heap_worker = os.path.join(thread_tmp, "heap_worker.skein")
+            heap_worker = os.path.join(thread_tmp, "heap_worker.ski")
             with open(heap_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4259,7 +4259,7 @@ def check_extended_stdlib():
             )
 
             message_worker = os.path.join(
-                thread_tmp, "thread_message_worker.skein")
+                thread_tmp, "thread_message_worker.ski")
             with open(message_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "func handle(payload) {\n"
@@ -4301,7 +4301,7 @@ def check_extended_stdlib():
                 stdout="p=42:hi|e=5|l=true:1:2|d=3:3|s=3:true|",
             )
             pool_cow_worker = os.path.join(
-                thread_tmp, "thread_pool_cow.skein")
+                thread_tmp, "thread_pool_cow.ski")
             with open(pool_cow_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "func handle(payload) {\n"
@@ -4331,7 +4331,7 @@ def check_extended_stdlib():
                 stdout_all=["child=99:42", "parent=1:7"],
             )
             stdio_worker = os.path.join(
-                thread_tmp, "thread_stdio_worker.skein")
+                thread_tmp, "thread_stdio_worker.ski")
             with open(stdio_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4374,7 +4374,7 @@ def check_extended_stdlib():
             assert "done" in proc.stdout, proc.stdout
 
             spawn_worker = os.path.join(
-                thread_tmp, "thread_spawn_worker.skein")
+                thread_tmp, "thread_spawn_worker.ski")
             with open(spawn_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4706,7 +4706,7 @@ def check_extended_stdlib():
             )
 
             channel_worker = os.path.join(
-                thread_tmp, "thread_channel_worker.skein")
+                thread_tmp, "thread_channel_worker.ski")
             with open(channel_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4819,7 +4819,7 @@ def check_extended_stdlib():
             )
 
             cow_worker = os.path.join(
-                thread_tmp, "thread_cow_worker.skein")
+                thread_tmp, "thread_cow_worker.ski")
             with open(cow_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4855,7 +4855,7 @@ def check_extended_stdlib():
                 stdout_all=["child=99:Zb:42", "parent=1:ab:1"],
             )
             cow_result_worker = os.path.join(
-                thread_tmp, "thread_cow_result_worker.skein")
+                thread_tmp, "thread_cow_result_worker.ski")
             with open(cow_result_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4941,7 +4941,7 @@ def check_extended_stdlib():
             )
 
             delay_worker = os.path.join(
-                thread_tmp, "thread_delay_worker.skein")
+                thread_tmp, "thread_delay_worker.ski")
             with open(delay_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -4997,7 +4997,7 @@ def check_extended_stdlib():
                 stdout_all=["index=1:11", "timeout=true"],
             )
 
-            slow_worker = os.path.join(thread_tmp, "thread_pool_slow.skein")
+            slow_worker = os.path.join(thread_tmp, "thread_pool_slow.ski")
             with open(slow_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -5026,7 +5026,7 @@ def check_extended_stdlib():
                             "workers=1:alive=1"],
             )
             cancel_worker = os.path.join(
-                thread_tmp, "thread_pool_cancel_worker.skein")
+                thread_tmp, "thread_pool_cancel_worker.ski")
             with open(cancel_worker, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
@@ -5122,7 +5122,7 @@ def check_extended_stdlib():
                         '{"shim_throw": {"result": "void", "args": []}}}\n'
                     )
                 crash_worker = os.path.join(
-                    thread_tmp, "thread_pool_crash.skein")
+                    thread_tmp, "thread_pool_crash.ski")
                 with open(crash_worker, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
@@ -5263,10 +5263,10 @@ def check_source_encoding():
     with tempfile.TemporaryDirectory() as tmp:
         app = os.path.join(tmp, "app")
         os.makedirs(app)
-        with open(os.path.join(app, "pkg.skein"), "wb") as handle:
+        with open(os.path.join(app, "pkg.ski"), "wb") as handle:
             handle.write('package pkg { export let value = "包"; }\n'
                          .encode("gbk"))
-        main_path = os.path.join(app, "main.skein")
+        main_path = os.path.join(app, "main.ski")
         with open(main_path, "wb") as handle:
             handle.write('import std;\nimport pkg;\nstd.console.write(pkg.value);\n'
                          .encode("gbk"))

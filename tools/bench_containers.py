@@ -413,7 +413,7 @@ def baseline_source(imports):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="./build/skein",
+    parser.add_argument("--bin", default="./build/ski",
                         help="path to the skein binary")
     parser.add_argument("--repeat", type=int, default=3,
                         help="timed runs per size (fastest is used)")

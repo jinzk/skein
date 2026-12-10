@@ -104,7 +104,7 @@ def measure(binary, source, env, runs):
 
 
 def main():
-    default_bin = "build/skein.exe" if os.name == "nt" else "build/skein"
+    default_bin = "build/ski.exe" if os.name == "nt" else "build/ski"
     parser = argparse.ArgumentParser()
     parser.add_argument("--bin", default=default_bin)
     parser.add_argument("--runs", type=int, default=12)

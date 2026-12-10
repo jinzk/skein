@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI tests for `skein mod init` and `skein get`."""
+"""CLI tests for `ski mod init` and `ski get`."""
 
 import os
 import shutil
@@ -82,7 +82,7 @@ def make_module_repo(root):
     git(repo, "config", "user.name", "Skein Test")
     write(
         repo,
-        "module.skein",
+        "module.ski",
         "module util {\n"
         "  export package json;\n"
         "  export package json as api;\n"
@@ -90,7 +90,7 @@ def make_module_repo(root):
     )
     write(
         repo,
-        "json.skein",
+        "json.ski",
         "package json {\n  export func answer() { return 42; }\n}\n",
     )
     git(repo, "add", "-A")
@@ -153,7 +153,7 @@ def run_cases():
 
         main = write(
             project,
-            "main.skein",
+            "main.ski",
             'import std;\nimport "example.test/util/json";\nstd.console.write_line(json.answer());\n',
         )
         executed = run_skein([main], env=env, cwd=project)
@@ -162,7 +162,7 @@ def run_cases():
 
         alias_main = write(
             project,
-            "alias.skein",
+            "alias.ski",
             'import std;\nimport "example.test/util/api";\nstd.console.write_line(api.answer());\n',
         )
         alias_executed = run_skein([alias_main], env=env, cwd=project)
@@ -171,7 +171,7 @@ def run_cases():
 
         selective_main = write(
             project,
-            "selective.skein",
+            "selective.ski",
             'import std;\nimport {answer} from "example.test/util/json";\n'
             "std.console.write_line(answer());\n",
         )
@@ -227,7 +227,7 @@ def run_cases():
             assert handle.read() == download_mod
         download_main = write(
             download_project,
-            "main.skein",
+            "main.ski",
             'import std;\nimport "example.test/util/json";\nstd.console.write_line(json.answer());\n',
         )
         download_run = run_skein(
@@ -277,7 +277,7 @@ def run_cases():
         write(offline, "skein.mod", f"module example.test/app\nrequire {MODULE} {TAG}\n")
         offline_main = write(
             offline,
-            "main.skein",
+            "main.ski",
             'import std;\nimport "example.test/util/json" as json;\nstd.console.write_line("ok");\n',
         )
         offline_env = env.copy()
@@ -293,7 +293,7 @@ def run_cases():
         write(nodeps, "skein.mod", "module example.test/nodeps\n")
         nodeps_main = write(
             nodeps,
-            "main.skein",
+            "main.ski",
             'import std;\nimport "example.test/util/json" as json;\nstd.console.write_line("unreachable");\n',
         )
         missing = run_skein([nodeps_main], env=env, cwd=nodeps)
@@ -302,7 +302,7 @@ def run_cases():
         assert not os.path.exists(os.path.join(nodeps, "skein.sum"))
 
         cached_source = os.path.join(
-            root, "cache", "example.test", TAG, "util", "json.skein")
+            root, "cache", "example.test", TAG, "util", "json.ski")
         write(cached_source, "", "package json { export func answer() { return -1; } }\n")
         tampered = run_skein([main], env=env, cwd=project)
         assert tampered.returncode != 0, tampered.stdout
@@ -313,7 +313,7 @@ def run_cases():
         assert "checksum mismatch" in verify_tampered.stderr, (
             verify_tampered.stderr)
 
-        # `skein get` must not heal a checksum mismatch by rewriting skein.sum.
+        # `ski get` must not heal a checksum mismatch by rewriting skein.sum.
         with open(sum_path, encoding="utf-8") as handle:
             good_sum = handle.read()
         refused = run_skein(
@@ -351,7 +351,7 @@ def run_cases():
 
         invalid = write(
             root,
-            "invalid.skein",
+            "invalid.ski",
             'import std;\nimport "util";\nstd.console.write_line("unreachable");\n',
         )
         invalid_run = run_skein([invalid], env=env)
@@ -382,7 +382,7 @@ def run_cases():
             git(repo, "init", "-q")
             git(repo, "config", "user.email", "test@example.com")
             git(repo, "config", "user.name", "Skein Test")
-            write(repo, "module.skein", skeleton)
+            write(repo, "module.ski", skeleton)
             if modfile:
                 write(repo, "skein.mod", modfile)
             if extra:
@@ -396,13 +396,13 @@ def run_cases():
         c_repo = dep_repo(
             "c", "example.test/c",
             "module c {\n  export package value;\n}\n",
-            {"value.skein": "package value {}\n"},
+            {"value.ski": "package value {}\n"},
         )
 
         def tag_value(repo, version, value):
             write(
                 repo,
-                "value.skein",
+                "value.ski",
                 f"package value {{ export func get() {{ return {value}; }} }}\n",
             )
             git(repo, "add", "-A")
@@ -415,7 +415,7 @@ def run_cases():
         a_repo = dep_repo(
             "a", "example.test/a",
             "module a {\n  export package dep;\n}\n",
-            {"dep.skein": "package dep { export func get() { return 1; } }\n"},
+            {"dep.ski": "package dep { export func get() { return 1; } }\n"},
             "require example.test/c v1.0.0\n",
         )
         git(a_repo, "tag", "v1.0.0")
@@ -423,7 +423,7 @@ def run_cases():
         b_repo = dep_repo(
             "b", "example.test/b",
             "module b {\n  export package dep;\n}\n",
-            {"dep.skein": "package dep { export func get() { return 2; } }\n"},
+            {"dep.ski": "package dep { export func get() { return 2; } }\n"},
             "require example.test/c v1.2.0\n",
         )
         git(b_repo, "tag", "v1.0.0")
@@ -451,7 +451,7 @@ def run_cases():
 
         diamond_main = write(
             diamond_project,
-            "main.skein",
+            "main.ski",
             'import std;\nimport "example.test/c/value";\nstd.console.write_line(value.get());\n',
         )
         diamond_run = run_skein([diamond_main], env=diamond_env, cwd=diamond_project)
@@ -462,7 +462,7 @@ def run_cases():
         v2_repo = dep_repo(
             "c-v2", "example.test/c/v2",
             "module c {\n  export package value;\n}\n",
-            {"value.skein": "package value { export func get() { return 20; } }\n"},
+            {"value.ski": "package value { export func get() { return 20; } }\n"},
         )
         git(v2_repo, "tag", "v2.0.0")
         v2_env = diamond_env.copy()
@@ -478,7 +478,7 @@ def run_cases():
         assert "require example.test/c/v2 v2.0.0\n" in v2_mod, v2_mod
         v2_main = write(
             diamond_project,
-            "v2main.skein",
+            "v2main.ski",
             'import std;\nimport "example.test/c/v2/value";\nstd.console.write_line(value.get());\n',
         )
         v2_run = run_skein([v2_main], env=v2_env, cwd=diamond_project)
@@ -494,12 +494,12 @@ def run_cases():
         git(mirror_repo, "config", "user.name", "Skein Test")
         write(
             mirror_repo,
-            "module.skein",
+            "module.ski",
             "module util {\n  export package json;\n}\n",
         )
         write(
             mirror_repo,
-            "json.skein",
+            "json.ski",
             "package json {\n  export func answer() { return 7; }\n}\n",
         )
         git(mirror_repo, "add", "-A")
@@ -524,7 +524,7 @@ def run_cases():
         assert templated.returncode == 0, templated.stderr
         template_main = write(
             template_project,
-            "main.skein",
+            "main.ski",
             'import std;\nimport "example.test/util/json";\nstd.console.write_line(json.answer());\n',
         )
         template_run = run_skein(
@@ -557,7 +557,7 @@ def run_cases():
         assert versioned.returncode == 0, versioned.stderr
         version_main = write(
             version_project,
-            "main.skein",
+            "main.ski",
             'import std;\nimport "example.test/util/json";\nstd.console.write_line(json.answer());\n',
         )
         version_run = run_skein(
@@ -581,12 +581,12 @@ def run_cases():
         git(lock_repo, "config", "user.name", "Skein Test")
         write(
             lock_repo,
-            "module.skein",
+            "module.ski",
             "module util {\n  export package json;\n}\n",
         )
         write(
             lock_repo,
-            "json.skein",
+            "json.ski",
             "package json { export func answer() { return 9; } }\n",
         )
         git(lock_repo, "add", "-A")
@@ -634,7 +634,7 @@ def run_cases():
         assert child.returncode == 0, child_err
         assert os.path.exists(
             os.path.join(lock_cache, "example.test", TAG, "util",
-                         "json.skein"))
+                         "json.ski"))
 
         # A configured timeout turns a blocked lock into a hard failure.
         timeout_env = lock_env.copy()
@@ -669,7 +669,7 @@ def run_cases():
         assert os.path.exists(os.path.join(shared_project, "skein.sum"))
 
         # The project lock serializes writers of skein.mod / skein.sum.
-        project_lock_path = os.path.join(lock_project, ".skein", "lock")
+        project_lock_path = os.path.join(lock_project, ".ski", "lock")
         os.makedirs(os.path.dirname(project_lock_path), exist_ok=True)
         with open(project_lock_path, "wb") as lock_file:
             lock_file.write(b"0")
@@ -729,12 +729,12 @@ def run_cases():
         git(transaction_valid, "config", "user.name", "Skein Test")
         write(
             transaction_valid,
-            "module.skein",
+            "module.ski",
             "module z {\n  export package json;\n}\n",
         )
         write(
             transaction_valid,
-            "json.skein",
+            "json.ski",
             "package json { export func answer() { return 1; } }\n",
         )
         git(transaction_valid, "add", "-A")
@@ -790,7 +790,7 @@ def run_cases():
         assert os.path.exists(
             os.path.join(transaction_project, "skein.sum"))
 
-        # `skein mod clean` only touches the cache root.
+        # `ski mod clean` only touches the cache root.
         clean_cache = os.path.join(root, "clean-cache")
         marker = write(clean_cache, "stale/marker", "x")
         clean_env = os.environ.copy()
@@ -884,7 +884,7 @@ def run_cases():
         ready_skein = ready.replace(os.sep, "/")
         holder = write(
             download_project,
-            "holder.skein",
+            "holder.ski",
             'import std;\n'
             'import "example.test/util/json";\n'
             f'std.fs.write_text("{ready_skein}", "ready", {{"encoding": "utf-8"}});\n'

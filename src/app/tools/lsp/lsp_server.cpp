@@ -100,7 +100,7 @@ std::string uri_to_path(const std::string &uri) {
     if (!starts_with(uri, "file://"))
         return uri;
     std::string path = percent_decode(uri.substr(7));
-    /* file://localhost/D:/file.skein and file:///D:/file.skein are both used. */
+    /* file://localhost/D:/file.ski and file:///D:/file.ski are both used. */
     if (starts_with(path, "localhost/"))
         path.erase(0, 10);
 #ifdef _WIN32
@@ -697,7 +697,7 @@ public:
             if (status == json_rpc::ReadStatus::Eof)
                 break;
             if (status == json_rpc::ReadStatus::Error) {
-                std::fprintf(stderr, "skein lsp: %s\n", error.c_str());
+                std::fprintf(stderr, "ski lsp: %s\n", error.c_str());
                 send_error(json::null(), -32700, error);
                 continue;
             }
@@ -806,12 +806,12 @@ private:
         const std::string payload = json::stringify(message, error);
         freeval(message);
         if (!error.empty()) {
-            std::fprintf(stderr, "skein lsp: cannot encode response: %s\n",
+            std::fprintf(stderr, "ski lsp: cannot encode response: %s\n",
                          error.c_str());
             return;
         }
         if (!json_rpc::write_message(output_, payload, error))
-            std::fprintf(stderr, "skein lsp: %s\n", error.c_str());
+            std::fprintf(stderr, "ski lsp: %s\n", error.c_str());
     }
 
     analysis_options analysis_options_for(const std::string &uri) const {
@@ -913,7 +913,7 @@ private:
             }
             json::set(diagnostic, "severity", json::integer(severity));
             json::set(diagnostic, "code", json::string(record.code));
-            json::set(diagnostic, "source", json::string("skein"));
+            json::set(diagnostic, "source", json::string("ski"));
             json::set(diagnostic, "message", json::string(record.message));
             if (!record.related.empty()) {
                 value_t *related = json::array();
@@ -994,7 +994,7 @@ private:
         json::set(capabilities, "workspace", workspace);
 
         value_t *server_info = json::object();
-        json::set(server_info, "name", json::string("skein"));
+        json::set(server_info, "name", json::string("ski"));
         json::set(server_info, "version", json::string("1.0.0"));
 
         value_t *result = json::object();
@@ -1273,7 +1273,7 @@ private:
         std::string formatted;
         std::string error;
         if (!skein::formatter::format_source(document->text, formatted, error)) {
-            std::fprintf(stderr, "skein lsp: formatting failed: %s\n",
+            std::fprintf(stderr, "ski lsp: formatting failed: %s\n",
                          error.c_str());
             return edits;
         }
@@ -1281,12 +1281,12 @@ private:
         analysis_options options = analysis_options_for(uri);
         options.typecheck_mode = skein::typecheck::Mode::Off;
         /* Formatting is syntax-only: do not pull in imported packages while
-         * validating the formatted text, matching `skein fmt`. */
+         * validating the formatted text, matching `ski fmt`. */
         options.resolve_macros = false;
         analysis_result validation = analyze_source_text(formatted, options);
         if (validation.error_count != 0) {
             std::fprintf(stderr,
-                         "skein lsp: formatted output failed parse validation\n");
+                         "ski lsp: formatted output failed parse validation\n");
             return edits;
         }
 
@@ -1461,7 +1461,7 @@ private:
         std::string error;
         value_t *root = json_parse_text(payload, error);
         if (!root) {
-            std::fprintf(stderr, "skein lsp: invalid JSON: %s\n", error.c_str());
+            std::fprintf(stderr, "ski lsp: invalid JSON: %s\n", error.c_str());
             send_error(json::null(), -32700, "Parse error");
             return;
         }

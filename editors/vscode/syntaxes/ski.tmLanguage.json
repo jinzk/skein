@@ -1,0 +1,289 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Ski",
+  "scopeName": "source.ski",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#chars" },
+    { "include": "#declarations" },
+    { "include": "#typeNames" },
+    { "include": "#enumMembers" },
+    { "include": "#numbers" },
+    { "include": "#std" },
+    { "include": "#decorators" },
+    { "include": "#labels" },
+    { "include": "#placeholders" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#types" },
+    { "include": "#builtins" },
+    { "include": "#functionCalls" },
+    { "include": "#methodCalls" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.ski",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.ski",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.ski",
+              "match": "\\\\(?:[ntr\\\\\"'0]|u[0-9A-Fa-f]{4}|u\\{[0-9A-Fa-f]{1,6}\\})"
+            }
+          ]
+        }
+      ]
+    },
+    "chars": {
+      "patterns": [
+        {
+          "name": "string.quoted.single.ski",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.ski",
+              "match": "\\\\(?:[ntr\\\\\"'0]|u[0-9A-Fa-f]{4}|u\\{[0-9A-Fa-f]{1,6}\\})"
+            }
+          ]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(impl)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)\\s+(for)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "storage.type.ski" },
+            "2": { "name": "entity.name.type.ski" },
+            "3": { "name": "keyword.other.ski" },
+            "4": { "name": "entity.name.type.ski" }
+          }
+        },
+        {
+          "match": "\\b(func)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "storage.type.function.ski" },
+            "2": { "name": "entity.name.function.ski" }
+          }
+        },
+        {
+          "match": "\\b(struct|enum|proto|impl|package|extern)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "storage.type.ski" },
+            "2": { "name": "entity.name.type.ski" }
+          }
+        }
+      ]
+    },
+    "typeNames": {
+      "patterns": [
+        {
+          "match": "\\b([A-Z][\\p{L}\\p{N}_]*)\\s*(?=\\{)",
+          "captures": {
+            "1": { "name": "entity.name.type.ski" }
+          }
+        }
+      ]
+    },
+    "enumMembers": {
+      "patterns": [
+        {
+          "match": "\\b([A-Z][\\p{L}\\p{N}_]*)\\.([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": { "name": "entity.name.type.ski" },
+            "2": { "name": "variable.other.enummember.ski" }
+          }
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.ski",
+          "match": "\\b0[xX][0-9A-Fa-f_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.ski",
+          "match": "\\b0[bB][01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.octal.ski",
+          "match": "\\b0[oO][0-7_]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.ski",
+          "match": "\\b\\d[0-9_]*\\.(?!\\.)(?:[0-9_]*)(?:[eE][+-]?[0-9_]+)?|\\b\\d[0-9_]*[eE][+-]?[0-9_]+\\b|\\B\\.\\d[0-9_]*(?:[eE][+-]?[0-9_]+)?"
+        },
+        {
+          "name": "constant.numeric.integer.ski",
+          "match": "\\b\\d[0-9_]*\\b"
+        }
+      ]
+    },
+    "std": {
+      "patterns": [
+        {
+          "match": "\\b(std)(?:\\.([a-z_][a-z0-9_]*))?(?:\\.([a-z_][a-z0-9_]*))?\\b",
+          "captures": {
+            "1": { "name": "support.namespace.ski" },
+            "2": { "name": "support.module.ski" },
+            "3": { "name": "support.function.ski" }
+          }
+        }
+      ]
+    },
+    "decorators": {
+      "patterns": [
+        {
+          "match": "@[\\p{L}_][\\p{L}\\p{N}_]*",
+          "name": "entity.name.function.decorator.ski"
+        }
+      ]
+    },
+    "labels": {
+      "patterns": [
+        {
+          "match": "^\\s*([\\p{L}_][\\p{L}\\p{N}_]*)\\s*(:)",
+          "captures": {
+            "1": { "name": "entity.name.label.ski" },
+            "2": { "name": "punctuation.separator.ski" }
+          }
+        }
+      ]
+    },
+    "placeholders": {
+      "patterns": [
+        {
+          "name": "variable.parameter.placeholder.ski",
+          "match": "\\$[1-9](?![0-9])|\\$(?![0-9{])"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.ski",
+          "match": "\\b(?:if|else|while|do|for|switch|case|default|match|return|break|continue|goto|fail|on|error|recover|pass|yield|defer|launch|wait)\\b"
+        },
+        {
+          "name": "keyword.other.ski",
+          "match": "\\b(?:let|const|func|struct|impl|proto|enum|extern|package|import|include|export|as|is|in)\\b"
+        },
+        {
+          "name": "variable.language.ski",
+          "match": "\\bself\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.ski",
+          "match": "\\b(?:true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.ski",
+          "match": "\\bnull\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.primitive.ski",
+          "match": "\\b(?:any|int|float|number|bool|string|char|byte|bytes|list|dict|deque|heap|set|function|builtin|callable|userdata|result|error|task|generator|socket|listener|websocket|stream|pair|tuple|union)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.ski",
+          "match": "\\b(?:len|range|print|println|input|str|kind_of|type_name|type_package|type_module_name|type_source)\\b"
+        }
+      ]
+    },
+    "functionCalls": {
+      "patterns": [
+        {
+          "match": "\\b([\\p{L}_][\\p{L}\\p{N}_]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.ski" }
+          }
+        }
+      ]
+    },
+    "methodCalls": {
+      "patterns": [
+        {
+          "match": "\\.([\\p{L}_][\\p{L}\\p{N}_]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "entity.name.function.ski" }
+          }
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.ski",
+          "match": "\\|>|==|!=|<>|<=|>=|&&|\\|\\||\\+\\+|--|\\+=|-=|\\*=|/=|%=|<<|>>|->|=>|\\.\\.\\.?|\\?\\?|##"
+        },
+        {
+          "name": "keyword.operator.arithmetic.ski",
+          "match": "[+\\-*/%]"
+        },
+        {
+          "name": "keyword.operator.bitwise.ski",
+          "match": "[&|^~]"
+        },
+        {
+          "name": "keyword.operator.comparison.ski",
+          "match": "[<>!]"
+        },
+        {
+          "name": "keyword.operator.assignment.ski",
+          "match": "="
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.section.block.ski",
+          "match": "[{}]"
+        },
+        {
+          "name": "punctuation.section.brackets.ski",
+          "match": "[\\[\\]]"
+        },
+        {
+          "name": "punctuation.section.parens.ski",
+          "match": "[()]"
+        },
+        {
+          "name": "punctuation.separator.ski",
+          "match": "[,;:]"
+        },
+        {
+          "name": "punctuation.accessor.ski",
+          "match": "\\."
+        }
+      ]
+    }
+  }
+}

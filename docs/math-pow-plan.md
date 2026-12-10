@@ -24,7 +24,7 @@ std.math.ipow(base: int, exp: int) -> int
 
 ## 分层错误策略
 
-Skein 采用“运算符严格、数学库 IEEE”的分层策略。
+Ski 采用“运算符严格、数学库 IEEE”的分层策略。
 
 | 场景 | 行为 |
 | --- | --- |
@@ -129,7 +129,7 @@ float 目标                    -> IEEE float
 
 示例：
 
-```skein
+```ski
 let a: int = 2;
 a **= 3;        // 8
 

@@ -31,7 +31,7 @@ static void check(const char *text, const char *expected,
                   bool allow_named_generic = false) {
     std::vector<struct type_constraint *> types;
     std::string error;
-    bool ok = parse_type_list_text(text, "test.skein", types, error,
+    bool ok = parse_type_list_text(text, "test.ski", types, error,
                                    allow_named_generic);
     if (!ok) {
         std::fprintf(stderr, "FAIL: parse %s: %s\n", text, error.c_str());
@@ -54,7 +54,7 @@ static void check(const char *text, const char *expected,
 static void check_list(const char *text, size_t expected_count) {
     std::vector<struct type_constraint *> types;
     std::string error;
-    bool ok = parse_type_list_text(text, "test.skein", types, error);
+    bool ok = parse_type_list_text(text, "test.ski", types, error);
     expect(ok, "type list should parse");
     expect(types.size() == expected_count, "unexpected type count");
     free_types(types);
@@ -63,7 +63,7 @@ static void check_list(const char *text, size_t expected_count) {
 static void check_error(const char *text) {
     std::vector<struct type_constraint *> types;
     std::string error;
-    bool ok = parse_type_list_text(text, "test.skein", types, error);
+    bool ok = parse_type_list_text(text, "test.ski", types, error);
     if (ok)
         std::fprintf(stderr, "FAIL: invalid type accepted: %s\n", text);
     expect(!ok, "invalid type text should fail");

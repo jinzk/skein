@@ -9,8 +9,8 @@ it stops on its own and join() returns an exact served count.
 With --check-rate and/or --baseline it also acts as a regression gate.
 
 Usage:
-    python tools/bench_http.py --bin build-msys2-jit-mi2/skein.exe
-    python tools/bench_http.py --bin ./skein --mode processes --strategy reuse_port
+    python tools/bench_http.py --bin build-msys2-jit-mi2/ski.exe
+    python tools/bench_http.py --bin ./ski --mode processes --strategy reuse_port
 """
 
 import argparse
@@ -141,9 +141,9 @@ def percentile(values, fraction):
 def run_case(binary, mode, workers, requests, concurrency, strategy,
              timeout):
     with tempfile.TemporaryDirectory() as tmp:
-        worker_path = os.path.join(tmp, "bench_worker.skein")
+        worker_path = os.path.join(tmp, "bench_worker.ski")
         write_worker(worker_path)
-        server_path = os.path.join(tmp, "bench_server.skein")
+        server_path = os.path.join(tmp, "bench_server.ski")
         with open(server_path, "w", encoding="utf-8") as handle:
             handle.write(build_server(
                 mode, workers, requests, strategy, worker_path))
@@ -406,7 +406,7 @@ def read_tree_rss(pid):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="./skein",
+    parser.add_argument("--bin", default="./ski",
                         help="path to the skein interpreter")
     parser.add_argument("--mode", choices=["threads", "processes", "both"],
                         default="both", help="server mode to benchmark")

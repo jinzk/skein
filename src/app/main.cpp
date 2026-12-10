@@ -128,7 +128,7 @@ int main(int argc, char **argv) {
             typecheck_mode = parsed;
         else
             std::fprintf(stderr,
-                         "skein: invalid SKEIN_TYPECHECK value '%s'; "
+                         "ski: invalid SKEIN_TYPECHECK value '%s'; "
                          "using warn\n",
                          env_mode);
     }
@@ -145,7 +145,7 @@ int main(int argc, char **argv) {
 
     std::string module_error;
     if (!builtins_register_modules(module_error)) {
-        std::fprintf(stderr, "skein: %s\n", module_error.c_str());
+        std::fprintf(stderr, "ski: %s\n", module_error.c_str());
         return 1;
     }
     skein::startup_profile::mark("builtin_modules");
@@ -160,17 +160,17 @@ int main(int argc, char **argv) {
 #ifdef SKEIN_ENABLE_FFI
             if (i + 2 >= args.size()) {
                 std::fprintf(stderr,
-                             "usage: skein --check-ffi <library> <manifest>\n");
+                             "usage: ski --check-ffi <library> <manifest>\n");
                 return 2;
             }
             std::string check_error;
             int check_code = ffi_check::run_check(args[i + 1], args[i + 2],
                                                   check_error);
             if (check_code != 0 && !check_error.empty())
-                std::fprintf(stderr, "skein: %s\n", check_error.c_str());
+                std::fprintf(stderr, "ski: %s\n", check_error.c_str());
             return check_code;
 #else
-            std::fprintf(stderr, "skein: built without FFI support\n");
+            std::fprintf(stderr, "ski: built without FFI support\n");
             return 2;
 #endif
         }
@@ -181,14 +181,14 @@ int main(int argc, char **argv) {
             std::string gen_error;
             int code = skein::run_ffi_gen(gen_args, gen_error);
             if (code != 0 && !gen_error.empty())
-                std::fprintf(stderr, "skein: %s\n", gen_error.c_str());
+                std::fprintf(stderr, "ski: %s\n", gen_error.c_str());
             return code;
         }
     }
     skein::startup_profile::mark("pre_scan");
 
     const char *program =
-        args.empty() || args[0].empty() ? "skein" : args[0].c_str();
+        args.empty() || args[0].empty() ? "ski" : args[0].c_str();
 
     if (args.size() > 1 && args[1] == "get")
         return run_get_tool(args, program);
@@ -455,7 +455,7 @@ int main(int argc, char **argv) {
         std::string result;
         std::string error;
         if (!thread_run_entry_request(request, result, error)) {
-            std::fprintf(stderr, "skein: %s\n", error.c_str());
+            std::fprintf(stderr, "ski: %s\n", error.c_str());
             return 1;
         }
         std::fwrite(result.data(), 1, result.size(), stdout);

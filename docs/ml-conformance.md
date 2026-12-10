@@ -29,20 +29,20 @@ L5 User / Models     用户包；核心不提供模型运行时
 测试入口：
 
 ```text
-tests/skein/tensor.skein        tensor core、布局、逐元素、排序、序列化
-tests/skein/linalg.skein        LU / QR / SVD / Cholesky / lstsq / 复数封装
-tests/skein/nn.skein            NN 原语、参考层、量化、state_dict
-examples/llm/llm_test.skein     examples/llm 解码、KV cache、beam search、Transformer 运行时
-tests/skein/ml_conformance.skein dtype / stride / error / 后端默认语义矩阵
-tests/skein/tensor_plugin.skein 插件 ABI、bound op、backend 列表
-tests/skein/openblas_plugin.skein OpenBLAS/LAPACK 后端选择
+tests/skein/tensor.ski        tensor core、布局、逐元素、排序、序列化
+tests/skein/linalg.ski        LU / QR / SVD / Cholesky / lstsq / 复数封装
+tests/skein/nn.ski            NN 原语、参考层、量化、state_dict
+examples/llm/llm_test.ski     examples/llm 解码、KV cache、beam search、Transformer 运行时
+tests/skein/ml_conformance.ski dtype / stride / error / 后端默认语义矩阵
+tests/skein/tensor_plugin.ski 插件 ABI、bound op、backend 列表
+tests/skein/openblas_plugin.ski OpenBLAS/LAPACK 后端选择
 ```
 
 运行：
 
 ```text
-python tests/test_skein.py build/skein.exe
-python tests/test_skein.py build/skein.exe  # SKEIN_TEST_ONLY_MODULES=tensor
+python tests/test_skein.py build/ski.exe
+python tests/test_skein.py build/ski.exe  # SKEIN_TEST_ONLY_MODULES=tensor
 ```
 
 ## 3. dtype 矩阵
@@ -128,13 +128,13 @@ tensor.unsupported_dtype
 脚本：
 
 ```text
-tools/bench_ml.skein
+tools/bench_ml.ski
 ```
 
 运行：
 
 ```text
-build/skein.exe tools/bench_ml.skein --iterations 5 --check
+build/ski.exe tools/bench_ml.ski --iterations 5 --check
 ```
 
 覆盖：

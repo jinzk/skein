@@ -2331,7 +2331,7 @@ std::string parser::render(const options &o, const std::string &source_hash) {
     out << "  \"ffi\": 1,\n";
     out << "  \"library\": " << json_string(o.module) << ",\n";
     out << "  \"generated\": {\n";
-    out << "    \"tool\": \"skein --ffi-gen\",\n";
+    out << "    \"tool\": \"ski --ffi-gen\",\n";
     out << "    \"version\": 1,\n";
     out << "    \"headers\": [";
     for (size_t i = 0; i < o.headers.size(); ++i) {
@@ -2519,7 +2519,7 @@ std::string default_module(const std::string &header) {
 
 void print_usage() {
     std::printf(
-        "usage: skein --ffi-gen --header <file.h> [options]\n"
+        "usage: ski --ffi-gen --header <file.h> [options]\n"
         "\n"
         "  --header <path>       header to translate (repeatable; first is the\n"
         "                        preprocessor input, others are pre-included)\n"
@@ -2611,7 +2611,7 @@ int run_ffi_gen(const std::vector<std::string> &args, std::string &error) {
     std::string abi_warning;
     probe_abi(o, abi, abi_warning);
     if (!abi_warning.empty())
-        std::fprintf(stderr, "skein --ffi-gen: warning: %s\n",
+        std::fprintf(stderr, "ski --ffi-gen: warning: %s\n",
                      abi_warning.c_str());
 
     std::vector<token> tokens;
@@ -2640,7 +2640,7 @@ int run_ffi_gen(const std::vector<std::string> &args, std::string &error) {
     std::string manifest = p.render(o, hash_buffer);
 
     for (const std::string &warning : p.warnings())
-        std::fprintf(stderr, "skein --ffi-gen: warning: %s\n",
+        std::fprintf(stderr, "ski --ffi-gen: warning: %s\n",
                      warning.c_str());
     if (p.fatal()) {
         error = "header contains unsupported declarations";

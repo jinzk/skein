@@ -149,7 +149,7 @@ def run_cases():
                 handle.write(text)
             return path
 
-        write("privpkg.skein",
+        write("privpkg.ski",
               "package privpkg {\n"
               "  export struct Box {\n"
               "    _value: int;\n"
@@ -177,7 +177,7 @@ def run_cases():
               "    };\n"
               "  }\n"
               "}\n")
-        ok = write("ok.skein",
+        ok = write("ok.ski",
                    "import std;\n"
                    "import privpkg;\n"
                    "let box = privpkg.make(3);\n"
@@ -194,7 +194,7 @@ def run_cases():
             ("_value", "std.console.write_line(box._value);\n"),
             ("_secret", "std.console.write_line(box._secret());\n"),
         ):
-            bad = write("bad_" + member.lstrip("_") + ".skein",
+            bad = write("bad_" + member.lstrip("_") + ".ski",
                         "import std;\n"
                         "import privpkg;\n"
                         "let box = privpkg.make(3);\n" + source)
@@ -202,7 +202,7 @@ def run_cases():
             assert proc.returncode == 1, proc.stdout
             assert "private member " + member in proc.stderr, proc.stderr
 
-        bad = write("bad_intermediate.skein",
+        bad = write("bad_intermediate.ski",
                     "import privpkg;\n"
                     "let outer = privpkg.make_outer();\n"
                     "outer._inner.x = 3;\n")

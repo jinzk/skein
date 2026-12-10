@@ -5,5 +5,5 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("auth.skein")
-    run_skein("password.skein")
+    run_skein("auth.ski")
+    run_skein("password.ski")

@@ -148,18 +148,18 @@ def run_case(binary, name, workers, tmp):
     case = CASES[name]
     script = case["script"]
     if script in ("pool_seq", "pool_batch"):
-        worker = os.path.join(tmp, f"{name}_worker.skein")
+        worker = os.path.join(tmp, f"{name}_worker.ski")
         write_text(worker, pool_worker_source())
-        driver = os.path.join(tmp, f"{name}.skein")
+        driver = os.path.join(tmp, f"{name}.ski")
         write_text(driver, pool_driver_source(
             worker, workers, case["jobs"], script == "pool_batch"))
         units = case["jobs"]
     elif script == "channel":
-        driver = os.path.join(tmp, "channel.skein")
+        driver = os.path.join(tmp, "channel.ski")
         write_text(driver, channel_driver_source(case["messages"]))
         units = case["messages"]
     else:
-        driver = os.path.join(tmp, "spawn.skein")
+        driver = os.path.join(tmp, "spawn.ski")
         write_text(driver, spawn_driver_source(case["threads"]))
         units = case["threads"]
 
@@ -223,7 +223,7 @@ def load_baseline(path):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="./build/skein")
+    parser.add_argument("--bin", default="./build/ski")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--json", action="store_true")

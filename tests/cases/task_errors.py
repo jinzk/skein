@@ -392,7 +392,7 @@ def run_cases():
                     "in <anonymous>() called from line 2"],
     )
     with tempfile.TemporaryDirectory() as thread_tmp:
-        thread_worker = os.path.join(thread_tmp, "worker.skein")
+        thread_worker = os.path.join(thread_tmp, "worker.ski")
         with open(thread_worker, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(
                 "import std;\n"
@@ -412,7 +412,7 @@ def run_cases():
                         "in main() called from"],
         )
     with tempfile.TemporaryDirectory() as tuple_thread_tmp:
-        tuple_worker = os.path.join(tuple_thread_tmp, "worker.skein")
+        tuple_worker = os.path.join(tuple_thread_tmp, "worker.ski")
         with open(tuple_worker, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(
                 "import std;\n"
@@ -432,7 +432,7 @@ def run_cases():
             'std.console.write_line(str(r["value"]));\n',
             stdout_all=["true", "42"],
         )
-        struct_worker = os.path.join(tuple_thread_tmp, "struct_worker.skein")
+        struct_worker = os.path.join(tuple_thread_tmp, "struct_worker.ski")
         with open(struct_worker, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(
                 "import std;\n"

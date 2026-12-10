@@ -417,7 +417,7 @@ static while_kind classify_while() {
     if (!do_stack.empty() && do_stack.back() == indent_count) {
         do_stack.pop_back();
         /* A `while` on the next line still closes this do-while in scripts;
-         * `skein fmt` rewrites it to the compact same-line form. */
+         * `ski fmt` rewrites it to the compact same-line form. */
         return while_kind::DoWhile;
     }
     return while_kind::Normal;
@@ -2112,7 +2112,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 }
 "else" { MEMBER_NAME_AFTER_DOT();
     /* A newline after a control body is swallowed in scripts, so `else` may
-     * start on the next line; `skein fmt` rewrites it to compact K&R form. */
+     * start on the next line; `ski fmt` rewrites it to compact K&R form. */
     pending_body = pending_body_state::Else;
     YYRET(SKEIN_TOK_ELSE);
 }

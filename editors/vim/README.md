@@ -1,17 +1,17 @@
-# Skein for Vim / Neovim
+# Ski for Vim / Neovim
 
-Skein 的 Vim/Neovim 支持：
+Ski 的 Vim/Neovim 支持：
 
-- `.skein` 文件类型识别；
+- `.ski` 文件类型识别；
 - 语法高亮（关键字、类型、内置函数、`std.*`、字符串、数字、注释、声明）；
 - `//` 注释格式和 `commentstring`；
 - 基于大括号的缩进；
-- `:SkeinRun` 运行当前文件（先保存未保存的修改）；
-- `:SkeinRepl` 打开 REPL；
-- Neovim 0.5+ 可通过内置 `vim.lsp` 启动 `skein lsp --stdio`，获得诊断、补全、悬停、跳转定义、文档符号和格式化；
+- `:SkiRun` 运行当前文件（先保存未保存的修改）；
+- `:SkiRepl` 打开 REPL；
+- Neovim 0.5+ 可通过内置 `vim.lsp` 启动 `ski lsp --stdio`，获得诊断、补全、悬停、跳转定义、文档符号和格式化；
 - Vim 可通过 coc.nvim 或 vim-lsp 接入同一个语言服务器。
 
-语言服务器只做静态分析，不会执行被编辑的 Skein 程序。
+语言服务器只做静态分析，不会执行被编辑的 Ski 程序。
 
 ## 安装
 
@@ -20,7 +20,7 @@ Skein 的 Vim/Neovim 支持：
 手工安装：
 
 ```vim
-set runtimepath+=/path/to/skein/editors/vim
+set runtimepath+=/path/to/ski/editors/vim
 filetype plugin indent on
 syntax on
 ```
@@ -28,16 +28,16 @@ syntax on
 vim-plug：
 
 ```vim
-Plug 'jinzk/skein', { 'rtp': 'editors/vim' }
+Plug 'jinzk/ski-lang', { 'rtp': 'editors/vim' }
 ```
 
 lazy.nvim：
 
 ```lua
 {
-  'jinzk/skein',
+  'jinzk/ski-lang',
   config = function()
-    vim.opt.runtimepath:append('/path/to/skein/editors/vim')
+    vim.opt.runtimepath:append('/path/to/ski/editors/vim')
   end,
 }
 ```
@@ -45,23 +45,23 @@ lazy.nvim：
 如果使用 lazy.nvim 的本地目录，也可以用：
 
 ```lua
-{ dir = '/path/to/skein/editors/vim', name = 'skein' }
+{ dir = '/path/to/ski/editors/vim', name = 'ski' }
 ```
 
 Vim 自带包管理：
 
 ```bash
-mkdir -p ~/.vim/pack/skein/start
-ln -s /path/to/skein/editors/vim ~/.vim/pack/skein/start/skein
+mkdir -p ~/.vim/pack/ski/start
+ln -s /path/to/ski/editors/vim ~/.vim/pack/ski/start/ski
 ```
 
 ## 配置
 
-默认执行 `skein`，可以在 `vimrc` 中指定其他二进制（`:SkeinRun` / `:SkeinRepl`
+默认执行 `ski`，可以在 `vimrc` 中指定其他二进制（`:SkiRun` / `:SkiRepl`
 和下面的 Neovim LSP 示例都会使用该值）：
 
 ```vim
-let g:skein_executable = '/path/to/skein/build/skein'
+let g:ski_executable = '/path/to/ski/build/ski'
 ```
 
 ### Neovim 内置 LSP
@@ -69,21 +69,21 @@ let g:skein_executable = '/path/to/skein/build/skein'
 在 `init.lua` 中调用自带的 bootstrap 模块：
 
 ```lua
-require('skein.lsp').setup({
-  cmd = { vim.g.skein_executable or 'skein', 'lsp', '--stdio', '--typecheck=strict' },
+require('ski.lsp').setup({
+  cmd = { vim.g.ski_executable or 'ski', 'lsp', '--stdio', '--typecheck=strict' },
 })
 ```
 
-`setup()` 会为 `FileType skein` 自动调用 `vim.lsp.start()`；可以传入
+`setup()` 会为 `FileType ski` 自动调用 `vim.lsp.start()`；可以传入
 `root_dir`、`on_attach`、`capabilities` 和 `settings`。若不想用该模块，也可以直接写：
 
 ```lua
 vim.api.nvim_create_autocmd('FileType', {
-  pattern = 'skein',
+  pattern = 'ski',
   callback = function()
     vim.lsp.start({
-      name = 'skein',
-      cmd = { 'skein', 'lsp', '--stdio' },
+      name = 'ski',
+      cmd = { 'ski', 'lsp', '--stdio' },
       root_dir = vim.fn.getcwd(),
     })
   end,
@@ -97,11 +97,11 @@ vim.api.nvim_create_autocmd('FileType', {
 ```json
 {
   "languageserver": {
-    "skein": {
-      "command": "skein",
+    "ski": {
+      "command": "ski",
       "args": ["lsp", "--stdio"],
-      "filetypes": ["skein"],
-      "rootPatterns": [".skeinroot", ".git"]
+      "filetypes": ["ski"],
+      "rootPatterns": [".skiroot", ".git"]
     }
   }
 }
@@ -112,12 +112,12 @@ vim.api.nvim_create_autocmd('FileType', {
 在 `vimrc` 中加入：
 
 ```vim
-augroup LspSkein
+augroup LspSki
   autocmd!
   autocmd User lsp_setup call lsp#register_server({
-        \ 'name': 'skein',
-        \ 'cmd': {server_info -> ['skein', 'lsp', '--stdio']},
-        \ 'whitelist': ['skein'],
+        \ 'name': 'ski',
+        \ 'cmd': {server_info -> ['ski', 'lsp', '--stdio']},
+        \ 'whitelist': ['ski'],
         \ })
 augroup END
 ```
@@ -126,23 +126,23 @@ augroup END
 
 | 命令 | 作用 |
 |---|---|
-| `:SkeinRun` | 保存并运行当前文件 |
-| `:SkeinRun path/to/file.skein` | 运行指定文件 |
-| `:SkeinRepl` | 在终端中打开 `skein -i` |
+| `:SkiRun` | 保存并运行当前文件 |
+| `:SkiRun path/to/file.ski` | 运行指定文件 |
+| `:SkiRepl` | 在终端中打开 `ski -i` |
 
-`:SkeinRun` 使用 `:!` 同步执行，输出显示在 Vim 的命令区域；按回车返回。
-`:SkeinRepl` 需要 `+terminal`，不支持时回退到 `:!`。
+`:SkiRun` 使用 `:!` 同步执行，输出显示在 Vim 的命令区域；按回车返回。
+`:SkiRepl` 需要 `+terminal`，不支持时回退到 `:!`。
 
 ## 文件结构
 
 ```text
 editors/vim/
-├── autoload/skein.vim
-├── ftdetect/skein.vim
-├── ftplugin/skein.vim
-├── indent/skein.vim
-├── lua/skein/lsp.lua
-└── syntax/skein.vim
+├── autoload/ski.vim
+├── ftdetect/ski.vim
+├── ftplugin/ski.vim
+├── indent/ski.vim
+├── lua/ski/lsp.lua
+└── syntax/ski.vim
 ```
 
 ## 已知限制

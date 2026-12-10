@@ -10,10 +10,10 @@ Surface checks:
      appears in the stdlib function list.
   4. Every stdlib function-list entry belongs to a known module and is
      actually registered.
-  5. Every public export in lib/std/*.skein is mentioned in docs/stdlib.md or
+  5. Every public export in lib/std/*.ski is mentioned in docs/stdlib.md or
      SYNTAX.md, so renamed or removed Skein package APIs cannot silently lose
      their documentation.
-  6. Public contracts (error kinds and proto/impl methods) in lib/std/*.skein
+  6. Public contracts (error kinds and proto/impl methods) in lib/std/*.ski
      are mentioned in docs/stdlib.md or SYNTAX.md.
 
 Deep checks (process/thread API refactor acceptance):
@@ -173,7 +173,7 @@ def module_list(text, label):
     return modules
 
 
-STD_MODULE_MANIFEST = STD_SOURCE_DIR / "modules.skein"
+STD_MODULE_MANIFEST = STD_SOURCE_DIR / "modules.ski"
 
 
 STD_MODULE_FEATURES = {
@@ -191,18 +191,18 @@ def std_manifest_modules():
         parts = line.split()
         if (len(parts) < 4 or parts[0] != "module" or parts[2] != "=" or
                 parts[3].rstrip(";") not in ("native", "script")):
-            fail(f"lib/std/modules.skein:{line_number}: invalid entry")
+            fail(f"lib/std/modules.ski:{line_number}: invalid entry")
             continue
         name = parts[1]
         kind = parts[3].rstrip(";")
         if name in modules:
-            fail(f"lib/std/modules.skein:{line_number}: duplicate module "
+            fail(f"lib/std/modules.ski:{line_number}: duplicate module "
                  f"'{name}'")
             continue
         if len(parts) > 4:
             if (len(parts) != 6 or parts[4] != "if" or
                     parts[5].rstrip(";") not in STD_MODULE_FEATURES):
-                fail(f"lib/std/modules.skein:{line_number}: invalid condition")
+                fail(f"lib/std/modules.ski:{line_number}: invalid condition")
                 continue
         modules[name] = kind
     return modules
@@ -210,12 +210,12 @@ def std_manifest_modules():
 
 def embedded_packages(cmake_text):
     return [name for name in
-            re.findall(r"^\s*([a-z0-9_]+)\.skein:", cmake_text, re.M)
+            re.findall(r"^\s*([a-z0-9_]+)\.ski:", cmake_text, re.M)
             if name != "modules"]
 
 
 def embedded_exports():
-    """Public symbols exported by lib/std/*.skein packages.
+    """Public symbols exported by lib/std/*.ski packages.
 
     Private helpers are prefixed with `_` and private packages live in
     lib/std/internal/, neither of which is part of the public API surface.
@@ -226,7 +226,7 @@ def embedded_exports():
         r"([A-Za-z][A-Za-z0-9_]*)\b",
         re.M,
     )
-    for path in sorted(STD_SOURCE_DIR.glob("*.skein")):
+    for path in sorted(STD_SOURCE_DIR.glob("*.ski")):
         names = set(pattern.findall(read(path)))
         if names:
             exports[path.stem] = names
@@ -234,7 +234,7 @@ def embedded_exports():
 
 
 def check_std_manifest(cmake_text, registry, stdlib_modules):
-    """modules.skein, docs and the native registry must agree."""
+    """modules.ski, docs and the native registry must agree."""
     manifest = std_manifest_modules()
     documented = {module[4:] for module in stdlib_modules
                   if module.startswith("std.")}
@@ -244,11 +244,11 @@ def check_std_manifest(cmake_text, registry, stdlib_modules):
         if kind == "native" and "_" + name not in registry:
             fail(f"manifest native module std.{name} has no private "
                  f"registry entry std._{name}")
-        if kind == "script" and f"{name}.skein:" not in cmake_text:
+        if kind == "script" and f"{name}.ski:" not in cmake_text:
             fail(f"manifest script module std.{name} has no embedded source")
     for name in sorted(documented):
         if name not in manifest:
-            fail(f"docs module std.{name} missing from modules.skein")
+            fail(f"docs module std.{name} missing from modules.ski")
 
 
 def check_embedded_exports(stdlib_text, syntax_text, exports):
@@ -274,7 +274,7 @@ def check_embedded_exports(stdlib_text, syntax_text, exports):
 
 
 def skein_contracts():
-    """Error kinds and proto/impl methods declared in lib/std/*.skein."""
+    """Error kinds and proto/impl methods declared in lib/std/*.ski."""
     error_kinds = set()
     methods = set()
     error_pattern = re.compile(
@@ -286,7 +286,7 @@ def skein_contracts():
     )
     method_pattern = re.compile(r"^\s*func\s+([A-Za-z][A-Za-z0-9_]*)\s*\(", re.M)
 
-    for path in sorted(STD_SOURCE_DIR.glob("*.skein")):
+    for path in sorted(STD_SOURCE_DIR.glob("*.ski")):
         text = read(path)
         error_kinds.update(error_pattern.findall(text))
         for _owner, body in block_pattern.findall(text):
@@ -523,7 +523,7 @@ def main():
                  "module list")
         if module not in syntax_modules:
             fail(f"manifest module {module} missing from SYNTAX module list")
-        if kind == "script" and f"{name}.skein:" not in cmake_text:
+        if kind == "script" and f"{name}.ski:" not in cmake_text:
             fail(f"manifest script module {module} missing from CMake "
                  "embedded sources")
 

@@ -340,7 +340,7 @@ def check_fallbacks(binary, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", nargs="?", default="./skein")
+    parser.add_argument("binary", nargs="?", default="./ski")
     parser.add_argument("cases", nargs="?", type=int, default=160)
     parser.add_argument("--seed", type=int, default=0x5EED)
     parser.add_argument("--fuzz-seconds", type=float, default=0.0)

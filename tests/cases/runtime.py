@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Strings, closures, loops, generators and async.
 
-String cases live in tests/skein/runtime_strings.skein.  Range cases live in
-tests/skein/runtime_range.skein.  List/dict copy-on-write cases live in
-tests/skein/runtime_collections.skein.  Len/list/math cases live in
-tests/skein/runtime_values.skein.  Loop/control-flow cases live in
-tests/skein/runtime_control.skein.  Const/value-semantics cases live in
-tests/skein/runtime_misc.skein.
+String cases live in tests/skein/runtime_strings.ski.  Range cases live in
+tests/skein/runtime_range.ski.  List/dict copy-on-write cases live in
+tests/skein/runtime_collections.ski.  Len/list/math cases live in
+tests/skein/runtime_values.ski.  Loop/control-flow cases live in
+tests/skein/runtime_control.ski.  Const/value-semantics cases live in
+tests/skein/runtime_misc.ski.
 """
 import os
 
@@ -14,12 +14,12 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("runtime_strings.skein")
-    run_skein("runtime_range.skein")
-    run_skein("runtime_collections.skein")
-    run_skein("runtime_values.skein")
-    run_skein("runtime_control.skein")
-    run_skein("runtime_misc.skein")
+    run_skein("runtime_strings.ski")
+    run_skein("runtime_range.ski")
+    run_skein("runtime_collections.ski")
+    run_skein("runtime_values.ski")
+    run_skein("runtime_control.ski")
+    run_skein("runtime_misc.ski")
     check(
         "strings golden output",
         "\"a\" + \"b\"\n"
@@ -466,11 +466,11 @@ def run_cases():
     )
 
     with tempfile.TemporaryDirectory() as tmp:
-        package_file = os.path.join(tmp, "app", "\u00e9.skein")
+        package_file = os.path.join(tmp, "app", "\u00e9.ski")
         os.makedirs(os.path.dirname(package_file))
         with open(package_file, "w", encoding="utf-8") as f:
             f.write("package \u00e9 { export let value = 11; }\n")
-        main_path = os.path.join(tmp, "app", "main.skein")
+        main_path = os.path.join(tmp, "app", "main.ski")
         with open(main_path, "w", encoding="utf-8") as f:
             f.write("import std;\nimport é;\nstd.console.write_line(é.value);\n")
         proc = run_file(main_path)

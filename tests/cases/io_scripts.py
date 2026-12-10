@@ -486,7 +486,7 @@ def run_cases():
             'std.error.kind(std.result.error(r))\n',
             stdout_all=["= io.not_writable"],
         )
-        stdio_script = os.path.join(tmp, "stdio_task.skein")
+        stdio_script = os.path.join(tmp, "stdio_task.ski")
         with open(stdio_script, "w", encoding="utf-8") as handle:
             handle.write(
                 'import std;\n'
@@ -1136,9 +1136,9 @@ def run_cases():
                 f.write(text)
             return path
 
-        write("app/aa.skein",
+        write("app/aa.ski",
               "package aa { export struct Point { x: int; y: int; } }\n")
-        main = write("app/main.skein",
+        main = write("app/main.ski",
               "import std;\nimport aa;\n"
               "let p = std.struct.decode({\"x\": 1, \"y\": 2}, "
               "\"aa.Point\");\n"
@@ -1156,7 +1156,7 @@ def run_cases():
         assert proc.stderr == "", proc.stderr
 
     with tempfile.TemporaryDirectory() as tmp:
-        script = os.path.join(tmp, "script.skein")
+        script = os.path.join(tmp, "script.ski")
         with open(script, "w", encoding="utf-8") as f:
             f.write(
                 "#!/usr/bin/env skein\nimport std;\n"
@@ -1168,21 +1168,21 @@ def run_cases():
         assert proc.stdout == "script\n", repr(proc.stdout)
         assert proc.stderr == "", proc.stderr
 
-        bare_script = os.path.join(tmp, "bare.skein")
+        bare_script = os.path.join(tmp, "bare.ski")
         with open(bare_script, "w", encoding="utf-8") as f:
             f.write("1 + 2\n")
         proc = run_file(bare_script)
         assert proc.returncode != 0, proc.stdout
         assert "missing ';' after expression" in proc.stderr, proc.stderr
 
-        bom_script = os.path.join(tmp, "bom.skein")
+        bom_script = os.path.join(tmp, "bom.ski")
         with open(bom_script, "w", encoding="utf-8") as f:
             f.write("﻿#!/usr/bin/env skein\nimport std;\nstd.console.write_line(\"bom\");\n")
         proc = run_file(bom_script)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout == "bom\n", repr(proc.stdout)
 
-        input_script = os.path.join(tmp, "input.skein")
+        input_script = os.path.join(tmp, "input.ski")
         with open(input_script, "w", encoding="utf-8") as f:
             f.write('import std;\nstd.console.print_line(std.console.input("? "));\n')
         proc = subprocess.run(
@@ -1199,7 +1199,7 @@ def run_cases():
         if sys.platform != "win32":
             executable = os.path.abspath(BIN)
             if " " not in executable:
-                shebang_script = os.path.join(tmp, "shebang.skein")
+                shebang_script = os.path.join(tmp, "shebang.ski")
                 with open(shebang_script, "w", encoding="utf-8") as f:
                     f.write(
                         f"#!{executable}\nimport std;\n"
@@ -1228,7 +1228,7 @@ def run_cases():
     assert proc.stdout == "stdin-script\n", repr(proc.stdout)
 
     with tempfile.TemporaryDirectory() as tmp:
-        runtime_script = os.path.join(tmp, "runtime.skein")
+        runtime_script = os.path.join(tmp, "runtime.ski")
         with open(runtime_script, "w", encoding="utf-8") as f:
             f.write('import std;\nstd.console.write_line("a");\n1/0;\n')
         proc = run_file(runtime_script)
@@ -1236,7 +1236,7 @@ def run_cases():
         assert "3:1: runtime error: division by zero" in proc.stderr, proc.stderr
         assert "  1/0;\n  ^" in proc.stderr, proc.stderr
 
-        nested_script = os.path.join(tmp, "nested.skein")
+        nested_script = os.path.join(tmp, "nested.ski")
         with open(nested_script, "w", encoding="utf-8") as f:
             f.write(
                 "func g() {\n"
@@ -1253,20 +1253,20 @@ def run_cases():
         assert "in g() called from line 5" in proc.stderr, proc.stderr
         assert "in f() called from line 7" in proc.stderr, proc.stderr
 
-        clean_script = os.path.join(tmp, "clean.skein")
+        clean_script = os.path.join(tmp, "clean.ski")
         with open(clean_script, "w", encoding="utf-8") as f:
             f.write("import std;\nstd.console.write_line(\"ok\");\n")
         proc = run_file(clean_script)
         assert proc.returncode == 0, proc.stderr
 
-        syntax_script = os.path.join(tmp, "syntax.skein")
+        syntax_script = os.path.join(tmp, "syntax.ski")
         with open(syntax_script, "w", encoding="utf-8") as f:
             f.write("let x = ;\n")
         proc = run_file(syntax_script)
         assert proc.returncode == 1, proc.stderr
         assert "1:9: syntax error: unexpected ';'" in proc.stderr, proc.stderr
 
-        invalid_utf8_script = os.path.join(tmp, "invalid_utf8.skein")
+        invalid_utf8_script = os.path.join(tmp, "invalid_utf8.ski")
         with open(invalid_utf8_script, "wb") as f:
             f.write(b"let a\x80b = 1;\n")
         proc = subprocess.run(
@@ -1299,15 +1299,15 @@ def run_cases():
             return path
 
         write(
-            "app/aa.skein",
+            "app/aa.ski",
             'package aa { export let root = "aa"; }\n',
         )
         write(
-            "app/aa/bb.skein",
+            "app/aa/bb.ski",
             'package bb { export let name = "bb"; }\n',
         )
         write(
-            "app/aa/bb/cc.skein",
+            "app/aa/bb/cc.ski",
             "package cc {\n"
             "  export let value = 42;\n"
             "  export const fixed = 7;\n"
@@ -1316,7 +1316,7 @@ def run_cases():
             "}\n",
         )
         app_main = write(
-            "app/main.skein",
+            "app/main.ski",
             "import std;\nimport aa.bb.cc;\n"
             "std.console.write_line(cc.value);\n"
             "std.console.write_line(cc.fixed);\n"
@@ -1353,7 +1353,7 @@ def run_cases():
         assert proc.stderr == "", proc.stderr
 
         write(
-            "app/aa/state.skein",
+            "app/aa/state.ski",
             "package state {\n"
             "  let n = 0;\n"
             "  export func inc() { n = n + 1; return n; }\n"
@@ -1361,7 +1361,7 @@ def run_cases():
             "}\n",
         )
         state_main = write(
-            "app/state_main.skein",
+            "app/state_main.ski",
             "import std;\n"
             "import aa.state;\n"
             "func again() {\n"
@@ -1377,14 +1377,14 @@ def run_cases():
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["1", "2", "2"], proc.stdout
 
-        write("container/aa.skein", "package aa {}\n")
-        write("container/aa/bb.skein", "package bb {}\n")
+        write("container/aa.ski", "package aa {}\n")
+        write("container/aa/bb.ski", "package bb {}\n")
         write(
-            "container/aa/bb/cc.skein",
+            "container/aa/bb/cc.ski",
             'package cc { export let value = "deep"; }\n',
         )
         container_main = write(
-            "container/main.skein",
+            "container/main.ski",
             "import std;\nimport aa;\nstd.console.write_line(aa.bb.cc.value);\n",
         )
         proc = run_file(container_main)
@@ -1394,17 +1394,17 @@ def run_cases():
         # Module lookup paths: source dir > CLI dirs > environment dirs.
         def write_module(rel_root, value):
             write(
-                f"{rel_root}/aa/module.skein",
+                f"{rel_root}/aa/module.ski",
                 "module aa {\n  export leaf.v;\n}\n",
             )
             write(
-                f"{rel_root}/aa/leaf.skein",
+                f"{rel_root}/aa/leaf.ski",
                 'package leaf { export let v = "%s"; }\n' % value,
             )
 
         write_module("search/app", "source")
         search_main = write(
-            "search/app/main.skein",
+            "search/app/main.ski",
             "import std;\nimport aa;\nstd.console.write_line(aa.v);\n",
         )
         write_module("search/lib1", "cli1")
@@ -1415,7 +1415,7 @@ def run_cases():
         assert proc.stdout == "source\n", repr(proc.stdout)
 
         app_without_local = write(
-            "search/app2/main.skein",
+            "search/app2/main.ski",
             "import std;\nimport aa;\nstd.console.write_line(aa.v);\n",
         )
         lib1 = os.path.join(tmp, "search/lib1")
@@ -1489,11 +1489,11 @@ def run_cases():
 
         # Packages are isolated from the main package's globals.
         write(
-            "isolated/aa/bb/cc.skein",
+            "isolated/aa/bb/cc.ski",
             "package cc { export let leaked = main_secret; }\n",
         )
         isolated_main = write(
-            "isolated/main.skein",
+            "isolated/main.ski",
             "let main_secret = 1;\nimport aa.bb.cc;\n",
         )
         proc = run_file(isolated_main)
@@ -1502,11 +1502,11 @@ def run_cases():
 
         # Package names must match their containing folder.
         write(
-            "wrongname/aa/bb/cc.skein",
+            "wrongname/aa/bb/cc.ski",
             "package wrong { export let value = 1; }\n",
         )
         wrong_main = write(
-            "wrongname/main.skein",
+            "wrongname/main.ski",
             "import aa.bb.cc;\n",
         )
         proc = run_file(wrong_main)
@@ -1515,7 +1515,7 @@ def run_cases():
 
         # Explicit main package and exported/private names.
         main_pkg = write(
-            "mainpkg/main/main.skein",
+            "mainpkg/main/main.ski",
             "import std;\npackage main {\n"
             "  export let x = 5;\n"
             "  func private() { return 9; }\n"
@@ -1528,7 +1528,7 @@ def run_cases():
 
         # The entry package may be named main in any directory.
         main_anywhere = write(
-            "mainpkg/anywhere/entry.skein",
+            "mainpkg/anywhere/entry.ski",
             "import std;\npackage main {\n"
             "  export let x = 7;\n"
             "}\n"
@@ -1540,7 +1540,7 @@ def run_cases():
 
         # A file entry may only use package main.
         entry_named = write(
-            "entrypkg/entry/entry.skein",
+            "entrypkg/entry/entry.ski",
             "import std;\npackage entry { export let x = 3; }\n"
             "std.console.write_line(entry.x);\n",
         )
@@ -1557,24 +1557,24 @@ def run_cases():
         assert proc.stdout == "3\n", repr(proc.stdout)
 
         # main is reserved for the entry package and cannot be imported.
-        reserved_import = write("reservedimport/main.skein", "import main;\n")
+        reserved_import = write("reservedimport/main.ski", "import main;\n")
         proc = run_file(reserved_import)
         assert proc.returncode == 1, proc.stderr
         assert "reserved for the entry script" in proc.stderr, proc.stderr
 
         reserved_import_sub = write(
-            "reservedimport/sub.skein", "import main.sub;\n")
+            "reservedimport/sub.ski", "import main.sub;\n")
         proc = run_file(reserved_import_sub)
         assert proc.returncode == 1, proc.stderr
         assert "reserved for the entry script" in proc.stderr, proc.stderr
 
         # A normal package cannot declare itself as main.
         write(
-            "reservedmain/aa/bb.skein",
+            "reservedmain/aa/bb.ski",
             "package main { export let x = 1; }\n",
         )
         reserved_main = write(
-            "reservedmain/main.skein",
+            "reservedmain/main.ski",
             "import aa.bb;\n",
         )
         proc = run_file(reserved_main)
@@ -1583,15 +1583,15 @@ def run_cases():
 
         # Cyclic imports fail cleanly instead of hanging.
         write(
-            "cycle/aa/bb.skein",
+            "cycle/aa/bb.ski",
             "package bb { import aa.cc; export let x = 1; }\n",
         )
         write(
-            "cycle/aa/cc.skein",
+            "cycle/aa/cc.ski",
             "package cc { import aa.bb; export let y = 2; }\n",
         )
         cycle_main = write(
-            "cycle/main.skein",
+            "cycle/main.ski",
             "import aa.bb;\n",
         )
         proc = run_file(cycle_main)
@@ -1599,7 +1599,7 @@ def run_cases():
         assert "cyclic package import" in proc.stderr, proc.stderr
 
         missing_main = write(
-            "missing/main.skein",
+            "missing/main.ski",
             "import no.such;\n",
         )
         proc = run_file(missing_main)
@@ -1608,39 +1608,39 @@ def run_cases():
 
         # Directory package conventions are gone.
         write(
-            "olddir/aa/aa.skein",
+            "olddir/aa/aa.ski",
             "package aa { export let value = 1; }\n",
         )
-        olddir_main = write("olddir/main.skein", "import aa;\n")
+        olddir_main = write("olddir/main.ski", "import aa;\n")
         proc = run_file(olddir_main)
         assert proc.returncode == 1, proc.stderr
         assert "package not found" in proc.stderr, proc.stderr
 
         write(
-            "oldindex/aa/index.skein",
+            "oldindex/aa/index.ski",
             "package aa { export let value = 1; }\n",
         )
-        oldindex_main = write("oldindex/main.skein", "import aa;\n")
+        oldindex_main = write("oldindex/main.ski", "import aa;\n")
         proc = run_file(oldindex_main)
         assert proc.returncode == 1, proc.stderr
         assert "package not found" in proc.stderr, proc.stderr
 
         write(
-            "oldsingle/aa/only.skein",
+            "oldsingle/aa/only.ski",
             "package aa { export let value = 1; }\n",
         )
-        oldsingle_main = write("oldsingle/main.skein", "import aa;\n")
+        oldsingle_main = write("oldsingle/main.ski", "import aa;\n")
         proc = run_file(oldsingle_main)
         assert proc.returncode == 1, proc.stderr
         assert "package not found" in proc.stderr, proc.stderr
 
         # Direct dotted imports are path-based and do not require parents.
         write(
-            "direct/aa/bb/cc.skein",
+            "direct/aa/bb/cc.ski",
             'package cc { export let value = "direct"; }\n',
         )
         direct_main = write(
-            "direct/main.skein",
+            "direct/main.ski",
             "import std;\nimport aa.bb.cc;\nstd.console.write_line(cc.value);\n",
         )
         proc = run_file(direct_main)
@@ -1648,13 +1648,13 @@ def run_cases():
         assert proc.stdout == "direct\n", repr(proc.stdout)
 
         # Namespace traversal only follows real child packages.
-        write("strict/aa.skein", "package aa {}\n")
+        write("strict/aa.ski", "package aa {}\n")
         write(
-            "strict/aa/bb/cc/dd.skein",
+            "strict/aa/bb/cc/dd.ski",
             "package dd { export let value = 1; }\n",
         )
         strict_main = write(
-            "strict/main.skein",
+            "strict/main.ski",
             "import std;\nimport aa;\nstd.console.write_line(aa.bb);\n",
         )
         proc = run_file(strict_main)
@@ -1663,19 +1663,19 @@ def run_cases():
 
         # Unicode package names and directories.
         write(
-            "unicode/包.skein",
+            "unicode/包.ski",
             "package 包 {\n"
             "  export let 值 = 42;\n"
             "}\n",
         )
         write(
-            "unicode/包/子包.skein",
+            "unicode/包/子包.ski",
             "package 子包 {\n"
             "  export let 名称 = \"子\";\n"
             "}\n",
         )
         unicode_main = write(
-            "unicode/main.skein",
+            "unicode/main.ski",
             "import std;\nimport 包;\n"
             "import 包.子包;\n"
             "std.console.write_line(包.值);\n"
@@ -1700,20 +1700,20 @@ def run_cases():
         with open(os.path.join(root, ".skeinroot"), "w", encoding="utf-8"):
             pass
 
-        write("top/pkg.skein",
+        write("top/pkg.ski",
               'package pkg { export let value = "root"; }\n')
-        write("lib/top/pkg.skein",
+        write("lib/top/pkg.ski",
               'package pkg { export let value = "global"; }\n')
-        write("src/common.skein",
+        write("src/common.ski",
               'package common { export let value = "common"; }\n')
-        write("src/app/local.skein",
+        write("src/app/local.ski",
               'package local { export let value = "local"; }\n')
-        write("src/app/sibling.skein",
+        write("src/app/sibling.ski",
               'package sibling { export let value = "sibling"; }\n')
-        write("src/app/user/helper.skein",
+        write("src/app/user/helper.ski",
               'package helper { export let value = "helper"; }\n')
         write(
-            "src/app/user.skein",
+            "src/app/user.ski",
             "package user {\n"
             "  export func run() {\n"
             "    import .user.helper;\n"
@@ -1724,7 +1724,7 @@ def run_cases():
             "}\n",
         )
         relative_main = write(
-            "src/app/main.skein",
+            "src/app/main.ski",
             "import std;\nimport @top.pkg;\n"
             "std.console.write_line(pkg.value);\n"
             "import .local;\n"
@@ -1776,10 +1776,10 @@ def run_cases():
         # Without a .skeinroot marker, @ falls back to the main script dir.
         nomarker = os.path.join(tmp, "nomarker")
         os.makedirs(os.path.join(nomarker, "local"), exist_ok=True)
-        with open(os.path.join(nomarker, "local.skein"),
+        with open(os.path.join(nomarker, "local.ski"),
                   "w", encoding="utf-8") as f:
             f.write('package local { export let value = "local"; }\n')
-        fallback_main = os.path.join(nomarker, "main.skein")
+        fallback_main = os.path.join(nomarker, "main.ski")
         with open(fallback_main, "w", encoding="utf-8") as f:
             f.write("import std;\nimport @local;\nstd.console.write_line(local.value);\n")
         proc = run_file(fallback_main)
@@ -1789,10 +1789,10 @@ def run_cases():
         # @ never falls back to -I directories.
         os.makedirs(os.path.join(nomarker, "lib", "top"),
                     exist_ok=True)
-        with open(os.path.join(nomarker, "lib", "top", "pkg.skein"),
+        with open(os.path.join(nomarker, "lib", "top", "pkg.ski"),
                   "w", encoding="utf-8") as f:
             f.write('package pkg { export let value = "global"; }\n')
-        nofallback_main = os.path.join(nomarker, "nofallback.skein")
+        nofallback_main = os.path.join(nomarker, "nofallback.ski")
         with open(nofallback_main, "w", encoding="utf-8") as f:
             f.write("import @top.pkg;\n")
         proc = subprocess.run(
@@ -1814,7 +1814,7 @@ def run_cases():
             return path
 
         write(
-            "app/aa.skein",
+            "app/aa.ski",
             "package aa {\n"
             "  export struct P { x: int; }\n"
             "  struct Hidden { h: int; }\n"
@@ -1828,7 +1828,7 @@ def run_cases():
             "}\n",
         )
         main = write(
-            "app/main.skein",
+            "app/main.ski",
             "import std;\nimport aa;\n"
             "struct P { y: string; }\n"
             "let pkg = aa.make();\n"
@@ -1856,7 +1856,7 @@ def run_cases():
         assert proc.stderr == "", proc.stderr
 
         main2 = write(
-            "app/main2.skein",
+            "app/main2.ski",
             "import aa;\n"
             "let p = aa.make();\n"
             "let q: P = p;\n",
@@ -1866,7 +1866,7 @@ def run_cases():
         assert "unknown type name P" in proc.stderr, proc.stderr
 
         main3 = write(
-            "app/main3.skein",
+            "app/main3.ski",
             "import aa;\n"
             'let h: aa.Hidden = aa.hidden();\n',
         )
@@ -1883,7 +1883,7 @@ def run_cases():
             return path
 
         write(
-            "app/lib.skein",
+            "app/lib.ski",
             "package lib {\n"
             "  export struct P { x: int; }\n"
             "  proto D { func d(self); }\n"
@@ -1895,7 +1895,7 @@ def run_cases():
             "}\n",
         )
         main = write(
-            "app/main.skein",
+            "app/main.ski",
             "import std;\nimport lib;\n"
             "struct Q { y: int; }\n"
             "impl Q {\n"
@@ -1928,7 +1928,7 @@ def run_cases():
         assert proc.stderr == "", proc.stderr
 
         alias_main = write(
-            "app/alias.skein",
+            "app/alias.ski",
             "import std;\nimport lib as l;\n"
             "struct Q2 { y: int; }\n"
             "impl Q2 { func d(self) { return self.y; } }\n"
@@ -1940,7 +1940,7 @@ def run_cases():
         assert proc.stdout.splitlines() == ["6", "true"], proc.stdout
 
         adapter_main = write(
-            "app/adapter.skein",
+            "app/adapter.ski",
             "import std;\nimport lib;\n"
             "struct Q3 { y: int; }\n"
             "impl Q3 { func d(self) { return self.y; } }\n"
@@ -1952,14 +1952,14 @@ def run_cases():
         assert proc.stdout.splitlines() == ["true", "8"], proc.stdout
 
         write(
-            "app/badlib.skein",
+            "app/badlib.ski",
             "package badlib {\n"
             "  struct Hidden { x: int; }\n"
             "  proto Bad { func b(self, h: Hidden); }\n"
             "}\n",
         )
         bad_main = write(
-            "app/bad.skein",
+            "app/bad.ski",
             "import badlib;\n",
         )
         proc = run_file(bad_main)
@@ -1975,7 +1975,7 @@ def run_cases():
             return path
 
         write(
-            "app/d.skein",
+            "app/d.ski",
             "package d {\n"
             "  func helper(x) { return x + 1; }\n"
             "  proto D {\n"
@@ -1987,7 +1987,7 @@ def run_cases():
             "}\n",
         )
         main = write(
-            "app/main.skein",
+            "app/main.ski",
             "import std;\nimport d;\n"
             "struct S { }\n"
             "std.console.write_line(S { }.d(4));\n"
@@ -2002,7 +2002,7 @@ def run_cases():
         assert proc.stderr == "", proc.stderr
 
     with tempfile.TemporaryDirectory() as tmp:
-        failfast = os.path.join(tmp, "failfast.skein")
+        failfast = os.path.join(tmp, "failfast.ski")
         with open(failfast, "w", encoding="utf-8") as f:
             f.write('import std;\nstd.console.write_line("before");\n1/0;\nstd.console.write_line("after");\n')
         proc = run_file(failfast)
@@ -2021,7 +2021,7 @@ def run_cases():
         assert "before\n" in proc.stdout, proc.stdout
         assert "after\n" in proc.stdout, proc.stdout
 
-        uncaught = os.path.join(tmp, "uncaught.skein")
+        uncaught = os.path.join(tmp, "uncaught.ski")
         with open(uncaught, "w", encoding="utf-8") as f:
             f.write('import std;\nstd.console.write_line("before");\nstd.error.fail!("boom");\nstd.console.write_line("after");\n')
         proc = run_file(uncaught)
@@ -2039,7 +2039,7 @@ def run_cases():
             stdout="= 1",
         )
 
-        lexical_script = os.path.join(tmp, "lexical.skein")
+        lexical_script = os.path.join(tmp, "lexical.ski")
         with open(lexical_script, "w", encoding="utf-8") as f:
             f.write('import std;\n1 ` 2;\nstd.console.write("after");\n')
         proc = run_file(lexical_script)
@@ -2058,7 +2058,7 @@ def run_cases():
         assert proc.returncode == 2, proc.stderr
 
         proc = subprocess.run(
-            [BIN, os.path.join(tmp, "missing.skein")],
+            [BIN, os.path.join(tmp, "missing.ski")],
             text=True,
             encoding="utf-8",
             capture_output=True,
@@ -2067,7 +2067,7 @@ def run_cases():
         assert proc.returncode == 2, proc.stderr
 
         if sys.platform != "win32":
-            interrupt_script = os.path.join(tmp, "interrupt.skein")
+            interrupt_script = os.path.join(tmp, "interrupt.ski")
             with open(interrupt_script, "w", encoding="utf-8") as f:
                 f.write("while (1) { }\n")
             proc = subprocess.Popen(

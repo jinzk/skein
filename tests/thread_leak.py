@@ -19,7 +19,7 @@ func main(ctx) {
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        worker = os.path.join(tmp, "worker.skein")
+        worker = os.path.join(tmp, "worker.ski")
         with open(worker, "w", encoding="utf-8") as handle:
             handle.write(WORKER)
         source = (
@@ -132,7 +132,7 @@ def main():
             sys.stderr.write(proc.stdout + proc.stderr)
             return 1
 
-        with open(os.path.join(tmp, "leakpkg.skein"), "w",
+        with open(os.path.join(tmp, "leakpkg.ski"), "w",
                   encoding="utf-8") as handle:
             handle.write(
                 "package leakpkg {\n"
@@ -142,7 +142,7 @@ def main():
                 "  export func calc(x) { return helper(x) + offset; }\n"
                 "}\n"
             )
-        main_path = os.path.join(tmp, "import_main.skein")
+        main_path = os.path.join(tmp, "import_main.ski")
         with open(main_path, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"

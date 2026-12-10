@@ -3630,7 +3630,7 @@ struct value_t *thread_spawn_source(
                 source_counter.fetch_add(1, std::memory_order_relaxed);
             path = directory /
                    ("skein-thread-source-" + std::to_string(id) +
-                    ".skein");
+                    ".ski");
             if (platform_write_file(skein::path_to_utf8(path), source, false,
                                     write_error))
                 break;

@@ -11,7 +11,7 @@
 - FFI 回调按**创建线程**标记 owner；回调任务只由 owner 线程 drain，避免在错误
   线程执行脚本函数。
 - `std.ffi.call_async` 的 C 调用运行在独立 worker 线程；该线程看到的是**进程**
-  环境和进程 cwd，不是 Skein 的线程局部覆盖。这是 C 运行时限制，已作为明确的
+  环境和进程 cwd，不是 Ski 的线程局部覆盖。这是 C 运行时限制，已作为明确的
   使用约定记录。
 
 ## env / cwd
@@ -54,7 +54,7 @@
 
 ### 已知限制
 
-- `call_async` 的 C 代码无法看到 Skein 的线程局部 env/cwd 覆盖；需要把值作为
+- `call_async` 的 C 代码无法看到 Ski 的线程局部 env/cwd 覆盖；需要把值作为
   参数传入，或在 C 侧自行处理。
 - 回调函数值只在其 owner 线程有效，不能跨线程共享。
 - `skein_vm_set_enabled` 是进程级开关，不随线程变化。

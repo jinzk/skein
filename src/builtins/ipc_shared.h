@@ -5,7 +5,7 @@
 
 struct value_t;
 
-/* Private std._ipc_shared entry points.  Public API lives in lib/std/ipc.skein. */
+/* Private std._ipc_shared entry points.  Public API lives in lib/std/ipc.ski. */
 struct value_t *call_ipc_shared_builtin(
     int functype, const std::vector<struct value_t *> &args);
 

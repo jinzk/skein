@@ -11,7 +11,7 @@ HTTP/2、TLS 继续作为内置 adapter，用户协议通过脚本接口接入�
 std.server            通用 service host
 std.http.server       HTTP adapter / 兼容入口
 std._server           C++ host 与 runtime 原语
-用户协议 adapter      Skein script
+用户协议 adapter      Ski script
 ```
 
 职责：
@@ -95,7 +95,7 @@ HTTP adapter 可以把 envelope 映射到现有 HTTP request/response dict；用
 
 ## 3. 注册与配置
 
-```skein
+```ski
 import std;
 import std.server;
 
@@ -200,12 +200,12 @@ line/echo 示例
 已实现：
 
 ```text
-lib/std/server.skein
+lib/std/server.ski
   ProtocolAdapter / ProtocolSession（dict + Callable）
   ServerConnection（struct）
   register_protocol / unregister_protocol
   Fiber script host
-examples/server/custom_line_protocol.skein
+examples/server/custom_line_protocol.ski
 tests/cases/server_api.py custom line protocol smoke
 ```
 
@@ -234,7 +234,7 @@ std.http.server
   继续使用 native HTTP runtime / fast path
 
 custom protocol
-  使用 lib/std/server.skein 的 Fiber script host
+  使用 lib/std/server.ski 的 Fiber script host
 ```
 
 不改变 HTTP 行为或公开配置。
@@ -297,13 +297,13 @@ G4 实现顺序：
 Threads 已实现：
 
 ```text
-lib/std/server.skein
+lib/std/server.ski
   model = "threads"
   strategy = "reuse_port"
   workers + listen.port
   std.ipc.shared_state 共享 stopping / served（POSIX）
   每 worker 独立 tcp_listen(reuse_port) + accept
-examples/server/custom_line_protocol_threads.skein
+examples/server/custom_line_protocol_threads.ski
 tests/cases/server_api.py threads smoke
 ```
 
@@ -327,7 +327,7 @@ Threads 限制：
 Processes 已实现：
 
 ```text
-lib/std/server.skein
+lib/std/server.ski
   model = "processes"
   strategy = "reuse_port"
   entry.script + workers
@@ -335,8 +335,8 @@ lib/std/server.skein
   父进程 spawn_command + 等待 ready
   worker 内复用同一套 dict adapter + ServerConnection
   std.ipc.shared_state 共享 stopping / served（POSIX）
-examples/server/custom_line_protocol_processes.skein
-examples/server/custom_line_protocol_processes_worker.skein
+examples/server/custom_line_protocol_processes.ski
+examples/server/custom_line_protocol_processes_worker.ski
 tests/cases/server_api.py processes smoke
 ```
 
@@ -362,15 +362,15 @@ caps / require / limits 组合
 已实现：
 
 ```text
-lib/std/server.skein
+lib/std/server.ski
   tls.cert_path / tls.key_path / tls.alpn
   alpn 映射：协商 ALPN -> 协议名
   ServerConnection.tls() / alpn()
   require + on_unsupported(error/warn)
   capabilities: tls / alpn / alpn_protocols / multiplexed
   ProtocolSession.run(handler) 多流 hook
-examples/server/custom_line_protocol_tls.skein
-examples/server/custom_line_protocol_processes_tls.skein
+examples/server/custom_line_protocol_tls.ski
+examples/server/custom_line_protocol_processes_tls.ski
 tests/cases/server_api.py TLS / ALPN / require / multiplexed smoke
 ```
 
@@ -402,13 +402,13 @@ performance baseline
 
 ```text
 examples/server
-  custom_line_protocol.skein
-  custom_line_protocol_threads.skein
-  custom_line_protocol_processes.skein
-  custom_line_protocol_processes_worker.skein
-  custom_line_protocol_tls.skein
-  custom_line_protocol_processes_tls.skein
-  custom_line_protocol_multiplexed.skein
+  custom_line_protocol.ski
+  custom_line_protocol_threads.ski
+  custom_line_protocol_processes.ski
+  custom_line_protocol_processes_worker.ski
+  custom_line_protocol_tls.ski
+  custom_line_protocol_processes_tls.ski
+  custom_line_protocol_multiplexed.ski
 
 tests/cases/server_api.py
   fiber / threads / processes smoke
@@ -434,8 +434,8 @@ caps / require / limits / stats / drain 语义一致
 基准：
 
 ```text
-python tools/bench_server_protocol.py --bin ./build/skein --mode all
-python tools/bench_server_protocol.py --bin ./build/skein --mode fiber --check-rate 200
+python tools/bench_server_protocol.py --bin ./build/ski --mode all
+python tools/bench_server_protocol.py --bin ./build/ski --mode fiber --check-rate 200
 ```
 
 ## 7. 非目标

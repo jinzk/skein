@@ -48,7 +48,7 @@ def opcode_names():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", default="build/skein")
+    parser.add_argument("--bin", default="build/ski")
     parser.add_argument("--check", action="store_true",
                         help="fail if any non-exempt opcode is uncovered")
     parser.add_argument("--timeout", type=float, default=300)

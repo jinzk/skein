@@ -273,7 +273,7 @@ let piped = std.process.spawn_pipe("/bin/cat");
 piped.write("hello");
 piped.wait();
 let caps = std.thread.capabilities();
-let t = std.thread.spawn_script_with_channel("worker.skein", msg, 1);
+let t = std.thread.spawn_script_with_channel("worker.ski", msg, 1);
 ```
 
 新代码：
@@ -283,7 +283,7 @@ let piped = std.process.spawn_pipe("/bin/cat");
 piped["io"].write("hello");
 std.process.wait(piped["process"]);
 let caps = std.sys.capabilities();
-let t = std.thread.spawn_script("worker.skein", msg, {"channel": 1});
+let t = std.thread.spawn_script("worker.ski", msg, {"channel": 1});
 let reply = t.channel.recv(1000);
 ```
 

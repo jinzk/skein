@@ -32,7 +32,7 @@ func handle(payload) {
 
 
 def run_case(tmp, name, worker_source, expected, gc_stress):
-    worker = os.path.join(tmp, name + ".skein")
+    worker = os.path.join(tmp, name + ".ski")
     with open(worker, "w", encoding="utf-8") as handle:
         handle.write(worker_source)
     worker_text = worker.replace("\\", "\\\\")

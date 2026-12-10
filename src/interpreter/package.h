@@ -11,7 +11,7 @@ struct ast;
 /* Prefix stored in an import AST node for quoted external module paths. */
 #define SKEIN_EXTERNAL_IMPORT_PREFIX "\x02"
 
-/* Optional `native { ... }` block of a module.skein manifest. */
+/* Optional `native { ... }` block of a module.ski manifest. */
 struct module_native_spec {
     bool present = false;
     std::vector<std::string> sources;
@@ -34,7 +34,7 @@ void package_configure(const std::string &source_path,
  * Safe to call more than once in the same scope context. */
 void package_install_default_std();
 
-/* Add only native-backed public aliases from lib/std/modules.skein to an
+/* Add only native-backed public aliases from lib/std/modules.ski to an
  * already-built native std namespace.  Static tools use this without loading
  * script packages. */
 bool package_install_std_native_aliases(struct value_t *root,

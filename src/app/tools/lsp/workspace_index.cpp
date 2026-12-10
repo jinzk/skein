@@ -62,7 +62,7 @@ bool read_file(const fs::path &path, std::string &text) {
     return true;
 }
 
-/** Minimal tokenizer for module.skein manifests (mirrors package.cpp rules). */
+/** Minimal tokenizer for module.ski manifests (mirrors package.cpp rules). */
 std::vector<std::string> tokenize_manifest(const std::string &text) {
     std::vector<std::string> tokens;
     std::string current;
@@ -240,7 +240,7 @@ bool resolve_export_file(const fs::path &module_root,
     for (char c : package) {
         relative.push_back(c == '.' ? '/' : c);
     }
-    file = module_root / (relative + ".skein");
+    file = module_root / (relative + ".ski");
     std::error_code ec;
     if (!fs::is_regular_file(file, ec))
         return false;
@@ -252,7 +252,7 @@ void index_module(const fs::path &module_root,
                   const std::vector<std::string> &package_dirs,
                   std::vector<index_entry> &entries) {
     std::string manifest_text;
-    if (!read_file(module_root / "module.skein", manifest_text))
+    if (!read_file(module_root / "module.ski", manifest_text))
         return;
     std::string module_name;
     std::vector<manifest_export> exports;
@@ -342,7 +342,7 @@ void workspace_index::rebuild(const std::vector<std::string> &roots) {
              !ec && it != end; it.increment(ec)) {
             if (!it->is_regular_file(ec))
                 continue;
-            if (it->path().filename() != "module.skein")
+            if (it->path().filename() != "module.ski")
                 continue;
             index_module(it->path().parent_path(), roots, entries_);
         }

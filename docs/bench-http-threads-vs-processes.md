@@ -105,13 +105,13 @@ tests/cases/net.py             TLS、SNI、reuse_port 集群
 
 ```bash
 # Windows
-python tools/bench_http.py --bin build-msys2-jit-mi2/skein.exe \
+python tools/bench_http.py --bin build-msys2-jit-mi2/ski.exe \
   --mode both --strategy dispatch --requests 400 --concurrency 8 --workers 4
 
 # Linux
-python3 tools/bench_http.py --bin /home/alex/skein-build/skein \
+python3 tools/bench_http.py --bin /home/alex/ski-build/ski \
   --mode both --strategy dispatch --requests 800 --concurrency 8 --workers 4
-python3 tools/bench_http.py --bin /home/alex/skein-build/skein \
+python3 tools/bench_http.py --bin /home/alex/ski-build/ski \
   --mode processes --strategy reuse_port --requests 2000 --concurrency 8 \
   --workers 4
 ```

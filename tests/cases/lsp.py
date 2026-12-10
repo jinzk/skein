@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scripted stdio LSP session tests for `skein lsp --stdio`."""
+"""Scripted stdio LSP session tests for `ski lsp --stdio`."""
 
 import json
 import pathlib
@@ -144,26 +144,26 @@ def run_workspace_cases():
     with tempfile.TemporaryDirectory() as temporary:
         root = pathlib.Path(temporary)
         (root / "math").mkdir()
-        (root / "math" / "module.skein").write_text(
+        (root / "math" / "module.ski").write_text(
             "module math {\n"
             "  export add.add;\n"
             "  export vector.sum as total;\n"
             "}\n",
             encoding="utf-8",
         )
-        (root / "math" / "add.skein").write_text(
+        (root / "math" / "add.ski").write_text(
             "package add {\n"
             "  export func add(a, b) { return a + b; }\n"
             "}\n",
             encoding="utf-8",
         )
-        (root / "math" / "vector.skein").write_text(
+        (root / "math" / "vector.ski").write_text(
             "package vector {\n"
             "  export func sum(xs) { return 0; }\n"
             "}\n",
             encoding="utf-8",
         )
-        main = root / "main.skein"
+        main = root / "main.ski"
         uri = main.resolve().as_uri()
 
         session = LspSession("-I", str(root))
@@ -177,7 +177,7 @@ def run_workspace_cases():
                 {
                     "textDocument": {
                         "uri": uri,
-                        "languageId": "skein",
+                        "languageId": "ski",
                         "version": 1,
                         "text": "import math;\nmath.\n",
                     }
@@ -198,14 +198,14 @@ def run_workspace_cases():
             assert "total" in labels, labels
 
             # Top-level module name appears in bare completion.
-            bare = pathlib.Path(temporary) / "bare.skein"
+            bare = pathlib.Path(temporary) / "bare.ski"
             bare_uri = bare.resolve().as_uri()
             session.notify(
                 "textDocument/didOpen",
                 {
                     "textDocument": {
                         "uri": bare_uri,
-                        "languageId": "skein",
+                        "languageId": "ski",
                         "version": 1,
                         "text": "mat\n",
                     }
@@ -237,7 +237,7 @@ def run_workspace_cases():
             )
             assert len(definitions) == 1, definitions
             target = definitions[0]
-            assert target["uri"].endswith("/math/add.skein"), target
+            assert target["uri"].endswith("/math/add.ski"), target
             assert target["range"]["start"]["line"] == 1, target
 
             # Selective imports resolve the alias statically, without running
@@ -261,7 +261,7 @@ def run_workspace_cases():
             )
             assert len(alias_definitions) == 1, alias_definitions
             assert alias_definitions[0]["uri"].endswith(
-                "/math/vector.skein"
+                "/math/vector.ski"
             ), alias_definitions
 
             did_change(
@@ -291,7 +291,7 @@ def run_workspace_cases():
 def _run_windows_uri_cases():
     """Exercise UTF-8 path <-> file:// URI conversion with a non-ASCII path."""
     with tempfile.TemporaryDirectory(prefix="skein_lsp_中文_") as temporary:
-        path = pathlib.Path(temporary) / "程序.skein"
+        path = pathlib.Path(temporary) / "程序.ski"
         text = "import std;\nfunc probe() { std.console.write(\"hi\"); }\n"
         path.write_text(text, encoding="utf-8")
         uri = path.resolve().as_uri()
@@ -305,7 +305,7 @@ def _run_windows_uri_cases():
                 {
                     "textDocument": {
                         "uri": uri,
-                        "languageId": "skein",
+                        "languageId": "ski",
                         "version": 1,
                         "text": text,
                     }
@@ -327,7 +327,7 @@ def _run_windows_uri_cases():
 
 def run_cases():
     with tempfile.TemporaryDirectory() as temporary:
-        path = pathlib.Path(temporary) / "lsp_input.skein"
+        path = pathlib.Path(temporary) / "lsp_input.ski"
         path.write_text("", encoding="utf-8")
         uri = path.resolve().as_uri()
 
@@ -349,7 +349,7 @@ def run_cases():
                 {
                     "textDocument": {
                         "uri": uri,
-                        "languageId": "skein",
+                        "languageId": "ski",
                         "version": 1,
                         "text": messy,
                     }

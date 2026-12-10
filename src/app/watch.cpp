@@ -98,13 +98,13 @@ bool ignored_directory(const fs::path &path) {
     return name == "build" || name.starts_with("build-");
 }
 
-bool is_skein_file(const fs::path &path) {
+bool is_ski_file(const fs::path &path) {
     std::string extension = skein::path_to_utf8(path.extension());
     std::transform(extension.begin(), extension.end(), extension.begin(),
                    [](unsigned char ch) {
                        return static_cast<char>(std::tolower(ch));
                    });
-    return extension == ".skein";
+    return extension == ".ski" || extension == ".skein";
 }
 
 void add_file(file_snapshot &snapshot, const fs::path &path) {
@@ -125,7 +125,7 @@ file_snapshot scan_roots(const std::vector<std::string> &roots) {
         const fs::path root_path = skein::path_from_utf8(root);
         std::error_code error;
         if (fs::is_regular_file(root_path, error)) {
-            if (is_skein_file(root_path))
+            if (is_ski_file(root_path))
                 add_file(snapshot, root_path);
             continue;
         }
@@ -142,7 +142,7 @@ file_snapshot scan_roots(const std::vector<std::string> &roots) {
                 if (ignored_directory(item.path()))
                     entry.disable_recursion_pending();
             } else if (item.is_regular_file(item_error) &&
-                       is_skein_file(item.path())) {
+                       is_ski_file(item.path())) {
                 add_file(snapshot, item.path());
             }
             entry.increment(error);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Method decorators: @expr on impl methods.
 
-Pure decorator behavior cases live in tests/skein/decorators_behavior.skein.
+Pure decorator behavior cases live in tests/skein/decorators_behavior.ski.
 Generator, strict-typecheck, and temp-package cases stay here.
 """
 import os
@@ -29,7 +29,7 @@ def run_case(source, expected):
 
 
 def run_cases():
-    run_skein("decorators_behavior.skein")
+    run_skein("decorators_behavior.ski")
     check(
         "decorator golden output",
         "func trace(fn) {\n"
@@ -347,7 +347,7 @@ def run_cases():
             return path
 
         write(
-            "aa.skein",
+            "aa.ski",
             "import std;\n"
             "package aa {\n"
             "  export struct P { x: int; }\n"
@@ -365,7 +365,7 @@ def run_cases():
             "}\n",
         )
         main = write(
-            "main.skein",
+            "main.ski",
             "import std;\n"
             "import aa;\n"
             "let p = aa.make(7);\n"
@@ -384,7 +384,7 @@ def run_cases():
             return path
 
         write(
-            "aa.skein",
+            "aa.ski",
             "import std;\n"
             "package aa {\n"
             "  func logged(fn) {\n"
@@ -398,7 +398,7 @@ def run_cases():
             "}\n",
         )
         main = write(
-            "main.skein",
+            "main.ski",
             "import std;\n"
             "import aa;\n"
             "std.console.write_line(aa.add(2, 3));\n",
@@ -416,7 +416,7 @@ def run_cases():
             return path
 
         write(
-            "aa.skein",
+            "aa.ski",
             "import std;\n"
             "package aa {\n"
             "  export struct P { n: int; }\n"
@@ -434,7 +434,7 @@ def run_cases():
             "}\n",
         )
         main = write(
-            "main.skein",
+            "main.ski",
             "import std;\n"
             "import aa;\n"
             "for (let x in aa.make(7).nums()) { std.console.write_line(x); }\n",

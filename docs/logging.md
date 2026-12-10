@@ -1,4 +1,4 @@
-# Skein 日志方案（std.log）
+# Ski 日志方案（std.log）
 
 > 当前状态与总优先级见 [`roadmap.md`](roadmap.md)。
 
@@ -8,7 +8,7 @@
 
 ## 1. 目标
 
-为 Skein 脚本提供结构化日志，而不是让每个项目自己拼接 `println`：
+为 Ski 脚本提供结构化日志，而不是让每个项目自己拼接 `println`：
 
 - 级别过滤
 - 结构化字段与上下文继承
@@ -78,8 +78,8 @@ std.log.log_to!(worker_logger, warn, "retry", {"n": 3});
 ## 3. 命令行开关
 
 ```text
-skein --log-level trace|debug|info|warn|error script.skein
-skein --debug script.skein            // 等价于 --log-level debug
+ski --log-level trace|debug|info|warn|error script.ski
+ski --debug script.ski            // 等价于 --log-level debug
 ```
 
 两者只设置**默认 logger 的初始级别**，不改变 `format` / `output`，也不影响

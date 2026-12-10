@@ -6,17 +6,17 @@
 
 ## 文件
 
-- `worker.skein`：所有池模型共用的 `handle(req)` 入口；
-- `server_threads.skein`：`model: "threads"` + `strategy: "dispatch"`；
-- `server_processes.skein`：`model: "processes"` + `strategy: "reuse_port"`；
-- `example.skein`：默认入口，按 `std.sys.os_info()["reuse_port"]` 选择以上一种模型。
+- `worker.ski`：所有池模型共用的 `handle(req)` 入口；
+- `server_threads.ski`：`model: "threads"` + `strategy: "dispatch"`；
+- `server_processes.ski`：`model: "processes"` + `strategy: "reuse_port"`；
+- `example.ski`：默认入口，按 `std.sys.os_info()["reuse_port"]` 选择以上一种模型。
 
-`example.skein` 使用绑定端口 0 后打印实际端口的方式启动，因此测试脚本无需猜端口或探测空闲端口。示例设置 `limits.max_requests = 1`，请求完成后自动退出；需要常驻服务时把它改成 `0`。
+`example.ski` 使用绑定端口 0 后打印实际端口的方式启动，因此测试脚本无需猜端口或探测空闲端口。示例设置 `limits.max_requests = 1`，请求完成后自动退出；需要常驻服务时把它改成 `0`。
 
 ## 运行
 
 ```bash
-./build/skein examples/http/example.skein
+./build/ski examples/http/example.ski
 ```
 
 另一个终端请求打印出来的端口：
@@ -28,19 +28,19 @@ curl http://127.0.0.1:<port>/hello
 直接查看某一种模型：
 
 ```bash
-./build/skein examples/http/server_threads.skein
-./build/skein examples/http/server_processes.skein   # 仅 Linux/BSD
+./build/ski examples/http/server_threads.ski
+./build/ski examples/http/server_processes.ski   # 仅 Linux/BSD
 ```
 
 ## 配置模型
 
-```skein
+```ski
 let srv = std.server.new({
   "model": std.server.Model.Threads,        // Fiber / Threads / Processes
   "strategy": std.server.Strategy.Dispatch, // Auto / Dispatch / ReusePort
   "protocol": "auto",        // auto / http1 / http2
   "listen": {"host": "127.0.0.1", "port": 0},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "workers": 4,
   "limits": {"max_requests": 0}
 });

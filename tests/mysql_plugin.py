@@ -17,7 +17,7 @@ BIN = os.path.abspath(sys.argv[1])
 PLUGIN = os.path.abspath(sys.argv[2])
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MODULE_ROOT = os.path.join(ROOT, "examples", "mysql")
-WRAPPER = os.path.join(MODULE_ROOT, "api", "mysql.skein")
+WRAPPER = os.path.join(MODULE_ROOT, "api", "mysql.ski")
 MODULE_PATH = "skein.examples/mysql"
 MODULE_TAG = "v0.1.0"
 
@@ -39,8 +39,8 @@ def mysql_env(base=None, with_plugin=True):
 
 def run(name, source, *, with_plugin=True):
     with tempfile.TemporaryDirectory() as root:
-        shutil.copyfile(WRAPPER, os.path.join(root, "mysql.skein"))
-        main = os.path.join(root, "main.skein")
+        shutil.copyfile(WRAPPER, os.path.join(root, "mysql.ski"))
+        main = os.path.join(root, "main.ski")
         with open(main, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(source)
         proc = subprocess.run(
@@ -268,7 +268,7 @@ def test_source_module():
             with open(os.path.join(shim_dir, "mysql.h"), "w",
                       encoding="utf-8", newline="\n") as handle:
                 handle.write(f'#include "{header}"\n')
-            manifest = os.path.join(repo, "module.skein")
+            manifest = os.path.join(repo, "module.ski")
             with open(manifest, encoding="utf-8") as handle:
                 text = handle.read()
             text = text.replace(
@@ -316,7 +316,7 @@ def test_source_module():
         assert built.returncode == 0, built.stderr
         assert "built " in built.stdout, built.stdout
 
-        main = os.path.join(project, "main.skein")
+        main = os.path.join(project, "main.ski")
         with open(main, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(
                 'import std;\nimport "skein.examples/mysql" as mysql;\n'

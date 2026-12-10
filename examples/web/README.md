@@ -13,14 +13,14 @@ evolve independently.
 Add `examples` to the module search path:
 
 ```bash
-SKEIN_PACKAGE_PATH=examples ./build/skein app.skein
+SKEIN_PACKAGE_PATH=examples ./build/ski app.ski
 # or
-./build/skein -I examples app.skein
+./build/ski -I examples app.ski
 ```
 
 Application imports:
 
-```skein
+```ski
 import std;
 import web.route;
 import web.web;

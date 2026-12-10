@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(skein LANGUAGES C CXX)
+project(ski LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -641,29 +641,29 @@ if(SKEIN_USE_MIMALLOC)
   message(STATUS "Using mimalloc: ${MIMALLOC_LIBRARY}")
 endif()
 
-# Embedded Skein standard-library packages.  Each .skein source is turned into
+# Embedded Ski standard-library packages.  Each .ski source is turned into
 # a C string at build time and imported in memory by package.cpp.
 set(SKEIN_EMBEDDED_SOURCES
-  fsm.skein:kStdFsmSource:std_fsm_source.inc
-  server.skein:kStdServerSource:std_server_source.inc
-  auth.skein:kStdAuthSource:std_auth_source.inc
-  cache.skein:kStdCacheSource:std_cache_source.inc
-  kv.skein:kStdKvSource:std_kv_source.inc
-  metrics.skein:kStdMetricsSource:std_metrics_source.inc
-  graph.skein:kStdGraphSource:std_graph_source.inc
-  arena.skein:kStdArenaSource:std_arena_source.inc
-  array.skein:kStdArraySource:std_array_source.inc
-  path.skein:kStdPathSource:std_path_source.inc
-  lru.skein:kStdLruSource:std_lru_source.inc
-  dict_key.skein:kStdDictKeySource:std_dict_key_source.inc
-  ops.skein:kStdOpsSource:std_ops_source.inc
-  traits.skein:kStdTraitsSource:std_traits_source.inc
-  ipc.skein:kStdIpcSource:std_ipc_source.inc
-  rpc.skein:kStdRpcSource:std_rpc_source.inc
-  complex.skein:kStdComplexSource:std_complex_source.inc
-  linalg.skein:kStdLinalgSource:std_linalg_source.inc
-  nn.skein:kStdNnSource:std_nn_source.inc
-  config.skein:kStdConfigSource:std_config_source.inc
+  fsm.ski:kStdFsmSource:std_fsm_source.inc
+  server.ski:kStdServerSource:std_server_source.inc
+  auth.ski:kStdAuthSource:std_auth_source.inc
+  cache.ski:kStdCacheSource:std_cache_source.inc
+  kv.ski:kStdKvSource:std_kv_source.inc
+  metrics.ski:kStdMetricsSource:std_metrics_source.inc
+  graph.ski:kStdGraphSource:std_graph_source.inc
+  arena.ski:kStdArenaSource:std_arena_source.inc
+  array.ski:kStdArraySource:std_array_source.inc
+  path.ski:kStdPathSource:std_path_source.inc
+  lru.ski:kStdLruSource:std_lru_source.inc
+  dict_key.ski:kStdDictKeySource:std_dict_key_source.inc
+  ops.ski:kStdOpsSource:std_ops_source.inc
+  traits.ski:kStdTraitsSource:std_traits_source.inc
+  ipc.ski:kStdIpcSource:std_ipc_source.inc
+  rpc.ski:kStdRpcSource:std_rpc_source.inc
+  complex.ski:kStdComplexSource:std_complex_source.inc
+  linalg.ski:kStdLinalgSource:std_linalg_source.inc
+  nn.ski:kStdNnSource:std_nn_source.inc
+  config.ski:kStdConfigSource:std_config_source.inc
 )
 set(SKEIN_EMBEDDED_OUTPUTS)
 foreach(entry IN LISTS SKEIN_EMBEDDED_SOURCES)
@@ -691,15 +691,15 @@ endforeach()
 add_custom_target(skein_embedded_sources DEPENDS ${SKEIN_EMBEDDED_OUTPUTS})
 add_dependencies(skein_interpreter skein_embedded_sources)
 # package.cpp includes the generated .inc files directly; make sure editing a
-# lib/std/*.skein source rebuilds the object instead of reusing a stale string.
+# lib/std/*.ski source rebuilds the object instead of reusing a stale string.
 set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/interpreter/package.cpp
   APPEND PROPERTY OBJECT_DEPENDS "${SKEIN_EMBEDDED_OUTPUTS}")
 
 # Private embedded sources are implementation details (not public packages),
 # so they are intentionally excluded from check_docs_sync's package list.
 set(SKEIN_PRIVATE_EMBEDDED_SOURCES
-  internal/container_adapter.skein:kStdContainerAdapterSource:std_container_adapter_source.inc
-  modules.skein:kStdModulesSource:std_modules_source.inc
+  internal/container_adapter.ski:kStdContainerAdapterSource:std_container_adapter_source.inc
+  modules.ski:kStdModulesSource:std_modules_source.inc
 )
 set(SKEIN_PRIVATE_EMBEDDED_OUTPUTS)
 foreach(entry IN LISTS SKEIN_PRIVATE_EMBEDDED_SOURCES)
@@ -1529,7 +1529,7 @@ if(BUILD_TESTING)
       add_test(
         NAME vm_bench_test
         COMMAND $<TARGET_FILE:${PROJECT_NAME}>
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_vm.skein
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_vm.ski
                 --bin $<TARGET_FILE:${PROJECT_NAME}>
                 --check
       )
@@ -1541,7 +1541,7 @@ if(BUILD_TESTING)
       add_test(
         NAME nn_bench_test
         COMMAND $<TARGET_FILE:${PROJECT_NAME}>
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_nn.skein
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_nn.ski
                 --iterations 20
                 --check
       )
@@ -1553,7 +1553,7 @@ if(BUILD_TESTING)
       add_test(
         NAME ml_bench_test
         COMMAND $<TARGET_FILE:${PROJECT_NAME}>
-                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_ml.skein
+                ${CMAKE_CURRENT_SOURCE_DIR}/tools/bench_ml.ski
                 --iterations 5
                 --check
       )

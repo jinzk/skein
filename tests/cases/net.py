@@ -3755,7 +3755,7 @@ def run_cases():
                 cluster_cert = os.path.join(rotation_dir, "cluster_cert.pem")
                 cluster_key = os.path.join(rotation_dir, "cluster_key.pem")
                 cluster_worker = os.path.join(
-                    rotation_dir, "cluster_worker.skein")
+                    rotation_dir, "cluster_worker.ski")
                 with open(cluster_worker, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
@@ -3800,7 +3800,7 @@ def run_cases():
                 def check_cluster_rotation(kind, strategy):
                     reset_cluster_cert()
                     server_script = os.path.join(
-                        rotation_dir, f"{kind}_{strategy}_server.skein")
+                        rotation_dir, f"{kind}_{strategy}_server.ski")
                     model = "threads" if kind == "threads" else "processes"
                     model_literal = {
                         "threads": "std.server.Model.Threads",
@@ -3869,7 +3869,7 @@ def run_cases():
                     check_cluster_rotation("threads", "reuse_port")
                     check_cluster_rotation("workers", "reuse_port")
 
-                sni_worker = os.path.join(rotation_dir, "sni_worker.skein")
+                sni_worker = os.path.join(rotation_dir, "sni_worker.ski")
                 with open(sni_worker, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
@@ -3912,7 +3912,7 @@ def run_cases():
 
                 def check_sni_pool(kind, strategy):
                     server_script = os.path.join(
-                        rotation_dir, f"sni_{kind}_{strategy}.skein")
+                        rotation_dir, f"sni_{kind}_{strategy}.ski")
                     model = "threads" if kind == "threads" else "processes"
                     model_literal = {
                         "threads": "std.server.Model.Threads",
@@ -3994,7 +3994,7 @@ def run_cases():
                 if sys_module.platform.startswith("linux"):
                     rp_dir = os.path.join(tls_tmp, "reuse_tls")
                     os.makedirs(rp_dir, exist_ok=True)
-                    rp_worker = os.path.join(rp_dir, "rp_worker.skein")
+                    rp_worker = os.path.join(rp_dir, "rp_worker.ski")
                     with open(rp_worker, "w", encoding="utf-8") as handle:
                         handle.write(
                             "import std;\n"
@@ -4006,7 +4006,7 @@ def run_cases():
                         )
                     rp_worker_path = rp_worker.replace("\\", "\\\\")
                     rp_requests = 2 if http2_enabled else 1
-                    rp_server = os.path.join(rp_dir, "rp_server.skein")
+                    rp_server = os.path.join(rp_dir, "rp_server.ski")
                     with open(rp_server, "w", encoding="utf-8") as handle:
                         handle.write(
                             "import std;\n"

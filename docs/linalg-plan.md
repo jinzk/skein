@@ -55,19 +55,19 @@ std._linalg（新增内部 C++ 模块）
 
 ### 2.1 det
 
-```skein
+```ski
 linalg.det(m: Matrix) -> number
 ```
 
 - `m` 必须是方阵；
-- 返回值是 `float`（Skein 的 float 即 C++ `double`）；
+- 返回值是 `float`（Ski 的 float 即 C++ `double`）；
 - 奇异矩阵返回 `0.0`；
 - `0x0` 矩阵定义为 `det = 1.0`；
 - 非方阵报 `linalg.not_square`。
 
 ### 2.2 solve
 
-```skein
+```ski
 linalg.solve(a: Matrix, b: Matrix) -> Matrix
 ```
 
@@ -82,7 +82,7 @@ linalg.solve(a: Matrix, b: Matrix) -> Matrix
 
 ### 2.3 solve_vector
 
-```skein
+```ski
 linalg.solve_vector(a: Matrix, b: Vector) -> Vector
 ```
 
@@ -94,7 +94,7 @@ linalg.solve_vector(a: Matrix, b: Vector) -> Vector
 
 ### 2.4 inverse
 
-```skein
+```ski
 linalg.inverse(a: Matrix) -> Matrix
 ```
 
@@ -139,7 +139,7 @@ message: linalg requires f32 or f64; use astype("f64")
 
 用户需要显式：
 
-```skein
+```ski
 let a = std.tensor.astype(a, "f64");
 ```
 
@@ -343,7 +343,7 @@ std._linalg.inverse(a) -> tensor
 - 调用 `std._linalg`；
 - 将结果包装回 `Matrix` / `Vector`。
 
-不把 LU 工作区、置换数组或 C++ buffer 暴露给 Skein。
+不把 LU 工作区、置换数组或 C++ buffer 暴露给 Ski。
 
 ## 8. 测试矩阵
 

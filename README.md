@@ -1,13 +1,15 @@
-# Skein
+# Ski（ski-lang）
 
-Skein 是一门动态类型脚本语言，面向数据处理、并发和网络服务。它默认运行在字节码 VM 上（可选 JIT），同时保留 AST 解释器；标准库覆盖文件、网络、编码、容器与模块管理。语法上强调管道、模式匹配和表达式级 `on error`。
+Ski（ski-lang）是一门动态类型脚本语言，面向数据处理、并发和网络服务。它默认运行在字节码 VM 上（可选 JIT），同时保留 AST 解释器；标准库覆盖文件、网络、编码、容器与模块管理。语法上强调管道、模式匹配和表达式级 `on error`。
+
+> `.ski` 是规范扩展名，`.skein` 继续兼容；`skein.mod` / `skein.sum`、`SKEIN_*` 环境变量和 C ABI 暂时保留旧名，后续按大版本迁移。
 
 按目标阅读：
 
 - 第一次运行：[快速开始](#快速开始)
 - 学语言基础：[语言速览](#语言速览)
 - 看它能做什么：[能力一览](#能力一览)
-- 系统学习：[Skein 教程](docs/tutorial.md)
+- 系统学习：[Ski 教程](docs/tutorial.md)
 - 查完整语法：[SYNTAX.md](SYNTAX.md)
 - 查标准库 API：[docs/stdlib.md](docs/stdlib.md)
 - 参与解释器开发：[项目结构](#项目结构)
@@ -42,8 +44,8 @@ cmake --build build
 Linux / Windows 的 x86-64 默认会编译 JIT，运行时默认启用：
 
 ```bash
-./build/skein benchmarks/fib_bench.skein
-# 对比纯 VM：SKEIN_JIT=0 ./build/skein benchmarks/fib_bench.skein
+./build/ski benchmarks/fib_bench.ski
+# 对比纯 VM：SKEIN_JIT=0 ./build/ski benchmarks/fib_bench.ski
 ```
 
 其他受支持的 64 位平台默认不编译 JIT；x86-64 可用 `-DSKEIN_ENABLE_JIT=ON` 显式开启。
@@ -53,7 +55,7 @@ Windows / MinGW：
 ```bat
 cmake -S . -B build -G "MinGW Makefiles"
 cmake --build build
-build\skein.exe
+build\ski.exe
 ```
 
 完整的构建选项、sanitizer / TSan 矩阵和平台说明见 [docs/building.md](docs/building.md)。
@@ -61,38 +63,38 @@ build\skein.exe
 ### 运行
 
 ```bash
-./build/skein                 # REPL
-./build/skein script.skein    # 脚本模式
-./build/skein -               # 从 stdin 读取脚本
-./build/skein --watch script.skein   # 改源码后自动重启
-./build/skein --log-level trace script.skein  # 默认 logger 初始级别
-./build/skein --debug script.skein            # 等价于 --log-level debug
+./build/ski                 # REPL
+./build/ski script.ski    # 脚本模式
+./build/ski -               # 从 stdin 读取脚本
+./build/ski --watch script.ski   # 改源码后自动重启
+./build/ski --log-level trace script.ski  # 默认 logger 初始级别
+./build/ski --debug script.ski            # 等价于 --log-level debug
 ```
 
-`--watch` 监听脚本目录下的 `.skein` 文件；用 `--watch-dir DIR` 增加目录，
+`--watch` 监听脚本目录下的 `.ski` / `.ski` 文件；用 `--watch-dir DIR` 增加目录，
 用 `--watch-dir=DIR` 也可以。每次变化先停止旧子进程，再从干净运行时启动新进程，
 适合开发期使用。它不是进程内热更新，模块状态和内存数据不会保留。
 
 工具链子命令不会执行脚本：
 
 ```bash
-./build/skein lint --typecheck=strict script.skein   # 静态检查，JSON 输出加 --format=json
-./build/skein fmt --check script.skein               # 检查格式；-w 原地；--max-width N 控制折行
-./build/skein lsp --stdio                            # 编辑器通过 stdio 调用的语言服务器
+./build/ski lint --typecheck=strict script.ski   # 静态检查，JSON 输出加 --format=json
+./build/ski fmt --check script.ski               # 检查格式；-w 原地；--max-width N 控制折行
+./build/ski lsp --stdio                            # 编辑器通过 stdio 调用的语言服务器
 ```
 
 ### 第一个程序
 
-把下面内容保存为 `hello.skein`：
+把下面内容保存为 `hello.ski`：
 
-```skein
-println("hello, skein");
+```ski
+println("hello, ski");
 ```
 
 然后运行：
 
 ```bash
-./build/skein hello.skein
+./build/ski hello.ski
 ```
 
 ### 执行后端与调试
@@ -130,26 +132,26 @@ tools/check_all.sh --clean
 
 ### 编辑器支持
 
-- **Vim / Neovim**：`editors/vim`，提供 `.skein` 文件识别、语法高亮、注释、
-  缩进，以及 `:SkeinRun` / `:SkeinRepl`。安装见
+- **Vim / Neovim**：`editors/vim`，提供 `.ski` 文件识别、语法高亮、注释、
+  缩进，以及 `:SkiRun` / `:SkiRepl`。安装见
   [`editors/vim/README.md`](editors/vim/README.md)。
 - **VS Code**：`editors/vscode`，提供语法高亮、代码片段、LSP 诊断/补全/格式化、
   运行当前文件和 REPL。安装见 [`editors/vscode/README.md`](editors/vscode/README.md)。
 
-两个插件都通过 `skein lsp --stdio` 接入语言服务器，配置细节见
+两个插件都通过 `ski lsp --stdio` 接入语言服务器，配置细节见
 [`docs/lsp.md`](docs/lsp.md)。
 
 ## 语言速览
 
-下面几段覆盖日常写 Skein 最常用到的语法。完整规则见 [SYNTAX.md](SYNTAX.md)。
+下面几段覆盖日常写 Ski 最常用到的语法。完整规则见 [SYNTAX.md](SYNTAX.md)。
 
 ### 变量、函数与渐进式类型
 
 不写类型也能运行；需要时再加标注，类型检查器会沿着函数、容器、`match` 和 `union` 收窄：
 
-```skein
+```ski
 let xs: list[int] = [1, 2, 3];
-let name: string = "skein";
+let name: string = "ski";
 
 func add(a: int, b: int): int {
   return a + b;
@@ -167,7 +169,7 @@ func add(a: int, b: int): int {
 
 管道、占位符、模式匹配、解构、切片和一等函数让常见的数据处理保持紧凑：
 
-```skein
+```ski
 
 let squares = (std.utils.range(0, 10)
   |> std.iter.filter(x -> x % 2 == 0)
@@ -194,7 +196,7 @@ let desc = match (event) {
 
 `struct` 声明数据和方法，`impl` 可追加方法，`proto` 声明结构式接口；枚举支持带载荷变体和穷尽匹配：
 
-```skein
+```ski
 proto Drawable {
   func draw(self);
 }
@@ -229,7 +231,7 @@ impl Point {
 
 函数、`struct`、`enum` 和 `proto` 都可以声明类型参数；类型实参只参与静态检查，运行时擦除：
 
-```skein
+```ski
 struct Box[T any] {
   value: T;
 }
@@ -262,7 +264,7 @@ println(str(first[int]([1, 2, 3])));
 
 宏调用写成 `name!(...)`，尾部 block 写成 `name!(...) { ... }`。用户宏定义模板用 `#name` 引用片段，调用点尾部 block 用 `#N` 按实参位置读取；内置宏以 `std.*!` 为规范路径：
 
-```skein
+```ski
 macro twice(x: expr) {
   #x * 2;
 }
@@ -304,7 +306,7 @@ demo();
 
 task / generator 使用 fiber，线程之间通过 Channel 和 Message 传递数据，不共享可变 `value_t*`：
 
-```skein
+```ski
 
 func work(n) {
   std.task.sleep(10).wait();
@@ -333,7 +335,7 @@ let total = std.task.scope(func() {
 
 `fail` 抛错，`on error` 在表达式边界恢复，`recover` 的值成为整个表达式的结果：
 
-```skein
+```ski
 let n = parse_positive("0") on error(e) {
   print("bad input: " + str(e));
   std.error.recover!(0);
@@ -369,12 +371,12 @@ let m = try! {
 - 系统：`std.fs`、`std.process`、`std.env`、`std.sys`、`std.time`、`std.random`；
 - 容器与工具：`std.list`、`std.dict`、`std.iter`、`std.set`、`std.deque`、`std.heap`、`std.lru`、`std.path`；
 - 元编程与接口：`std.meta`、`std.type`、`std.enum`、`std.struct`、`std.result`、`std.error`；
-- 部分标准库直接用 Skein 编写并嵌入解释器，例如 `std.fsm`、`std.graph`、`std.arena`；高层 Web 框架 `route` / `web` 已迁入 `examples/web` module；
+- 部分标准库直接用 Ski 编写并嵌入解释器，例如 `std.fsm`、`std.graph`、`std.arena`；高层 Web 框架 `route` / `web` 已迁入 `examples/web` module；
 - 可选 `std.ffi` 基于 libffi，支持原生模块、回调、manifest 和 bindgen。
 
 ### 数值数组与线性代数
 
-Skein 的数值容器都使用 COW 值语义，但职责不同：
+Ski 的数值容器都使用 COW 值语义，但职责不同：
 
 | 类型 | 模块 | 维度 | 说明 |
 | --- | --- | --- | --- |
@@ -384,7 +386,7 @@ Skein 的数值容器都使用 COW 值语义，但职责不同：
 | `list` | 内建 | 1 维 | 异构动态数组，元素可以是任意值 |
 | `bytes` | 内建 | 1 维 | 二进制字节序列，不做数值运算 |
 
-```skein
+```ski
 import std;
 import std.tensor;
 import std.linalg;
@@ -415,7 +417,7 @@ std.console.write_line(str(std.array.len(a)));     // 3
 
 `std.net` 基于 libuv，HTTP/1.1 解析器使用 vendored llhttp；HTTP/2、WebSocket 和 TLS 都是内置模块。统一服务入口是 `std.server.new`，`std.http.server` 保留为内置 HTTP 的兼容入口：
 
-```skein
+```ski
 import std;
 
 let srv = std.server.new({
@@ -451,7 +453,7 @@ srv.serve();
 
 字符串按 UTF-8 处理，支持 Unicode 标识符；归一化是显式的，不会在比较或拼接时隐式发生：
 
-```skein
+```ski
 let café = "café";
 let nfc = std.unicode.normalize(
   café, std.unicode.NormalizationForm.Nfc);
@@ -467,8 +469,8 @@ let folded = std.unicode.casefold("Straße");
 ### 包、模块与工程化
 
 - 文件包：`package bb {}`，包名与文件名一致，`export` 控制可见性；项目内的包按 `project_root` 解析；
-- Module：唯一的模块机制，目录 + `module.skein` 清单；内部仍然是文件包，支持公共导出、内部包和深导出；源码层不存在 Module v1 或兼容层；
-- 第三方包使用字符串 import：`import "github.com/acme/util/json" as json;`；`skein mod init` 创建 `skein.mod`，`skein get module/path@version` 通过 git 下载、按 MVS 解析传递依赖并写入 `skein.sum`；`skein mod verify` 校验缓存，`skein mod download` 预取，`skein mod tidy` 清理未使用依赖，`skein mod prune` 安全裁剪未引用缓存，`skein mod clean` 清理全局缓存，`get --offline` 禁止联网；下载/构建使用项目锁、缓存锁和模块锁，支持 `SKEIN_LOCK_TIMEOUT_MS`，运行时只读校验缓存且不会隐式联网；`/vN` 路径支持不兼容 major 版本并存；
+- Module：唯一的模块机制，目录 + `module.ski` 清单；内部仍然是文件包，支持公共导出、内部包和深导出；源码层不存在 Module v1 或兼容层；
+- 第三方包使用字符串 import：`import "github.com/acme/util/json" as json;`；`ski mod init` 创建 `skein.mod`，`ski get module/path@version` 通过 git 下载、按 MVS 解析传递依赖并写入 `skein.sum`；`ski mod verify` 校验缓存，`ski mod download` 预取，`ski mod tidy` 清理未使用依赖，`ski mod prune` 安全裁剪未引用缓存，`ski mod clean` 清理全局缓存，`get --offline` 禁止联网；下载/构建使用项目锁、缓存锁和模块锁，支持 `SKEIN_LOCK_TIMEOUT_MS`，运行时只读校验缓存且不会隐式联网；`/vN` 路径支持不兼容 major 版本并存；
 - `include` 在声明层展开，适合共享常量、类型和函数声明；
 - REPL 支持历史、行编辑、水平滚动、自动缩进和运算符 continuation、词法高亮、Tab 补全（关键字 / REPL 命令 / 全局符号 / `std.*` / struct 字段 / 文件路径）、`:load`、`ans` / `_`；脚本支持 shebang 和 `--encoding`。
 
@@ -503,16 +505,16 @@ let folded = std.unicode.casefold("Straße");
 
 ## AI / Agent skill
 
-仓库提供一个面向 Skein 语言使用者的独立 agent skill：
-[`skills/skein/SKILL.md`](skills/skein/SKILL.md)。其他工具可以直接读取该文件；
+仓库提供一个面向 Ski 语言使用者的独立 agent skill：
+[`skills/ski/SKILL.md`](skills/ski/SKILL.md)。其他工具可以直接读取该文件；
 OpenCode 用户可以把它复制到全局或项目的 skills 目录：
 
 ```bash
 mkdir -p ~/.config/opencode/skills
-cp -r skills/skein ~/.config/opencode/skills/
+cp -r skills/ski ~/.config/opencode/skills/
 ```
 
-该 skill 只覆盖「写 Skein 程序」：运行方式、换行和大括号规则、for-in、
+该 skill 只覆盖「写 Ski 程序」：运行方式、换行和大括号规则、for-in、
 `std.iter.for_each`、match、struct/enum、错误处理、常见报错速查，以及到
 `SYNTAX.md` / `docs/stdlib.md` 的索引。
 
@@ -549,7 +551,7 @@ src/
                   ffi_callbacks.*、ffi_manifest.*、ffi_check.*、ffi_bindgen.*
   app/           L4  main.cpp（参数、入口、hook 装配）
 docs/            架构、编码、FFI、Unicode、字节码与 JIT 计划文档
-lib/std/         以 Skein 编写的标准库包（构建时嵌入）
+lib/std/         以 Ski 编写的标准库包（构建时嵌入）
 examples/         各类特性用法示例（当前：mysql/ native module / plugin ABI）
 tests/           自动化回归测试（test_skein.py + cases/ + skein/）
 tools/           生成器与一致性检查脚本
@@ -562,4 +564,4 @@ cmake/           构建辅助脚本
 
 ## License
 
-Skein 以 MIT License 发布，详见 [LICENSE](LICENSE)。随仓库分发的第三方组件及其许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Ski 以 MIT License 发布，详见 [LICENSE](LICENSE)。随仓库分发的第三方组件及其许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

@@ -124,7 +124,7 @@ static bool resolve_required_module(const std::string &requested,
     const std::string cwd = thread_cwd().empty() ? "." : thread_cwd();
     const std::string root = skein::modfile::find_root(cwd);
     if (root.empty()) {
-        error = "no skein.mod found; run 'skein mod init' first";
+        error = "no skein.mod found; run 'ski mod init' first";
         return false;
     }
     skein::modfile::mod_file mod;
@@ -144,7 +144,7 @@ static bool resolve_required_module(const std::string &requested,
             return false;
         return skein::modfile::verify_cached_module(root, path, version, error);
     }
-    error = "module not required: " + requested + "; run 'skein get " +
+    error = "module not required: " + requested + "; run 'ski get " +
             requested + "'";
     return false;
 }

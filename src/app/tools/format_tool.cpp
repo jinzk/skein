@@ -183,7 +183,7 @@ int run_format_tool(const std::vector<std::string> &args,
         std::string source;
         std::string error;
         if (!read_source(path, options.encoding, source, error)) {
-            std::fprintf(stderr, "skein fmt: %s: %s\n", path.c_str(),
+            std::fprintf(stderr, "ski fmt: %s: %s\n", path.c_str(),
                          error.c_str());
             return 2;
         }
@@ -193,13 +193,13 @@ int run_format_tool(const std::vector<std::string> &args,
         std::string formatted;
         if (!skein::formatter::format_source(source, formatted, error,
                                              format_settings)) {
-            std::fprintf(stderr, "skein fmt: %s: %s\n", path.c_str(),
+            std::fprintf(stderr, "ski fmt: %s: %s\n", path.c_str(),
                          error.c_str());
             return 1;
         }
 
         if (!validate_source(formatted, path, options, error)) {
-            std::fprintf(stderr, "skein fmt: %s: formatted output is invalid: "
+            std::fprintf(stderr, "ski fmt: %s: formatted output is invalid: "
                                  "%s\n",
                          path.c_str(), error.c_str());
             return 1;
@@ -211,7 +211,7 @@ int run_format_tool(const std::vector<std::string> &args,
         } else if (options.write) {
             if (formatted != source &&
                 !platform_write_file(path, formatted, false, error)) {
-                std::fprintf(stderr, "skein fmt: %s: %s\n", path.c_str(),
+                std::fprintf(stderr, "ski fmt: %s: %s\n", path.c_str(),
                              error.c_str());
                 return 2;
             }

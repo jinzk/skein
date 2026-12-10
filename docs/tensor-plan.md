@@ -57,13 +57,13 @@ value_t
 
 ```text
 std.tensor     C++ 内建模块，tensor 类型与全部 tensor 操作
-std.linalg     内嵌 Skein 包，Vector / Matrix 包装与算法入口
+std.linalg     内嵌 Ski 包，Vector / Matrix 包装与算法入口
 std._linalg    仅在 solve / inverse / det 等进入时添加
 ```
 
 `Vector` / `Matrix` 是 `std.linalg` 中的普通 struct，字段持有一个 `tensor`：
 
-```skein
+```ski
 struct Vector { _t: tensor; }
 struct Matrix { _t: tensor; }
 ```
@@ -165,7 +165,7 @@ linalg.matmul(a, b)                       -> Matrix
 - 文档与测试：
   - `docs/stdlib.md` 模块列表与 `std.tensor` 章节；
   - `SYNTAX.md` 类型列表；
-  - `tests/skein/tensor.skein`；
+  - `tests/skein/tensor.ski`；
   - `tests/cases/tensor.py`，并在 `tests/test_skein.py` 注册。
 
 验收：
@@ -233,16 +233,16 @@ linalg.matmul(a, b)                       -> Matrix
 
 任务：
 
-- `lib/std/linalg.skein`：
+- `lib/std/linalg.ski`：
   - `Vector` / `Matrix` struct；
   - `new` 构造时校验 rank；
   - `len` / `rows` / `cols` / `to_tensor` / `contiguous`；
   - `row` / `col`；
   - `set_row` / `set_col`；
-- `CMakeLists.txt` 内嵌 `linalg.skein`；
+- `CMakeLists.txt` 内嵌 `linalg.ski`；
 - `src/interpreter/package.cpp` 与 `std_namespace.cpp` 注册；
 - `docs/stdlib.md` 增加 `std.linalg` 章节；
-- `tests/skein/linalg.skein`。
+- `tests/skein/linalg.ski`。
 
 验收：
 
@@ -306,9 +306,9 @@ linalg.matmul(a, b)                       -> Matrix
 | 注册与分发 | `src/runtime/builtin_ids.h`、`src/builtins/builtins.cpp`、`src/builtins/builtins_tensor.cpp`、`src/interpreter/std_namespace.cpp`、`package.cpp` |
 | 线程与 FFI | `src/builtins/thread_channel.cpp`、FFI 边界检查；P1 不新增 ABI |
 | 构建 | `CMakeLists.txt` |
-| 内嵌包 | `lib/std/linalg.skein` |
+| 内嵌包 | `lib/std/linalg.ski` |
 | 文档 | `docs/stdlib.md`、`SYNTAX.md`、`docs/tensor-plan.md`、`docs/roadmap.md` |
-| 测试 | `tests/skein/tensor.skein`、`tests/skein/linalg.skein`、`tests/cases/tensor.py`、`tests/test_skein.py`、`tests/test_tensor_kernels.cpp` |
+| 测试 | `tests/skein/tensor.ski`、`tests/skein/linalg.ski`、`tests/cases/tensor.py`、`tests/test_skein.py`、`tests/test_tensor_kernels.cpp` |
 | 文档同步 | `tools/check_docs_sync.py`（模块名、builtin 名、类型名映射） |
 
 ## 6. 测试矩阵
@@ -402,7 +402,7 @@ M1–M5 已完成：COW tensor、视图、逐元素、归约、AVX2/标量 kerne
 
 M6 收尾已完成 Windows MinGW-w64 全量 ctest、AST/VM/JIT、`SKEIN_SIMD=OFF`
 构建、WSL ASan/UBSan/LSan/TSan 定向测试、文档同步、边界检查和
-`tools/bench_tensor.skein` 基准记录。
+`tools/bench_tensor.ski` 基准记录。
 
 ## 11. 按需后续能力
 
@@ -459,7 +459,7 @@ await f() 等价于 std.task.wait!(launch f())
 
 因此未来 linalg 异步接口应类似：
 
-```skein
+```ski
 let c = await linalg.matmul_async(a, b); // Matrix
 let t = launch linalg.matmul_async(a, b); // task[Matrix]
 ```
@@ -485,7 +485,7 @@ CPU 密集的 `*_async` 只有在内部接入 worker、OpenBLAS 或 CUDA 调度�
 ### 12.3 OpenMP 与并行后端
 
 - OpenMP 不是当前默认并行模型；
-- Skein 当前使用 `std::thread`、task、fiber 和线程池，不依赖 OpenMP；
+- Ski 当前使用 `std::thread`、task、fiber 和线程池，不依赖 OpenMP；
 - 不把 OpenMP 静态塞进主程序；未来如使用，只作为可选动态后端；
 - `.so` 只能隔离链接依赖，不能隔离 OpenMP 线程池、环境变量和运行时全局状态；
 - 需要严格隔离时使用独立进程，而不是共享库；

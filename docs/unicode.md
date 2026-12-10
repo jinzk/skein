@@ -1,4 +1,4 @@
-# Skein Unicode 归一化与大小写折叠方案（首版已实现）
+# Ski Unicode 归一化与大小写折叠方案（首版已实现）
 
 > 当前状态与总优先级见 [`roadmap.md`](roadmap.md)。
 

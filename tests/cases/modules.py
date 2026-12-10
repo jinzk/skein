@@ -26,14 +26,14 @@ def with_std(main_source):
 
 
 def run_module(tmp, main_source, expected):
-    main = write(tmp, "main.skein", with_std(main_source))
+    main = write(tmp, "main.ski", with_std(main_source))
     proc = run_file(main)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.splitlines() == expected, proc.stdout
 
 
 def run_module_error(tmp, main_source, expected_error):
-    main = write(tmp, "main.skein", with_std(main_source))
+    main = write(tmp, "main.ski", with_std(main_source))
     proc = run_file(main)
     assert proc.returncode != 0, proc.stdout
     assert expected_error in proc.stderr, proc.stderr
@@ -42,7 +42,7 @@ def run_module_error(tmp, main_source, expected_error):
 def directory_module(tmp):
     write(
         tmp,
-        "math/module.skein",
+        "math/module.ski",
         "module math {\n"
         "  export add.add;\n"
         "  export vector.sum as sum;\n"
@@ -52,7 +52,7 @@ def directory_module(tmp):
     )
     write(
         tmp,
-        "math/add.skein",
+        "math/add.ski",
         "package add {\n"
         "  export func add(a, b) { return a + b; }\n"
         "  func hidden() { return 99; }\n"
@@ -60,7 +60,7 @@ def directory_module(tmp):
     )
     write(
         tmp,
-        "math/vector.skein",
+        "math/vector.ski",
         "package vector {\n"
         "  import .internal.helpers;\n"
         "  export func sum(xs) {\n"
@@ -70,7 +70,7 @@ def directory_module(tmp):
     )
     write(
         tmp,
-        "math/internal/helpers.skein",
+        "math/internal/helpers.ski",
         "package helpers {\n"
         "  export func normalize(x) { return x + 1; }\n"
         "  export func tag() { return \"helpers\"; }\n"
@@ -82,7 +82,7 @@ def directory_module(tmp):
 def file_module(tmp):
     write(
         tmp,
-        "math/module.skein",
+        "math/module.ski",
         "module math {\n"
         "  export add.add;\n"
         "  export vector.sum as sum;\n"
@@ -92,14 +92,14 @@ def file_module(tmp):
     )
     write(
         tmp,
-        "math/add.skein",
+        "math/add.ski",
         "package add {\n"
         "  export func add(a, b) { return a + b; }\n"
         "}\n",
     )
     write(
         tmp,
-        "math/vector.skein",
+        "math/vector.ski",
         "package vector {\n"
         "  import .internal.helpers;\n"
         "  export func sum(xs) {\n"
@@ -109,7 +109,7 @@ def file_module(tmp):
     )
     write(
         tmp,
-        "math/internal/helpers.skein",
+        "math/internal/helpers.ski",
         "package helpers {\n"
         "  export func normalize(x) { return x * 2; }\n"
         "}\n",
@@ -123,14 +123,14 @@ def native_extern_policy(tmp):
     shim_path = os.path.abspath(FFI_SHIM)
     write(
         tmp,
-        "extlib/module.skein",
+        "extlib/module.ski",
         "module extlib {\n"
         "  export bind.sum as sum;\n"
         "}\n",
     )
     write(
         tmp,
-        "extlib/bind.skein",
+        "extlib/bind.ski",
         "package bind {\n"
         '  extern "c" lib sample from ' + skein_string(shim_path) + ' {\n'
         "    type Point { x: f64; y: f64; }\n"
@@ -141,7 +141,7 @@ def native_extern_policy(tmp):
         "  }\n"
         "}\n",
     )
-    main = write(tmp, "main.skein",
+    main = write(tmp, "main.ski",
                  "import std;\nimport extlib;\n"
                  "std.console.write_line(extlib.sum());\n")
     denied = subprocess.run([BIN, main], env=os.environ, cwd=tmp,
@@ -282,7 +282,7 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "aa.skein",
+            "aa.ski",
             "package aa {\n"
             "  export struct Point { x: int; }\n"
             "  export enum Color { Red; Blue; }\n"
@@ -319,12 +319,12 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "math/module.skein",
+            "math/module.ski",
             "module math { export add.add; }\n",
         )
         write(
             tmp,
-            "math/add/add.skein",
+            "math/add/add.ski",
             "package add { export func add(a, b) { return a + b; } }\n",
         )
         run_module_error(
@@ -336,12 +336,12 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "math/module.skein",
+            "math/module.ski",
             "module wrong { export add.add; }\n",
         )
         write(
             tmp,
-            "math/add.skein",
+            "math/add.ski",
             "package add { export func add(a, b) { return a + b; } }\n",
         )
         run_module_error(
@@ -353,12 +353,12 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "math/module.skein",
+            "math/module.ski",
             "module math { export add.missing; }\n",
         )
         write(
             tmp,
-            "math/add.skein",
+            "math/add.ski",
             "package add { export func add(a, b) { return a + b; } }\n",
         )
         run_module_error(
@@ -370,7 +370,7 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "math/module.skein",
+            "math/module.ski",
             "module math {\n"
             "  export add.add;\n"
             "  export vector.sum as add;\n"
@@ -378,12 +378,12 @@ def run_cases():
         )
         write(
             tmp,
-            "math/add.skein",
+            "math/add.ski",
             "package add { export func add(a, b) { return a + b; } }\n",
         )
         write(
             tmp,
-            "math/vector.skein",
+            "math/vector.ski",
             "package vector { export func sum(xs) { return 0; } }\n",
         )
         run_module_error(
@@ -395,12 +395,12 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "math/module.skein",
+            "math/module.ski",
             "module math { export loop.loop; }\n",
         )
         write(
             tmp,
-            "math/loop.skein",
+            "math/loop.ski",
             "package loop {\n"
             "  import math;\n"
             "  export func loop() { return 1; }\n"
@@ -415,17 +415,17 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "math/module.skein",
+            "math/module.ski",
             "module math { export add.add; }\n",
         )
         write(
             tmp,
-            "math/math.skein",
+            "math/math.ski",
             "package math { export func add() { return 1; } }\n",
         )
         write(
             tmp,
-            "math/add.skein",
+            "math/add.ski",
             "package add { export func add(a, b) { return a + b; } }\n",
         )
         run_module_error(
@@ -452,7 +452,7 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         write(
             tmp,
-            "math/module.skein",
+            "math/module.ski",
             "module math { export missing.pkg; }\n",
         )
         proc = subprocess.run(
@@ -465,9 +465,9 @@ def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
         lib = os.path.join(tmp, "lib")
         os.makedirs(lib)
-        write(tmp, "lib/aa.skein",
+        write(tmp, "lib/aa.ski",
               "package aa { export let v = 1; }\n")
-        plain_main = write(tmp, "app/main.skein", "import aa;\n")
+        plain_main = write(tmp, "app/main.ski", "import aa;\n")
 
         proc = subprocess.run(
             [BIN, "-I", lib, plain_main],
@@ -493,12 +493,12 @@ def run_cases():
         assert "package not found" in proc.stderr, proc.stderr
 
         mods = os.path.join(tmp, "mods")
-        write(tmp, "mods/aa/module.skein",
+        write(tmp, "mods/aa/module.ski",
               "module aa { export leaf.v; }\n")
-        write(tmp, "mods/aa/leaf.skein",
+        write(tmp, "mods/aa/leaf.ski",
               'package leaf { export let v = 7; }\n')
         module_main = write(
-            tmp, "app2/main.skein",
+            tmp, "app2/main.ski",
             "import std;\nimport aa;\nstd.console.write_line(str(aa.v));\n")
         proc = subprocess.run(
             [BIN, "-I", mods, module_main],
@@ -512,33 +512,33 @@ def run_cases():
 
     # Nested modules are rejected.
     with tempfile.TemporaryDirectory() as tmp:
-        write(tmp, "math/module.skein",
+        write(tmp, "math/module.ski",
               "module math { export add.add; }\n")
-        write(tmp, "math/add.skein",
+        write(tmp, "math/add.ski",
               "package add { export func add(a, b) { return a + b; } }\n")
-        write(tmp, "math/sub/module.skein",
+        write(tmp, "math/sub/module.ski",
               "module sub { export leaf.v; }\n")
-        write(tmp, "math/sub/leaf.skein",
+        write(tmp, "math/sub/leaf.ski",
               "package leaf { export let v = 1; }\n")
         run_module_error(
             tmp,
             "import @math;\n",
-            "nested module.skein is not supported",
+            "nested module manifest is not supported",
         )
 
     # Module-relative imports may not escape the module root.
     with tempfile.TemporaryDirectory() as tmp:
-        write(tmp, "esc/module.skein",
+        write(tmp, "esc/module.ski",
               "module esc { export add.go; }\n")
         write(
             tmp,
-            "esc/add.skein",
+            "esc/add.ski",
             "package add {\n"
             "  import ..outside;\n"
             "  export let go = outside.value;\n"
             "}\n",
         )
-        write(tmp, "outside.skein",
+        write(tmp, "outside.ski",
               'package outside { export let value = 1; }\n')
         run_module_error(
             tmp,
@@ -551,7 +551,7 @@ def run_cases():
         open(os.path.join(tmp, ".skeinroot"), "w", encoding="utf-8").close()
         write(
             tmp,
-            "app/aa/bb.skein",
+            "app/aa/bb.ski",
             "package bb {\n"
             "  export struct T { x: int; }\n"
             "  export func describe() { return std.type.package_name(T { x: 1 }); }\n"
@@ -563,7 +563,7 @@ def run_cases():
         )
         main = write(
             tmp,
-            "app/main.skein",
+            "app/main.ski",
             "import std;\n"
             "import aa.bb;\n"
             "std.console.write_line(bb.describe());\n"
@@ -573,14 +573,14 @@ def run_cases():
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["app.aa.bb", "[]"], proc.stdout
 
-        write(tmp, "math/module.skein",
+        write(tmp, "math/module.ski",
               "module math {\n"
               "  export add.describe;\n"
               "  export add.module_of;\n"
               "}\n")
         write(
             tmp,
-            "math/add.skein",
+            "math/add.ski",
             "import std;\n"
             "package add {\n"
             "  export struct T { x: int; }\n"
@@ -592,7 +592,7 @@ def run_cases():
         )
         module_main = write(
             tmp,
-            "app/module_main.skein",
+            "app/module_main.ski",
             "import std;\n"
             "import @math;\n"
             "std.console.write_line(math.describe());\n"

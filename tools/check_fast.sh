@@ -91,9 +91,9 @@ if [[ "$DO_BUILD" == "1" ]]; then
     cmake --build "$BUILD_DIR" --parallel "$JOBS"
 fi
 
-SKEIN_BIN="$BUILD_DIR/skein.exe"
+SKEIN_BIN="$BUILD_DIR/ski.exe"
 if [[ ! -f "$SKEIN_BIN" ]]; then
-    SKEIN_BIN="$BUILD_DIR/skein"
+    SKEIN_BIN="$BUILD_DIR/ski"
 fi
 
 start="$(date +%s)"

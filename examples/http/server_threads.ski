@@ -1,0 +1,23 @@
+// Thread-pool HTTP server. Recommended on Windows and macOS, where
+// reuse_port is unavailable and the dispatch strategy keeps accept/TLS/
+// keep-alive on the main event loop while requests run in worker threads.
+import std;
+import std.path;
+
+let worker = path.join(
+    [path.dirname(std.sys.script(), {"style": path.HOST}), "worker.ski"],
+    {"style": path.HOST});
+let srv = std.http.server({
+  "model": std.server.Model.Threads,
+  "strategy": std.server.Strategy.Dispatch,
+  "protocol": std.http.Protocol.Http1,
+  "listen": {"host": "127.0.0.1", "port": 0},
+  "entry": {"script": worker, "func": "handle"},
+  "workers": 4,
+  "limits": {"max_requests": 1}
+});
+
+std.console.write_line(str(srv.listener["port"]));
+std.io.flush(std.io.stdout);
+
+std.console.write_line("served " + str(srv.serve()));

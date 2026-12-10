@@ -36,25 +36,25 @@ def _find_plugin(stem):
 
 
 def run_cases():
-    run_skein("tensor.skein")
-    run_skein("linalg.skein")
-    run_skein("nn.skein")
+    run_skein("tensor.ski")
+    run_skein("linalg.ski")
+    run_skein("nn.ski")
     run_skein_path(
         os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
-            "..", "..", "examples", "llm", "llm_test.skein"),
+            "..", "..", "examples", "llm", "llm_test.ski"),
         "llm example test")
-    run_skein("ml_conformance.skein")
+    run_skein("ml_conformance.ski")
 
     plugin = _find_plugin("skein_tensor_plugin")
     if plugin:
         os.environ["SKEIN_TEST_TENSOR_PLUGIN"] = plugin
-        run_skein("tensor_plugin.skein")
+        run_skein("tensor_plugin.ski")
 
     openblas = _find_plugin("skein_openblas_plugin")
     if openblas:
         os.environ["SKEIN_TEST_OPENBLAS_PLUGIN"] = openblas
-        run_skein("openblas_plugin.skein")
+        run_skein("openblas_plugin.ski")
 
     check(
         "tensor type annotation",
@@ -210,7 +210,7 @@ def run_cases():
     with tempfile.TemporaryDirectory() as directory:
         encoded = _run_file(
             directory,
-            "tensor_encode.skein",
+            "tensor_encode.ski",
             "import std;\n"
             "import std.tensor;\n"
             "let captured = std.tensor.from_list([[1, 2], [3, 4]], std.tensor.DType.I32);\n"
@@ -227,7 +227,7 @@ def run_cases():
         )
         decoded = _run_file(
             directory,
-            "tensor_decode.skein",
+            "tensor_decode.ski",
             "import std;\n"
             "let blob = std.fs.read_bytes(\"tensor_payload.bin\");\n"
             "let t = std.thread.spawn_entry(blob, "

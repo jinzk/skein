@@ -17,7 +17,7 @@ CLIENTS = 8
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        worker = os.path.join(tmp, "worker.skein")
+        worker = os.path.join(tmp, "worker.ski")
         with open(worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "func handle(payload) {\n"

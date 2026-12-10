@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Lists, dicts, destructuring, LRU, sorting.
 
-Set/deque/heap cases live in tests/skein/collections_containers.skein.
-Graph, lru, and list utility cases live in tests/skein/collections_more.skein.
+Set/deque/heap cases live in tests/skein/collections_containers.ski.
+Graph, lru, and list utility cases live in tests/skein/collections_more.ski.
 Arena, builder, append/concat, pair producer, and large-dict equality cases
-live in tests/skein/collections_mutation.skein.
+live in tests/skein/collections_mutation.ski.
 """
 from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("collections_containers.skein")
-    run_skein("collections_more.skein")
-    run_skein("collections_mutation.skein")
+    run_skein("collections_containers.ski")
+    run_skein("collections_more.ski")
+    run_skein("collections_mutation.ski")
     check("list unique arity",
           "import std;\nstd.list.unique()\n",
           stderr="std.list.unique expects 1 or 2 arguments")

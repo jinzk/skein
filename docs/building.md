@@ -8,7 +8,7 @@
 ```bash
 cmake -S . -B build
 cmake --build build
-./build/skein
+./build/ski
 ```
 
 本文件后续示例使用 `-G Ninja`；也可省略该参数，使用 CMake 默认生成器
@@ -30,7 +30,7 @@ x86-64 可用 `-DSKEIN_ENABLE_JIT=ON` 显式开启（JIT 仅支持 64-bit x86）
 ```bash
 cmake -S . -B build -G Ninja
 cmake --build build
-./build/skein benchmarks/fib_bench.skein
+./build/ski benchmarks/fib_bench.ski
 ```
 
 JIT 在运行时默认启用；`SKEIN_JIT=0` 关闭 JIT、回到纯 VM，
@@ -40,7 +40,7 @@ JIT 在运行时默认启用；`SKEIN_JIT=0` 关闭 JIT、回到纯 VM，
 `SKEIN_JIT_DUMP=1` 会输出生成的汇编。JIT/VM 对比基准：
 
 ```bash
-python3 tools/bench_jit.py --bin ./build/skein --repeats 5 --check
+python3 tools/bench_jit.py --bin ./build/ski --repeats 5 --check
 ```
 
 基准脚本在进程内预热后只对工作负载计时，并输出 `SKEIN_BENCH_MS=`，因此不包含
@@ -53,7 +53,7 @@ python3 tools/bench_jit.py --bin ./build/skein --repeats 5 --check
 `SKEIN_STARTUP_STATS=1` 会在进程退出时向 stderr 输出各阶段耗时：
 
 ```bash
-SKEIN_STARTUP_STATS=1 ./build/skein - <<'EOF'
+SKEIN_STARTUP_STATS=1 ./build/ski - <<'EOF'
 import std;
 EOF
 ```
@@ -66,8 +66,8 @@ EOF
 的中位数：
 
 ```bash
-python3 tools/startup_profile.py --bin ./build/skein --runs 12
-python3 tools/startup_profile.py --bin ./build/skein --verbose
+python3 tools/startup_profile.py --bin ./build/ski --runs 12
+python3 tools/startup_profile.py --bin ./build/ski --verbose
 ```
 
 列的含义：
@@ -84,7 +84,7 @@ python3 tools/startup_profile.py --bin ./build/skein --verbose
 
 - `std` 命名空间的 eager 构建本身约 `0.1 ms`，不是启动瓶颈；
 - 默认 `std` 绑定的 `main()` 成本约 `0.9 ms`，主要花在容器 adapter 的解析与执行；显式 `import std;` 是幂等的，不会重复构建；
-- `lib/std/*.skein` 已经是按需加载，导入单个内嵌包约 `1.2–1.6 ms`，主要成本是
+- `lib/std/*.ski` 已经是按需加载，导入单个内嵌包约 `1.2–1.6 ms`，主要成本是
   解析对应源码；
 - 内嵌包由编译器内置并随解释器一起测试，启动时不再跑类型检查；
   需要重新检查它们时设置 `SKEIN_TYPECHECK_EMBEDDED=1`
@@ -106,7 +106,7 @@ cmake --build build
 MinGW 下该选项会自动使用静态 libstdc++/libgcc，避免动态 libstdc++ 与
 mimalloc 的 `operator new/delete` 分配器不一致。
 
-Windows（MSYS2 / MinGW）下，构建 `skein` 后会自动把运行时依赖 DLL
+Windows（MSYS2 / MinGW）下，构建 `ski` 后会自动把运行时依赖 DLL
 （`libstdc++-6.dll`、`libgcc_s_seh-1.dll`、`libwinpthread-1.dll`、OpenSSL、libuv、
 PCRE2 等）复制到可执行文件所在目录；System32 / SysWOW64 / WinSxS 中的系统 DLL
 不会复制。这样 build 目录可以直接运行或打包，不依赖 MSYS2 的 `PATH`。该行为由
@@ -232,8 +232,8 @@ tools/check_fast.sh --fallback      # VM fallback 回归
 提交前再跑完整矩阵即可。opcode 覆盖检查：
 
 ```bash
-python3 tools/check_opcode_coverage.py --bin ./build/skein --check
-python3 tools/check_vm_fallback.py --bin ./build/skein --check
+python3 tools/check_opcode_coverage.py --bin ./build/ski --check
+python3 tools/check_vm_fallback.py --bin ./build/ski --check
 ```
 
 ASan/UBSan 构建：
@@ -290,7 +290,7 @@ tools/check_all.sh --glibcxx-debug   # 额外运行 -D_GLIBCXX_DEBUG
 容器基准与增长回归（不做绝对耗时断言，只检查 n 翻倍时是否出现超线性增长）：
 
 ```bash
-python3 tools/bench_containers.py --bin ./build/skein --check
+python3 tools/bench_containers.py --bin ./build/ski --check
 ```
 
 `--json` 输出 JSON，`--repeat` 控制每个规模的采样次数；该工具也注册为 CTest 的 `container_bench_test`。
@@ -302,7 +302,7 @@ Windows / MinGW（64 位 MinGW-w64 GCC）：
 ```bat
 cmake -S . -B build -G "MinGW Makefiles"
 cmake --build build
-build\skein.exe
+build\ski.exe
 ```
 
 Windows 构建需要 MSYS2 中的 MinGW-w64 GCC、CMake、Bison、Flex、libuv、PCRE2 和 Boost.Context。可选安装 `mingw-w64-ucrt-x86_64-mimalloc`，并用 `-DSKEIN_USE_MIMALLOC=ON` 降低分配密集型负载的开销。平台相关代码集中在 `platform_win.cpp`：

@@ -1,4 +1,4 @@
-# Skein 教程
+# Ski 教程
 
 本教程按「先跑起来，再学语言，再查标准库，最后做工程化」的顺序组织。第一次阅读建议按第一、二部分顺序走一遍；后面几部分更像是按场景查阅的手册。
 
@@ -57,13 +57,13 @@ kind 字符串为 `"proto"`。
 可以直接把脚本文件作为第一个参数运行：
 
 ```bash
-./build/skein script.skein
+./build/ski script.ski
 ```
 
 如果脚本不是 UTF-8，可以显式指定源文件编码：
 
 ```bash
-./build/skein --encoding gbk script.skein
+./build/ski --encoding gbk script.ski
 ```
 
 该编码同样应用于 `import` 加载的包文件和 `:load` 文件。带 BOM 的 UTF-16/UTF-32 文件不需要再指定编码。
@@ -71,16 +71,16 @@ kind 字符串为 `"proto"`。
 也可以使用 shebang：
 
 ```text
-#!/usr/bin/env skein
+#!/usr/bin/env ski
 print("hello");
 ```
 
 ```bash
-chmod +x script.skein
-./script.skein
+chmod +x script.ski
+./script.ski
 ```
 
-使用 `/usr/bin/env skein` 时，请确保 `skein` 在 `PATH` 中；也可以直接写解释器的绝对路径。
+使用 `/usr/bin/env ski` 时，请确保 `ski` 在 `PATH` 中；也可以直接写解释器的绝对路径。
 
 脚本模式会：
 
@@ -90,31 +90,31 @@ chmod +x script.skein
 - 不打印 `> ` 提示符；
 - 不打印顶层表达式的 `= result` 结果，需要输出时请使用 `print`；
 - 忽略第一行之外的普通注释使用 `//` 或 `/* ... */`；
-- 使用 `skein -` 可以从 stdin 运行脚本模式；
+- 使用 `ski -` 可以从 stdin 运行脚本模式；
 - 脚本中出现词法、语法或运行时错误时，退出码为 `1`；
 - 默认在第一处错误后停止脚本；使用 `-k` / `--keep-going` 可以继续执行后续顶层语句。
 
 Windows/MinGW 没有原生 shebang，直接使用：
 
 ```bat
-build\skein.exe script.skein
+build\ski.exe script.ski
 ```
 
 shebang 行同样会被跳过。
 
 最小示例：
 
-```skein
-println("hello, skein");
+```ski
+println("hello, ski");
 ```
 
-保存为 `hello.skein` 后运行 `./build/skein hello.skein`。
+保存为 `hello.ski` 后运行 `./build/ski hello.ski`。
 
 ### 读取输入
 
 `input([prompt])` 从 stdin 读取一行，返回字符串（不含末尾换行）：
 
-```skein
+```ski
 let name = input("Name: ");
 if (name == null) {
   println("no input");
@@ -133,8 +133,8 @@ if (name == null) {
 ### 交互模式
 
 - 只有 stdin 是终端时才显示 `> ` / `...> ` 提示符；管道输入不显示提示符；
-- 使用 `skein -i` 可以强制显示提示符；
-- 是否强制分号看是否指定了脚本文件：管道输入和 REPL 都没有脚本文件，顶层普通表达式可以省略结尾 `;`；只有 `skein file.skein` 强制。提示符的有无不影响这条规则；
+- 使用 `ski -i` 可以强制显示提示符；
+- 是否强制分号看是否指定了脚本文件：管道输入和 REPL 都没有脚本文件，顶层普通表达式可以省略结尾 `;`；只有 `ski file.ski` 强制。提示符的有无不影响这条规则；
 - 有 `> ` 提示符时，头部与 `{` 必须写在同一行；头部后直接换行会结束当前语句并报错，不会等待下一行的 `{`。无提示符的管道/脚本输入会吞掉该换行，允许 `{` 写在下一行；
 - 宏尾块、`do { ... }` 和 `on error(e) { ... }` 在顶层遇到换行即求值，不会为了 peek 下一个 token 而等待下一行输入；
 - 语法错误后立即回到 `> `；只有括号/块真正未闭合时才进入 `...> ` 继续等待；
@@ -170,13 +170,13 @@ if (name == null) {
 = 12
 > _
 = 12
-> :load demo.skein
+> :load demo.ski
 > :quit
 ```
 
 ## 第二部分：语言基础
 
-目标：掌握日常写 Skein 需要的语法、类型系统和错误模型。
+目标：掌握日常写 Ski 需要的语法、类型系统和错误模型。
 
 ### 2.1 表达式
 
@@ -891,7 +891,7 @@ let next = match (state) {
 
 tuple/pair subject 可以用 tuple 模式严格按位置解构：
 
-```skein
+```ski
 let point = (3, 4);
 
 let sum = match point {
@@ -949,7 +949,7 @@ func outer() { inner(); }
 
 let v = outer() on error(e) {
   println(std.error.format_trace(e));
-  // example.skein:1:20: fail: boom
+  // example.ski:1:20: fail: boom
   //   in inner() called from line 2
   //   in outer() called from line 3
   let where = std.error.location(e);
@@ -1729,8 +1729,8 @@ apply(std.math.sqrt, 16)
 - `//` 开始单行注释，`/* ... */` 开始可跨行的块注释（不嵌套）。
 - 花括号、方括号、圆括号内部的换行会被自动忽略，支持多行表达式。
 - 提倡紧凑 K&R 风格：`{` 贴头部行，`}` 与后续 `else` / `while` 同行。唯一强制要求是省略括号的控制头（`if cond` / `else if cond` / `while cond` / `for x in xs`）的 `{` 必须与头部同一行；
-- `skein fmt` 统一输出紧凑 K&R 风格：`{` 贴头部行，`}` 与 `else` 同行，末尾 `}` 单独一行；`on` / `error` 之间只有空白时也会合并到同一行；`//` 固定在行尾且不参与跨行合并，`/*` 与 `*/` 后的内容都另起一行。
-- `skein fmt --max-width N` 默认按 100 列折行，`0` 关闭；超长时在 `()` / `[]` / `{}` 的逗号后折行，`do {}` 内按分号折行，闭合符号与尾随 `;` 留在最后一项同行。带 `//` 的行不会自动折行。
+- `ski fmt` 统一输出紧凑 K&R 风格：`{` 贴头部行，`}` 与 `else` 同行，末尾 `}` 单独一行；`on` / `error` 之间只有空白时也会合并到同一行；`//` 固定在行尾且不参与跨行合并，`/*` 与 `*/` 后的内容都另起一行。
+- `ski fmt --max-width N` 默认按 100 列折行，`0` 关闭；超长时在 `()` / `[]` / `{}` 的逗号后折行，`do {}` 内按分号折行，闭合符号与尾随 `;` 留在最后一项同行。带 `//` 的行不会自动折行。
 - 闭包捕获定义处的词法作用域；闭包环境会在程序退出时统一清理。
 - 用户函数调用深度上限为 1000，超出时报告 `maximum recursion depth`。
 
@@ -2574,7 +2574,7 @@ contextual keyword，不是全局保留字。
 `launch f()` 创建新 task 并立即返回 `task[T]`；`std.task.wait!(t)` 等价于 `t.wait()`；
 `await f()` 等价于 `std.task.wait!(launch f())`，启动调用并立即等待：
 
-```skein
+```ski
 
 func work(n) {
   std.task.sleep(10).wait();
@@ -2592,7 +2592,7 @@ print(value + same);
 - `launch` / `await` 在表达式起始位置识别：语句开头，`=`、`return`、
   `yield`、`(`、`[`、`{`、`,`、`:` 和二元运算符之后；`.` 之后仍是普通名字。例如：
 
-  ```skein
+  ```ski
   d = await f();
   int(await f());
   (await f()).xxx;
@@ -2670,7 +2670,7 @@ endpoint.stats -> dict
 
 示例：
 
-```skein
+```ski
 
 let ends = std.thread.Channel(2);
 let parent = ends[0];
@@ -2687,7 +2687,7 @@ parent.close();
 
 无界与 rendezvous：
 
-```skein
+```ski
 let a = std.thread.Channel.unbounded();   // 每条 lane capacity == -1
 let b = std.thread.Channel(0);            // send 等待 recv
 ```
@@ -2718,8 +2718,8 @@ worker_vm     默认 false；启用后 worker 使用 VM/JIT（已验证并发 st
 
 worker 脚本导出 `handle(payload)`：
 
-```skein
-# worker.skein
+```ski
+# worker.ski
 func handle(payload) {
     return {"n": payload["n"] * 2};
 }
@@ -2727,9 +2727,9 @@ func handle(payload) {
 
 使用：
 
-```skein
+```ski
 
-let pool = std.thread.pool(2, "worker.skein");
+let pool = std.thread.pool(2, "worker.ski");
 let f1 = pool.submit({"n": 21});
 let f2 = pool.submit({"n": 5});
 let r1 = f1.wait();
@@ -2783,7 +2783,7 @@ entry     默认 "main"
 
 Proto 入口：
 
-```skein
+```ski
 func worker(ctx) {
     return {"v": ctx.payload["n"] + 1};
 }
@@ -2802,7 +2802,7 @@ let t = std.thread.spawn_function(worker, std.thread.Message.from({"n": 4}));
 - 嵌套函数和 `defer` 以 Proto/声明元数据传递，子线程在自身栈帧上重新捕获局部变量；用户 `import` 会在父线程加载并把命名空间快照传入子线程，子线程通过路径种子复用命名空间，不再要求模块源码存在；模块导出需能按 data/function 规则传递；
 - `std.thread.spawn_function` 可直接传入满足条件的普通函数，作为低层 Proto 入口；
 - `std.entry.encode(fn)` 把入口及依赖图（Proto、upvalue、全局、模块命名空间）序列化为 `bytes`；`std.thread.spawn_entry(bytes, Message)` 可在另一个进程反序列化并启动线程：
-  ```skein
+  ```ski
   std.fs.write_bytes("entry.bin", std.entry.encode(worker));
   # 另一个进程：
   let t = std.thread.spawn_entry(std.fs.read_bytes("entry.bin"), msg);
@@ -2811,8 +2811,8 @@ let t = std.thread.spawn_function(worker, std.thread.Message.from({"n": 4}));
 
 线程入口接收一个 Message：
 
-```skein
-# thread_worker.skein
+```ski
+# thread_worker.ski
 func main(ctx) {
     let signal = ctx.handles["signal"];
     signal.send(std.thread.Message.from({"x": ctx.payload["x"]}));
@@ -2822,7 +2822,7 @@ func main(ctx) {
 
 使用：
 
-```skein
+```ski
 
 let ends = std.thread.Channel(1);
 let msg = std.thread.Message.from(
@@ -2830,7 +2830,7 @@ let msg = std.thread.Message.from(
     {"signal": ends[1]}
 );
 
-let t = std.thread.spawn_script("thread_worker.skein", msg);
+let t = std.thread.spawn_script("thread_worker.ski", msg);
 let signal = ends[0].recv();
 let result = t.join();
 
@@ -2888,7 +2888,7 @@ std.thread.broadcast(endpoints, message) -> null
 
 示例：
 
-```skein
+```ski
 let a = std.thread.Channel(1)[0];
 let ends = std.thread.Channel(1);
 ends[0].send(std.thread.Message.from({"v": "b"}));
@@ -2945,19 +2945,19 @@ std.sys.capabilities() -> dict
 `std.server.new(config)` 是惰性的，构造后不会接受请求，可以先查询能力再决定是否
 `start()`：
 
-```skein
+```ski
 let autoSrv = std.server.new({
   "model": std.server.Model.Threads,
   "strategy": std.server.Strategy.Auto,
   "listen": {"host": "127.0.0.1", "port": 0},
-  "entry": {"script": "worker.skein", "func": "handle"}
+  "entry": {"script": "worker.ski", "func": "handle"}
 });
 let caps = autoSrv.capabilities();
 let dispatchSrv = std.server.new({
   "model": std.server.Model.Threads,
   "strategy": std.server.Strategy.Dispatch,
   "listen": {"host": "127.0.0.1", "port": 0},
-  "entry": {"script": "worker.skein", "func": "handle"}
+  "entry": {"script": "worker.ski", "func": "handle"}
 });
 let dispatch = dispatchSrv.capabilities();
 ```
@@ -2983,13 +2983,13 @@ let dispatch = dispatchSrv.capabilities();
 可用 `std.sys.os_info()["reuse_port"]` 判断。可运行示例见
 [`examples/http/README.md`](../examples/http/README.md)。
 
-```skein
+```ski
 let srv = std.server.new({
   "model": std.server.Model.Threads,
   "strategy": std.server.Strategy.ReusePort,
   "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 8080},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "workers": 4,
   "require": ["http2"],
   "on_unsupported": std.server.UnsupportedPolicy.Status501
@@ -3036,10 +3036,10 @@ std.sys.capabilities() → dict         // 本构建/运行时实际启用的能
 都原样传给脚本。示例：
 
 ```text
-skein tool.skein --bin build/skein --check "a b"
+ski tool.ski --bin build/ski --check "a b"
 ```
 
-脚本内 `std.sys.args()` 返回 `["--bin", "build/skein", "--check", "a b"]`。
+脚本内 `std.sys.args()` 返回 `["--bin", "build/ski", "--check", "a b"]`。
 `std.sys.exit(code)` 用于命令行工具：立即停止当前脚本（不再执行后续语句），
 刷新标准流后以 `code` 退出；省略 `code` 等价于 `0`。
 `std.sys.is_main()` 按定义代码的包判断：入口脚本、stdin/REPL 和被入口脚本调用的
@@ -3062,7 +3062,7 @@ libuv `uv_os_uname()`，查询失败时为空串；`reuse_port` 是 bool，表�
 
 拿到 `reuse_port` 即可自行决定 HTTP server 的模型，例如：
 
-```skein
+```ski
 import std;
 let info = std.sys.os_info();
 let model = std.server.Model.Threads;
@@ -3076,7 +3076,7 @@ let srv = std.server.new({
   "strategy": strategy,
   "protocol": "auto",
   "listen": {"host": "127.0.0.1", "port": 0},
-  "entry": {"script": "worker.skein", "func": "handle"},
+  "entry": {"script": "worker.ski", "func": "handle"},
   "handler": func(req) { return {"status": 200, "body": "ok"}; }
 });
 srv.start();
@@ -3175,7 +3175,7 @@ std.process.result(process[, timeout_ms]) → envelope
 - 子进程不依赖入口源码，也不需要重新解析脚本；
 - 进程 IPC 不支持 Channel / Thread / Task handle。
 
-```skein
+```ski
 
 func worker(ctx) {
   return {"v": ctx.payload["n"] + 1};
@@ -3187,7 +3187,7 @@ r["value"]["v"]   // 5
 
 普通单参数函数即可作为进程入口：
 
-```skein
+```ski
 
 func entry(ctx) {
   return {"v": ctx.payload["n"] * 2};
@@ -3309,7 +3309,7 @@ while (true) {
 
 ```text
 
-let p = std.process.spawn_command("skein", {"args": ["worker.skein"]});
+let p = std.process.spawn_command("ski", {"args": ["worker.ski"]});
 std.io.write_all(p["stdin"],
                  std.bytes.from_string("{\"id\":1,\"params\":[2,3]}\n"));
 std.io.flush(p["stdin"]);
@@ -3441,7 +3441,7 @@ while (true) {
 
 ```text
 
-let pool = std.worker.pool(4, "worker.skein");
+let pool = std.worker.pool(4, "worker.ski");
 let r = std.worker.call(pool, "add", [2, 3]);
 print(std.result.unwrap(r));
 
@@ -3516,15 +3516,15 @@ package cc {
 
 #### 目录结构
 
-每个可导入包必须是真实存在的 `.skein` 文件：
+每个可导入包必须是真实存在的 `.ski` 文件：
 
 ```text
 aa/
-  bb.skein            # package bb
+  bb.ski            # package bb
   bb/
-    cc.skein          # package cc
+    cc.ski          # package cc
     cc/
-      dd.skein        # package dd
+      dd.ski        # package dd
 ```
 
 ```text
@@ -3532,12 +3532,12 @@ import aa.bb;
 print(bb.value);
 ```
 
-- 包块名只写叶子名：`aa/bb/cc.skein` 写 `package cc`；
-- 可导入包必须有对应文件；`<name>/<name>.skein`、`index.skein`、单文件目录都不再支持；
+- 包块名只写叶子名：`aa/bb/cc.ski` 写 `package cc`；
+- 可导入包必须有对应文件；`<name>/<name>.ski`、`index.ski`、单文件目录都不再支持；
 - 目录只用于组织路径，不能作为包或隐式命名空间；
 - 子包默认随父包暴露：`import aa.bb` 后可用 `bb.cc`，前提是
-  `aa/bb/cc.skein` 存在；
-- `bb.cc.dd` 需要 `aa/bb/cc.skein` 和 `aa/bb/cc/dd.skein` 都存在；
+  `aa/bb/cc.ski` 存在；
+- `bb.cc.dd` 需要 `aa/bb/cc.ski` 和 `aa/bb/cc/dd.ski` 都存在；
 - 直接 `import aa.bb.cc.dd` 按文件路径解析，不要求中间包文件存在。
 
 #### import 规则
@@ -3590,16 +3590,16 @@ import "github.com/acme/util/json";              // 默认绑定 json
 import "github.com/acme/util/json" as jsonutil;  // 显式别名
 ```
 
-先初始化工程，再用 `skein get` 拉取并登记版本：
+先初始化工程，再用 `ski get` 拉取并登记版本：
 
 ```text
-skein mod init github.com/acme/myapp
-skein get github.com/acme/util@v1.2.3
+ski mod init github.com/acme/myapp
+ski get github.com/acme/util@v1.2.3
 ```
 
 `get` 通过 git 克隆仓库 tag，遍历所有依赖的 `skein.mod` 并用 MVS 选出每个 module path 的最高 semver 版本，然后写回主项目 `skein.mod`（非直接依赖标记为 `// indirect`）与 `skein.sum` 的 `h1:` 校验和；不写版本时选择最高的 semver tag。不兼容的 major 版本使用 `/vN` 路径并存，例如 `example.com/c` 与 `example.com/c/v2` 是两个独立 module。缓存默认在 `~/.skein/mod`（Windows 为 `%LOCALAPPDATA%\skein\mod`），可用 `SKEINMODCACHE` 覆盖。运行时按最长 `require` 前缀解析路径并校验缓存；缺少依赖或校验失败会直接报错，不会隐式下载。`lint`、`fmt`、`lsp` 也不下载或执行外部包。
 
-`skein.sum` 是校验和的唯一信任根：`skein get` **不会**在校验失败时静默重新下载并改写它。缓存内容与 `skein.sum` 不一致、或已有校验和但缓存未下载而新下载内容不匹配，都会硬失败；只有显式 `skein get --force <module>@<version>` 才会在已有校验和时刷新缓存并重写对应校验和。缓存存在但当前项目没有校验和时不会直接信任它，而是重新下载并写入新的 `h1:`。
+`skein.sum` 是校验和的唯一信任根：`ski get` **不会**在校验失败时静默重新下载并改写它。缓存内容与 `skein.sum` 不一致、或已有校验和但缓存未下载而新下载内容不匹配，都会硬失败；只有显式 `ski get --force <module>@<version>` 才会在已有校验和时刷新缓存并重写对应校验和。缓存存在但当前项目没有校验和时不会直接信任它，而是重新下载并写入新的 `h1:`。
 
 网络不可达时可用 `SKEIN_MODULE_URL` 把模块改写到镜像。它既支持单个 URL，也支持 `path=url,path=url` 映射；两种形式都支持 `{path}` 和 `{version}` 模板，例如：
 
@@ -3610,27 +3610,27 @@ SKEIN_MODULE_URL=github.com/acme/util=https://mirror.example/acme/util,example.t
 
 `{version}` 在 `@latest` 的 tag 列举阶段不可用，会直接报错并要求显式版本。模板只解决“从哪里拉取”，完整性仍由 `skein.sum` 校验。
 
-并发操作通过多层文件锁协调：`skein get` 持有项目级独占锁 `<project>/.skein/lock`，`skein build` 持有项目共享锁；两者同时持有缓存共享锁，并按 `module@version` 在缓存根 `.locks/` 下加模块锁。运行中的脚本首次加载外部 module 时也会懒获取缓存共享锁，因此 `skein mod clean` 会等待正在运行的 `get` / `build` 和脚本退出，不会在读取、下载或构建过程中删除缓存。锁随进程退出自动释放；需要等待时会在 stderr 提示。`.skein/` 是本地锁状态目录，不应提交到版本库。
+并发操作通过多层文件锁协调：`ski get` 持有项目级独占锁 `<project>/.skein/lock`，`ski build` 持有项目共享锁；两者同时持有缓存共享锁，并按 `module@version` 在缓存根 `.locks/` 下加模块锁。运行中的脚本首次加载外部 module 时也会懒获取缓存共享锁，因此 `ski mod clean` 会等待正在运行的 `get` / `build` 和脚本退出，不会在读取、下载或构建过程中删除缓存。锁随进程退出自动释放；需要等待时会在 stderr 提示。`.skein/` 是本地锁状态目录，不应提交到版本库。
 
-`skein.mod` 和 `skein.sum` 通过临时文件替换写入。`skein get` 成功时批量写入新的 `skein.sum` 条目，然后更新 `skein.mod`；如果后续模块失败，`skein.mod` 保持原样，`skein.sum` 最多保留已经完成模块的有效校验和，不会出现半写文件或未校验缓存。
+`skein.mod` 和 `skein.sum` 通过临时文件替换写入。`ski get` 成功时批量写入新的 `skein.sum` 条目，然后更新 `skein.mod`；如果后续模块失败，`skein.mod` 保持原样，`skein.sum` 最多保留已经完成模块的有效校验和，不会出现半写文件或未校验缓存。
 
-`skein mod clean` 删除整个全局缓存根（`SKEINMODCACHE` 或默认目录），不会影响项目里的 `skein.mod` 和 `skein.sum`。`--dry-run` 只打印将要清理的目录；如果缓存根被显式设成 home 目录、当前目录或文件系统根目录，需要额外传 `--force` 才允许清理。
+`ski mod clean` 删除整个全局缓存根（`SKEINMODCACHE` 或默认目录），不会影响项目里的 `skein.mod` 和 `skein.sum`。`--dry-run` 只打印将要清理的目录；如果缓存根被显式设成 home 目录、当前目录或文件系统根目录，需要额外传 `--force` 才允许清理。
 
 常用维护命令：
 
 ```text
-skein mod verify                 # 校验 skein.mod 中每个 require 的缓存与 skein.sum
-skein mod download               # 按 skein.mod 预取缓存，不修改 skein.mod
-skein get <module>@<version> --offline
-skein mod tidy [--offline]       # 从直接依赖重算传递依赖，移除不再使用的 // indirect
-skein mod prune [--all]           # 默认只列出当前项目未引用的缓存版本
+ski mod verify                 # 校验 skein.mod 中每个 require 的缓存与 skein.sum
+ski mod download               # 按 skein.mod 预取缓存，不修改 skein.mod
+ski get <module>@<version> --offline
+ski mod tidy [--offline]       # 从直接依赖重算传递依赖，移除不再使用的 // indirect
+ski mod prune [--all]           # 默认只列出当前项目未引用的缓存版本
 ```
 
-`--offline` 完全禁止网络：`@latest` 必须改成显式版本；缓存缺失，或缓存存在但当前项目没有校验和时，会直接失败并要求先在线执行一次 `skein get`。`mod download` 会为首次下载的模块补写 `skein.sum`，但不会改写 `skein.mod`。`mod prune` 默认只预览；全局缓存可能被其他项目共享，只有显式 `--all` 才会删除未引用版本及对应 native 构建产物。锁等待默认无限；设置 `SKEIN_LOCK_TIMEOUT_MS=<毫秒>` 可让等待超时并报错。
+`--offline` 完全禁止网络：`@latest` 必须改成显式版本；缓存缺失，或缓存存在但当前项目没有校验和时，会直接失败并要求先在线执行一次 `ski get`。`mod download` 会为首次下载的模块补写 `skein.sum`，但不会改写 `skein.mod`。`mod prune` 默认只预览；全局缓存可能被其他项目共享，只有显式 `--all` 才会删除未引用版本及对应 native 构建产物。锁等待默认无限；设置 `SKEIN_LOCK_TIMEOUT_MS=<毫秒>` 可让等待超时并报错。
 
 #### 源码形式发布的原生 module（MVP）
 
-module 可以在 `module.skein` 里声明可选的 `native { ... }` 块，随源码一起
+module 可以在 `module.ski` 里声明可选的 `native { ... }` 块，随源码一起
 发布 C/C++ 实现，由宿主显式编译成动态库：
 
 ```text
@@ -3646,25 +3646,25 @@ module myutil {
 }
 ```
 
-- `skein get` 仍然只下载、校验并登记源码；**不会**在 import 时编译；
-- `skein build [<module/path>[@version]]` 在已下载的缓存上编译，不传参数时
+- `ski get` 仍然只下载、校验并登记源码；**不会**在 import 时编译；
+- `ski build [<module/path>[@version]]` 在已下载的缓存上编译，不传参数时
   编译 `skein.mod` 中全部依赖；编译器默认取 `SKEIN_CXX`、`CXX`，否则 `c++`；
 - 产物放在源码缓存旁边的 `.build/<平台>-<架构>-<编译器>/` 目录，**不进入**
   `skein.sum` 的源码 dirhash，因此构建不会破坏校验和；
-- `skein build` 会在产物旁写入 `artifact.meta`，记录源码 hash、产物 hash、编译器、
+- `ski build` 会在产物旁写入 `artifact.meta`，记录源码 hash、产物 hash、编译器、
   编译器版本、构建 flags 和规范化命令 hash；`std.module.native` 只返回通过源码
   hash、产物 hash（以及可用时的编译器版本）校验的产物，篡改或源码变更后必须重新
-  `skein build`；
+  `ski build`；
 - 构建默认启用可复现选项：GCC/Clang 使用 `-ffile-prefix-map`，MinGW 使用
   `--no-insert-timestamp`，并设置 `SOURCE_DATE_EPOCH=0`；
   相同输入连续构建应产生相同产物字节；
-- Skein 封装包通过 `std.module.dir(path)` / `std.module.native(path)` 取得源码
+- Ski 封装包通过 `std.module.dir(path)` / `std.module.native(path)` 取得源码
   目录和构建产物路径，再用 `std.native.load(...)` 加载；`std.ffi.open(...)`
   同理；
 - 主脚本里的原生调用保持原行为；**第三方 module 内**的 `std.native.load` /
   `std.ffi.open` 默认禁止，必须显式设置 `SKEIN_ALLOW_NATIVE=1`
   （设为 `0` / `false` / `off` / `no` 则全局禁止）；
-- `skein_module.h` 是纯 C ABI 头，module 应自带一份，不需要链接 Skein 符号；
+- `skein_module.h` 是纯 C ABI 头，module 应自带一份，不需要链接 Ski 符号；
   ABI v2 的异步导出规则见 `docs/stdlib.md`。
 
 #### include 声明包含
@@ -3672,7 +3672,7 @@ module myutil {
 `include` 是给项目外文件留的声明级 escape hatch，行为类似 C 的声明包含：
 
 ```text
-include "shared/helpers.skein";
+include "shared/helpers.ski";
 ```
 
 - 只允许在声明层（顶层或 `package {}` 内），函数体内报错；
@@ -3703,21 +3703,21 @@ package bb {
 
 #### Module
 
-Module 是唯一的模块机制；源码层不存在 Module v1 或兼容层。顶层目录包含 `module.skein` 时，该目录成为 module。module 内仍然只使用文件包：
+Module 是唯一的模块机制；源码层不存在 Module v1 或兼容层。顶层目录包含 `module.ski` 时，该目录成为 module。module 内仍然只使用文件包：
 
 ```text
 math/                 # module: math
-  module.skein        # 公共导出清单
-  add.skein           # package: add      → math.add
-  vector.skein        # package: vector   → math.vector
+  module.ski        # 公共导出清单
+  add.ski           # package: add      → math.add
+  vector.ski        # package: vector   → math.vector
   internal/
-    helpers.skein     # package: helpers  → math.internal.helpers
+    helpers.ski     # package: helpers  → math.internal.helpers
 ```
 
-不再支持 `math/add/add.skein` 这种目录包布局。
+不再支持 `math/add/add.ski` 这种目录包布局。
 
-```skein
-// math/module.skein
+```ski
+// math/module.ski
 module math {
   export add.add;
   export vector.sum as sum;
@@ -3728,7 +3728,7 @@ module math {
 
 外部：
 
-```skein
+```ski
 import math;
 
 math.add(1, 2);
@@ -3745,16 +3745,16 @@ import math.helpers as helpers;
 - package 名必须与文件名一致（只写叶子名）；
 - 无 `export` 的符号是 package 私有；
 - package 的 `export` 只提升到 module 内部；
-- 只有 `module.skein` 中声明的符号/package 才能从外部访问；
-- `export package internal.helpers as helpers;` 把 `math/internal/helpers.skein`
+- 只有 `module.ski` 中声明的符号/package 才能从外部访问；
+- `export package internal.helpers as helpers;` 把 `math/internal/helpers.ski`
   暴露为 `math.helpers`；
 - 外部不能通过物理路径 `import math.internal.helpers`；
 - module 内部使用普通相对导入，例如 `import .internal.helpers`；
 - module 内部写绝对 `import math` / `import math.helpers` 时也解析为公共 API；
   访问未导出的内部 package 请使用相对导入；
 - module 内相对导入不能越过 module root；
-- module 根目录不能包含 `<module>.skein` 或 `index.skein`；
-- 禁止嵌套 `module.skein`；
+- module 根目录不能包含 `<module>.ski` 或 `index.ski`；
+- 禁止嵌套 `module.ski`；
 - 直接运行 module 内的文件会按独立 `main` 入口处理，不继承 module 身份；
 - 清单中的符号必须已在目标 package 中 `export`，否则启动报错；
 - 重复别名、缺失 package、module 名不匹配都会报错；
@@ -3785,11 +3785,11 @@ std.type.source(x)       // 源文件路径
 `--watch` 用子进程方式做开发期热重启，不需要修改脚本：
 
 ```bash
-./build/skein --watch server.skein
-./build/skein --watch --watch-dir ../shared server.skein
+./build/ski --watch server.ski
+./build/ski --watch --watch-dir ../shared server.ski
 ```
 
-- 默认递归监听脚本所在目录下的 `.skein` 文件；
+- 默认递归监听脚本所在目录下的 `.ski` 文件；
 - 每 200ms 轮询一次 `mtime` / `size`，不依赖平台的 inotify / FSEvents；
 - `--watch-dir DIR` / `--watch-dir=DIR` 可以增加监听目录；
 - 已有的 `-I` / `--package-path` 目录也会加入监听；
@@ -3807,7 +3807,7 @@ std.type.source(x)       // 源文件路径
 `reuse_port` 监听句柄交接：
 
 ```bash
-SKEIN_DRAIN_TIMEOUT_MS=15000 ./build/skein server.skein
+SKEIN_DRAIN_TIMEOUT_MS=15000 ./build/ski server.ski
 ```
 
 - 收到 `SIGTERM` 后停止 accept、关闭监听 socket，等待在途请求完成；

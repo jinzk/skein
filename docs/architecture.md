@@ -1,6 +1,6 @@
-# Skein 运行时与解释器边界
+# Ski 运行时与解释器边界
 
-本文定义 Skein 的运行时、解释器、宿主模块之间的职责与依赖方向，作为后续嵌入和插件的架构基础；当前状态与优先级以 [`roadmap.md`](roadmap.md) 为准。JIT 已落地并默认启用，AOT 与磁盘字节码缓存已确认不做。
+本文定义 Ski 的运行时、解释器、宿主模块之间的职责与依赖方向，作为后续嵌入和插件的架构基础；当前状态与优先级以 [`roadmap.md`](roadmap.md) 为准。JIT 已落地并默认启用，AOT 与磁盘字节码缓存已确认不做。
 
 ## 1. 目标与非目标
 
@@ -45,7 +45,7 @@ L0  platform          src/platform/：OS 原语（文件/时间/线程/进程/so
 - `L3 builtins` 可以依赖 `L2`（错误上报、回调），并通过 hook 回调用户函数；
 - 可选模块只能依赖 `L1`/`L2` 的公开内部接口，不得依赖 `L4`。
 
-### 2.1 C++ 与 Skein 模块分层
+### 2.1 C++ 与 Ski 模块分层
 
 C++ native 模块只承载基础能力：
 
@@ -57,14 +57,14 @@ tensor / linalg kernel
 可选 db / ffi 驱动
 ```
 
-Skein 基础脚本模块承载可复用的基础能力：
+Ski 基础脚本模块承载可复用的基础能力：
 
 ```text
 arena / path / lru / dict_key / ops / traits / graph / fsm
 complex / linalg / config / ipc
 ```
 
-Skein 应用脚本模块承载应用与组合逻辑：
+Ski 应用脚本模块承载应用与组合逻辑：
 
 ```text
 server 门面 / route / web / auth / metrics
@@ -91,7 +91,7 @@ base script -> application                 禁止
 ```text
 std.server runtime（配置、模型/策略、worker 池、生命周期、drain）
 视为基础运行时，允许 C++ 实现（http_server.cpp / http.cpp）；
-lib/std/server.skein 保持脚本门面。
+lib/std/server.ski 保持脚本门面。
 ```
 
 `tools/check_boundaries.py` 会校验：
@@ -133,13 +133,13 @@ fast path。
 
 - `repl.*`/`source_encoding.*` 暂时归入 L2，因为 lexer 的交互式读取直接依赖 REPL；后续可拆为独立的 input provider。`repl_ui.*` 只负责词法高亮和补全上下文，不依赖运行时，可独立单元测试。
 - `file_lock.*` 同时供 app 工具和运行时模块加载使用；运行时缓存锁是进程级共享锁，用来阻止 `mod clean` 删除正在读取的缓存。
-- `std.set` / `deque` / `heap` 的值类型在 L1，`std.lru` / `std.graph` / `std.arena` / `std.path` 等 `lib/std/*.skein` 包由 L2 的 package loader 加载；`route` / `web` 已迁入 `examples/web` module，由示例层加载。
+- `std.set` / `deque` / `heap` 的值类型在 L1，`std.lru` / `std.graph` / `std.arena` / `std.path` 等 `lib/std/*.ski` 包由 L2 的 package loader 加载；`route` / `web` 已迁入 `examples/web` module，由示例层加载。
 - 静态 native module 示例位于 `tests/native/example_binding.*`，仅在 `BUILD_TESTING` 下编译进测试用 `skein`，不计入生产 builtins 源码。
-- `lib/std/internal/container_adapter.skein` 是私有嵌入源，只由 `src/interpreter/std_namespace.cpp` 解析，不进入公开 package 列表。
+- `lib/std/internal/container_adapter.ski` 是私有嵌入源，只由 `src/interpreter/std_namespace.cpp` 解析，不进入公开 package 列表。
 - `std.regex` 依赖 PCRE2、`std.compress` 依赖 zlib/brotli、`std.net` 依赖 libuv、`std.tls` 依赖 OpenSSL、`std.http` 的 HTTP/2 后端依赖 nghttp2、`std.ffi` 依赖 libffi：都属于 L3 可选模块。
 - `std.db` 的 SQLite / PostgreSQL / MySQL / MariaDB 驱动分别依赖 sqlite3 / libpq / MariaDB Connector/C（或 libmysqlclient）；驱动通过 `db_internal.h` 的 C++ 接口静态链接，不跨越 native module ABI。
-- `std.cache` 是 `lib/std/cache.skein` 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不引入额外 native 依赖。
-- `std.kv` 是 `lib/std/kv.skein` 内嵌包，默认复用 `std.db` 的 SQLite 后端；LevelDB / RocksDB 目录后端仅保留为未来能力。
+- `std.cache` 是 `lib/std/cache.ski` 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不引入额外 native 依赖。
+- `std.kv` 是 `lib/std/kv.ski` 内嵌包，默认复用 `std.db` 的 SQLite 后端；LevelDB / RocksDB 目录后端仅保留为未来能力。
 
 ## 5. 关键接口
 

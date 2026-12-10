@@ -406,7 +406,7 @@ bool find_sum(const std::string &root, const std::string &path,
         }
     }
     error = "missing checksum for " + path + " " + version +
-            "; run 'skein get " + path + "@" + version + "'";
+            "; run 'ski get " + path + "@" + version + "'";
     return false;
 }
 
@@ -444,7 +444,7 @@ bool verify_cached_module(const std::string &root, const std::string &path,
     std::error_code ec;
     if (!fs::is_directory(path_of(directory), ec)) {
         error = "module not downloaded: " + path + "@" + version +
-                "; run 'skein get " + path + "@" + version + "'";
+                "; run 'ski get " + path + "@" + version + "'";
         return false;
     }
     std::string expected;
@@ -609,14 +609,14 @@ std::string cache_dir() {
         return text_of(path_of(local) / "skein" / "mod");
     std::string profile = env_or("USERPROFILE", "");
     if (!profile.empty())
-        return text_of(path_of(profile) / ".skein" / "mod");
+        return text_of(path_of(profile) / ".ski" / "mod");
 #else
     std::string home = env_or("HOME", "");
     if (!home.empty())
-        return text_of(path_of(home) / ".skein" / "mod");
+        return text_of(path_of(home) / ".ski" / "mod");
 #endif
     return text_of(path_of(thread_cwd().empty() ? "." : thread_cwd()) /
-                   ".skein" / "mod");
+                   ".ski" / "mod");
 }
 
 std::string cache_path(const std::string &path, const std::string &version) {

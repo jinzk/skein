@@ -322,7 +322,7 @@ std.console.write_line(\"served \" + str(n));
         stop_server(proc)
 
     with tempfile.TemporaryDirectory(prefix="skein-http-api-") as tmp:
-        worker = os.path.join(tmp, "worker.skein")
+        worker = os.path.join(tmp, "worker.ski")
         with open(worker, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
@@ -512,7 +512,7 @@ std.console.write_line(\"served \" + str(n));
     # Runnable examples in examples/http/ must work as documented. The auto
     # selector exercises the platform-preferred pool; the explicit scripts
     # keep both patterns visible and verifiable.
-    for script in ("example.skein", "server_threads.skein"):
+    for script in ("example.ski", "server_threads.ski"):
         proc, port = start_server_file(
             os.path.join(EXAMPLE_HTTP_DIR, script), f"http example {script}")
         try:
@@ -525,12 +525,12 @@ std.console.write_line(\"served \" + str(n));
 
     if sys.platform.startswith("linux"):
         proc, port = start_server_file(
-            os.path.join(EXAMPLE_HTTP_DIR, "server_processes.skein"),
+            os.path.join(EXAMPLE_HTTP_DIR, "server_processes.ski"),
             "http example processes")
         try:
-            status, headers, body = request(port, "/server_processes.skein")
+            status, headers, body = request(port, "/server_processes.ski")
             assert status == 200, status
-            assert body == "hello /server_processes.skein", body
+            assert body == "hello /server_processes.ski", body
             assert ("Content-Type", "text/plain") in headers, headers
         finally:
             stop_server(proc)
@@ -545,7 +545,7 @@ std.console.write_line(\"served \" + str(n));
         sys.platform == "sunos" or
         sys.platform.startswith("aix")
     )
-    cap_worker = os.path.join(EXAMPLE_HTTP_DIR, "worker.skein")
+    cap_worker = os.path.join(EXAMPLE_HTTP_DIR, "worker.ski")
     cap_worker_text = cap_worker.replace("\\", "\\\\")
     check(
         "std.http.server auto strategy resolves by platform",

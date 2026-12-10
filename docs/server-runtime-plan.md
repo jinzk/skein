@@ -88,7 +88,7 @@ drain_expired     剩余时间为 0
 
 自定义服务器可以：
 
-```skein
+```ski
 while (!std.sys.drain_requested()) {
   let conn = await std.net.tcp_accept_async(listener, 1000);
   ...
@@ -131,17 +131,17 @@ deadline 剩余时间递减
 ### 结构
 
 ```text
-lib/std/ipc.skein          Script 公共 API
+lib/std/ipc.ski          Script 公共 API
 src/builtins/ipc_shared.cpp 私有 native 实现
 ```
 
 已实现：
 
 ```text
-lib/std/ipc.skein
+lib/std/ipc.ski
 src/builtins/ipc_shared.cpp
 src/builtins/ipc_shared.h
-tests/skein/ipc_shared.skein
+tests/skein/ipc_shared.ski
 tests/cases/stdlib_builtins.py  双进程计数测试
 ```
 
@@ -222,7 +222,7 @@ registry.close_all() -> int
 ```text
 src/builtins/net_registry.cpp
 src/builtins/net_registry.h
-tests/skein/net_registry.skein
+tests/skein/net_registry.ski
 ```
 
 ### 语义
@@ -299,11 +299,11 @@ GOAWAY / RST_STREAM
 示例：
 
 ```text
-examples/server/custom_tcp_echo.skein
-examples/server/custom_tls_echo.skein
-examples/server/custom_http1.skein
-examples/server/custom_h2.skein
-examples/server/shared_counter.skein
+examples/server/custom_tcp_echo.ski
+examples/server/custom_tls_echo.ski
+examples/server/custom_http1.ski
+examples/server/custom_h2.ski
+examples/server/shared_counter.ski
 examples/server/README.md
 ```
 
@@ -312,8 +312,8 @@ examples/server/README.md
 ```text
 tests/cases/server_api.py       custom_http1 / custom_tcp_echo smoke
 tests/cases/net.py              raw h2c + h2_session
-tests/skein/net_registry.skein  connection registry
-tests/skein/ipc_shared.skein    POSIX shared_state
+tests/skein/net_registry.ski  connection registry
+tests/skein/ipc_shared.ski    POSIX shared_state
 tests/cases/stdlib_builtins.py  双进程 shared counter
 ```
 

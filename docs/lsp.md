@@ -1,16 +1,16 @@
-# Skein 语言服务器（LSP）
+# Ski 语言服务器（LSP）
 
-`skein lsp --stdio` 是基于标准 LSP over stdio 的语言服务器，供 VS Code、Neovim、
-coc.nvim、vim-lsp 等客户端使用。它复用 `skein lint` 的 check-only 前端分析，
+`ski lsp --stdio` 是基于标准 LSP over stdio 的语言服务器，供 VS Code、Neovim、
+coc.nvim、vim-lsp 等客户端使用。它复用 `ski lint` 的 check-only 前端分析，
 **不会运行被编辑的脚本**：不进入 VM、不执行普通表达式语句、不触发 I/O / 进程 /
 网络 builtin。导入和声明只用于建立符号与类型表，导入包中的运行时副作用语句同样会被跳过。
 
 ## 启动
 
 ```bash
-skein lsp --stdio
-skein lsp --stdio --typecheck=strict
-skein lsp --stdio -I ./packages --encoding utf-8
+ski lsp --stdio
+ski lsp --stdio --typecheck=strict
+ski lsp --stdio -I ./packages --encoding utf-8
 ```
 
 支持的参数：
@@ -18,7 +18,7 @@ skein lsp --stdio -I ./packages --encoding utf-8
 | 参数 | 说明 |
 |---|---|
 | `--stdio` / `--server` | 使用 stdio 传输；省略时也默认使用 stdio |
-| `--typecheck=off\|loose\|warn\|strict` | 与 `skein lint` 相同的检查强度，默认 `warn` |
+| `--typecheck=off\|loose\|warn\|strict` | 与 `ski lint` 相同的检查强度，默认 `warn` |
 | `-I DIR` / `--package-path DIR` | 追加包搜索路径，可重复 |
 | `--encoding NAME` | 读取 `didOpen`/`didChange` 文本时使用的编码，默认 UTF-8 |
 
@@ -32,7 +32,7 @@ stdout 仅包含协议消息。Windows 下 stdin/stdout 都设为二进制模式
 时会先刷新待处理的分析，避免返回过期符号。
 
 check-only 模式下，外部 module import 会按 `skein.mod` 做 resolution-only 校验；
-如果 module 已缓存，还会读取 `module.skein` / 导出包结构，但始终不会下载或执行
+如果 module 已缓存，还会读取 `module.ski` / 导出包结构，但始终不会下载或执行
 module 代码。
 
 ## 能力
@@ -43,7 +43,7 @@ module 代码。
 |---|---|
 | `textDocumentSync` | `openClose: true`、`change: 2`（Incremental）、`save: true` |
 | `publishDiagnosticsProvider` | `didOpen` / `didChange` / `didSave` 后发布诊断；`didChange` 使用 debounce |
-| `documentFormattingProvider` | 复用 `skein fmt` 的 token/trivia formatter，输出前做 token 等价与 parse 校验 |
+| `documentFormattingProvider` | 复用 `ski fmt` 的 token/trivia formatter，输出前做 token 等价与 parse 校验 |
 | `documentRangeFormattingProvider` | 与整文档格式化相同（MVP 忽略 range，返回整文档替换） |
 | `completionProvider` | 触发字符 `.`；提供关键字、当前可见符号、selective import 别名、`std.*` 命名空间成员，以及工作区 module 的导出符号（含 `as` 别名） |
 | `hoverProvider` | 返回关键字说明、局部变量类型、selective import 的静态解析结果、`std.*` 签名或导入模块的导出符号签名 |
@@ -51,7 +51,7 @@ module 代码。
 | `documentSymbolProvider` | `func` / `let` / `const` / `struct` / `enum` / `proto` / `impl` 等顶层声明；struct 内联方法和 `impl` 方法是类型成员，不另列为顶层符号 |
 | `workspace.workspaceFolders` | 声明支持多根工作区；文件夹与 `-I` 路径共同构成索引根 |
 
-诊断字段映射：`source` 固定为 `skein`，`code` 为 `PAR####` / `TYP####` /
+诊断字段映射：`source` 固定为 `ski`，`code` 为 `PAR####` / `TYP####` /
 `LNT####` 等稳定分类，`severity` 为 LSP 的 1–4。位置使用 0-based line 和
 UTF-16 code unit character；内部来自结构化诊断的 `utf16_offset`，不把显示列宽
 当作 character 偏移。
@@ -60,7 +60,7 @@ UTF-16 code unit character；内部来自结构化诊断的 `utf16_offset`，不
 
 服务器在收到 `initialized` 后，一次性扫描索引根并建立 module 导出符号表；
 索引根是客户端 workspace folders 与命令行 `-I` / `--package-path` 路径的并集。
-扫描只读取 `module.skein` 清单及其导出包文件，并复用 check-only 前端分析，
+扫描只读取 `module.ski` 清单及其导出包文件，并复用 check-only 前端分析，
 **不执行任何被索引脚本**。索引结果用于：
 
 - `textDocument/completion`：`math.` 列出 `math` module 的导出名；顶层补全
@@ -90,26 +90,26 @@ const serverOptions = {
 
 相关设置：
 
-- `skein.lsp.enabled`：是否启动语言服务器；
-- `skein.executablePath`：解释器路径，相对带斜杠的路径从工作区根解析；
-- `skein.typecheck`：传给服务器的检查强度；
-- `skein.packagePaths`：每项以 `-I` 传给服务器。
+- `ski.lsp.enabled`：是否启动语言服务器；
+- `ski.executablePath`：解释器路径，相对带斜杠的路径从工作区根解析；
+- `ski.typecheck`：传给服务器的检查强度；
+- `ski.packagePaths`：每项以 `-I` 传给服务器。
 
-命令 `Skein: Format Document` 调用标准 `editor.action.formatDocument`，也可使用
+命令 `Ski: Format Document` 调用标准 `editor.action.formatDocument`，也可使用
 `Shift+Alt+F` 或 `"editor.formatOnSave": true`。
 
 ## Neovim 0.5+
 
-插件自带 `editors/vim/lua/skein/lsp.lua`：
+插件自带 `editors/vim/lua/ski/lsp.lua`：
 
 ```lua
-require('skein.lsp').setup({
-  cmd = { 'skein', 'lsp', '--stdio', '--typecheck=strict' },
+require('ski.lsp').setup({
+  cmd = { 'ski', 'lsp', '--stdio', '--typecheck=strict' },
 })
 ```
 
-它会在 `FileType skein` 时调用 `vim.lsp.start()`，默认命令为
-`{ g:skein_executable or 'skein', 'lsp', '--stdio' }`，`root_dir` 默认当前工作目录。
+它会在 `FileType ski` 时调用 `vim.lsp.start()`，默认命令为
+`{ g:ski_executable or 'ski', 'lsp', '--stdio' }`，`root_dir` 默认当前工作目录。
 也可直接自行注册 autocmd，见 `editors/vim/README.md`。
 
 ## coc.nvim / vim-lsp
@@ -119,10 +119,10 @@ coc.nvim 的 `coc-settings.json`：
 ```json
 {
   "languageserver": {
-    "skein": {
-      "command": "skein",
+    "ski": {
+      "command": "ski",
       "args": ["lsp", "--stdio"],
-      "filetypes": ["skein"],
+      "filetypes": ["ski"],
       "rootPatterns": [".skeinroot", ".git"]
     }
   }
@@ -132,12 +132,12 @@ coc.nvim 的 `coc-settings.json`：
 vim-lsp 的 `vimrc`：
 
 ```vim
-augroup LspSkein
+augroup LspSki
   autocmd!
   autocmd User lsp_setup call lsp#register_server({
-        \ 'name': 'skein',
-        \ 'cmd': {server_info -> ['skein', 'lsp', '--stdio']},
-        \ 'whitelist': ['skein'],
+        \ 'name': 'ski',
+        \ 'cmd': {server_info -> ['ski', 'lsp', '--stdio']},
+        \ 'whitelist': ['ski'],
         \ })
 augroup END
 ```

@@ -85,7 +85,7 @@ int run_lsp_tool(const std::vector<std::string> &args,
     }
 
     /* Stdio is the only transport in this release; accepting an omitted flag
-     * keeps editor snippets that launch `skein lsp` working. */
+     * keeps editor snippets that launch `ski lsp` working. */
     (void)stdio_mode;
     return skein::lsp::run_lsp_server(options, stdin, stdout);
 }

@@ -5,7 +5,7 @@
 ## 唯一 manifest
 
 ```text
-lib/std/modules.skein
+lib/std/modules.ski
 ```
 
 只声明模块来源，不声明成员：
@@ -32,7 +32,7 @@ std._<name>
 ```
 
 整个私有模块的导出成为公共 `std.<name>`。关键字成员（`yield` / `int` /
-`match` / `struct` 等）不需要在 Skein 源码里声明，因此不需要 raw identifier。
+`match` / `struct` 等）不需要在 Ski 源码里声明，因此不需要 raw identifier。
 
 ### script
 
@@ -43,12 +43,12 @@ module <name> = script;
 对应内嵌脚本：
 
 ```text
-lib/std/<name>.skein
+lib/std/<name>.ski
 ```
 
 脚本可以私有导入 native 模块：
 
-```skein
+```ski
 import std._complex as native;
 ```
 
@@ -64,7 +64,7 @@ import std; std.<name>
 
 resolver 负责：
 
-1. 查 `modules.skein`；
+1. 查 `modules.ski`；
 2. native 模块直接把私有 `_<name>` 挂到公共 `std.<name>`；
 3. script 模块首次访问时加载脚本并缓存；
 4. 返回同一个 namespace payload。
@@ -72,16 +72,16 @@ resolver 负责：
 ## 目录
 
 ```text
-lib/std/modules.skein         唯一公共模块声明
-lib/std/complex.skein         真实脚本模块
-lib/std/linalg.skein
-lib/std/nn.skein
-lib/std/path.skein
+lib/std/modules.ski         唯一公共模块声明
+lib/std/complex.ski         真实脚本模块
+lib/std/linalg.ski
+lib/std/nn.ski
+lib/std/path.ski
 ...
 lib/std/internal/             私有 adapter
 ```
 
-不存在“纯重导出 `.skein`”文件；公共模块只由 manifest 声明。
+不存在“纯重导出 `.ski`”文件；公共模块只由 manifest 声明。
 
 ## 验证
 

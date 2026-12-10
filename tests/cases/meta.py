@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """std.meta type introspection and protocol conformance.
 
-Pure introspection cases live in tests/skein/meta.skein.  Structural protocol
-facades live in tests/skein/protocol_facade.skein.  Package visibility tests
+Pure introspection cases live in tests/skein/meta.ski.  Structural protocol
+facades live in tests/skein/protocol_facade.ski.  Package visibility tests
 stay here because they need temp modules and CLI diagnostics.
 """
 import os
@@ -12,8 +12,8 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("meta.skein")
-    run_skein("protocol_facade.skein")
+    run_skein("meta.ski")
+    run_skein("protocol_facade.ski")
     check(
         "meta golden output",
         "import std;\n"
@@ -31,7 +31,7 @@ def run_cases():
                 f.write(text)
             return path
 
-        write("aa.skein",
+        write("aa.ski",
               "package aa {\n"
               "  import std;\n"
               "  export struct Pub { x: int; }\n"
@@ -41,7 +41,7 @@ def run_cases():
               '    return std.meta.type_info("Hidden");\n'
               "  }\n"
               "}\n")
-        main = write("main_vis.skein",
+        main = write("main_vis.ski",
                      "import std;\n"
                      "import aa;\n"
                      'std.console.write_line(std.meta.type_info("Pub")["name"]);\n'
@@ -56,7 +56,7 @@ def run_cases():
         assert "Hidden" in proc.stdout, proc.stdout
         assert "type aa.Hidden is not visible" in proc.stderr, proc.stderr
 
-        main = write("main_value.skein",
+        main = write("main_value.ski",
                      "import std;\n"
                      "import aa;\n"
                      "let hidden = aa.make_hidden();\n"
@@ -65,7 +65,7 @@ def run_cases():
         assert proc.returncode != 0, proc.stdout
         assert "type aa.Hidden is not visible" in proc.stderr, proc.stderr
 
-        main = write("main_alias.skein",
+        main = write("main_alias.ski",
                      "import std;\n"
                      "import aa as lib;\n"
                      'std.console.write_line(std.meta.type_info("lib.Pub")["name"]);\n'
@@ -74,9 +74,9 @@ def run_cases():
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout.splitlines() == ["Pub", "false"], proc.stdout
 
-        write("bb.skein",
+        write("bb.ski",
               "package bb { export struct Pub { y: int; } }\n")
-        main = write("main_ambiguous.skein",
+        main = write("main_ambiguous.ski",
                      "import std;\n"
                      "import aa;\n"
                      "import bb;\n"

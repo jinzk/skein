@@ -5,5 +5,5 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("web.skein")
-    run_skein("metrics.skein")
+    run_skein("web.ski")
+    run_skein("metrics.ski")

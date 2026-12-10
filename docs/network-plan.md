@@ -115,7 +115,7 @@ docs sync / boundary check 通过
 
 先不移动 native 实现，只加脚本/门面层：
 
-```skein
+```ski
 import std.server;
 
 let srv = std.server.new({
@@ -135,7 +135,7 @@ std.http.server(config)  -> std.server.new(config)
 
 产出：
 
-- `lib/std/server.skein` 或 native `_server` 门面。
+- `lib/std/server.ski` 或 native `_server` 门面。
 - `std.http.server` 保留为长期兼容入口，文档优先 `std.server`。
 - 文档和示例优先使用 `std.server`。
 - 增加门面等价性测试。
@@ -354,7 +354,7 @@ server conformance     tests/cases/server_api.py
 tls conformance        tests/cases/net.py / http_api.py
 web conformance        tests/cases/web.py
 route conformance      tests/cases/route.py
-ipc/rpc conformance    tests/skein/ipc.skein / stdlib_builtins.py
+ipc/rpc conformance    tests/skein/ipc.ski / stdlib_builtins.py
 ```
 
 `tests/cases/server_api.py` 覆盖：
@@ -371,7 +371,7 @@ dispatch；reuse_port 在支持的平台追加
 ```text
 benchmarks/bench_http_baseline.json
 benchmarks/bench_threads_baseline.json
-benchmarks/route_bench.skein
+benchmarks/route_bench.ski
 tools/bench_http.py
 tools/bench_threads.py
 ```

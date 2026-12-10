@@ -4,9 +4,9 @@
 Usage:
     python tools/check_modules.py [project-root] [--list]
 
-Checks, for every module.skein found under the root:
+Checks, for every module.ski found under the root:
 - module name matches the containing directory;
-- the module root does not contain <module>.skein or index.skein;
+- the module root does not contain <module>.ski or index.ski;
 - every export target resolves to a package file.
 """
 from __future__ import annotations
@@ -27,18 +27,18 @@ def strip_comments(text: str) -> str:
 
 
 def find_modules(root: Path):
-    return sorted(root.rglob("module.skein"))
+    return sorted(root.rglob("module.ski"))
 
 
 def target_exists(root: Path, package_path: str) -> bool:
     relative = Path(*package_path.split("."))
-    file_path = root / relative.with_suffix(".skein")
+    file_path = root / relative.with_suffix(".ski")
     return file_path.is_file()
 
 
 def nested_modules(root: Path):
     return sorted(
-        path for path in root.rglob("module.skein")
+        path for path in root.rglob("module.ski")
         if path.parent != root
     )
 
@@ -54,15 +54,15 @@ def check_manifest(path: Path, list_only: bool):
     if name != root.name:
         errors.append(
             f"{path}: module '{name}' does not match directory '{root.name}'")
-    if name != "module" and (root / f"{name}.skein").is_file():
+    if name != "module" and (root / f"{name}.ski").is_file():
         errors.append(
-            f"{path}: module root contains package file '{name}.skein'")
-    if (root / "index.skein").is_file():
-        errors.append(f"{path}: module root contains index.skein")
+            f"{path}: module root contains package file '{name}.ski'")
+    if (root / "index.ski").is_file():
+        errors.append(f"{path}: module root contains index.ski")
     nested = nested_modules(root)
     if nested:
         errors.append(
-            f"{path}: nested module.skein is not supported: {nested[0]}")
+            f"{path}: nested module.ski is not supported: {nested[0]}")
 
     exports = []
     for export in EXPORT_RE.finditer(text):
@@ -102,7 +102,7 @@ def main(argv):
         return 2
     manifests = find_modules(root)
     if not manifests:
-        print(f"no module.skein found under {root}", file=sys.stderr)
+        print(f"no module.ski found under {root}", file=sys.stderr)
         return 1
     errors = []
     for path in manifests:

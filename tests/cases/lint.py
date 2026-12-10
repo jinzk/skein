@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI tests for `skein lint`."""
+"""CLI tests for `ski lint`."""
 
 import json
 import os
@@ -12,7 +12,7 @@ from harness import *  # noqa: F401,F403
 
 def run_lint(source, *extra, env=None):
     with tempfile.NamedTemporaryFile(
-        "w", suffix=".skein", encoding="utf-8", newline="\n", delete=False
+        "w", suffix=".ski", encoding="utf-8", newline="\n", delete=False
     ) as handle:
         handle.write(source)
         path = handle.name
@@ -156,7 +156,7 @@ def run_cases():
     # External imports are resolved against skein.mod without downloading or
     # evaluating the module.
     with tempfile.TemporaryDirectory() as project:
-        main = os.path.join(project, "main.skein")
+        main = os.path.join(project, "main.ski")
         with open(main, "w", encoding="utf-8", newline="\n") as handle:
             handle.write('import "example.test/util/json";\n')
         with open(os.path.join(project, "skein.mod"), "w",

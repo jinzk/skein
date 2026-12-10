@@ -1,0 +1,589 @@
+import std;
+import web.route;
+import web.web;
+include "_support.ski";
+
+func ts_web_inner_fail() {
+  fail!("web boom");
+}
+
+ts_test("security headers", func() {
+  let defaults = web.security_headers();
+  ts_eq(defaults["X-Content-Type-Options"], "nosniff");
+  ts_eq(defaults["X-Frame-Options"], "DENY");
+  ts_eq(defaults["Referrer-Policy"], "no-referrer");
+  ts_eq(std.dict.has(defaults, "Strict-Transport-Security"), 0);
+
+  let strict = web.security_headers({
+    "hsts": true,
+    "csp": "default-src 'none'",
+    "permissions_policy": "camera=()",
+    "headers": {"X-Extra": "yes"}
+  });
+  ts_eq(strict["X-Extra"], "yes");
+  ts_eq(strict["Content-Security-Policy"], "default-src 'none'");
+  ts_eq(strict["Permissions-Policy"], "camera=()");
+  ts_eq(std.string.contains(
+          strict["Strict-Transport-Security"], "max-age="), 1);
+
+  let response = web.apply_security_headers(
+    {"status": 200, "headers": {"Content-Type": "application/json"},
+     "body": "{}"});
+  ts_eq(response["headers"]["X-Content-Type-Options"], "nosniff");
+});
+
+ts_test("cors middleware", func() {
+  let cors = web.cors({
+    "origins": ["https://app.example.com"],
+    "credentials": true,
+    "expose_headers": ["X-Request-Id"]
+  });
+  let request = {
+    "method": "OPTIONS",
+    "headers": {"origin": "https://app.example.com"}
+  };
+  let before = cors["before"](request);
+  ts_eq(before["status"], 204);
+  ts_eq(before["headers"]["Access-Control-Allow-Origin"],
+        "https://app.example.com");
+  ts_eq(before["headers"]["Access-Control-Allow-Credentials"], "true");
+  ts_eq(before["headers"]["Access-Control-Expose-Headers"], "X-Request-Id");
+
+  let response = cors["after"](
+    request, {"status": 200, "headers": {}, "body": ""});
+  ts_eq(response["headers"]["Access-Control-Allow-Origin"],
+        "https://app.example.com");
+
+  let denied = cors["before"]({
+    "method": "OPTIONS",
+    "headers": {"origin": "https://evil.example"}
+  });
+  ts_eq(denied["status"], 403);
+  ts_eq(std.dict.has(denied["headers"], "Access-Control-Allow-Origin"), 0);
+});
+
+ts_test("trusted proxy client ip", func() {
+  let request = {
+    "client_ip": "127.0.0.1",
+    "remote_addr": "127.0.0.1",
+    "forwarded_for": "203.0.113.9, 10.0.0.1",
+    "headers": {}
+  };
+  ts_eq(web.client_ip(request, {"trusted_proxies": ["127.0.0.1"]}),
+        "203.0.113.9");
+  ts_eq(web.client_ip(request, {"trusted_proxies": ["10.0.0.1"]}),
+        "127.0.0.1");
+  ts_eq(web.client_ip(request), "127.0.0.1");
+});
+
+ts_test("error log middleware", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger});
+  let request = {
+    "request_id": "req-1",
+    "trace_id": "trace-1",
+    "span_id": "span-1",
+    "method": "GET",
+    "path": "/boom"
+  };
+  let response = {"status": 500, "headers": {}, "body": "boom"};
+  middleware(request, response);
+  logger.flush();
+  ts_eq((records).length(), 1);
+  ts_eq(std.string.contains(records[0], "request_failed"), 1);
+  ts_eq(std.string.contains(records[0], "trace-1"), 1);
+  ts_eq(std.string.contains(records[0], "boom"), 1);
+});
+
+ts_test("error log captures structured stack", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "max_frames": 2});
+  let request = {
+    "request_id": "req-stack",
+    "trace_id": "trace-stack",
+    "method": "GET",
+    "path": "/boom",
+    "__route_error": true,
+    "__error_kind": "fail",
+    "__error_message": "boom",
+    "__error_location": {
+      "source": "app.ski", "line": 7, "column": 3
+    },
+    "__error_trace": [
+      {"source": "app.ski", "function": "inner", "line": 7, "column": 3},
+      {"source": "app.ski", "function": "outer", "line": 9, "column": 1},
+      {"source": "app.ski", "function": "handler", "line": 11, "column": 1}
+    ]
+  };
+  middleware(request, {"status": 500, "headers": {}, "body": "boom"});
+  logger.flush();
+
+  ts_eq((records).length(), 1);
+  let record = std.json.parse(records[0]);
+  let fields = record["fields"];
+  ts_eq(fields["error_kind"], "fail");
+  ts_eq(fields["error_message"], "boom");
+  ts_eq(fields["error_location"]["line"], 7);
+  ts_same((fields["stack"]).length(), 2);
+  ts_eq(fields["stack"][0]["function"], "inner");
+  ts_eq(fields["stack"][1]["function"], "outer");
+  ts_eq(std.string.contains(fields["stack_text"], "app.ski:7:3"), 1);
+  ts_eq(std.string.contains(fields["stack_text"], "inner()"), 1);
+  ts_eq(std.string.contains(fields["stack_text"], "handler()"), 0);
+});
+
+ts_test("error log stack can be disabled", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "stack": false});
+  middleware({
+    "path": "/boom",
+    "__route_error": true,
+    "__error_kind": "fail",
+    "__error_message": "boom",
+    "__error_trace": [
+      {"source": "app.ski", "function": "inner", "line": 7, "column": 3}
+    ]
+  }, {"status": 500, "headers": {}, "body": "boom"});
+  logger.flush();
+
+  let record = std.json.parse(records[0]);
+  let fields = record["fields"];
+  ts_eq(fields["error_kind"], "fail");
+  ts_eq(std.dict.has(fields, "stack"), 0);
+  ts_eq(std.dict.has(fields, "stack_text"), 0);
+});
+
+func ts_web_stack_request() {
+  return {
+    "trace_id": "trace-paths",
+    "path": "/boom",
+    "__route_error": true,
+    "__error_kind": "fail",
+    "__error_message": "boom",
+    "__error_location": {
+      "source": "/srv/app/app.ski", "line": 7, "column": 3
+    },
+    "__error_trace": [
+      {"source": "/srv/app/app.ski", "function": "inner",
+       "line": 7, "column": 3},
+      {"source": "/srv/lib/std/route.ski", "function": "dispatch",
+       "line": 19, "column": 1}
+    ]
+  };
+}
+
+ts_test("error log redacts stack paths", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "stack_paths": web.StackPaths.Base});
+  middleware(ts_web_stack_request(), {"status": 500, "body": "boom"});
+  logger.flush();
+
+  let fields = std.json.parse(records[0])["fields"];
+  ts_eq(fields["error_location"]["source"], "app.ski");
+  ts_eq(fields["stack"][0]["source"], "app.ski");
+  ts_eq(fields["stack"][1]["source"], "route.ski");
+  ts_eq(std.string.contains(fields["stack_text"], "/srv/"), 0);
+});
+
+ts_test("error log can omit stack paths", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger, "stack_paths": web.StackPaths.None});
+  middleware(ts_web_stack_request(), {"status": 500, "body": "boom"});
+  logger.flush();
+
+  let fields = std.json.parse(records[0])["fields"];
+  ts_eq(std.dict.has(fields["error_location"], "source"), 0);
+  ts_eq(std.dict.has(fields["stack"][0], "source"), 0);
+  ts_eq(std.string.contains(fields["stack_text"], "app.ski"), 0);
+  ts_eq(std.string.contains(fields["stack_text"], "inner()"), 1);
+});
+
+ts_test("error log samples stack deterministically", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let request = ts_web_stack_request();
+  web.error_log({"logger": logger, "sample_rate": 0.0})(
+    request, {"status": 500, "body": "boom"});
+  web.error_log({"logger": logger, "sample_rate": 1.0})(
+    request, {"status": 500, "body": "boom"});
+  logger.flush();
+
+  let none = std.json.parse(records[0])["fields"];
+  let all = std.json.parse(records[1])["fields"];
+  ts_eq(none["error_kind"], "fail");
+  ts_eq(std.dict.has(none, "stack"), 0);
+  ts_true((all["stack"]).length() > 0);
+});
+
+ts_test("error log ignores non-5xx responses", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let response = {"status": 404, "headers": {}, "body": "not found"};
+  let result = web.error_log({"logger": logger})(
+    ts_web_stack_request(), response);
+  logger.flush();
+
+  ts_eq((records).length(), 0);
+  ts_eq(result["status"], 404);
+  ts_eq(result["body"], "not found");
+});
+
+ts_test("error log options are validated", func() {
+  ts_error(func() {
+    web.error_log({"max_frames": -1});
+  }, "max_frames must be a non-negative integer");
+  ts_error(func() {
+    web.error_log({"sample_rate": 2.0});
+  }, "sample_rate must be in 0..1");
+  ts_error(func() {
+    web.error_log({"stack_paths": "relative"});
+  }, "stack_paths must be web.StackPaths");
+});
+
+ts_test("web stack_paths parser", func() {
+  ts_true(web.stack_paths("base") == web.StackPaths.Base);
+  ts_true(web.stack_paths("none") == web.StackPaths.None);
+  ts_eq(web.stack_paths_name(web.StackPaths.Full), "full");
+  ts_error(func() { web.stack_paths("nope"); }, "stack_paths must be");
+});
+
+ts_test("route error stack reaches error log", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let app = route.new();
+  app.use_after(web.error_log({"logger": logger}));
+  app.get("/boom", func(req) {
+    return ts_web_inner_fail();
+  });
+
+  let response = app.dispatch({
+    "method": "GET", "path": "/boom", "request_id": "req-e2e"
+  });
+  logger.flush();
+
+  ts_eq(response["status"], 500);
+  ts_eq(std.string.contains(response["body"], "stack"), 0);
+  ts_eq(std.string.contains(response["body"], "web boom"), 0);
+  ts_eq((records).length(), 1);
+  let fields = std.json.parse(records[0])["fields"];
+  ts_eq(fields["error_kind"], "fail");
+  ts_eq(fields["error_message"], "web boom");
+  ts_true((fields["stack"]).length() > 0);
+  ts_eq(fields["stack"][0]["function"], "ts_web_inner_fail");
+});
+
+ts_test("debug middleware options are validated", func() {
+  ts_error(func() {
+    web.debug({});
+  }, "web.debug requires a non-empty secret");
+  ts_error(func() {
+    web.debug({"secret": "s", "max_events": -1});
+  }, "web.debug max_events must be a non-negative integer");
+  ts_error(func() {
+    web.debug({"secret": "s", "redact_fields": {}});
+  }, "web.debug redact_fields must be a list");
+});
+
+ts_test("debug middleware requires authorized header", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let debugger = web.debug({"secret": "s3cr3t", "logger": logger});
+  let app = route.new();
+  app.use(debugger["before"]);
+  app.use_after(debugger["after"]);
+  app.get("/ok", func(req) {
+    return {"status": 200, "headers": {}, "body": "ok"};
+  });
+
+  app.dispatch({"method": "GET", "path": "/ok",
+                "headers": {"x-skein-debug": "wrong"}});
+  logger.flush();
+  ts_eq((records).length(), 0);
+
+  app.dispatch({"method": "GET", "path": "/ok",
+                "headers": {"x-skein-debug": "s3cr3t"}});
+  logger.flush();
+  ts_eq((records).length(), 1);
+  let record = std.json.parse(records[0]);
+  ts_eq(record["message"], "request_debug");
+  let fields = record["fields"];
+  ts_eq(fields["status"], 200);
+  ts_same((fields["events"]).length(), 0);
+});
+
+ts_test("debug events are capped and redacted", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let debugger = web.debug({
+    "secret": "s", "logger": logger, "max_events": 2,
+    "max_value": 8, "max_fields": 4, "redact_fields": ["session"]
+  });
+  let req = {"path": "/ok", "headers": {"x-skein-debug": "s"}};
+  debugger["before"](req);
+  web.debug_event(req, "db", {
+    "password": "hunter2", "user": "alex", "session_id": "abc",
+    "tags": ["a", "b", "c", "d", "e"]
+  });
+  web.debug_event(req, "cache", {"hit": true});
+  web.debug_event(req, "ignored", {});
+  debugger["after"](req, {"status": 200, "body": "ok"});
+  logger.flush();
+
+  let fields = std.json.parse(records[0])["fields"];
+  ts_same((fields["events"]).length(), 2);
+  let event = fields["events"][0];
+  ts_eq(event["name"], "db");
+  ts_eq(event["fields"]["password"], "[redacted]");
+  ts_eq(event["fields"]["session_id"], "[redacted]");
+  ts_eq(event["fields"]["user"], "alex");
+  ts_eq(event["fields"]["tags"][4], "[truncated]");
+});
+
+ts_test("debug span records duration and preserves failure", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let debugger = web.debug({"secret": "s", "logger": logger});
+  let req = {"path": "/ok", "headers": {"x-skein-debug": "s"}};
+  debugger["before"](req);
+
+  ts_eq(web.debug_span(req, "cache", func() {
+    return 42;
+  }, {"fields": {"key": "k"}}), 42);
+  let failed = std.result.capture(func() {
+    return web.debug_span(req, "bad", func() {
+      fail!("span boom");
+    });
+  });
+  ts_true(std.result.is_err(failed));
+
+  debugger["after"](req, {"status": 200, "body": "ok"});
+  logger.flush();
+  let events = std.json.parse(records[0])["fields"]["events"];
+  ts_same((events).length(), 2);
+  ts_eq(events[0]["name"], "cache");
+  ts_eq(events[0]["fields"]["key"], "k");
+  ts_eq(std.dict.has(events[0]["fields"], "duration_ms"), 1);
+  ts_eq(events[1]["name"], "bad");
+});
+
+ts_test("error log includes debug events", func() {
+  let records = [];
+  let logger = std.log.new({
+    "format": std.log.Format.Json,
+    "writer": func(record) {
+      records = std.list.append(records, record);
+    },
+    "level": "debug",
+    "name": "test"
+  });
+  let middleware = web.error_log({"logger": logger});
+  let debugger = web.debug({"secret": "s", "logger": logger});
+  let req = {
+    "path": "/boom",
+    "headers": {"x-skein-debug": "s"},
+    "__route_error": true,
+    "__error_kind": "fail",
+    "__error_message": "boom"
+  };
+  debugger["before"](req);
+  web.debug_event(req, "db", {});
+  middleware(req, {"status": 500, "body": "boom"});
+  logger.flush();
+
+  let fields = std.json.parse(records[0])["fields"];
+  ts_eq(fields["debug"], true);
+  ts_eq(fields["debug_events"][0]["name"], "db");
+});
+
+ts_test("rate limit", func() {
+  let limiter = web.rate_limit({
+    "limit": 2,
+    "window_ms": 60000,
+    "key_fn": func(req) { return req["client_ip"]; }
+  });
+  let a1 = limiter.check({"client_ip": "1.1.1.1"});
+  ts_eq(a1["allowed"], true);
+  ts_eq(a1["remaining"], 1);
+  let a2 = limiter.check({"client_ip": "1.1.1.1"});
+  ts_eq(a2["allowed"], true);
+  ts_eq(a2["remaining"], 0);
+  let a3 = limiter.check({"client_ip": "1.1.1.1"});
+  ts_eq(a3["allowed"], false);
+  ts_true(a3["retry_after_ms"] > 0);
+  ts_eq(limiter.check({"client_ip": "2.2.2.2"})["allowed"], true);
+
+  limiter.reset();
+  ts_eq(limiter.check({"client_ip": "1.1.1.1"})["allowed"], true);
+
+  let middleware = limiter.middleware;
+  ts_eq(middleware({"client_ip": "3.3.3.3"}), null);
+  ts_eq(middleware({"client_ip": "3.3.3.3"}), null);
+  let denied = middleware({"client_ip": "3.3.3.3"});
+  ts_eq(denied["status"], 429);
+  ts_eq(denied["headers"]["X-RateLimit-Limit"], "2");
+  ts_eq(denied["headers"]["X-RateLimit-Remaining"], "0");
+  ts_eq(std.dict.has(denied["headers"], "Retry-After"), 1);
+});
+
+ts_test("body json parser", func() {
+  let req = {
+    "headers": {"content-type": "application/json; charset=utf-8"},
+    "body": std.bytes.from_string("{\"ok\":true,\"n\":2}")
+  };
+  let parsed = web.body_json(req);
+  ts_eq(parsed["ok"], true);
+  ts_eq(parsed["n"], 2);
+  ts_error(func() {
+    web.body_json({
+      "headers": {"content-type": "text/plain"},
+      "body": std.bytes.from_string("{}")
+    });
+  }, "expects application/json");
+  ts_error(func() {
+    web.body_json({
+      "headers": {"content-type": "application/json"},
+      "body": std.bytes.from_string("{")
+    });
+  }, "invalid JSON");
+});
+
+ts_test("body form parser", func() {
+  let req = {
+    "headers": {"content-type": "application/x-www-form-urlencoded"},
+    "body": std.bytes.from_string("name=alice&x=1&x=2&text=hello+world")
+  };
+  let fields = web.form_body(req);
+  ts_eq(fields["name"], "alice");
+  ts_eq(str(fields["x"]), "[1, 2]");
+  ts_eq(fields["text"], "hello world");
+});
+
+ts_test("body multipart parser and upload", func() {
+  let raw = "--BOUND\r\n" +
+    "Content-Disposition: form-data; name=\"title\"\r\n\r\n" +
+    "hello\r\n" +
+    "--BOUND\r\n" +
+    "Content-Disposition: form-data; name=\"upload\"; " +
+    "filename=\"../a.txt\"\r\n" +
+    "Content-Type: text/plain\r\n\r\n" +
+    "file-data\r\n" +
+    "--BOUND--\r\n";
+  let req = {
+    "headers": {
+      "content-type": "multipart/form-data; boundary=BOUND"
+    },
+    "body": std.bytes.from_string(raw)
+  };
+  let parsed = web.multipart_body(req);
+  ts_eq(parsed["fields"]["title"], "hello");
+  ts_eq(parsed["files"][0]["name"], "upload");
+  ts_eq(parsed["files"][0]["filename"], "../a.txt");
+  ts_eq(std.bytes.to_string(parsed["files"][0]["data"]), "file-data");
+
+  let direct = std.http.multipart(req);
+  ts_eq(direct["fields"]["title"], "hello");
+  let low = std.http.multipart(
+    req["body"], req["headers"]["content-type"]);
+  ts_eq(low["files"][0]["filename"], "../a.txt");
+
+  let directory = std.fs.mkdtemp({"prefix": "skein_web_upload_"});
+  let uploaded = web.upload_files(req, directory);
+  let path = uploaded["files"][0]["path"];
+  ts_true(std.fs.exists(path));
+  ts_eq(std.fs.read_text(path), "file-data");
+  ts_eq(std.path.basename(path, {"style": std.path.HOST}), "a.txt");
+  std.fs.remove(directory, {"recursive": true});
+
+  ts_error(func() {
+    web.multipart_body({
+      "headers": {
+        "content-type": "multipart/form-data; boundary=BOUND"
+      },
+      "body": std.bytes.from_string("not a multipart body")
+    });
+  }, "invalid multipart body");
+});
+
+ts_finish();

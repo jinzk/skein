@@ -359,7 +359,7 @@ Windows x64 MinGW/MSVC CI 发布门槛。
 
 `proto` 语义（已实现）：
 
-```skein
+```ski
 import std;
 proto Drawable {
   func draw(self);
@@ -390,7 +390,7 @@ render(Point {});   // 有匹配的 draw(self)，自动满足
 
 `ref` / `weak` 语义（已实现）：
 
-```skein
+```ski
 import std;
 struct Node {
   value: int;
@@ -484,7 +484,7 @@ GC 接入（已实现）：
 
 新模型：
 
-```skein
+```ski
 import std;
 let ends = std.thread.Channel(2);
 let parent = ends[0];
@@ -765,7 +765,7 @@ REPL / LSP 体验统一（M2，已完成）：
     `pttl` / `incr_window` / `ping` / `close`；`set` 支持 TTL、NX、XX
   - 值支持 string / bytes，保持二进制安全
   - AUTH、TLS、DB index、连接 / 读写超时；单句柄串行访问
-  - 纯 Skein 内嵌包 `lib/std/cache.skein`，RESP2 基于 `std.net` /
+  - 纯 Skein 内嵌包 `lib/std/cache.ski`，RESP2 基于 `std.net` /
     `std.tls`，不引入外部客户端库或额外 CMake 开关
   - Session store 与限流共享 store 已接入；默认仍是进程内 store
   - Redis 8.0 集成覆盖协议、二进制值、TTL、NX/XX、AUTH；Valkey 使用同一
@@ -1183,11 +1183,11 @@ Web 服务与数据层（JSON API、`std.cache`）：
 
 ```bash
 # VM/AST 比值（所有用例 VM 应不慢于 AST）
-./build/skein tools/bench_vm.skein --bin ./build/skein
+./build/skein tools/bench_vm.ski --bin ./build/skein
 
 # JIT 开关对比（JIT 构建）
-SKEIN_JIT=0 ./build/skein benchmarks/fib_bench.skein
-./build/skein benchmarks/fib_bench.skein
+SKEIN_JIT=0 ./build/skein benchmarks/fib_bench.ski
+./build/skein benchmarks/fib_bench.ski
 
 # 容器增长与线程吞吐
 python tools/bench_containers.py --bin ./build/skein --check

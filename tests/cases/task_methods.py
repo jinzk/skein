@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Task methods, protocol methods and launch/task metadata.
 
-Method and launch/scope behavior cases live in tests/skein/task_methods_basic.skein
-and tests/skein/task_methods_launch.skein.  GC, error, and temp-package cases
+Method and launch/scope behavior cases live in tests/skein/task_methods_basic.ski
+and tests/skein/task_methods_launch.ski.  GC, error, and temp-package cases
 stay here.
 """
 import os
@@ -12,9 +12,9 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("task_methods_basic.skein")
-    run_skein("task_methods_launch.skein")
-    run_skein("wait.skein")
+    run_skein("task_methods_basic.ski")
+    run_skein("task_methods_launch.ski")
+    run_skein("wait.ski")
     check(
         "task methods golden output",
         "import std;\n"
@@ -33,7 +33,7 @@ def run_cases():
             return path
 
         write(
-            "aa.skein",
+            "aa.ski",
             "package aa {\n"
             "  export struct C { x: int; }\n"
             "  export func make(x) { return C { x: x }; }\n"
@@ -43,7 +43,7 @@ def run_cases():
             "}\n",
         )
         main = write(
-            "main.skein",
+            "main.ski",
             "import std;\n"
             "import aa;\n"
             "let c = aa.make(12);\n"

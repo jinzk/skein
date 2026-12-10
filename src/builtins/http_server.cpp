@@ -1900,7 +1900,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
                            std::to_string(stamp) + "-" +
                            std::to_string(serial);
         std::string shared_path = temp_dir + "/" + base + ".shm";
-        std::string bootstrap_path = temp_dir + "/" + base + ".skein";
+        std::string bootstrap_path = temp_dir + "/" + base + ".ski";
         std::string shared_error;
         std::shared_ptr<http_shared_state> shared =
             http_server_map_shared_state_file(shared_path, true, shared_error);
@@ -3379,7 +3379,7 @@ bool write_worker_bootstrap(const std::string &source, std::string &path,
             .time_since_epoch()
             .count();
     path = directory + "/skein-http-worker-" + std::to_string(stamp) +
-           "-" + std::to_string(serial) + ".skein";
+           "-" + std::to_string(serial) + ".ski";
     if (!platform_write_file(path, source, false, error))
         return false;
     return true;

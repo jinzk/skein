@@ -7,7 +7,7 @@ from harness import check, run_skein
 
 
 def run_cases():
-    run_skein("assert_runtime.skein")
+    run_skein("assert_runtime.ski")
     check(
         "assert active with typecheck off",
         "import std;\n"

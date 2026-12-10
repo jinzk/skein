@@ -1,6 +1,6 @@
-# Skein 总路线图
+# Ski 总路线图
 
-本文是 Skein 当前**唯一的状态源**：只维护主线状态、已确认决策、按需触发条件和明确不做事项。专项设计细节、阶段执行记录和历史 benchmark 已拆到各设计文档或 [`roadmap-history.md`](roadmap-history.md)，不再在主路线图中重复维护。
+本文是 Ski 当前**唯一的状态源**：只维护主线状态、已确认决策、按需触发条件和明确不做事项。专项设计细节、阶段执行记录和历史 benchmark 已拆到各设计文档或 [`roadmap-history.md`](roadmap-history.md)，不再在主路线图中重复维护。
 
 ## 状态说明
 
@@ -40,7 +40,7 @@
 | ML 推理栈（std.nn / examples/llm） | 已完成（维护模式） | `std.nn` 提供 softmax / top-k / loss、`Linear` / `LayerNorm` / `MultiHeadAttention` / `TransformerBlock`、GQA / 批量 attention / CNN / 量化接口；`examples/llm` 承接采样与惩罚、beam search、KV cache、`Transformer` 与 `generate*`。只做 forward；autograd / optimizer / 训练、CUDA、模型格式与 tokenizer 由可选插件或用户层提供，边界见 [`ml-inference-plan.md`](ml-inference-plan.md) |
 | 低精度张量 | 核心完成 | `i8` / `i16` / `f16` / `bf16` dtype；AVX2 int8 matmul（32 列并行）、f16 F16C+FMA、bf16 位拼接+FMA；连续逐元素/scale/归约 SIMD；C++ quantize/dequantize、fused `matmul_i8_scaled`、`unfold2d`；`nn.quantized_linear_packed` 与 int8 conv 已接入；`std.nn` 层保留 f16/bf16 dtype；剩余 int8 量化层、fully fused conv、KV cache 预分配按需推进 |
 | 线性代数 / ML 基础目标 | P5 完成 | 分层与 API 边界见 [`linalg-ml-target.md`](linalg-ml-target.md)；P1–P5 已完成：tensor core、linalg fallback、NN 原语、可选后端、文档 / 测试 / 推理基准；生成运行时已抽到 `examples/llm`；一致性与基准见 [`ml-conformance.md`](ml-conformance.md) |
-| 统一模块导出机制 | 已完成 | `lib/std/modules.skein` 统一声明 native / script 模块；私有 native + 单一 resolver + 懒加载 script 模块，见 2.1 |
+| 统一模块导出机制 | 已完成 | `lib/std/modules.ski` 统一声明 native / script 模块；私有 native + 单一 resolver + 懒加载 script 模块，见 2.1 |
 | 网络库分层与 server 运行时（N0–N6） | 已完成 | `std.server` 门面、`_server` native namespace、`http_server.cpp` runtime 拆分、IPC / RPC 文档分类、server conformance 与基准说明均已落地；剩余 N2c / N7 / N4 为条件触发项，见 [`network-plan.md`](network-plan.md) |
 | 通用 server host（G0–G6） | 已完成 | G1 host seam、G2 dict/Callable 协议接口、G3 HTTP adapter 路由、G4 Threads/Processes、G5 TLS ALPN/require/multiplexed run hook、G6 示例/一致性/基准收尾均已完成；见 [`generic-server-plan.md`](generic-server-plan.md) |
 
@@ -97,21 +97,21 @@
 
 ### 2.1 统一模块导出机制（已完成）
 
-目标：所有 module 的公共导出面由 `lib/std/modules.skein` 声明；builtin 实现继续保留在 C++ 私有模块中。
+目标：所有 module 的公共导出面由 `lib/std/modules.ski` 声明；builtin 实现继续保留在 C++ 私有模块中。
 
 最终接口只有三种形式：
 
 ```text
 module <name> = native;                 // std.<name> -> 私有 std._<name>
 module <name> = native if <define>;     // 条件 native 模块
-module <name> = script;                 // 加载 lib/std/<name>.skein
+module <name> = script;                 // 加载 lib/std/<name>.ski
 ```
 
 `package.cpp` 的 resolver 负责：
 
 ```text
 1. native 模块：把私有 _<name> 导出挂到公共 std.<name>
-2. script 模块：首次访问时加载 lib/std/<name>.skein
+2. script 模块：首次访问时加载 lib/std/<name>.ski
 3. 所有路径共用同一份 namespace payload
 ```
 
@@ -211,7 +211,7 @@ std.try_eval(...)                -> result
 std.eval_module(path)            -> namespace
 ```
 
-仅在出现“当前 VM、当前作用域内动态执行 Skein 源码”的真实需求时提供。
+仅在出现“当前 VM、当前作用域内动态执行 Ski 源码”的真实需求时提供。
 没有该需求时，E2 可以长期不实现。
 
 E2 MVP 语义：
@@ -228,7 +228,7 @@ E2 MVP 语义：
 K：极简嵌入内核（规划，暂不执行）：
 
 ```text
-目标：让其他语言通过 C ABI 嵌入裁剪后的 Skein 内核
+目标：让其他语言通过 C ABI 嵌入裁剪后的 Ski 内核
 当前：skein_engine 是薄 C API + 完整运行时，还未达到极简内核
 ```
 
@@ -423,7 +423,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 - `ref` 不可跨线程发送；不做共享 ref heap、跨线程 GC root、锁或 generation 迁移。跨线程用 `std.ref.snapshot()` 或 `std.arena` id / owner 线程消息协议。
 - Channel 以 duplex 端点对为唯一模型，删除旧无方向共享队列，不做 `Queue` 兼容层；每条 lane 支持 `capacity 0 / -1`，`broadcast` 改为向 endpoint 列表的 out 方向发送。
 - `?.` 可选链为通用版本，可用于 `ref` / `weak`，写法 `b.prev?.value`。
-- Redis / Valkey 作为独立 `std.cache`，不放入 `std.db`；采用纯 Skein 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不依赖 native plugin。
+- Redis / Valkey 作为独立 `std.cache`，不放入 `std.db`；采用纯 Ski 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不依赖 native plugin。
 - MySQL / MariaDB 纳入 `std.db`，共用一个 `db_internal` 后端，优先 MariaDB Connector/C，兼容 libmysqlclient；支持 `mysql://` / `mariadb://` URI、prepared statement、`?` 参数和基础类型映射。`examples/mysql` 保留为 native module ABI 示例。
 - 嵌入式 KV 默认 SQLite 单文件后端；key / value 使用 BLOB，支持 prefix scan。LevelDB / RocksDB 只保留为未来可选目录后端。
 - 公共包生态暂缓，先支持私有 / 本地生态；vendor / workspace、私有模块认证与 proxy 鉴权均暂不做。
@@ -431,8 +431,8 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 - 配置文件格式：JSON 为默认格式；TOML 只读务实子集已内置，TOML 写入与 YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列为独立 `std.xml` / 数据交换能力，不进入 `std.config` 默认格式矩阵。
 - QUIC / HTTP3 按需实现，不排期；启动条件为移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求。若启动，作为独立可选模块（`std.http3` + CMake option），先 client 后 server，候选栈 `ngtcp2` + `nghttp3`，不并入现有五种 TCP server 模式。
 - ML 收口为 **inference-first 维护模式**：推理数学、采样、loss、`std.nn` 轻量层与 `examples/llm` 运行时已完成；autograd / optimizer / 训练框架、CUDA/device、ONNX Runtime / llama.cpp / 模型格式作为按需独立阶段，不把完整训练平台作为近期目标，详见 [`ml-inference-plan.md`](ml-inference-plan.md)。
-- C++ / Skein 分层原则：native 模块只承载基础运行时、协议解析、存储 / kernel 与驱动；应用和组合层保持 script。Skein script 内再分 base script 与 application script，base 不得依赖 application。`std.server` runtime 视为基础运行时例外，允许 C++ 实现，`std.server` 公开门面仍为脚本；边界说明见 [`architecture.md`](architecture.md)。
-- 通用 server 目标：`std.server` 逐步成为协议无关 service host，`std.http.server` 保留为 HTTP adapter 入口；内置 HTTP/1、HTTP/2、TLS 继续走 native fast path，用户协议通过 Skein adapter 接入。不改名 `std.server`，不引入用户 C++ protocol ABI；阶段见 [`generic-server-plan.md`](generic-server-plan.md)。
+- C++ / Ski 分层原则：native 模块只承载基础运行时、协议解析、存储 / kernel 与驱动；应用和组合层保持 script。Ski script 内再分 base script 与 application script，base 不得依赖 application。`std.server` runtime 视为基础运行时例外，允许 C++ 实现，`std.server` 公开门面仍为脚本；边界说明见 [`architecture.md`](architecture.md)。
+- 通用 server 目标：`std.server` 逐步成为协议无关 service host，`std.http.server` 保留为 HTTP adapter 入口；内置 HTTP/1、HTTP/2、TLS 继续走 native fast path，用户协议通过 Ski adapter 接入。不改名 `std.server`，不引入用户 C++ protocol ABI；阶段见 [`generic-server-plan.md`](generic-server-plan.md)。
 
 ---
 
@@ -451,7 +451,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 | [`backends.md`](backends.md) | 可选 OpenBLAS/LAPACK / CUDA 后端、加载与 backend override |
 | [`network-plan.md`](network-plan.md) | 网络库分层、std.http / std.server 解构顺序、兼容与测试计划 |
 | [`server-runtime-plan.md`](server-runtime-plan.md) | server runtime 基础能力抽取：drain、shared_state、连接跟踪、HTTP/2 低层会话与阶段计划 |
-| [`generic-server-plan.md`](generic-server-plan.md) | 通用 server host：协议无关运行时、Skein protocol adapter、阶段与兼容边界 |
+| [`generic-server-plan.md`](generic-server-plan.md) | 通用 server host：协议无关运行时、Ski protocol adapter、阶段与兼容边界 |
 | [`ml-conformance.md`](ml-conformance.md) | 分层文档、dtype / stride / error 矩阵、算子测试与推理基准 |
 | [`bytecode.md`](bytecode.md) | 字节码与 VM 设计；“后续阶段”中的未完成项以本文为准 |
 | [`ffi.md`](ffi.md) | FFI 契约、所有权、ABI 与已知限制 |
@@ -471,36 +471,36 @@ JIT 优化冻结后，用以下命令做固定回归检查：
 
 ```bash
 # VM/AST 比值（所有用例 VM 应不慢于 AST）
-./build/skein tools/bench_vm.skein --bin ./build/skein
+./build/ski tools/bench_vm.ski --bin ./build/ski
 
 # JIT 开关对比（JIT 构建）
-SKEIN_JIT=0 ./build/skein benchmarks/fib_bench.skein
-./build/skein benchmarks/fib_bench.skein
+SKEIN_JIT=0 ./build/ski benchmarks/fib_bench.ski
+./build/ski benchmarks/fib_bench.ski
 
 # 容器增长与线程吞吐
-python tools/bench_containers.py --bin ./build/skein --check
-python tools/bench_threads.py --bin ./build/skein --check
+python tools/bench_containers.py --bin ./build/ski --check
+python tools/bench_threads.py --bin ./build/ski --check
 
 # 自定义 server 协议吞吐（fiber / threads / processes）
-python tools/bench_server_protocol.py --bin ./build/skein --mode all
+python tools/bench_server_protocol.py --bin ./build/ski --mode all
 
 # Tensor M3 连续 / 非连续路径（单次，ms 粒度）
-SKEIN_SIMD_LEVEL=scalar ./build/skein tools/bench_tensor.skein
-SKEIN_SIMD_LEVEL=avx2 ./build/skein tools/bench_tensor.skein
+SKEIN_SIMD_LEVEL=scalar ./build/ski tools/bench_tensor.ski
+SKEIN_SIMD_LEVEL=avx2 ./build/ski tools/bench_tensor.ski
 
 # 低精度 matmul / conv / quantized linear（--check 同时校验数值）
-./build/skein tools/bench_nn.skein --iterations 10 --check
-SKEIN_SIMD_LEVEL=scalar ./build/skein tools/bench_nn.skein \
+./build/ski tools/bench_nn.ski --iterations 10 --check
+SKEIN_SIMD_LEVEL=scalar ./build/ski tools/bench_nn.ski \
   --iterations 10 --check
 
 # 冷启动各阶段（wall / main / import / span）
-python3 tools/startup_profile.py --bin ./build/skein --runs 12
+python3 tools/startup_profile.py --bin ./build/ski --runs 12
 ```
 
 JIT 重启前先量化：
 
 ```bash
-SKEIN_VM_STATS=1 SKEIN_JIT_DEBUG=1 ./build/skein <script>
+SKEIN_VM_STATS=1 SKEIN_JIT_DEBUG=1 ./build/ski <script>
 ```
 
 Tensor M3 参考数据（Windows MinGW-w64，`RelWithDebInfo`，单次运行，ms 粒度）：
@@ -515,7 +515,7 @@ Tensor M3 参考数据（Windows MinGW-w64，`RelWithDebInfo`，单次运行，m
 CPU 频率时，以同一机器上的 scalar / AVX2 相对结果为准。
 
 低精度 matmul 参考数据（Windows MinGW-w64，`RelWithDebInfo`，
-`tools/bench_nn.skein --iterations 10`，ms 粒度）：
+`tools/bench_nn.ski --iterations 10`，ms 粒度）：
 
 | 用例 | 时间 |
 | --- | ---: |

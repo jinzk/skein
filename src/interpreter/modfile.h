@@ -57,7 +57,7 @@ bool is_valid_module_path(const std::string &path);
 bool is_valid_version(const std::string &version);
 bool is_valid_package_subpath(const std::string &subpath);
 
-/* Semantic-version helpers shared by `skein get` and the module resolver. */
+/* Semantic-version helpers shared by `ski get` and the module resolver. */
 bool parse_semver(const std::string &version, std::vector<long long> &numbers,
                   bool &prerelease);
 int compare_semver(const std::string &a, const std::string &b);

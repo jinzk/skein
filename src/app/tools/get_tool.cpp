@@ -346,7 +346,7 @@ std::vector<cached_module> list_cached_modules(const fs::path &cache) {
             continue;
         }
         std::error_code manifest_ec;
-        if (!fs::is_regular_file(it->path() / "module.skein", manifest_ec))
+        if (!fs::is_regular_file(it->path() / "module.ski", manifest_ec))
             continue;
 
         std::error_code relative_ec;
@@ -422,11 +422,11 @@ bool download_module(const std::string &module, const std::string &version,
     }
 
     std::error_code manifest_ec;
-    if (!fs::is_regular_file(skein::path_from_utf8(temp) / "module.skein",
+    if (!fs::is_regular_file(skein::path_from_utf8(temp) / "module.ski",
                              manifest_ec) ||
         manifest_ec) {
         discard_tree(temp);
-        error = "module " + module + " has no module.skein at its root";
+        error = "module " + module + " has no module.ski at its root";
         return false;
     }
 
@@ -473,7 +473,7 @@ bool prepare_module(const std::string &root, const std::string &path,
             return false;
         if (hash != expected) {
             error = "checksum mismatch for " + path + "@" + version +
-                    "; refusing to overwrite skein.sum; run 'skein get "
+                    "; refusing to overwrite skein.sum; run 'ski get "
                     "--force " + path + "@" + version + "' to refresh";
             return false;
         }
@@ -490,7 +490,7 @@ bool prepare_module(const std::string &root, const std::string &path,
                         "'skein get " + path + "@" + version + "' online once";
             } else {
                 error = "module " + path + "@" + version +
-                        " is not cached; run 'skein get " + path + "@" +
+                        " is not cached; run 'ski get " + path + "@" +
                         version + "' online first or omit --offline";
             }
             return false;

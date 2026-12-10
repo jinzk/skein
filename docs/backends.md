@@ -31,7 +31,7 @@ cmake --build build-openblas --target skein_openblas_plugin
 
 插件是独立共享库，不链接进 `skein` 主程序。需要在部署环境中显式加载：
 
-```skein
+```ski
 import std;
 import std.tensor;
 
@@ -44,7 +44,7 @@ Windows 使用对应的 `.dll` 路径。
 
 核心 op 覆盖：
 
-```skein
+```ski
 std.tensor.set_backend("matmul", "openblas.matmul");
 std.tensor.set_backend("solve", "openblas.solve");
 std.tensor.set_backend("inverse", "openblas.inverse");
@@ -56,7 +56,7 @@ std.tensor.set_backend("matmul", "openblas.matmul_f32",
 
 分解 op 覆盖：
 
-```skein
+```ski
 std.tensor.set_backend("qr", "openblas.qr");
 std.tensor.set_backend("svd", "openblas.svd");
 std.tensor.set_backend("cholesky", "openblas.cholesky");
@@ -68,14 +68,14 @@ std.tensor.set_backend("lstsq", "openblas.lstsq");
 
 查看当前覆盖：
 
-```skein
+```ski
 let items = std.tensor.backends();
 // [{"op": "matmul", "dtype": null, "backend": "openblas.matmul"}]
 ```
 
 清除：
 
-```skein
+```ski
 std.tensor.clear_backend("matmul");
 std.tensor.clear_backend("matmul", {"dtype": std.tensor.DType.F32});
 ```

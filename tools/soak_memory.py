@@ -8,8 +8,8 @@ RSS; allocator retention is tolerated by the absolute growth budget.
 
 Examples:
 
-    python tools/soak_memory.py --bin build/skein --mode threads --rounds 300
-    python tools/soak_memory.py --bin build/skein --mode both --check
+    python tools/soak_memory.py --bin build/ski --mode threads --rounds 300
+    python tools/soak_memory.py --bin build/ski --mode both --check
 
 Exit status is 0 unless --check is given and the growth budget is exceeded.
 """
@@ -191,8 +191,8 @@ def check_trend(samples, max_growth_mb, label):
 
 
 def run_thread_soak(args, tmp):
-    worker = os.path.join(tmp, "soak_worker.skein")
-    driver = os.path.join(tmp, "soak_threads.skein")
+    worker = os.path.join(tmp, "soak_worker.ski")
+    driver = os.path.join(tmp, "soak_threads.ski")
     write_text(worker, thread_worker_source())
     write_text(driver, thread_driver_source(
         worker, args.rounds, args.workers, args.jobs))
@@ -229,8 +229,8 @@ def run_thread_soak(args, tmp):
 
 
 def run_http_soak(args, tmp):
-    worker = os.path.join(tmp, "soak_http_worker.skein")
-    driver = os.path.join(tmp, "soak_http.skein")
+    worker = os.path.join(tmp, "soak_http_worker.ski")
+    driver = os.path.join(tmp, "soak_http.ski")
     write_text(worker, http_worker_source())
     total = args.http_rounds * args.http_requests
     write_text(driver, http_driver_source(worker, args.workers, total))

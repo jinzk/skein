@@ -57,6 +57,22 @@ ts_test("matrix and vector element access", func() {
   ts_eq(vchanged.get(1), 8.0);
 });
 
+ts_test("vector batch updates", func() {
+  let v = Vector.new(std.tensor.from_list([1.0, 2.0, 3.0]));
+  let many = v.set_many([0, 2, 2], [9.0, 7.0, 6.0]);
+  ts_eq(std.tensor.to_list(v.to_tensor()), [1.0, 2.0, 3.0]);
+  ts_eq(std.tensor.to_list(many.to_tensor()), [9.0, 2.0, 6.0]);
+
+  let values = Vector.new(std.tensor.from_list([8.0, 7.0]));
+  let sliced = v.set_slice(1, 3, values);
+  ts_eq(std.tensor.to_list(v.to_tensor()), [1.0, 2.0, 3.0]);
+  ts_eq(std.tensor.to_list(sliced.to_tensor()), [1.0, 8.0, 7.0]);
+
+  ts_eq(linalg_error_kind(func() {
+    v.set_slice(2, 1, [1.0]);
+  }), "tensor.index");
+});
+
 ts_test("matrix identity and diag", func() {
   let i = linalg.identity(3);
   ts_eq(std.tensor.shape(i.to_tensor()), [3, 3]);
@@ -187,6 +203,26 @@ ts_test("set_col returns a new matrix", func() {
   ts_eq(std.tensor.to_list(m.to_tensor()), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
   ts_eq(std.tensor.to_list(updated.to_tensor()),
         [1.0, 7.0, 3.0, 4.0, 8.0, 6.0]);
+});
+
+ts_test("set_many_at updates matrix coordinates", func() {
+  let m = linalg_matrix();
+  let updated = m.set_many_at([[0, 1], [1, 2]], [9.0, 8.0]);
+  ts_eq(std.tensor.to_list(m.to_tensor()), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+  ts_eq(std.tensor.to_list(updated.to_tensor()),
+        [1.0, 9.0, 3.0, 4.0, 5.0, 8.0]);
+
+  let values = std.tensor.from_list([7.0, 6.0]);
+  let from_tensor = m.set_many_at([[0, 0], [1, 0]], values);
+  ts_eq(std.tensor.to_list(from_tensor.to_tensor()),
+        [7.0, 2.0, 3.0, 6.0, 5.0, 6.0]);
+
+  ts_eq(linalg_error_kind(func() {
+    m.set_many_at([[0]], [1.0]);
+  }), "tensor.rank");
+  ts_eq(linalg_error_kind(func() {
+    m.set_many_at([[0, 3]], [1.0]);
+  }), "tensor.index");
 });
 
 ts_test("linalg rank and index errors", func() {

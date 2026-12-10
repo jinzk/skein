@@ -22,6 +22,15 @@ package linalg {
     _im: Matrix;
   }
 
+  // Accept Vector, tensor or list values for the batch update helpers.
+  func _update_values(values) {
+    if (std.type.kind_of(values) == "struct" &&
+        std.type.name(values) == "Vector") {
+      return values.to_tensor();
+    }
+    return values;
+  }
+
   func _extension_name(name, value) {
     if (std.tensor.dtype(value) == std.tensor.DType.F32) {
       return name + "_f32";
@@ -65,6 +74,21 @@ package linalg {
           std.error.new("tensor.index", "vector index out of range"));
       }
       return Vector.new(std.tensor.set(self._t, i, value));
+    }
+
+    func set_many(self, indices, values): Vector {
+      return Vector.new(
+        std.tensor.set_many(self._t, indices, _update_values(values)));
+    }
+
+    func set_slice(self, start: int, stop: int, values): Vector {
+      if (start < 0 || stop < start || stop > self.len()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "vector slice out of range"));
+      }
+      return Vector.new(
+        std.tensor.set_slice(
+          self._t, 0, start, stop, _update_values(values)));
     }
 
     func op_add(self, rhs: Vector): Vector {
@@ -155,6 +179,11 @@ package linalg {
       }
       return Matrix.new(
         std.tensor.set(self._t, i * self.cols() + j, value));
+    }
+
+    func set_many_at(self, coordinates: list[list[int]], values): Matrix {
+      return Matrix.new(
+        std.tensor.set_many_at(self._t, coordinates, values));
     }
 
     func op_add(self, rhs: Matrix): Matrix {

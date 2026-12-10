@@ -1234,12 +1234,15 @@ linalg.matrix(rows, dtype = std.tensor.DType.F64)   -> Matrix
 v.len() / v.to_tensor() / v.contiguous()
 v.get(i)                    -> number
 v.set(i, value)             -> Vector
+v.set_many(indices, values) -> Vector
+v.set_slice(start, stop, values) -> Vector
 v.norm()                    -> number
 v.equal(w) / v.all_close(w) -> bool
 
 m.rows() / m.cols() / m.to_tensor() / m.contiguous()
 m.get(i, j)                 -> number
 m.set(i, j, value)          -> Matrix
+m.set_many_at(coordinates, values) -> Matrix
 m.transpose()               -> Matrix
 m.trace()                   -> number
 m.norm()                    -> number
@@ -1357,7 +1360,12 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
 - `row` / `col` 返回共享 tensor 视图；`col` 通常是 strided，需要 SIMD 时先
   调用 `contiguous()`；
 - `row` / `col` 的写入不会隐式写回父矩阵；
+- `v.set_many(indices, values)` / `v.set_slice(start, stop, values)` 批量更新
+  Vector；`values` 可以传 `Vector`、tensor 或 list；底层只复制一次；
 - `set_row` / `set_col` 返回新的 `Matrix`，并校验长度、dtype 与索引；
+- `set_many_at(coordinates, values)` 批量更新矩阵坐标；`coordinates` 是
+  `list[list[int]]`，每个坐标长度为 2，`values` 规则与 `tensor.set_many_at`
+  一致；只复制一次底层 tensor；
 - `linalg.dot` 要求两个 rank 1 Vector 长度一致，返回 number；
 - `linalg.matmul` 要求两个 Matrix，委托 `tensor.matmul`，返回新的 Matrix；
 - `matmul` 的输入 shape 必须满足 `(m, k) * (k, n) -> (m, n)`；非连续输入

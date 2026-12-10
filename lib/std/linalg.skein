@@ -22,6 +22,37 @@ package linalg {
     _im: Matrix;
   }
 
+  // Complex batch updates take a list of Complex values or pair values.
+  func _complex_value_parts(values) {
+    if (std.type.kind_of(values) != "list") {
+      std.error.fail!(std.error.new(
+        "tensor.dtype_mismatch",
+        "complex batch values must be a list of Complex or pair"));
+    }
+    let re = std.list.builder();
+    let im = std.list.builder();
+    let i = 0;
+    while (i < values.length()) {
+      let value = values[i];
+      let kind = std.type.kind_of(value);
+      if (kind == "struct" &&
+          std.type.name(value) == "Complex" &&
+          std.type.package_name(value) == "std.complex") {
+        re.push(value.re);
+        im.push(value.im);
+      } else if (kind == "list" && value.length() == 2) {
+        re.push(value[0]);
+        im.push(value[1]);
+      } else {
+        std.error.fail!(std.error.new(
+          "tensor.dtype_mismatch",
+          "complex batch values must be a list of Complex or pair"));
+      }
+      i = i + 1;
+    }
+    return [re.build(), im.build()];
+  }
+
   // Accept Vector, tensor or list values for the batch update helpers.
   func _update_values(values) {
     if (std.type.kind_of(values) == "struct" &&
@@ -343,6 +374,28 @@ package linalg {
         self._re.set(i, value.re), self._im.set(i, value.im));
     }
 
+    func set_many(self, indices, values): ComplexVector {
+      let parts = _complex_value_parts(values);
+      return ComplexVector.new(
+        Vector.new(std.tensor.set_many(
+          self._re.to_tensor(), indices, parts[0])),
+        Vector.new(std.tensor.set_many(
+          self._im.to_tensor(), indices, parts[1])));
+    }
+
+    func set_slice(self, start: int, stop: int, values): ComplexVector {
+      if (start < 0 || stop < start || stop > self.len()) {
+        std.error.fail!(
+          std.error.new("tensor.index", "complex vector slice out of range"));
+      }
+      let parts = _complex_value_parts(values);
+      return ComplexVector.new(
+        Vector.new(std.tensor.set_slice(
+          self._re.to_tensor(), 0, start, stop, parts[0])),
+        Vector.new(std.tensor.set_slice(
+          self._im.to_tensor(), 0, start, stop, parts[1])));
+    }
+
     func op_add(self, rhs: ComplexVector): ComplexVector {
       return ComplexVector.new(
         Vector.new(std.tensor.add(self._re.to_tensor(), rhs._re.to_tensor())),
@@ -470,6 +523,15 @@ package linalg {
     func set(self, i: int, j: int, value: cx.Complex): ComplexMatrix {
       return ComplexMatrix.new(
         self._re.set(i, j, value.re), self._im.set(i, j, value.im));
+    }
+
+    func set_many_at(self, coordinates: list[list[int]], values): ComplexMatrix {
+      let parts = _complex_value_parts(values);
+      return ComplexMatrix.new(
+        Matrix.new(std.tensor.set_many_at(
+          self._re.to_tensor(), coordinates, parts[0])),
+        Matrix.new(std.tensor.set_many_at(
+          self._im.to_tensor(), coordinates, parts[1])));
     }
 
     func op_add(self, rhs: ComplexMatrix): ComplexMatrix {

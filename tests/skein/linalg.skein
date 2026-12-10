@@ -524,6 +524,35 @@ ts_test("complex matrix construction and access", func() {
   ts_eq(a.get(0, 0).im, 5.0);
 });
 
+ts_test("complex batch updates use Complex or pair lists", func() {
+  let v = linalg.complex_vector([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]);
+  let many = v.set_many(
+    [0, 2], [complex.new(9.0, 10.0), (7.0, 8.0)]);
+  ts_eq(std.tensor.to_list(v.real().to_tensor()), [1.0, 2.0, 3.0]);
+  ts_eq(std.tensor.to_list(v.imag().to_tensor()), [4.0, 5.0, 6.0]);
+  ts_eq(std.tensor.to_list(many.real().to_tensor()), [9.0, 2.0, 7.0]);
+  ts_eq(std.tensor.to_list(many.imag().to_tensor()), [10.0, 5.0, 8.0]);
+
+  let sliced = v.set_slice(
+    1, 3, [(20.0, 21.0), complex.new(22.0, 23.0)]);
+  ts_eq(std.tensor.to_list(sliced.real().to_tensor()), [1.0, 20.0, 22.0]);
+  ts_eq(std.tensor.to_list(sliced.imag().to_tensor()), [4.0, 21.0, 23.0]);
+
+  let m = linalg.complex_matrix(
+    [[1.0, 2.0], [3.0, 4.0]],
+    [[5.0, 6.0], [7.0, 8.0]]);
+  let updated = m.set_many_at(
+    [[0, 1], [1, 0]], [complex.new(9.0, 10.0), (11.0, 12.0)]);
+  ts_eq(std.tensor.to_list(m.real().to_tensor()), [1.0, 2.0, 3.0, 4.0]);
+  ts_eq(std.tensor.to_list(m.imag().to_tensor()), [5.0, 6.0, 7.0, 8.0]);
+  ts_eq(std.tensor.to_list(updated.real().to_tensor()), [1.0, 9.0, 11.0, 4.0]);
+  ts_eq(std.tensor.to_list(updated.imag().to_tensor()), [5.0, 10.0, 12.0, 8.0]);
+
+  ts_eq(linalg_error_kind(func() {
+    v.set_many([0], 1.0);
+  }), "tensor.dtype_mismatch");
+});
+
 ts_test("complex matrix arithmetic and matmul", func() {
   let a = linalg.complex_matrix(
     [[1.0, 2.0], [3.0, 4.0]],

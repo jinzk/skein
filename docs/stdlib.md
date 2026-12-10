@@ -1298,6 +1298,8 @@ linalg.complex_eigvals(a) -> ComplexVector
 v.len() / v.real() / v.imag() / v.to_tensors() / v.contiguous()
 v.get(i)                    -> Complex
 v.set(i, z)                 -> ComplexVector
+v.set_many(indices, values) -> ComplexVector
+v.set_slice(start, stop, values) -> ComplexVector
 v.conj() / v.neg() / -v
 v.scale(factor) / v * number
 v.hadamard(w)               -> ComplexVector
@@ -1308,6 +1310,7 @@ v.equal(w) / v.all_close(w) -> bool
 m.rows() / m.cols() / m.real() / m.imag() / m.to_tensors() / m.contiguous()
 m.get(i, j)                 -> Complex
 m.set(i, j, z)              -> ComplexMatrix
+m.set_many_at(coordinates, values) -> ComplexMatrix
 m.conj() / m.neg() / -m
 m.scale(factor) / m * number
 m.hadamard(n)               -> ComplexMatrix
@@ -1362,6 +1365,9 @@ let m = Matrix.new(std.tensor.zeros([2, 2]));
 - `row` / `col` 的写入不会隐式写回父矩阵；
 - `v.set_many(indices, values)` / `v.set_slice(start, stop, values)` 批量更新
   Vector；`values` 可以传 `Vector`、tensor 或 list；底层只复制一次；
+- `ComplexVector.set_many` / `ComplexVector.set_slice` /
+  `ComplexMatrix.set_many_at` 的 `values` 是 `list[Complex]` 或
+  `list[pair[float, float]]`；实部和虚部分别写入底层实数 tensor；
 - `set_row` / `set_col` 返回新的 `Matrix`，并校验长度、dtype 与索引；
 - `set_many_at(coordinates, values)` 批量更新矩阵坐标；`coordinates` 是
   `list[list[int]]`，每个坐标长度为 2，`values` 规则与 `tensor.set_many_at`

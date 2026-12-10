@@ -6,7 +6,7 @@ let b:did_ftplugin = 1
 
 setlocal commentstring=//\ %s
 setlocal comments=://
-setlocal suffixesadd=.ski,.skein
+setlocal suffixesadd=.ski
 
 command! -buffer -bar -nargs=? -complete=file SkiRun call ski#run(<q-args>)
 command! -buffer -bar SkiRepl call ski#repl()

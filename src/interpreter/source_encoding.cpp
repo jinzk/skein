@@ -121,6 +121,13 @@ bool decode_source_bytes(const std::string &raw,
 bool load_source_file(const std::string &path,
                       const std::string &forced_encoding,
                       std::string &text, std::string &error) {
+    static const std::string legacy_suffix = ".skein";
+    if (path.size() >= legacy_suffix.size() &&
+        path.compare(path.size() - legacy_suffix.size(),
+                     legacy_suffix.size(), legacy_suffix) == 0) {
+        error = "legacy .skein extension is not supported; rename to .ski";
+        return false;
+    }
     std::string raw;
     if (!platform_read_file(path, raw, error))
         return false;

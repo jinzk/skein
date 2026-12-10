@@ -38,8 +38,7 @@
           "ski"
         ],
         "extensions": [
-          ".ski",
-          ".skein"
+          ".ski"
         ],
         "configuration": "./language-configuration.json"
       }

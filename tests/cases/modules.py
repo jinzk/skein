@@ -159,6 +159,19 @@ def native_extern_policy(tmp):
 
 def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
+        write(tmp, "legacy/module.skein",
+              "module legacy { export foo.hello; }\n")
+        write(tmp, "legacy/foo.ski",
+              "package foo { export func hello() { return 1; } }\n")
+        run_module_error(tmp, "import legacy;\n", "package not found")
+
+        write(tmp, "oldpkg/module.ski",
+              "module oldpkg { export foo.hello; }\n")
+        write(tmp, "oldpkg/foo.skein",
+              "package foo { export func hello() { return 1; } }\n")
+        run_module_error(tmp, "import oldpkg;\n", "package not found")
+
+    with tempfile.TemporaryDirectory() as tmp:
         native_extern_policy(tmp)
 
     with tempfile.TemporaryDirectory() as tmp:

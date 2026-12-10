@@ -104,7 +104,7 @@ bool is_ski_file(const fs::path &path) {
                    [](unsigned char ch) {
                        return static_cast<char>(std::tolower(ch));
                    });
-    return extension == ".ski" || extension == ".skein";
+    return extension == ".ski";
 }
 
 void add_file(file_snapshot &snapshot, const fs::path &path) {

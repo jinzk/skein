@@ -1,11 +1,11 @@
 ---
 name: Ski
-description: Write and run Ski (.ski, legacy .ski) programs. Use when creating, editing, reviewing, or debugging Ski scripts and examples, especially newline-sensitive control flow, for-in loops, match expressions, structs, enums, and error handling.
+description: Write and run Ski (.ski) programs. Use when creating, editing, reviewing, or debugging Ski scripts and examples, especially newline-sensitive control flow, for-in loops, match expressions, structs, enums, and error handling.
 ---
 
 # Ski
 
-Ski 是一个动态类型脚本语言，源文件使用 `.ski` 后缀；旧的 `.ski` 仍兼容。本 skill 只覆盖
+Ski 是一个动态类型脚本语言，源文件使用 `.ski` 后缀。本 skill 只覆盖
 **写 Ski 程序**；完整语法见仓库的 `SYNTAX.md`，标准库函数见
 `docs/stdlib.md`。
 

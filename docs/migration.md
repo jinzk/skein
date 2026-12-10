@@ -7,8 +7,8 @@
 | 旧名 | 新名 |
 | --- | --- |
 | `skein` | `ski` |
-| `.skein` 源文件 | `.ski`（`.skein` 仍兼容） |
-| `module.skein` | `module.ski`（`module.skein` 仍兼容） |
+| `.skein` 源文件 | `.ski`（`.skein` 已不再接受） |
+| `module.skein` | `module.ski`（`module.skein` 已不再接受） |
 | `skein.mod` / `skein.sum` | `ski.mod` / `ski.sum` |
 | `SKEINMODCACHE` | `SKIMODCACHE` |
 | `~/.skein/mod` | `~/.ski/mod` |
@@ -40,8 +40,8 @@ Phase 3 已把内部前缀统一为 `ski` / `SKI`：
 | C++ namespace `skein` | C++ namespace `ski` |
 | CMake 库 / 变量 `skein_*` / `SKEIN_*` | `ski_*` / `SKI_*` |
 
-原生模块需要按新头文件和新 ABI 名称重新编译；源码级的 `.skein` / `module.skein`
-兼容不受影响。
+原生模块需要按新头文件和新 ABI 名称重新编译；源码级的 `.skein` /
+`module.skein` 兼容也已移除。
 
 ## `std.net` 句柄类型与 API 命名
 

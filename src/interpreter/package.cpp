@@ -240,15 +240,11 @@ bool validate_package_parts(const std::string &dotted,
 
 bool is_source_extension(const fs::path &path) {
     const std::string extension = path_to_utf8(path.extension());
-    return extension == ".ski" || extension == ".skein";
+    return extension == ".ski";
 }
 
 fs::path module_manifest_path(const fs::path &root) {
-    std::error_code ec;
-    fs::path ski = root / "module.ski";
-    if (fs::is_regular_file(ski, ec))
-        return ski;
-    return root / "module.skein";
+    return root / "module.ski";
 }
 
 bool has_module_manifest(const fs::path &root) {
@@ -258,7 +254,7 @@ bool has_module_manifest(const fs::path &root) {
 
 bool is_module_manifest_name(const fs::path &path) {
     const std::string name = path_to_utf8(path.filename());
-    return name == "module.ski" || name == "module.skein";
+    return name == "module.ski";
 }
 
 bool resolve_package_file(const fs::path &parent, const std::string &last,
@@ -266,19 +262,13 @@ bool resolve_package_file(const fs::path &parent, const std::string &last,
     std::error_code ec;
     if (!fs::is_directory(parent, ec))
         return false;
-    const char *extensions[] = {".ski", ".skein"};
-    for (const char *extension : extensions) {
-        fs::path file = parent / path_from_utf8(last + extension);
-        if (!fs::is_regular_file(file, ec)) {
-            ec.clear();
-            continue;
-        }
-        resolved.directory = parent;
-        resolved.file = file;
-        resolved.key = canonical_file(file);
-        return true;
-    }
-    return false;
+    fs::path file = parent / path_from_utf8(last + ".ski");
+    if (!fs::is_regular_file(file, ec))
+        return false;
+    resolved.directory = parent;
+    resolved.file = file;
+    resolved.key = canonical_file(file);
+    return true;
 }
 
 std::string package_cache_key(const std::string &canonical_path) {
@@ -322,8 +312,6 @@ bool resolve_package_at(const fs::path &base, const std::string &dotted,
 
     error = "package not found";
     error += "\n  searched: ";
-    error += path_to_utf8(parent / path_from_utf8(parts.back() + ".ski"));
-    error += "\n           ";
     error += path_to_utf8(parent / path_from_utf8(parts.back() + ".ski"));
     return false;
 }
@@ -717,21 +705,13 @@ const module_manifest *load_module_manifest(const fs::path &root,
         const std::string &module_name = entry->manifest.name;
         fs::path root_package;
         if (module_name != "module") {
-            const char *extensions[] = {".ski", ".skein"};
-            for (const char *extension : extensions) {
-                fs::path candidate =
-                    root / path_from_utf8(module_name + extension);
-                if (fs::is_regular_file(candidate, ec)) {
-                    root_package = candidate;
-                    break;
-                }
-                ec.clear();
-            }
+            fs::path candidate =
+                root / path_from_utf8(module_name + ".ski");
+            if (fs::is_regular_file(candidate, ec))
+                root_package = candidate;
         }
         fs::path root_index;
         if (fs::is_regular_file(root / "index.ski", ec))
-            root_index = root / "index.ski";
-        else if (fs::is_regular_file(root / "index.ski", ec))
             root_index = root / "index.ski";
         if (!root_package.empty()) {
             entry->ok = false;
@@ -1400,7 +1380,7 @@ value_t *import_external_module(const std::string &path,
     const fs::path root = path_from_utf8(
         ski::modfile::cache_path(module, version));
     if (!has_module_manifest(root)) {
-        error = "external module is missing module.ski or module.skein: " +
+        error = "external module is missing module.ski: " +
                 module;
         return NULL;
     }

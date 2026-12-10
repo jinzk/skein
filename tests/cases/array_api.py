@@ -32,6 +32,38 @@ def run_cases():
         stdout_all=["[1, 2, 3]", "[1, 9, 3]"],
     )
     check(
+        "array batch set_many",
+        PREAMBLE +
+        'let a = std.array.new([1, 2, 3, 4], std.tensor.DType.I16);\n'
+        "let b = a.set_many([0, 2, 2], [9, 7, 6]);\n"
+        "std.console.write_line(str(a.to_list()));\n"
+        "std.console.write_line(str(b.to_list()));\n"
+        'let c = std.array.set_many(a, std.tensor.from_list([1, 3], '
+        "std.tensor.DType.I32), [5, 8]);\n"
+        "std.console.write_line(str(c.to_list()));\n",
+        stdout_all=["[1, 2, 3, 4]", "[9, 2, 6, 4]", "[1, 5, 3, 8]"],
+    )
+    check(
+        "array batch set_slice",
+        PREAMBLE +
+        'let a = std.array.new([1, 2, 3, 4], std.tensor.DType.I16);\n'
+        "let b = a.set_slice(1, 3, [8, 9]);\n"
+        "std.console.write_line(str(a.to_list()));\n"
+        "std.console.write_line(str(b.to_list()));\n"
+        "let values = std.array.new([6, 7], std.tensor.DType.I16);\n"
+        "let c = std.array.set_slice(a, 0, 2, values);\n"
+        "std.console.write_line(str(c.to_list()));\n",
+        stdout_all=["[1, 2, 3, 4]", "[1, 8, 9, 4]", "[6, 7, 3, 4]"],
+    )
+    check(
+        "array batch set_slice range check",
+        PREAMBLE +
+        'let a = std.array.new([1, 2, 3], std.tensor.DType.I16);\n'
+        'let r = std.result.capture(func() { a.set_slice(2, 1, [9]); });\n'
+        "std.console.write_line(std.error.kind(std.result.error(r)));\n",
+        stdout="tensor.index",
+    )
+    check(
         "array zeros full slice astype copy",
         PREAMBLE +
         'let z = std.array.zeros(4, std.tensor.DType.I16);\n'

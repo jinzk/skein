@@ -258,14 +258,8 @@ package linalg {
         std.error.fail!(std.error.new(
           "tensor.dtype_mismatch", "row dtype does not match matrix dtype"));
       }
-      let out = std.tensor.copy(self._t);
-      let row = value.to_tensor();
-      let j = 0;
-      while (j < self.cols()) {
-        out = std.tensor.set(out, i * self.cols() + j,
-                             std.tensor.get(row, j));
-        j = j + 1;
-      }
+      let out = std.tensor.set_slice(
+        self._t, 0, i, i + 1, value.to_tensor());
       return Matrix.new(out);
     }
 
@@ -285,14 +279,8 @@ package linalg {
           "tensor.dtype_mismatch",
           "column dtype does not match matrix dtype"));
       }
-      let out = std.tensor.copy(self._t);
-      let column = value.to_tensor();
-      let i = 0;
-      while (i < self.rows()) {
-        out = std.tensor.set(out, i * self.cols() + j,
-                             std.tensor.get(column, i));
-        i = i + 1;
-      }
+      let out = std.tensor.set_slice(
+        self._t, 1, j, j + 1, value.to_tensor());
       return Matrix.new(out);
     }
   }

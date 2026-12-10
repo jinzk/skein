@@ -324,6 +324,8 @@ value_t *build_namespace_impl() {
         {"is_contiguous", B_tensor_is_contiguous},
         {"get", B_tensor_get},
         {"set", B_tensor_set},
+        {"set_many", B_tensor_set_many},
+        {"set_slice", B_tensor_set_slice},
         {"get_pair", B_tensor_get_pair},
         {"set_pair", B_tensor_set_pair},
         {"real", B_tensor_real},

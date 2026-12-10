@@ -404,6 +404,8 @@ std.console.write_line(str(std.array.len(a)));     // 3
 - `tensor` 最大 rank 为 8，覆盖主流 ML 推理；更高维数据应 reshape 或拆分为低 rank tensor；
 - `tensor` 复制时共享底层存储，`set` 等写入返回新值，不会隐式修改原 tensor；
 - `Array` 不提供 `a[i] = value`，写入使用 `a.set(i, value)` 并接收返回的新值；
+- 批量写入使用 `tensor.set_many` / `tensor.set_slice`（`Array` 同名方法），
+  避免在循环里逐元素 `set` 时反复复制整个 tensor；
 - 普通 `list` 仍是通用动态数组，`bytes` 是二进制序列，不参与数值运算；
 - 完整 API 见 [docs/stdlib.md](docs/stdlib.md) 的 `std.tensor` / `std.linalg` / `std.array`。
 

@@ -65,7 +65,7 @@ bool flatten_list(struct value_t *value, std::size_t depth,
             shape.push_back(items.size());
         } else if (shape[depth] != items.size()) {
             error.set("tensor.shape_mismatch",
-                      "from_list requires a rectangular nested list");
+                      "nested list must be rectangular");
             return false;
         }
         for (struct value_t *item : items) {
@@ -76,12 +76,12 @@ bool flatten_list(struct value_t *value, std::size_t depth,
     }
     if (depth != shape.size()) {
         error.set("tensor.shape_mismatch",
-                  "from_list requires a rectangular nested list");
+                  "nested list must be rectangular");
         return false;
     }
     if (!is_numeric(value)) {
         error.set("tensor.dtype_mismatch",
-                  "from_list values must be numbers");
+                  "numeric values are required");
         return false;
     }
     values.push_back(value);
@@ -95,6 +95,174 @@ bool write_element(tensor_storage &storage, std::size_t index,
             storage, index, (std::int64_t)((struct int_value_t *)value)->value,
             &error);
     return tensor_write_double(storage, index, as_double(value), &error);
+}
+
+bool tensor_integer_dtype(tensor_dtype dtype) {
+    return dtype == TENSOR_I8 || dtype == TENSOR_I16 ||
+           dtype == TENSOR_I32 || dtype == TENSOR_I64;
+}
+
+bool read_tensor_integer(const tensor_storage &storage, std::size_t index,
+                         std::int64_t &out) {
+    if (!tensor_integer_dtype(storage.dtype))
+        return false;
+    std::size_t offset = 0;
+    if (!storage.flat_byte_offset(index, &offset))
+        return false;
+    const unsigned char *p = storage.bytes() + offset;
+    switch (storage.dtype) {
+        case TENSOR_I8: {
+            std::int8_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            out = value;
+            return true;
+        }
+        case TENSOR_I16: {
+            std::int16_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            out = value;
+            return true;
+        }
+        case TENSOR_I32: {
+            std::int32_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            out = value;
+            return true;
+        }
+        case TENSOR_I64: {
+            std::int64_t value = 0;
+            std::memcpy(&value, p, sizeof(value));
+            out = value;
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+struct numeric_values {
+    tensor_storage_ptr storage;
+    std::vector<struct value_t *> items;
+    std::vector<std::size_t> shape;
+};
+
+std::size_t numeric_values_count(const numeric_values &values) {
+    return values.storage ? values.storage->count() : values.items.size();
+}
+
+bool collect_numeric_values(struct value_t *value, numeric_values &values,
+                            tensor_error &error) {
+    if (value && value->type == T_tensor) {
+        const tensor_storage_ptr &storage =
+            tensor_storage_of((struct tensor_value_t *)value);
+        if (!storage) {
+            error.set("tensor.shape", "cannot read an empty tensor");
+            return false;
+        }
+        if (tensor_dtype_is_complex(storage->dtype)) {
+            error.set("tensor.unsupported_dtype",
+                      "batch tensor updates require real values");
+            return false;
+        }
+        values.storage = storage;
+        values.shape = storage->shape;
+        return true;
+    }
+    if (value && value->type == T_list) {
+        return flatten_list(value, 0, values.shape, values.items, error);
+    }
+    error.set("tensor.dtype_mismatch", "values must be a list or tensor");
+    return false;
+}
+
+bool collect_indices(struct value_t *value, const char *what,
+                     std::vector<std::size_t> &indices,
+                     tensor_error &error) {
+    indices.clear();
+    if (value && value->type == T_list) {
+        const auto &items = ((struct list_value_t *)value)->payload->items;
+        indices.reserve(items.size());
+        for (struct value_t *item : items) {
+            if (!item || item->type != T_int) {
+                error.set("tensor.dtype_mismatch",
+                          std::string(what) + " must contain integers");
+                return false;
+            }
+            const long long raw = ((struct int_value_t *)item)->value;
+            if (raw < 0) {
+                error.set("tensor.index",
+                          std::string(what) +
+                              " must contain non-negative integers");
+                return false;
+            }
+            indices.push_back((std::size_t)raw);
+        }
+        return true;
+    }
+    if (value && value->type == T_tensor) {
+        const tensor_storage_ptr &storage =
+            tensor_storage_of((struct tensor_value_t *)value);
+        if (!storage) {
+            error.set("tensor.shape", "cannot read an empty tensor");
+            return false;
+        }
+        if (storage->rank() != 1) {
+            error.set("tensor.rank", std::string(what) + " must be rank 1");
+            return false;
+        }
+        if (!tensor_integer_dtype(storage->dtype)) {
+            error.set("tensor.dtype_mismatch",
+                      std::string(what) + " must use an integer dtype");
+            return false;
+        }
+        indices.reserve(storage->count());
+        for (std::size_t i = 0; i < storage->count(); ++i) {
+            std::int64_t raw = 0;
+            if (!read_tensor_integer(*storage, i, raw)) {
+                error.set("tensor.index", "invalid tensor index value");
+                return false;
+            }
+            if (raw < 0) {
+                error.set("tensor.index",
+                          std::string(what) +
+                              " must contain non-negative integers");
+                return false;
+            }
+            indices.push_back((std::size_t)raw);
+        }
+        return true;
+    }
+    error.set("tensor.dtype_mismatch",
+              std::string(what) + " must be a list or integer tensor");
+    return false;
+}
+
+bool write_numeric_value(tensor_storage &target, std::size_t index,
+                         const numeric_values &values,
+                         std::size_t value_index, tensor_error &error) {
+    if (values.storage) {
+        if (tensor_integer_dtype(values.storage->dtype)) {
+            std::int64_t raw = 0;
+            if (!read_tensor_integer(*values.storage, value_index, raw)) {
+                error.set("tensor.index", "invalid tensor value index");
+                return false;
+            }
+            return tensor_write_int64(target, index, raw, &error);
+        }
+        return tensor_write_double(
+            target, index,
+            tensor_read_double(*values.storage, value_index), &error);
+    }
+    if (value_index >= values.items.size()) {
+        error.set("tensor.shape_mismatch", "tensor update value is missing");
+        return false;
+    }
+    return write_element(target, index, values.items[value_index], error);
+}
+
+bool shapes_equal(const std::vector<std::size_t> &a,
+                  const std::vector<std::size_t> &b) {
+    return a == b;
 }
 
 struct value_t *number_at(const tensor_storage &storage, std::size_t index) {
@@ -531,6 +699,133 @@ struct value_t *call_tensor_storage_builtin(
                 return raise_tensor_error(error);
             if (!write_element(*storage, (std::size_t)index, args[2], error))
                 return raise_tensor_error(error);
+            return newtensorval(std::move(storage));
+        }
+        case B_tensor_set_many: {
+            if (!check_arity(functype, args.size(), 3))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &source = tensor_storage_of(value);
+            if (!source)
+                return raise_tensor_error(error);
+            if (tensor_dtype_is_complex(source->dtype)) {
+                error.set("tensor.unsupported_dtype",
+                          "tensor.set_many requires a real dtype");
+                return raise_tensor_error(error);
+            }
+            std::vector<std::size_t> indices;
+            if (!collect_indices(args[1], "set_many indices", indices, error))
+                return raise_tensor_error(error);
+            numeric_values values;
+            if (!collect_numeric_values(args[2], values, error))
+                return raise_tensor_error(error);
+            if (values.shape.size() != 1) {
+                error.set("tensor.shape_mismatch",
+                          "set_many values must be rank 1");
+                return raise_tensor_error(error);
+            }
+            if (numeric_values_count(values) != indices.size()) {
+                error.set("tensor.shape_mismatch",
+                          "set_many indices and values length differ");
+                return raise_tensor_error(error);
+            }
+            for (std::size_t index : indices) {
+                if (index >= source->count()) {
+                    error.set("tensor.index", "tensor index out of range");
+                    return raise_tensor_error(error);
+                }
+            }
+            tensor_storage_ptr storage =
+                tensor_contiguous_copy(source, &error);
+            if (!storage)
+                return raise_tensor_error(error);
+            for (std::size_t i = 0; i < indices.size(); ++i) {
+                if (!write_numeric_value(*storage, indices[i], values, i,
+                                         error))
+                    return raise_tensor_error(error);
+            }
+            return newtensorval(std::move(storage));
+        }
+        case B_tensor_set_slice: {
+            if (!check_arity(functype, args.size(), 5))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &source = tensor_storage_of(value);
+            if (!source)
+                return raise_tensor_error(error);
+            if (tensor_dtype_is_complex(source->dtype)) {
+                error.set("tensor.unsupported_dtype",
+                          "tensor.set_slice requires a real dtype");
+                return raise_tensor_error(error);
+            }
+            std::size_t dim = 0;
+            std::size_t start = 0;
+            std::size_t stop = 0;
+            if (!nonnegative_int_arg(args[1], "set_slice dimension", dim,
+                                     error) ||
+                !nonnegative_int_arg(args[2], "set_slice start", start,
+                                     error) ||
+                !nonnegative_int_arg(args[3], "set_slice stop", stop,
+                                     error))
+                return raise_tensor_error(error);
+            if (dim >= source->rank()) {
+                error.set("tensor.index", "slice dimension out of range");
+                return raise_tensor_error(error);
+            }
+            if (start > stop || stop > source->shape[dim]) {
+                error.set("tensor.index", "slice range is out of bounds");
+                return raise_tensor_error(error);
+            }
+            numeric_values values;
+            if (!collect_numeric_values(args[4], values, error))
+                return raise_tensor_error(error);
+            std::vector<std::size_t> slice_shape = source->shape;
+            slice_shape[dim] = stop - start;
+            bool shape_ok = shapes_equal(values.shape, slice_shape);
+            if (!shape_ok && slice_shape[dim] == 1) {
+                std::vector<std::size_t> squeezed = slice_shape;
+                squeezed.erase(squeezed.begin() +
+                               (std::ptrdiff_t)dim);
+                shape_ok = shapes_equal(values.shape, squeezed);
+            }
+            if (!shape_ok) {
+                error.set("tensor.shape_mismatch",
+                          "set_slice values shape must match the slice");
+                return raise_tensor_error(error);
+            }
+            std::size_t slice_count = 0;
+            if (!tensor_numel(slice_shape, &slice_count, &error))
+                return raise_tensor_error(error);
+            if (numeric_values_count(values) != slice_count) {
+                error.set("tensor.shape_mismatch",
+                          "set_slice values shape must match the slice");
+                return raise_tensor_error(error);
+            }
+            tensor_storage_ptr storage =
+                tensor_contiguous_copy(source, &error);
+            if (!storage)
+                return raise_tensor_error(error);
+            std::vector<std::size_t> coord(source->rank(), 0);
+            for (std::size_t i = 0; i < slice_count; ++i) {
+                std::size_t target = 0;
+                for (std::size_t d = 0; d < source->rank(); ++d) {
+                    std::size_t index = coord[d];
+                    if (d == dim)
+                        index += start;
+                    target = target * source->shape[d] + index;
+                }
+                if (!write_numeric_value(*storage, target, values, i, error))
+                    return raise_tensor_error(error);
+                for (std::size_t d = coord.size(); d-- > 0;) {
+                    if (++coord[d] < slice_shape[d])
+                        break;
+                    coord[d] = 0;
+                }
+            }
             return newtensorval(std::move(storage));
         }
         case B_tensor_bmm: {

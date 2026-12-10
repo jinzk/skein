@@ -38,6 +38,15 @@ package array {
     }
   }
 
+  // Accept either an Array or the tensor/list forms understood by std.tensor.
+  func _update_values(values) {
+    if (std.type.kind_of(values) == "struct" &&
+        std.type.name(values) == "Array") {
+      return values.to_tensor();
+    }
+    return values;
+  }
+
   export func new(values,
                    dtype: std.tensor.DType = std.tensor.DType.F64): Array {
     return Array.new(values, dtype);
@@ -81,6 +90,14 @@ package array {
 
   export func set(a: Array, i: int, value): Array {
     return a.set(i, value);
+  }
+
+  export func set_many(a: Array, indices, values): Array {
+    return a.set_many(indices, values);
+  }
+
+  export func set_slice(a: Array, start: int, stop: int, values): Array {
+    return a.set_slice(start, stop, values);
   }
 
   export func slice(a: Array, start: int, stop: int): Array {
@@ -131,6 +148,23 @@ package array {
           "tensor.index", "std.array index out of range"));
       }
       return Array { _t: std.tensor.set(self._t, i, value) };
+    }
+
+    func set_many(self, indices, values): Array {
+      return Array {
+        _t: std.tensor.set_many(self._t, indices, _update_values(values))
+      };
+    }
+
+    func set_slice(self, start: int, stop: int, values): Array {
+      if (start < 0 || stop < start || stop > self.len()) {
+        std.error.fail!(std.error.new(
+          "tensor.index", "std.array slice out of range"));
+      }
+      return Array {
+        _t: std.tensor.set_slice(
+          self._t, 0, start, stop, _update_values(values))
+      };
     }
 
     func slice(self, start: int, stop: int): Array {

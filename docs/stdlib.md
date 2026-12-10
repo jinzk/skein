@@ -915,6 +915,8 @@ tensor.is_contiguous(t)                   -> bool
 
 tensor.get(t, i)                          -> number
 tensor.set(t, i, value)                   -> tensor
+tensor.set_many(t, indices, values)       -> tensor
+tensor.set_slice(t, dim, start, stop, values) -> tensor
 tensor.get_pair(t, i)                     -> pair[float, float]
 tensor.set_pair(t, i, real, imag)         -> tensor
 tensor.real(t) / imag(t) / conj(t)        -> tensor
@@ -1005,6 +1007,13 @@ tensor.backends()                         -> list[dict]
   `complex64` / `complex128`；
 - `set` 始终返回新的 dense tensor，父 tensor 和别名不会改变；对视图 `set`
   返回该视图 shape 的 dense 新值，不会隐式写回父 tensor；
+- `set_many(t, indices, values)` 在一个 batch 内更新多个 flat index：`indices`
+  可以是 `list[int]` 或 rank-1 整数 tensor，`values` 可以是 `list[number]`
+  或 rank-1 实数 tensor；只复制一次目标 tensor，复杂度从 `O(k * numel)`
+  降为 `O(numel + k)`；重复索引按顺序写入，后写覆盖先写；
+- `set_slice(t, dim, start, stop, values)` 更新半开区间 `[start, stop)`；
+  `values` 可以匹配完整 slice shape；当 slice 长度为 1 时，也可以省略该轴
+  （例如矩阵行/列更新）；同样只复制一次目标 tensor；
 - `from_list` 接受矩形嵌套列表，例如 `[[1, 2], [3, 4]]`；
 - `slice` 使用半开区间 `[start, stop)`，不支持负索引，返回共享视图；
 - `transpose` 反转所有轴并交换 stride，返回共享视图；rank 2 时即矩阵转置；
@@ -2207,6 +2216,8 @@ std.array.dtype(a)                         -> std.tensor.DType
 std.array.dtype_name(a)                    -> string
 std.array.get(a, i)                        -> number
 std.array.set(a, i, value)                 -> Array
+std.array.set_many(a, indices, values)     -> Array
+std.array.set_slice(a, start, stop, values) -> Array
 std.array.slice(a, start, stop)            -> Array
 std.array.to_list(a)                       -> list
 std.array.astype(a, dtype)                 -> Array
@@ -2229,7 +2240,10 @@ a.to_list();
 - `new` / `zeros` / `full` 必须显式指定低精度 dtype；默认
   `std.tensor.DType.F64`；
 - `from_tensor` 只接受 rank-1 且实数数值 dtype 的 tensor；
-- `set` / `slice` / `astype` / `copy` 返回新 `Array`，不修改原值；底层 tensor 继续使用 COW；
+- `set` / `set_many` / `set_slice` / `slice` / `astype` / `copy` 返回新
+  `Array`，不修改原值；底层 tensor 继续使用 COW；
+- `set_many` / `set_slice` 只复制一次底层 tensor，`values` 可以传 `Array`、
+  tensor 或 list；`set_slice` 使用半开区间 `[start, stop)`；
 - 索引和切片越界报 `tensor.index`，写入越界报 `tensor.overflow`；
 - `iter()` 是生成器；整数 dtype 迭代出 `int`，浮点 dtype 迭代出 `float`；
 - dtype 是运行时元数据，不产生 `i16` / `f32` 标量类型；f16/bf16/f32 读取时已按存储精度舍入，再扩展为 `float`；
@@ -6414,6 +6428,8 @@ std.array.dtype
 std.array.dtype_name
 std.array.get
 std.array.set
+std.array.set_many
+std.array.set_slice
 std.array.slice
 std.array.to_list
 std.array.astype
@@ -6592,6 +6608,8 @@ std.tensor.numel
 std.tensor.is_contiguous
 std.tensor.get
 std.tensor.set
+std.tensor.set_many
+std.tensor.set_slice
 std.tensor.get_pair
 std.tensor.set_pair
 std.tensor.real

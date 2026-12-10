@@ -56,6 +56,61 @@ ts_test("tensor flat get and set", func() {
   ts_eq(std.tensor.to_list(t), [1.0, 2.0, 3.0]);
 });
 
+ts_test("tensor set_many batches flat updates", func() {
+  let t = std.tensor.from_list([[1, 2, 3], [4, 5, 6]],
+                               std.tensor.DType.I32);
+  let u = std.tensor.set_many(t, [0, 4, 5], [10, 20, 30]);
+  ts_eq(std.tensor.to_list(t), [1, 2, 3, 4, 5, 6]);
+  ts_eq(std.tensor.to_list(u), [10, 2, 3, 4, 20, 30]);
+
+  let duplicate = std.tensor.set_many(t, [0, 0], [7, 8]);
+  ts_eq(std.tensor.to_list(duplicate), [8, 2, 3, 4, 5, 6]);
+
+  let indices = std.tensor.from_list([1, 2], std.tensor.DType.I32);
+  let values = std.tensor.from_list([9, 8], std.tensor.DType.I32);
+  let from_tensor = std.tensor.set_many(t, indices, values);
+  ts_eq(std.tensor.to_list(from_tensor), [1, 9, 8, 4, 5, 6]);
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_many(t, [0], [1, 2]);
+  }), "tensor.shape_mismatch");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_many(t, [99], [1]);
+  }), "tensor.index");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_many(t, [-1], [1]);
+  }), "tensor.index");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_many(t, [0], ["bad"]);
+  }), "tensor.dtype_mismatch");
+});
+
+ts_test("tensor set_slice updates rows and columns", func() {
+  let m = std.tensor.from_list([[1, 2, 3], [4, 5, 6]],
+                               std.tensor.DType.I32);
+  let row = std.tensor.set_slice(m, 0, 1, 2, [7, 8, 9]);
+  ts_eq(std.tensor.to_list(m), [1, 2, 3, 4, 5, 6]);
+  ts_eq(std.tensor.to_list(row), [1, 2, 3, 7, 8, 9]);
+
+  let col = std.tensor.set_slice(m, 1, 1, 2, [10, 11]);
+  ts_eq(std.tensor.to_list(col), [1, 10, 3, 4, 11, 6]);
+
+  let full = std.tensor.set_slice(
+    m, 0, 0, 1,
+    std.tensor.from_list([[9, 9, 9]], std.tensor.DType.I32));
+  ts_eq(std.tensor.to_list(full), [9, 9, 9, 4, 5, 6]);
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_slice(m, 0, 0, 1, [1, 2]);
+  }), "tensor.shape_mismatch");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_slice(m, 2, 0, 1, [1]);
+  }), "tensor.index");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_slice(m, 0, 2, 1, [1, 2, 3]);
+  }), "tensor.index");
+});
+
 ts_test("tensor copy and aliases stay independent", func() {
   let a = std.tensor.from_list([1, 2]);
   let b = a;

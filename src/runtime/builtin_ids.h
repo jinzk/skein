@@ -773,7 +773,10 @@ enum bifs {
     B_db_drivers,
     B_db_available,
     /* Appended std.bytes.find. */
-    B_bytes_find
+    B_bytes_find,
+    /* Appended batch tensor update entry points. */
+    B_tensor_set_many,
+    B_tensor_set_slice
 };
 
 #endif

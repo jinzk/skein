@@ -7,8 +7,6 @@
 
 namespace {
 
-constexpr std::size_t kMaxTensorRank = 8;
-
 bool mul_overflow(std::size_t a, std::size_t b, std::size_t *out) {
     if (a != 0 && b > std::numeric_limits<std::size_t>::max() / a)
         return true;
@@ -218,7 +216,8 @@ std::size_t tensor_dtype_size(tensor_dtype dtype) {
 bool tensor_numel(const std::vector<std::size_t> &shape, std::size_t *out,
                   tensor_error *error) {
     if (shape.size() > kMaxTensorRank) {
-        fail(error, "tensor.rank", "tensor rank exceeds 8");
+        fail(error, "tensor.rank",
+             "tensor rank exceeds " + std::to_string(kMaxTensorRank));
         return false;
     }
     std::size_t count = 1;

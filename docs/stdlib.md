@@ -995,7 +995,9 @@ tensor.backends()                         -> list[dict]
   读写按有符号整数转换；字符串别名（`int16` / `half` / `bfloat16` 等）通过
   `std.tensor.dtype_from_string(text)` 转换；
 - shape 是 `list[int]`；空列表表示 rank 0，任一维为 0 表示空 tensor；
-- 最大 rank 为 8，shape 乘积溢出报 `tensor.overflow`；
+- 最大 rank 为 8，覆盖主流 ML 推理（标量到 5D 视频 / 3D 卷积并留有余量）；
+  更高维数据应 reshape 或拆分为低 rank tensor；shape 乘积溢出报
+  `tensor.overflow`；
 - `get` / `set` 的 `i` 是逻辑 row-major 的一维 flat index，不是 `t[i, j]`；
 - complex dtype 使用 `get_pair` / `set_pair` 读写实部/虚部；`get` / `set`
   对 complex dtype 报 `tensor.unsupported_dtype`；`from_parts` 要求两个
@@ -1150,7 +1152,7 @@ Backend override：
 | `tensor.shape` | shape 非法、shape 乘积/字节数溢出、空 tensor 无法归约 |
 | `tensor.shape_mismatch` | 逐元素运算 shape 不同、reshape 元素数不同、matmul 内维不同 |
 | `tensor.dtype_mismatch` | 运算、dot、matmul 或赋值 dtype 不同 |
-| `tensor.rank` | rank 超过 8，或 Vector / Matrix / matmul 的 rank 不符合要求 |
+| `tensor.rank` | rank 超过限制（当前 8），或 Vector / Matrix / matmul 的 rank 不符合要求 |
 | `tensor.index` | flat index、slice 范围、维度或视图越界 |
 | `tensor.overflow` | 整数算术、整数归约/点积/矩阵乘或索引元数据溢出 |
 | `tensor.not_contiguous` | 非连续布局无法做 reshape |

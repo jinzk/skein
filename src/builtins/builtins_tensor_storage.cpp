@@ -11,8 +11,10 @@ bool shape_arg(struct value_t *value, std::vector<std::size_t> &shape,
         return false;
     }
     const auto &items = ((struct list_value_t *)value)->payload->items;
-    if (items.size() > 8) {
-        error.set("tensor.rank", "tensor rank exceeds 8");
+    if (items.size() > kMaxTensorRank) {
+        error.set("tensor.rank",
+                  "tensor rank exceeds " +
+                      std::to_string(kMaxTensorRank));
         return false;
     }
     shape.clear();
@@ -52,8 +54,10 @@ bool flatten_list(struct value_t *value, std::size_t depth,
                   std::vector<struct value_t *> &values,
                   tensor_error &error) {
     if (value && value->type == T_list) {
-        if (depth >= 8) {
-            error.set("tensor.rank", "tensor rank exceeds 8");
+        if (depth >= kMaxTensorRank) {
+            error.set("tensor.rank",
+                      "tensor rank exceeds " +
+                          std::to_string(kMaxTensorRank));
             return false;
         }
         const auto &items = ((struct list_value_t *)value)->payload->items;

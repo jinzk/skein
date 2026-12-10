@@ -11,8 +11,6 @@
 
 namespace {
 
-constexpr std::size_t kMaxTensorRank = 8;
-
 void fail(tensor_error *error, const char *kind, const std::string &message) {
     if (error)
         error->set(kind, message);
@@ -1078,7 +1076,9 @@ bool tensor_from_bytes(const std::string &data, tensor_storage_ptr *out,
         return false;
     }
     if (rank > kMaxTensorRank) {
-        fail(error, "tensor.rank", "tensor.from_bytes: rank exceeds 8");
+        fail(error, "tensor.rank",
+             "tensor.from_bytes: rank exceeds " +
+                 std::to_string(kMaxTensorRank));
         return false;
     }
     if (dtype_value > static_cast<std::uint32_t>(TENSOR_I16)) {

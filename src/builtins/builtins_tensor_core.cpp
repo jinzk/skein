@@ -17,8 +17,10 @@ bool shape_arg(struct value_t *value, std::vector<std::size_t> &shape,
         return false;
     }
     const auto &items = ((struct list_value_t *)value)->payload->items;
-    if (items.size() > 8) {
-        error.set("tensor.rank", "tensor rank exceeds 8");
+    if (items.size() > kMaxTensorRank) {
+        error.set("tensor.rank",
+                  "tensor rank exceeds " +
+                      std::to_string(kMaxTensorRank));
         return false;
     }
     shape.clear();

@@ -11,6 +11,12 @@
  * interpreter and builtin layers: a tensor is a plain value with a shared,
  * copy-on-write payload, similar to bytes. */
 
+/* Maximum supported tensor rank.  This covers mainstream ML inference
+ * tensors (scalars through 5-D video / 3-D convolution, with headroom);
+ * higher-dimensional data should be reshaped or split into lower-rank
+ * tensors. */
+inline constexpr std::size_t kMaxTensorRank = 8;
+
 enum tensor_dtype {
     TENSOR_F32 = 0,
     TENSOR_F64,
@@ -51,7 +57,8 @@ struct tensor_error {
 };
 
 /* Element counts are always computed with overflow checks.  Rank 0 has one
- * element; any zero dimension makes the tensor empty.  Maximum rank is 8. */
+ * element; any zero dimension makes the tensor empty.  Maximum rank is
+ * kMaxTensorRank. */
 bool tensor_numel(const std::vector<std::size_t> &shape, std::size_t *out,
                   tensor_error *error);
 bool tensor_strides(const std::vector<std::size_t> &shape, tensor_dtype dtype,

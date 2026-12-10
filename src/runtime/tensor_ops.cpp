@@ -771,7 +771,7 @@ bool tensor_broadcast_to(const tensor_storage_ptr &src,
         fail(error, "tensor.shape", "cannot broadcast an empty tensor");
         return false;
     }
-    if (shape.size() < src->rank() || shape.size() > 8) {
+    if (shape.size() < src->rank() || shape.size() > kMaxTensorRank) {
         fail(error, "tensor.rank", "broadcast target rank is invalid");
         return false;
     }

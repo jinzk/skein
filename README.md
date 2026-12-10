@@ -372,6 +372,41 @@ let m = try! {
 - 部分标准库直接用 Skein 编写并嵌入解释器，例如 `std.fsm`、`std.graph`、`std.arena`；高层 Web 框架 `route` / `web` 已迁入 `examples/web` module；
 - 可选 `std.ffi` 基于 libffi，支持原生模块、回调、manifest 和 bindgen。
 
+### 数值数组与线性代数
+
+Skein 的数值容器都使用 COW 值语义，但职责不同：
+
+| 类型 | 模块 | 维度 | 说明 |
+| --- | --- | --- | --- |
+| `tensor` | `std.tensor`（native） | 0–8 维 | 通用 typed ndarray，提供存储、逐元素运算、广播、矩阵乘和插件后端 |
+| `Vector` / `Matrix` | `std.linalg` | 1 / 2 维 | 基于 tensor 的包装类型，负责 rank 校验和线性代数接口 |
+| `Array` | `std.array` | 1 维 | rank-1 tensor 的薄封装，只支持实数数值 dtype |
+| `list` | 内建 | 1 维 | 异构动态数组，元素可以是任意值 |
+| `bytes` | 内建 | 1 维 | 二进制字节序列，不做数值运算 |
+
+```skein
+import std;
+import std.tensor;
+import std.linalg;
+import std.array;
+import {Matrix, Vector} from std.linalg;
+
+let m = Matrix.new(std.tensor.from_list([[1.0, 2.0], [3.0, 4.0]]));
+let v = Vector.new(std.tensor.from_list([1.0, 2.0]));
+let a = std.array.new([1, 2, 3], std.tensor.DType.I16);
+
+std.console.write_line(str(m.rows()));             // 2
+std.console.write_line(str(linalg.dot(v, v)));     // 5.0
+std.console.write_line(str(std.array.len(a)));     // 3
+```
+
+- `Vector` / `Matrix` 不是独立模块，而是 `std.linalg` 导出的包装类型；
+- `tensor` 最大 rank 为 8，覆盖主流 ML 推理；更高维数据应 reshape 或拆分为低 rank tensor；
+- `tensor` 复制时共享底层存储，`set` 等写入返回新值，不会隐式修改原 tensor；
+- `Array` 不提供 `a[i] = value`，写入使用 `a.set(i, value)` 并接收返回的新值；
+- 普通 `list` 仍是通用动态数组，`bytes` 是二进制序列，不参与数值运算；
+- 完整 API 见 [docs/stdlib.md](docs/stdlib.md) 的 `std.tensor` / `std.linalg` / `std.array`。
+
 ### 网络与协议
 
 `std.net` 基于 libuv，HTTP/1.1 解析器使用 vendored llhttp；HTTP/2、WebSocket 和 TLS 都是内置模块。统一服务入口是 `std.server.new`，`std.http.server` 保留为内置 HTTP 的兼容入口：

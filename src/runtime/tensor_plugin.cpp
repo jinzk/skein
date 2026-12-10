@@ -154,9 +154,10 @@ skein_tensor *api_create(int dtype, std::size_t rank,
         api_set_error(error, api_error_kind.c_str(), api_error_message.c_str());
         return nullptr;
     }
-    if (rank > 8) {
+    if (rank > kMaxTensorRank) {
         api_error_kind = "tensor.rank";
-        api_error_message = "tensor rank exceeds 8";
+        api_error_message =
+            "tensor rank exceeds " + std::to_string(kMaxTensorRank);
         api_set_error(error, api_error_kind.c_str(), api_error_message.c_str());
         return nullptr;
     }

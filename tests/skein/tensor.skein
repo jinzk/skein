@@ -111,6 +111,51 @@ ts_test("tensor set_slice updates rows and columns", func() {
   }), "tensor.index");
 });
 
+ts_test("tensor set_at uses logical coordinates", func() {
+  let m = std.tensor.from_list([[1, 2, 3], [4, 5, 6]],
+                               std.tensor.DType.I32);
+  let u = std.tensor.set_at(m, [1, 2], 9);
+  ts_eq(std.tensor.to_list(m), [1, 2, 3, 4, 5, 6]);
+  ts_eq(std.tensor.to_list(u), [1, 2, 3, 4, 5, 9]);
+
+  let scalar = std.tensor.full([], 3);
+  let changed = std.tensor.set_at(scalar, [], 7);
+  ts_eq(std.tensor.to_list(changed), [7.0]);
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_at(m, [1], 9);
+  }), "tensor.rank");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_at(m, [2, 0], 9);
+  }), "tensor.index");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_at(m, [0, -1], 9);
+  }), "tensor.index");
+});
+
+ts_test("tensor set_many_at uses coordinate lists", func() {
+  let m = std.tensor.from_list([[1, 2, 3], [4, 5, 6]],
+                               std.tensor.DType.I32);
+  let u = std.tensor.set_many_at(
+    m, [[0, 1], [1, 2], [1, 2]], [7, 8, 9]);
+  ts_eq(std.tensor.to_list(m), [1, 2, 3, 4, 5, 6]);
+  ts_eq(std.tensor.to_list(u), [1, 7, 3, 4, 5, 9]);
+
+  let values = std.tensor.from_list([10, 11], std.tensor.DType.I32);
+  let from_tensor = std.tensor.set_many_at(m, [[0, 0], [0, 2]], values);
+  ts_eq(std.tensor.to_list(from_tensor), [10, 2, 11, 4, 5, 6]);
+
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_many_at(m, [[0, 1]], [1, 2]);
+  }), "tensor.shape_mismatch");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_many_at(m, [[0]], [1]);
+  }), "tensor.rank");
+  ts_eq(tensor_error_kind(func() {
+    std.tensor.set_many_at(m, [[0, 3]], [1]);
+  }), "tensor.index");
+});
+
 ts_test("tensor copy and aliases stay independent", func() {
   let a = std.tensor.from_list([1, 2]);
   let b = a;

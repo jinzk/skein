@@ -1413,6 +1413,8 @@ struct value_t *call_builtin_inner(int functype,
                functype == B_tensor_set_pair ||
                functype == B_tensor_set_many ||
                functype == B_tensor_set_slice ||
+               functype == B_tensor_set_at ||
+               functype == B_tensor_set_many_at ||
                functype == B_tensor_real ||
                functype == B_tensor_imag ||
                functype == B_tensor_conj ||
@@ -1470,6 +1472,7 @@ struct value_t *call_builtin_inner(int functype,
         functype == B_tensor_backends ||
         functype == B_tensor_get_pair || functype == B_tensor_set_pair ||
         functype == B_tensor_set_many || functype == B_tensor_set_slice ||
+        functype == B_tensor_set_at || functype == B_tensor_set_many_at ||
         functype == B_tensor_real || functype == B_tensor_imag ||
         functype == B_tensor_conj || functype == B_tensor_from_parts ||
         functype == B_tensor_bmm || functype == B_tensor_broadcast_to ||

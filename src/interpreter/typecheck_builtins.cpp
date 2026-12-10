@@ -1936,6 +1936,14 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig(
                 {tensor_type(), integer(), integer(), integer(), any_type()},
                 tensor_type());
+        case B_tensor_set_at:
+            return builtin_sig(
+                {tensor_type(), poly_list(integer()), num()},
+                tensor_type());
+        case B_tensor_set_many_at:
+            return builtin_sig(
+                {tensor_type(), poly_list(poly_list(integer())), any_type()},
+                tensor_type());
         case B_tensor_get_pair:
             return builtin_sig({tensor_type(), integer()},
                                type_container(TYPE_PAIR, {real(), real()}));

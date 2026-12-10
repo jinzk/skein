@@ -21,6 +21,8 @@ const char *tensor_builtin_name(int functype) {
         case B_tensor_set: return "std.tensor.set";
         case B_tensor_set_many: return "std.tensor.set_many";
         case B_tensor_set_slice: return "std.tensor.set_slice";
+        case B_tensor_set_at: return "std.tensor.set_at";
+        case B_tensor_set_many_at: return "std.tensor.set_many_at";
         case B_tensor_get_pair: return "std.tensor.get_pair";
         case B_tensor_set_pair: return "std.tensor.set_pair";
         case B_tensor_real: return "std.tensor.real";
@@ -117,6 +119,7 @@ struct value_t *call_tensor_builtin(
         return call_tensor_storage_builtin(functype, args);
     if (functype == B_tensor_get_pair || functype == B_tensor_set_pair ||
         functype == B_tensor_set_many || functype == B_tensor_set_slice ||
+        functype == B_tensor_set_at || functype == B_tensor_set_many_at ||
         functype == B_tensor_real || functype == B_tensor_imag ||
         functype == B_tensor_conj || functype == B_tensor_from_parts ||
         functype == B_tensor_bmm || functype == B_tensor_broadcast_to ||

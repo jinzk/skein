@@ -917,6 +917,8 @@ tensor.get(t, i)                          -> number
 tensor.set(t, i, value)                   -> tensor
 tensor.set_many(t, indices, values)       -> tensor
 tensor.set_slice(t, dim, start, stop, values) -> tensor
+tensor.set_at(t, coordinates, value)      -> tensor
+tensor.set_many_at(t, coordinates, values) -> tensor
 tensor.get_pair(t, i)                     -> pair[float, float]
 tensor.set_pair(t, i, real, imag)         -> tensor
 tensor.real(t) / imag(t) / conj(t)        -> tensor
@@ -1014,6 +1016,13 @@ tensor.backends()                         -> list[dict]
 - `set_slice(t, dim, start, stop, values)` 更新半开区间 `[start, stop)`；
   `values` 可以匹配完整 slice shape；当 slice 长度为 1 时，也可以省略该轴
   （例如矩阵行/列更新）；同样只复制一次目标 tensor；
+- `set_at(t, coordinates, value)` 使用逻辑坐标更新单个元素；`coordinates`
+  是 `list[int]`，长度必须等于 tensor rank；rank 0 tensor 使用空 list；
+- `set_many_at(t, coordinates, values)` 批量更新逻辑坐标；`coordinates`
+  是 `list[list[int]]`，`values` 规则与 `set_many` 一致；重复坐标后写覆盖
+  先写；只复制一次目标 tensor；
+- 坐标接口统一使用 `list[int]`，不使用 tuple/pair；坐标按 row-major
+  逻辑顺序解释，越界报 `tensor.index`，长度与 rank 不符报 `tensor.rank`；
 - `from_list` 接受矩形嵌套列表，例如 `[[1, 2], [3, 4]]`；
 - `slice` 使用半开区间 `[start, stop)`，不支持负索引，返回共享视图；
 - `transpose` 反转所有轴并交换 stride，返回共享视图；rank 2 时即矩阵转置；
@@ -6610,6 +6619,8 @@ std.tensor.get
 std.tensor.set
 std.tensor.set_many
 std.tensor.set_slice
+std.tensor.set_at
+std.tensor.set_many_at
 std.tensor.get_pair
 std.tensor.set_pair
 std.tensor.real

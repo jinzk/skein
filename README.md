@@ -406,6 +406,8 @@ std.console.write_line(str(std.array.len(a)));     // 3
 - `Array` 不提供 `a[i] = value`，写入使用 `a.set(i, value)` 并接收返回的新值；
 - 批量写入使用 `tensor.set_many` / `tensor.set_slice`（`Array` 同名方法），
   避免在循环里逐元素 `set` 时反复复制整个 tensor；
+- 多维坐标写入使用 `tensor.set_at` / `tensor.set_many_at`，坐标统一为
+  `list[int]` / `list[list[int]]`；
 - 普通 `list` 仍是通用动态数组，`bytes` 是二进制序列，不参与数值运算；
 - 完整 API 见 [docs/stdlib.md](docs/stdlib.md) 的 `std.tensor` / `std.linalg` / `std.array`。
 

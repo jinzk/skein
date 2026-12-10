@@ -237,6 +237,59 @@ bool collect_indices(struct value_t *value, const char *what,
     return false;
 }
 
+bool coordinate_arg(struct value_t *value, std::size_t rank,
+                    std::vector<std::size_t> &coordinate,
+                    tensor_error &error) {
+    if (!value || value->type != T_list) {
+        error.set("tensor.dtype_mismatch",
+                  "coordinates must be a list of integers");
+        return false;
+    }
+    const auto &items = ((struct list_value_t *)value)->payload->items;
+    if (items.size() != rank) {
+        error.set("tensor.rank",
+                  "coordinate length must equal tensor rank");
+        return false;
+    }
+    coordinate.clear();
+    coordinate.reserve(items.size());
+    for (struct value_t *item : items) {
+        if (!item || item->type != T_int) {
+            error.set("tensor.dtype_mismatch",
+                      "coordinates must contain integers");
+            return false;
+        }
+        const long long raw = ((struct int_value_t *)item)->value;
+        if (raw < 0) {
+            error.set("tensor.index",
+                      "coordinates must be non-negative");
+            return false;
+        }
+        coordinate.push_back((std::size_t)raw);
+    }
+    return true;
+}
+
+bool coordinate_to_flat(const tensor_storage &storage,
+                        const std::vector<std::size_t> &coordinate,
+                        std::size_t &flat, tensor_error &error) {
+    if (coordinate.size() != storage.rank()) {
+        error.set("tensor.rank",
+                  "coordinate length must equal tensor rank");
+        return false;
+    }
+    std::size_t index = 0;
+    for (std::size_t dim = 0; dim < storage.rank(); ++dim) {
+        if (coordinate[dim] >= storage.shape[dim]) {
+            error.set("tensor.index", "coordinate out of range");
+            return false;
+        }
+        index = index * storage.shape[dim] + coordinate[dim];
+    }
+    flat = index;
+    return true;
+}
+
 bool write_numeric_value(tensor_storage &target, std::size_t index,
                          const numeric_values &values,
                          std::size_t value_index, tensor_error &error) {
@@ -825,6 +878,95 @@ struct value_t *call_tensor_storage_builtin(
                         break;
                     coord[d] = 0;
                 }
+            }
+            return newtensorval(std::move(storage));
+        }
+        case B_tensor_set_at: {
+            if (!check_arity(functype, args.size(), 3))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &source = tensor_storage_of(value);
+            if (!source)
+                return raise_tensor_error(error);
+            if (tensor_dtype_is_complex(source->dtype)) {
+                error.set("tensor.unsupported_dtype",
+                          "tensor.set_at requires a real dtype");
+                return raise_tensor_error(error);
+            }
+            if (!is_numeric(args[2])) {
+                yyerror("%s expects a numeric value, got %s",
+                        tensor_builtin_name(functype), typename_of(args[2]));
+                return NULL;
+            }
+            std::vector<std::size_t> coordinate;
+            if (!coordinate_arg(args[1], source->rank(), coordinate, error))
+                return raise_tensor_error(error);
+            std::size_t flat = 0;
+            if (!coordinate_to_flat(*source, coordinate, flat, error))
+                return raise_tensor_error(error);
+            tensor_storage_ptr storage =
+                tensor_contiguous_copy(source, &error);
+            if (!storage)
+                return raise_tensor_error(error);
+            if (!write_element(*storage, flat, args[2], error))
+                return raise_tensor_error(error);
+            return newtensorval(std::move(storage));
+        }
+        case B_tensor_set_many_at: {
+            if (!check_arity(functype, args.size(), 3))
+                return NULL;
+            struct tensor_value_t *value = require_tensor(functype, args[0]);
+            if (!value)
+                return NULL;
+            const tensor_storage_ptr &source = tensor_storage_of(value);
+            if (!source)
+                return raise_tensor_error(error);
+            if (tensor_dtype_is_complex(source->dtype)) {
+                error.set("tensor.unsupported_dtype",
+                          "tensor.set_many_at requires a real dtype");
+                return raise_tensor_error(error);
+            }
+            if (!args[1] || args[1]->type != T_list) {
+                error.set("tensor.dtype_mismatch",
+                          "set_many_at coordinates must be a list of lists");
+                return raise_tensor_error(error);
+            }
+            const auto &coordinates =
+                ((struct list_value_t *)args[1])->payload->items;
+            std::vector<std::size_t> indices;
+            indices.reserve(coordinates.size());
+            std::vector<std::size_t> coordinate;
+            for (struct value_t *entry : coordinates) {
+                if (!coordinate_arg(entry, source->rank(), coordinate, error))
+                    return raise_tensor_error(error);
+                std::size_t flat = 0;
+                if (!coordinate_to_flat(*source, coordinate, flat, error))
+                    return raise_tensor_error(error);
+                indices.push_back(flat);
+            }
+            numeric_values values;
+            if (!collect_numeric_values(args[2], values, error))
+                return raise_tensor_error(error);
+            if (values.shape.size() != 1) {
+                error.set("tensor.shape_mismatch",
+                          "set_many_at values must be rank 1");
+                return raise_tensor_error(error);
+            }
+            if (numeric_values_count(values) != indices.size()) {
+                error.set("tensor.shape_mismatch",
+                          "set_many_at coordinates and values length differ");
+                return raise_tensor_error(error);
+            }
+            tensor_storage_ptr storage =
+                tensor_contiguous_copy(source, &error);
+            if (!storage)
+                return raise_tensor_error(error);
+            for (std::size_t i = 0; i < indices.size(); ++i) {
+                if (!write_numeric_value(*storage, indices[i], values, i,
+                                         error))
+                    return raise_tensor_error(error);
             }
             return newtensorval(std::move(storage));
         }

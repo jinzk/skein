@@ -11,16 +11,16 @@
 namespace {
 
 std::string sha256_bytes(const std::string &data) {
-    return skein_sha256_bytes(data);
+    return ski_sha256_bytes(data);
 }
 
 std::string hex_encode(const std::string &data) {
-    return skein_hex_encode(data);
+    return ski_hex_encode(data);
 }
 
 std::string hmac_sha256_bytes(const std::string &key,
                               const std::string &data) {
-    return skein_hmac_sha256_bytes(key, data);
+    return ski_hmac_sha256_bytes(key, data);
 }
 
 bool data_bytes(const struct value_t *value, const char *who, std::string &data) {

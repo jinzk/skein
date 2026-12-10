@@ -11,7 +11,7 @@ Surface checks:
   4. Every stdlib function-list entry belongs to a known module and is
      actually registered.
   5. Every public export in lib/std/*.ski is mentioned in docs/stdlib.md or
-     SYNTAX.md, so renamed or removed Skein package APIs cannot silently lose
+     SYNTAX.md, so renamed or removed Ski package APIs cannot silently lose
      their documentation.
   6. Public contracts (error kinds and proto/impl methods) in lib/std/*.ski
      are mentioned in docs/stdlib.md or SYNTAX.md.
@@ -177,7 +177,7 @@ STD_MODULE_MANIFEST = STD_SOURCE_DIR / "modules.ski"
 
 
 STD_MODULE_FEATURES = {
-    "SKEIN_ENABLE_FFI", "SKEIN_ENABLE_DB", "SKEIN_ENABLE_TLS",
+    "SKI_ENABLE_FFI", "SKI_ENABLE_DB", "SKI_ENABLE_TLS",
 }
 
 
@@ -252,7 +252,7 @@ def check_std_manifest(cmake_text, registry, stdlib_modules):
 
 
 def check_embedded_exports(stdlib_text, syntax_text, exports):
-    """Require every public Skein package export to be mentioned somewhere.
+    """Require every public Ski package export to be mentioned somewhere.
 
     API lists in the docs often use bare names after `import std.<pkg>;`, so a
     qualified name, a package-qualified name, or a bare name is accepted.  The
@@ -273,7 +273,7 @@ def check_embedded_exports(stdlib_text, syntax_text, exports):
                  "docs/stdlib.md and SYNTAX.md")
 
 
-def skein_contracts():
+def ski_contracts():
     """Error kinds and proto/impl methods declared in lib/std/*.ski."""
     error_kinds = set()
     methods = set()
@@ -294,7 +294,7 @@ def skein_contracts():
     return error_kinds, methods
 
 
-def check_skein_contracts(stdlib_text, syntax_text, error_kinds, methods):
+def check_ski_contracts(stdlib_text, syntax_text, error_kinds, methods):
     """Require public error kinds and methods to be named in the docs."""
     documented = stdlib_text + "\n" + syntax_text
     for kind in sorted(error_kinds):
@@ -528,7 +528,7 @@ def main():
                  "embedded sources")
 
     check_embedded_exports(stdlib_text, syntax_text, exports)
-    check_skein_contracts(stdlib_text, syntax_text, *skein_contracts())
+    check_ski_contracts(stdlib_text, syntax_text, *ski_contracts())
 
     for name, kind in sorted(manifest.items()):
         documented = listed.get(name)

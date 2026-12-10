@@ -146,7 +146,7 @@ void sha256_final(sha256_context &context, unsigned char digest[32]) {
 
 }  // namespace
 
-std::string skein_sha256_bytes(const std::string &data) {
+std::string ski_sha256_bytes(const std::string &data) {
     sha256_context context;
     sha256_init(context);
     sha256_update(context, reinterpret_cast<const unsigned char *>(data.data()),
@@ -156,7 +156,7 @@ std::string skein_sha256_bytes(const std::string &data) {
     return std::string(reinterpret_cast<const char *>(digest), sizeof digest);
 }
 
-std::string skein_hex_encode(const std::string &data) {
+std::string ski_hex_encode(const std::string &data) {
     static const char digits[] = "0123456789abcdef";
     std::string result;
     result.reserve(data.size() * 2);
@@ -167,11 +167,11 @@ std::string skein_hex_encode(const std::string &data) {
     return result;
 }
 
-std::string skein_hmac_sha256_bytes(const std::string &key,
+std::string ski_hmac_sha256_bytes(const std::string &key,
                                     const std::string &data) {
     std::string normalized_key = key;
     if (normalized_key.size() > 64)
-        normalized_key = skein_sha256_bytes(normalized_key);
+        normalized_key = ski_sha256_bytes(normalized_key);
     normalized_key.resize(64, '\0');
 
     std::string inner(64, '\0');
@@ -180,6 +180,6 @@ std::string skein_hmac_sha256_bytes(const std::string &key,
         inner[i] = (char)((unsigned char)normalized_key[i] ^ 0x36);
         outer[i] = (char)((unsigned char)normalized_key[i] ^ 0x5C);
     }
-    std::string inner_hash = skein_sha256_bytes(inner + data);
-    return skein_sha256_bytes(outer + inner_hash);
+    std::string inner_hash = ski_sha256_bytes(inner + data);
+    return ski_sha256_bytes(outer + inner_hash);
 }

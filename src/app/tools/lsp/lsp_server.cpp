@@ -29,12 +29,12 @@
 #include "valuetype.h"
 #include "workspace_index.h"
 
-namespace skein {
+namespace ski {
 namespace lsp {
 
 namespace {
 
-namespace json = skein::lsp::json;
+namespace json = ski::lsp::json;
 
 int lsp_debounce_ms() {
     const char *raw = std::getenv("SKI_LSP_DEBOUNCE_MS");
@@ -648,7 +648,7 @@ value_t *location_value(const std::string &uri, const lsp_position &start,
 std::string uri_for_source(const std::string &source) {
     if (starts_with(source, "file://"))
         return source;
-    return path_to_uri(skein::path_from_utf8(source));
+    return path_to_uri(ski::path_from_utf8(source));
 }
 
 } // namespace
@@ -716,7 +716,7 @@ public:
 
 private:
     void build_std_index() {
-        value_t *root = skein::stdlib::build_namespace();
+        value_t *root = ski::stdlib::build_namespace();
         std::string error;
         package_install_std_native_aliases(root, error);
         package_install_std_script_placeholders(root, error);
@@ -760,13 +760,13 @@ private:
                 child_entry.kind = std_entry::kind_t::Function;
                 const int functype =
                     ((const builtin_value_t *)child_value)->functype;
-                const skein::typecheck::TypeNode *type =
-                    skein::typecheck::detail::builtin_function_type(functype);
+                const ski::typecheck::TypeNode *type =
+                    ski::typecheck::detail::builtin_function_type(functype);
                 if (!type)
-                    type = skein::typecheck::detail::builtin_polymorphic_type(
+                    type = ski::typecheck::detail::builtin_polymorphic_type(
                         child_path);
                 const char *display =
-                    type ? skein::typecheck::type_display(type) : nullptr;
+                    type ? ski::typecheck::type_display(type) : nullptr;
                 child_entry.signature =
                     display ? display : ("builtin " + child_path);
             }
@@ -1272,14 +1272,14 @@ private:
 
         std::string formatted;
         std::string error;
-        if (!skein::formatter::format_source(document->text, formatted, error)) {
+        if (!ski::formatter::format_source(document->text, formatted, error)) {
             std::fprintf(stderr, "ski lsp: formatting failed: %s\n",
                          error.c_str());
             return edits;
         }
 
         analysis_options options = analysis_options_for(uri);
-        options.typecheck_mode = skein::typecheck::Mode::Off;
+        options.typecheck_mode = ski::typecheck::Mode::Off;
         /* Formatting is syntax-only: do not pull in imported packages while
          * validating the formatted text, matching `ski fmt`. */
         options.resolve_macros = false;
@@ -1537,4 +1537,4 @@ int run_lsp_server(const lsp_options &options, FILE *input, FILE *output) {
 }
 
 } // namespace lsp
-} // namespace skein
+} // namespace ski

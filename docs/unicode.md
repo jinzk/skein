@@ -104,11 +104,11 @@ ordering，避免只依赖单码点属性造成误判。
 CMake 新增静态库：
 
 ```cmake
-add_library(skein_utf8proc STATIC third_party/utf8proc/utf8proc.c)
-target_compile_definitions(skein_utf8proc PUBLIC UTF8PROC_STATIC=1)
+add_library(ski_utf8proc STATIC third_party/utf8proc/utf8proc.c)
+target_compile_definitions(ski_utf8proc PUBLIC UTF8PROC_STATIC=1)
 ```
 
-`src/runtime/unicode.cpp` 加入主程序源文件，并链接 `skein_utf8proc`。
+`src/runtime/unicode.cpp` 加入主程序源文件，并链接 `ski_utf8proc`。
 
 ## 4. 语义决定
 

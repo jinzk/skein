@@ -28,9 +28,9 @@
 #include <unistd.h>
 #endif
 
-using skein::builtins_internal::free_args;
+using ski::builtins_internal::free_args;
 
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
 static std::string make_reuse_port_bootstrap(
     const std::string &host, long long port,
     const std::string &script, const std::string &entry,
@@ -42,7 +42,7 @@ static std::string make_reuse_port_bootstrap(
     const std::string &shared_path,
     const std::string &cert_file, const std::string &key_file,
     const std::string &client_ca_file, const std::string &client_auth,
-    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    const std::vector<ski_tls_server_options::sni_cert> &sni_certs,
     bool unsupported_501, const std::string &unsupported_message);
 #endif
 
@@ -583,7 +583,7 @@ value_t *process_server_get_field(value_t *self, void *data,
         return newintval(server->shared ? server->shared->served.load() : 0);
     if (std::strcmp(name, "capabilities") == 0) {
         bool http2 = false;
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
         http2 = server->strategy == "reuse_port";
 #endif
         bool stream_body = server->strategy == "reuse_port";
@@ -634,7 +634,7 @@ std::string thread_server_describe(const void *) {
 }
 
 bool thread_server_wait(thread_server_state *server, long long timeout_ms) {
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     if (server->reuse)
         return server->reuse->wait_server(timeout_ms);
 #endif
@@ -644,7 +644,7 @@ bool thread_server_wait(thread_server_state *server, long long timeout_ms) {
 }
 
 void thread_server_finish(thread_server_state *server) {
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     if (server->reuse) {
         server->reuse->join_server();
         return;
@@ -657,7 +657,7 @@ void thread_server_finish(thread_server_state *server) {
 void thread_server_force(thread_server_state *server) {
     if (server->http && server->http->force_stop)
         server->http->force_stop->store(true);
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     if (server->reuse)
         return;
 #endif
@@ -796,7 +796,7 @@ value_t *thread_server_get_field(value_t *self, void *data,
                     return (value_t *)nullptr;
                 }
                 value_t *stats = nullptr;
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
                 if (server->reuse) {
                     std::shared_ptr<http_shared_state> shared =
                         server->reuse->shared_state();
@@ -1216,18 +1216,18 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    if (!skein_path::option_server_tls_paths(args[0],
+    if (!ski_path::option_server_tls_paths(args[0],
                                              "std.server",
                                              cert_file, key_file,
                                              client_ca_file))
         return NULL;
     std::string client_auth_error;
-    if (!skein_tls_server_options::option_client_auth(
+    if (!ski_tls_server_options::option_client_auth(
             args[0], client_auth, client_auth_error, "std.server")) {
         yyerror("%s", client_auth_error.c_str());
         return NULL;
     }
-    std::vector<skein_tls_server_options::sni_cert> sni_certs;
+    std::vector<ski_tls_server_options::sni_cert> sni_certs;
     if (!http_server_parse_tls_certs(args[0], "std.server", sni_certs))
         return NULL;
 
@@ -1236,7 +1236,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     if (!read_server_strategy(strategy_value, strategy, "std.server"))
         return NULL;
     if (strategy == "auto") {
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
         strategy = "reuse_port";
 #else
         strategy = "dispatch";
@@ -1247,7 +1247,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
                 "\"auto\", \"dispatch\" or \"reuse_port\"");
         return NULL;
     }
-#if !SKEIN_HAS_REUSE_PORT
+#if !SKI_HAS_REUSE_PORT
     if (strategy == "reuse_port") {
         yyerror("std.server: reuse_port is not supported "
                 "on this platform");
@@ -1304,7 +1304,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         return NULL;
     }
     bool http2_capable = false;
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     http2_capable = strategy == "reuse_port" && protocol != "http1";
 #else
     if (protocol == "http2") {
@@ -1364,7 +1364,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
         options ? dict_get(options, "shared_state_path") : nullptr;
     if (shared_path_value) {
         std::string shared_path;
-        if (!skein_path::option_output_path(options, "shared_state_path",
+        if (!ski_path::option_output_path(options, "shared_state_path",
                                             "std.server",
                                             shared_path))
             return NULL;
@@ -1418,7 +1418,7 @@ value_t *http_serve_threads(const std::vector<value_t *> &args) {
     }
 
     std::string error;
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     if (strategy == "reuse_port") {
         value_t *host_value = dict_get(args[0], "host");
         value_t *port_value = dict_get(args[0], "port");
@@ -1486,7 +1486,7 @@ struct worker_bootstrap_file {
     ~worker_bootstrap_file() {
         if (!path.empty()) {
             std::error_code ignored;
-            std::filesystem::remove(skein::path_from_utf8(path), ignored);
+            std::filesystem::remove(ski::path_from_utf8(path), ignored);
         }
     }
 };
@@ -1520,13 +1520,13 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             return NULL;
     }
     if (strategy == "auto") {
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
         strategy = "reuse_port";
 #else
         strategy = "dispatch";
 #endif
     }
-#if !SKEIN_HAS_REUSE_PORT
+#if !SKI_HAS_REUSE_PORT
     if (strategy == "reuse_port") {
         yyerror("std.server: reuse_port is not supported "
                 "on this platform");
@@ -1663,7 +1663,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         return NULL;
     }
     bool http2_capable = false;
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     http2_capable = reuse_mode && protocol != "http1";
 #else
     if (protocol == "http2") {
@@ -1789,7 +1789,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     value_t *strategies = (value_t *)newlistval();
     ((list_value_t *)strategies)
         ->payload->items.push_back(server_strategy_enum("dispatch"));
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     ((list_value_t *)strategies)
         ->payload->items.push_back(server_strategy_enum("reuse_port"));
 #endif
@@ -1815,7 +1815,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
 
     std::string user_script = ((string_value_t *)args[2])->value;
 
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     if (reuse_mode) {
         value_t *host_value = dict_get(args[0], "host");
         value_t *port_value = dict_get(args[0], "port");
@@ -1865,7 +1865,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         std::string key_file;
         std::string client_ca_file;
         std::string client_auth;
-        if (!skein_path::option_server_tls_paths(
+        if (!ski_path::option_server_tls_paths(
                 args[0], "std.server", cert_file, key_file,
                 client_ca_file)) {
             http_server_net_call(B_net_close, {dupval(listener)});
@@ -1873,7 +1873,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         }
         value_t *client_auth_value = dict_get(args[0], "client_auth");
         if (client_auth_value &&
-            !skein_tls_server_options::client_auth_string(client_auth_value,
+            !ski_tls_server_options::client_auth_string(client_auth_value,
                                                           client_auth)) {
             http_server_net_call(B_net_close, {dupval(listener)});
             yyerror("std.server: invalid client_auth");
@@ -1881,7 +1881,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
         }
         if (!client_auth_value)
             client_auth.clear();
-        std::vector<skein_tls_server_options::sni_cert> sni_certs;
+        std::vector<ski_tls_server_options::sni_cert> sni_certs;
         if (!http_server_parse_tls_certs(args[0], "std.server",
                              sni_certs))
             return NULL;
@@ -1896,7 +1896,7 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
                 .time_since_epoch()
                 .count();
         unsigned long long serial = sequence.fetch_add(1);
-        std::string base = "skein-http-proc-" +
+        std::string base = "ski-http-proc-" +
                            std::to_string(stamp) + "-" +
                            std::to_string(serial);
         std::string shared_path = temp_dir + "/" + base + ".shm";
@@ -1914,10 +1914,10 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
             ~file_cleanup() {
                 std::error_code ignored;
                 if (!shared.empty())
-                    std::filesystem::remove(skein::path_from_utf8(shared),
+                    std::filesystem::remove(ski::path_from_utf8(shared),
                                             ignored);
                 if (!bootstrap.empty())
-                    std::filesystem::remove(skein::path_from_utf8(bootstrap),
+                    std::filesystem::remove(ski::path_from_utf8(bootstrap),
                                             ignored);
             }
         } cleanup_files{shared_path, bootstrap_path};
@@ -2051,20 +2051,20 @@ value_t *http_server_serve_processes(const std::vector<value_t *> &args) {
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    if (!skein_path::option_server_tls_paths(
+    if (!ski_path::option_server_tls_paths(
             args[0], "std.server", cert_file, key_file,
             client_ca_file)) {
         freeval(pool);
         return NULL;
     }
     value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (!skein_tls_server_options::client_auth_string(client_auth_value,
+    if (!ski_tls_server_options::client_auth_string(client_auth_value,
                                                       client_auth)) {
         freeval(pool);
         yyerror("std.server: invalid client_auth");
         return NULL;
     }
-    std::vector<skein_tls_server_options::sni_cert> sni_certs;
+    std::vector<ski_tls_server_options::sni_cert> sni_certs;
     if (!http_server_parse_tls_certs(args[0], "std.server", sni_certs)) {
         freeval(pool);
         return NULL;
@@ -2297,7 +2297,7 @@ static value_t *call_native_server_method(value_t *inner, const char *name,
         fn = meta->get_field(userdata->data.get(), name);
     if (!fn)
         return nullptr;
-    value_t *result = skein_call_function(fn, args);
+    value_t *result = ski_call_function(fn, args);
     freeval(fn);
     return result;
 }
@@ -2310,7 +2310,7 @@ static bool unified_server_rich_io(const unified_server_state &server) {
 }
 
 static bool unified_server_http2(const unified_server_state &server) {
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     return server.protocol != "http1" && unified_server_rich_io(server);
 #else
     (void)server;
@@ -2480,7 +2480,7 @@ static value_t *unified_server_get_field(value_t *self, void *data,
                                                       "start");
             if (!start)
                 return (value_t *)nullptr;
-            value_t *started = skein_call_function(start, {});
+            value_t *started = ski_call_function(start, {});
             freeval(start);
             if (!started)
                 return (value_t *)nullptr;
@@ -2489,7 +2489,7 @@ static value_t *unified_server_get_field(value_t *self, void *data,
                 unified_server_get_field(self, server.get(), "join");
             if (!join)
                 return (value_t *)nullptr;
-            value_t *joined = skein_call_function(join, {});
+            value_t *joined = ski_call_function(join, {});
             freeval(join);
             return joined;
         });
@@ -2739,7 +2739,7 @@ value_t *http_server_create(
         return NULL;
     }
     if (strategy == "auto") {
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
         strategy = model == "fiber" ? "dispatch" : "reuse_port";
 #else
         strategy = "dispatch";
@@ -2750,7 +2750,7 @@ value_t *http_server_create(
                 "reuse_port applies to threads/processes");
         return NULL;
     }
-#if !SKEIN_HAS_REUSE_PORT
+#if !SKI_HAS_REUSE_PORT
     if (strategy == "reuse_port") {
         yyerror("std.server: reuse_port is not supported on this "
                 "platform");
@@ -2833,19 +2833,19 @@ value_t *http_server_create(
             !unified_read_string(tls_cfg, "key_path", key))
             return NULL;
         if ((!cert.empty() &&
-             !skein_path::value_file(cert, "std.server", cert)) ||
+             !ski_path::value_file(cert, "std.server", cert)) ||
             (!key.empty() &&
-             !skein_path::value_file(key, "std.server", key)))
+             !ski_path::value_file(key, "std.server", key)))
             return NULL;
         if (cert.empty() != key.empty()) {
-            skein_fs::raise_error(
+            ski_fs::raise_error(
                 "fs.invalid_path",
                 "std.server: cert_path and key_path must be provided "
                 "together");
             return NULL;
         }
         std::string client_ca;
-        if (!skein_path::option_file(tls_cfg, "client_ca_path",
+        if (!ski_path::option_file(tls_cfg, "client_ca_path",
                                      "std.server", client_ca))
             return NULL;
         value_t *tls_options = nullptr;
@@ -3156,7 +3156,7 @@ std::shared_ptr<http_shared_state> http_server_map_shared_state_file(
     return map_shared_state_file(path, create, error);
 }
 
-std::string escape_skein_string(const std::string &text) {
+std::string escape_ski_string(const std::string &text) {
     std::string out;
     for (char c : text) {
         switch (c) {
@@ -3171,20 +3171,20 @@ std::string escape_skein_string(const std::string &text) {
     return out;
 }
 
-#if SKEIN_HAS_REUSE_PORT
-#ifdef SKEIN_ENABLE_TLS
+#if SKI_HAS_REUSE_PORT
+#ifdef SKI_ENABLE_TLS
 static std::string tls_certs_source(
-    const std::vector<skein_tls_server_options::sni_cert> &certs) {
+    const std::vector<ski_tls_server_options::sni_cert> &certs) {
     std::string out = "[";
     for (size_t i = 0; i < certs.size(); ++i) {
         if (i > 0)
             out += ", ";
         out += "{\"server_name\": \"" +
-               escape_skein_string(certs[i].server_name) +
+               escape_ski_string(certs[i].server_name) +
                "\", \"cert_path\": \"" +
-               escape_skein_string(certs[i].cert_file) +
+               escape_ski_string(certs[i].cert_file) +
                "\", \"key_path\": \"" +
-               escape_skein_string(certs[i].key_file) + "\"}";
+               escape_ski_string(certs[i].key_file) + "\"}";
     }
     out += "]";
     return out;
@@ -3202,24 +3202,24 @@ static std::string make_reuse_port_bootstrap(
     const std::string &shared_path,
     const std::string &cert_file, const std::string &key_file,
     const std::string &client_ca_file, const std::string &client_auth,
-    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    const std::vector<ski_tls_server_options::sni_cert> &sni_certs,
     bool unsupported_501, const std::string &unsupported_message) {
     std::string source = "import std;\n";
     source += "let srv = std.server.new({\n";
-    source += "  \"listen\": {\"host\": \"" + http_server_escape_skein_string(host) +
+    source += "  \"listen\": {\"host\": \"" + http_server_escape_ski_string(host) +
               "\", \"port\": " + std::to_string(port) + "},\n";
     if (!cert_file.empty()) {
         source += "  \"tls\": {\"cert_path\": \"" +
-                  http_server_escape_skein_string(cert_file) + "\", \"key_path\": \"" +
-                  http_server_escape_skein_string(key_file) + "\"";
+                  http_server_escape_ski_string(cert_file) + "\", \"key_path\": \"" +
+                  http_server_escape_ski_string(key_file) + "\"";
         if (!client_ca_file.empty())
             source += ", \"client_ca_path\": \"" +
-                      http_server_escape_skein_string(client_ca_file) + "\"";
+                      http_server_escape_ski_string(client_ca_file) + "\"";
         if (client_auth != "none")
             source += ", \"client_auth\": " +
-                      std::string(skein_tls_server_options::client_auth_literal(
+                      std::string(ski_tls_server_options::client_auth_literal(
                           client_auth));
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
         if (!sni_certs.empty())
             source += ", \"certs\": " + tls_certs_source(sni_certs);
 #endif
@@ -3227,11 +3227,11 @@ static std::string make_reuse_port_bootstrap(
     }
     source += "  \"model\": std.server.Model.Threads,\n";
     source += "  \"strategy\": std.server.Strategy.ReusePort,\n";
-    source += "  \"protocol\": \"" + http_server_escape_skein_string(protocol) +
+    source += "  \"protocol\": \"" + http_server_escape_ski_string(protocol) +
               "\",\n";
     source += "  \"entry\": {\"script\": \"" +
-              http_server_escape_skein_string(script) + "\", \"func\": \"" +
-              http_server_escape_skein_string(entry) + "\"},\n";
+              http_server_escape_ski_string(script) + "\", \"func\": \"" +
+              http_server_escape_ski_string(entry) + "\"},\n";
     source += "  \"workers\": 1,\n";
     source += "  \"limits\": {\n";
     source += "    \"max_requests\": " + std::to_string(max_requests) +
@@ -3255,10 +3255,10 @@ static std::string make_reuse_port_bootstrap(
     source += stream_request_body ? "true" : "false";
     source += ",\n";
     source += "  \"options\": {\"defer_listen\": true, \"shared_state_path\": \"" +
-              http_server_escape_skein_string(shared_path) + "\", \"unsupported_501\": ";
+              http_server_escape_ski_string(shared_path) + "\", \"unsupported_501\": ";
     source += unsupported_501 ? "true" : "false";
     source += ", \"unsupported_message\": \"" +
-              http_server_escape_skein_string(unsupported_message) + "\"}\n";
+              http_server_escape_ski_string(unsupported_message) + "\"}\n";
     source += "});\n";
     source += "srv.start();\n";
     source += "std.console.write_line(\"ready\");\n";
@@ -3361,8 +3361,8 @@ while (true) {
             pos += value.size();
         }
     };
-    replace_all(script_marker, escape_skein_string(script));
-    replace_all(entry_marker, escape_skein_string(entry));
+    replace_all(script_marker, escape_ski_string(script));
+    replace_all(entry_marker, escape_ski_string(entry));
     return source;
 }
 
@@ -3378,15 +3378,15 @@ bool write_worker_bootstrap(const std::string &source, std::string &path,
         (unsigned long long)std::chrono::steady_clock::now()
             .time_since_epoch()
             .count();
-    path = directory + "/skein-http-worker-" + std::to_string(stamp) +
+    path = directory + "/ski-http-worker-" + std::to_string(stamp) +
            "-" + std::to_string(serial) + ".ski";
     if (!platform_write_file(path, source, false, error))
         return false;
     return true;
 }
 
-std::string http_server_escape_skein_string(const std::string &text) {
-    return escape_skein_string(text);
+std::string http_server_escape_ski_string(const std::string &text) {
+    return escape_ski_string(text);
 }
 
 std::string http_server_make_worker_bootstrap(const std::string &script,

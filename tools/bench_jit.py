@@ -113,7 +113,7 @@ def main():
         return 2
     if not jit_active(binary):
         print(f"{binary} does not enter JIT code; rebuild with "
-              "-DSKEIN_ENABLE_JIT=ON (check CMakeCache.txt)", file=sys.stderr)
+              "-DSKI_ENABLE_JIT=ON (check CMakeCache.txt)", file=sys.stderr)
         return 2
 
     results = []

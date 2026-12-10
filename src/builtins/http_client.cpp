@@ -10,10 +10,10 @@
 #include "net_internal.h"
 #include "repl.h"
 #include "task.h"
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
 #include "http2.h"
 #endif
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
 #include "tls.h"
 #endif
 #include "valuetype.h"
@@ -31,8 +31,8 @@
 
 namespace {
 
-using skein::builtins_internal::close_socket;
-using skein::builtins_internal::free_args;
+using ski::builtins_internal::close_socket;
+using ski::builtins_internal::free_args;
 
 value_t *call_net(int functype, std::vector<value_t *> args) {
     value_t *result = call_net_builtin(functype, args);
@@ -46,7 +46,7 @@ value_t *call_io(int functype, std::vector<value_t *> args) {
     return result;
 }
 
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
 value_t *call_tls(int functype, std::vector<value_t *> args) {
     value_t *result = call_tls_builtin(functype, args);
     free_args(args);
@@ -223,7 +223,7 @@ void remember_protocol(const std::string &url, protocol_choice protocol) {
     protocol_cache[key] = protocol;
 }
 
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
 bool probe_alpn(const std::string &host, int port, value_t *tls_options,
                 long long timeout_ms) {
     bool selected_h2 = false;
@@ -384,7 +384,7 @@ bool resolve_protocol(protocol_choice requested, value_t *options,
 
     long long timeout_ms = probe_timeout_ms(options);
     if (tls) {
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
         resolved = probe_alpn(host, port, dict_get(options, "tls"), timeout_ms)
                        ? PROTOCOL_HTTP2
                        : PROTOCOL_HTTP1;
@@ -602,7 +602,7 @@ value_t *call_backend(int id, const std::vector<value_t *> &args,
 
     value_t *result = NULL;
     if (protocol == PROTOCOL_HTTP2) {
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
         result = call_http2_builtin(id, call_args);
 #else
         yyerror("std.http: HTTP/2 is not available");

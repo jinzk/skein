@@ -1,5 +1,5 @@
-#ifndef SKEIN_HTTP1_PARSER_H
-#define SKEIN_HTTP1_PARSER_H
+#ifndef SKI_HTTP1_PARSER_H
+#define SKI_HTTP1_PARSER_H
 
 #include <cstddef>
 #include <functional>

@@ -1,12 +1,12 @@
-#ifndef SKEIN_TYPE_TEXT_PARSER_H
-#define SKEIN_TYPE_TEXT_PARSER_H
+#ifndef SKI_TYPE_TEXT_PARSER_H
+#define SKI_TYPE_TEXT_PARSER_H
 
 #include <string>
 #include <vector>
 
 struct type_constraint;
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 
 /*
@@ -21,6 +21,6 @@ bool parse_type_list_text(const std::string &text, const char *source,
                           bool allow_named_generic = false);
 
 } // namespace typecheck
-} // namespace skein
+} // namespace ski
 
 #endif

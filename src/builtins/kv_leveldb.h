@@ -1,5 +1,5 @@
-#ifndef SKEIN_KV_LEVELDB_H
-#define SKEIN_KV_LEVELDB_H
+#ifndef SKI_KV_LEVELDB_H
+#define SKI_KV_LEVELDB_H
 
 #include "valuetype.h"
 

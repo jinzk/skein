@@ -1,5 +1,5 @@
-#ifndef SKEIN_BUILTIN_ENUM_H
-#define SKEIN_BUILTIN_ENUM_H
+#ifndef SKI_BUILTIN_ENUM_H
+#define SKI_BUILTIN_ENUM_H
 
 #include <string>
 

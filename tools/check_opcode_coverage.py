@@ -2,7 +2,7 @@
 """Report VM opcode coverage from the standard test suite.
 
 The interpreter appends each process's nonzero opcode counters to the file
-named by SKI_VM_COVERAGE_FILE.  This tool runs tests/test_skein.py with that
+named by SKI_VM_COVERAGE_FILE.  This tool runs tests/test_ski.py with that
 environment and aggregates the result against the Op enum in bytecode.h.
 """
 
@@ -62,7 +62,7 @@ def main():
         return 2
 
     expected = opcode_names()
-    with tempfile.NamedTemporaryFile(prefix="skein-opcodes-", delete=False) as f:
+    with tempfile.NamedTemporaryFile(prefix="ski-opcodes-", delete=False) as f:
         coverage_path = f.name
     try:
         env = dict(os.environ)
@@ -72,7 +72,7 @@ def main():
         env["SKI_VM_COVERAGE_FILE"] = coverage_path
         env.setdefault("SKI_TEST_TIMEOUT", "120")
         proc = subprocess.run(
-            [sys.executable, str(ROOT / "tests" / "test_skein.py"),
+            [sys.executable, str(ROOT / "tests" / "test_ski.py"),
              str(binary)],
             cwd=ROOT,
             env=env,

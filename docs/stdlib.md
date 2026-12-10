@@ -1112,7 +1112,7 @@ tensor.backends()                         -> list[dict]
   `sum` / `min` / `max` 归约同样使用 AVX2，累加转 `f64`；无对应 CPU 特性
   或非连续时回退标量转换；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
-  `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKI_SIMD_LEVEL=scalar|avx2` 可强制选择；
+  `SKI_SIMD=OFF` 可关闭 SIMD，`SKI_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
   使用 `rtol = 1e-5`、`atol = 1e-8`，整数 dtype 仍按精确值比较；
 - tensor 相等按 dtype、shape 和逐元素值比较；空 tensor 为假值；
@@ -1132,7 +1132,7 @@ Tensor 插件：
 - `tensor.plugin_load(path)` 加载 `.dll` / `.so` / `.dylib`，返回插件名；
 - `tensor.plugin_unload(name)` 严格卸载；还有 bound op、active call 或 pending async 时返回 `tensor.plugin_busy`；
 - `tensor.plugin_list()` 返回 `{name, path, op_count}` 列表；
-- 插件 ABI 独立于 `skein_module`，通过 opaque `skein_tensor` 和 `skein_tensor_api` 访问数据；
+- 插件 ABI 独立于 `ski_module`，通过 opaque `ski_tensor` 和 `ski_tensor_api` 访问数据；
 - 第三方模块内加载仍受 `SKI_ALLOW_NATIVE` 和 check-only 策略约束。
 
 Bound op：
@@ -3949,7 +3949,7 @@ std.console.write(std.bytes.to_string(r["body"]));
 - 删除响应 header 中的 `Content-Encoding`，并更新 `Content-Length`；
 - 不能与 `on_body` 同时使用；
 - 同步和 task-returning 客户端都支持；
-- 构建选项 `-DSKEIN_ENABLE_COMPRESSION=OFF` 可关闭；
+- 构建选项 `-DSKI_ENABLE_COMPRESSION=OFF` 可关闭；
 - HTTP/1.1 与 HTTP/2 的单请求和 `request_many` 都支持自动解压。
 
 资源限制：
@@ -4941,7 +4941,7 @@ let result = std.db.migrate(db, migrations);
 ```
 
 - 每个 migration 包含正整数 `version`、非空 `name`，以及 `up` 字符串或字符串列表；
-- 默认版本表是 `skein_schema_migrations`，可用
+- 默认版本表是 `ski_schema_migrations`，可用
   `{"table": "my_migrations"}` 覆盖；表名必须是合法标识符；
 - 已应用的 version 不会重复执行；名称不一致会报错；
 - migration 按 version 排序，每个 migration 在事务中执行；
@@ -5114,12 +5114,12 @@ store.backend -> string
   `["sqlite", "rocksdb", "leveldb"]`；对应 `store.backend` 为 `"sqlite"`、
   `"rocksdb"` 或 `"leveldb"`；
 - `open_options` 接收并返回 SQLite 的 dict；`kv.open` 的 `options` 也只接受 dict；
-  - SQLite：`table`（默认 `skein_kv`）和 `busy_timeout_ms`（默认 `5000`）；
+  - SQLite：`table`（默认 `ski_kv`）和 `busy_timeout_ms`（默认 `5000`）；
   - RocksDB / LevelDB：`create_if_missing`（默认 `true`）；
   - `table` 必须是合法标识符、`busy_timeout_ms` 必须是非负整数，未知 key 会报错；
 - `kv.open` 的相对路径与 `std.db.open` 一致，按当前线程的工作目录解析；
-- RocksDB / LevelDB 后端分别需要构建时启用 `SKEIN_ENABLE_ROCKSDB` /
-  `SKEIN_ENABLE_LEVELDB` 并找到对应头文件和库；未启用时 `kv.drivers()` 不含
+- RocksDB / LevelDB 后端分别需要构建时启用 `SKI_ENABLE_ROCKSDB` /
+  `SKI_ENABLE_LEVELDB` 并找到对应头文件和库；未启用时 `kv.drivers()` 不含
   对应后端，打开相应 URI 报 `kv.backend_unavailable`；
 - 错误 `kind` 统一为 `kv.*`：`invalid_key` / `invalid_value` / `invalid_prefix` /
   `invalid_limit` / `invalid_table` / `invalid_option` / `invalid_path` /
@@ -5806,7 +5806,7 @@ func dec(line: string): dict {
 }
 
 let server = rpc.server(handler, {"encode": enc, "decode": dec});
-let conn = rpc.spawn("skein", {
+let conn = rpc.spawn("ski", {
   "args": ["worker.ski"],
   "encode": enc,
   "decode": dec
@@ -5846,10 +5846,10 @@ server.stats();        // {"served": ..., "errors": ..., "protocol": "jsonl"}
 
 ```text
 import std;
-let conn = rpc.spawn("skein", {"args": ["worker.ski"]});
+let conn = rpc.spawn("ski", {"args": ["worker.ski"]});
 
 // 或复用已有管道：
-let io = std.process.spawn_pipe("skein", {"args": ["worker.ski"]});
+let io = std.process.spawn_pipe("ski", {"args": ["worker.ski"]});
 let conn2 = rpc.connect(io, {"protocol": std.ipc.Protocol.Jsonl});
 
 conn is RpcClient;   // true
@@ -5894,8 +5894,8 @@ a.wait(5000);        // ok(3)，直接取缓存
 连接池 `rpc.pool(clients)` 把多个 `RpcClient` 包装成 round-robin 客户端。传入的 clients 可以是 `rpc.Connection`、`std.worker.pool` 或任何满足 `RpcClient` 的对象：
 
 ```text
-let a = rpc.spawn("skein", {"args": ["worker.ski"]});
-let b = rpc.spawn("skein", {"args": ["worker.ski"]});
+let a = rpc.spawn("ski", {"args": ["worker.ski"]});
+let b = rpc.spawn("ski", {"args": ["worker.ski"]});
 let pool = rpc.pool([a, b]);
 
 pool is RpcClient;   // true
@@ -6278,7 +6278,7 @@ func point_sort(base: *Point, n: usize, cmp: Compare) retains cmp;
 
 ```text
 // 插件导出唯一符号：
-// const skein_module *skein_module_descriptor(void);
+// const ski_module *ski_module_descriptor(void);
 
 import std;
 
@@ -6290,20 +6290,20 @@ example.math.add(1, 2);
 example.math.ANSWER;
 ```
 
-- 插件只包含 `skein_module.h`，不链接解释器符号；
-- `skein_api` 由 host 通过 `init` 传入，值以 opaque handle 传递；
-- `skein_api` v1 追加了 `new_list` / `new_dict` / `as_userdata`；使用新字段前
+- 插件只包含 `ski_module.h`，不链接解释器符号；
+- `ski_api` 由 host 通过 `init` 传入，值以 opaque handle 传递；
+- `ski_api` v1 追加了 `new_list` / `new_dict` / `as_userdata`；使用新字段前
   应检查 `size`，旧 host 的 ABI 表会更短；
 - ABI v2 追加了 `call_task` / `task_cancelled`；ABI v5 将 `call_task` 原地
   改名为 `call_async`，并只接受 `abi_version == 5`，v1–v4 模块需要重新编译。
   使用 v2 及以后字段前检查
-  `api->size >= offsetof(skein_api, task_cancelled) + sizeof(api->task_cancelled)`；
+  `api->size >= offsetof(ski_api, task_cancelled) + sizeof(api->task_cancelled)`；
   ABI v3 追加了 `new_string_len`，从 `(data, len)` 构造字符串（输入不必 NUL
   结尾，内嵌 NUL 会存入值缓冲；但脚本字符串操作仍是 UTF-8 语义），检查
-  `api->size >= offsetof(skein_api, new_string_len) + sizeof(api->new_string_len)`；
+  `api->size >= offsetof(ski_api, new_string_len) + sizeof(api->new_string_len)`；
   ABI v4 追加了 `post_callback` / `cancel_post_callback`：worker 线程可把 Ski
   函数投递到 owner 线程执行，参数被复制，投递可用 id 撤销；检查
-  `api->size >= offsetof(skein_api, cancel_post_callback) + sizeof(api->cancel_post_callback)`；
+  `api->size >= offsetof(ski_api, cancel_post_callback) + sizeof(api->cancel_post_callback)`；
 - 静态绑定在启动时注册，动态插件通过 `std.native.load` 加载；
 - `std.native.unload(name)` 只移除注册表；已存在的绑定函数/userdata 会继续持有
   模块引用，最后一份引用释放时才调用 `fini` 并 `dlclose`；静态模块不能卸载；
@@ -6323,31 +6323,31 @@ example.math.ANSWER;
 等待，也可以用 `std.task.cancel(t)` 取消：
 
 ```c
-struct job { int64_t input, output; skein_value *task; skein_context *ctx; };
+struct job { int64_t input, output; ski_value *task; ski_context *ctx; };
 
 static void work(void *data) {          /* 工作线程：只能处理裸 C 数据 */
     struct job *job = data;
     job->output = job->input * 2;
 }
-static skein_value *finish(skein_context *ctx, void *data) {
-    struct job *job = data;             /* owner 线程：可以用 skein_api */
+static ski_value *finish(ski_context *ctx, void *data) {
+    struct job *job = data;             /* owner 线程：可以用 ski_api */
     return g_api->new_int(ctx, job->output);
 }
 static void destroy(void *data) { free(data); }
 
-static skein_status twice_async(skein_context *ctx,
-                                const skein_value *const *args, size_t argc,
-                                skein_value **result) {
+static ski_status twice_async(ski_context *ctx,
+                                const ski_value *const *args, size_t argc,
+                                ski_value **result) {
     struct job *job = calloc(1, sizeof(*job));
     g_api->as_int(args[0], &job->input);
     *result = g_api->call_async(ctx, work, finish, destroy, job);
     job->task = g_api->dup_value(ctx, *result);
     job->ctx = ctx;
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 ```
 
-`work` 运行在 worker 线程，**不得调用任何 `skein_api` 函数**（值 API 不是线程
+`work` 运行在 worker 线程，**不得调用任何 `ski_api` 函数**（值 API 不是线程
 安全的）；需要轮询取消时调用 `g_api->task_cancelled(job->ctx, job->task)`。
 `finish` 和 `destroy` 在 owner 线程执行，由事件循环泵（`fiber_pump`）驱动，
 因此 `finish` 创建的 userdata 仍持有插件引用。`call_async` 立即返回 task，

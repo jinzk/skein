@@ -26,7 +26,7 @@
 #include "symbol.h"
 #include "task.h"
 #include "vm.h"
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
 #include "ffi_module.h"
 #endif
 
@@ -1807,7 +1807,7 @@ void worker_thread_main(
                 eval_capture_snapshot snapshot;
                 eval_capture_begin(snapshot);
                 struct value_t *result =
-                    skein_call_function(handler, {payload});
+                    ski_call_function(handler, {payload});
                 payload = nullptr;
                 if (result && is_task_value(result)) {
                     task_ptr task;
@@ -2482,14 +2482,14 @@ struct value_t *thread_error_envelope(struct value_t *error) {
     return envelope;
 }
 
-static void collect_upvalue_use(const skein::bc::Proto &proto,
+static void collect_upvalue_use(const ski::bc::Proto &proto,
                                 std::vector<bool> &used) {
-    for (const skein::bc::Instr &ins : proto.code) {
-        switch ((skein::bc::Op)ins.op) {
-            case skein::bc::Op::LoadUpvalue:
-            case skein::bc::Op::StoreUpvalue:
-            case skein::bc::Op::CompoundUpvalue:
-            case skein::bc::Op::IncDecUpvalue:
+    for (const ski::bc::Instr &ins : proto.code) {
+        switch ((ski::bc::Op)ins.op) {
+            case ski::bc::Op::LoadUpvalue:
+            case ski::bc::Op::StoreUpvalue:
+            case ski::bc::Op::CompoundUpvalue:
+            case ski::bc::Op::IncDecUpvalue:
                 if (ins.b < used.size())
                     used[ins.b] = true;
                 break;
@@ -2509,24 +2509,24 @@ static void collect_upvalue_use(const skein::bc::Proto &proto,
      * A nested closure may be the only user of an upvalue.  The enclosing
      * bytecode still has to transfer it so the closure can capture it.
      */
-    for (const skein::bc::Constant &constant : proto.consts) {
-        if (constant.kind != skein::bc::ConstantKind::Function ||
+    for (const ski::bc::Constant &constant : proto.consts) {
+        if (constant.kind != ski::bc::ConstantKind::Function ||
             !constant.function)
             continue;
         std::vector<std::string> nested_names;
-        skein_vm_collect_nested_upvalue_names(constant.function, nested_names);
+        ski_vm_collect_nested_upvalue_names(constant.function, nested_names);
         for (const std::string &name : nested_names)
             note_name(name);
     }
-    for (const skein::bc::Instr &ins : proto.code) {
-        switch ((skein::bc::Op)ins.op) {
-            case skein::bc::Op::LoadName:
-            case skein::bc::Op::StoreName:
-            case skein::bc::Op::CompoundName:
-            case skein::bc::Op::IncDecName:
+    for (const ski::bc::Instr &ins : proto.code) {
+        switch ((ski::bc::Op)ins.op) {
+            case ski::bc::Op::LoadName:
+            case ski::bc::Op::StoreName:
+            case ski::bc::Op::CompoundName:
+            case ski::bc::Op::IncDecName:
                 if (ins.b < proto.consts.size()) {
-                    const skein::bc::Constant &constant = proto.consts[ins.b];
-                    if (constant.kind == skein::bc::ConstantKind::Name)
+                    const ski::bc::Constant &constant = proto.consts[ins.b];
+                    if (constant.kind == ski::bc::ConstantKind::Name)
                         note_name(constant.name);
                 }
                 break;
@@ -2534,16 +2534,16 @@ static void collect_upvalue_use(const skein::bc::Proto &proto,
                 break;
         }
     }
-    for (const skein::bc::IndexDesc &index : proto.index_ops) {
-        if (index.base_kind == skein::bc::IndexBaseKind::Upvalue &&
+    for (const ski::bc::IndexDesc &index : proto.index_ops) {
+        if (index.base_kind == ski::bc::IndexBaseKind::Upvalue &&
             index.base_index < used.size())
             used[index.base_index] = true;
-        else if (index.base_kind == skein::bc::IndexBaseKind::Name)
+        else if (index.base_kind == ski::bc::IndexBaseKind::Name)
             note_name(index.base_name);
     }
 }
 
-static void collect_global_names(const skein::bc::Proto &proto,
+static void collect_global_names(const ski::bc::Proto &proto,
                                  std::vector<std::string> &names) {
     std::unordered_set<std::string> seen;
     auto note = [&](const std::string &name) {
@@ -2552,15 +2552,15 @@ static void collect_global_names(const skein::bc::Proto &proto,
         if (seen.insert(name).second)
             names.push_back(name);
     };
-    for (const skein::bc::Instr &ins : proto.code) {
-        switch ((skein::bc::Op)ins.op) {
-            case skein::bc::Op::LoadGlobal:
-            case skein::bc::Op::StoreGlobal:
-            case skein::bc::Op::CompoundGlobal:
-            case skein::bc::Op::IncDecGlobal:
+    for (const ski::bc::Instr &ins : proto.code) {
+        switch ((ski::bc::Op)ins.op) {
+            case ski::bc::Op::LoadGlobal:
+            case ski::bc::Op::StoreGlobal:
+            case ski::bc::Op::CompoundGlobal:
+            case ski::bc::Op::IncDecGlobal:
                 if (ins.b < proto.consts.size()) {
-                    const skein::bc::Constant &constant = proto.consts[ins.b];
-                    if (constant.kind == skein::bc::ConstantKind::Name)
+                    const ski::bc::Constant &constant = proto.consts[ins.b];
+                    if (constant.kind == ski::bc::ConstantKind::Name)
                         note(constant.name);
                 }
                 break;
@@ -2568,8 +2568,8 @@ static void collect_global_names(const skein::bc::Proto &proto,
                 break;
         }
     }
-    for (const skein::bc::IndexDesc &index : proto.index_ops) {
-        if (index.base_kind == skein::bc::IndexBaseKind::Global)
+    for (const ski::bc::IndexDesc &index : proto.index_ops) {
+        if (index.base_kind == ski::bc::IndexBaseKind::Global)
             note(index.base_name);
     }
 }
@@ -2968,9 +2968,9 @@ struct thread_payload_builder {
             out.function = existing->second;
             return true;
         }
-        skein::bc::ProtoPtr proto;
+        ski::bc::ProtoPtr proto;
         std::string prepare_error;
-        if (!skein_vm_prepare_thread_helper(value, proto, prepare_error)) {
+        if (!ski_vm_prepare_thread_helper(value, proto, prepare_error)) {
             error = prepare_error;
             return false;
         }
@@ -2978,7 +2978,7 @@ struct thread_payload_builder {
             std::make_shared<thread_transfer_function>();
         payload->name = def->code->name;
         payload->proto = std::move(proto);
-        if (!skein_vm_prepare_function_defaults(def, payload, prepare_error)) {
+        if (!ski_vm_prepare_function_defaults(def, payload, prepare_error)) {
             error = std::string(what ? what : "function") + ": " +
                     prepare_error;
             return false;
@@ -2996,7 +2996,7 @@ struct thread_payload_builder {
     bool fill_captures(
         const std::shared_ptr<thread_transfer_function> &payload,
         const std::shared_ptr<function_def> &def) {
-        const skein::bc::Proto &proto = *payload->proto;
+        const ski::bc::Proto &proto = *payload->proto;
         std::vector<bool> used(proto.upvalues.size(), false);
         collect_upvalue_use(proto, used);
         payload->captures.assign(proto.upvalues.size(),
@@ -3051,7 +3051,7 @@ struct thread_payload_builder {
 
     bool collect_imports(
         const std::shared_ptr<thread_transfer_function> &payload) {
-        for (const skein::bc::ImportDesc &import : payload->proto->imports) {
+        for (const ski::bc::ImportDesc &import : payload->proto->imports) {
             if (import.path.empty() || import.path == "std")
                 continue;
             std::string key;
@@ -3096,8 +3096,8 @@ struct thread_payload_builder {
         std::shared_ptr<thread_transfer_function> &payload,
         std::vector<std::pair<std::string, thread_transfer_value>> &out,
         std::vector<thread_transfer_module> &out_modules) {
-        skein::bc::ProtoPtr proto;
-        if (!skein_vm_prepare_thread_proto(entry, proto, error))
+        ski::bc::ProtoPtr proto;
+        if (!ski_vm_prepare_thread_proto(entry, proto, error))
             return false;
         const func_value_t *function = (const func_value_t *)entry;
         const std::shared_ptr<function_def> &def = function->def;
@@ -3143,16 +3143,16 @@ void thread_proto_entry_main(
 
     package_install_default_std();
     std::shared_ptr<thread_transfer_context> transfer_context =
-        skein_vm_thread_transfer_context_create();
+        ski_vm_thread_transfer_context_create();
     std::string setup_error;
-    if (!skein_vm_apply_thread_types(transfer_context, types, setup_error))
+    if (!ski_vm_apply_thread_types(transfer_context, types, setup_error))
         setup_error = "types: " + setup_error;
     types.clear();
     if (setup_error.empty()) {
         for (auto &item : modules) {
             struct value_t *value = nullptr;
             std::string error;
-            if (!skein_vm_materialize_thread_value(transfer_context, item.value,
+            if (!ski_vm_materialize_thread_value(transfer_context, item.value,
                                                    value, error)) {
                 setup_error = "module " + item.path + ": " + error;
                 break;
@@ -3168,7 +3168,7 @@ void thread_proto_entry_main(
         for (auto &item : globals) {
             struct value_t *value = nullptr;
             std::string error;
-            if (!skein_vm_materialize_thread_value(
+            if (!ski_vm_materialize_thread_value(
                     transfer_context, item.second, value, error)) {
                 setup_error = "global " + item.first + ": " + error;
                 break;
@@ -3189,11 +3189,11 @@ void thread_proto_entry_main(
         entry_value.kind = thread_transfer_value::Kind::Function;
         entry_value.function = std::move(entry);
         struct value_t *function = nullptr;
-        if (!skein_vm_materialize_thread_value(transfer_context, entry_value,
+        if (!ski_vm_materialize_thread_value(transfer_context, entry_value,
                                                function, call_error)) {
             call_error = "thread entry: " + call_error;
         } else {
-            result = skein_call_function(function, {argument});
+            result = ski_call_function(function, {argument});
             call_started = true;
             freeval(function);
         }
@@ -3248,20 +3248,20 @@ void thread_entry_main(
     std::shared_ptr<const thread_env_snapshot> env_snapshot) {
     thread_env_install(env_snapshot);
     thread_runtime_enter();
-    struct skein_context hooks = {
+    struct ski_context hooks = {
         pool_worker_call,
         pool_worker_call_builtin,
         pool_worker_call_builtin_raw,
         runtime_error_report,
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
         ffi::background_drain,
 #else
         nullptr,
 #endif
     };
-    skein::native_async::install(&hooks);
-    skein_context_set(&hooks);
-    skein_vm_set_enabled(false);
+    ski::native_async::install(&hooks);
+    ski_context_set(&hooks);
+    ski_vm_set_enabled(false);
     g_interactive = false;
     g_show_prompt = false;
 
@@ -3299,7 +3299,7 @@ void thread_entry_main(
         eval_capture_snapshot snapshot;
         eval_capture_begin(snapshot);
         struct value_t *result =
-            skein_call_function(handler, {argument});
+            ski_call_function(handler, {argument});
         argument = nullptr;
         if (result && is_task_value(result)) {
             task_ptr task;
@@ -3347,7 +3347,7 @@ void thread_entry_main(
 
     eval_run_root_defers();
     fiber_disable_generator_warnings();
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
     ffi::background_discard_owned();
 #endif
     task_shutdown();
@@ -3355,10 +3355,10 @@ void thread_entry_main(
     event_loop_shutdown();
     ast_thread_shutdown();
     ref_shutdown();
-    skein_vm_stats_merge_thread();
-    skein_vm_shutdown();
+    ski_vm_stats_merge_thread();
+    ski_vm_shutdown();
     set_active_eval_context(nullptr);
-    skein_context_set(nullptr);
+    ski_context_set(nullptr);
     context.reset();
     value_runtime_thread_shutdown();
     thread_runtime_leave();
@@ -3429,9 +3429,9 @@ struct value_t *thread_spawn_script(
         if (!get_message_state(injected, spawn_message))
             return nullptr;
     }
-    if (!skein_vm_prepare_value_methods(spawn_message->payload) ||
+    if (!ski_vm_prepare_value_methods(spawn_message->payload) ||
         (spawn_message->handles &&
-         !skein_vm_prepare_value_methods(spawn_message->handles))) {
+         !ski_vm_prepare_value_methods(spawn_message->handles))) {
         yyerror("std.thread.spawn_script: cannot prepare custom key methods");
         return nullptr;
     }
@@ -3501,9 +3501,9 @@ static struct value_t *thread_spawn_payload(
     struct value_t *message, const char *what) {
     std::shared_ptr<message_state> message_payload;
     if (get_message_state(message, message_payload) &&
-        (!skein_vm_prepare_value_methods(message_payload->payload) ||
+        (!ski_vm_prepare_value_methods(message_payload->payload) ||
          (message_payload->handles &&
-          !skein_vm_prepare_value_methods(message_payload->handles)))) {
+          !ski_vm_prepare_value_methods(message_payload->handles)))) {
         yyerror("%s: cannot prepare custom key methods", what);
         return nullptr;
     }
@@ -3551,7 +3551,7 @@ struct value_t *thread_spawn_function(
         return nullptr;
     }
     std::vector<thread_transfer_type> types;
-    if (!skein_vm_collect_thread_types(entry, globals, modules, types,
+    if (!ski_vm_collect_thread_types(entry, globals, modules, types,
                                        builder.error)) {
         yyerror("std.thread.spawn_function: %s", builder.error.c_str());
         return nullptr;
@@ -3589,7 +3589,7 @@ struct value_t *thread_spawn_entry(
     std::vector<thread_transfer_module> modules;
     std::vector<thread_transfer_type> types;
     std::string error;
-    if (!skein_vm_deserialize_thread_payload(bytes, entry, globals, modules,
+    if (!ski_vm_deserialize_thread_payload(bytes, entry, globals, modules,
                                              types, error)) {
         yyerror("std.thread.spawn_entry: %s", error.c_str());
         return nullptr;
@@ -3612,7 +3612,7 @@ struct value_t *thread_spawn_source(
     std::vector<fs::path> directories;
     const std::string cwd = thread_cwd();
     if (!cwd.empty())
-        directories.emplace_back(skein::path_from_utf8(cwd));
+        directories.emplace_back(ski::path_from_utf8(cwd));
     std::error_code fs_error;
     fs::path temp_dir = fs::temp_directory_path(fs_error);
     if (!fs_error && !temp_dir.empty())
@@ -3629,9 +3629,9 @@ struct value_t *thread_spawn_source(
             const unsigned long long id =
                 source_counter.fetch_add(1, std::memory_order_relaxed);
             path = directory /
-                   ("skein-thread-source-" + std::to_string(id) +
+                   ("ski-thread-source-" + std::to_string(id) +
                     ".ski");
-            if (platform_write_file(skein::path_to_utf8(path), source, false,
+            if (platform_write_file(ski::path_to_utf8(path), source, false,
                                     write_error))
                 break;
             path.clear();
@@ -3646,7 +3646,7 @@ struct value_t *thread_spawn_source(
     }
 
     std::vector<struct value_t *> spawn_args;
-    const std::string path_text = skein::path_to_utf8(path);
+    const std::string path_text = ski::path_to_utf8(path);
     spawn_args.push_back(newstrval(path_text.c_str()));
     spawn_args.push_back(dupval(args[1]));
     if (args.size() == 3)
@@ -4070,7 +4070,7 @@ bool thread_entry_encode(struct value_t *value, std::string &bytes,
         error = builder.error;
         return false;
     }
-    return skein_vm_serialize_thread_payload(entry, globals, modules, bytes,
+    return ski_vm_serialize_thread_payload(entry, globals, modules, bytes,
                                              error);
 }
 
@@ -4082,7 +4082,7 @@ bool thread_run_entry_blocking(const std::string &bytes,
     std::vector<std::pair<std::string, thread_transfer_value>> globals;
     std::vector<thread_transfer_module> modules;
     std::vector<thread_transfer_type> types;
-    if (!skein_vm_deserialize_thread_payload(bytes, entry, globals, modules,
+    if (!ski_vm_deserialize_thread_payload(bytes, entry, globals, modules,
                                              types, error))
         return false;
     struct value_t *argument = dupval(message);
@@ -4146,7 +4146,7 @@ bool thread_run_entry_request(const std::string &request,
     }
     std::string payload_bytes = request.substr(pos, payload_size);
     struct value_t *payload = nullptr;
-    if (!skein_vm_deserialize_message_payload(payload_bytes, payload, error))
+    if (!ski_vm_deserialize_message_payload(payload_bytes, payload, error))
         return false;
     std::shared_ptr<message_state> message_state = make_message_state();
     message_state->payload = payload;
@@ -4158,7 +4158,7 @@ bool thread_run_entry_request(const std::string &request,
     freeval(message);
     if (!ok)
         return false;
-    ok = skein_vm_serialize_message_payload(envelope, result, error);
+    ok = ski_vm_serialize_message_payload(envelope, result, error);
     freeval(envelope);
     return ok;
 }
@@ -4172,7 +4172,7 @@ struct value_t *thread_message_payload(struct value_t *message) {
 
 namespace {
 thread_local std::unique_ptr<eval_context> worker_runtime_context;
-thread_local skein_context worker_runtime_hooks;
+thread_local ski_context worker_runtime_hooks;
 }
 
 bool thread_worker_begin(bool worker_vm, std::string &error) {
@@ -4182,14 +4182,14 @@ bool thread_worker_begin(bool worker_vm, std::string &error) {
     worker_runtime_hooks.call_builtin = pool_worker_call_builtin;
     worker_runtime_hooks.call_builtin_raw = pool_worker_call_builtin_raw;
     worker_runtime_hooks.error = runtime_error_report;
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
     worker_runtime_hooks.drain_background = ffi::background_drain;
 #else
     worker_runtime_hooks.drain_background = nullptr;
 #endif
-    skein::native_async::install(&worker_runtime_hooks);
-    skein_context_set(&worker_runtime_hooks);
-    skein_vm_set_enabled(worker_vm);
+    ski::native_async::install(&worker_runtime_hooks);
+    ski_context_set(&worker_runtime_hooks);
+    ski_vm_set_enabled(worker_vm);
     g_interactive = false;
     g_show_prompt = false;
     worker_runtime_context = std::make_unique<eval_context>();
@@ -4203,7 +4203,7 @@ bool thread_worker_begin(bool worker_vm, std::string &error) {
 void thread_worker_end() {
     eval_run_root_defers();
     fiber_disable_generator_warnings();
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
     ffi::background_discard_owned();
 #endif
     task_shutdown();
@@ -4211,10 +4211,10 @@ void thread_worker_end() {
     event_loop_shutdown();
     ast_thread_shutdown();
     ref_shutdown();
-    skein_vm_stats_merge_thread();
-    skein_vm_shutdown();
+    ski_vm_stats_merge_thread();
+    ski_vm_shutdown();
     set_active_eval_context(nullptr);
-    skein_context_set(nullptr);
+    ski_context_set(nullptr);
     worker_runtime_context.reset();
     package_clear_import_seeds();
     value_runtime_thread_shutdown();

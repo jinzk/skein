@@ -1,5 +1,5 @@
-#ifndef SKEIN_BINDGEN_STRICT_H
-#define SKEIN_BINDGEN_STRICT_H
+#ifndef SKI_BINDGEN_STRICT_H
+#define SKI_BINDGEN_STRICT_H
 
 int strict_unused(int value);
 void __vectorcall strict_vectorcall(int value);

@@ -1,5 +1,5 @@
-#ifndef SKEIN_VALUE_RUNTIME_H
-#define SKEIN_VALUE_RUNTIME_H
+#ifndef SKI_VALUE_RUNTIME_H
+#define SKI_VALUE_RUNTIME_H
 
 #include "symbol.h"
 #include "valuetype.h"

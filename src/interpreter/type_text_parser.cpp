@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 namespace {
 
@@ -339,4 +339,4 @@ bool parse_type_list_text(const std::string &text, const char *source,
 }
 
 } // namespace typecheck
-} // namespace skein
+} // namespace ski

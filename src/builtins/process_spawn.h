@@ -1,5 +1,5 @@
-#ifndef SKEIN_PROCESS_SPAWN_H
-#define SKEIN_PROCESS_SPAWN_H
+#ifndef SKI_PROCESS_SPAWN_H
+#define SKI_PROCESS_SPAWN_H
 
 #include "valuetype.h"
 

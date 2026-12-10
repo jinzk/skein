@@ -449,7 +449,7 @@ package kv {
   func _resolve_options(who, options) {
     let opts = _check_options(
       who, options, ["table", "busy_timeout_ms"]);
-    let table = std.dict.get(opts, "table", "skein_kv");
+    let table = std.dict.get(opts, "table", "ski_kv");
     if (!_valid_table(table)) {
       _fail("kv.invalid_table", "std.kv table must be a valid identifier");
     }

@@ -1,5 +1,5 @@
-#ifndef SKEIN_SOURCE_ENCODING_H
-#define SKEIN_SOURCE_ENCODING_H
+#ifndef SKI_SOURCE_ENCODING_H
+#define SKI_SOURCE_ENCODING_H
 
 #include <string>
 

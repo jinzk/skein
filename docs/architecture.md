@@ -41,7 +41,7 @@ L0  platform          src/platform/：OS 原语（文件/时间/线程/进程/so
 - `L1 runtime` 不得 include `eval.h` / `ast.h` / `parser.hpp` / `package.h` / `repl.h` / `builtins.h`；
 - `L1 runtime` 的错误通过 `runtime_error.cpp` 的 `yyerror` hook 上报，不依赖 diagnostics/eval；
 - `L1 runtime` 不得直接调用 `call_value_args` / `eval_ctx()`；
-- `L2 interpreter` 通过 `skein_context` 的 hook 调用 builtins；
+- `L2 interpreter` 通过 `ski_context` 的 hook 调用 builtins；
 - `L3 builtins` 可以依赖 `L2`（错误上报、回调），并通过 hook 回调用户函数；
 - 可选模块只能依赖 `L1`/`L2` 的公开内部接口，不得依赖 `L4`。
 
@@ -114,19 +114,19 @@ fast path。
 | 内部 ABI | interpreter、核心 builtins、静态模块 | C++（`value_t*`、`std::vector`） | 与源码版本强绑定 |
 | 外部 ABI | 插件、嵌入、潜在 AOT | 纯 C、opaque handle、固定宽度整数 | v1 只追加字段，使用前检查 `size` |
 
-内部 ABI 保留 `value_t*` 和 `dupval/freeval` 的性能；外部 ABI 使用 `skein_value*` 不透明句柄，不暴露 C++ 类型。
+内部 ABI 保留 `value_t*` 和 `dupval/freeval` 的性能；外部 ABI 使用 `ski_value*` 不透明句柄，不暴露 C++ 类型。
 
 ## 4. 文件归属
 
 | 层 | 目录 | 内容 |
 |---|---|---|
-| L1 runtime | `src/runtime/` | `valuetype.*`、`value_ops.*`、`dict.*`、`structtype.*`、`symbol.*`、`cycle.*`、`serialization.*`、`typeinfo.*`、`json.*`、`format.*`、`encoding.*`、`unicode.*`、`unicode_ident.*`、`stdio_stream.*`、`runtime_context.*`、`runtime_error.*`、`tensor.*`、`tensor_kernels.*`、`tensor_ops.*`、`tensor_simd.*`、`tensor_linalg.*`、`skein_module.h`、`binding_registry.*`、`builtin_ids.h` |
+| L1 runtime | `src/runtime/` | `valuetype.*`、`value_ops.*`、`dict.*`、`structtype.*`、`symbol.*`、`cycle.*`、`serialization.*`、`typeinfo.*`、`json.*`、`format.*`、`encoding.*`、`unicode.*`、`unicode_ident.*`、`stdio_stream.*`、`runtime_context.*`、`runtime_error.*`、`tensor.*`、`tensor_kernels.*`、`tensor_ops.*`、`tensor_simd.*`、`tensor_linalg.*`、`ski_module.h`、`binding_registry.*`、`builtin_ids.h` |
 | L1 生成数据 | `src/runtime/data/` | `encoding_gb18030_data.inc`、`encoding_gbk_validity.inc`、`unicode_ident_data.inc`、`unicode_quickcheck.inc`、`unicode_case_data.inc` |
 | L2 interpreter | `src/interpreter/` | `tokens.l`、`parser.y`、`ast.*`、`ast_analysis.*`、`decorators.*`、`diagnostics.*`、`error_report.*`、`eval.*`、`eval_control.*`、`eval_call.*`、`eval_assign.*`、`eval_context.*`、`eval_helpers.h`、`value_runtime.*`、`bytecode.*`、`compiler.*`、`compiler_analysis.*`、`defer_validation.*`、`label_analysis.*`、`label_validation.*`、`vm.*`、`vm_state.h`、`vm_frame.*`、`vm_gc_roots.*`、`vm_slots.*`、`vm_bridge.*`、`vm_eval.h`、`gc.*`、`gc_roots.*`、`package.*`、`std_namespace.*`、`pattern.*`、`scopestack.*`、`structeval.*`、`fiber.*`、`generator.*`、`iter.*`、`async_support.*`、`task.*`、`event_loop.*`、`file_lock.*`、`native_artifact.*`、`completion_index.*`、`repl.*`、`repl_ui.*`、`source_encoding.*`、`analysis_mode.*`、`diag_collect.*`、`formatter.*`、`tool_analysis` 使用的 check-only 入口 |
 | L3 builtins | `src/builtins/` | `builtins.cpp`、`builtins_*.cpp`（math/meta/list/dict/string/convert/file/text/bytes/deque/heap/set）、`compress_builtin.*`、`compression.*`、`cookie.*`、`crypto_builtin.*`、`env_builtin.*`、`error.*`、`log.*`、`filetype.*`、`fs_extra.*`、`http.*`、`http1_parser.*`、`io.*`、`net.*`、`process_builtin.*`、`process_spawn.*`、`random_builtin.*`、`regex_builtin.*`、`result.*`、`time_builtin.*`、`websocket.*`、`worker_pool.*`、`tls.*`、`http2.*` |
 | L3 可选 FFI | `src/builtins/ffi/` | `ffi.cpp`、`ffi_types.*`、`ffi_value.*`、`ffi_marshal.*`、`ffi_callbacks.*`、`ffi_manifest.*`、`ffi_check.*`、`ffi_bindgen.*` |
 | L0 platform | `src/platform/` | `platform.h`、`platform_posix.cpp`、`platform_win.cpp`、`dynamic_library.*`、`runtime_state.*` |
-| 宿主 API | `src/engine/` | `skein_engine.h/.cpp`：嵌入 C API，组合 L2/L3 |
+| 宿主 API | `src/engine/` | `ski_engine.h/.cpp`：嵌入 C API，组合 L2/L3 |
 | L4 CLI | `src/app/` | `main.cpp`、`tools/`（`lint_tool.*`、`format_tool.*`、`lsp_tool.*`、`lsp/` 传输与服务器、`tool_analysis.*`） |
 
 说明：
@@ -134,7 +134,7 @@ fast path。
 - `repl.*`/`source_encoding.*` 暂时归入 L2，因为 lexer 的交互式读取直接依赖 REPL；后续可拆为独立的 input provider。`repl_ui.*` 只负责词法高亮和补全上下文，不依赖运行时，可独立单元测试。
 - `file_lock.*` 同时供 app 工具和运行时模块加载使用；运行时缓存锁是进程级共享锁，用来阻止 `mod clean` 删除正在读取的缓存。
 - `std.set` / `deque` / `heap` 的值类型在 L1，`std.lru` / `std.graph` / `std.arena` / `std.path` 等 `lib/std/*.ski` 包由 L2 的 package loader 加载；`route` / `web` 已迁入 `examples/web` module，由示例层加载。
-- 静态 native module 示例位于 `tests/native/example_binding.*`，仅在 `BUILD_TESTING` 下编译进测试用 `skein`，不计入生产 builtins 源码。
+- 静态 native module 示例位于 `tests/native/example_binding.*`，仅在 `BUILD_TESTING` 下编译进测试用 `ski`，不计入生产 builtins 源码。
 - `lib/std/internal/container_adapter.ski` 是私有嵌入源，只由 `src/interpreter/std_namespace.cpp` 解析，不进入公开 package 列表。
 - `std.regex` 依赖 PCRE2、`std.compress` 依赖 zlib/brotli、`std.net` 依赖 libuv、`std.tls` 依赖 OpenSSL、`std.http` 的 HTTP/2 后端依赖 nghttp2、`std.ffi` 依赖 libffi：都属于 L3 可选模块。
 - `std.db` 的 SQLite / PostgreSQL / MySQL / MariaDB 驱动分别依赖 sqlite3 / libpq / MariaDB Connector/C（或 libmysqlclient）；驱动通过 `db_internal.h` 的 C++ 接口静态链接，不跨越 native module ABI。
@@ -146,7 +146,7 @@ fast path。
 ### 5.1 运行时上下文
 
 ```cpp
-struct skein_context {
+struct ski_context {
     value_t *(*call)(value_t *callee, std::vector<value_t *> args);
     value_t *(*call_builtin)(int functype,
                              const std::vector<value_t *> &args);
@@ -154,8 +154,8 @@ struct skein_context {
                                  const std::vector<value_t *> &args);
 };
 
-skein_context *skein_context_current();
-void skein_context_set(skein_context *ctx);
+ski_context *ski_context_current();
+void ski_context_set(ski_context *ctx);
 ```
 
 - `call`：调用用户函数/闭包；由 interpreter 或潜在 AOT dispatcher 提供。
@@ -166,26 +166,26 @@ void skein_context_set(skein_context *ctx);
 
 ### 5.2 错误
 
-- `runtime_error.cpp` 提供 `yyerror`：格式化后转发到 `skein_context::error`；
+- `runtime_error.cpp` 提供 `yyerror`：格式化后转发到 `ski_context::error`；
 - interpreter 安装 `runtime_error_report`，负责源码位置、捕获错误和 diagnostics；
 - L1 不再依赖 diagnostics/eval；
-- 外部 ABI 使用 `skein_status` + `skein_engine_last_error_kind/message`；
+- 外部 ABI 使用 `ski_status` + `ski_engine_last_error_kind/message`；
 - 宿主嵌入 API 位于 `src/engine/`，见 [`embedding.md`](embedding.md)；
 - 不允许 C++ 异常跨外部 ABI。
 
 ### 5.3 模块注册（当前 ABI v5）
 
-> `skein_module` 当前 ABI 为 v5；权威定义见 `skein_module.h`，支持范围、生命周期和
+> `ski_module` 当前 ABI 为 v5；权威定义见 `ski_module.h`，支持范围、生命周期和
 > 兼容策略见 [`docs/ffi.md`](ffi.md)。下面是早期设计草案，字段以头文件为准。
 
 ```c
 typedef struct {
     const char *name;
     uint32_t abi_version;
-    skein_status (*init)(skein_context *ctx);
-    const skein_builtin *builtins;
+    ski_status (*init)(ski_context *ctx);
+    const ski_builtin *builtins;
     size_t builtin_count;
-} skein_module;
+} ski_module;
 ```
 
 - 核心 builtins 可以先使用内部 enum/表；
@@ -195,7 +195,7 @@ typedef struct {
 ### 5.4 值所有权
 
 - 内部：`value_t*` 由 `dupval/freeval` 管理；
-- 外部：`skein_value*` 为 opaque handle，runtime 拥有；参数借用、返回值 owned；
+- 外部：`ski_value*` 为 opaque handle，runtime 拥有；参数借用、返回值 owned；
 - 禁止跨外部 ABI 直接 `delete` 或修改 `value_t`。
 
 ## 6. 当前迁移状态
@@ -207,25 +207,25 @@ typedef struct {
 - graph 邻接表与批量构造；
 - fsm 内部表示与批量 run；
 - P5 易用性、P6 基准；
-- 静态库拆分：`skein_platform` / `skein_runtime` / `skein_bytecode` / `skein_value_runtime` / `skein_vm` / `skein_interpreter` / `skein_builtins` / `skein_engine` / `skein`；
+- 静态库拆分：`ski_platform` / `ski_runtime` / `ski_bytecode` / `ski_value_runtime` / `ski_vm` / `ski_interpreter` / `ski_builtins` / `ski_engine` / `ski`；
 - 源码按层落到 `src/platform` / `src/runtime` / `src/interpreter` / `src/builtins` / `src/engine` / `src/app`，include 目录按层收敛；
 - `builtins.cpp` 按内置域拆为 `builtins_*.cpp`，`eval.cpp` 拆出 `eval_control/ops/call/assign`；
-- `skein_context` 的 `call` / `call_builtin` / `call_builtin_raw` / `error` hook；
+- `ski_context` 的 `call` / `call_builtin` / `call_builtin_raw` / `error` hook；
 - `builtin_ids.h`、`runtime_state.*`、`runtime_error.*`、`value_ops.*`；
-- `skein_engine` 宿主嵌入 C API（`src/engine/`），见 `docs/embedding.md`；
+- `ski_engine` 宿主嵌入 C API（`src/engine/`），见 `docs/embedding.md`；
 - FFI Beta：类型/布局/marshal/回调/manifest/bindgen/原生模块，见 `docs/ffi.md`；
 - `tools/check_boundaries.py` 与 CTest `boundary_check_test`；
 - 字节码 VM：`src/interpreter/bytecode.*`、`compiler.*`、`vm.*`，
   默认启用，`--no-vm` / `SKI_VM=0` 可切回 AST；编译失败时整条语句或
-  函数回退 AST，并由 CTest `skein_vm_tests` 做差分验证；
+  函数回退 AST，并由 CTest `ski_vm_tests` 做差分验证；
 - 运行期执行状态与 AST 解耦：`function_code` 不持有 AST / VM 缓存，
   函数体、默认参数和参数 pattern AST 位于 L2 side table；
-- `runtime_link_test` 只链接 `skein_runtime`，守住 L1 边界；
-- `skein_bytecode` 只依赖 `skein_runtime`，`bytecode_verifier_test`
+- `runtime_link_test` 只链接 `ski_runtime`，守住 L1 边界；
+- `ski_bytecode` 只依赖 `ski_runtime`，`bytecode_verifier_test`
   只链接该 target；
-- `skein_value_runtime` 承载 value/symbol/index helper、control
+- `ski_value_runtime` 承载 value/symbol/index helper、control
   原语、eval_context 与 scope/symbol 表，不依赖 AST/evaluator；
-- `skein_vm` 只依赖 `skein_bytecode` / `skein_value_runtime`，执行器通过
+- `ski_vm` 只依赖 `ski_bytecode` / `ski_value_runtime`，执行器通过
   `vm_host.h` 注入 fiber/package/struct/pattern 与求值调用，编译和
   fallback 仍由 `vm_bridge.cpp` 负责；
 - `vm.cpp` 不再 include `ast.h` / `compiler.h` / `eval.h` /
@@ -252,13 +252,13 @@ typedef struct {
 
 ## 7. 验收标准
 
-- `skein_runtime` 可单独链接（依赖 `skein_platform` / `utf8proc`），不依赖 `eval.o` / `parser.o` / `main.o`；
-- `skein_bytecode` 只依赖 runtime，不依赖 interpreter/builtins；
-- `skein_value_runtime` 只依赖 runtime，不依赖 AST/evaluator；
-- `skein_vm` 只依赖 bytecode + value runtime，不依赖 interpreter/builtins；
+- `ski_runtime` 可单独链接（依赖 `ski_platform` / `utf8proc`），不依赖 `eval.o` / `parser.o` / `main.o`；
+- `ski_bytecode` 只依赖 runtime，不依赖 interpreter/builtins；
+- `ski_value_runtime` 只依赖 runtime，不依赖 AST/evaluator；
+- `ski_vm` 只依赖 bytecode + value runtime，不依赖 interpreter/builtins；
 - `vm_link_test` 只链接 VM 执行器依赖并执行最小 Proto；
-- `skein_interpreter` 只依赖 runtime + bytecode + value runtime + platform + libuv/Boost；
-- `skein_builtins` 依赖 interpreter，但 interpreter 不反向依赖 builtins；
+- `ski_interpreter` 只依赖 runtime + bytecode + value runtime + platform + libuv/Boost；
+- `ski_builtins` 依赖 interpreter，但 interpreter 不反向依赖 builtins；
 - 关闭所有可选模块后，core + interpreter + CLI 仍可构建并通过核心测试；
 - L1 源文件不 include `eval.h` / `eval_context.h` / `eval_helpers.h` / `ast.h` / `parser.hpp` / `package.h` / `repl.h` / `builtins.h` / `diagnostics.h`；
 - 各 CMake target 的 include 目录限定为本层及以下层，反向引用在编译期失败；

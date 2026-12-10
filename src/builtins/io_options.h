@@ -1,5 +1,5 @@
-#ifndef SKEIN_IO_OPTIONS_H
-#define SKEIN_IO_OPTIONS_H
+#ifndef SKI_IO_OPTIONS_H
+#define SKI_IO_OPTIONS_H
 
 #include "dict.h"
 #include "valuetype.h"

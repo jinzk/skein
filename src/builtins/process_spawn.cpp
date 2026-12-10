@@ -79,7 +79,7 @@ struct process_pipe {
     pipe_async_op *pending_write = nullptr;
 };
 
-struct pipe_async_op : skein_async::state {
+struct pipe_async_op : ski_async::state {
     std::shared_ptr<process_resource> process;
     process_pipe *pipe = nullptr;
     bool is_write = false;
@@ -206,7 +206,7 @@ bool process_child_pids(long long pid, std::vector<long long> &children) {
     fs::directory_iterator it("/proc", error);
     fs::directory_iterator end;
     while (!error && it != end) {
-        const std::string name = skein::path_to_utf8(it->path().filename());
+        const std::string name = ski::path_to_utf8(it->path().filename());
         const bool numeric =
             !name.empty() &&
             std::all_of(name.begin(), name.end(), [](unsigned char ch) {
@@ -295,13 +295,13 @@ void close_pipe(process_pipe *pipe) {
         pipe_async_op *op = pipe->pending_read;
         pipe->pending_read = nullptr;
         op->pipe = nullptr;
-        skein_async::async_fail(op, "read_async: pipe closed");
+        ski_async::async_fail(op, "read_async: pipe closed");
     }
     if (pipe->pending_write) {
         pipe_async_op *op = pipe->pending_write;
         pipe->pending_write = nullptr;
         op->pipe = nullptr;
-        skein_async::async_fail(op, "write_async: pipe closed");
+        ski_async::async_fail(op, "write_async: pipe closed");
     }
     if (!uv_is_closing((uv_handle_t *)&pipe->handle))
         uv_close((uv_handle_t *)&pipe->handle, nullptr);
@@ -379,13 +379,13 @@ void on_pipe_read(uv_stream_t *stream, ssize_t nread,
         uv_read_stop(stream);
         op->pipe = nullptr;
         if (op->status < 0) {
-            skein_async::async_fail(
+            ski_async::async_fail(
                 op, std::string("read_async: ") +
                         uv_strerror(op->status));
         } else if (op->eof && op->result.empty()) {
-            skein_async::async_complete(op, newnull());
+            ski_async::async_complete(op, newnull());
         } else {
-            skein_async::async_complete(
+            ski_async::async_complete(
                 op, newbytesval(std::move(op->result)));
         }
         return;
@@ -431,10 +431,10 @@ void on_pipe_write(uv_write_t *request, int status) {
             return;
         }
         if (status < 0) {
-            skein_async::async_fail(
+            ski_async::async_fail(
                 op, std::string("write_async: ") + uv_strerror(status));
         } else {
-            skein_async::async_complete(
+            ski_async::async_complete(
                 op, newintval((long long)op->write_data.size()));
         }
         return;
@@ -575,9 +575,9 @@ value_t *pipe_read_async(process_pipe *pipe,
     }
     pipe_async_op *op = new pipe_async_op;
     task_ptr task;
-    if (!skein_async::prepare_async(
+    if (!ski_async::prepare_async(
             op, task, timeout_ms,
-            skein_async::async_timeout_error("read_async", timeout_ms))) {
+            ski_async::async_timeout_error("read_async", timeout_ms))) {
         delete op;
         error = "read_async: cannot initialize event loop";
         return nullptr;
@@ -604,7 +604,7 @@ value_t *pipe_read_async(process_pipe *pipe,
         pipe->pending_read = nullptr;
         pipe->reading = false;
         op->pipe = nullptr;
-        skein_async::async_fail(op, std::string("read_async: ") +
+        ski_async::async_fail(op, std::string("read_async: ") +
                                        uv_strerror(rc));
     }
     return new_task_value(std::move(task));
@@ -629,9 +629,9 @@ value_t *pipe_write_async(process_pipe *pipe,
     }
     pipe_async_op *op = new pipe_async_op;
     task_ptr task;
-    if (!skein_async::prepare_async(
+    if (!ski_async::prepare_async(
             op, task, timeout_ms,
-            skein_async::async_timeout_error("write_async", timeout_ms))) {
+            ski_async::async_timeout_error("write_async", timeout_ms))) {
         delete op;
         error = "write_async: cannot initialize event loop";
         return nullptr;
@@ -664,7 +664,7 @@ value_t *pipe_write_async(process_pipe *pipe,
         pipe->pending_write = nullptr;
         pipe->writing = false;
         op->pipe = nullptr;
-        skein_async::async_fail(op, std::string("write_async: ") +
+        ski_async::async_fail(op, std::string("write_async: ") +
                                        uv_strerror(rc));
     }
     return new_task_value(std::move(task));
@@ -937,7 +937,7 @@ value_t *spawn_entry_process(const value_t *entry, const value_t *message,
         return nullptr;
     }
     std::string payload_bytes;
-    if (!skein_vm_serialize_message_payload(payload, payload_bytes, error)) {
+    if (!ski_vm_serialize_message_payload(payload, payload_bytes, error)) {
         freeval(payload);
         return nullptr;
     }
@@ -1050,7 +1050,7 @@ value_t *read_process_encoded_result(value_t *process, long long timeout_ms) {
     freeval(status);
     value_t *envelope = nullptr;
     std::string error;
-    if (!skein_vm_deserialize_message_payload(bytes, envelope, error))
+    if (!ski_vm_deserialize_message_payload(bytes, envelope, error))
         return newerrorval("process", error.c_str());
     return envelope;
 }
@@ -1226,14 +1226,14 @@ value_t *call_process_spawn_builtin(
         /* libuv converts these narrow strings to UTF-16 on Windows, so reject
          * invalid UTF-8 before handing them over. */
         const bool utf8_ok =
-            skein::is_valid_utf8(file) && skein::is_valid_utf8(cwd) &&
+            ski::is_valid_utf8(file) && ski::is_valid_utf8(cwd) &&
             std::all_of(arguments.begin(), arguments.end(),
                         [](const std::string &item) {
-                            return skein::is_valid_utf8(item);
+                            return ski::is_valid_utf8(item);
                         }) &&
             std::all_of(environment.begin(), environment.end(),
                         [](const std::string &item) {
-                            return skein::is_valid_utf8(item);
+                            return ski::is_valid_utf8(item);
                         });
         if (!utf8_ok) {
             yyerror("%s: file, args, cwd, and env must be valid UTF-8", name);
@@ -1653,7 +1653,7 @@ void process_spawn_shutdown() {
     }
 
     /*
-     * Skein children treat SIGTERM as a drain request, so they may outlive a
+     * Ski children treat SIGTERM as a drain request, so they may outlive a
      * plain SIGTERM.  Wait for the drain deadline when one is configured and
      * use a short grace period otherwise, then force-kill whatever remains.
      */

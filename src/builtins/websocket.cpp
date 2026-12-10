@@ -27,7 +27,7 @@ namespace {
 const std::size_t WS_MAX_PAYLOAD = 16 * 1024 * 1024;
 const char *WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-using skein::builtins_internal::free_args;
+using ski::builtins_internal::free_args;
 
 value_t *call_io(int functype, std::vector<value_t *> args) {
     value_t *result = call_io_builtin(functype, args);
@@ -41,7 +41,7 @@ value_t *call_http(int functype, std::vector<value_t *> args) {
     return result;
 }
 
-using skein::builtins_internal::close_socket;
+using ski::builtins_internal::close_socket;
 
 value_t *await_task_value(value_t *task_value) {
     if (!task_value)
@@ -87,7 +87,7 @@ value_t *dict_get(value_t *dict, const char *key) {
     return NULL;
 }
 
-using skein::builtins_internal::lower_ascii;
+using ski::builtins_internal::lower_ascii;
 
 std::string header_value(value_t *headers, const char *name) {
     if (!headers || headers->type != T_dict)

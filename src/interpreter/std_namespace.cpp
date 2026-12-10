@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-namespace skein {
+namespace ski {
 namespace stdlib {
 namespace {
 
@@ -767,7 +767,7 @@ value_t *build_namespace_impl() {
             {"udp_recvfrom_async", B_net_udp_recvfrom_async},
             {"connection_registry", B_net_connection_registry},
         })));
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
     root->payload->items.push_back(std::make_pair(
         newstrval("_ffi"),
         builtin_module({
@@ -902,11 +902,11 @@ value_t *build_namespace_impl() {
             {"same_site", B_http_same_site},
             {"same_site_name", B_http_same_site_name},
             {"multipart", B_http_multipart},
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
             {"h2_session", B_http2_h2_session},
 #endif
         })));
-#ifdef SKEIN_ENABLE_DB
+#ifdef SKI_ENABLE_DB
     root->payload->items.push_back(std::make_pair(
         newstrval("_db"),
         builtin_module({
@@ -923,7 +923,7 @@ value_t *build_namespace_impl() {
             {"available", B_db_available},
         })));
 #endif
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
     root->payload->items.push_back(std::make_pair(
         newstrval("_tls"),
         builtin_module({
@@ -1098,4 +1098,4 @@ bool install_adapters(value_t *root, const adapter_parser &parse,
 }
 
 } // namespace stdlib
-} // namespace skein
+} // namespace ski

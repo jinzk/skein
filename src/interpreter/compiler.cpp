@@ -29,21 +29,21 @@
 
 namespace {
 
-using skein::bc::Constant;
-using skein::bc::ConstantKind;
-using skein::bc::Instr;
-using skein::bc::Op;
-using skein::bc::Proto;
-using skein::bc::ProtoPtr;
-using skein::bc::SourceLoc;
+using ski::bc::Constant;
+using ski::bc::ConstantKind;
+using ski::bc::Instr;
+using ski::bc::Op;
+using ski::bc::Proto;
+using ski::bc::ProtoPtr;
+using ski::bc::SourceLoc;
 
 std::string resolve_selective_type_source(const char *source,
                                           const char *name) {
     if (!source)
         return std::string();
     const auto source_it =
-        skein::typecheck::detail::g_selective_imports.find(source);
-    if (source_it == skein::typecheck::detail::g_selective_imports.end() ||
+        ski::typecheck::detail::g_selective_imports.find(source);
+    if (source_it == ski::typecheck::detail::g_selective_imports.end() ||
         !name)
         return source;
     const auto alias_it = source_it->second.find(name);
@@ -383,9 +383,9 @@ void optimize_proto(Proto &proto) {
 bool finalize_proto(Proto &proto, std::string &error) {
     optimize_proto(proto);
     proto.call_method_ic.assign(proto.code.size(),
-                                skein::bc::MethodCallCacheEntry{});
+                                ski::bc::MethodCallCacheEntry{});
     uint32_t max_stack = 0;
-    if (!skein::bc::verify(proto, error, &max_stack))
+    if (!ski::bc::verify(proto, error, &max_stack))
         return false;
     proto.max_stack = max_stack;
 
@@ -435,7 +435,7 @@ struct Compiler {
     std::vector<LoopContext> loops;
     std::vector<StmtListContext> stmt_lists;
     std::vector<int> call_cleanup;
-    std::unordered_map<std::string, skein::labels::LabelInfo> function_labels;
+    std::unordered_map<std::string, ski::labels::LabelInfo> function_labels;
     std::unordered_set<std::string> used_function_labels;
     std::vector<int> iter_stack;
     struct SlotScope {
@@ -643,7 +643,7 @@ struct Compiler {
     }
 
     uint32_t add_decl(struct symdef *decl) {
-        skein::bc::DeclDesc desc;
+        ski::bc::DeclDesc desc;
         desc.name = decl && decl->name ? decl->name : "";
         desc.type = decl && decl->type
                         ? copy_type_constraint(decl->type)
@@ -667,7 +667,7 @@ struct Compiler {
 
     uint32_t add_iter(const char *key_name, const char *value_name,
                       uint32_t key_slot, uint32_t value_slot) {
-        skein::bc::IterDesc desc;
+        ski::bc::IterDesc desc;
         desc.key_name = key_name ? key_name : "";
         desc.value_name = value_name ? value_name : "";
         desc.two_vars = value_name != NULL;
@@ -679,9 +679,9 @@ struct Compiler {
 
     uint32_t add_index(const char *base_name,
                        const std::vector<bool> &fields,
-                       skein::bc::IndexBaseKind base_kind,
+                       ski::bc::IndexBaseKind base_kind,
                        uint32_t base_index) {
-        skein::bc::IndexDesc desc;
+        ski::bc::IndexDesc desc;
         desc.base_name = base_name ? base_name : "";
         desc.fields = fields;
         desc.base_kind = base_kind;
@@ -690,9 +690,9 @@ struct Compiler {
         return static_cast<uint32_t>(proto.index_ops.size() - 1);
     }
 
-    skein::bc::IndexBaseKind classify_index_base(const char *base_name,
+    ski::bc::IndexBaseKind classify_index_base(const char *base_name,
                                                  uint32_t &index) {
-        using skein::bc::IndexBaseKind;
+        using ski::bc::IndexBaseKind;
         IndexBaseKind kind = IndexBaseKind::Name;
         index = UINT32_MAX;
         int slot = slot_fast_path ? find_slot(base_name) : -1;
@@ -720,7 +720,7 @@ struct Compiler {
                 }
             }
         }
-        if (kind == skein::bc::IndexBaseKind::Name)
+        if (kind == ski::bc::IndexBaseKind::Name)
             proto.uses_names = true;
         return kind;
     }
@@ -728,7 +728,7 @@ struct Compiler {
     uint32_t add_index_for_base(const char *base_name,
                                 const std::vector<bool> &fields) {
         uint32_t index = UINT32_MAX;
-        skein::bc::IndexBaseKind kind =
+        ski::bc::IndexBaseKind kind =
             classify_index_base(base_name, index);
         return add_index(base_name, fields, kind, index);
     }
@@ -754,7 +754,7 @@ struct Compiler {
     }
 
     uint32_t add_struct_decl(struct struct_node *node) {
-        skein::bc::StructDeclMeta meta;
+        ski::bc::StructDeclMeta meta;
         meta.source = node->source ? node->source : "";
         meta.module = node->module ? node->module : "";
         meta.name = node->name ? node->name : "";
@@ -771,7 +771,7 @@ struct Compiler {
         for (struct struct_member *member = node->members; member;
              member = member->next) {
             if (member->nodetype == 'f') {
-                skein::bc::DeclFieldMeta field;
+                ski::bc::DeclFieldMeta field;
                 field.name = member->name ? member->name : "";
                 field.type = member->type
                                  ? copy_type_constraint(member->type)
@@ -796,7 +796,7 @@ struct Compiler {
     }
 
     uint32_t add_enum_decl(struct enum_node *node) {
-        skein::bc::EnumDeclMeta meta;
+        ski::bc::EnumDeclMeta meta;
         meta.source = node->source ? node->source : "";
         meta.module = node->module ? node->module : "";
         meta.name = node->name ? node->name : "";
@@ -815,13 +815,13 @@ struct Compiler {
         }
         for (struct enum_variant *variant = node->variants; variant;
              variant = variant->next) {
-            skein::bc::EnumVariantMeta variant_meta;
+            ski::bc::EnumVariantMeta variant_meta;
             variant_meta.name = variant->name ? variant->name : "";
             for (struct struct_member *member = variant->fields; member;
                  member = member->next) {
                 if (member->nodetype != 'f')
                     continue;
-                skein::bc::DeclFieldMeta field;
+                ski::bc::DeclFieldMeta field;
                 field.name = member->name ? member->name : "";
                 field.type = member->type
                                  ? copy_type_constraint(member->type)
@@ -857,7 +857,7 @@ struct Compiler {
             fail(child.error.c_str());
             return 0;
         }
-        skein::bc::PackageDesc desc;
+        ski::bc::PackageDesc desc;
         desc.name = node->name ? node->name : "";
         desc.body =
             std::make_shared<const Proto>(std::move(child.proto));
@@ -866,7 +866,7 @@ struct Compiler {
     }
 
     uint32_t add_protocol_decl(struct protocol_node *node) {
-        skein::bc::ProtocolDeclMeta meta;
+        ski::bc::ProtocolDeclMeta meta;
         meta.source = node->source ? node->source : "";
         meta.module = node->module ? node->module : "";
         meta.name = node->name ? node->name : "";
@@ -878,7 +878,7 @@ struct Compiler {
         }
         for (struct protocol_method *method = node->methods; method;
              method = method->next) {
-            skein::bc::ProtocolMethodMeta method_meta;
+            ski::bc::ProtocolMethodMeta method_meta;
             method_meta.name = method->name ? method->name : "";
             struct symlist *params =
                 method->func
@@ -886,7 +886,7 @@ struct Compiler {
                     : method->params;
             for (struct symlist *param = params; param;
                  param = param->next) {
-                skein::bc::ProtocolParamMeta param_meta;
+                ski::bc::ProtocolParamMeta param_meta;
                 param_meta.name =
                     param->sym && param->sym->name ? param->sym->name : "";
                 param_meta.type =
@@ -919,14 +919,14 @@ struct Compiler {
     }
 
     uint32_t add_impl_decl(struct impl_node *node) {
-        skein::bc::ImplDeclMeta meta;
+        ski::bc::ImplDeclMeta meta;
         meta.source = node->source ? node->source : "";
         meta.type_name = node->type_name ? node->type_name : "";
         for (struct struct_member *member = node->methods; member;
              member = member->next) {
             if (member->nodetype != 'm')
                 continue;
-            skein::bc::DeclMethodMeta method;
+            ski::bc::DeclMethodMeta method;
             method.name = member->name ? member->name : "";
             uint32_t function =
                 add_function((struct funcdef *)member->func);
@@ -950,7 +950,7 @@ struct Compiler {
         code.name = std::string("<default ") + (field ? field : "?") + ">";
         code.package = proto.package;
         std::string error;
-        if (!skein_check_default_references(&code, expr, forbidden,
+        if (!ski_check_default_references(&code, expr, forbidden,
                                             proto.package, error)) {
             std::string message = "field ";
             message += field ? field : "?";
@@ -1021,7 +1021,7 @@ struct Compiler {
     }
 
     uint32_t add_call_desc(std::vector<bool> spread) {
-        skein::bc::CallDesc desc;
+        ski::bc::CallDesc desc;
         desc.spread = std::move(spread);
         proto.call_descs.push_back(std::move(desc));
         return static_cast<uint32_t>(proto.call_descs.size() - 1);
@@ -1032,7 +1032,7 @@ struct Compiler {
                            std::vector<std::string> fields,
                            std::vector<bool> spread,
                            bool is_ref = false) {
-        skein::bc::ConstructDesc desc;
+        ski::bc::ConstructDesc desc;
         desc.source = source ? source : "";
         desc.name = name ? name : "";
         desc.variant = variant ? variant : "";
@@ -1045,7 +1045,7 @@ struct Compiler {
 
     uint32_t add_field_or_enum(const char *source, const char *base,
                                const char *field) {
-        skein::bc::FieldOrEnumDesc desc;
+        ski::bc::FieldOrEnumDesc desc;
         desc.source = source ? source : "";
         desc.base = base ? base : "";
         desc.field = field ? field : "";
@@ -1053,18 +1053,18 @@ struct Compiler {
         return static_cast<uint32_t>(proto.field_or_enum.size() - 1);
     }
 
-    std::vector<skein::bc::DeferCapture> collect_defer_captures(
+    std::vector<ski::bc::DeferCapture> collect_defer_captures(
         const struct ast *expression) const {
-        std::vector<skein::bc::DeferCapture> captures;
+        std::vector<ski::bc::DeferCapture> captures;
         std::unordered_set<std::string> referenced;
-        skein::ast_analysis::collect_referenced_names(expression, referenced);
+        ski::ast_analysis::collect_referenced_names(expression, referenced);
         std::unordered_set<std::string> seen;
         auto add = [&](const std::string &name,
-                       skein::bc::DeferCaptureKind kind, uint32_t index) {
+                       ski::bc::DeferCaptureKind kind, uint32_t index) {
             if (name.empty() || !referenced.contains(name) ||
                 !seen.insert(name).second)
                 return;
-            skein::bc::DeferCapture capture;
+            ski::bc::DeferCapture capture;
             capture.name = name;
             capture.kind = kind;
             capture.index = index;
@@ -1080,21 +1080,21 @@ struct Compiler {
                           return left.first < right.first;
                       });
             for (const auto &entry : names)
-                add(entry.first, skein::bc::DeferCaptureKind::Slot,
+                add(entry.first, ski::bc::DeferCaptureKind::Slot,
                     static_cast<uint32_t>(entry.second));
         }
         for (size_t i = 0; i < param_names.size(); ++i)
-            add(param_names[i], skein::bc::DeferCaptureKind::Param,
+            add(param_names[i], ski::bc::DeferCaptureKind::Param,
                 static_cast<uint32_t>(i));
         for (size_t i = 0; i < upvalue_names.size(); ++i)
-            add(upvalue_names[i], skein::bc::DeferCaptureKind::Upvalue,
+            add(upvalue_names[i], ski::bc::DeferCaptureKind::Upvalue,
                 static_cast<uint32_t>(i));
         return captures;
     }
 
     uint32_t add_expression_proto(
         struct ast *expression, const std::string &suffix,
-        const std::vector<skein::bc::DeferCapture> *captures = nullptr,
+        const std::vector<ski::bc::DeferCapture> *captures = nullptr,
         bool forbid_control_exit = false) {
         Compiler child(proto.package);
         child.inside_function = captures ? true : inside_function;
@@ -1104,7 +1104,7 @@ struct Compiler {
             (proto.name.empty() ? std::string("<anonymous>") : proto.name) +
             suffix;
         if (captures) {
-            for (const skein::bc::DeferCapture &capture : *captures) {
+            for (const ski::bc::DeferCapture &capture : *captures) {
                 child.upvalue_names.push_back(capture.name);
                 child.proto.upvalues.push_back(capture.name);
             }
@@ -1123,19 +1123,19 @@ struct Compiler {
             std::make_shared<const Proto>(std::move(child.proto)));
         proto.defer_captures.push_back(
             captures ? *captures
-                     : std::vector<skein::bc::DeferCapture>());
+                     : std::vector<ski::bc::DeferCapture>());
         return static_cast<uint32_t>(proto.defer_protos.size() - 1);
     }
 
     uint32_t add_defer_proto(struct ast *expression) {
-        std::vector<skein::bc::DeferCapture> captures =
+        std::vector<ski::bc::DeferCapture> captures =
             collect_defer_captures(expression);
         return add_expression_proto(expression, "$defer", &captures, true);
     }
 
     uint32_t add_import(const struct import_node *node,
                         const std::vector<uint32_t> &selection_slots = {}) {
-        skein::bc::ImportDesc desc;
+        ski::bc::ImportDesc desc;
         desc.path = node && node->path ? node->path : "";
         desc.alias = node && node->alias ? node->alias : "";
         desc.base = node && node->base ? node->base : "";
@@ -1143,7 +1143,7 @@ struct Compiler {
         for (const struct import_selection *sel =
                  node ? node->selections : NULL;
              sel; sel = sel->next, ++index) {
-            skein::bc::ImportSelectionDesc item;
+            ski::bc::ImportSelectionDesc item;
             item.name = sel->name ? sel->name : "";
             item.alias = sel->alias ? sel->alias
                                     : (sel->name ? sel->name : "");
@@ -1345,7 +1345,7 @@ struct Compiler {
             slot_scopes.back().names[name] = static_cast<int>(slot);
             slot_scopes.back().declared.push_back(
                 static_cast<int>(slot));
-            skein::bc::PatternSlotDesc binding;
+            ski::bc::PatternSlotDesc binding;
             binding.name = name;
             binding.slot = slot;
             proto.patterns[pattern_index].binding_slots.push_back(
@@ -1355,7 +1355,7 @@ struct Compiler {
 
     uint32_t add_slot(const char *name,
                       const struct type_constraint *type, bool is_const) {
-        skein::bc::SlotDesc slot;
+        ski::bc::SlotDesc slot;
         slot.name = name ? name : "";
         slot.type = type ? copy_type_constraint(type)
                          : any_type_constraint();
@@ -2216,11 +2216,11 @@ struct Compiler {
                         ((struct symref *)node->l)->name;
                     if (base_name && !find_const(base_name)) {
                         uint32_t base_index = UINT32_MAX;
-                        skein::bc::IndexBaseKind kind =
+                        ski::bc::IndexBaseKind kind =
                             classify_index_base(base_name, base_index);
-                        if (kind == skein::bc::IndexBaseKind::Slot ||
-                            kind == skein::bc::IndexBaseKind::Param ||
-                            kind == skein::bc::IndexBaseKind::Global) {
+                        if (kind == ski::bc::IndexBaseKind::Slot ||
+                            kind == ski::bc::IndexBaseKind::Param ||
+                            kind == ski::bc::IndexBaseKind::Global) {
                             value_t *key = fold_node(node->r);
                             if (key) {
                                 std::vector<bool> fields;
@@ -2290,7 +2290,7 @@ struct Compiler {
                 const char *field = literal_string(node->r);
                 std::string type_path;
                 if (field &&
-                    skein::ast_analysis::ast_name_path(node->l, type_path) &&
+                    ski::ast_analysis::ast_name_path(node->l, type_path) &&
                     type_path.find('.') != std::string::npos) {
                     const std::string root =
                         type_path.substr(0, type_path.find('.'));
@@ -2381,7 +2381,7 @@ struct Compiler {
                 uint32_t pattern = add_pattern(d->pattern);
                 if (!ok) return;
                 std::vector<std::string> bindings;
-                skein::ast_analysis::collect_pattern_bindings(d->pattern, bindings);
+                ski::ast_analysis::collect_pattern_bindings(d->pattern, bindings);
                 attach_pattern_slots(pattern, bindings,
                                      d->is_const != 0);
                 emit(Op::MatchBind, d->is_const ? 1 : 0, 0, pattern, here);
@@ -2739,7 +2739,7 @@ struct Compiler {
         std::vector<int> decl_before(items.size() + 1, 0);
         for (size_t i = 0; i < items.size(); ++i) {
             decl_before[i + 1] =
-                decl_before[i] + (skein::compiler_analysis::statement_declares_local(items[i]) ? 1 : 0);
+                decl_before[i] + (ski::compiler_analysis::statement_declares_local(items[i]) ? 1 : 0);
         }
         for (size_t i = 0; i < items.size(); ++i) {
             ast *item = items[i];
@@ -2752,7 +2752,7 @@ struct Compiler {
                 ok = false;
                 return;
             }
-            function_labels[name] = skein::labels::label_info(item);
+            function_labels[name] = ski::labels::label_info(item);
             LabelTarget target;
             target.scope_depth = ctx.scope_depth;
             target.iter_depth = ctx.iter_depth;
@@ -3223,11 +3223,11 @@ struct Compiler {
             return UINT32_MAX;
         }
         struct pattern_node *pattern = (struct pattern_node *)node;
-        skein::bc::PatternDesc desc;
+        ski::bc::PatternDesc desc;
 
         switch (pattern->nodetype) {
             case NODE_PATTERN_LITERAL: {
-                desc.kind = skein::bc::PatternDesc::Kind::Literal;
+                desc.kind = ski::bc::PatternDesc::Kind::Literal;
                 struct ast *literal = pattern->literal;
                 if (literal && literal->nodetype == 'V') {
                     struct val *value = (struct val *)literal;
@@ -3257,17 +3257,17 @@ struct Compiler {
                 break;
             }
             case NODE_PATTERN_BINDING:
-                desc.kind = skein::bc::PatternDesc::Kind::Binding;
+                desc.kind = ski::bc::PatternDesc::Kind::Binding;
                 desc.name = pattern->name ? pattern->name : "";
                 break;
             case NODE_PATTERN_TYPE:
-                desc.kind = skein::bc::PatternDesc::Kind::Type;
+                desc.kind = ski::bc::PatternDesc::Kind::Type;
                 desc.type = pattern->type
                                 ? copy_type_constraint(pattern->type)
                                 : any_type_constraint();
                 break;
             case NODE_PATTERN_OR:
-                desc.kind = skein::bc::PatternDesc::Kind::Or;
+                desc.kind = ski::bc::PatternDesc::Kind::Or;
                 for (struct pattern_node *item =
                          (struct pattern_node *)pattern->items;
                      item; item = (struct pattern_node *)item->next) {
@@ -3278,16 +3278,16 @@ struct Compiler {
                 }
                 break;
             case NODE_PATTERN_RANGE:
-                desc.kind = skein::bc::PatternDesc::Kind::Range;
+                desc.kind = ski::bc::PatternDesc::Kind::Range;
                 desc.range_start = pattern->range_start;
                 desc.range_end = pattern->range_end;
                 break;
             case NODE_PATTERN_REST:
-                desc.kind = skein::bc::PatternDesc::Kind::Rest;
+                desc.kind = ski::bc::PatternDesc::Kind::Rest;
                 desc.name = pattern->name ? pattern->name : "";
                 break;
             case NODE_PATTERN_AS: {
-                desc.kind = skein::bc::PatternDesc::Kind::As;
+                desc.kind = ski::bc::PatternDesc::Kind::As;
                 desc.name = pattern->name ? pattern->name : "";
                 desc.child = add_pattern(pattern->items);
                 if (!ok)
@@ -3295,10 +3295,10 @@ struct Compiler {
                 break;
             }
             case NODE_PATTERN_NEVER:
-                desc.kind = skein::bc::PatternDesc::Kind::Never;
+                desc.kind = ski::bc::PatternDesc::Kind::Never;
                 break;
             case NODE_PATTERN_LIST:
-                desc.kind = skein::bc::PatternDesc::Kind::List;
+                desc.kind = ski::bc::PatternDesc::Kind::List;
                 for (struct pattern_node *item =
                          (struct pattern_node *)pattern->items;
                      item; item = (struct pattern_node *)item->next) {
@@ -3309,7 +3309,7 @@ struct Compiler {
                 }
                 break;
             case NODE_PATTERN_TUPLE:
-                desc.kind = skein::bc::PatternDesc::Kind::Tuple;
+                desc.kind = ski::bc::PatternDesc::Kind::Tuple;
                 for (struct pattern_node *item =
                          (struct pattern_node *)pattern->items;
                      item; item = (struct pattern_node *)item->next) {
@@ -3320,7 +3320,7 @@ struct Compiler {
                 }
                 break;
             case NODE_PATTERN_CONTAINER:
-                desc.kind = skein::bc::PatternDesc::Kind::Container;
+                desc.kind = ski::bc::PatternDesc::Kind::Container;
                 desc.source = pattern->source ? pattern->source : "";
                 desc.type_name = pattern->name ? pattern->name : "";
                 desc.variant = pattern->variant ? pattern->variant : "";
@@ -3329,7 +3329,7 @@ struct Compiler {
                 desc.qualified = pattern->qualified;
                 for (struct pattern_field *field = pattern->fields; field;
                      field = field->next) {
-                    skein::bc::PatternFieldDesc field_desc;
+                    ski::bc::PatternFieldDesc field_desc;
                     if (field->key) {
                         field_desc.key = field->key;
                         field_desc.pattern = add_pattern(field->pattern);
@@ -3361,13 +3361,13 @@ struct Compiler {
 
         std::vector<uint32_t> pattern_indices;
         std::vector<std::vector<std::string>> arm_bindings;
-        std::vector<skein::bc::MatchArmDesc> arm_descs;
+        std::vector<ski::bc::MatchArmDesc> arm_descs;
         for (struct match_arm *arm = (struct match_arm *)m->arms; arm;
              arm = (struct match_arm *)arm->next) {
-            skein::bc::MatchArmDesc desc;
+            ski::bc::MatchArmDesc desc;
             std::vector<std::string> bindings;
             if (arm->pattern) {
-                skein::ast_analysis::collect_pattern_bindings(arm->pattern, bindings);
+                ski::ast_analysis::collect_pattern_bindings(arm->pattern, bindings);
                 desc.pattern = add_pattern(arm->pattern);
                 if (!ok) return;
             }
@@ -3574,7 +3574,7 @@ struct Compiler {
                     function_labels.contains(label);
                 if (exists)
                     used_function_labels.insert(label);
-                std::string message = skein::labels::target_error(
+                std::string message = ski::labels::target_error(
                     is_break, label, exists);
                 yyerror("%s", message.c_str());
                 ok = false;
@@ -3732,7 +3732,7 @@ struct Compiler {
                 bool qualified_constructor = false;
                 if (std::strcmp(method_name, "new") == 0) {
                     std::string type_path;
-                    if (skein::ast_analysis::ast_name_path(base, type_path) &&
+                    if (ski::ast_analysis::ast_name_path(base, type_path) &&
                         type_path.find('.') != std::string::npos) {
                         structtype_lookup_result lookup;
                         std::string error;
@@ -3814,12 +3814,12 @@ struct Compiler {
 
 } // namespace
 
-ProtoPtr skein_compile_statement(struct ast *statement,
+ProtoPtr ski_compile_statement(struct ast *statement,
                                  const std::string &package,
                                  std::string &error) {
     Compiler compiler(package);
     compiler.proto.name = "<top>";
-    compiler.slot_fast_path = skein::compiler_analysis::can_use_slots(statement);
+    compiler.slot_fast_path = ski::compiler_analysis::can_use_slots(statement);
     compiler.compile(statement);
     if (!compiler.ok) {
         error = compiler.error.empty() ? "cannot compile statement"
@@ -3831,7 +3831,7 @@ ProtoPtr skein_compile_statement(struct ast *statement,
     return std::make_shared<const Proto>(std::move(compiler.proto));
 }
 
-ProtoPtr skein_compile_default_expression(
+ProtoPtr ski_compile_default_expression(
     struct function_code *code, struct ast *expression, int index,
     const std::string &package, std::string &error) {
     if (!code || !expression) {
@@ -3848,7 +3848,7 @@ ProtoPtr skein_compile_default_expression(
             param->sym && param->sym->name ? param->sym->name : "");
     }
     compiler.param_fast_path =
-        !skein::compiler_analysis::has_local_declarations(expression);
+        !ski::compiler_analysis::has_local_declarations(expression);
     compiler.proto.param_names = compiler.param_names;
     compiler.compile(expression);
     if (!compiler.ok) {
@@ -3862,19 +3862,19 @@ ProtoPtr skein_compile_default_expression(
 }
 
 static bool check_proto_default_references(
-    const skein::bc::Proto &proto,
+    const ski::bc::Proto &proto,
     const std::vector<std::string> &forbidden,
     std::unordered_set<const struct function_code *> &visited,
     std::string &error) {
-    for (const skein::bc::Instr &ins : proto.code) {
-        const skein::bc::Op op = static_cast<skein::bc::Op>(ins.op);
-        if (op != skein::bc::Op::LoadName &&
-            op != skein::bc::Op::LoadGlobal)
+    for (const ski::bc::Instr &ins : proto.code) {
+        const ski::bc::Op op = static_cast<ski::bc::Op>(ins.op);
+        if (op != ski::bc::Op::LoadName &&
+            op != ski::bc::Op::LoadGlobal)
             continue;
         if (ins.b >= proto.consts.size())
             continue;
-        const skein::bc::Constant &constant = proto.consts[ins.b];
-        if (constant.kind != skein::bc::ConstantKind::Name)
+        const ski::bc::Constant &constant = proto.consts[ins.b];
+        if (constant.kind != ski::bc::ConstantKind::Name)
             continue;
         for (const std::string &name : forbidden) {
             if (constant.name == name) {
@@ -3884,15 +3884,15 @@ static bool check_proto_default_references(
         }
     }
 
-    for (const skein::bc::Constant &constant : proto.consts) {
-        if (constant.kind != skein::bc::ConstantKind::Function ||
+    for (const ski::bc::Constant &constant : proto.consts) {
+        if (constant.kind != ski::bc::ConstantKind::Function ||
             !constant.function)
             continue;
         const struct function_code *code = constant.function.get();
         if (!visited.insert(code).second)
             continue;
         std::string compile_error;
-        skein::bc::ProtoPtr nested = skein_compile_function_body(
+        ski::bc::ProtoPtr nested = ski_compile_function_body(
             const_cast<struct function_code *>(code), code->package,
             compile_error);
         if (!nested)
@@ -3904,7 +3904,7 @@ static bool check_proto_default_references(
     return true;
 }
 
-bool skein_check_default_references(
+bool ski_check_default_references(
     struct function_code *code, struct ast *expression,
     const std::vector<std::string> &forbidden,
     const std::string &package, std::string &error) {
@@ -3920,10 +3920,10 @@ bool skein_check_default_references(
             param->sym && param->sym->name ? param->sym->name : "");
     }
     compiler.param_fast_path =
-        !skein::compiler_analysis::has_local_declarations(expression);
+        !ski::compiler_analysis::has_local_declarations(expression);
     compiler.proto.param_names = compiler.param_names;
     compiler.inside_function = true;
-    compiler.slot_fast_path = skein::compiler_analysis::can_use_slots(expression);
+    compiler.slot_fast_path = ski::compiler_analysis::can_use_slots(expression);
     if (compiler.slot_fast_path)
         compiler.slot_scopes.emplace_back();
     compiler.compile(expression);
@@ -3936,7 +3936,7 @@ bool skein_check_default_references(
 }
 
 std::shared_ptr<const compiled_pattern_set>
-skein_compile_parameter_patterns(struct function_code *code,
+ski_compile_parameter_patterns(struct function_code *code,
                                  const std::string &package,
                                  std::string &error) {
     if (!code) {
@@ -4008,10 +4008,10 @@ ProtoPtr compile_function_body_impl(struct function_code *code,
     }
     compiler.upvalue_names = code->upvalues;
     compiler.proto.upvalues = code->upvalues;
-    skein::compiler_analysis::collect_local_declared_names(body,
+    ski::compiler_analysis::collect_local_declared_names(body,
                                             compiler.declared_names);
     compiler.param_fast_path = true;
-    compiler.slot_fast_path = skein::compiler_analysis::can_use_slots(body);
+    compiler.slot_fast_path = ski::compiler_analysis::can_use_slots(body);
     if (compiler.slot_fast_path)
         compiler.slot_scopes.emplace_back();
     compiler.proto.params_direct = compiler.slot_fast_path;
@@ -4063,7 +4063,7 @@ ProtoPtr compile_function_body_impl(struct function_code *code,
                     return nullptr;
                 }
                 std::vector<std::string> bindings;
-                skein::ast_analysis::collect_pattern_bindings(pattern, bindings);
+                ski::ast_analysis::collect_pattern_bindings(pattern, bindings);
                 compiler.attach_pattern_slots(root, bindings, false);
                 if ((size_t)index < roots.size())
                     roots[(size_t)index] = root;
@@ -4093,7 +4093,7 @@ ProtoPtr compile_function_body_impl(struct function_code *code,
 
 } // namespace
 
-ProtoPtr skein_compile_function_body(struct function_code *code,
+ProtoPtr ski_compile_function_body(struct function_code *code,
                                      const std::string &package,
                                      std::string &error) {
     bool pattern_abort = false;

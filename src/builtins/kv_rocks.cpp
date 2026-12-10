@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#ifdef SKEIN_ENABLE_ROCKSDB
+#ifdef SKI_ENABLE_ROCKSDB
 #include <rocksdb/db.h>
 #include <rocksdb/options.h>
 #include <rocksdb/write_batch.h>
@@ -22,7 +22,7 @@ namespace {
 struct rocks_store {
     std::mutex mutex;
     bool closed = false;
-#ifdef SKEIN_ENABLE_ROCKSDB
+#ifdef SKI_ENABLE_ROCKSDB
     std::unique_ptr<rocksdb::DB> db;
 #endif
 };
@@ -71,7 +71,7 @@ bool rocks_store_from_value(struct value_t *value,
         yyerror("std.kv rocksdb store is closed");
         return false;
     }
-#ifdef SKEIN_ENABLE_ROCKSDB
+#ifdef SKI_ENABLE_ROCKSDB
     if (!out->db) {
         yyerror("std.kv rocksdb store is closed");
         return false;
@@ -98,7 +98,7 @@ bool rocks_bytes(struct value_t *value, std::string &out,
     return false;
 }
 
-#ifndef SKEIN_ENABLE_ROCKSDB
+#ifndef SKI_ENABLE_ROCKSDB
 struct value_t *rocks_unavailable(const char *name) {
     yyerror("std.kv: RocksDB backend is not enabled (%s)", name);
     return nullptr;
@@ -109,7 +109,7 @@ struct value_t *rocks_unavailable(const char *name) {
 
 struct value_t *call_kv_rocks_builtin(
     int functype, const std::vector<struct value_t *> &args) {
-#ifdef SKEIN_ENABLE_ROCKSDB
+#ifdef SKI_ENABLE_ROCKSDB
     switch (functype) {
         case B_kv_rocks_available:
             if (!args.empty()) {

@@ -563,7 +563,7 @@ encoding.cpp
 如果后续加入 L3 可选旧编码，再增加：
 
 - `src/builtins/encoding_backend.cpp`
-- `SKEIN_ENABLE_LEGACY_ENCODINGS` 选项
+- `SKI_ENABLE_LEGACY_ENCODINGS` 选项
 - POSIX `iconv` 检测
 - Windows 代码页 API
 
@@ -660,7 +660,7 @@ U+10000    90 30 81 30
 
 ### 8.4 集成测试
 
-在 `tests/test_skein.py` 中增加 `check(...)` 用例：
+在 `tests/test_ski.py` 中增加 `check(...)` 用例：
 
 ```python
 check(
@@ -750,7 +750,7 @@ GB18030 用例类似，并测试 `std.encoding.supports("gb18030")`。
 - `src/runtime/data/encoding_gbk_validity.inc`
 - `std.encoding.decode` / `encode` / `supports`
 - `std.bytes.to_string` / `from_string` 严格 UTF-8 别名
-- `tests/test_skein.py` 中的 GBK / GB18030 / UTF-16 / 错误模式测试
+- `tests/test_ski.py` 中的 GBK / GB18030 / UTF-16 / 错误模式测试
 - README / SYNTAX 文档更新
 
 实际实现与设计一致：

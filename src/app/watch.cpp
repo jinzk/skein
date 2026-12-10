@@ -85,7 +85,7 @@ bool read_write_stamp(const fs::path &path, std::int64_t &stamp) {
 using file_snapshot = std::map<std::string, file_stamp>;
 
 bool ignored_directory(const fs::path &path) {
-    const std::string name = skein::path_to_utf8(path.filename());
+    const std::string name = ski::path_to_utf8(path.filename());
     if (name == ".git" || name == ".hg" || name == ".svn" ||
         name == ".cache" || name == "__pycache__" ||
         name == "node_modules" || name == "dist" || name == "target" ||
@@ -99,7 +99,7 @@ bool ignored_directory(const fs::path &path) {
 }
 
 bool is_ski_file(const fs::path &path) {
-    std::string extension = skein::path_to_utf8(path.extension());
+    std::string extension = ski::path_to_utf8(path.extension());
     std::transform(extension.begin(), extension.end(), extension.begin(),
                    [](unsigned char ch) {
                        return static_cast<char>(std::tolower(ch));
@@ -115,14 +115,14 @@ void add_file(file_snapshot &snapshot, const fs::path &path) {
     const std::uintmax_t size = fs::file_size(path, error);
     if (error)
         return;
-    snapshot[skein::path_to_utf8(path.lexically_normal())] =
+    snapshot[ski::path_to_utf8(path.lexically_normal())] =
         file_stamp{modified, size};
 }
 
 file_snapshot scan_roots(const std::vector<std::string> &roots) {
     file_snapshot snapshot;
     for (const std::string &root : roots) {
-        const fs::path root_path = skein::path_from_utf8(root);
+        const fs::path root_path = ski::path_from_utf8(root);
         std::error_code error;
         if (fs::is_regular_file(root_path, error)) {
             if (is_ski_file(root_path))
@@ -169,8 +169,8 @@ std::vector<std::string> diff_snapshot(const file_snapshot &previous,
 std::string display_path(const std::string &path) {
     std::error_code error;
     const fs::path relative = fs::relative(
-        skein::path_from_utf8(path), fs::current_path(error), error);
-    return error ? path : skein::path_to_utf8(relative);
+        ski::path_from_utf8(path), fs::current_path(error), error);
+    return error ? path : ski::path_to_utf8(relative);
 }
 
 std::string format_changes(const std::vector<std::string> &changes) {
@@ -282,10 +282,10 @@ void start_child(watch_state &state) {
         return;
 
     const bool utf8_ok =
-        skein::is_valid_utf8(state.options.executable) &&
+        ski::is_valid_utf8(state.options.executable) &&
         std::all_of(state.options.command.begin(), state.options.command.end(),
                     [](const std::string &argument) {
-                        return skein::is_valid_utf8(argument);
+                        return ski::is_valid_utf8(argument);
                     });
     if (!utf8_ok) {
         std::fprintf(stderr, "[watch] command must be valid UTF-8\n");
@@ -374,7 +374,7 @@ int run_watch_mode(const watch_options &options) {
 
     for (const std::string &root : options.roots) {
         std::error_code error;
-        if (!fs::is_directory(skein::path_from_utf8(root), error)) {
+        if (!fs::is_directory(ski::path_from_utf8(root), error)) {
             std::fprintf(stderr, "[watch] not a directory: %s\n",
                          root.c_str());
             return 2;

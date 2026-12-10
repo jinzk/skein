@@ -1,4 +1,4 @@
-# Skein 路线图历史记录（截至 2026-11-30）
+# Ski 路线图历史记录（截至 2026-11-30）
 
 > 本文件是 2026-11-30 重组前的 `roadmap.md` 原文归档，包含当时的里程碑明细、
 > 阶段执行记录、GC / 性能审计细节和 benchmark 基线。**它不再是状态源**；
@@ -276,7 +276,7 @@ moving / compacting GC 不引入：
 重启时先量化再写代码：
 
 ```bash
-SKI_VM_STATS=1 SKI_JIT_DEBUG=1 ./build/skein <script>
+SKI_VM_STATS=1 SKI_JIT_DEBUG=1 ./build/ski <script>
 ```
 
 关注 `[vm-stats] jit compiled/declined`、`jit declines` 原因、
@@ -547,7 +547,7 @@ keyword（`in` / `export` / `import` / `package` / `include`）已完成。其�
 3. **P2.1（已完成，后续清理）** `std` 成为语言级默认根绑定，默认裸值只保留
    `list` / `dict` / `input` / `print` / `println`；`len` / `iter!` 已移除，
    `range` → `std.utils.range`，类型内省 → `std.type.*`；lexer 不再发
-   `SKEIN_TOK_BUILTIN`；解析优先级为局部绑定 > 显式 import > 默认根绑定。
+   `SKI_TOK_BUILTIN`；解析优先级为局部绑定 > 显式 import > 默认根绑定。
 4. **P2.2（已完成）** 内置宏改为 parser 侧默认宏绑定，保留的裸名映射到
    `std.result.capture!` / `std.error.*!` / `std.task.wait!` 等规范路径；
    `fail` / `recover` / `pass` / `wait` 的规范形式改为宏，旧关键字形式与 `iter!`
@@ -610,7 +610,7 @@ M11 继续保持“宏不替代泛型声明”的边界。当前可用组合是�
    仍可作为普通表达式出现在模板里。
 4. **G4 工具链与双后端同步（已完成）**：formatter 覆盖 `T: type`、类型位置 `#T`
    的 nullable / `ref` / `weak` / `as` / `is` / 函数签名形态并保持幂等；LSP 格式化
-   校验与 `skein fmt` 一样只做语法检查。lint 对未使用片段给出定义点 warning，
+   校验与 `ski fmt` 一样只做语法检查。lint 对未使用片段给出定义点 warning，
    非法片段位置仍为定义点 error。宏展开诊断同时携带调用点（主位置）与模板定义点
    （related information），lint JSON 与 LSP `relatedInformation` 均输出。LSP 支持
    本地宏名补全、签名 hover、调用点到声明的跳转，以及 selective import 宏别名的
@@ -718,7 +718,7 @@ M11 继续保持“宏不替代泛型声明”的边界。当前可用组合是�
 
 工具链：
 
-- `skein lint`、`skein fmt`、`skein lsp --stdio`
+- `ski lint`、`ski fmt`、`ski lsp --stdio`
 - VS Code / Vim / Neovim 接入
 - diagnostics / completion / hover / definition / document symbol 基础能力
 - GitHub Actions CI：Valkey / PostgreSQL / MySQL 集成服务与全量 ctest
@@ -744,7 +744,7 @@ REPL / LSP 体验统一（M2，已完成）：
 ### 3.3 包管理
 
 - `ski.mod` / `ski.sum`
-- `skein get` / `skein build`
+- `ski get` / `ski build`
 - MVS、菱形依赖、`/vN`
 - checksum 硬校验、`--force`
 - 项目锁、缓存锁、模块锁
@@ -765,7 +765,7 @@ REPL / LSP 体验统一（M2，已完成）：
     `pttl` / `incr_window` / `ping` / `close`；`set` 支持 TTL、NX、XX
   - 值支持 string / bytes，保持二进制安全
   - AUTH、TLS、DB index、连接 / 读写超时；单句柄串行访问
-  - 纯 Skein 内嵌包 `lib/std/cache.ski`，RESP2 基于 `std.net` /
+  - 纯 Ski 内嵌包 `lib/std/cache.ski`，RESP2 基于 `std.net` /
     `std.tls`，不引入外部客户端库或额外 CMake 开关
   - Session store 与限流共享 store 已接入；默认仍是进程内 store
   - Redis 8.0 集成覆盖协议、二进制值、TTL、NX/XX、AUTH；Valkey 使用同一
@@ -843,7 +843,7 @@ VM 会丢失全局定义；该开关仅用于对比调试，默认路径不受�
 - `eval_context.control_value`
 - VM frame：operand stack、param/slot 符号与直接值、open upvalue cell、
   `current_def` 的 upvalue、iterator、defer scope、快帧 `SavedVmState`
-- JIT frame：整个 value slot 数组（`skein_jit_push_roots`）
+- JIT frame：整个 value slot 数组（`ski_jit_push_roots`）
 - 挂起 fiber：scope 树、其 `gc_roots`、yield/final/error/resume 值
 - task 注册表、struct 方法表、FFI callback / logger userdata
 - userdata 的 `for_each_child`：原生 owner 长期持有的脚本值
@@ -936,7 +936,7 @@ struct string_value_t {
 - 赋值 helper（symbol / slot / param / upvalue）在释放旧值前同步旧值的
   `value` 缓存，避免重新分配后悬空
 - AST 后端实现等价路径（只对 symbol 目标生效，COW 阈值相应收紧）
-- JIT 通过 `skein_jit_string_append_self` helper 支持该指令
+- JIT 通过 `ski_jit_string_append_self` helper 支持该指令
 
 实测（100k 次）：
 
@@ -1020,7 +1020,7 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
   `launch (f().wait())`。需要“启动后等待”时统一写 `std.task.wait!(launch f())` 或
   `(launch f()).wait()`。已迁移相关测试和 `SYNTAX.md`。
 - Redis / Valkey 作为独立的 `std.cache`（2026-11-23），不放入 `std.db`。
-  采用纯 Skein 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不依赖动态
+  采用纯 Ski 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不依赖动态
   native plugin。Session 和限流共享 store 已接入；Valkey 独立 CI 服务
   按需补。
 - MySQL / MariaDB 纳入 `std.db`（2026-11-22），共用一个 `db_internal` 后端，
@@ -1183,24 +1183,24 @@ Web 服务与数据层（JSON API、`std.cache`）：
 
 ```bash
 # VM/AST 比值（所有用例 VM 应不慢于 AST）
-./build/skein tools/bench_vm.ski --bin ./build/skein
+./build/ski tools/bench_vm.ski --bin ./build/ski
 
 # JIT 开关对比（JIT 构建）
-SKI_JIT=0 ./build/skein benchmarks/fib_bench.ski
-./build/skein benchmarks/fib_bench.ski
+SKI_JIT=0 ./build/ski benchmarks/fib_bench.ski
+./build/ski benchmarks/fib_bench.ski
 
 # 容器增长与线程吞吐
-python tools/bench_containers.py --bin ./build/skein --check
-python tools/bench_threads.py --bin ./build/skein --check
+python tools/bench_containers.py --bin ./build/ski --check
+python tools/bench_threads.py --bin ./build/ski --check
 
 # 冷启动各阶段（wall / main / import / span）
-python3 tools/startup_profile.py --bin ./build/skein --runs 12
+python3 tools/startup_profile.py --bin ./build/ski --runs 12
 ```
 
 JIT 重启前先量化：
 
 ```bash
-SKI_VM_STATS=1 SKI_JIT_DEBUG=1 ./build/skein <script>
+SKI_VM_STATS=1 SKI_JIT_DEBUG=1 ./build/ski <script>
 ```
 
 固定基线（JIT 冻结时）：

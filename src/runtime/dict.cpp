@@ -142,7 +142,7 @@ bool call_custom_hash(const struct value_t *value, std::uint64_t &out) {
         yyerror("dict_hash must not re-enter dict/set key hashing");
         return false;
     }
-    if (!skein_context_current() || !skein_context_current()->call) {
+    if (!ski_context_current() || !ski_context_current()->call) {
         yyerror("dict_hash requires an interpreter context");
         return false;
     }
@@ -155,7 +155,7 @@ bool call_custom_hash(const struct value_t *value, std::uint64_t &out) {
     struct value_t *callee =
         newmethodval(dupval((struct value_t *)value), method);
     struct value_t *result =
-        callee ? skein_call_function(callee, {}) : NULL;
+        callee ? ski_call_function(callee, {}) : NULL;
     freeval(callee);
     if (!result)
         return false;
@@ -185,7 +185,7 @@ bool call_custom_key_eq(const struct value_t *left,
         yyerror("key_eq must not re-enter dict/set key equality");
         return false;
     }
-    if (!skein_context_current() || !skein_context_current()->call) {
+    if (!ski_context_current() || !ski_context_current()->call) {
         yyerror("key_eq requires an interpreter context");
         return false;
     }
@@ -198,7 +198,7 @@ bool call_custom_key_eq(const struct value_t *left,
     struct value_t *callee =
         newmethodval(dupval((struct value_t *)left), method);
     struct value_t *result =
-        callee ? skein_call_function(callee, {dupval((struct value_t *)right)})
+        callee ? ski_call_function(callee, {dupval((struct value_t *)right)})
                : NULL;
     freeval(callee);
     if (!result)

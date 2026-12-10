@@ -1,5 +1,5 @@
-#ifndef SKEIN_NET_REGISTRY_H
-#define SKEIN_NET_REGISTRY_H
+#ifndef SKI_NET_REGISTRY_H
+#define SKI_NET_REGISTRY_H
 
 #include <vector>
 

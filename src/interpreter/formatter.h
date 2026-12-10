@@ -1,10 +1,10 @@
-#ifndef SKEIN_FORMATTER_H
-#define SKEIN_FORMATTER_H
+#ifndef SKI_FORMATTER_H
+#define SKI_FORMATTER_H
 
 #include <cstddef>
 #include <string>
 
-namespace skein {
+namespace ski {
 namespace formatter {
 
 struct FormatOptions {
@@ -14,7 +14,7 @@ struct FormatOptions {
 };
 
 /*
- * Format decoded UTF-8 Skein source.  Only trivia (whitespace, comments and
+ * Format decoded UTF-8 Ski source.  Only trivia (whitespace, comments and
  * line breaks) is changed; every semantic token keeps its raw spelling.
  *
  * Returns false and fills `error` when the input cannot be tokenized or when
@@ -25,6 +25,6 @@ bool format_source(const std::string &source, std::string &formatted,
                     const FormatOptions &options = FormatOptions{});
 
 } // namespace formatter
-} // namespace skein
+} // namespace ski
 
 #endif

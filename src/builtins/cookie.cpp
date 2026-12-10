@@ -48,7 +48,7 @@ value_t *dict_get(value_t *dict, const char *key) {
     return NULL;
 }
 
-using skein::builtins_internal::lower_ascii;
+using ski::builtins_internal::lower_ascii;
 
 std::string trim_ascii_ws(const std::string &value) {
     size_t start = 0;

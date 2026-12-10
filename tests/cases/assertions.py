@@ -3,11 +3,11 @@
 
 import os
 
-from harness import check, run_skein
+from harness import check, run_ski
 
 
 def run_cases():
-    run_skein("assert_runtime.ski")
+    run_ski("assert_runtime.ski")
     check(
         "assert active with typecheck off",
         "import std;\n"

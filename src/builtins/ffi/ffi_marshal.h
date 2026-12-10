@@ -1,5 +1,5 @@
-#ifndef SKEIN_FFI_MARSHAL_H
-#define SKEIN_FFI_MARSHAL_H
+#ifndef SKI_FFI_MARSHAL_H
+#define SKI_FFI_MARSHAL_H
 
 #include "ffi_types.h"
 #include "valuetype.h"

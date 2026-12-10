@@ -30,11 +30,11 @@ namespace fs = std::filesystem;
 namespace {
 
 std::string path_text(const fs::path &path) {
-    return skein::path_to_utf8(path);
+    return ski::path_to_utf8(path);
 }
 
 fs::path text_path(const std::string &text) {
-    return skein::path_from_utf8(text);
+    return ski::path_from_utf8(text);
 }
 
 fs::path resolved_path(const std::string &text) {
@@ -164,15 +164,15 @@ struct value_t *fs_do_listdir(const fs::path &directory, bool absolute,
     std::error_code error;
     const bool is_directory = fs::is_directory(directory, error);
     if (error) {
-        skein_fs::report_error(error, "cannot inspect directory");
+        ski_fs::report_error(error, "cannot inspect directory");
         return NULL;
     }
     if (!is_directory) {
         std::error_code exists_error;
         if (!fs::exists(directory, exists_error))
-            skein_fs::raise_error("fs.not_found", "path does not exist");
+            ski_fs::raise_error("fs.not_found", "path does not exist");
         else
-            skein_fs::raise_error("fs.not_dir", "path is not a directory");
+            ski_fs::raise_error("fs.not_dir", "path is not a directory");
         return NULL;
     }
 
@@ -185,7 +185,7 @@ struct value_t *fs_do_listdir(const fs::path &directory, bool absolute,
         it.increment(error);
     }
     if (error) {
-        skein_fs::report_error(error, "cannot list directory");
+        ski_fs::report_error(error, "cannot list directory");
         return NULL;
     }
     if (sorted)
@@ -203,22 +203,22 @@ struct value_t *fs_do_mkdir(const fs::path &path, bool recursive,
         if (exist_ok && fs::is_directory(path, exists_error) &&
             !exists_error)
             return newboolval(false);
-        skein_fs::report_error(error, "cannot create directory");
+        ski_fs::report_error(error, "cannot create directory");
         return NULL;
     }
     if (!created) {
         std::error_code exists_error;
         const bool is_directory = fs::is_directory(path, exists_error);
         if (exists_error) {
-            skein_fs::report_error(exists_error, "cannot inspect path");
+            ski_fs::report_error(exists_error, "cannot inspect path");
             return NULL;
         }
         if (!exist_ok) {
-            skein_fs::raise_error("fs.already_exists", "path already exists");
+            ski_fs::raise_error("fs.already_exists", "path already exists");
             return NULL;
         }
         if (!is_directory) {
-            skein_fs::raise_error("fs.already_exists",
+            ski_fs::raise_error("fs.already_exists",
                                   "path exists and is not a directory");
             return NULL;
         }
@@ -233,11 +233,11 @@ struct value_t *fs_do_remove(const fs::path &path, bool recursive,
     if (recursive) {
         const std::uintmax_t removed = fs::remove_all(path, error);
         if (error) {
-            skein_fs::report_error(error, "cannot remove path");
+            ski_fs::report_error(error, "cannot remove path");
             return NULL;
         }
         if (removed == 0 && !missing_ok) {
-            skein_fs::raise_error("fs.not_found", "path does not exist");
+            ski_fs::raise_error("fs.not_found", "path does not exist");
             return NULL;
         }
         return newboolval(removed > 0);
@@ -246,11 +246,11 @@ struct value_t *fs_do_remove(const fs::path &path, bool recursive,
     const bool is_directory = fs::is_directory(path, status_error);
     if (status_error &&
         status_error != std::errc::no_such_file_or_directory) {
-        skein_fs::report_error(status_error, "cannot inspect path");
+        ski_fs::report_error(status_error, "cannot inspect path");
         return NULL;
     }
     if (is_directory) {
-        skein_fs::raise_error(
+        ski_fs::raise_error(
             "fs.is_dir", "path is a directory; recursive is required");
         return NULL;
     }
@@ -258,11 +258,11 @@ struct value_t *fs_do_remove(const fs::path &path, bool recursive,
     if (error) {
         if (missing_ok && error == std::errc::no_such_file_or_directory)
             return newboolval(false);
-        skein_fs::report_error(error, "cannot remove path");
+        ski_fs::report_error(error, "cannot remove path");
         return NULL;
     }
     if (!removed && !missing_ok) {
-        skein_fs::raise_error("fs.not_found", "path does not exist");
+        ski_fs::raise_error("fs.not_found", "path does not exist");
         return NULL;
     }
     return newboolval(removed);
@@ -273,30 +273,30 @@ struct value_t *fs_do_rename(const fs::path &source, const fs::path &target,
     std::error_code error;
     const bool target_exists = fs::exists(target, error);
     if (error) {
-        skein_fs::report_error(error, "cannot inspect target");
+        ski_fs::report_error(error, "cannot inspect target");
         return NULL;
     }
     if (target_exists && !overwrite) {
-        skein_fs::raise_error("fs.already_exists", "target already exists");
+        ski_fs::raise_error("fs.already_exists", "target already exists");
         return NULL;
     }
     if (target_exists && overwrite) {
         std::error_code remove_error;
         const bool is_directory = fs::is_directory(target, remove_error);
         if (remove_error)
-            skein_fs::report_error(remove_error, "cannot inspect target");
+            ski_fs::report_error(remove_error, "cannot inspect target");
         if (is_directory)
             fs::remove_all(target, remove_error);
         else
             fs::remove(target, remove_error);
         if (remove_error) {
-            skein_fs::report_error(remove_error, "cannot replace target");
+            ski_fs::report_error(remove_error, "cannot replace target");
             return NULL;
         }
     }
     fs::rename(source, target, error);
     if (error) {
-        skein_fs::report_error(error, "cannot rename path");
+        ski_fs::report_error(error, "cannot rename path");
         return NULL;
     }
     return newnull();
@@ -308,11 +308,11 @@ struct value_t *fs_do_stat(const fs::path &path, bool follow_symlinks) {
                                        ? fs::status(path, error)
                                        : fs::symlink_status(path, error);
     if (error) {
-        skein_fs::report_error(error, "cannot inspect path");
+        ski_fs::report_error(error, "cannot inspect path");
         return NULL;
     }
     if (!fs::exists(status)) {
-        skein_fs::raise_error("fs.not_found", "path does not exist");
+        ski_fs::raise_error("fs.not_found", "path does not exist");
         return NULL;
     }
 
@@ -326,7 +326,7 @@ struct value_t *fs_do_stat(const fs::path &path, bool follow_symlinks) {
     if (fs::is_regular_file(status)) {
         const std::uintmax_t bytes = fs::file_size(path, error);
         if (error) {
-            skein_fs::report_error(error, "cannot read file size");
+            ski_fs::report_error(error, "cannot read file size");
             return NULL;
         }
         size = (long long)bytes;
@@ -334,7 +334,7 @@ struct value_t *fs_do_stat(const fs::path &path, bool follow_symlinks) {
 
     const fs::file_time_type file_time = fs::last_write_time(path, error);
     if (error) {
-        skein_fs::report_error(error, "cannot read modification time");
+        ski_fs::report_error(error, "cannot read modification time");
         return NULL;
     }
     const auto system_time =
@@ -368,43 +368,43 @@ struct value_t *fs_do_copy(const fs::path &source, const fs::path &target,
     std::error_code error;
     const fs::file_status status = fs::symlink_status(source, error);
     if (error) {
-        skein_fs::report_error(error, "cannot inspect source");
+        ski_fs::report_error(error, "cannot inspect source");
         return NULL;
     }
     if (!fs::exists(status)) {
-        skein_fs::raise_error("fs.not_found", "source does not exist");
+        ski_fs::raise_error("fs.not_found", "source does not exist");
         return NULL;
     }
 
     long long total = 0;
     if (fs::is_directory(status)) {
         if (!recursive) {
-            skein_fs::raise_error("fs.is_dir",
+            ski_fs::raise_error("fs.is_dir",
                                   "source is a directory; recursive is required");
             return NULL;
         }
         const bool target_exists = fs::exists(target, error);
         if (error) {
-            skein_fs::report_error(error, "cannot inspect destination");
+            ski_fs::report_error(error, "cannot inspect destination");
             return NULL;
         }
         if (target_exists) {
             if (!overwrite) {
-                skein_fs::raise_error("fs.already_exists",
+                ski_fs::raise_error("fs.already_exists",
                                       "destination already exists");
                 return NULL;
             }
             std::error_code remove_error;
             fs::remove_all(target, remove_error);
             if (remove_error) {
-                skein_fs::report_error(remove_error,
+                ski_fs::report_error(remove_error,
                                        "cannot replace destination");
                 return NULL;
             }
         }
         fs::create_directories(target, error);
         if (error) {
-            skein_fs::report_error(error, "cannot create destination");
+            ski_fs::report_error(error, "cannot create destination");
             return NULL;
         }
 
@@ -433,14 +433,14 @@ struct value_t *fs_do_copy(const fs::path &source, const fs::path &target,
                 it.increment(error);
         }
         if (error) {
-            skein_fs::report_error(error, "cannot copy directory");
+            ski_fs::report_error(error, "cannot copy directory");
             return NULL;
         }
         return newintval(total);
     }
 
     if (!fs::is_regular_file(status)) {
-        skein_fs::raise_error("fs.invalid_path", "unsupported source type");
+        ski_fs::raise_error("fs.invalid_path", "unsupported source type");
         return NULL;
     }
 
@@ -450,17 +450,17 @@ struct value_t *fs_do_copy(const fs::path &source, const fs::path &target,
         destination /= source.filename();
     if (target_error &&
         target_error != std::errc::no_such_file_or_directory) {
-        skein_fs::report_error(target_error, "cannot inspect destination");
+        ski_fs::report_error(target_error, "cannot inspect destination");
         return NULL;
     }
     target_error.clear();
     const bool destination_exists = fs::exists(destination, target_error);
     if (target_error) {
-        skein_fs::report_error(target_error, "cannot inspect destination");
+        ski_fs::report_error(target_error, "cannot inspect destination");
         return NULL;
     }
     if (destination_exists && !overwrite) {
-        skein_fs::raise_error("fs.already_exists", "destination already exists");
+        ski_fs::raise_error("fs.already_exists", "destination already exists");
         return NULL;
     }
     fs::copy_file(source, destination,
@@ -468,12 +468,12 @@ struct value_t *fs_do_copy(const fs::path &source, const fs::path &target,
                             : fs::copy_options::none,
                   error);
     if (error) {
-        skein_fs::report_error(error, "cannot copy file");
+        ski_fs::report_error(error, "cannot copy file");
         return NULL;
     }
     const std::uintmax_t bytes = fs::file_size(source, error);
     if (error) {
-        skein_fs::report_error(error, "cannot read file size");
+        ski_fs::report_error(error, "cannot read file size");
         return NULL;
     }
     total = (long long)bytes;
@@ -509,7 +509,7 @@ struct value_t *fs_do_glob(const fs::path &pattern, bool recursive) {
             has_recursive_wildcard = true;
     }
     if (has_recursive_wildcard && !recursive) {
-        skein_fs::raise_error("fs.invalid_option",
+        ski_fs::raise_error("fs.invalid_option",
                               "recursive wildcard requires the recursive option");
         return NULL;
     }
@@ -589,10 +589,10 @@ struct value_t *fs_do_which(const std::string &name) {
 }
 
 bool normalize_prefix(const std::string &prefix, std::string &out) {
-    out = prefix.empty() ? "skein-" : prefix;
+    out = prefix.empty() ? "ski-" : prefix;
     if (out.find('/') != std::string::npos ||
         out.find('\\') != std::string::npos) {
-        skein_fs::raise_error("fs.invalid_path",
+        ski_fs::raise_error("fs.invalid_path",
                               "prefix must not contain path separators");
         return false;
     }
@@ -612,7 +612,7 @@ struct value_t *fs_do_mkdtemp(const std::string &prefix) {
         std::error_code error;
         const fs::path system_temp = fs::temp_directory_path(error);
         if (error) {
-            skein_fs::report_error(error, "cannot find temporary directory");
+            ski_fs::report_error(error, "cannot find temporary directory");
             return NULL;
         }
         base = resolved_path(path_text(system_temp));
@@ -624,12 +624,12 @@ struct value_t *fs_do_mkdtemp(const std::string &prefix) {
         if (fs::create_directory(candidate, create_error))
             return newstrval(path_text(candidate).c_str());
         if (create_error && create_error != std::errc::file_exists) {
-            skein_fs::report_error(create_error,
+            ski_fs::report_error(create_error,
                                    "cannot create temporary directory");
             return NULL;
         }
     }
-    skein_fs::raise_error("fs.already_exists",
+    ski_fs::raise_error("fs.already_exists",
                           "cannot create a unique temporary directory");
     return NULL;
 }
@@ -644,15 +644,15 @@ struct value_t *call_fs_extra_builtin(
             bool absolute = false;
             bool sorted = true;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.listdir") ||
-                !skein_fs::option_bool(options, "absolute", false, absolute,
+                !ski_fs::option_bool(options, "absolute", false, absolute,
                                        "std.fs.listdir") ||
-                !skein_fs::option_bool(options, "sorted", true, sorted,
+                !ski_fs::option_bool(options, "sorted", true, sorted,
                                        "std.fs.listdir") ||
-                !skein_fs::validate_options(options, "std.fs.listdir",
+                !ski_fs::validate_options(options, "std.fs.listdir",
                                             {"absolute", "sorted"}))
                 return NULL;
             return fs_do_listdir(resolved_path(text), absolute, sorted);
@@ -662,14 +662,14 @@ struct value_t *call_fs_extra_builtin(
             bool recursive = false;
             bool exist_ok = true;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options, "std.fs.mkdir") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options, "std.fs.mkdir") ||
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.mkdir") ||
-                !skein_fs::option_bool(options, "exist_ok", true, exist_ok,
+                !ski_fs::option_bool(options, "exist_ok", true, exist_ok,
                                        "std.fs.mkdir") ||
-                !skein_fs::validate_options(options, "std.fs.mkdir",
+                !ski_fs::validate_options(options, "std.fs.mkdir",
                                             {"recursive", "exist_ok"}))
                 return NULL;
             return fs_do_mkdir(resolved_path(text), recursive, exist_ok);
@@ -679,14 +679,14 @@ struct value_t *call_fs_extra_builtin(
             bool recursive = false;
             bool missing_ok = false;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options, "std.fs.remove") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options, "std.fs.remove") ||
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.remove") ||
-                !skein_fs::option_bool(options, "missing_ok", false,
+                !ski_fs::option_bool(options, "missing_ok", false,
                                        missing_ok, "std.fs.remove") ||
-                !skein_fs::validate_options(options, "std.fs.remove",
+                !ski_fs::validate_options(options, "std.fs.remove",
                                             {"recursive", "missing_ok"}))
                 return NULL;
             return fs_do_remove(resolved_path(text), recursive, missing_ok);
@@ -696,15 +696,15 @@ struct value_t *call_fs_extra_builtin(
             std::string target_text;
             bool overwrite = false;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "source path",
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "source path",
                                           source_text) ||
-                !skein_fs::require_string(args[1], "target path",
+                !ski_fs::require_string(args[1], "target path",
                                           target_text) ||
-                !skein_fs::get_options_arg(args, 2, options, "std.fs.rename") ||
-                !skein_fs::option_bool(options, "overwrite", false, overwrite,
+                !ski_fs::get_options_arg(args, 2, options, "std.fs.rename") ||
+                !ski_fs::option_bool(options, "overwrite", false, overwrite,
                                        "std.fs.rename") ||
-                !skein_fs::validate_options(options, "std.fs.rename",
+                !ski_fs::validate_options(options, "std.fs.rename",
                                             {"overwrite"}))
                 return NULL;
             return fs_do_rename(resolved_path(source_text),
@@ -714,12 +714,12 @@ struct value_t *call_fs_extra_builtin(
             std::string text;
             bool follow_symlinks = true;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options, "std.fs.stat") ||
-                !skein_fs::option_bool(options, "follow_symlinks", true,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options, "std.fs.stat") ||
+                !ski_fs::option_bool(options, "follow_symlinks", true,
                                        follow_symlinks, "std.fs.stat") ||
-                !skein_fs::validate_options(options, "std.fs.stat",
+                !ski_fs::validate_options(options, "std.fs.stat",
                                             {"follow_symlinks"}))
                 return NULL;
             return fs_do_stat(resolved_path(text), follow_symlinks);
@@ -760,17 +760,17 @@ struct value_t *call_fs_extra_builtin(
             bool recursive = false;
             bool overwrite = false;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "source path",
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "source path",
                                           source_text) ||
-                !skein_fs::require_string(args[1], "target path",
+                !ski_fs::require_string(args[1], "target path",
                                           target_text) ||
-                !skein_fs::get_options_arg(args, 2, options, "std.fs.copy") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+                !ski_fs::get_options_arg(args, 2, options, "std.fs.copy") ||
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.copy") ||
-                !skein_fs::option_bool(options, "overwrite", false, overwrite,
+                !ski_fs::option_bool(options, "overwrite", false, overwrite,
                                        "std.fs.copy") ||
-                !skein_fs::validate_options(options, "std.fs.copy",
+                !ski_fs::validate_options(options, "std.fs.copy",
                                             {"recursive", "overwrite"}))
                 return NULL;
             return fs_do_copy(resolved_path(source_text),
@@ -779,8 +779,8 @@ struct value_t *call_fs_extra_builtin(
         }
         case B_fs_which: {
             std::string name;
-            if (!skein_fs::check_arg_count(args, 1, 1) ||
-                !skein_fs::require_string(args[0], "name", name))
+            if (!ski_fs::check_arg_count(args, 1, 1) ||
+                !ski_fs::require_string(args[0], "name", name))
                 return NULL;
             return fs_do_which(name);
         }
@@ -788,25 +788,25 @@ struct value_t *call_fs_extra_builtin(
             std::string text;
             bool recursive = false;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "pattern", text) ||
-                !skein_fs::get_options_arg(args, 1, options, "std.fs.glob") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "pattern", text) ||
+                !ski_fs::get_options_arg(args, 1, options, "std.fs.glob") ||
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.glob") ||
-                !skein_fs::validate_options(options, "std.fs.glob",
+                !ski_fs::validate_options(options, "std.fs.glob",
                                             {"recursive"}))
                 return NULL;
             return fs_do_glob(resolved_path(text), recursive);
         }
         case B_fs_mkdtemp: {
-            std::string prefix = "skein-";
+            std::string prefix = "ski-";
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 0, 1) ||
-                !skein_fs::get_options_arg(args, 0, options,
+            if (!ski_fs::check_arg_count(args, 0, 1) ||
+                !ski_fs::get_options_arg(args, 0, options,
                                            "std.fs.mkdtemp") ||
-                !skein_fs::option_string(options, "prefix", "skein-", prefix,
+                !ski_fs::option_string(options, "prefix", "ski-", prefix,
                                          "std.fs.mkdtemp") ||
-                !skein_fs::validate_options(options, "std.fs.mkdtemp",
+                !ski_fs::validate_options(options, "std.fs.mkdtemp",
                                             {"prefix"}))
                 return NULL;
             if (!normalize_prefix(prefix, prefix))
@@ -818,19 +818,19 @@ struct value_t *call_fs_extra_builtin(
             bool follow_symlinks = true;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.stat_async") ||
-                !skein_fs::option_bool(options, "follow_symlinks", true,
+                !ski_fs::option_bool(options, "follow_symlinks", true,
                                        follow_symlinks, "std.fs.stat_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.stat_async") ||
-                !skein_fs::validate_options(options, "std.fs.stat_async",
+                !ski_fs::validate_options(options, "std.fs.stat_async",
                                             {"follow_symlinks", "timeout_ms"}))
                 return NULL;
             const fs::path path = resolved_path(text);
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [path, follow_symlinks]() -> struct value_t * {
                     return fs_do_stat(path, follow_symlinks);
                 });
@@ -841,22 +841,22 @@ struct value_t *call_fs_extra_builtin(
             bool sorted = true;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.listdir_async") ||
-                !skein_fs::option_bool(options, "absolute", false, absolute,
+                !ski_fs::option_bool(options, "absolute", false, absolute,
                                        "std.fs.listdir_async") ||
-                !skein_fs::option_bool(options, "sorted", true, sorted,
+                !ski_fs::option_bool(options, "sorted", true, sorted,
                                        "std.fs.listdir_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.listdir_async") ||
-                !skein_fs::validate_options(
+                !ski_fs::validate_options(
                     options, "std.fs.listdir_async",
                     {"absolute", "sorted", "timeout_ms"}))
                 return NULL;
             const fs::path directory = resolved_path(text);
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [directory, absolute, sorted]() -> struct value_t * {
                     return fs_do_listdir(directory, absolute, sorted);
                 });
@@ -867,22 +867,22 @@ struct value_t *call_fs_extra_builtin(
             bool exist_ok = true;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.mkdir_async") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.mkdir_async") ||
-                !skein_fs::option_bool(options, "exist_ok", true, exist_ok,
+                !ski_fs::option_bool(options, "exist_ok", true, exist_ok,
                                        "std.fs.mkdir_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.mkdir_async") ||
-                !skein_fs::validate_options(
+                !ski_fs::validate_options(
                     options, "std.fs.mkdir_async",
                     {"recursive", "exist_ok", "timeout_ms"}))
                 return NULL;
             const fs::path path = resolved_path(text);
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [path, recursive, exist_ok]() -> struct value_t * {
                     return fs_do_mkdir(path, recursive, exist_ok);
                 });
@@ -893,22 +893,22 @@ struct value_t *call_fs_extra_builtin(
             bool missing_ok = false;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", text) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", text) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.remove_async") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.remove_async") ||
-                !skein_fs::option_bool(options, "missing_ok", false,
+                !ski_fs::option_bool(options, "missing_ok", false,
                                        missing_ok, "std.fs.remove_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.remove_async") ||
-                !skein_fs::validate_options(
+                !ski_fs::validate_options(
                     options, "std.fs.remove_async",
                     {"recursive", "missing_ok", "timeout_ms"}))
                 return NULL;
             const fs::path path = resolved_path(text);
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [path, recursive, missing_ok]() -> struct value_t * {
                     return fs_do_remove(path, recursive, missing_ok);
                 });
@@ -919,23 +919,23 @@ struct value_t *call_fs_extra_builtin(
             bool overwrite = false;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "source path",
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "source path",
                                           source_text) ||
-                !skein_fs::require_string(args[1], "target path",
+                !ski_fs::require_string(args[1], "target path",
                                           target_text) ||
-                !skein_fs::get_options_arg(args, 2, options,
+                !ski_fs::get_options_arg(args, 2, options,
                                            "std.fs.rename_async") ||
-                !skein_fs::option_bool(options, "overwrite", false, overwrite,
+                !ski_fs::option_bool(options, "overwrite", false, overwrite,
                                        "std.fs.rename_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.rename_async") ||
-                !skein_fs::validate_options(options, "std.fs.rename_async",
+                !ski_fs::validate_options(options, "std.fs.rename_async",
                                             {"overwrite", "timeout_ms"}))
                 return NULL;
             const fs::path source = resolved_path(source_text);
             const fs::path target = resolved_path(target_text);
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [source, target, overwrite]() -> struct value_t * {
                     return fs_do_rename(source, target, overwrite);
                 });
@@ -947,26 +947,26 @@ struct value_t *call_fs_extra_builtin(
             bool overwrite = false;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "source path",
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "source path",
                                           source_text) ||
-                !skein_fs::require_string(args[1], "target path",
+                !ski_fs::require_string(args[1], "target path",
                                           target_text) ||
-                !skein_fs::get_options_arg(args, 2, options,
+                !ski_fs::get_options_arg(args, 2, options,
                                            "std.fs.copy_async") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.copy_async") ||
-                !skein_fs::option_bool(options, "overwrite", false, overwrite,
+                !ski_fs::option_bool(options, "overwrite", false, overwrite,
                                        "std.fs.copy_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.copy_async") ||
-                !skein_fs::validate_options(
+                !ski_fs::validate_options(
                     options, "std.fs.copy_async",
                     {"recursive", "overwrite", "timeout_ms"}))
                 return NULL;
             const fs::path source = resolved_path(source_text);
             const fs::path target = resolved_path(target_text);
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [source, target, recursive, overwrite]() -> struct value_t * {
                     return fs_do_copy(source, target, recursive, overwrite);
                 });
@@ -976,19 +976,19 @@ struct value_t *call_fs_extra_builtin(
             bool recursive = false;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "pattern", text) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "pattern", text) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.glob_async") ||
-                !skein_fs::option_bool(options, "recursive", false, recursive,
+                !ski_fs::option_bool(options, "recursive", false, recursive,
                                        "std.fs.glob_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.glob_async") ||
-                !skein_fs::validate_options(options, "std.fs.glob_async",
+                !ski_fs::validate_options(options, "std.fs.glob_async",
                                             {"recursive", "timeout_ms"}))
                 return NULL;
             const fs::path pattern = resolved_path(text);
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [pattern, recursive]() -> struct value_t * {
                     return fs_do_glob(pattern, recursive);
                 });
@@ -997,35 +997,35 @@ struct value_t *call_fs_extra_builtin(
             std::string name;
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "name", name) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "name", name) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.which_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.which_async") ||
-                !skein_fs::validate_options(options, "std.fs.which_async",
+                !ski_fs::validate_options(options, "std.fs.which_async",
                                             {"timeout_ms"}))
                 return NULL;
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [name]() -> struct value_t * { return fs_do_which(name); });
         }
         case B_fs_mkdtemp_async: {
-            std::string prefix = "skein-";
+            std::string prefix = "ski-";
             long long timeout_ms = 0;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 0, 1) ||
-                !skein_fs::get_options_arg(args, 0, options,
+            if (!ski_fs::check_arg_count(args, 0, 1) ||
+                !ski_fs::get_options_arg(args, 0, options,
                                            "std.fs.mkdtemp_async") ||
-                !skein_fs::option_string(options, "prefix", "skein-", prefix,
+                !ski_fs::option_string(options, "prefix", "ski-", prefix,
                                          "std.fs.mkdtemp_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.mkdtemp_async") ||
-                !skein_fs::validate_options(options, "std.fs.mkdtemp_async",
+                !ski_fs::validate_options(options, "std.fs.mkdtemp_async",
                                             {"prefix", "timeout_ms"}))
                 return NULL;
             if (!normalize_prefix(prefix, prefix))
                 return NULL;
-            return skein_fs::spawn_task(
+            return ski_fs::spawn_task(
                 [prefix]() -> struct value_t * {
                     return fs_do_mkdtemp(prefix);
                 });

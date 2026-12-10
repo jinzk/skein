@@ -1,5 +1,5 @@
-#ifndef SKEIN_BUILTINS_INTERNAL_H
-#define SKEIN_BUILTINS_INTERNAL_H
+#ifndef SKI_BUILTINS_INTERNAL_H
+#define SKI_BUILTINS_INTERNAL_H
 
 #include "builtins.h"
 #include "builtin_ids.h"

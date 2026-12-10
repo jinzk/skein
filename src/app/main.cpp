@@ -8,7 +8,7 @@
 #include "parser.hpp"
 #include "builtins.h"
 #include "ffi_bindgen.h"
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
 #include "ffi_check.h"
 #endif
 #include "diagnostics.h"
@@ -62,7 +62,7 @@ namespace {
 
 /* Flush the shared startup profile when main returns, including early exits. */
 struct startup_profile_guard {
-    ~startup_profile_guard() { skein::startup_profile::finish(); }
+    ~startup_profile_guard() { ski::startup_profile::finish(); }
 };
 
 } // namespace
@@ -114,17 +114,17 @@ static void print_usage(const char *program) {
 }
 
 int main(int argc, char **argv) {
-    skein::startup_profile::begin();
+    ski::startup_profile::begin();
     startup_profile_guard startup;
 
     platform_init();
     platform_install_interrupt_handler();
-    skein::startup_profile::mark("platform_init");
+    ski::startup_profile::mark("platform_init");
 
-    skein::typecheck::Mode typecheck_mode = skein::typecheck::Mode::Warn;
+    ski::typecheck::Mode typecheck_mode = ski::typecheck::Mode::Warn;
     if (const char *env_mode = std::getenv("SKI_TYPECHECK")) {
-        skein::typecheck::Mode parsed;
-        if (skein::typecheck::parse_mode(env_mode, parsed))
+        ski::typecheck::Mode parsed;
+        if (ski::typecheck::parse_mode(env_mode, parsed))
             typecheck_mode = parsed;
         else
             std::fprintf(stderr,
@@ -132,32 +132,32 @@ int main(int argc, char **argv) {
                          "using warn\n",
                          env_mode);
     }
-    skein::typecheck::set_mode(typecheck_mode);
-    skein::startup_profile::mark("typecheck_setup");
+    ski::typecheck::set_mode(typecheck_mode);
+    ski::startup_profile::mark("typecheck_setup");
 
-    struct skein_context runtime_hooks = {runtime_call,
+    struct ski_context runtime_hooks = {runtime_call,
                                           runtime_call_builtin,
                                           runtime_call_builtin_raw,
                                           runtime_error_report};
-    skein::native_async::install(&runtime_hooks);
-    skein_context_set(&runtime_hooks);
-    skein::startup_profile::mark("runtime_hooks");
+    ski::native_async::install(&runtime_hooks);
+    ski_context_set(&runtime_hooks);
+    ski::startup_profile::mark("runtime_hooks");
 
     std::string module_error;
     if (!builtins_register_modules(module_error)) {
         std::fprintf(stderr, "ski: %s\n", module_error.c_str());
         return 1;
     }
-    skein::startup_profile::mark("builtin_modules");
+    ski::startup_profile::mark("builtin_modules");
 
     std::vector<std::string> args = platform_command_line_args(argc, argv);
-    skein::startup_profile::mark("command_line");
+    ski::startup_profile::mark("command_line");
 
     /* FFI flags need normalized UTF-8 argv on Windows, so handle them after
      * platform_command_line_args() rather than from the raw narrow argv. */
     for (std::size_t i = 1; i < args.size(); ++i) {
         if (args[i] == "--check-ffi") {
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
             if (i + 2 >= args.size()) {
                 std::fprintf(stderr,
                              "usage: ski --check-ffi <library> <manifest>\n");
@@ -179,13 +179,13 @@ int main(int argc, char **argv) {
             for (std::size_t j = i + 1; j < args.size(); ++j)
                 gen_args.push_back(args[j]);
             std::string gen_error;
-            int code = skein::run_ffi_gen(gen_args, gen_error);
+            int code = ski::run_ffi_gen(gen_args, gen_error);
             if (code != 0 && !gen_error.empty())
                 std::fprintf(stderr, "ski: %s\n", gen_error.c_str());
             return code;
         }
     }
-    skein::startup_profile::mark("pre_scan");
+    ski::startup_profile::mark("pre_scan");
 
     const char *program =
         args.empty() || args[0].empty() ? "ski" : args[0].c_str();
@@ -275,39 +275,39 @@ int main(int argc, char **argv) {
                 print_usage(program);
                 return 2;
             }
-            skein::typecheck::Mode parsed;
-            if (!skein::typecheck::parse_mode(args[++i].c_str(), parsed)) {
+            ski::typecheck::Mode parsed;
+            if (!ski::typecheck::parse_mode(args[++i].c_str(), parsed)) {
                 std::fprintf(stderr,
                              "%s: invalid --typecheck value '%s'\n",
                              program, args[i].c_str());
                 return 2;
             }
             typecheck_mode = parsed;
-            skein::typecheck::set_mode(typecheck_mode);
+            ski::typecheck::set_mode(typecheck_mode);
         } else if (arg.starts_with("--typecheck=")) {
             std::string value = arg.substr(12);
-            skein::typecheck::Mode parsed;
-            if (!skein::typecheck::parse_mode(value.c_str(), parsed)) {
+            ski::typecheck::Mode parsed;
+            if (!ski::typecheck::parse_mode(value.c_str(), parsed)) {
                 std::fprintf(stderr,
                              "%s: invalid --typecheck value '%s'\n",
                              program, value.c_str());
                 return 2;
             }
             typecheck_mode = parsed;
-            skein::typecheck::set_mode(typecheck_mode);
+            ski::typecheck::set_mode(typecheck_mode);
         } else if (arg == "--vm") {
-            skein_vm_set_enabled(true);
+            ski_vm_set_enabled(true);
         } else if (arg == "--no-vm") {
-#ifdef SKEIN_VM_ONLY
+#ifdef SKI_VM_ONLY
             std::fprintf(stderr,
                          "%s: --no-vm is unavailable in VM-only builds\n",
                          program);
             return 2;
 #else
-            skein_vm_set_enabled(false);
+            ski_vm_set_enabled(false);
 #endif
         } else if (arg == "--vm-stats") {
-            skein_vm_set_stats(true);
+            ski_vm_set_stats(true);
         } else if (arg == "--debug") {
             debug_logging = true;
         } else if (arg == "--log-level") {
@@ -342,7 +342,7 @@ int main(int argc, char **argv) {
             return 2;
         }
     }
-    skein::startup_profile::mark("arg_parse");
+    ski::startup_profile::mark("arg_parse");
 
     /* --log-level wins regardless of argument order; --debug is a shortcut
      * for --log-level debug.  Scripts can still override the level later. */
@@ -377,14 +377,14 @@ int main(int argc, char **argv) {
         auto absolute_path = [](const std::string &path) {
             std::error_code error;
             const fs::path result =
-                fs::absolute(skein::path_from_utf8(path), error);
-            return error ? skein::path_from_utf8(path) : result;
+                fs::absolute(ski::path_from_utf8(path), error);
+            return error ? ski::path_from_utf8(path) : result;
         };
 
         std::vector<std::string> watch_roots;
         auto add_root = [&watch_roots](const fs::path &path) {
             const std::string text =
-                skein::path_to_utf8(path.lexically_normal());
+                ski::path_to_utf8(path.lexically_normal());
             for (const std::string &existing : watch_roots) {
                 if (existing == text)
                     return;
@@ -433,7 +433,7 @@ int main(int argc, char **argv) {
 
     sys_invocation_set(std::move(script_args), script_path,
                        std::move(executable));
-    skein::startup_profile::mark("sys_invocation");
+    ski::startup_profile::mark("sys_invocation");
 
     source_encoding_set(source_encoding);
     if (run_entry) {
@@ -463,12 +463,12 @@ int main(int argc, char **argv) {
         return 0;
     }
     package_configure(script_path, package_dirs);
-    skein::startup_profile::mark("package_configure");
+    ski::startup_profile::mark("package_configure");
     diag_set_package_name("main");
     diag_set_module_name("");
     if (!script_path.empty() && script_path != "-")
         diag_set_source_name(script_path);
-    skein::startup_profile::mark("runtime_config");
+    ski::startup_profile::mark("runtime_config");
 
     std::string script_source;
     bool script_in_memory = false;
@@ -489,7 +489,7 @@ int main(int argc, char **argv) {
             script_in_memory = true;
         }
     }
-    skein::startup_profile::mark("source_load");
+    ski::startup_profile::mark("source_load");
 
     eval_context context;
     set_active_eval_context(&context);
@@ -501,7 +501,7 @@ int main(int argc, char **argv) {
     if (script_in_memory)
         reset_scanner_state_memory(script_source.data(),
                                    script_source.size());
-    skein::startup_profile::mark("eval_init");
+    ski::startup_profile::mark("eval_init");
 
     int status = 0;
     for (;;) {
@@ -520,7 +520,7 @@ int main(int argc, char **argv) {
         indent_count = 0;
         reset_scanner_state(yyin ? yyin : stdin);
     }
-    skein::startup_profile::mark("parse_eval");
+    ski::startup_profile::mark("parse_eval");
 
     if (g_show_prompt)
         repl_history_save();
@@ -529,7 +529,7 @@ int main(int argc, char **argv) {
     task_shutdown();
     fiber_shutdown();
     http_shutdown();
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     http2_shutdown();
 #endif
     net_shutdown();
@@ -538,14 +538,14 @@ int main(int argc, char **argv) {
     ref_shutdown();
     ast_thread_shutdown();
     process_spawn_shutdown();
-    skein_vm_shutdown();
+    ski_vm_shutdown();
     structtype_shutdown();
     event_loop_shutdown();
     process_spawn_finish();
     set_active_eval_context(NULL);
-    skein::startup_profile::mark("shutdown");
+    ski::startup_profile::mark("shutdown");
 
-    skein_vm_stats_report();
+    ski_vm_stats_report();
 
     if (sys_exit_requested()) {
         status = sys_exit_code();
@@ -562,6 +562,6 @@ int main(int argc, char **argv) {
         status = 1;
     }
     drain_finish();
-    skein::startup_profile::mark("finalize");
+    ski::startup_profile::mark("finalize");
     return status;
 }

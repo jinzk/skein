@@ -10,7 +10,7 @@
 #include "builders.h"
 #include "compress_builtin.h"
 #include "crypto_builtin.h"
-#ifdef SKEIN_ENABLE_DB
+#ifdef SKI_ENABLE_DB
 #include "db.h"
 #endif
 #include "dict.h"
@@ -19,7 +19,7 @@
 #include "eval_helpers.h"
 #include "error.h"
 #include "file_lock.h"
-#ifdef SKEIN_ENABLE_EXAMPLE_MODULE
+#ifdef SKI_ENABLE_EXAMPLE_MODULE
 #include "example_binding.h"
 #endif
 #include "fs_extra.h"
@@ -44,10 +44,10 @@
 #include "password.h"
 #include "result.h"
 #include "task.h"
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
 #include "tls.h"
 #endif
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
 #include "ffi_module.h"
 #endif
 #include "filetype.h"
@@ -87,7 +87,7 @@
 
 static struct value_t *native_load_builtin(
     const std::vector<struct value_t *> &args) {
-    if (!skein_native_load_allowed("std.native.load"))
+    if (!ski_native_load_allowed("std.native.load"))
         return NULL;
     if (args.size() != 1 || args[0]->type != T_string) {
         yyerror("std.native.load expects a string path");
@@ -95,7 +95,7 @@ static struct value_t *native_load_builtin(
     }
     std::string import_path;
     std::string error;
-    if (!skein::load_dynamic_module(
+    if (!ski::load_dynamic_module(
             ((struct string_value_t *)args[0])->value, import_path, error)) {
         yyerror("std.native.load: %s", error.c_str());
         return NULL;
@@ -110,7 +110,7 @@ static struct value_t *native_unload_builtin(
         return NULL;
     }
     std::string error;
-    if (!skein::unload_module(((struct string_value_t *)args[0])->value,
+    if (!ski::unload_module(((struct string_value_t *)args[0])->value,
                               error)) {
         yyerror("std.native.unload: %s", error.c_str());
         return NULL;
@@ -122,15 +122,15 @@ static bool resolve_required_module(const std::string &requested,
                                     std::string &path, std::string &version,
                                     std::string &error) {
     const std::string cwd = thread_cwd().empty() ? "." : thread_cwd();
-    const std::string root = skein::modfile::find_root(cwd);
+    const std::string root = ski::modfile::find_root(cwd);
     if (root.empty()) {
         error = "no ski.mod found; run 'ski mod init' first";
         return false;
     }
-    skein::modfile::mod_file mod;
-    if (!skein::modfile::load(root, mod, error))
+    ski::modfile::mod_file mod;
+    if (!ski::modfile::load(root, mod, error))
         return false;
-    for (const skein::modfile::require_spec &req : mod.requirements) {
+    for (const ski::modfile::require_spec &req : mod.requirements) {
         const bool match =
             requested == req.path ||
             (requested.size() > req.path.size() &&
@@ -142,7 +142,7 @@ static bool resolve_required_module(const std::string &requested,
         version = req.version;
         if (!acquire_runtime_cache_lock(error))
             return false;
-        return skein::modfile::verify_cached_module(root, path, version, error);
+        return ski::modfile::verify_cached_module(root, path, version, error);
     }
     error = "module not required: " + requested + "; run 'ski get " +
             requested + "'";
@@ -163,7 +163,7 @@ static struct value_t *module_dir_builtin(
         yyerror("std.module.dir: %s", error.c_str());
         return NULL;
     }
-    return newstrval(skein::modfile::cache_path(path, version).c_str());
+    return newstrval(ski::modfile::cache_path(path, version).c_str());
 }
 
 static struct value_t *module_native_builtin(
@@ -344,13 +344,13 @@ static struct value_t *enum_decode_builtin(
 
 
 bool builtins_register_modules(std::string &error) {
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
     ffi::install_gc_roots();
-    if (struct skein_context *context = skein_context_current())
+    if (struct ski_context *context = ski_context_current())
         context->drain_background = ffi::background_drain;
 #endif
-#ifdef SKEIN_ENABLE_EXAMPLE_MODULE
-    return skein::register_module(skein_example_module(), nullptr, error);
+#ifdef SKI_ENABLE_EXAMPLE_MODULE
+    return ski::register_module(ski_example_module(), nullptr, error);
 #else
     (void)error;
     return true;
@@ -627,7 +627,7 @@ struct value_t *call_builtin_inner(int functype,
     if (functype >= B_iter_map && functype <= B_iter_items)
         return call_iter_builtin(functype, args);
     if (functype == B_ffi_bind) {
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
         return call_ffi_builtin(functype, args);
 #else
         yyerror("ffi bindings require an FFI-enabled build");
@@ -648,7 +648,7 @@ struct value_t *call_builtin_inner(int functype,
         return call_net_builtin(functype, args);
     if (functype == B_net_connection_registry)
         return call_net_registry_builtin(functype, args);
-#ifdef SKEIN_ENABLE_FFI
+#ifdef SKI_ENABLE_FFI
     if (functype >= B_ffi_open && functype <= B_ffi_declare)
         return call_ffi_builtin(functype, args);
 #endif
@@ -736,7 +736,7 @@ struct value_t *call_builtin_inner(int functype,
         return call_crypto_builtin(functype, args);
     if (functype >= B_password_hash && functype <= B_password_verify)
         return call_password_builtin(functype, args);
-#ifdef SKEIN_ENABLE_DB
+#ifdef SKI_ENABLE_DB
     if (functype >= B_db_open && functype <= B_db_pool)
         return call_db_builtin(functype, args);
     if (functype == B_db_drivers || functype == B_db_available)
@@ -763,12 +763,12 @@ struct value_t *call_builtin_inner(int functype,
     if (functype >= B_kv_leveldb_available &&
         functype <= B_kv_leveldb_close)
         return call_kv_leveldb_builtin(functype, args);
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     if ((functype >= B_http2_request && functype <= B_http2_serve) ||
         functype == B_http2_h2_session)
         return call_http2_builtin(functype, args);
 #endif
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
     if (functype >= B_tls_client && functype <= B_tls_server_name)
         return call_tls_builtin(functype, args);
     if (functype == B_tls_client_auth)

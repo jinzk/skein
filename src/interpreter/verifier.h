@@ -1,12 +1,12 @@
-#ifndef SKEIN_VERIFIER_H
-#define SKEIN_VERIFIER_H
+#ifndef SKI_VERIFIER_H
+#define SKI_VERIFIER_H
 
 #include "bytecode.h"
 
 #include <cstdint>
 #include <string>
 
-namespace skein {
+namespace ski {
 namespace bc {
 
 /*
@@ -23,6 +23,6 @@ bool verify(const Proto &proto, std::string &error,
 bool verify_tree(const Proto &proto, std::string &error);
 
 } // namespace bc
-} // namespace skein
+} // namespace ski
 
 #endif

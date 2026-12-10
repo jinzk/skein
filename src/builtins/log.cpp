@@ -105,9 +105,9 @@ struct log_state : std::enable_shared_from_this<log_state> {
 
 std::string_view level_name(LogLevel level) {
     const int index = static_cast<int>(level);
-    if (index < 0 || index >= (int)skein::log_levels::level_count)
-        return skein::log_levels::levels[2].label;
-    return skein::log_levels::levels[index].label;
+    if (index < 0 || index >= (int)ski::log_levels::level_count)
+        return ski::log_levels::levels[2].label;
+    return ski::log_levels::levels[index].label;
 }
 
 std::string lowercase(std::string_view text) {
@@ -121,8 +121,8 @@ std::string lowercase(std::string_view text) {
 
 bool parse_level(const std::string &text, LogLevel &level) {
     const std::string value = lowercase(text);
-    for (std::size_t i = 0; i < skein::log_levels::level_count; ++i) {
-        if (value == skein::log_levels::levels[i].name) {
+    for (std::size_t i = 0; i < ski::log_levels::level_count; ++i) {
+        if (value == ski::log_levels::levels[i].name) {
             level = static_cast<LogLevel>(i);
             return true;
         }
@@ -535,7 +535,7 @@ struct value_t *emit_record(const std::shared_ptr<log_state> &state,
                     : format_text(*state, level, message, fields);
     if (state->writer) {
         std::vector<value_t *> args{newstrval(record.c_str())};
-        value_t *result = skein_call_function(state->writer, std::move(args));
+        value_t *result = ski_call_function(state->writer, std::move(args));
         if (!result)
             return NULL;
         freeval(result);
@@ -635,7 +635,7 @@ std::shared_ptr<log_state> make_logger(const std::vector<value_t *> &args) {
                               kLogOutputNames, kLogOutputVariants,
                               sizeof(kLogOutputNames) /
                                   sizeof(kLogOutputNames[0]), output) ||
-            !skein_path::option_output_path(const_cast<value_t *>(options),
+            !ski_path::option_output_path(const_cast<value_t *>(options),
                                             "path", "std.log.new", path) ||
             !read_enum_option(options, "time", "TimeZone",
                               kLogTimeNames, kLogTimeVariants,
@@ -717,7 +717,7 @@ std::shared_ptr<log_state> make_logger(const std::vector<value_t *> &args) {
             int open_errno = errno;
             std::string message = "std.log.new: cannot open " + path + ": " +
                                   std::strerror(open_errno);
-            skein_fs::report_message_error(
+            ski_fs::report_message_error(
                 message, "std.log.new: cannot open " + path);
             return nullptr;
         }
@@ -916,10 +916,10 @@ struct value_t *call_log_builtin(
             struct list_value_t *levels = newlistval();
             if (!levels)
                 return NULL;
-            levels->payload->items.reserve(skein::log_levels::level_count);
-            for (std::size_t i = 0; i < skein::log_levels::level_count; ++i) {
+            levels->payload->items.reserve(ski::log_levels::level_count);
+            for (std::size_t i = 0; i < ski::log_levels::level_count; ++i) {
                 const std::string_view name =
-                    skein::log_levels::levels[i].name;
+                    ski::log_levels::levels[i].name;
                 levels->payload->items.push_back(
                     newstrval(name.data(), name.size()));
             }

@@ -2010,11 +2010,11 @@ struct value_t *call_ffi_builtin(
     int functype, const std::vector<struct value_t *> &args) {
     switch (functype) {
         case B_ffi_open:
-            if (!skein_native_load_allowed("std.ffi.open"))
+            if (!ski_native_load_allowed("std.ffi.open"))
                 return NULL;
             return ffi_open(args);
         case B_ffi_bind:
-            if (!skein_native_load_allowed("extern lib binding"))
+            if (!ski_native_load_allowed("extern lib binding"))
                 return NULL;
             return ffi_open(args);
         case B_ffi_close:

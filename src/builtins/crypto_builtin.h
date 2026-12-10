@@ -1,5 +1,5 @@
-#ifndef SKEIN_CRYPTO_BUILTIN_H
-#define SKEIN_CRYPTO_BUILTIN_H
+#ifndef SKI_CRYPTO_BUILTIN_H
+#define SKI_CRYPTO_BUILTIN_H
 
 #include "valuetype.h"
 

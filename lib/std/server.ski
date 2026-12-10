@@ -412,7 +412,7 @@ package server {
       let base = std.path.dirname(std.sys.script());
       let script_path = std.path.resolve(base, script);
       let work_dir = std.fs.mkdtemp({
-        "prefix": "skein_server_shared_"});
+        "prefix": "ski_server_shared_"});
       let shared_path = std.path.join([work_dir, "server.state"]);
       let shared = std._ipc_shared.open(shared_path, {
         "create": true,
@@ -540,7 +540,7 @@ package server {
     if (worker_count <= 0) {
       std.error.fail!("std.server workers must be positive");
     }
-    let work_dir = std.fs.mkdtemp({"prefix": "skein_server_shared_"});
+    let work_dir = std.fs.mkdtemp({"prefix": "ski_server_shared_"});
     let shared_path = std.path.join([work_dir, "server.state"]);
     let shared = std._ipc_shared.open(shared_path, {
       "create": true,

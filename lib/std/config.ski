@@ -716,7 +716,7 @@ package config {
     return out;
   }
 
-  // Skein dicts have value semantics, so path updates return a new dict
+  // Ski dicts have value semantics, so path updates return a new dict
   // instead of trying to mutate the caller's copy in place.
   func _set_parts(target, parts, index, value) {
     let key = parts[index];

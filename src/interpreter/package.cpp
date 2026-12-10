@@ -168,11 +168,11 @@ std::vector<std::string> split_dotted(const std::string &path) {
 }
 
 fs::path path_from_utf8(const std::string &text) {
-    return skein::path_from_utf8(text);
+    return ski::path_from_utf8(text);
 }
 
 std::string path_to_utf8(const fs::path &path) {
-    return skein::path_to_utf8(path);
+    return ski::path_to_utf8(path);
 }
 
 std::string normalize_dir(const std::string &dir) {
@@ -210,7 +210,7 @@ std::string canonical_file(const fs::path &file) {
 
 fs::path find_project_root(const fs::path &start) {
     const std::string root =
-        skein::modfile::find_root(path_to_utf8(start));
+        ski::modfile::find_root(path_to_utf8(start));
     return root.empty() ? start : path_from_utf8(root);
 }
 
@@ -766,9 +766,9 @@ bool load_cached_module_native_impl(const std::string &path,
                                     const std::string &version,
                                     module_native_spec &out,
                                     std::string &error) {
-    const std::string root = skein::modfile::cache_path(path, version);
+    const std::string root = ski::modfile::cache_path(path, version);
     const module_manifest *manifest =
-        load_module_manifest(skein::path_from_utf8(root), error);
+        load_module_manifest(ski::path_from_utf8(root), error);
     if (!manifest)
         return false;
     out = manifest->native;
@@ -1301,19 +1301,19 @@ bool require_matches_import(const std::string &require_path,
         require_path.size() + 1,
         next_slash == std::string::npos ? std::string::npos
                                         : next_slash - require_path.size() - 1);
-    return !skein::modfile::has_version_suffix(first);
+    return !ski::modfile::has_version_suffix(first);
 }
 
 bool find_external_require(const std::string &project_root,
                            const std::string &path, std::string &module,
                            std::string &version, std::string &subpath,
                            std::string &error) {
-    skein::modfile::mod_file mod;
-    if (!skein::modfile::load(project_root, mod, error))
+    ski::modfile::mod_file mod;
+    if (!ski::modfile::load(project_root, mod, error))
         return false;
 
-    const skein::modfile::require_spec *best = NULL;
-    for (const skein::modfile::require_spec &spec : mod.requirements) {
+    const ski::modfile::require_spec *best = NULL;
+    for (const ski::modfile::require_spec &spec : mod.requirements) {
         if (require_matches_import(spec.path, path) &&
             (!best || spec.path.size() > best->path.size()))
             best = &spec;
@@ -1337,7 +1337,7 @@ bool find_external_require(const std::string &project_root,
     subpath = path.size() == module.size()
                   ? std::string()
                   : path.substr(module.size() + 1);
-    if (!skein::modfile::is_valid_package_subpath(subpath)) {
+    if (!ski::modfile::is_valid_package_subpath(subpath)) {
         error = "invalid external package path: " + path;
         return false;
     }
@@ -1393,12 +1393,12 @@ value_t *import_external_module(const std::string &path,
         return NULL;
 
     /* No implicit network access: the cache and checksum must already exist. */
-    if (!skein::modfile::verify_cached_module(project_root, module, version,
+    if (!ski::modfile::verify_cached_module(project_root, module, version,
                                               error))
         return NULL;
 
     const fs::path root = path_from_utf8(
-        skein::modfile::cache_path(module, version));
+        ski::modfile::cache_path(module, version));
     if (!has_module_manifest(root)) {
         error = "external module is missing module.ski or module.skein: " +
                 module;
@@ -1406,7 +1406,7 @@ value_t *import_external_module(const std::string &path,
     }
 
     const std::string module_name =
-        skein::modfile::module_name_from_path(module);
+        ski::modfile::module_name_from_path(module);
     if (subpath.empty())
         return import_module_root(module_name, root, error);
 
@@ -1426,21 +1426,21 @@ struct std_module_entry {
 
 bool std_feature_known(const std::string &name) {
     static const std::set<std::string> known = {
-        "SKEIN_ENABLE_FFI", "SKEIN_ENABLE_DB", "SKEIN_ENABLE_TLS"};
+        "SKI_ENABLE_FFI", "SKI_ENABLE_DB", "SKI_ENABLE_TLS"};
     return known.count(name) != 0;
 }
 
 bool std_feature_enabled(const std::string &name) {
     static const std::set<std::string> features = [] {
         std::set<std::string> enabled;
-#ifdef SKEIN_ENABLE_FFI
-        enabled.insert("SKEIN_ENABLE_FFI");
+#ifdef SKI_ENABLE_FFI
+        enabled.insert("SKI_ENABLE_FFI");
 #endif
-#ifdef SKEIN_ENABLE_DB
-        enabled.insert("SKEIN_ENABLE_DB");
+#ifdef SKI_ENABLE_DB
+        enabled.insert("SKI_ENABLE_DB");
 #endif
-#ifdef SKEIN_ENABLE_TLS
-        enabled.insert("SKEIN_ENABLE_TLS");
+#ifdef SKI_ENABLE_TLS
+        enabled.insert("SKI_ENABLE_TLS");
 #endif
         return enabled;
     }();
@@ -1709,8 +1709,8 @@ static bool ensure_std_namespace(std::string &error) {
     }
     value_t *namespace_value = NULL;
     {
-        skein::startup_profile::span_scope namespace_span("std_namespace");
-        namespace_value = skein::stdlib::build_namespace();
+        ski::startup_profile::span_scope namespace_span("std_namespace");
+        namespace_value = ski::stdlib::build_namespace();
     }
     if (!namespace_value) {
         error = "cannot build the standard library namespace";
@@ -1729,8 +1729,8 @@ static bool ensure_std_namespace(std::string &error) {
     };
     std::string adapter_error;
     {
-        skein::startup_profile::span_scope adapter_span("std_adapters");
-        if (!skein::stdlib::install_adapters(namespace_value, parse_adapter,
+        ski::startup_profile::span_scope adapter_span("std_adapters");
+        if (!ski::stdlib::install_adapters(namespace_value, parse_adapter,
                                              adapter_error)) {
             error = "cannot load std container adapter: " + adapter_error;
             save_global_symbol(hidden.c_str(), newnull());
@@ -1779,7 +1779,7 @@ value_t *package_import_impl(const char *dotted_path, const char *base_dir,
     import_spec spec;
     if (!parse_import_spec(dotted_path, spec, error))
         return NULL;
-    skein::startup_profile::span_scope import_span("import " + spec.dotted);
+    ski::startup_profile::span_scope import_span("import " + spec.dotted);
 
     /* `main` is the entry script's package and is never importable. */
     if (is_reserved_main_package(spec.dotted)) {
@@ -1829,7 +1829,7 @@ value_t *package_import_impl(const char *dotted_path, const char *base_dir,
 
     if (spec.kind == IMPORT_ABSOLUTE) {
         if (const char *source = find_embedded_source(spec.dotted)) {
-            if (skein::module_registered(spec.dotted)) {
+            if (ski::module_registered(spec.dotted)) {
                 error = "ambiguous import: " + spec.dotted +
                         " is both a package and a native module";
                 return NULL;
@@ -1850,14 +1850,14 @@ value_t *package_import_impl(const char *dotted_path, const char *base_dir,
         std::string resolve_error;
         if (!resolve_package_at(main_directory, spec.dotted, resolved,
                                 resolve_error)) {
-            if (skein::module_registered(spec.dotted))
-                return skein::import_module(spec.dotted, error);
+            if (ski::module_registered(spec.dotted))
+                return ski::import_module(spec.dotted, error);
             if (is_std_submodule(spec.dotted))
                 return import_std_submodule(spec.dotted, base_dir, error);
             error = resolve_error;
             return NULL;
         }
-        if (skein::module_registered(spec.dotted)) {
+        if (ski::module_registered(spec.dotted)) {
             error = "ambiguous import: " + spec.dotted +
                     " is both a package and a native module";
             return NULL;
@@ -2107,8 +2107,8 @@ bool parse_package_source(const std::string &source_text,
                           const std::string &module_name,
                           const std::string &base_dir, value_t *&result,
                           std::string &error, bool check_types) {
-    skein::startup_profile::span_scope parse_span("parse " + package_name);
-    skein::typecheck::suppress_scope typecheck_scope(
+    ski::startup_profile::span_scope parse_span("parse " + package_name);
+    ski::typecheck::suppress_scope typecheck_scope(
         !check_types && !embedded_typecheck_enabled());
     std::lock_guard<std::recursive_timed_mutex> parse_gate(
         package_parse_gate());
@@ -2186,7 +2186,7 @@ bool parse_package_macros(const std::string &source_text,
                           const std::string &module_name,
                           const std::string &base_dir, const std::string &key,
                           std::string &error) {
-    skein::typecheck::suppress_scope typecheck_scope(true);
+    ski::typecheck::suppress_scope typecheck_scope(true);
     std::lock_guard<std::recursive_timed_mutex> parse_gate(
         package_parse_gate());
     std::lock_guard<std::recursive_mutex> parse_lock(parser_mutex());
@@ -2478,7 +2478,7 @@ bool package_validate_external_import(const char *path, std::string &error) {
     if (!path || path[0] != '\x02')
         return true;
     const std::string project_root = path_to_utf8(ensure_project_root());
-    if (project_root.empty() || !skein::modfile::exists(project_root))
+    if (project_root.empty() || !ski::modfile::exists(project_root))
         return true;
 
     std::string module;
@@ -2489,13 +2489,13 @@ bool package_validate_external_import(const char *path, std::string &error) {
         return false;
 
     const fs::path root =
-        path_from_utf8(skein::modfile::cache_path(module, version));
+        path_from_utf8(ski::modfile::cache_path(module, version));
     std::error_code ec;
     if (!has_module_manifest(root))
         return true;
 
     const std::string module_name =
-        skein::modfile::module_name_from_path(module);
+        ski::modfile::module_name_from_path(module);
     if (subpath.empty()) {
         const module_manifest *manifest =
             load_module_manifest(root, error);
@@ -2618,17 +2618,17 @@ bool package_import_cache_key(const char *dotted_path, const char *base_dir,
         std::string subpath;
         if (!find_external_require(project_root, path, module, version,
                                    subpath, error) ||
-            !skein::modfile::verify_cached_module(project_root, module, version,
+            !ski::modfile::verify_cached_module(project_root, module, version,
                                                   error))
             return false;
         const fs::path root =
-            path_from_utf8(skein::modfile::cache_path(module, version));
+            path_from_utf8(ski::modfile::cache_path(module, version));
         if (subpath.empty()) {
             key = package_cache_key(canonical_file(root));
             return true;
         }
         const std::string module_name =
-        skein::modfile::module_name_from_path(module);
+        ski::modfile::module_name_from_path(module);
         std::string dotted;
         resolved_package resolved;
         if (!resolve_external_subpackage(module_name, root, subpath, dotted,
@@ -2684,7 +2684,7 @@ bool package_import_cache_key(const char *dotted_path, const char *base_dir,
     }
     if (spec.kind == IMPORT_ABSOLUTE) {
         if (find_embedded_source(spec.dotted)) {
-            if (skein::module_registered(spec.dotted)) {
+            if (ski::module_registered(spec.dotted)) {
                 error = "ambiguous import: " + spec.dotted +
                         " is both a package and a native module";
                 return false;
@@ -2699,7 +2699,7 @@ bool package_import_cache_key(const char *dotted_path, const char *base_dir,
         std::string resolve_error;
         if (!resolve_package_at(main_directory, spec.dotted, resolved,
                                 resolve_error)) {
-            if (skein::module_registered(spec.dotted)) {
+            if (ski::module_registered(spec.dotted)) {
                 error = "native module imports cannot be transferred";
                 return false;
             }
@@ -2710,7 +2710,7 @@ bool package_import_cache_key(const char *dotted_path, const char *base_dir,
             error = resolve_error;
             return false;
         }
-        if (skein::module_registered(spec.dotted)) {
+        if (ski::module_registered(spec.dotted)) {
             error = "ambiguous import: " + spec.dotted +
                     " is both a package and a native module";
             return false;

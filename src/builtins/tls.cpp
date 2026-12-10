@@ -863,9 +863,9 @@ bool validate_client_paths(value_t *options) {
     std::string ignored;
     std::string cert_path;
     std::string key_path;
-    return skein_path::option_file(options, "ca_path", "std.tls.client",
+    return ski_path::option_file(options, "ca_path", "std.tls.client",
                                    ignored) &&
-           skein_path::option_file_pair(options, "cert_path", "key_path",
+           ski_path::option_file_pair(options, "cert_path", "key_path",
                                         "std.tls.client", cert_path, key_path);
 }
 
@@ -997,7 +997,7 @@ int alpn_ex_index() {
 bool file_mtime(const std::string &path, int64_t &mtime) {
     std::error_code ec;
     std::filesystem::file_time_type stamp =
-        std::filesystem::last_write_time(skein::path_from_utf8(path), ec);
+        std::filesystem::last_write_time(ski::path_from_utf8(path), ec);
     if (ec)
         return false;
     mtime = (int64_t)stamp.time_since_epoch().count();
@@ -1028,9 +1028,9 @@ std::string server_options_signature(value_t *options) {
     }
     append_option_signature(
         signature, "client_ca",
-        skein_path::resolve(option_string(options, "client_ca_path")));
+        ski_path::resolve(option_string(options, "client_ca_path")));
     std::string signature_auth;
-    if (!skein_tls_server_options::client_auth_string(
+    if (!ski_tls_server_options::client_auth_string(
             dict_get(options, "client_auth"), signature_auth))
         signature_auth = "none";
     append_option_signature(signature, "client_auth", signature_auth);
@@ -1046,10 +1046,10 @@ std::string server_options_signature(value_t *options) {
                 lowercase_ascii(option_string(item, "server_name")));
             append_option_signature(
                 signature, "sni_cert",
-                skein_path::resolve(option_string(item, "cert_path")));
+                ski_path::resolve(option_string(item, "cert_path")));
             append_option_signature(
                 signature, "sni_key",
-                skein_path::resolve(option_string(item, "key_path")));
+                ski_path::resolve(option_string(item, "key_path")));
         }
     }
     return signature;
@@ -1066,7 +1066,7 @@ SSL_CTX *build_base_server_ctx(const std::string &cert_file,
     }
     SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION);
     SSL_CTX_set_session_cache_mode(ctx, SSL_SESS_CACHE_SERVER);
-    static const unsigned char session_context[] = "skein-tls";
+    static const unsigned char session_context[] = "ski-tls";
     SSL_CTX_set_session_id_context(
         ctx, session_context, (unsigned int)(sizeof(session_context) - 1));
     std::string load_error;
@@ -1081,13 +1081,13 @@ SSL_CTX *build_base_server_ctx(const std::string &cert_file,
     }
 
     std::string client_auth;
-    if (!skein_tls_server_options::option_client_auth(
+    if (!ski_tls_server_options::option_client_auth(
             options, client_auth, error, "std.tls.server")) {
         SSL_CTX_free(ctx);
         return NULL;
     }
     std::string client_ca =
-        skein_path::resolve(option_string(options, "client_ca_path"));
+        ski_path::resolve(option_string(options, "client_ca_path"));
     if (!client_ca.empty()) {
         std::string ca_error;
         if (!load_verify_file(ctx, client_ca, ca_error)) {
@@ -1148,11 +1148,11 @@ SSL_CTX *build_server_ctx(const std::string &cert_file,
     if (!ctx)
         return NULL;
 
-    std::vector<skein_tls_server_options::sni_cert> specs;
+    std::vector<ski_tls_server_options::sni_cert> specs;
     {
         std::string parse_error;
-        skein_tls_server_options::options parsed;
-        if (!skein_tls_server_options::parse(
+        ski_tls_server_options::options parsed;
+        if (!ski_tls_server_options::parse(
                 options, "std.tls.server", parsed, parse_error)) {
             error = parse_error;
             SSL_CTX_free(ctx);
@@ -1204,11 +1204,11 @@ std::map<std::string, server_ctx_entry> g_server_ctx_cache;
 SSL_CTX *acquire_server_ctx(const std::string &cert_file,
                             const std::string &key_file, value_t *options,
                             std::string &error) {
-    std::vector<skein_tls_server_options::sni_cert> specs;
+    std::vector<ski_tls_server_options::sni_cert> specs;
     {
         std::string parse_error;
-        skein_tls_server_options::options parsed;
-        if (!skein_tls_server_options::parse(
+        ski_tls_server_options::options parsed;
+        if (!ski_tls_server_options::parse(
                 options, "std.tls.server", parsed, parse_error)) {
             error = parse_error;
             return NULL;
@@ -1230,7 +1230,7 @@ SSL_CTX *acquire_server_ctx(const std::string &cert_file,
     };
     add_stamp(cert_file);
     add_stamp(key_file);
-    for (const skein_tls_server_options::sni_cert &spec : specs) {
+    for (const ski_tls_server_options::sni_cert &spec : specs) {
         add_stamp(spec.cert_file);
         add_stamp(spec.key_file);
     }
@@ -1336,7 +1336,7 @@ value_t *tls_client(const std::vector<value_t *> &args) {
     bool verify = option_bool(options, "verify", true);
     if (verify) {
         SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
-        std::string ca_file = skein_path::resolve(option_string(options, "ca_path"));
+        std::string ca_file = ski_path::resolve(option_string(options, "ca_path"));
         if (!ca_file.empty()) {
             std::string ca_error;
             if (!load_verify_file(ctx, ca_file, ca_error)) {
@@ -1352,9 +1352,9 @@ value_t *tls_client(const std::vector<value_t *> &args) {
     }
 
     std::string client_cert =
-        skein_path::resolve(option_string(options, "cert_path"));
+        ski_path::resolve(option_string(options, "cert_path"));
     std::string client_key =
-        skein_path::resolve(option_string(options, "key_path"));
+        ski_path::resolve(option_string(options, "key_path"));
     if (client_cert.empty() != client_key.empty()) {
         yyerror("std.tls.client: cert_path and key_path must be provided "
                 "together");
@@ -1449,9 +1449,9 @@ value_t *tls_server(const std::vector<value_t *> &args) {
         yyerror("std.tls.server options must be a dict");
         return NULL;
     }
-    skein_tls_server_options::options parsed_options;
+    ski_tls_server_options::options parsed_options;
     std::string tls_option_error;
-    if (!skein_tls_server_options::parse(
+    if (!ski_tls_server_options::parse(
             options, "std.tls.server", parsed_options,
             tls_option_error)) {
         if (!tls_option_error.empty())
@@ -1460,9 +1460,9 @@ value_t *tls_server(const std::vector<value_t *> &args) {
     }
     std::string cert_path;
     std::string key_path;
-    if (!skein_path::value_file(((string_value_t *)args[1])->value,
+    if (!ski_path::value_file(((string_value_t *)args[1])->value,
                                 "std.tls.server", cert_path) ||
-        !skein_path::value_file(((string_value_t *)args[2])->value,
+        !ski_path::value_file(((string_value_t *)args[2])->value,
                                 "std.tls.server", key_path))
         return NULL;
 

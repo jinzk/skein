@@ -1929,7 +1929,7 @@ def run_cases():
     check("removed fs read handle name", "import std;\nstd.fs.read(1)\n",
           stderr="key not found")
     with tempfile.TemporaryDirectory() as tmp:
-        read_path = os.path.join(tmp, "skein-typecheck-read.txt")
+        read_path = os.path.join(tmp, "ski-typecheck-read.txt")
         quoted_read_path = read_path.replace("\\", "\\\\")
         check("removed fs read handle on opened file",
               'import std;\n'
@@ -1978,10 +1978,10 @@ def run_cases():
           "import std.path;\npath.absolute(\"x\");\n",
           stderr="cwd is required")
     check("mkdir rejects boolean options",
-          'import std;\nstd.fs.mkdir("/tmp/skein-typecheck-fs", true)\n',
+          'import std;\nstd.fs.mkdir("/tmp/ski-typecheck-fs", true)\n',
           stderr="type error: expected dict[string, any], got bool")
     check("exists is not an integer",
-          'import std;\nstd.fs.exists("/tmp/skein-typecheck-fs") + 1\n',
+          'import std;\nstd.fs.exists("/tmp/ski-typecheck-fs") + 1\n',
           stderr="cannot add bool and int")
 
     check("opaque userdata mismatch",

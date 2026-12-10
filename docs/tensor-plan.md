@@ -161,12 +161,12 @@ linalg.matmul(a, b)                       -> Matrix
 - `src/interpreter/typecheck_builtins.cpp`：
   - 上述 builtin 的静态签名。
 - `CMakeLists.txt`：
-  - `builtins_tensor.cpp` 加入 `skein_builtins`。
+  - `builtins_tensor.cpp` 加入 `ski_builtins`。
 - 文档与测试：
   - `docs/stdlib.md` 模块列表与 `std.tensor` 章节；
   - `SYNTAX.md` 类型列表；
-  - `tests/skein/tensor.ski`；
-  - `tests/cases/tensor.py`，并在 `tests/test_skein.py` 注册。
+  - `tests/ski/tensor.ski`；
+  - `tests/cases/tensor.py`，并在 `tests/test_ski.py` 注册。
 
 验收：
 
@@ -214,7 +214,7 @@ linalg.matmul(a, b)                       -> Matrix
   - AVX-512 后置，等真实 profiling 证明收益再加入；
   - `f32` / `f64` 连续 kernel；
   - 非连续走标量；
-  - `SKEIN_SIMD=OFF` 构建选项，测试用 `SKI_SIMD_LEVEL=scalar|avx2` 强制切换；
+  - `SKI_SIMD=OFF` 构建选项，测试用 `SKI_SIMD_LEVEL=scalar|avx2` 强制切换；
 - 基准：
   - 连续 / 非连续；
   - 小尺寸与大尺寸；
@@ -242,7 +242,7 @@ linalg.matmul(a, b)                       -> Matrix
 - `CMakeLists.txt` 内嵌 `linalg.ski`；
 - `src/interpreter/package.cpp` 与 `std_namespace.cpp` 注册；
 - `docs/stdlib.md` 增加 `std.linalg` 章节；
-- `tests/skein/linalg.ski`。
+- `tests/ski/linalg.ski`。
 
 验收：
 
@@ -308,7 +308,7 @@ linalg.matmul(a, b)                       -> Matrix
 | 构建 | `CMakeLists.txt` |
 | 内嵌包 | `lib/std/linalg.ski` |
 | 文档 | `docs/stdlib.md`、`SYNTAX.md`、`docs/tensor-plan.md`、`docs/roadmap.md` |
-| 测试 | `tests/skein/tensor.ski`、`tests/skein/linalg.ski`、`tests/cases/tensor.py`、`tests/test_skein.py`、`tests/test_tensor_kernels.cpp` |
+| 测试 | `tests/ski/tensor.ski`、`tests/ski/linalg.ski`、`tests/cases/tensor.py`、`tests/test_ski.py`、`tests/test_tensor_kernels.cpp` |
 | 文档同步 | `tools/check_docs_sync.py`（模块名、builtin 名、类型名映射） |
 
 ## 6. 测试矩阵
@@ -340,7 +340,7 @@ linalg.matmul(a, b)                       -> Matrix
 - VM；
 - JIT（启用时）；
 - `SKI_VM=0`；
-- `SKEIN_SIMD=OFF`；
+- `SKI_SIMD=OFF`；
 - `SKI_SIMD_LEVEL=scalar` 与 `SKI_SIMD_LEVEL=avx2`；
 - ASan / UBSan / LSan / TSan。
 
@@ -358,7 +358,7 @@ linalg.matmul(a, b)                       -> Matrix
 | 新增 `T_tensor` 后遗漏 switch 分支 | 用 `-Wswitch`；全仓 grep `T_bytes` 对照；补 print / equal / free / json / thread 测试 |
 | COW 别名导致父矩阵被意外修改 | 所有写入返回新值；视图写入测试；不使用隐式回写 |
 | 跨线程共享 storage 的竞争 | 复用 `bytes` 的规则；TSan 测试；必要时发送时深拷贝 |
-| SIMD 与标量结果不一致 | 每个 kernel 保留标量参考；CI 运行 `SKEIN_SIMD=OFF` |
+| SIMD 与标量结果不一致 | 每个 kernel 保留标量参考；CI 运行 `SKI_SIMD=OFF` |
 | shape / stride 边界错误 | 构造时集中校验；统一错误 kind；属性测试 |
 | API 膨胀 | M0 冻结 API；新增操作必须回到 roadmap 决策 |
 | 文档与注册表漂移 | 每个里程碑同提交更新文档并运行 `check_docs_sync.py` |
@@ -400,7 +400,7 @@ P1 完成需同时满足：
 M1–M5 已完成：COW tensor、视图、逐元素、归约、AVX2/标量 kernel、
 `std.linalg` 的 Vector/Matrix 包装、`dot` 和 `matmul`。
 
-M6 收尾已完成 Windows MinGW-w64 全量 ctest、AST/VM/JIT、`SKEIN_SIMD=OFF`
+M6 收尾已完成 Windows MinGW-w64 全量 ctest、AST/VM/JIT、`SKI_SIMD=OFF`
 构建、WSL ASan/UBSan/LSan/TSan 定向测试、文档同步、边界检查和
 `tools/bench_tensor.ski` 基准记录。
 

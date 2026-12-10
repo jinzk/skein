@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <initializer_list>
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 namespace detail {
 
@@ -2509,4 +2509,4 @@ const TypeNode *builtin_function_type(int functype) {
 
 } // namespace detail
 } // namespace typecheck
-} // namespace skein
+} // namespace ski

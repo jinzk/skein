@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Skein is released under the MIT License; see [LICENSE](LICENSE).
+Ski is released under the MIT License; see [LICENSE](LICENSE).
 
 This file lists third-party components that are vendored in the repository or
 linked by optional builds. The full license texts are reproduced below and in

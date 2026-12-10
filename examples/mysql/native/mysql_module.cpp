@@ -1,11 +1,11 @@
 /*
  * Example native module wrapping the MySQL C client library.
  *
- * This file only uses the public native module ABI from skein_module.h.  The
+ * This file only uses the public native module ABI from ski_module.h.  The
  * MySQL client is behind opaque userdata handles; script code talks to the
- * Skein wrapper in examples/mysql/api/mysql.ski.
+ * Ski wrapper in examples/mysql/api/mysql.ski.
  */
-#include "skein_module.h"
+#include "ski_module.h"
 #include "mysql_headers.h"
 
 #include <atomic>
@@ -21,7 +21,7 @@
 
 namespace {
 
-const skein_api *g_api = nullptr;
+const ski_api *g_api = nullptr;
 
 struct connection {
     std::mutex mutex;
@@ -31,7 +31,7 @@ struct connection {
 struct result_set {
     std::mutex mutex;
     MYSQL_RES *mysql_result = nullptr;
-    skein_value *connection_ref = nullptr;
+    ski_value *connection_ref = nullptr;
 };
 
 struct async_query_job {
@@ -39,31 +39,31 @@ struct async_query_job {
     std::string sql;
     std::string error;
     MYSQL_RES *mysql_result = nullptr;
-    std::atomic<skein_value *> task{nullptr};
+    std::atomic<ski_value *> task{nullptr};
     bool owns_task = false;
-    skein_value *connection_ref = nullptr;
-    skein_context *ctx = nullptr;
+    ski_value *connection_ref = nullptr;
+    ski_context *ctx = nullptr;
 };
 
 bool has_value_helpers() {
     return g_api &&
-           g_api->size >= offsetof(skein_api, as_userdata) +
+           g_api->size >= offsetof(ski_api, as_userdata) +
                               sizeof(g_api->as_userdata);
 }
 
 bool has_async_api() {
     return g_api &&
-           g_api->size >= offsetof(skein_api, task_cancelled) +
+           g_api->size >= offsetof(ski_api, task_cancelled) +
                                sizeof(g_api->task_cancelled);
 }
 
 bool has_string_len() {
     return g_api &&
-           g_api->size >= offsetof(skein_api, new_string_len) +
+           g_api->size >= offsetof(ski_api, new_string_len) +
                                sizeof(g_api->new_string_len);
 }
 
-skein_status fail(skein_context *ctx, const std::string &message) {
+ski_status fail(ski_context *ctx, const std::string &message) {
     return g_api->error(ctx, "mysql", message.c_str());
 }
 
@@ -77,7 +77,7 @@ std::string connection_error(connection *conn, const char *where) {
     return message;
 }
 
-skein_status fail_connection(skein_context *ctx, connection *conn,
+ski_status fail_connection(ski_context *ctx, connection *conn,
                              const char *where) {
     return fail(ctx, connection_error(conn, where));
 }
@@ -112,25 +112,25 @@ void result_destroy(void *data) {
     delete result;
 }
 
-void result_visit_children(void *data, void *ctx, skein_visit_fn visit) {
+void result_visit_children(void *data, void *ctx, ski_visit_fn visit) {
     result_set *result = static_cast<result_set *>(data);
     if (result && result->connection_ref)
         visit(ctx, result->connection_ref);
 }
 
-const skein_native_type connection_type = {
+const ski_native_type connection_type = {
     "MysqlConnection", connection_describe, connection_destroy,
     nullptr, nullptr, nullptr,
 };
 
-const skein_native_type result_type = {
+const ski_native_type result_type = {
     "MysqlResult", result_describe, result_destroy,
     nullptr, nullptr, result_visit_children,
 };
 
-const skein_native_type *const types[] = {&connection_type, &result_type};
+const ski_native_type *const types[] = {&connection_type, &result_type};
 
-bool get_connection(const skein_value *value, connection **out) {
+bool get_connection(const ski_value *value, connection **out) {
     void *data = nullptr;
     if (!g_api->as_userdata(value, &connection_type, &data))
         return false;
@@ -138,7 +138,7 @@ bool get_connection(const skein_value *value, connection **out) {
     return true;
 }
 
-bool get_result(const skein_value *value, result_set **out) {
+bool get_result(const ski_value *value, result_set **out) {
     void *data = nullptr;
     if (!g_api->as_userdata(value, &result_type, &data))
         return false;
@@ -146,7 +146,7 @@ bool get_result(const skein_value *value, result_set **out) {
     return true;
 }
 
-bool get_string(const skein_value *value, const char *name,
+bool get_string(const ski_value *value, const char *name,
                 std::string *out) {
     const char *text = g_api->as_string(value);
     if (!text)
@@ -156,7 +156,7 @@ bool get_string(const skein_value *value, const char *name,
     return true;
 }
 
-bool push_list(skein_context *ctx, skein_value *list, skein_value *value) {
+bool push_list(ski_context *ctx, ski_value *list, ski_value *value) {
     if (!g_api->list_push(ctx, list, value)) {
         g_api->free_value(ctx, value);
         return false;
@@ -164,8 +164,8 @@ bool push_list(skein_context *ctx, skein_value *list, skein_value *value) {
     return true;
 }
 
-bool set_dict(skein_context *ctx, skein_value *dict, const char *key,
-              skein_value *value) {
+bool set_dict(ski_context *ctx, ski_value *dict, const char *key,
+              ski_value *value) {
     if (!g_api->dict_set(ctx, dict, key, value)) {
         g_api->free_value(ctx, value);
         return false;
@@ -173,18 +173,18 @@ bool set_dict(skein_context *ctx, skein_value *dict, const char *key,
     return true;
 }
 
-skein_status library_version(skein_context *ctx,
-                             const skein_value *const *args, size_t argc,
-                             skein_value **result) {
+ski_status library_version(ski_context *ctx,
+                             const ski_value *const *args, size_t argc,
+                             ski_value **result) {
     (void)args;
     if (argc != 0)
         return fail(ctx, "library_version expects no arguments");
     *result = g_api->new_string(ctx, mysql_get_client_info());
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status connect(skein_context *ctx, const skein_value *const *args,
-                     size_t argc, skein_value **result) {
+ski_status connect(ski_context *ctx, const ski_value *const *args,
+                     size_t argc, ski_value **result) {
     if (argc < 4 || argc > 5)
         return fail(ctx, "connect expects host, user, password, database "
                          "and an optional port");
@@ -227,14 +227,14 @@ skein_status connect(skein_context *ctx, const skein_value *const *args,
     *result = g_api->new_userdata(ctx, &connection_type, conn);
     if (!*result) {
         connection_destroy(conn);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_status close_connection(skein_context *ctx,
-                              const skein_value *const *args, size_t argc,
-                              skein_value **result) {
+ski_status close_connection(ski_context *ctx,
+                              const ski_value *const *args, size_t argc,
+                              ski_value **result) {
     if (argc != 1)
         return fail(ctx, "close expects 1 argument");
     connection *conn = nullptr;
@@ -248,11 +248,11 @@ skein_status close_connection(skein_context *ctx,
         }
     }
     *result = g_api->new_null(ctx);
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status ping(skein_context *ctx, const skein_value *const *args,
-                  size_t argc, skein_value **result) {
+ski_status ping(ski_context *ctx, const ski_value *const *args,
+                  size_t argc, ski_value **result) {
     if (argc != 1)
         return fail(ctx, "ping expects 1 argument");
     connection *conn = nullptr;
@@ -264,12 +264,12 @@ skein_status ping(skein_context *ctx, const skein_value *const *args,
     if (mysql_ping(conn->mysql) != 0)
         return fail_connection(ctx, conn, "ping");
     *result = g_api->new_bool(ctx, true);
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status select_database(skein_context *ctx,
-                             const skein_value *const *args, size_t argc,
-                             skein_value **result) {
+ski_status select_database(ski_context *ctx,
+                             const ski_value *const *args, size_t argc,
+                             ski_value **result) {
     if (argc != 2)
         return fail(ctx, "select_db expects 2 arguments");
     connection *conn = nullptr;
@@ -284,11 +284,11 @@ skein_status select_database(skein_context *ctx,
     if (mysql_select_db(conn->mysql, database.c_str()) != 0)
         return fail_connection(ctx, conn, "select_db");
     *result = g_api->new_null(ctx);
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status set_charset(skein_context *ctx, const skein_value *const *args,
-                         size_t argc, skein_value **result) {
+ski_status set_charset(ski_context *ctx, const ski_value *const *args,
+                         size_t argc, ski_value **result) {
     if (argc != 2)
         return fail(ctx, "set_charset expects 2 arguments");
     connection *conn = nullptr;
@@ -303,11 +303,11 @@ skein_status set_charset(skein_context *ctx, const skein_value *const *args,
     if (mysql_set_character_set(conn->mysql, charset.c_str()) != 0)
         return fail_connection(ctx, conn, "set_charset");
     *result = g_api->new_null(ctx);
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status last_error(skein_context *ctx, const skein_value *const *args,
-                        size_t argc, skein_value **result) {
+ski_status last_error(ski_context *ctx, const ski_value *const *args,
+                        size_t argc, ski_value **result) {
     if (argc != 1)
         return fail(ctx, "error expects 1 argument");
     connection *conn = nullptr;
@@ -316,12 +316,12 @@ skein_status last_error(skein_context *ctx, const skein_value *const *args,
     std::lock_guard<std::mutex> lock(conn->mutex);
     const char *message = conn->mysql ? mysql_error(conn->mysql) : "";
     *result = g_api->new_string(ctx, message);
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status affected_rows(skein_context *ctx,
-                           const skein_value *const *args, size_t argc,
-                           skein_value **result) {
+ski_status affected_rows(ski_context *ctx,
+                           const ski_value *const *args, size_t argc,
+                           ski_value **result) {
     if (argc != 1)
         return fail(ctx, "affected_rows expects 1 argument");
     connection *conn = nullptr;
@@ -332,11 +332,11 @@ skein_status affected_rows(skein_context *ctx,
         return fail_connection(ctx, conn, "affected_rows");
     *result = g_api->new_int(
         ctx, static_cast<int64_t>(mysql_affected_rows(conn->mysql)));
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status insert_id(skein_context *ctx, const skein_value *const *args,
-                       size_t argc, skein_value **result) {
+ski_status insert_id(ski_context *ctx, const ski_value *const *args,
+                       size_t argc, ski_value **result) {
     if (argc != 1)
         return fail(ctx, "insert_id expects 1 argument");
     connection *conn = nullptr;
@@ -347,12 +347,12 @@ skein_status insert_id(skein_context *ctx, const skein_value *const *args,
         return fail_connection(ctx, conn, "insert_id");
     *result = g_api->new_int(ctx, static_cast<int64_t>(
                                       mysql_insert_id(conn->mysql)));
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status escape_string(skein_context *ctx,
-                           const skein_value *const *args, size_t argc,
-                           skein_value **result) {
+ski_status escape_string(ski_context *ctx,
+                           const ski_value *const *args, size_t argc,
+                           ski_value **result) {
     if (argc != 2)
         return fail(ctx, "escape_string expects 2 arguments");
     connection *conn = nullptr;
@@ -371,11 +371,11 @@ skein_status escape_string(skein_context *ctx,
     if (written == static_cast<unsigned long>(-1))
         return fail_connection(ctx, conn, "escape_string");
     *result = g_api->new_string(ctx, buffer.data());
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status execute(skein_context *ctx, const skein_value *const *args,
-                     size_t argc, skein_value **result) {
+ski_status execute(ski_context *ctx, const ski_value *const *args,
+                     size_t argc, ski_value **result) {
     if (argc != 2)
         return fail(ctx, "execute expects 2 arguments");
     connection *conn = nullptr;
@@ -398,11 +398,11 @@ skein_status execute(skein_context *ctx, const skein_value *const *args,
         return fail_connection(ctx, conn, "execute");
     }
     *result = g_api->new_null(ctx);
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status query(skein_context *ctx, const skein_value *const *args,
-                   size_t argc, skein_value **result) {
+ski_status query(ski_context *ctx, const ski_value *const *args,
+                   size_t argc, ski_value **result) {
     if (argc != 2)
         return fail(ctx, "query expects 2 arguments");
     connection *conn = nullptr;
@@ -438,9 +438,9 @@ skein_status query(skein_context *ctx, const skein_value *const *args,
     *result = g_api->new_userdata(ctx, &result_type, data);
     if (!*result) {
         result_destroy(data);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
 bool is_binary_field(const MYSQL_FIELD *field) {
@@ -461,8 +461,8 @@ bool is_binary_field(const MYSQL_FIELD *field) {
     }
 }
 
-skein_status fetch_all(skein_context *ctx, const skein_value *const *args,
-                       size_t argc, skein_value **result) {
+ski_status fetch_all(ski_context *ctx, const ski_value *const *args,
+                       size_t argc, ski_value **result) {
     if (argc != 1)
         return fail(ctx, "fetch_all expects 1 argument");
     result_set *data = nullptr;
@@ -475,9 +475,9 @@ skein_status fetch_all(skein_context *ctx, const skein_value *const *args,
     MYSQL_RES *stored = data->mysql_result;
     unsigned int field_count = mysql_num_fields(stored);
     MYSQL_FIELD *fields = mysql_fetch_fields(stored);
-    skein_value *list = g_api->new_list(ctx);
+    ski_value *list = g_api->new_list(ctx);
     if (!list)
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     mysql_data_seek(stored, 0);
     for (my_ulonglong index = 0; index < mysql_num_rows(stored); ++index) {
         MYSQL_ROW row = mysql_fetch_row(stored);
@@ -486,13 +486,13 @@ skein_status fetch_all(skein_context *ctx, const skein_value *const *args,
             g_api->free_value(ctx, list);
             return fail(ctx, "fetch_all: cannot read row");
         }
-        skein_value *dict = g_api->new_dict(ctx);
+        ski_value *dict = g_api->new_dict(ctx);
         if (!dict) {
             g_api->free_value(ctx, list);
-            return SKEIN_ERROR;
+            return SKI_ERROR;
         }
         for (unsigned int column = 0; column < field_count; ++column) {
-            skein_value *value = nullptr;
+            ski_value *value = nullptr;
             if (!row[column]) {
                 value = g_api->new_null(ctx);
             } else if (is_binary_field(&fields[column])) {
@@ -508,20 +508,20 @@ skein_status fetch_all(skein_context *ctx, const skein_value *const *args,
                 if (!value)
                     g_api->free_value(ctx, dict);
                 g_api->free_value(ctx, list);
-                return SKEIN_ERROR;
+                return SKI_ERROR;
             }
         }
         if (!push_list(ctx, list, dict)) {
             g_api->free_value(ctx, list);
-            return SKEIN_ERROR;
+            return SKI_ERROR;
         }
     }
     *result = list;
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_status row_count(skein_context *ctx, const skein_value *const *args,
-                       size_t argc, skein_value **result) {
+ski_status row_count(ski_context *ctx, const ski_value *const *args,
+                       size_t argc, ski_value **result) {
     if (argc != 1)
         return fail(ctx, "row_count expects 1 argument");
     result_set *data = nullptr;
@@ -532,11 +532,11 @@ skein_status row_count(skein_context *ctx, const skein_value *const *args,
         return fail(ctx, "row_count: result is closed");
     *result = g_api->new_int(
         ctx, static_cast<int64_t>(mysql_num_rows(data->mysql_result)));
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
-skein_status field_names(skein_context *ctx, const skein_value *const *args,
-                         size_t argc, skein_value **result) {
+ski_status field_names(ski_context *ctx, const ski_value *const *args,
+                         size_t argc, ski_value **result) {
     if (argc != 1)
         return fail(ctx, "field_names expects 1 argument");
     result_set *data = nullptr;
@@ -546,24 +546,24 @@ skein_status field_names(skein_context *ctx, const skein_value *const *args,
     if (!data->mysql_result)
         return fail(ctx, "field_names: result is closed");
     MYSQL_RES *stored = data->mysql_result;
-    skein_value *list = g_api->new_list(ctx);
+    ski_value *list = g_api->new_list(ctx);
     if (!list)
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     unsigned int count = mysql_num_fields(stored);
     MYSQL_FIELD *fields = mysql_fetch_fields(stored);
     for (unsigned int index = 0; index < count; ++index) {
-        skein_value *name = g_api->new_string(ctx, fields[index].name);
+        ski_value *name = g_api->new_string(ctx, fields[index].name);
         if (!name || !push_list(ctx, list, name)) {
             g_api->free_value(ctx, list);
-            return SKEIN_ERROR;
+            return SKI_ERROR;
         }
     }
     *result = list;
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_status close_result(skein_context *ctx, const skein_value *const *args,
-                          size_t argc, skein_value **result) {
+ski_status close_result(ski_context *ctx, const ski_value *const *args,
+                          size_t argc, ski_value **result) {
     if (argc != 1)
         return fail(ctx, "close_result expects 1 argument");
     result_set *data = nullptr;
@@ -577,7 +577,7 @@ skein_status close_result(skein_context *ctx, const skein_value *const *args,
         }
     }
     *result = g_api->new_null(ctx);
-    return *result ? SKEIN_OK : SKEIN_ERROR;
+    return *result ? SKI_OK : SKI_ERROR;
 }
 
 struct mysql_thread_guard {
@@ -593,7 +593,7 @@ void async_query_work(void *data) {
      * until the owner thread has published a handle for cancellation. */
     while (!job->task.load())
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    skein_value *task = job->task.load();
+    ski_value *task = job->task.load();
     if (g_api->task_cancelled(job->ctx, task))
         return;
 
@@ -624,7 +624,7 @@ void async_query_work(void *data) {
         job->error = connection_error(job->conn, "query_async");
 }
 
-skein_value *async_query_finish(skein_context *ctx, void *data) {
+ski_value *async_query_finish(ski_context *ctx, void *data) {
     async_query_job *job = static_cast<async_query_job *>(data);
     (void)ctx;
     /* Returning null fails the standard task.  The MySQL message remains
@@ -638,7 +638,7 @@ skein_value *async_query_finish(skein_context *ctx, void *data) {
     job->mysql_result = nullptr;
     result->connection_ref = job->connection_ref;
     job->connection_ref = nullptr;
-    skein_value *value = g_api->new_userdata(ctx, &result_type, result);
+    ski_value *value = g_api->new_userdata(ctx, &result_type, result);
     if (!value) {
         result_destroy(result);
         return nullptr;
@@ -656,14 +656,14 @@ void async_query_destroy(void *data) {
         g_api->free_value(job->ctx, job->connection_ref);
         job->connection_ref = nullptr;
     }
-    skein_value *task = job->task.load();
+    ski_value *task = job->task.load();
     if (task && job->owns_task)
         g_api->free_value(job->ctx, task);
     delete job;
 }
 
-skein_status query_async(skein_context *ctx, const skein_value *const *args,
-                        size_t argc, skein_value **result) {
+ski_status query_async(ski_context *ctx, const ski_value *const *args,
+                        size_t argc, ski_value **result) {
     if (!has_async_api())
         return fail(ctx, "native async API is unavailable");
     if (argc != 2)
@@ -680,7 +680,7 @@ skein_status query_async(skein_context *ctx, const skein_value *const *args,
             return fail_connection(ctx, conn, "query_async");
     }
 
-    skein_value *connection_ref = g_api->dup_value(ctx, args[0]);
+    ski_value *connection_ref = g_api->dup_value(ctx, args[0]);
     if (!connection_ref)
         return fail(ctx, "query_async: cannot retain connection reference");
 
@@ -694,9 +694,9 @@ skein_status query_async(skein_context *ctx, const skein_value *const *args,
                                async_query_destroy, job);
     if (!*result) {
         async_query_destroy(job);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
-    skein_value *task_ref = g_api->dup_value(ctx, *result);
+    ski_value *task_ref = g_api->dup_value(ctx, *result);
     if (task_ref) {
         job->task.store(task_ref);
         job->owns_task = true;
@@ -704,10 +704,10 @@ skein_status query_async(skein_context *ctx, const skein_value *const *args,
         /* The worker only reads this handle; do not free a borrowed value. */
         job->task.store(*result);
     }
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-const skein_function functions[] = {
+const ski_function functions[] = {
     {"library_version", library_version},
     {"connect", connect},
     {"close", close_connection},
@@ -727,24 +727,24 @@ const skein_function functions[] = {
     {"close_result", close_result},
 };
 
-const skein_constant constants[] = {
-    {"VERSION", SKEIN_CONST_STRING, {.s = "0.1.0"}},
+const ski_constant constants[] = {
+    {"VERSION", SKI_CONST_STRING, {.s = "0.1.0"}},
 };
 
-skein_status module_init(skein_context *ctx, const skein_api *api) {
+ski_status module_init(ski_context *ctx, const ski_api *api) {
     (void)ctx;
     g_api = api;
     if (!has_value_helpers()) {
         if (api && api->error)
             api->error(ctx, "mysql", "native module ABI is too old");
         g_api = nullptr;
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
     mysql_library_init(0, nullptr, nullptr);
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-void module_fini(skein_context *ctx) {
+void module_fini(ski_context *ctx) {
     (void)ctx;
     mysql_library_end();
     g_api = nullptr;
@@ -752,10 +752,10 @@ void module_fini(skein_context *ctx) {
 
 } // namespace
 
-const skein_module *skein_module_descriptor(void) {
-    static const skein_module descriptor = {
-        SKEIN_MODULE_ABI_VERSION,
-        "skein.mysql",
+const ski_module *ski_module_descriptor(void) {
+    static const ski_module descriptor = {
+        SKI_MODULE_ABI_VERSION,
+        "ski.mysql",
         module_init,
         module_fini,
         functions,

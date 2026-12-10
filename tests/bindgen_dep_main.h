@@ -1,5 +1,5 @@
-#ifndef SKEIN_BINDGEN_DEP_MAIN_H
-#define SKEIN_BINDGEN_DEP_MAIN_H
+#ifndef SKI_BINDGEN_DEP_MAIN_H
+#define SKI_BINDGEN_DEP_MAIN_H
 
 #include "bindgen_dep.h"
 

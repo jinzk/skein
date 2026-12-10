@@ -867,14 +867,14 @@ struct type_collect_context {
     std::unordered_set<std::string> *global_names = nullptr;
 };
 
-void collect_used_upvalues(const skein::bc::Proto &proto,
+void collect_used_upvalues(const ski::bc::Proto &proto,
                            std::vector<bool> &used) {
-    for (const skein::bc::Instr &ins : proto.code) {
-        switch ((skein::bc::Op)ins.op) {
-        case skein::bc::Op::LoadUpvalue:
-        case skein::bc::Op::StoreUpvalue:
-        case skein::bc::Op::CompoundUpvalue:
-        case skein::bc::Op::IncDecUpvalue:
+    for (const ski::bc::Instr &ins : proto.code) {
+        switch ((ski::bc::Op)ins.op) {
+        case ski::bc::Op::LoadUpvalue:
+        case ski::bc::Op::StoreUpvalue:
+        case ski::bc::Op::CompoundUpvalue:
+        case ski::bc::Op::IncDecUpvalue:
             if (ins.b < used.size())
                 used[ins.b] = true;
             break;
@@ -894,24 +894,24 @@ void collect_used_upvalues(const skein::bc::Proto &proto,
      * Nested closures capture free variables through this function's upvalue
      * slots even when the enclosing bytecode never loads them directly.
      */
-    for (const skein::bc::Constant &constant : proto.consts) {
-        if (constant.kind != skein::bc::ConstantKind::Function ||
+    for (const ski::bc::Constant &constant : proto.consts) {
+        if (constant.kind != ski::bc::ConstantKind::Function ||
             !constant.function)
             continue;
         std::vector<std::string> nested_names;
-        skein_vm_collect_nested_upvalue_names(constant.function, nested_names);
+        ski_vm_collect_nested_upvalue_names(constant.function, nested_names);
         for (const std::string &name : nested_names)
             note_name(name);
     }
-    for (const skein::bc::Instr &ins : proto.code) {
-        switch ((skein::bc::Op)ins.op) {
-        case skein::bc::Op::LoadName:
-        case skein::bc::Op::StoreName:
-        case skein::bc::Op::CompoundName:
-        case skein::bc::Op::IncDecName:
+    for (const ski::bc::Instr &ins : proto.code) {
+        switch ((ski::bc::Op)ins.op) {
+        case ski::bc::Op::LoadName:
+        case ski::bc::Op::StoreName:
+        case ski::bc::Op::CompoundName:
+        case ski::bc::Op::IncDecName:
             if (ins.b < proto.consts.size()) {
-                const skein::bc::Constant &constant = proto.consts[ins.b];
-                if (constant.kind == skein::bc::ConstantKind::Name)
+                const ski::bc::Constant &constant = proto.consts[ins.b];
+                if (constant.kind == ski::bc::ConstantKind::Name)
                     note_name(constant.name);
             }
             break;
@@ -919,16 +919,16 @@ void collect_used_upvalues(const skein::bc::Proto &proto,
             break;
         }
     }
-    for (const skein::bc::IndexDesc &index : proto.index_ops) {
-        if (index.base_kind == skein::bc::IndexBaseKind::Upvalue &&
+    for (const ski::bc::IndexDesc &index : proto.index_ops) {
+        if (index.base_kind == ski::bc::IndexBaseKind::Upvalue &&
             index.base_index < used.size())
             used[index.base_index] = true;
-        else if (index.base_kind == skein::bc::IndexBaseKind::Name)
+        else if (index.base_kind == ski::bc::IndexBaseKind::Name)
             note_name(index.base_name);
     }
 }
 
-void collect_used_globals(const skein::bc::Proto &proto,
+void collect_used_globals(const ski::bc::Proto &proto,
                           std::vector<std::string> &names) {
     std::unordered_set<std::string> seen;
     auto note = [&](const std::string &name) {
@@ -937,15 +937,15 @@ void collect_used_globals(const skein::bc::Proto &proto,
         if (seen.insert(name).second)
             names.push_back(name);
     };
-    for (const skein::bc::Instr &ins : proto.code) {
-        switch ((skein::bc::Op)ins.op) {
-        case skein::bc::Op::LoadGlobal:
-        case skein::bc::Op::StoreGlobal:
-        case skein::bc::Op::CompoundGlobal:
-        case skein::bc::Op::IncDecGlobal:
+    for (const ski::bc::Instr &ins : proto.code) {
+        switch ((ski::bc::Op)ins.op) {
+        case ski::bc::Op::LoadGlobal:
+        case ski::bc::Op::StoreGlobal:
+        case ski::bc::Op::CompoundGlobal:
+        case ski::bc::Op::IncDecGlobal:
             if (ins.b < proto.consts.size()) {
-                const skein::bc::Constant &constant = proto.consts[ins.b];
-                if (constant.kind == skein::bc::ConstantKind::Name)
+                const ski::bc::Constant &constant = proto.consts[ins.b];
+                if (constant.kind == ski::bc::ConstantKind::Name)
                     note(constant.name);
             }
             break;
@@ -953,8 +953,8 @@ void collect_used_globals(const skein::bc::Proto &proto,
             break;
         }
     }
-    for (const skein::bc::IndexDesc &index : proto.index_ops) {
-        if (index.base_kind == skein::bc::IndexBaseKind::Global)
+    for (const ski::bc::IndexDesc &index : proto.index_ops) {
+        if (index.base_kind == ski::bc::IndexBaseKind::Global)
             note(index.base_name);
     }
 }
@@ -1046,7 +1046,7 @@ bool build_function_defaults(
         if (!param->has_default)
             continue;
         struct value_t *default_value = nullptr;
-        if (!skein_vm_try_eval_default(def, param_index, default_value)) {
+        if (!ski_vm_try_eval_default(def, param_index, default_value)) {
             struct ast *default_ast = symlist_default_ast(param);
             if (!default_ast) {
                 error = std::string(what) +
@@ -1095,7 +1095,7 @@ bool build_simple_function(const std::shared_ptr<function_def> &def,
     std::vector<thread_transfer_value> defaults;
     if (!build_function_defaults(def, what, defaults, error))
         return false;
-    skein::bc::ProtoPtr prepared = skein_vm_prepare_function_body(def);
+    ski::bc::ProtoPtr prepared = ski_vm_prepare_function_body(def);
     if (!prepared) {
         error = std::string("cannot compile ") + what;
         return false;
@@ -1104,8 +1104,8 @@ bool build_simple_function(const std::shared_ptr<function_def> &def,
         error = std::string(what) + " contains nested packages";
         return false;
     }
-    std::shared_ptr<skein::bc::Proto> copy =
-        std::make_shared<skein::bc::Proto>(*prepared);
+    std::shared_ptr<ski::bc::Proto> copy =
+        std::make_shared<ski::bc::Proto>(*prepared);
     copy->name_ic.clear();
     copy->member_ic.clear();
     copy->index_read_ic.clear();
@@ -1154,7 +1154,7 @@ bool build_simple_function(const std::shared_ptr<function_def> &def,
     if (has_param_patterns) {
         std::string pattern_error;
         std::shared_ptr<const compiled_pattern_set> compiled =
-            skein_compile_parameter_patterns(def->code.get(),
+            ski_compile_parameter_patterns(def->code.get(),
                                              def->code->package,
                                              pattern_error);
         if (!compiled || compiled->failed || !compiled->proto) {
@@ -1413,7 +1413,7 @@ bool collect_transfer_types(const thread_transfer_value &value,
     return true;
 }
 
-static struct_def *lookup_proto_struct(const skein::bc::Proto &proto,
+static struct_def *lookup_proto_struct(const ski::bc::Proto &proto,
                                        const std::string &source,
                                        const std::string &name) {
     struct_def *def =
@@ -1430,7 +1430,7 @@ static struct_def *lookup_proto_struct(const skein::bc::Proto &proto,
     return nullptr;
 }
 
-static enum_def *lookup_proto_enum(const skein::bc::Proto &proto,
+static enum_def *lookup_proto_enum(const ski::bc::Proto &proto,
                                    const std::string &source,
                                    const std::string &name) {
     enum_def *def = structtype_find_enum(source.c_str(), name.c_str());
@@ -1446,20 +1446,20 @@ static enum_def *lookup_proto_enum(const skein::bc::Proto &proto,
     return nullptr;
 }
 
-bool collect_proto_types(const skein::bc::Proto &proto, type_map &types,
+bool collect_proto_types(const ski::bc::Proto &proto, type_map &types,
                          std::vector<type_record> &order, int depth,
                          std::string &error,
                          type_collect_context *context = nullptr) {
     if (depth > kMaxDepth)
         return true;
-    for (const skein::bc::Constant &constant : proto.consts) {
-        if (constant.kind == skein::bc::ConstantKind::Value) {
+    for (const ski::bc::Constant &constant : proto.consts) {
+        if (constant.kind == ski::bc::ConstantKind::Value) {
             if (!collect_value_types(constant.value.get(), types, order,
                                      depth + 1, error, context))
                 return false;
         }
     }
-    for (const skein::bc::ConstructDesc &construct : proto.constructs) {
+    for (const ski::bc::ConstructDesc &construct : proto.constructs) {
         if (construct.variant.empty()) {
             if (!note_type(types, order,
                            lookup_proto_struct(proto, construct.source,
@@ -1474,7 +1474,7 @@ bool collect_proto_types(const skein::bc::Proto &proto, type_map &types,
                 return false;
         }
     }
-    for (const skein::bc::FieldOrEnumDesc &field : proto.field_or_enum) {
+    for (const ski::bc::FieldOrEnumDesc &field : proto.field_or_enum) {
         if (!note_type(types, order,
                        lookup_proto_struct(proto, field.source, field.base),
                        error, context) ||
@@ -1483,7 +1483,7 @@ bool collect_proto_types(const skein::bc::Proto &proto, type_map &types,
                        error, context))
             return false;
     }
-    for (const skein::bc::PatternDesc &pattern : proto.patterns) {
+    for (const ski::bc::PatternDesc &pattern : proto.patterns) {
         if (pattern.literal_value &&
             !collect_value_types(pattern.literal_value.get(), types, order,
                                  depth + 1, error, context))
@@ -1760,20 +1760,20 @@ bool read_type_metadata(reader &in,
     return true;
 }
 
-bool write_proto(writer &out, const skein::bc::Proto &proto,
+bool write_proto(writer &out, const ski::bc::Proto &proto,
                  std::string &error);
-bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
+bool read_proto(reader &in, std::shared_ptr<ski::bc::Proto> &proto,
                 std::string &error);
 
-bool write_pattern(writer &out, const skein::bc::PatternDesc &pattern,
+bool write_pattern(writer &out, const ski::bc::PatternDesc &pattern,
                    std::string &error) {
     out.u8((uint8_t)pattern.kind);
     out.str(pattern.name);
     out.str(pattern.source);
     out.str(pattern.type_name);
     out.str(pattern.variant);
-    out.u8(pattern.kind == skein::bc::PatternDesc::Kind::Type ? 1 : 0);
-    if (pattern.kind == skein::bc::PatternDesc::Kind::Type)
+    out.u8(pattern.kind == ski::bc::PatternDesc::Kind::Type ? 1 : 0);
+    if (pattern.kind == ski::bc::PatternDesc::Kind::Type)
         write_type(out, &pattern.type);
     out.i64((int64_t)pattern.range_start);
     out.i64((int64_t)pattern.range_end);
@@ -1791,14 +1791,14 @@ bool write_pattern(writer &out, const skein::bc::PatternDesc &pattern,
         out.u32(item);
     out.u32(pattern.child);
     out.u32((uint32_t)pattern.fields.size());
-    for (const skein::bc::PatternFieldDesc &field : pattern.fields) {
+    for (const ski::bc::PatternFieldDesc &field : pattern.fields) {
         out.str(field.key);
         out.str(field.rest_name);
         out.u32(field.pattern);
         out.u8(field.rest ? 1 : 0);
     }
     out.u32((uint32_t)pattern.binding_slots.size());
-    for (const skein::bc::PatternSlotDesc &slot : pattern.binding_slots) {
+    for (const ski::bc::PatternSlotDesc &slot : pattern.binding_slots) {
         out.str(slot.name);
         out.u32(slot.slot);
     }
@@ -1807,7 +1807,7 @@ bool write_pattern(writer &out, const skein::bc::PatternDesc &pattern,
     return true;
 }
 
-bool read_pattern(reader &in, skein::bc::PatternDesc &pattern,
+bool read_pattern(reader &in, ski::bc::PatternDesc &pattern,
                   std::string &error) {
     uint8_t kind = 0;
     if (!in.u8(kind) || !in.str(pattern.name) || !in.str(pattern.source) ||
@@ -1815,7 +1815,7 @@ bool read_pattern(reader &in, skein::bc::PatternDesc &pattern,
         error = in.error;
         return false;
     }
-    pattern.kind = (skein::bc::PatternDesc::Kind)kind;
+    pattern.kind = (ski::bc::PatternDesc::Kind)kind;
     uint8_t has_type = 0;
     if (!in.u8(has_type)) {
         error = in.error;
@@ -1853,7 +1853,7 @@ bool read_pattern(reader &in, skein::bc::PatternDesc &pattern,
         return false;
     }
     if (has_expr) {
-        std::shared_ptr<skein::bc::Proto> expr;
+        std::shared_ptr<ski::bc::Proto> expr;
         if (!read_proto(in, expr, error))
             return false;
         pattern.literal_expr = std::move(expr);
@@ -1884,7 +1884,7 @@ bool read_pattern(reader &in, skein::bc::PatternDesc &pattern,
     }
     pattern.fields.reserve(field_count);
     for (uint32_t i = 0; i < field_count; ++i) {
-        skein::bc::PatternFieldDesc field;
+        ski::bc::PatternFieldDesc field;
         uint8_t rest = 0;
         if (!in.str(field.key) || !in.str(field.rest_name) ||
             !in.u32(field.pattern) || !in.u8(rest)) {
@@ -1901,7 +1901,7 @@ bool read_pattern(reader &in, skein::bc::PatternDesc &pattern,
     }
     pattern.binding_slots.reserve(slot_count);
     for (uint32_t i = 0; i < slot_count; ++i) {
-        skein::bc::PatternSlotDesc slot;
+        ski::bc::PatternSlotDesc slot;
         if (!in.str(slot.name) || !in.u32(slot.slot)) {
             error = in.error;
             return false;
@@ -2214,15 +2214,15 @@ bool build_decl_function(const std::shared_ptr<function_code> &code,
     return build_simple_function(def, what, out, error, context, true);
 }
 
-bool prepare_inline_functions(const skein::bc::Proto &proto,
+bool prepare_inline_functions(const ski::bc::Proto &proto,
                               type_collect_context *context,
                               std::string &error) {
-    static thread_local std::unordered_set<const skein::bc::Proto *> visiting;
+    static thread_local std::unordered_set<const ski::bc::Proto *> visiting;
     if (!visiting.insert(&proto).second)
         return true;
     struct visiting_guard {
-        std::unordered_set<const skein::bc::Proto *> &set;
-        const skein::bc::Proto *proto;
+        std::unordered_set<const ski::bc::Proto *> &set;
+        const ski::bc::Proto *proto;
         ~visiting_guard() { set.erase(proto); }
     } guard{visiting, &proto};
 
@@ -2236,37 +2236,37 @@ bool prepare_inline_functions(const skein::bc::Proto &proto,
         g_inline_function_payloads.emplace(code.get(), function);
         return prepare_inline_functions(*function->proto, context, error);
     };
-    for (const skein::bc::StructDeclMeta &decl : proto.struct_decls) {
-        for (const skein::bc::DeclFieldMeta &field : decl.fields) {
+    for (const ski::bc::StructDeclMeta &decl : proto.struct_decls) {
+        for (const ski::bc::DeclFieldMeta &field : decl.fields) {
             if (!prepare(field.default_code, "struct field default"))
                 return false;
         }
     }
-    for (const skein::bc::EnumDeclMeta &decl : proto.enum_decls) {
-        for (const skein::bc::EnumVariantMeta &variant : decl.variants) {
-            for (const skein::bc::DeclFieldMeta &field : variant.fields) {
+    for (const ski::bc::EnumDeclMeta &decl : proto.enum_decls) {
+        for (const ski::bc::EnumVariantMeta &variant : decl.variants) {
+            for (const ski::bc::DeclFieldMeta &field : variant.fields) {
                 if (!prepare(field.default_code, "enum field default"))
                     return false;
             }
         }
     }
-    for (const skein::bc::ProtocolDeclMeta &decl : proto.protocol_decls) {
-        for (const skein::bc::ProtocolMethodMeta &method : decl.methods) {
+    for (const ski::bc::ProtocolDeclMeta &decl : proto.protocol_decls) {
+        for (const ski::bc::ProtocolMethodMeta &method : decl.methods) {
             if (!prepare(method.code, "proto default method"))
                 return false;
         }
     }
-    for (const skein::bc::ImplDeclMeta &decl : proto.impl_decls) {
-        for (const skein::bc::DeclMethodMeta &method : decl.methods) {
+    for (const ski::bc::ImplDeclMeta &decl : proto.impl_decls) {
+        for (const ski::bc::DeclMethodMeta &method : decl.methods) {
             if (!prepare(method.code, "impl method"))
                 return false;
         }
     }
-    for (const skein::bc::Constant &constant : proto.consts) {
+    for (const ski::bc::Constant &constant : proto.consts) {
         if (!prepare(constant.function, "nested function"))
             return false;
     }
-    for (const std::shared_ptr<const skein::bc::Proto> &defer :
+    for (const std::shared_ptr<const ski::bc::Proto> &defer :
          proto.defer_protos) {
         if (defer && !prepare_inline_functions(*defer, context, error))
             return false;
@@ -2324,7 +2324,7 @@ bool read_inline_function(reader &in, std::shared_ptr<function_code> &code,
     }
     std::shared_ptr<thread_transfer_function> function =
         std::make_shared<thread_transfer_function>();
-    std::shared_ptr<skein::bc::Proto> proto;
+    std::shared_ptr<ski::bc::Proto> proto;
     if (!read_proto(in, proto, error))
         return false;
     function->proto = proto;
@@ -2359,7 +2359,7 @@ bool read_inline_function(reader &in, std::shared_ptr<function_code> &code,
         return false;
     }
     if (has_patterns) {
-        std::shared_ptr<skein::bc::Proto> pattern_proto;
+        std::shared_ptr<ski::bc::Proto> pattern_proto;
         if (!read_proto(in, pattern_proto, error))
             return false;
         function->pattern_proto = std::move(pattern_proto);
@@ -2378,36 +2378,36 @@ bool read_inline_function(reader &in, std::shared_ptr<function_code> &code,
         }
         function->pattern_roots.push_back(root);
     }
-    code = skein_vm_make_transferred_function_code(*function, error);
+    code = ski_vm_make_transferred_function_code(*function, error);
     return code != nullptr;
 }
 
-bool is_declaration_function(const skein::bc::Proto &proto,
+bool is_declaration_function(const ski::bc::Proto &proto,
                              const function_code *code) {
     if (!code)
         return false;
-    for (const skein::bc::StructDeclMeta &decl : proto.struct_decls) {
-        for (const skein::bc::DeclFieldMeta &field : decl.fields) {
+    for (const ski::bc::StructDeclMeta &decl : proto.struct_decls) {
+        for (const ski::bc::DeclFieldMeta &field : decl.fields) {
             if (field.default_code.get() == code)
                 return true;
         }
     }
-    for (const skein::bc::EnumDeclMeta &decl : proto.enum_decls) {
-        for (const skein::bc::EnumVariantMeta &variant : decl.variants) {
-            for (const skein::bc::DeclFieldMeta &field : variant.fields) {
+    for (const ski::bc::EnumDeclMeta &decl : proto.enum_decls) {
+        for (const ski::bc::EnumVariantMeta &variant : decl.variants) {
+            for (const ski::bc::DeclFieldMeta &field : variant.fields) {
                 if (field.default_code.get() == code)
                     return true;
             }
         }
     }
-    for (const skein::bc::ProtocolDeclMeta &decl : proto.protocol_decls) {
-        for (const skein::bc::ProtocolMethodMeta &method : decl.methods) {
+    for (const ski::bc::ProtocolDeclMeta &decl : proto.protocol_decls) {
+        for (const ski::bc::ProtocolMethodMeta &method : decl.methods) {
             if (method.code.get() == code)
                 return true;
         }
     }
-    for (const skein::bc::ImplDeclMeta &decl : proto.impl_decls) {
-        for (const skein::bc::DeclMethodMeta &method : decl.methods) {
+    for (const ski::bc::ImplDeclMeta &decl : proto.impl_decls) {
+        for (const ski::bc::DeclMethodMeta &method : decl.methods) {
             if (method.code.get() == code)
                 return true;
         }
@@ -2415,7 +2415,7 @@ bool is_declaration_function(const skein::bc::Proto &proto,
     return false;
 }
 
-bool write_proto(writer &out, const skein::bc::Proto &proto,
+bool write_proto(writer &out, const ski::bc::Proto &proto,
                  std::string &error) {
     if (!proto.packages.empty()) {
         error = "cannot serialize a Proto with nested packages";
@@ -2429,7 +2429,7 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
     out.u32(proto.version);
 
     out.u32((uint32_t)proto.code.size());
-    for (const skein::bc::Instr &ins : proto.code) {
+    for (const ski::bc::Instr &ins : proto.code) {
         out.u8(ins.op);
         out.u8(ins.flags);
         out.u16(ins.a);
@@ -2437,21 +2437,21 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
     }
 
     out.u32((uint32_t)proto.consts.size());
-    for (const skein::bc::Constant &constant : proto.consts) {
+    for (const ski::bc::Constant &constant : proto.consts) {
         out.u8((uint8_t)constant.kind);
         switch (constant.kind) {
-            case skein::bc::ConstantKind::Value:
+            case ski::bc::ConstantKind::Value:
                 if (!write_value(out, constant.value.get(), 0, error))
                     return false;
                 break;
-            case skein::bc::ConstantKind::Name:
+            case ski::bc::ConstantKind::Name:
                 out.str(constant.name);
                 break;
-            case skein::bc::ConstantKind::Type:
+            case ski::bc::ConstantKind::Type:
                 if (!write_type(out, constant.type))
                     return false;
                 break;
-            case skein::bc::ConstantKind::Function:
+            case ski::bc::ConstantKind::Function:
                 if (is_declaration_function(proto, constant.function.get())) {
                     /* Declaration functions are serialized through the
                      * struct/enum/impl metadata below; keep a placeholder in
@@ -2464,20 +2464,20 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
                     return false;
                 break;
         }
-        if (constant.kind != skein::bc::ConstantKind::Type) {
+        if (constant.kind != ski::bc::ConstantKind::Type) {
             if (!write_type(out, constant.type))
                 return false;
         }
     }
 
     out.u32((uint32_t)proto.locs.size());
-    for (const skein::bc::SourceLoc &loc : proto.locs) {
+    for (const ski::bc::SourceLoc &loc : proto.locs) {
         out.u32((uint32_t)loc.line);
         out.u32((uint32_t)loc.column);
     }
 
     out.u32((uint32_t)proto.iters.size());
-    for (const skein::bc::IterDesc &iter : proto.iters) {
+    for (const ski::bc::IterDesc &iter : proto.iters) {
         out.str(iter.key_name);
         out.str(iter.value_name);
         out.u8(iter.two_vars ? 1 : 0);
@@ -2486,7 +2486,7 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
     }
 
     out.u32((uint32_t)proto.index_ops.size());
-    for (const skein::bc::IndexDesc &index : proto.index_ops) {
+    for (const ski::bc::IndexDesc &index : proto.index_ops) {
         out.str(index.base_name);
         out.u32((uint32_t)index.fields.size());
         for (bool field : index.fields)
@@ -2498,12 +2498,12 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
     }
 
     out.u32((uint32_t)proto.imports.size());
-    for (const skein::bc::ImportDesc &import : proto.imports) {
+    for (const ski::bc::ImportDesc &import : proto.imports) {
         out.str(import.path);
         out.str(import.alias);
         out.str(import.base);
         out.u32((uint32_t)import.selections.size());
-        for (const skein::bc::ImportSelectionDesc &sel : import.selections) {
+        for (const ski::bc::ImportSelectionDesc &sel : import.selections) {
             out.str(sel.name);
             out.str(sel.alias);
             out.u32(sel.slot);
@@ -2511,7 +2511,7 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
     }
 
     out.u32((uint32_t)proto.constructs.size());
-    for (const skein::bc::ConstructDesc &construct : proto.constructs) {
+    for (const ski::bc::ConstructDesc &construct : proto.constructs) {
         out.str(construct.source);
         out.str(construct.name);
         out.str(construct.variant);
@@ -2524,28 +2524,28 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
             out.u8(spread ? 1 : 0);
     }
     out.u32((uint32_t)proto.field_or_enum.size());
-    for (const skein::bc::FieldOrEnumDesc &field : proto.field_or_enum) {
+    for (const ski::bc::FieldOrEnumDesc &field : proto.field_or_enum) {
         out.str(field.source);
         out.str(field.base);
         out.str(field.field);
     }
 
     out.u32((uint32_t)proto.call_descs.size());
-    for (const skein::bc::CallDesc &call : proto.call_descs) {
+    for (const ski::bc::CallDesc &call : proto.call_descs) {
         out.u32((uint32_t)call.spread.size());
         for (bool spread : call.spread)
             out.u8(spread ? 1 : 0);
     }
 
     out.u32((uint32_t)proto.patterns.size());
-    for (const skein::bc::PatternDesc &pattern : proto.patterns) {
+    for (const ski::bc::PatternDesc &pattern : proto.patterns) {
         if (!write_pattern(out, pattern, error))
             return false;
     }
     out.u32((uint32_t)proto.match_arms.size());
     for (const auto &arms : proto.match_arms) {
         out.u32((uint32_t)arms.size());
-        for (const skein::bc::MatchArmDesc &arm : arms) {
+        for (const ski::bc::MatchArmDesc &arm : arms) {
             out.u32(arm.pattern);
             out.u8(arm.has_guard ? 1 : 0);
         }
@@ -2564,14 +2564,14 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
         out.u32(root);
 
     out.u32((uint32_t)proto.slots.size());
-    for (const skein::bc::SlotDesc &slot : proto.slots) {
+    for (const ski::bc::SlotDesc &slot : proto.slots) {
         out.str(slot.name);
         write_type(out, &slot.type);
         out.u8(slot.is_const ? 1 : 0);
     }
 
     out.u32((uint32_t)proto.decls.size());
-    for (const skein::bc::DeclDesc &decl : proto.decls) {
+    for (const ski::bc::DeclDesc &decl : proto.decls) {
         out.str(decl.name);
         write_type(out, &decl.type);
         out.u8(decl.exported ? 1 : 0);
@@ -2600,12 +2600,12 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
         out.u32((uint32_t)depth);
 
     out.u32((uint32_t)proto.struct_decls.size());
-    for (const skein::bc::StructDeclMeta &decl : proto.struct_decls) {
+    for (const ski::bc::StructDeclMeta &decl : proto.struct_decls) {
         out.str(decl.source);
         out.str(decl.name);
         out.u8(decl.exported ? 1 : 0);
         out.u32((uint32_t)decl.fields.size());
-        for (const skein::bc::DeclFieldMeta &field : decl.fields) {
+        for (const ski::bc::DeclFieldMeta &field : decl.fields) {
             out.str(field.name);
             if (!write_type(out, &field.type))
                 return false;
@@ -2616,15 +2616,15 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
         }
     }
     out.u32((uint32_t)proto.enum_decls.size());
-    for (const skein::bc::EnumDeclMeta &decl : proto.enum_decls) {
+    for (const ski::bc::EnumDeclMeta &decl : proto.enum_decls) {
         out.str(decl.source);
         out.str(decl.name);
         out.u8(decl.exported ? 1 : 0);
         out.u32((uint32_t)decl.variants.size());
-        for (const skein::bc::EnumVariantMeta &variant : decl.variants) {
+        for (const ski::bc::EnumVariantMeta &variant : decl.variants) {
             out.str(variant.name);
             out.u32((uint32_t)variant.fields.size());
-            for (const skein::bc::DeclFieldMeta &field : variant.fields) {
+            for (const ski::bc::DeclFieldMeta &field : variant.fields) {
                 out.str(field.name);
                 if (!write_type(out, &field.type))
                     return false;
@@ -2636,15 +2636,15 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
         }
     }
     out.u32((uint32_t)proto.protocol_decls.size());
-    for (const skein::bc::ProtocolDeclMeta &decl : proto.protocol_decls) {
+    for (const ski::bc::ProtocolDeclMeta &decl : proto.protocol_decls) {
         out.str(decl.source);
         out.str(decl.name);
         out.u8(decl.exported ? 1 : 0);
         out.u32((uint32_t)decl.methods.size());
-        for (const skein::bc::ProtocolMethodMeta &method : decl.methods) {
+        for (const ski::bc::ProtocolMethodMeta &method : decl.methods) {
             out.str(method.name);
             out.u32((uint32_t)method.params.size());
-            for (const skein::bc::ProtocolParamMeta &param : method.params) {
+            for (const ski::bc::ProtocolParamMeta &param : method.params) {
                 out.str(param.name);
                 if (!write_type(out, &param.type))
                     return false;
@@ -2660,13 +2660,13 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
         }
     }
     out.u32((uint32_t)proto.impl_decls.size());
-    for (const skein::bc::ImplDeclMeta &decl : proto.impl_decls) {
+    for (const ski::bc::ImplDeclMeta &decl : proto.impl_decls) {
         out.str(decl.source);
         out.str(decl.type_name);
         out.str(decl.protocol_name);
         out.u8(decl.has_protocol ? 1 : 0);
         out.u32((uint32_t)decl.methods.size());
-        for (const skein::bc::DeclMethodMeta &method : decl.methods) {
+        for (const ski::bc::DeclMethodMeta &method : decl.methods) {
             out.str(method.name);
             if (!write_inline_function(out, method.code, "impl method",
                                        nullptr, error))
@@ -2675,17 +2675,17 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
     }
 
     out.u32((uint32_t)proto.defer_protos.size());
-    for (const std::shared_ptr<const skein::bc::Proto> &defer :
+    for (const std::shared_ptr<const ski::bc::Proto> &defer :
          proto.defer_protos) {
         out.u8(defer ? 1 : 0);
         if (defer && !write_proto(out, *defer, error))
             return false;
     }
     out.u32((uint32_t)proto.defer_captures.size());
-    for (const std::vector<skein::bc::DeferCapture> &captures :
+    for (const std::vector<ski::bc::DeferCapture> &captures :
          proto.defer_captures) {
         out.u32((uint32_t)captures.size());
-        for (const skein::bc::DeferCapture &capture : captures) {
+        for (const ski::bc::DeferCapture &capture : captures) {
             out.str(capture.name);
             out.u8((uint8_t)capture.kind);
             out.u32(capture.index);
@@ -2694,9 +2694,9 @@ bool write_proto(writer &out, const skein::bc::Proto &proto,
     return true;
 }
 
-bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
+bool read_proto(reader &in, std::shared_ptr<ski::bc::Proto> &proto,
                 std::string &error) {
-    proto = std::make_shared<skein::bc::Proto>();
+    proto = std::make_shared<ski::bc::Proto>();
 
     if (!in.str(proto->name) || !in.str(proto->package))
         return false;
@@ -2716,7 +2716,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->code.reserve(code_count);
     for (uint32_t i = 0; i < code_count; ++i) {
-        skein::bc::Instr ins;
+        ski::bc::Instr ins;
         if (!in.u8(ins.op) || !in.u8(ins.flags) || !in.u16(ins.a) ||
             !in.u32(ins.b)) {
             error = in.error;
@@ -2736,21 +2736,21 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             error = in.error;
             return false;
         }
-        skein::bc::Constant constant;
-        constant.kind = (skein::bc::ConstantKind)kind;
+        ski::bc::Constant constant;
+        constant.kind = (ski::bc::ConstantKind)kind;
         switch (constant.kind) {
-            case skein::bc::ConstantKind::Value: {
+            case ski::bc::ConstantKind::Value: {
                 value_owner value;
                 if (!read_value(in, value, 0, error))
                     return false;
                 constant.value = take_owned(value);
                 break;
             }
-            case skein::bc::ConstantKind::Name:
+            case ski::bc::ConstantKind::Name:
                 if (!in.str(constant.name))
                     return false;
                 break;
-            case skein::bc::ConstantKind::Type: {
+            case ski::bc::ConstantKind::Type: {
                 owned_type type;
                 if (!read_type_ptr(in, type, error))
                     return false;
@@ -2758,12 +2758,12 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
                 constant.type = type.get();
                 break;
             }
-            case skein::bc::ConstantKind::Function:
+            case ski::bc::ConstantKind::Function:
                 if (!read_inline_function(in, constant.function, error))
                     return false;
                 break;
         }
-        if (constant.kind != skein::bc::ConstantKind::Type) {
+        if (constant.kind != ski::bc::ConstantKind::Type) {
             owned_type type;
             if (!read_type_ptr(in, type, error))
                 return false;
@@ -2798,7 +2798,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->iters.reserve(iter_count);
     for (uint32_t i = 0; i < iter_count; ++i) {
-        skein::bc::IterDesc iter;
+        ski::bc::IterDesc iter;
         uint8_t two = 0;
         if (!in.str(iter.key_name) || !in.str(iter.value_name) ||
             !in.u8(two) || !in.u32(iter.key_slot) ||
@@ -2817,7 +2817,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->index_ops.reserve(index_count);
     for (uint32_t i = 0; i < index_count; ++i) {
-        skein::bc::IndexDesc index;
+        ski::bc::IndexDesc index;
         uint32_t field_count = 0;
         uint8_t kind = 0;
         if (!in.str(index.base_name) || !in.count(field_count)) {
@@ -2838,7 +2838,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             error = in.error;
             return false;
         }
-        index.base_kind = (skein::bc::IndexBaseKind)kind;
+        index.base_kind = (ski::bc::IndexBaseKind)kind;
         proto->index_ops.push_back(std::move(index));
     }
 
@@ -2847,12 +2847,12 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
      * descriptors; the payload never carries the mutable caches themselves.
      */
     uint32_t index_cache_slots = 0;
-    for (const skein::bc::Instr &ins : proto->code) {
-        const skein::bc::Op op = (skein::bc::Op)ins.op;
+    for (const ski::bc::Instr &ins : proto->code) {
+        const ski::bc::Op op = (ski::bc::Op)ins.op;
         uint32_t slot = UINT32_MAX;
-        if (op == skein::bc::Op::GetIndexCached) {
+        if (op == ski::bc::Op::GetIndexCached) {
             slot = ins.b;
-        } else if (op == skein::bc::Op::GetIndexBaseCached) {
+        } else if (op == ski::bc::Op::GetIndexBaseCached) {
             if (ins.b >= proto->index_ops.size()) {
                 error = "thread payload index descriptor is invalid";
                 return false;
@@ -2878,7 +2878,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->imports.reserve(import_count);
     for (uint32_t i = 0; i < import_count; ++i) {
-        skein::bc::ImportDesc import;
+        ski::bc::ImportDesc import;
         if (!in.str(import.path) || !in.str(import.alias) ||
             !in.str(import.base)) {
             error = in.error;
@@ -2891,7 +2891,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
         }
         import.selections.reserve(selection_count);
         for (uint32_t j = 0; j < selection_count; ++j) {
-            skein::bc::ImportSelectionDesc sel;
+            ski::bc::ImportSelectionDesc sel;
             if (!in.str(sel.name) || !in.str(sel.alias) || !in.u32(sel.slot)) {
                 error = in.error;
                 return false;
@@ -2908,7 +2908,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->constructs.reserve(construct_count);
     for (uint32_t i = 0; i < construct_count; ++i) {
-        skein::bc::ConstructDesc construct;
+        ski::bc::ConstructDesc construct;
         uint32_t field_count = 0;
         uint32_t spread_count = 0;
         uint8_t is_ref = 0;
@@ -2950,7 +2950,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->field_or_enum.reserve(field_or_enum_count);
     for (uint32_t i = 0; i < field_or_enum_count; ++i) {
-        skein::bc::FieldOrEnumDesc field;
+        ski::bc::FieldOrEnumDesc field;
         if (!in.str(field.source) || !in.str(field.base) ||
             !in.str(field.field)) {
             error = in.error;
@@ -2971,7 +2971,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             error = in.error;
             return false;
         }
-        skein::bc::CallDesc call;
+        ski::bc::CallDesc call;
         call.spread.reserve(spread_count);
         for (uint32_t j = 0; j < spread_count; ++j) {
             uint8_t spread = 0;
@@ -2991,7 +2991,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->patterns.reserve(pattern_count);
     for (uint32_t i = 0; i < pattern_count; ++i) {
-        skein::bc::PatternDesc pattern;
+        ski::bc::PatternDesc pattern;
         if (!read_pattern(in, pattern, error))
             return false;
         proto->patterns.push_back(std::move(pattern));
@@ -3009,10 +3009,10 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             error = in.error;
             return false;
         }
-        std::vector<skein::bc::MatchArmDesc> arms;
+        std::vector<ski::bc::MatchArmDesc> arms;
         arms.reserve(arm_count);
         for (uint32_t j = 0; j < arm_count; ++j) {
-            skein::bc::MatchArmDesc arm;
+            ski::bc::MatchArmDesc arm;
             uint8_t guard = 0;
             if (!in.u32(arm.pattern) || !in.u8(guard)) {
                 error = in.error;
@@ -3078,7 +3078,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->slots.reserve(slot_count);
     for (uint32_t i = 0; i < slot_count; ++i) {
-        skein::bc::SlotDesc slot;
+        ski::bc::SlotDesc slot;
         uint8_t is_const = 0;
         if (!in.str(slot.name) || !read_type_value(in, slot.type, error) ||
             !in.u8(is_const)) {
@@ -3096,7 +3096,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->decls.reserve(decl_count);
     for (uint32_t i = 0; i < decl_count; ++i) {
-        skein::bc::DeclDesc decl;
+        ski::bc::DeclDesc decl;
         uint8_t exported = 0;
         uint8_t is_const = 0;
         if (!in.str(decl.name) || !read_type_value(in, decl.type, error) ||
@@ -3157,7 +3157,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->struct_decls.reserve(struct_count);
     for (uint32_t i = 0; i < struct_count; ++i) {
-        skein::bc::StructDeclMeta decl;
+        ski::bc::StructDeclMeta decl;
         uint8_t exported = 0;
         uint32_t field_count = 0;
         if (!in.str(decl.source) || !in.str(decl.name) ||
@@ -3168,7 +3168,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
         decl.exported = exported != 0;
         decl.fields.reserve(field_count);
         for (uint32_t j = 0; j < field_count; ++j) {
-            skein::bc::DeclFieldMeta field;
+            ski::bc::DeclFieldMeta field;
             if (!in.str(field.name) ||
                 !read_type_value(in, field.type, error) ||
                 !read_inline_function(in, field.default_code, error))
@@ -3184,7 +3184,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->enum_decls.reserve(enum_count);
     for (uint32_t i = 0; i < enum_count; ++i) {
-        skein::bc::EnumDeclMeta decl;
+        ski::bc::EnumDeclMeta decl;
         uint8_t exported = 0;
         uint32_t variant_count = 0;
         if (!in.str(decl.source) || !in.str(decl.name) ||
@@ -3195,7 +3195,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
         decl.exported = exported != 0;
         decl.variants.reserve(variant_count);
         for (uint32_t j = 0; j < variant_count; ++j) {
-            skein::bc::EnumVariantMeta variant;
+            ski::bc::EnumVariantMeta variant;
             uint32_t field_count = 0;
             if (!in.str(variant.name) || !in.count(field_count)) {
                 error = in.error;
@@ -3203,7 +3203,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             }
             variant.fields.reserve(field_count);
             for (uint32_t k = 0; k < field_count; ++k) {
-                skein::bc::DeclFieldMeta field;
+                ski::bc::DeclFieldMeta field;
                 if (!in.str(field.name) ||
                     !read_type_value(in, field.type, error) ||
                     !read_inline_function(in, field.default_code, error))
@@ -3221,7 +3221,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->protocol_decls.reserve(protocol_count);
     for (uint32_t i = 0; i < protocol_count; ++i) {
-        skein::bc::ProtocolDeclMeta decl;
+        ski::bc::ProtocolDeclMeta decl;
         uint8_t exported = 0;
         uint32_t method_count = 0;
         if (!in.str(decl.source) || !in.str(decl.name) ||
@@ -3232,7 +3232,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
         decl.exported = exported != 0;
         decl.methods.reserve(method_count);
         for (uint32_t j = 0; j < method_count; ++j) {
-            skein::bc::ProtocolMethodMeta method;
+            ski::bc::ProtocolMethodMeta method;
             uint32_t param_count = 0;
             if (!in.str(method.name) || !in.count(param_count)) {
                 error = in.error;
@@ -3240,7 +3240,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             }
             method.params.reserve(param_count);
             for (uint32_t k = 0; k < param_count; ++k) {
-                skein::bc::ProtocolParamMeta param;
+                ski::bc::ProtocolParamMeta param;
                 uint8_t variadic = 0;
                 uint8_t has_default = 0;
                 if (!in.str(param.name) ||
@@ -3270,7 +3270,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
     }
     proto->impl_decls.reserve(impl_count);
     for (uint32_t i = 0; i < impl_count; ++i) {
-        skein::bc::ImplDeclMeta decl;
+        ski::bc::ImplDeclMeta decl;
         uint8_t has_protocol = 0;
         uint32_t method_count = 0;
         if (!in.str(decl.source) || !in.str(decl.type_name) ||
@@ -3282,7 +3282,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
         decl.has_protocol = has_protocol != 0;
         decl.methods.reserve(method_count);
         for (uint32_t j = 0; j < method_count; ++j) {
-            skein::bc::DeclMethodMeta method;
+            ski::bc::DeclMethodMeta method;
             if (!in.str(method.name) ||
                 !read_inline_function(in, method.code, error))
                 return false;
@@ -3307,7 +3307,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             proto->defer_protos.push_back(nullptr);
             continue;
         }
-        std::shared_ptr<skein::bc::Proto> defer;
+        std::shared_ptr<ski::bc::Proto> defer;
         if (!read_proto(in, defer, error))
             return false;
         proto->defer_protos.push_back(std::move(defer));
@@ -3324,17 +3324,17 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
             error = in.error;
             return false;
         }
-        std::vector<skein::bc::DeferCapture> captures;
+        std::vector<ski::bc::DeferCapture> captures;
         captures.reserve(capture_count);
         for (uint32_t j = 0; j < capture_count; ++j) {
-            skein::bc::DeferCapture capture;
+            ski::bc::DeferCapture capture;
             uint8_t kind = 0;
             if (!in.str(capture.name) || !in.u8(kind) ||
                 !in.u32(capture.index)) {
                 error = in.error;
                 return false;
             }
-            capture.kind = (skein::bc::DeferCaptureKind)kind;
+            capture.kind = (ski::bc::DeferCaptureKind)kind;
             captures.push_back(std::move(capture));
         }
         proto->defer_captures.push_back(std::move(captures));
@@ -3345,7 +3345,7 @@ bool read_proto(reader &in, std::shared_ptr<skein::bc::Proto> &proto,
         return false;
     }
     std::string verify_error;
-    if (!skein::bc::verify(*proto, verify_error)) {
+    if (!ski::bc::verify(*proto, verify_error)) {
         error = "invalid thread payload bytecode: " + verify_error;
         return false;
     }
@@ -3569,7 +3569,7 @@ bool build_thread_payload_types(
 
 } // namespace
 
-bool skein_vm_serialize_thread_payload(
+bool ski_vm_serialize_thread_payload(
     const std::shared_ptr<struct thread_transfer_function> &entry,
     const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
     const std::vector<struct thread_transfer_module> &modules,
@@ -3650,7 +3650,7 @@ bool skein_vm_serialize_thread_payload(
 }
 
 
-bool skein_vm_prepare_function_defaults(
+bool ski_vm_prepare_function_defaults(
     const std::shared_ptr<struct function_def> &def,
     std::shared_ptr<struct thread_transfer_function> &payload,
     std::string &error) {
@@ -3665,7 +3665,7 @@ bool skein_vm_prepare_function_defaults(
         payload->defaults, error);
 }
 
-bool skein_vm_collect_thread_types(
+bool ski_vm_collect_thread_types(
     const std::shared_ptr<struct thread_transfer_function> &entry,
     const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
     const std::vector<struct thread_transfer_module> &modules,
@@ -3729,7 +3729,7 @@ bool skein_vm_collect_thread_types(
     return true;
 }
 
-bool skein_vm_deserialize_thread_payload(
+bool ski_vm_deserialize_thread_payload(
     const std::string &bytes,
     std::shared_ptr<struct thread_transfer_function> &entry,
     std::vector<std::pair<std::string, thread_transfer_value>> &globals,
@@ -3769,7 +3769,7 @@ bool skein_vm_deserialize_thread_payload(
     for (uint32_t i = 0; i < function_count; ++i) {
         std::shared_ptr<thread_transfer_function> function =
             std::make_shared<thread_transfer_function>();
-        std::shared_ptr<skein::bc::Proto> proto;
+        std::shared_ptr<ski::bc::Proto> proto;
         if (!in.str(function->name) || !read_proto(in, proto, error)) {
             if (error.empty())
                 error = in.error;
@@ -3809,7 +3809,7 @@ bool skein_vm_deserialize_thread_payload(
             return false;
         }
         if (has_patterns) {
-            std::shared_ptr<skein::bc::Proto> pattern_proto;
+            std::shared_ptr<ski::bc::Proto> pattern_proto;
             if (!read_proto(in, pattern_proto, error))
                 return false;
             functions[i]->pattern_proto = std::move(pattern_proto);
@@ -3915,7 +3915,7 @@ bool skein_vm_deserialize_thread_payload(
     return true;
 }
 
-bool skein_vm_serialize_message_payload(const struct value_t *value,
+bool ski_vm_serialize_message_payload(const struct value_t *value,
                                         std::string &bytes,
                                         std::string &error) {
     writer out;
@@ -3925,7 +3925,7 @@ bool skein_vm_serialize_message_payload(const struct value_t *value,
     return true;
 }
 
-bool skein_vm_deserialize_message_payload(const std::string &bytes,
+bool ski_vm_deserialize_message_payload(const std::string &bytes,
                                           struct value_t *&value,
                                           std::string &error) {
     reader in(bytes);

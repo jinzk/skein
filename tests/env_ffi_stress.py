@@ -61,13 +61,13 @@ def pool_isolation(tmp):
             "import std;\n"
             "func handle(payload) {\n"
             "  let n = payload[\"n\"];\n"
-            "  std.env.set(\"SKEIN_STRESS_ENV\", \"worker-\" + str(n));\n"
+            "  std.env.set(\"SKI_STRESS_ENV\", \"worker-\" + str(n));\n"
             "  std.fs.chdir(payload[\"dir\"]);\n"
             "  std.task.sleep(1).wait();\n"
             "  let out = std.fs.open(\"marker.txt\", std.fs.OpenMode.Write);\n"
             "  std.io.write_text(out, \"marker-\" + str(n));\n"
             "  std.io.close(out);\n"
-            "  return {\"n\": n, \"env\": std.env.get(\"SKEIN_STRESS_ENV\", \"\"),\n"
+            "  return {\"n\": n, \"env\": std.env.get(\"SKI_STRESS_ENV\", \"\"),\n"
             "          \"cwd\": std.fs.cwd()};\n"
             "}\n"
         )
@@ -84,7 +84,7 @@ def pool_isolation(tmp):
     )
     source = (
         "import std;\n"
-        "std.env.set(\"SKEIN_STRESS_ENV\", \"parent\");\n"
+        "std.env.set(\"SKI_STRESS_ENV\", \"parent\");\n"
         "let parent_cwd = std.fs.cwd();\n"
         f'let pool = std.thread.pool({WORKERS}, "{worker_text}", '
         '{"worker_vm": true});\n'
@@ -98,7 +98,7 @@ def pool_isolation(tmp):
         "  if (r[\"value\"][\"env\"] != want) { bad = bad + 1; }\n"
         "}\n"
         "std.console.write_line(\"bad=\" + str(bad));\n"
-        "std.console.write_line(\"parent_env=\" + std.env.get(\"SKEIN_STRESS_ENV\", \"\"));\n"
+        "std.console.write_line(\"parent_env=\" + std.env.get(\"SKI_STRESS_ENV\", \"\"));\n"
         "std.console.write_line(\"parent_cwd_same=\" + str(std.fs.cwd() == parent_cwd));\n"
         "pool.close();\n"
         "pool.join();\n"
@@ -122,9 +122,9 @@ def spawn_inheritance(tmp):
         handle.write(
             "import std;\n"
             "func main(ctx) {\n"
-            "  let env = std.env.get(\"SKEIN_INHERIT\", \"\");\n"
+            "  let env = std.env.get(\"SKI_INHERIT\", \"\");\n"
             "  let cwd = std.fs.cwd();\n"
-            "  std.env.set(\"SKEIN_INHERIT\", \"child\");\n"
+            "  std.env.set(\"SKI_INHERIT\", \"child\");\n"
             "  return {\"env\": env, \"cwd\": cwd};\n"
             "}\n"
         )
@@ -132,7 +132,7 @@ def spawn_inheritance(tmp):
     directory_text = directory.replace("\\", "/")
     source = (
         "import std;\n"
-        "std.env.set(\"SKEIN_INHERIT\", \"parent\");\n"
+        "std.env.set(\"SKI_INHERIT\", \"parent\");\n"
         f'std.fs.chdir("{directory_text}");\n'
         f'let t = std.thread.spawn_script("{worker_text}", '
         "std.thread.Message.from({}));\n"
@@ -140,7 +140,7 @@ def spawn_inheritance(tmp):
         "if (!r[\"ok\"]) { std.error.fail!(r[\"error\"]); }\n"
         "std.console.write_line(\"child_env=\" + r[\"value\"][\"env\"]);\n"
         "std.console.write_line(\"child_cwd=\" + r[\"value\"][\"cwd\"]);\n"
-        "std.console.write_line(\"parent_env=\" + std.env.get(\"SKEIN_INHERIT\", \"\"));\n"
+        "std.console.write_line(\"parent_env=\" + std.env.get(\"SKI_INHERIT\", \"\"));\n"
     )
     proc = run_source(source)
     ok = check("spawn inheritance", proc, [
@@ -163,7 +163,7 @@ def child_process_worker(tmp):
     with open(probe, "w", encoding="utf-8") as handle:
         handle.write(
             "import std;\n"
-            "std.console.write_line(\"env=\" + std.env.get(\"SKEIN_CHILD_ENV\", \"\"));\n"
+            "std.console.write_line(\"env=\" + std.env.get(\"SKI_CHILD_ENV\", \"\"));\n"
             "std.console.write_line(\"cwd=\" + std.fs.cwd());\n"
         )
     worker = os.path.join(directory, "worker.ski")
@@ -171,7 +171,7 @@ def child_process_worker(tmp):
         handle.write(
             "import std;\n"
             "func handle(payload) {\n"
-            "  std.env.set(\"SKEIN_CHILD_ENV\", \"from-worker\");\n"
+            "  std.env.set(\"SKI_CHILD_ENV\", \"from-worker\");\n"
             "  std.fs.chdir(payload[\"dir\"]);\n"
             "  let p = std.process.spawn_command(payload[\"bin\"], "
             "{\"args\": [payload[\"probe\"]]});\n"
@@ -270,7 +270,7 @@ def ffi_concurrency(tmp):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="skein-env-ffi-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-env-ffi-") as tmp:
         ok = pool_isolation(tmp)
         ok &= spawn_inheritance(tmp)
         ok &= child_process_worker(tmp)

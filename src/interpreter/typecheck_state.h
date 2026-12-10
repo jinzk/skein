@@ -1,5 +1,5 @@
-#ifndef SKEIN_TYPECHECK_STATE_H
-#define SKEIN_TYPECHECK_STATE_H
+#ifndef SKI_TYPECHECK_STATE_H
+#define SKI_TYPECHECK_STATE_H
 
 #include "static_type.h"
 
@@ -10,7 +10,7 @@
 struct funcdef;
 struct function_code;
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 namespace detail {
 
@@ -134,6 +134,6 @@ extern std::unordered_map<std::string, const TypeNode *>
 
 } // namespace detail
 } // namespace typecheck
-} // namespace skein
+} // namespace ski
 
 #endif

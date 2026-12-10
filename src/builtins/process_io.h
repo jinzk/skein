@@ -1,5 +1,5 @@
-#ifndef SKEIN_PROCESS_IO_H
-#define SKEIN_PROCESS_IO_H
+#ifndef SKI_PROCESS_IO_H
+#define SKI_PROCESS_IO_H
 
 #include <cstddef>
 #include <string>

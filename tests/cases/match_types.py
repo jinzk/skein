@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Pattern matching, enums, structs, char and byte.
 
-Sorting cases live in tests/skein/match_types_sorting.ski.  Char and byte
-cases live in tests/skein/match_types_char_byte.ski.  Enum/struct decode cases
-live in tests/skein/match_types_decode.ski.
+Sorting cases live in tests/ski/match_types_sorting.ski.  Char and byte
+cases live in tests/ski/match_types_char_byte.ski.  Enum/struct decode cases
+live in tests/ski/match_types_decode.ski.
 """
 import os
 import tempfile
@@ -12,9 +12,9 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("match_types_sorting.ski")
-    run_skein("match_types_char_byte.ski")
-    run_skein("match_types_decode.ski")
+    run_ski("match_types_sorting.ski")
+    run_ski("match_types_char_byte.ski")
+    run_ski("match_types_decode.ski")
     check(
         "list sort golden output",
         "import std;\n"

@@ -8,25 +8,25 @@
 #include <cstring>
 #include <vector>
 
-#ifndef SKEIN_SIMD
-#define SKEIN_SIMD 0
+#ifndef SKI_SIMD
+#define SKI_SIMD 0
 #endif
 
-#if SKEIN_SIMD && (defined(__x86_64__) || defined(_M_X64)) && \
+#if SKI_SIMD && (defined(__x86_64__) || defined(_M_X64)) && \
     (defined(__GNUC__) || defined(__clang__))
-#define SKEIN_TENSOR_AVX2 1
+#define SKI_TENSOR_AVX2 1
 #include <immintrin.h>
-#define SKEIN_AVX2_TARGET __attribute__((target("avx2")))
-#define SKEIN_AVX2_F16C_TARGET __attribute__((target("avx2,f16c,fma")))
-#define SKEIN_AVX2_FMA_TARGET __attribute__((target("avx2,fma")))
+#define SKI_AVX2_TARGET __attribute__((target("avx2")))
+#define SKI_AVX2_F16C_TARGET __attribute__((target("avx2,f16c,fma")))
+#define SKI_AVX2_FMA_TARGET __attribute__((target("avx2,fma")))
 #else
-#define SKEIN_TENSOR_AVX2 0
-#define SKEIN_AVX2_TARGET
+#define SKI_TENSOR_AVX2 0
+#define SKI_AVX2_TARGET
 #endif
 
 namespace {
 
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
 bool avx2_available() {
     static const bool available = [] {
         __builtin_cpu_init();
@@ -53,8 +53,8 @@ bool fma_available() {
 }
 #endif
 
-#if SKEIN_TENSOR_AVX2
-SKEIN_AVX2_TARGET void add_f32(const float *a, const float *b, float *out,
+#if SKI_TENSOR_AVX2
+SKI_AVX2_TARGET void add_f32(const float *a, const float *b, float *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 8 <= count; i += 8)
@@ -65,7 +65,7 @@ SKEIN_AVX2_TARGET void add_f32(const float *a, const float *b, float *out,
         out[i] = a[i] + b[i];
 }
 
-SKEIN_AVX2_TARGET void add_f64(const double *a, const double *b, double *out,
+SKI_AVX2_TARGET void add_f64(const double *a, const double *b, double *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 4 <= count; i += 4)
@@ -76,7 +76,7 @@ SKEIN_AVX2_TARGET void add_f64(const double *a, const double *b, double *out,
         out[i] = a[i] + b[i];
 }
 
-SKEIN_AVX2_TARGET void sub_f32(const float *a, const float *b, float *out,
+SKI_AVX2_TARGET void sub_f32(const float *a, const float *b, float *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 8 <= count; i += 8)
@@ -87,7 +87,7 @@ SKEIN_AVX2_TARGET void sub_f32(const float *a, const float *b, float *out,
         out[i] = a[i] - b[i];
 }
 
-SKEIN_AVX2_TARGET void sub_f64(const double *a, const double *b, double *out,
+SKI_AVX2_TARGET void sub_f64(const double *a, const double *b, double *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 4 <= count; i += 4)
@@ -98,7 +98,7 @@ SKEIN_AVX2_TARGET void sub_f64(const double *a, const double *b, double *out,
         out[i] = a[i] - b[i];
 }
 
-SKEIN_AVX2_TARGET void mul_f32(const float *a, const float *b, float *out,
+SKI_AVX2_TARGET void mul_f32(const float *a, const float *b, float *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 8 <= count; i += 8)
@@ -109,7 +109,7 @@ SKEIN_AVX2_TARGET void mul_f32(const float *a, const float *b, float *out,
         out[i] = a[i] * b[i];
 }
 
-SKEIN_AVX2_TARGET void mul_f64(const double *a, const double *b, double *out,
+SKI_AVX2_TARGET void mul_f64(const double *a, const double *b, double *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 4 <= count; i += 4)
@@ -120,7 +120,7 @@ SKEIN_AVX2_TARGET void mul_f64(const double *a, const double *b, double *out,
         out[i] = a[i] * b[i];
 }
 
-SKEIN_AVX2_TARGET void div_f32(const float *a, const float *b, float *out,
+SKI_AVX2_TARGET void div_f32(const float *a, const float *b, float *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 8 <= count; i += 8)
@@ -131,7 +131,7 @@ SKEIN_AVX2_TARGET void div_f32(const float *a, const float *b, float *out,
         out[i] = a[i] / b[i];
 }
 
-SKEIN_AVX2_TARGET void div_f64(const double *a, const double *b, double *out,
+SKI_AVX2_TARGET void div_f64(const double *a, const double *b, double *out,
                                std::size_t count) {
     std::size_t i = 0;
     for (; i + 4 <= count; i += 4)
@@ -142,7 +142,7 @@ SKEIN_AVX2_TARGET void div_f64(const double *a, const double *b, double *out,
         out[i] = a[i] / b[i];
 }
 
-SKEIN_AVX2_TARGET void scale_f32(const float *a, float factor, float *out,
+SKI_AVX2_TARGET void scale_f32(const float *a, float factor, float *out,
                                  std::size_t count) {
     const __m256 factor_vector = _mm256_set1_ps(factor);
     std::size_t i = 0;
@@ -153,7 +153,7 @@ SKEIN_AVX2_TARGET void scale_f32(const float *a, float factor, float *out,
         out[i] = a[i] * factor;
 }
 
-SKEIN_AVX2_TARGET void scale_f64(const double *a, double factor, double *out,
+SKI_AVX2_TARGET void scale_f64(const double *a, double factor, double *out,
                                  std::size_t count) {
     const __m256d factor_vector = _mm256_set1_pd(factor);
     std::size_t i = 0;
@@ -164,7 +164,7 @@ SKEIN_AVX2_TARGET void scale_f64(const double *a, double factor, double *out,
         out[i] = a[i] * factor;
 }
 
-SKEIN_AVX2_TARGET double sum_f32(const float *a, std::size_t count) {
+SKI_AVX2_TARGET double sum_f32(const float *a, std::size_t count) {
     __m256d low = _mm256_setzero_pd();
     __m256d high = _mm256_setzero_pd();
     std::size_t i = 0;
@@ -183,7 +183,7 @@ SKEIN_AVX2_TARGET double sum_f32(const float *a, std::size_t count) {
     return sum;
 }
 
-SKEIN_AVX2_TARGET double sum_f64(const double *a, std::size_t count) {
+SKI_AVX2_TARGET double sum_f64(const double *a, std::size_t count) {
     __m256d accumulator = _mm256_setzero_pd();
     std::size_t i = 0;
     for (; i + 4 <= count; i += 4)
@@ -197,7 +197,7 @@ SKEIN_AVX2_TARGET double sum_f64(const double *a, std::size_t count) {
     return sum;
 }
 
-SKEIN_AVX2_TARGET double min_f32(const float *a, std::size_t count) {
+SKI_AVX2_TARGET double min_f32(const float *a, std::size_t count) {
     if (count == 0)
         return 0.0;
     __m256 accumulator = _mm256_set1_ps(a[0]);
@@ -215,7 +215,7 @@ SKEIN_AVX2_TARGET double min_f32(const float *a, std::size_t count) {
     return result;
 }
 
-SKEIN_AVX2_TARGET double min_f64(const double *a, std::size_t count) {
+SKI_AVX2_TARGET double min_f64(const double *a, std::size_t count) {
     if (count == 0)
         return 0.0;
     __m256d accumulator = _mm256_set1_pd(a[0]);
@@ -233,7 +233,7 @@ SKEIN_AVX2_TARGET double min_f64(const double *a, std::size_t count) {
     return result;
 }
 
-SKEIN_AVX2_TARGET double max_f32(const float *a, std::size_t count) {
+SKI_AVX2_TARGET double max_f32(const float *a, std::size_t count) {
     if (count == 0)
         return 0.0;
     __m256 accumulator = _mm256_set1_ps(a[0]);
@@ -251,7 +251,7 @@ SKEIN_AVX2_TARGET double max_f32(const float *a, std::size_t count) {
     return result;
 }
 
-SKEIN_AVX2_TARGET double max_f64(const double *a, std::size_t count) {
+SKI_AVX2_TARGET double max_f64(const double *a, std::size_t count) {
     if (count == 0)
         return 0.0;
     __m256d accumulator = _mm256_set1_pd(a[0]);
@@ -269,7 +269,7 @@ SKEIN_AVX2_TARGET double max_f64(const double *a, std::size_t count) {
     return result;
 }
 
-SKEIN_AVX2_TARGET void matmul_f32(const float *a, const float *b, float *out,
+SKI_AVX2_TARGET void matmul_f32(const float *a, const float *b, float *out,
                                   std::size_t m, std::size_t k,
                                   std::size_t n) {
     std::vector<double> row(n, 0.0);
@@ -294,7 +294,7 @@ SKEIN_AVX2_TARGET void matmul_f32(const float *a, const float *b, float *out,
     }
 }
 
-SKEIN_AVX2_TARGET void matmul_f64(const double *a, const double *b,
+SKI_AVX2_TARGET void matmul_f64(const double *a, const double *b,
                                   double *out, std::size_t m, std::size_t k,
                                   std::size_t n) {
     std::vector<double> row(n, 0.0);
@@ -317,7 +317,7 @@ SKEIN_AVX2_TARGET void matmul_f64(const double *a, const double *b,
     }
 }
 
-SKEIN_AVX2_TARGET void matmul_i8(const std::int8_t *a, const std::int8_t *b,
+SKI_AVX2_TARGET void matmul_i8(const std::int8_t *a, const std::int8_t *b,
                                  std::int32_t *out, std::size_t m,
                                  std::size_t k, std::size_t n) {
     for (std::size_t i = 0; i < m; ++i) {
@@ -392,7 +392,7 @@ SKEIN_AVX2_TARGET void matmul_i8(const std::int8_t *a, const std::int8_t *b,
     }
 }
 
-SKEIN_AVX2_F16C_TARGET void matmul_f16(const std::uint16_t *a,
+SKI_AVX2_F16C_TARGET void matmul_f16(const std::uint16_t *a,
                                        const std::uint16_t *b,
                                        std::uint16_t *out, std::size_t m,
                                        std::size_t k, std::size_t n) {
@@ -444,7 +444,7 @@ SKEIN_AVX2_F16C_TARGET void matmul_f16(const std::uint16_t *a,
     }
 }
 
-SKEIN_AVX2_FMA_TARGET __m256 load_bf16(const std::uint16_t *p) {
+SKI_AVX2_FMA_TARGET __m256 load_bf16(const std::uint16_t *p) {
     const __m128i packed = _mm_loadu_si128(
         reinterpret_cast<const __m128i *>(p));
     __m256i wide = _mm256_cvtepu16_epi32(packed);
@@ -452,7 +452,7 @@ SKEIN_AVX2_FMA_TARGET __m256 load_bf16(const std::uint16_t *p) {
     return _mm256_castsi256_ps(wide);
 }
 
-SKEIN_AVX2_FMA_TARGET void store_bf16(std::uint16_t *p, __m256 value) {
+SKI_AVX2_FMA_TARGET void store_bf16(std::uint16_t *p, __m256 value) {
     __m256i bits = _mm256_castps_si256(value);
     const __m256i lsb = _mm256_and_si256(
         _mm256_srli_epi32(bits, 16), _mm256_set1_epi32(1));
@@ -465,7 +465,7 @@ SKEIN_AVX2_FMA_TARGET void store_bf16(std::uint16_t *p, __m256 value) {
         reinterpret_cast<__m128i *>(p), _mm_packus_epi32(low, high));
 }
 
-SKEIN_AVX2_FMA_TARGET void matmul_bf16(const std::uint16_t *a,
+SKI_AVX2_FMA_TARGET void matmul_bf16(const std::uint16_t *a,
                                        const std::uint16_t *b,
                                        std::uint16_t *out, std::size_t m,
                                        std::size_t k, std::size_t n) {
@@ -503,7 +503,7 @@ SKEIN_AVX2_FMA_TARGET void matmul_bf16(const std::uint16_t *a,
     }
 }
 
-SKEIN_AVX2_TARGET inline __m256 apply_binary(__m256 left, __m256 right,
+SKI_AVX2_TARGET inline __m256 apply_binary(__m256 left, __m256 right,
                                              int op) {
     switch (op) {
         case TENSOR_ADD: return _mm256_add_ps(left, right);
@@ -514,7 +514,7 @@ SKEIN_AVX2_TARGET inline __m256 apply_binary(__m256 left, __m256 right,
     return left;
 }
 
-SKEIN_AVX2_F16C_TARGET void binary_f16(const std::uint16_t *a,
+SKI_AVX2_F16C_TARGET void binary_f16(const std::uint16_t *a,
                                        const std::uint16_t *b,
                                        std::uint16_t *out,
                                        std::size_t count, int op) {
@@ -544,7 +544,7 @@ SKEIN_AVX2_F16C_TARGET void binary_f16(const std::uint16_t *a,
     }
 }
 
-SKEIN_AVX2_FMA_TARGET void binary_bf16(const std::uint16_t *a,
+SKI_AVX2_FMA_TARGET void binary_bf16(const std::uint16_t *a,
                                        const std::uint16_t *b,
                                        std::uint16_t *out,
                                        std::size_t count, int op) {
@@ -568,7 +568,7 @@ SKEIN_AVX2_FMA_TARGET void binary_bf16(const std::uint16_t *a,
     }
 }
 
-SKEIN_AVX2_F16C_TARGET void scale_f16(const std::uint16_t *a, float factor,
+SKI_AVX2_F16C_TARGET void scale_f16(const std::uint16_t *a, float factor,
                                       std::uint16_t *out,
                                       std::size_t count) {
     const __m256 scale = _mm256_set1_ps(factor);
@@ -585,7 +585,7 @@ SKEIN_AVX2_F16C_TARGET void scale_f16(const std::uint16_t *a, float factor,
         out[i] = tensor_float_to_half(tensor_half_to_float(a[i]) * factor);
 }
 
-SKEIN_AVX2_FMA_TARGET void scale_bf16(const std::uint16_t *a, float factor,
+SKI_AVX2_FMA_TARGET void scale_bf16(const std::uint16_t *a, float factor,
                                       std::uint16_t *out,
                                       std::size_t count) {
     const __m256 scale = _mm256_set1_ps(factor);
@@ -596,7 +596,7 @@ SKEIN_AVX2_FMA_TARGET void scale_bf16(const std::uint16_t *a, float factor,
         out[i] = tensor_float_to_bf16(tensor_bf16_to_float(a[i]) * factor);
 }
 
-SKEIN_AVX2_TARGET double horizontal_sum_f32(__m256 values) {
+SKI_AVX2_TARGET double horizontal_sum_f32(__m256 values) {
     const __m256d low = _mm256_cvtps_pd(_mm256_castps256_ps128(values));
     const __m256d high = _mm256_cvtps_pd(_mm256_extractf128_ps(values, 1));
     double lanes[4];
@@ -604,7 +604,7 @@ SKEIN_AVX2_TARGET double horizontal_sum_f32(__m256 values) {
     return lanes[0] + lanes[1] + lanes[2] + lanes[3];
 }
 
-SKEIN_AVX2_F16C_TARGET double sum_f16(const std::uint16_t *a,
+SKI_AVX2_F16C_TARGET double sum_f16(const std::uint16_t *a,
                                       std::size_t count) {
     double sum = 0.0;
     std::size_t i = 0;
@@ -616,7 +616,7 @@ SKEIN_AVX2_F16C_TARGET double sum_f16(const std::uint16_t *a,
     return sum;
 }
 
-SKEIN_AVX2_FMA_TARGET double sum_bf16(const std::uint16_t *a,
+SKI_AVX2_FMA_TARGET double sum_bf16(const std::uint16_t *a,
                                       std::size_t count) {
     double sum = 0.0;
     std::size_t i = 0;
@@ -627,7 +627,7 @@ SKEIN_AVX2_FMA_TARGET double sum_bf16(const std::uint16_t *a,
     return sum;
 }
 
-SKEIN_AVX2_F16C_TARGET double min_f16(const std::uint16_t *a,
+SKI_AVX2_F16C_TARGET double min_f16(const std::uint16_t *a,
                                       std::size_t count) {
     if (count == 0)
         return 0.0;
@@ -647,7 +647,7 @@ SKEIN_AVX2_F16C_TARGET double min_f16(const std::uint16_t *a,
     return result;
 }
 
-SKEIN_AVX2_F16C_TARGET double max_f16(const std::uint16_t *a,
+SKI_AVX2_F16C_TARGET double max_f16(const std::uint16_t *a,
                                       std::size_t count) {
     if (count == 0)
         return 0.0;
@@ -667,7 +667,7 @@ SKEIN_AVX2_F16C_TARGET double max_f16(const std::uint16_t *a,
     return result;
 }
 
-SKEIN_AVX2_FMA_TARGET double min_bf16(const std::uint16_t *a,
+SKI_AVX2_FMA_TARGET double min_bf16(const std::uint16_t *a,
                                       std::size_t count) {
     if (count == 0)
         return 0.0;
@@ -686,7 +686,7 @@ SKEIN_AVX2_FMA_TARGET double min_bf16(const std::uint16_t *a,
     return result;
 }
 
-SKEIN_AVX2_FMA_TARGET double max_bf16(const std::uint16_t *a,
+SKI_AVX2_FMA_TARGET double max_bf16(const std::uint16_t *a,
                                       std::size_t count) {
     if (count == 0)
         return 0.0;
@@ -704,7 +704,7 @@ SKEIN_AVX2_FMA_TARGET double max_bf16(const std::uint16_t *a,
             result, static_cast<double>(tensor_bf16_to_float(a[i])));
     return result;
 }
-#endif // SKEIN_TENSOR_AVX2
+#endif // SKI_TENSOR_AVX2
 
 void matmul_i8_scalar(const std::int8_t *a, const std::int8_t *b,
                       std::int32_t *out, std::size_t m, std::size_t k,
@@ -841,7 +841,7 @@ double max_bf16_scalar(const std::uint16_t *a, std::size_t count) {
 } // namespace
 
 bool tensor_simd_avx2_enabled() {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     const char *level = std::getenv("SKI_SIMD_LEVEL");
     if (level && std::strcmp(level, "scalar") == 0)
         return false;
@@ -855,7 +855,7 @@ bool tensor_simd_avx2_enabled() {
 
 void tensor_simd_add_f32(const float *a, const float *b, float *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     add_f32(a, b, out, count);
 #else
     tensor_kernel_binary_f32(a, b, out, count, TENSOR_ADD);
@@ -863,7 +863,7 @@ void tensor_simd_add_f32(const float *a, const float *b, float *out,
 }
 void tensor_simd_add_f64(const double *a, const double *b, double *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     add_f64(a, b, out, count);
 #else
     tensor_kernel_binary_f64(a, b, out, count, TENSOR_ADD);
@@ -871,7 +871,7 @@ void tensor_simd_add_f64(const double *a, const double *b, double *out,
 }
 void tensor_simd_sub_f32(const float *a, const float *b, float *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     sub_f32(a, b, out, count);
 #else
     tensor_kernel_binary_f32(a, b, out, count, TENSOR_SUB);
@@ -879,7 +879,7 @@ void tensor_simd_sub_f32(const float *a, const float *b, float *out,
 }
 void tensor_simd_sub_f64(const double *a, const double *b, double *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     sub_f64(a, b, out, count);
 #else
     tensor_kernel_binary_f64(a, b, out, count, TENSOR_SUB);
@@ -887,7 +887,7 @@ void tensor_simd_sub_f64(const double *a, const double *b, double *out,
 }
 void tensor_simd_mul_f32(const float *a, const float *b, float *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     mul_f32(a, b, out, count);
 #else
     tensor_kernel_binary_f32(a, b, out, count, TENSOR_MUL);
@@ -895,7 +895,7 @@ void tensor_simd_mul_f32(const float *a, const float *b, float *out,
 }
 void tensor_simd_mul_f64(const double *a, const double *b, double *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     mul_f64(a, b, out, count);
 #else
     tensor_kernel_binary_f64(a, b, out, count, TENSOR_MUL);
@@ -903,7 +903,7 @@ void tensor_simd_mul_f64(const double *a, const double *b, double *out,
 }
 void tensor_simd_div_f32(const float *a, const float *b, float *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     div_f32(a, b, out, count);
 #else
     tensor_kernel_binary_f32(a, b, out, count, TENSOR_DIV);
@@ -911,7 +911,7 @@ void tensor_simd_div_f32(const float *a, const float *b, float *out,
 }
 void tensor_simd_div_f64(const double *a, const double *b, double *out,
                          std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     div_f64(a, b, out, count);
 #else
     tensor_kernel_binary_f64(a, b, out, count, TENSOR_DIV);
@@ -919,7 +919,7 @@ void tensor_simd_div_f64(const double *a, const double *b, double *out,
 }
 void tensor_simd_scale_f32(const float *a, float factor, float *out,
                            std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     scale_f32(a, factor, out, count);
 #else
     tensor_kernel_scale_f32(a, factor, out, count);
@@ -927,7 +927,7 @@ void tensor_simd_scale_f32(const float *a, float factor, float *out,
 }
 void tensor_simd_scale_f64(const double *a, double factor, double *out,
                            std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     scale_f64(a, factor, out, count);
 #else
     tensor_kernel_scale_f64(a, factor, out, count);
@@ -935,42 +935,42 @@ void tensor_simd_scale_f64(const double *a, double factor, double *out,
 }
 
 double tensor_simd_sum_f32(const float *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     return sum_f32(a, count);
 #else
     return tensor_kernel_sum_f32(a, count);
 #endif
 }
 double tensor_simd_sum_f64(const double *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     return sum_f64(a, count);
 #else
     return tensor_kernel_sum_f64(a, count);
 #endif
 }
 double tensor_simd_min_f32(const float *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     return min_f32(a, count);
 #else
     return tensor_kernel_min_f32(a, count);
 #endif
 }
 double tensor_simd_min_f64(const double *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     return min_f64(a, count);
 #else
     return tensor_kernel_min_f64(a, count);
 #endif
 }
 double tensor_simd_max_f32(const float *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     return max_f32(a, count);
 #else
     return tensor_kernel_max_f32(a, count);
 #endif
 }
 double tensor_simd_max_f64(const double *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     return max_f64(a, count);
 #else
     return tensor_kernel_max_f64(a, count);
@@ -978,7 +978,7 @@ double tensor_simd_max_f64(const double *a, std::size_t count) {
 }
 void tensor_simd_matmul_f32(const float *a, const float *b, float *out,
                             std::size_t m, std::size_t k, std::size_t n) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     matmul_f32(a, b, out, m, k, n);
 #else
     tensor_kernel_matmul_f32(a, b, out, m, k, n);
@@ -986,7 +986,7 @@ void tensor_simd_matmul_f32(const float *a, const float *b, float *out,
 }
 void tensor_simd_matmul_f64(const double *a, const double *b, double *out,
                             std::size_t m, std::size_t k, std::size_t n) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     matmul_f64(a, b, out, m, k, n);
 #else
     tensor_kernel_matmul_f64(a, b, out, m, k, n);
@@ -996,7 +996,7 @@ void tensor_simd_matmul_f64(const double *a, const double *b, double *out,
 void tensor_simd_matmul_i8(const std::int8_t *a, const std::int8_t *b,
                            std::int32_t *out, std::size_t m, std::size_t k,
                            std::size_t n) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled()) {
         matmul_i8(a, b, out, m, k, n);
         return;
@@ -1008,7 +1008,7 @@ void tensor_simd_matmul_i8(const std::int8_t *a, const std::int8_t *b,
 void tensor_simd_matmul_f16(const std::uint16_t *a, const std::uint16_t *b,
                             std::uint16_t *out, std::size_t m, std::size_t k,
                             std::size_t n) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && f16c_available()) {
         matmul_f16(a, b, out, m, k, n);
         return;
@@ -1020,7 +1020,7 @@ void tensor_simd_matmul_f16(const std::uint16_t *a, const std::uint16_t *b,
 void tensor_simd_matmul_bf16(const std::uint16_t *a,
                              const std::uint16_t *b, std::uint16_t *out,
                              std::size_t m, std::size_t k, std::size_t n) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && fma_available()) {
         matmul_bf16(a, b, out, m, k, n);
         return;
@@ -1031,7 +1031,7 @@ void tensor_simd_matmul_bf16(const std::uint16_t *a,
 
 void tensor_simd_binary_f16(const std::uint16_t *a, const std::uint16_t *b,
                             std::uint16_t *out, std::size_t count, int op) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && f16c_available()) {
         binary_f16(a, b, out, count, op);
         return;
@@ -1042,7 +1042,7 @@ void tensor_simd_binary_f16(const std::uint16_t *a, const std::uint16_t *b,
 
 void tensor_simd_binary_bf16(const std::uint16_t *a, const std::uint16_t *b,
                              std::uint16_t *out, std::size_t count, int op) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && fma_available()) {
         binary_bf16(a, b, out, count, op);
         return;
@@ -1053,7 +1053,7 @@ void tensor_simd_binary_bf16(const std::uint16_t *a, const std::uint16_t *b,
 
 void tensor_simd_scale_f16(const std::uint16_t *a, float factor,
                            std::uint16_t *out, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && f16c_available()) {
         scale_f16(a, factor, out, count);
         return;
@@ -1064,7 +1064,7 @@ void tensor_simd_scale_f16(const std::uint16_t *a, float factor,
 
 void tensor_simd_scale_bf16(const std::uint16_t *a, float factor,
                             std::uint16_t *out, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && fma_available()) {
         scale_bf16(a, factor, out, count);
         return;
@@ -1074,7 +1074,7 @@ void tensor_simd_scale_bf16(const std::uint16_t *a, float factor,
 }
 
 double tensor_simd_sum_f16(const std::uint16_t *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && f16c_available())
         return sum_f16(a, count);
 #endif
@@ -1082,7 +1082,7 @@ double tensor_simd_sum_f16(const std::uint16_t *a, std::size_t count) {
 }
 
 double tensor_simd_sum_bf16(const std::uint16_t *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && fma_available())
         return sum_bf16(a, count);
 #endif
@@ -1090,7 +1090,7 @@ double tensor_simd_sum_bf16(const std::uint16_t *a, std::size_t count) {
 }
 
 double tensor_simd_min_f16(const std::uint16_t *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && f16c_available())
         return min_f16(a, count);
 #endif
@@ -1098,7 +1098,7 @@ double tensor_simd_min_f16(const std::uint16_t *a, std::size_t count) {
 }
 
 double tensor_simd_max_f16(const std::uint16_t *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && f16c_available())
         return max_f16(a, count);
 #endif
@@ -1106,7 +1106,7 @@ double tensor_simd_max_f16(const std::uint16_t *a, std::size_t count) {
 }
 
 double tensor_simd_min_bf16(const std::uint16_t *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && fma_available())
         return min_bf16(a, count);
 #endif
@@ -1114,7 +1114,7 @@ double tensor_simd_min_bf16(const std::uint16_t *a, std::size_t count) {
 }
 
 double tensor_simd_max_bf16(const std::uint16_t *a, std::size_t count) {
-#if SKEIN_TENSOR_AVX2
+#if SKI_TENSOR_AVX2
     if (tensor_simd_avx2_enabled() && fma_available())
         return max_bf16(a, count);
 #endif

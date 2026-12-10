@@ -1,5 +1,5 @@
-#ifndef SKEIN_PATH_OPTION_H
-#define SKEIN_PATH_OPTION_H
+#ifndef SKI_PATH_OPTION_H
+#define SKI_PATH_OPTION_H
 
 #include "dict.h"
 #include "fs_api.h"
@@ -14,17 +14,17 @@
 /* Shared helpers for local-file options across std.tls / std.http / std.log.
  * All local paths are resolved against the calling thread's cwd and report
  * structured fs.* errors instead of plain runtime errors. */
-namespace skein_path {
+namespace ski_path {
 
 inline bool option_string(value_t *options, const char *key,
                           std::string &out) {
-    value_t *value = skein_fs::dict_get(options, key);
+    value_t *value = ski_fs::dict_get(options, key);
     if (!value) {
         out.clear();
         return true;
     }
     if (value->type != T_string) {
-        skein_fs::raise_error(
+        ski_fs::raise_error(
             "fs.invalid_path",
             std::string(key) + " must be a string local path");
         return false;
@@ -40,21 +40,21 @@ inline std::string resolve(const std::string &path) {
 inline bool require_existing_file(const std::string &path, const char *who) {
     std::error_code error;
     std::filesystem::file_status status =
-        std::filesystem::status(skein::path_from_utf8(path), error);
+        std::filesystem::status(ski::path_from_utf8(path), error);
     if (error == std::errc::permission_denied ||
         error == std::errc::operation_not_permitted) {
-        skein_fs::raise_error(
+        ski_fs::raise_error(
             "fs.permission",
             std::string(who) + ": permission denied: " + path);
         return false;
     }
     if (error) {
-        skein_fs::raise_error("fs.invalid_path",
+        ski_fs::raise_error("fs.invalid_path",
                               std::string(who) + ": invalid path: " + path);
         return false;
     }
     if (!std::filesystem::exists(status)) {
-        skein_fs::raise_error("fs.not_found",
+        ski_fs::raise_error("fs.not_found",
                               std::string(who) + ": file not found: " + path);
         return false;
     }
@@ -103,7 +103,7 @@ inline bool option_file_pair(value_t *options, const char *cert_key,
         !option_file(options, key_key, who, key))
         return false;
     if (cert.empty() != key.empty()) {
-        skein_fs::raise_error(
+        ski_fs::raise_error(
             "fs.invalid_path",
             std::string(who) + ": " + cert_key + " and " + key_key +
                 " must be provided together");
@@ -120,6 +120,6 @@ inline bool option_server_tls_paths(value_t *options, const char *who,
            option_file(options, "client_ca_path", who, client_ca);
 }
 
-} // namespace skein_path
+} // namespace ski_path
 
 #endif

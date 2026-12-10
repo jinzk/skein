@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Method decorators: @expr on impl methods.
 
-Pure decorator behavior cases live in tests/skein/decorators_behavior.ski.
+Pure decorator behavior cases live in tests/ski/decorators_behavior.ski.
 Generator, strict-typecheck, and temp-package cases stay here.
 """
 import os
@@ -29,7 +29,7 @@ def run_case(source, expected):
 
 
 def run_cases():
-    run_skein("decorators_behavior.ski")
+    run_ski("decorators_behavior.ski")
     check(
         "decorator golden output",
         "func trace(fn) {\n"

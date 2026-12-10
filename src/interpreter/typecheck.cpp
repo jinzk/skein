@@ -23,7 +23,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 
 using namespace detail;
@@ -5700,4 +5700,4 @@ void forget_source(const std::string &source_name) {
 }
 
 } // namespace typecheck
-} // namespace skein
+} // namespace ski

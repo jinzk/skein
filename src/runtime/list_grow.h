@@ -1,5 +1,5 @@
-#ifndef SKEIN_LIST_GROW_H
-#define SKEIN_LIST_GROW_H
+#ifndef SKI_LIST_GROW_H
+#define SKI_LIST_GROW_H
 
 #include <cstdint>
 

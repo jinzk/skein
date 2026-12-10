@@ -986,7 +986,7 @@ bool fiber_wait_for(std::function<bool()> ready, long long timeout_ms) {
 }
 
 void fiber_pump() {
-    struct skein_context *runtime = skein_context_current();
+    struct ski_context *runtime = ski_context_current();
     if (runtime && runtime->drain_background)
         runtime->drain_background();
     if (runtime && runtime->drain_native_tasks)

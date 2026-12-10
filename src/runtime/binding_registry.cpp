@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace skein {
+namespace ski {
 
 thread_local std::shared_ptr<void> current_module_owner;
 
@@ -25,45 +25,45 @@ namespace {
  * Value API
  * ---------------------------------------------------------------------- */
 
-const value_t *as_value(const skein_value *value) {
+const value_t *as_value(const ski_value *value) {
     return reinterpret_cast<const value_t *>(value);
 }
 
-value_t *as_value(skein_value *value) {
+value_t *as_value(ski_value *value) {
     return reinterpret_cast<value_t *>(value);
 }
 
-skein_value *as_handle(value_t *value) {
-    return reinterpret_cast<skein_value *>(value);
+ski_value *as_handle(value_t *value) {
+    return reinterpret_cast<ski_value *>(value);
 }
 
-skein_status api_error(skein_context *ctx, const char *kind,
+ski_status api_error(ski_context *ctx, const char *kind,
                        const char *message) {
     (void)ctx;
     (void)kind;
     yyerror("%s", message ? message : "native module error");
-    return SKEIN_ERROR;
+    return SKI_ERROR;
 }
 
-bool api_is_null(const skein_value *value) {
+bool api_is_null(const ski_value *value) {
     return value && as_value(value)->type == T_null;
 }
 
-bool api_as_bool(const skein_value *value, bool *out) {
+bool api_as_bool(const ski_value *value, bool *out) {
     if (!value || !out || as_value(value)->type != T_bool)
         return false;
     *out = ((const bool_value_t *)as_value(value))->value;
     return true;
 }
 
-bool api_as_int(const skein_value *value, int64_t *out) {
+bool api_as_int(const ski_value *value, int64_t *out) {
     if (!value || !out || as_value(value)->type != T_int)
         return false;
     *out = (int64_t)((const int_value_t *)as_value(value))->value;
     return true;
 }
 
-bool api_as_float(const skein_value *value, double *out) {
+bool api_as_float(const ski_value *value, double *out) {
     if (!value || !out)
         return false;
     const value_t *v = as_value(value);
@@ -73,13 +73,13 @@ bool api_as_float(const skein_value *value, double *out) {
     return true;
 }
 
-const char *api_as_string(const skein_value *value) {
+const char *api_as_string(const ski_value *value) {
     if (!value || as_value(value)->type != T_string)
         return NULL;
     return ((const string_value_t *)as_value(value))->value;
 }
 
-const void *api_as_bytes(const skein_value *value, size_t *len) {
+const void *api_as_bytes(const ski_value *value, size_t *len) {
     if (!value || as_value(value)->type != T_bytes)
         return NULL;
     const std::string &bytes = ((const bytes_value_t *)as_value(value))->value;
@@ -88,32 +88,32 @@ const void *api_as_bytes(const skein_value *value, size_t *len) {
     return bytes.data();
 }
 
-skein_value *api_new_null(skein_context *ctx) {
+ski_value *api_new_null(ski_context *ctx) {
     (void)ctx;
     return as_handle(newnull());
 }
 
-skein_value *api_new_bool(skein_context *ctx, bool value) {
+ski_value *api_new_bool(ski_context *ctx, bool value) {
     (void)ctx;
     return as_handle(newboolval(value));
 }
 
-skein_value *api_new_int(skein_context *ctx, int64_t value) {
+ski_value *api_new_int(ski_context *ctx, int64_t value) {
     (void)ctx;
     return as_handle(newintval((long long)value));
 }
 
-skein_value *api_new_float(skein_context *ctx, double value) {
+ski_value *api_new_float(ski_context *ctx, double value) {
     (void)ctx;
     return as_handle(newfloatval(value));
 }
 
-skein_value *api_new_string(skein_context *ctx, const char *value) {
+ski_value *api_new_string(ski_context *ctx, const char *value) {
     (void)ctx;
     return as_handle(newstrval(value ? value : ""));
 }
 
-skein_value *api_new_string_len(skein_context *ctx, const char *data,
+ski_value *api_new_string_len(ski_context *ctx, const char *data,
                                 size_t len) {
     (void)ctx;
     if (len > 0 && !data)
@@ -121,7 +121,7 @@ skein_value *api_new_string_len(skein_context *ctx, const char *data,
     return as_handle(newstrval(data, len));
 }
 
-skein_value *api_new_bytes(skein_context *ctx, const void *data, size_t len) {
+ski_value *api_new_bytes(ski_context *ctx, const void *data, size_t len) {
     (void)ctx;
     if (len > 0 && !data)
         return NULL;
@@ -129,7 +129,7 @@ skein_value *api_new_bytes(skein_context *ctx, const void *data, size_t len) {
 }
 
 struct c_userdata {
-    const skein_native_type *type = nullptr;
+    const ski_native_type *type = nullptr;
     void *data = nullptr;
     std::shared_ptr<void> module_owner;
 
@@ -158,7 +158,7 @@ value_t *c_get_field(void *payload, const char *name) {
         return NULL;
     }
     return as_value(userdata->type->get_field(
-        skein_context_current(), userdata->data, name));
+        ski_context_current(), userdata->data, name));
 }
 
 bool c_set_field(void *payload, const char *name, value_t *value) {
@@ -167,16 +167,16 @@ bool c_set_field(void *payload, const char *name, value_t *value) {
         yyerror("userdata fields are read-only");
         return false;
     }
-    return userdata->type->set_field(skein_context_current(),
+    return userdata->type->set_field(ski_context_current(),
                                      userdata->data, name,
-                                     as_handle(value)) == SKEIN_OK;
+                                     as_handle(value)) == SKI_OK;
 }
 
 struct visit_bridge {
     const std::function<void(const value_t *)> *fn = nullptr;
 };
 
-void visit_thunk(void *ctx, const skein_value *value) {
+void visit_thunk(void *ctx, const ski_value *value) {
     visit_bridge *bridge = (visit_bridge *)ctx;
     if (bridge && bridge->fn)
         (*bridge->fn)(as_value(value));
@@ -198,15 +198,15 @@ std::mutex &registry_mutex() {
     return mutex;
 }
 
-std::unordered_map<const skein_native_type *, std::unique_ptr<native_type>>
+std::unordered_map<const ski_native_type *, std::unique_ptr<native_type>>
     &type_metas() {
-    static std::unordered_map<const skein_native_type *,
+    static std::unordered_map<const ski_native_type *,
                               std::unique_ptr<native_type>>
         metas;
     return metas;
 }
 
-const native_type *meta_for(const skein_native_type *type) {
+const native_type *meta_for(const ski_native_type *type) {
     std::lock_guard<std::mutex> lock(registry_mutex());
     std::unique_ptr<native_type> &slot = type_metas()[type];
     if (!slot) {
@@ -220,8 +220,8 @@ const native_type *meta_for(const skein_native_type *type) {
     return slot.get();
 }
 
-skein_value *api_new_userdata(skein_context *ctx,
-                              const skein_native_type *type, void *data) {
+ski_value *api_new_userdata(ski_context *ctx,
+                              const ski_native_type *type, void *data) {
     (void)ctx;
     if (!type) {
         api_error(ctx, "type", "new_userdata requires a type");
@@ -234,13 +234,13 @@ skein_value *api_new_userdata(skein_context *ctx,
     return as_handle(newuserdataval(meta_for(type), payload));
 }
 
-size_t api_list_len(const skein_value *value) {
+size_t api_list_len(const ski_value *value) {
     if (!value || as_value(value)->type != T_list)
         return 0;
     return ((const list_value_t *)as_value(value))->payload->items.size();
 }
 
-skein_value *api_list_get(const skein_value *value, size_t index) {
+ski_value *api_list_get(const ski_value *value, size_t index) {
     if (!value || as_value(value)->type != T_list)
         return NULL;
     const list_value_t *list = (const list_value_t *)as_value(value);
@@ -249,8 +249,8 @@ skein_value *api_list_get(const skein_value *value, size_t index) {
     return as_handle(list->payload->items[index]);
 }
 
-bool api_list_push(skein_context *ctx, skein_value *list,
-                   skein_value *value) {
+bool api_list_push(ski_context *ctx, ski_value *list,
+                   ski_value *value) {
     (void)ctx;
     if (!list || !value || as_value(list)->type != T_list)
         return false;
@@ -259,13 +259,13 @@ bool api_list_push(skein_context *ctx, skein_value *list,
     return true;
 }
 
-size_t api_dict_len(const skein_value *value) {
+size_t api_dict_len(const ski_value *value) {
     if (!value || as_value(value)->type != T_dict)
         return 0;
     return ((const dict_value_t *)as_value(value))->payload->items.size();
 }
 
-skein_value *api_dict_get(const skein_value *value, const char *key) {
+ski_value *api_dict_get(const ski_value *value, const char *key) {
     if (!value || !key || as_value(value)->type != T_dict)
         return NULL;
     const dict_value_t *dict = (const dict_value_t *)as_value(value);
@@ -278,8 +278,8 @@ skein_value *api_dict_get(const skein_value *value, const char *key) {
     return NULL;
 }
 
-bool api_dict_set(skein_context *ctx, skein_value *dict, const char *key,
-                  skein_value *value) {
+bool api_dict_set(ski_context *ctx, ski_value *dict, const char *key,
+                  ski_value *value) {
     (void)ctx;
     if (!dict || !key || !value || as_value(dict)->type != T_dict)
         return false;
@@ -298,40 +298,40 @@ bool api_dict_set(skein_context *ctx, skein_value *dict, const char *key,
     return true;
 }
 
-skein_value *api_dup_value(skein_context *ctx, const skein_value *value) {
+ski_value *api_dup_value(ski_context *ctx, const ski_value *value) {
     (void)ctx;
     return as_handle(dupval(const_cast<value_t *>(as_value(value))));
 }
 
-void api_free_value(skein_context *ctx, skein_value *value) {
+void api_free_value(ski_context *ctx, ski_value *value) {
     (void)ctx;
     freeval(as_value(value));
 }
 
-skein_value *api_call(skein_context *ctx, const skein_value *callee,
-                      const skein_value *const *args, size_t argc) {
+ski_value *api_call(ski_context *ctx, const ski_value *callee,
+                      const ski_value *const *args, size_t argc) {
     (void)ctx;
     std::vector<value_t *> call_args;
     call_args.reserve(argc);
     for (size_t i = 0; i < argc; ++i)
         call_args.push_back(dupval(const_cast<value_t *>(as_value(args[i]))));
     return as_handle(
-        skein_call_function(const_cast<value_t *>(as_value(callee)),
+        ski_call_function(const_cast<value_t *>(as_value(callee)),
                             std::move(call_args)));
 }
 
-skein_value *api_new_list(skein_context *ctx) {
+ski_value *api_new_list(ski_context *ctx) {
     (void)ctx;
     return as_handle((value_t *)newlistval());
 }
 
-skein_value *api_new_dict(skein_context *ctx) {
+ski_value *api_new_dict(ski_context *ctx) {
     (void)ctx;
     return as_handle((value_t *)newdictval());
 }
 
-bool api_as_userdata(const skein_value *value,
-                     const skein_native_type *type, void **data) {
+bool api_as_userdata(const ski_value *value,
+                     const ski_native_type *type, void **data) {
     if (!value || !type || as_value(value)->type != T_userdata)
         return false;
     const userdata_value_t *userdata =
@@ -346,9 +346,9 @@ bool api_as_userdata(const skein_value *value,
     return true;
 }
 
-skein_value *api_call_async(skein_context *ctx, skein_task_work_fn work,
-                            skein_task_finish_fn finish,
-                            skein_task_destroy_fn destroy, void *data) {
+ski_value *api_call_async(ski_context *ctx, ski_task_work_fn work,
+                            ski_task_finish_fn finish,
+                            ski_task_destroy_fn destroy, void *data) {
     if (!ctx || !ctx->call_async) {
         yyerror("native async tasks are not available");
         return NULL;
@@ -356,18 +356,18 @@ skein_value *api_call_async(skein_context *ctx, skein_task_work_fn work,
     return as_handle(ctx->call_async(work, finish, destroy, data));
 }
 
-bool api_task_cancelled(skein_context *ctx, skein_value *task) {
+bool api_task_cancelled(ski_context *ctx, ski_value *task) {
     /* Deliberately usable from worker threads: only the task handle is read. */
     if (!task)
         return false;
-    skein_context *owner = ctx ? ctx : skein_context_current();
+    ski_context *owner = ctx ? ctx : ski_context_current();
     if (!owner || !owner->task_cancelled)
         return false;
     return owner->task_cancelled(as_value(task));
 }
 
-skein_post_id api_post_callback(skein_context *ctx, const skein_value *callee,
-                                const skein_value *const *args, size_t argc) {
+ski_post_id api_post_callback(ski_context *ctx, const ski_value *callee,
+                                const ski_value *const *args, size_t argc) {
     if (!ctx || !ctx->post_callback) {
         yyerror("native posted callbacks are not available");
         return 0;
@@ -383,16 +383,16 @@ skein_post_id api_post_callback(skein_context *ctx, const skein_value *callee,
     return ctx->post_callback(ctx, as_value(callee), call_args.data(), argc);
 }
 
-bool api_cancel_post_callback(skein_context *ctx, skein_post_id id) {
+bool api_cancel_post_callback(ski_context *ctx, ski_post_id id) {
     if (!ctx || !ctx->cancel_post_callback)
         return false;
     return ctx->cancel_post_callback(ctx, id);
 }
 
-const skein_api *api_table() {
-    static const skein_api api = {
-        SKEIN_MODULE_ABI_VERSION,
-        sizeof(skein_api),
+const ski_api *api_table() {
+    static const ski_api api = {
+        SKI_MODULE_ABI_VERSION,
+        sizeof(ski_api),
         api_error,
         api_is_null,
         api_as_bool,
@@ -433,7 +433,7 @@ const skein_api *api_table() {
  * ---------------------------------------------------------------------- */
 
 struct module_state {
-    const skein_module *module = nullptr;
+    const ski_module *module = nullptr;
     std::shared_ptr<dynamic_library> library;
     std::mutex init_mutex;
     bool initialized = false;
@@ -441,8 +441,8 @@ struct module_state {
 
     ~module_state() {
         if (!finished && initialized && module && module->fini &&
-            skein_context_current())
-            module->fini(skein_context_current());
+            ski_context_current())
+            module->fini(ski_context_current());
         finished = true;
     }
 };
@@ -466,17 +466,17 @@ registered_module *find_module(const std::string &name) {
     return NULL;
 }
 
-value_t *constant_value(const skein_constant &constant) {
+value_t *constant_value(const ski_constant &constant) {
     switch (constant.kind) {
-        case SKEIN_CONST_INT:
+        case SKI_CONST_INT:
             return newintval((long long)constant.value.i);
-        case SKEIN_CONST_FLOAT:
+        case SKI_CONST_FLOAT:
             return newfloatval(constant.value.f);
-        case SKEIN_CONST_STRING:
+        case SKI_CONST_STRING:
             return newstrval(constant.value.s ? constant.value.s : "");
-        case SKEIN_CONST_BOOL:
+        case SKI_CONST_BOOL:
             return newboolval(constant.value.b);
-        case SKEIN_CONST_NULL:
+        case SKI_CONST_NULL:
         default:
             return newnull();
     }
@@ -486,25 +486,25 @@ value_t *build_namespace(const std::shared_ptr<module_state> &state) {
     dict_value_t *namespace_value = newdictval();
     namespace_value->payload->is_namespace = true;
 
-    const skein_module *module = state->module;
+    const ski_module *module = state->module;
     for (size_t i = 0; i < module->function_count; ++i) {
-        const skein_function &function = module->functions[i];
+        const ski_function &function = module->functions[i];
         if (!function.name || !function.call)
             continue;
         value_t *native = newnativeval(
             [state, call = function.call](
                 const std::vector<value_t *> &args) -> value_t * {
                 module_owner_guard guard(state);
-                std::vector<const skein_value *> call_args;
+                std::vector<const ski_value *> call_args;
                 call_args.reserve(args.size());
                 for (value_t *arg : args)
                     call_args.push_back(as_handle(arg));
-                skein_value *result = NULL;
-                skein_status status = call(
-                    skein_context_current(),
+                ski_value *result = NULL;
+                ski_status status = call(
+                    ski_context_current(),
                     call_args.empty() ? NULL : call_args.data(),
                     call_args.size(), &result);
-                if (status != SKEIN_OK)
+                if (status != SKI_OK)
                     return NULL;
                 return as_value(result);
             },
@@ -513,7 +513,7 @@ value_t *build_namespace(const std::shared_ptr<module_state> &state) {
     }
 
     for (size_t i = 0; i < module->constant_count; ++i) {
-        const skein_constant &constant = module->constants[i];
+        const ski_constant &constant = module->constants[i];
         if (!constant.name)
             continue;
         dict_append_item(namespace_value, newstrval(constant.name),
@@ -525,16 +525,16 @@ value_t *build_namespace(const std::shared_ptr<module_state> &state) {
 
 } // namespace
 
-bool register_module(const skein_module *module,
+bool register_module(const ski_module *module,
                      std::shared_ptr<dynamic_library> library,
                      std::string &error) {
     if (!module) {
         error = "native module descriptor is null";
         return false;
     }
-    /* v5 renamed the public skein_api.call_task field to call_async.  Treat
+    /* v5 renamed the public ski_api.call_task field to call_async.  Treat
      * this as an explicit break so v1-v4 modules are recompiled. */
-    if (module->abi_version != SKEIN_MODULE_ABI_VERSION) {
+    if (module->abi_version != SKI_MODULE_ABI_VERSION) {
         error = "native module ABI version mismatch (expected 5)";
         return false;
     }
@@ -579,16 +579,16 @@ bool load_dynamic_module(const std::string &path, std::string &import_path,
     if (!library)
         return false;
 
-    void *symbol = library->symbol("skein_module_descriptor", error);
+    void *symbol = library->symbol("ski_module_descriptor", error);
     if (!symbol) {
-        error = "missing skein_module_descriptor: " + error;
+        error = "missing ski_module_descriptor: " + error;
         return false;
     }
-    using descriptor_fn = const skein_module *(*)();
+    using descriptor_fn = const ski_module *(*)();
     descriptor_fn descriptor = (descriptor_fn)symbol;
-    const skein_module *module = descriptor();
+    const ski_module *module = descriptor();
     if (!module) {
-        error = "skein_module_descriptor returned null";
+        error = "ski_module_descriptor returned null";
         return false;
     }
     if (!register_module(module, library, error))
@@ -614,8 +614,8 @@ struct value_t *import_module(const std::string &name, std::string &error) {
         if (!state->initialized) {
             module_owner_guard guard(state);
             if (state->module->init &&
-                state->module->init(skein_context_current(), api_table()) !=
-                    SKEIN_OK) {
+                state->module->init(ski_context_current(), api_table()) !=
+                    SKI_OK) {
                 error = "native module " + name + " failed to initialize";
                 return NULL;
             }
@@ -642,4 +642,4 @@ bool unload_module(const std::string &name, std::string &error) {
     return false;
 }
 
-} // namespace skein
+} // namespace ski

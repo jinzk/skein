@@ -1,10 +1,10 @@
-#ifndef SKEIN_BUILTINS_TEXT_INTERNAL_H
-#define SKEIN_BUILTINS_TEXT_INTERNAL_H
+#ifndef SKI_BUILTINS_TEXT_INTERNAL_H
+#define SKI_BUILTINS_TEXT_INTERNAL_H
 
 #include <cctype>
 #include <string>
 
-namespace skein {
+namespace ski {
 namespace builtins_internal {
 
 /* ASCII-only lowercasing used for header names and tokens.  Converting to
@@ -18,6 +18,6 @@ inline std::string lower_ascii(std::string value) {
 }
 
 } // namespace builtins_internal
-} // namespace skein
+} // namespace ski
 
 #endif

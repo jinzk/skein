@@ -5,7 +5,7 @@ import llm;
 import {Matrix, Vector} from std.linalg;
 import {LayerNorm, TransformerBlock} from std.nn;
 import {KvCache, MultiLayerKvCache, Transformer} from llm;
-include "../../tests/skein/_support.ski";
+include "../../tests/ski/_support.ski";
 
 func linalg_error_kind(thunk) {
   return thunk() on error(e) { return std.error.kind(e); };

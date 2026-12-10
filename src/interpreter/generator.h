@@ -1,5 +1,5 @@
-#ifndef SKEIN_GENERATOR_H
-#define SKEIN_GENERATOR_H
+#ifndef SKI_GENERATOR_H
+#define SKI_GENERATOR_H
 
 #include "valuetype.h"
 

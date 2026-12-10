@@ -184,7 +184,7 @@ fi
 if [[ "$RUN_ASAN" == "1" ]]; then
     step "ASan + UBSan build"
     ASAN_DIR="$BUILD_ROOT/asan"
-    configure "$ASAN_DIR" -DCMAKE_BUILD_TYPE=Debug -DSKEIN_SANITIZE=ON
+    configure "$ASAN_DIR" -DCMAKE_BUILD_TYPE=Debug -DSKI_SANITIZE=ON
     build "$ASAN_DIR"
 
     step "ASan + UBSan / LSan tests"
@@ -194,7 +194,7 @@ fi
 if [[ "$RUN_VM_ONLY" == "1" ]]; then
     step "VM-only build"
     VM_ONLY_DIR="$BUILD_ROOT/vm-only"
-    configure "$VM_ONLY_DIR" -DCMAKE_BUILD_TYPE=Debug -DSKEIN_VM_ONLY=ON
+    configure "$VM_ONLY_DIR" -DCMAKE_BUILD_TYPE=Debug -DSKI_VM_ONLY=ON
     build "$VM_ONLY_DIR"
 
     step "VM-only tests"
@@ -211,7 +211,7 @@ if [[ "$RUN_GLIBCXX_DEBUG" == "1" ]]; then
 
     step "-D_GLIBCXX_DEBUG core tests"
     SKI_TEST_TIMEOUT=120 test_dir "$GLIBCXX_DIR" -R \
-        'runtime_link_test|bytecode_verifier_test|skein_tests|skein_vm_tests'
+        'runtime_link_test|bytecode_verifier_test|ski_tests|ski_vm_tests'
 fi
 
 printf '\nAll checks passed.\n'

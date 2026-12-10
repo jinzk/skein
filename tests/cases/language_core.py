@@ -2,18 +2,18 @@
 """Core language: literals, operators, control flow, switch.
 
 Numeric literal and operator cases live in
-tests/skein/language_core_numbers.ski.  Iteration cases live in
-tests/skein/language_core_iteration.ski.  Logical, bitwise, bool, and
-ternary cases live in tests/skein/language_core_operators.ski.  Switch
-cases live in tests/skein/language_core_switch.ski.  Pattern matching cases
-live in tests/skein/language_core_match.ski.  Increment, compound assignment,
+tests/ski/language_core_numbers.ski.  Iteration cases live in
+tests/ski/language_core_iteration.ski.  Logical, bitwise, bool, and
+ternary cases live in tests/ski/language_core_operators.ski.  Switch
+cases live in tests/ski/language_core_switch.ski.  Pattern matching cases
+live in tests/ski/language_core_match.ski.  Increment, compound assignment,
 const propagation, and slice cases live in
-tests/skein/language_core_updates.ski.  Default-parameter and closure cases
-live in tests/skein/language_core_defaults.ski.  Lambda, pipe, placeholder,
-string-append, and protocol cases live in tests/skein/language_core_functions.ski
-and tests/skein/language_core_traits.ski.  Ref / weak / `?.` cases live in
-tests/skein/language_core_refs.ski.  Control-flow header forms live in
-tests/skein/language_core_headers.ski.
+tests/ski/language_core_updates.ski.  Default-parameter and closure cases
+live in tests/ski/language_core_defaults.ski.  Lambda, pipe, placeholder,
+string-append, and protocol cases live in tests/ski/language_core_functions.ski
+and tests/ski/language_core_traits.ski.  Ref / weak / `?.` cases live in
+tests/ski/language_core_refs.ski.  Control-flow header forms live in
+tests/ski/language_core_headers.ski.
 """
 import os
 
@@ -24,27 +24,27 @@ OFF_ENV = dict(os.environ, SKI_TYPECHECK="off")
 
 
 def run_cases():
-    run_skein("language_core_numbers.ski")
-    run_skein("language_core_iteration.ski")
-    run_skein("language_core_operators.ski")
-    run_skein("language_core_switch.ski")
-    run_skein("language_core_match.ski")
-    run_skein("language_core_updates.ski")
-    run_skein("language_core_defaults.ski")
-    run_skein("language_core_functions.ski")
-    run_skein("generic_functions.ski")
-    run_skein("generic_structs.ski")
-    run_skein("generic_enums.ski")
-    run_skein("generic_protocols.ski")
-    run_skein("std_ops.ski")
-    run_skein("generic_meta.ski")
-    run_skein("generic_serde.ski")
-    run_skein("iterator_methods.ski")
-    run_skein("container_methods.ski")
-    run_skein("traits.ski")
-    run_skein("language_core_traits.ski")
-    run_skein("language_core_refs.ski")
-    run_skein("language_core_headers.ski")
+    run_ski("language_core_numbers.ski")
+    run_ski("language_core_iteration.ski")
+    run_ski("language_core_operators.ski")
+    run_ski("language_core_switch.ski")
+    run_ski("language_core_match.ski")
+    run_ski("language_core_updates.ski")
+    run_ski("language_core_defaults.ski")
+    run_ski("language_core_functions.ski")
+    run_ski("generic_functions.ski")
+    run_ski("generic_structs.ski")
+    run_ski("generic_enums.ski")
+    run_ski("generic_protocols.ski")
+    run_ski("std_ops.ski")
+    run_ski("generic_meta.ski")
+    run_ski("generic_serde.ski")
+    run_ski("iterator_methods.ski")
+    run_ski("container_methods.ski")
+    run_ski("traits.ski")
+    run_ski("language_core_traits.ski")
+    run_ski("language_core_refs.ski")
+    run_ski("language_core_headers.ski")
     check(
         "numeric golden output",
         "1.5*2\n"

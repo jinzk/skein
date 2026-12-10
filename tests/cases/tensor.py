@@ -36,25 +36,25 @@ def _find_plugin(stem):
 
 
 def run_cases():
-    run_skein("tensor.ski")
-    run_skein("linalg.ski")
-    run_skein("nn.ski")
-    run_skein_path(
+    run_ski("tensor.ski")
+    run_ski("linalg.ski")
+    run_ski("nn.ski")
+    run_ski_path(
         os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
             "..", "..", "examples", "llm", "llm_test.ski"),
         "llm example test")
-    run_skein("ml_conformance.ski")
+    run_ski("ml_conformance.ski")
 
-    plugin = _find_plugin("skein_tensor_plugin")
+    plugin = _find_plugin("ski_tensor_plugin")
     if plugin:
         os.environ["SKI_TEST_TENSOR_PLUGIN"] = plugin
-        run_skein("tensor_plugin.ski")
+        run_ski("tensor_plugin.ski")
 
-    openblas = _find_plugin("skein_openblas_plugin")
+    openblas = _find_plugin("ski_openblas_plugin")
     if openblas:
         os.environ["SKI_TEST_OPENBLAS_PLUGIN"] = openblas
-        run_skein("openblas_plugin.ski")
+        run_ski("openblas_plugin.ski")
 
     check(
         "tensor type annotation",

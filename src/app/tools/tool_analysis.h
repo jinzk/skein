@@ -1,5 +1,5 @@
-#ifndef SKEIN_TOOL_ANALYSIS_H
-#define SKEIN_TOOL_ANALYSIS_H
+#ifndef SKI_TOOL_ANALYSIS_H
+#define SKI_TOOL_ANALYSIS_H
 
 #include <string>
 #include <vector>
@@ -11,7 +11,7 @@ struct analysis_options {
     std::string source_name;
     std::string encoding;
     std::vector<std::string> package_dirs;
-    skein::typecheck::Mode typecheck_mode = skein::typecheck::Mode::Warn;
+    ski::typecheck::Mode typecheck_mode = ski::typecheck::Mode::Warn;
     bool keep_going = true;
     bool suppress_text = false;
     /* Syntax-only callers can disable imported macro resolution so they never

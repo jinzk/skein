@@ -202,7 +202,7 @@ std.console.write_line(str(p.length_sq()));
 
 ```ski
 import std;
-let name = "skein";
+let name = "ski";
 std.console.write_line("hello, " + name);
 std.console.write_line("n=" + str(42));
 ```

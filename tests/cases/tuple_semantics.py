@@ -10,7 +10,7 @@ OFF_ENV = dict(os.environ, SKI_TYPECHECK="off")
 
 
 def run_cases():
-    run_skein("tuple_semantics.ski")
+    run_ski("tuple_semantics.ski")
 
     check("tuple constructor exposes length and iter",
           "let t = tuple([1, 2, 3]);\n"

@@ -364,12 +364,12 @@ ts_test("debug middleware requires authorized header", func() {
   });
 
   app.dispatch({"method": "GET", "path": "/ok",
-                "headers": {"x-skein-debug": "wrong"}});
+                "headers": {"x-ski-debug": "wrong"}});
   logger.flush();
   ts_eq((records).length(), 0);
 
   app.dispatch({"method": "GET", "path": "/ok",
-                "headers": {"x-skein-debug": "s3cr3t"}});
+                "headers": {"x-ski-debug": "s3cr3t"}});
   logger.flush();
   ts_eq((records).length(), 1);
   let record = std.json.parse(records[0]);
@@ -393,7 +393,7 @@ ts_test("debug events are capped and redacted", func() {
     "secret": "s", "logger": logger, "max_events": 2,
     "max_value": 8, "max_fields": 4, "redact_fields": ["session"]
   });
-  let req = {"path": "/ok", "headers": {"x-skein-debug": "s"}};
+  let req = {"path": "/ok", "headers": {"x-ski-debug": "s"}};
   debugger["before"](req);
   web.debug_event(req, "db", {
     "password": "hunter2", "user": "alex", "session_id": "abc",
@@ -425,7 +425,7 @@ ts_test("debug span records duration and preserves failure", func() {
     "name": "test"
   });
   let debugger = web.debug({"secret": "s", "logger": logger});
-  let req = {"path": "/ok", "headers": {"x-skein-debug": "s"}};
+  let req = {"path": "/ok", "headers": {"x-ski-debug": "s"}};
   debugger["before"](req);
 
   ts_eq(web.debug_span(req, "cache", func() {
@@ -462,7 +462,7 @@ ts_test("error log includes debug events", func() {
   let debugger = web.debug({"secret": "s", "logger": logger});
   let req = {
     "path": "/boom",
-    "headers": {"x-skein-debug": "s"},
+    "headers": {"x-ski-debug": "s"},
     "__route_error": true,
     "__error_kind": "fail",
     "__error_message": "boom"
@@ -568,7 +568,7 @@ ts_test("body multipart parser and upload", func() {
     req["body"], req["headers"]["content-type"]);
   ts_eq(low["files"][0]["filename"], "../a.txt");
 
-  let directory = std.fs.mkdtemp({"prefix": "skein_web_upload_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_web_upload_"});
   let uploaded = web.upload_files(req, directory);
   let path = uploaded["files"][0]["path"];
   ts_true(std.fs.exists(path));

@@ -1,5 +1,5 @@
-#ifndef SKEIN_COMPILER_H
-#define SKEIN_COMPILER_H
+#ifndef SKI_COMPILER_H
+#define SKI_COMPILER_H
 
 #include "bytecode.h"
 
@@ -19,7 +19,7 @@ struct function_code;
  * the function is first called.
  */
 struct compiled_pattern_set {
-    skein::bc::ProtoPtr proto;
+    ski::bc::ProtoPtr proto;
     std::vector<uint32_t> roots;
     bool failed = false;
 };
@@ -31,7 +31,7 @@ struct compiled_pattern_set {
  * returning nullptr; the caller then runs the whole statement/function with
  * the AST interpreter.
  */
-skein::bc::ProtoPtr skein_compile_statement(struct ast *statement,
+ski::bc::ProtoPtr ski_compile_statement(struct ast *statement,
                                             const std::string &module,
                                             std::string &error);
 
@@ -40,7 +40,7 @@ skein::bc::ProtoPtr skein_compile_statement(struct ast *statement,
  * the same function/block.  This is a source-level check so both the AST
  * and bytecode backends enforce the same declaration-before-use rule.
  */
-bool skein_validate_defer_references(struct ast *statement,
+bool ski_validate_defer_references(struct ast *statement,
                                      std::string &error,
                                      int *error_line = nullptr,
                                      int *error_column = nullptr);
@@ -51,15 +51,15 @@ bool skein_validate_defer_references(struct ast *statement,
  * continue references.  The bytecode compiler performs the same checks while
  * compiling, so callers only run this when the VM is disabled.
  */
-void skein_check_function_labels(struct function_code *code,
+void ski_check_function_labels(struct function_code *code,
                                  struct ast *body);
 
-skein::bc::ProtoPtr skein_compile_function_body(struct function_code *code,
+ski::bc::ProtoPtr ski_compile_function_body(struct function_code *code,
                                                  const std::string &module,
                                                  std::string &error);
 
 /* Compile one default-parameter expression in the function's parameter scope. */
-skein::bc::ProtoPtr skein_compile_default_expression(
+ski::bc::ProtoPtr ski_compile_default_expression(
     struct function_code *code, struct ast *expression, int index,
     const std::string &module, std::string &error);
 
@@ -68,14 +68,14 @@ skein::bc::ProtoPtr skein_compile_default_expression(
  * and reject free-name loads that refer to the receiver or a sibling field.
  * Expressions the compiler cannot handle are left to run-time checking.
  */
-bool skein_check_default_references(
+bool ski_check_default_references(
     struct function_code *code, struct ast *expression,
     const std::vector<std::string> &forbidden,
     const std::string &module, std::string &error);
 
 /* Compile every destructuring parameter pattern for `code`. */
 std::shared_ptr<const compiled_pattern_set>
-skein_compile_parameter_patterns(struct function_code *code,
+ski_compile_parameter_patterns(struct function_code *code,
                                  const std::string &module,
                                  std::string &error);
 

@@ -1,5 +1,5 @@
-#ifndef SKEIN_JIT_INTERNAL_H
-#define SKEIN_JIT_INTERNAL_H
+#ifndef SKI_JIT_INTERNAL_H
+#define SKI_JIT_INTERNAL_H
 
 #include "bytecode.h"
 #include "scopestack.h"
@@ -14,7 +14,7 @@
  * translation unit.  They stay header-only so the helper ABI remains a
  * plain C-callable boundary.
  */
-namespace skein {
+namespace ski {
 namespace jit {
 namespace internal {
 
@@ -55,7 +55,7 @@ inline symbol *resolve_global_symbol(uint32_t slot, const char *name) {
     return nullptr;
 }
 
-inline symbol *resolve_global_symbol(const skein::bc::Proto *proto,
+inline symbol *resolve_global_symbol(const ski::bc::Proto *proto,
                                      uint32_t slot, uint32_t name_index) {
     if (!proto || name_index >= proto->consts.size())
         return nullptr;
@@ -65,6 +65,6 @@ inline symbol *resolve_global_symbol(const skein::bc::Proto *proto,
 
 } // namespace internal
 } // namespace jit
-} // namespace skein
+} // namespace ski
 
 #endif

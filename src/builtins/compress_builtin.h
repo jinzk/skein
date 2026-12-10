@@ -1,5 +1,5 @@
-#ifndef SKEIN_COMPRESS_BUILTIN_H
-#define SKEIN_COMPRESS_BUILTIN_H
+#ifndef SKI_COMPRESS_BUILTIN_H
+#define SKI_COMPRESS_BUILTIN_H
 
 #include "valuetype.h"
 

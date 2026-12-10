@@ -27,7 +27,7 @@
 
 #include "eval_internal.h"
 
-namespace import_runtime = skein::import_runtime;
+namespace import_runtime = ski::import_runtime;
 
 static const char *literal_field_name(const struct ast *node) {
     if (!node || node->nodetype != 'V')
@@ -1784,7 +1784,7 @@ struct value_t *eval(struct ast *a) {
             const char *field = literal_field_name(a->r);
             std::string type_path;
             if (field &&
-                skein::ast_analysis::ast_name_path(a->l, type_path) &&
+                ski::ast_analysis::ast_name_path(a->l, type_path) &&
                 type_path.find('.') != std::string::npos) {
                 const std::string root =
                     type_path.substr(0, type_path.find('.'));
@@ -1927,7 +1927,7 @@ struct value_t *eval(struct ast *a) {
                                 ->value,
                             "new") == 0) {
                         std::string type_path;
-                        if (skein::ast_analysis::ast_name_path(
+                        if (ski::ast_analysis::ast_name_path(
                                 call->callee->l, type_path) &&
                             type_path.find('.') != std::string::npos) {
                             structtype_lookup_result lookup;

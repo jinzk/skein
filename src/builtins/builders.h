@@ -1,5 +1,5 @@
-#ifndef SKEIN_BUILDERS_H
-#define SKEIN_BUILDERS_H
+#ifndef SKI_BUILDERS_H
+#define SKI_BUILDERS_H
 
 #include <vector>
 

@@ -1,5 +1,5 @@
-#ifndef SKEIN_IMPORT_RUNTIME_H
-#define SKEIN_IMPORT_RUNTIME_H
+#ifndef SKI_IMPORT_RUNTIME_H
+#define SKI_IMPORT_RUNTIME_H
 
 #include <cstdint>
 #include <string>
@@ -7,7 +7,7 @@
 
 struct value_t;
 
-namespace skein::import_runtime {
+namespace ski::import_runtime {
 
 /* Backend-neutral description of one runtime import statement.  AST, VM and
  * JIT descriptors are converted into this form before resolution. */
@@ -71,6 +71,6 @@ void register_package_alias(const request &request, const result &resolved,
 value_t *selection_value(value_t *ns, const std::string &name);
 bool selection_is_type(const std::string &package, const std::string &name);
 
-} // namespace skein::import_runtime
+} // namespace ski::import_runtime
 
 #endif

@@ -8,7 +8,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace compiler_analysis {
 
 bool statement_declares_local(const struct ast *node) {
@@ -385,7 +385,7 @@ void collect_local_declared_names(
                  arm; arm = (struct match_arm *)arm->next) {
                 if (arm->pattern) {
                     std::vector<std::string> bindings;
-                    skein::ast_analysis::collect_pattern_bindings(arm->pattern, bindings);
+                    ski::ast_analysis::collect_pattern_bindings(arm->pattern, bindings);
                     for (const std::string &name : bindings)
                         names.insert(name);
                 }
@@ -398,7 +398,7 @@ void collect_local_declared_names(
             struct destructure_node *d =
                 (struct destructure_node *)node;
             std::vector<std::string> bindings;
-            skein::ast_analysis::collect_pattern_bindings(d->pattern, bindings);
+            ski::ast_analysis::collect_pattern_bindings(d->pattern, bindings);
             for (const std::string &name : bindings)
                 names.insert(name);
             collect_local_declared_names(d->value, names);
@@ -574,4 +574,4 @@ void collect_local_declared_names(
 }
 
 } // namespace compiler_analysis
-} // namespace skein
+} // namespace ski

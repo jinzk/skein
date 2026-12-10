@@ -1,11 +1,11 @@
-#ifndef SKEIN_LSP_WORKSPACE_INDEX_H
-#define SKEIN_LSP_WORKSPACE_INDEX_H
+#ifndef SKI_LSP_WORKSPACE_INDEX_H
+#define SKI_LSP_WORKSPACE_INDEX_H
 
 #include <filesystem>
 #include <string>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace lsp {
 
 /** Convert a native path to a percent-encoded file:// URI (UTF-8 text). */
@@ -46,6 +46,6 @@ private:
 };
 
 } // namespace lsp
-} // namespace skein
+} // namespace ski
 
 #endif

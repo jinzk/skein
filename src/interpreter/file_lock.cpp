@@ -64,12 +64,12 @@ file_lock::~file_lock() { release(); }
 bool file_lock::acquire(const std::string &file, const std::string &label,
                         lock_mode mode, std::string &error) {
     std::error_code ec;
-    const fs::path path = skein::path_from_utf8(file);
+    const fs::path path = ski::path_from_utf8(file);
     if (!path.parent_path().empty()) {
         fs::create_directories(path.parent_path(), ec);
         if (ec) {
             error = "cannot create lock directory: " +
-                    skein::path_to_utf8(path.parent_path()) + ": " +
+                    ski::path_to_utf8(path.parent_path()) + ": " +
                     ec.message();
             return false;
         }
@@ -199,27 +199,27 @@ void file_lock::release() {
 bool acquire_module_lock(const std::string &module, const std::string &version,
                          file_lock &lock, lock_mode mode, std::string &error) {
     const fs::path directory =
-        skein::path_from_utf8(skein::modfile::cache_dir()) / ".locks";
+        ski::path_from_utf8(ski::modfile::cache_dir()) / ".locks";
     const fs::path file = directory / lock_file_name(module, version);
-    return lock.acquire(skein::path_to_utf8(file),
+    return lock.acquire(ski::path_to_utf8(file),
                         "module " + module + "@" + version, mode, error);
 }
 
 bool acquire_project_lock(const std::string &root, file_lock &lock,
                           lock_mode mode, std::string &error) {
-    const fs::path file = skein::path_from_utf8(root) / ".ski" / "lock";
-    return lock.acquire(skein::path_to_utf8(file), "project lock " + root, mode,
+    const fs::path file = ski::path_from_utf8(root) / ".ski" / "lock";
+    return lock.acquire(ski::path_to_utf8(file), "project lock " + root, mode,
                         error);
 }
 
 bool acquire_cache_lock(file_lock &lock, lock_mode mode, std::string &error) {
     /* Keep the lock beside the cache root, not inside it, so `mod clean` can
      * remove the root while still holding the lock. */
-    fs::path file = skein::path_from_utf8(skein::modfile::cache_dir());
+    fs::path file = ski::path_from_utf8(ski::modfile::cache_dir());
     if (!file.has_filename())
         file = file.parent_path();
     file += ".lock";
-    return lock.acquire(skein::path_to_utf8(file), "module cache lock", mode,
+    return lock.acquire(ski::path_to_utf8(file), "module cache lock", mode,
                         error);
 }
 
@@ -230,7 +230,7 @@ bool acquire_runtime_cache_lock(std::string &error) {
     static std::string acquired_path;
 
     std::lock_guard<std::mutex> guard(mutex);
-    const std::string current = skein::modfile::cache_dir();
+    const std::string current = ski::modfile::cache_dir();
     if (acquired) {
         if (current == acquired_path)
             return true;

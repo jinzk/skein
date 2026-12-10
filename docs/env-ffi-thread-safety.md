@@ -57,7 +57,7 @@
 - `call_async` 的 C 代码无法看到 Ski 的线程局部 env/cwd 覆盖；需要把值作为
   参数传入，或在 C 侧自行处理。
 - 回调函数值只在其 owner 线程有效，不能跨线程共享。
-- `skein_vm_set_enabled` 是进程级开关，不随线程变化。
+- `ski_vm_set_enabled` 是进程级开关，不随线程变化。
 
 ## 测试
 
@@ -78,7 +78,7 @@ CTest：
 
 ```text
 cmake -S . -B build-nightly -DCMAKE_BUILD_TYPE=Release \
-      -DSKEIN_ENABLE_NIGHTLY=ON
+      -DSKI_ENABLE_NIGHTLY=ON
 cmake --build build-nightly -j
 ctest --test-dir build-nightly -L nightly --output-on-failure
 ```

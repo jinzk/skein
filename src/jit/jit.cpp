@@ -31,245 +31,245 @@
  * platforms.  MinGW GCC/Clang support this attribute.
  */
 #if defined(_WIN32) && (defined(__GNUC__) || defined(__clang__))
-#define SKEIN_JIT_SYSV __attribute__((sysv_abi))
+#define SKI_JIT_SYSV __attribute__((sysv_abi))
 #else
-#define SKEIN_JIT_SYSV
+#define SKI_JIT_SYSV
 #endif
 
 extern "C" {
-SKEIN_JIT_SYSV value_t *skein_jit_null();
-SKEIN_JIT_SYSV value_t *skein_jit_int(long long value);
-SKEIN_JIT_SYSV value_t *skein_jit_dup(value_t *value);
-SKEIN_JIT_SYSV void skein_jit_free(value_t *value);
-SKEIN_JIT_SYSV value_t *skein_jit_binary(value_t *left, value_t *right, int op, int line,
+SKI_JIT_SYSV value_t *ski_jit_null();
+SKI_JIT_SYSV value_t *ski_jit_int(long long value);
+SKI_JIT_SYSV value_t *ski_jit_dup(value_t *value);
+SKI_JIT_SYSV void ski_jit_free(value_t *value);
+SKI_JIT_SYSV value_t *ski_jit_binary(value_t *left, value_t *right, int op, int line,
                           int column);
-SKEIN_JIT_SYSV int skein_jit_compare(int op, value_t *left, value_t *right, int *valid,
+SKI_JIT_SYSV int ski_jit_compare(int op, value_t *left, value_t *right, int *valid,
                       int line, int column);
-SKEIN_JIT_SYSV int skein_jit_truthy(value_t *value);
-SKEIN_JIT_SYSV value_t *skein_jit_load_global(const skein::bc::Proto *proto, uint32_t slot,
+SKI_JIT_SYSV int ski_jit_truthy(value_t *value);
+SKI_JIT_SYSV value_t *ski_jit_load_global(const ski::bc::Proto *proto, uint32_t slot,
                                uint32_t name_index, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_store_global(const skein::bc::Proto *proto, uint32_t slot,
+SKI_JIT_SYSV value_t *ski_jit_store_global(const ski::bc::Proto *proto, uint32_t slot,
                                 uint32_t name_index, value_t *value,
                                 int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_compound_global(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_compound_global(const ski::bc::Proto *proto,
                                    uint32_t slot, uint32_t name_index,
                                    value_t *value, int op, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_incdec_global(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_incdec_global(const ski::bc::Proto *proto,
                                  uint32_t slot, uint32_t name_index,
                                  int delta, int prefix, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_neg(value_t *value, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_not(value_t *value, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_compare_value(int op, value_t *left,
+SKI_JIT_SYSV value_t *ski_jit_neg(value_t *value, int line, int column);
+SKI_JIT_SYSV value_t *ski_jit_not(value_t *value, int line, int column);
+SKI_JIT_SYSV value_t *ski_jit_compare_value(int op, value_t *left,
                                                 value_t *right, int line,
                                                 int column);
-SKEIN_JIT_SYSV value_t *skein_jit_bitnot(value_t *value, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_load_name(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_bitnot(value_t *value, int line, int column);
+SKI_JIT_SYSV value_t *ski_jit_load_name(const ski::bc::Proto *proto,
                              uint32_t name_index, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_get_field_or_enum(
-    const skein::bc::FieldOrEnumDesc *desc, int line, int column);
-SKEIN_JIT_SYSV void skein_jit_fail(value_t *value, uint64_t loc);
-SKEIN_JIT_SYSV void skein_jit_runtime_error(const char *message,
+SKI_JIT_SYSV value_t *ski_jit_get_field_or_enum(
+    const ski::bc::FieldOrEnumDesc *desc, int line, int column);
+SKI_JIT_SYSV void ski_jit_fail(value_t *value, uint64_t loc);
+SKI_JIT_SYSV void ski_jit_runtime_error(const char *message,
                                             uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_store_name(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_store_name(const ski::bc::Proto *proto,
                               uint32_t name_index, value_t *value, int line,
                               int column);
-SKEIN_JIT_SYSV value_t *skein_jit_compound_name(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_compound_name(const ski::bc::Proto *proto,
                                 uint32_t name_index, value_t *value, int op,
                                 uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_incdec_name(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_incdec_name(const ski::bc::Proto *proto,
                               uint32_t name_index, int delta, int prefix,
                               uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_define_name(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_define_name(const ski::bc::Proto *proto,
                               uint32_t decl_index, value_t *value,
                               uint64_t loc);
-SKEIN_JIT_SYSV int skein_jit_check_redefine(const skein::bc::Proto *proto,
+SKI_JIT_SYSV int ski_jit_check_redefine(const ski::bc::Proto *proto,
                             uint32_t name_index, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_iter_new(value_t **slot, uint64_t *state,
-                           const skein::bc::IterDesc *desc,
+SKI_JIT_SYSV value_t *ski_jit_iter_new(value_t **slot, uint64_t *state,
+                           const ski::bc::IterDesc *desc,
                            value_t *iterable, uint64_t loc);
-SKEIN_JIT_SYSV int skein_jit_iter_next(value_t **slot, uint64_t *state,
+SKI_JIT_SYSV int ski_jit_iter_next(value_t **slot, uint64_t *state,
                        value_t **dest_key, value_t **dest_value,
-                       const skein::bc::IterDesc *desc, uint64_t loc);
-SKEIN_JIT_SYSV void skein_jit_iter_end(value_t **slot, uint64_t *state);
-SKEIN_JIT_SYSV value_t *skein_jit_load_upvalue(function_def *def,
+                       const ski::bc::IterDesc *desc, uint64_t loc);
+SKI_JIT_SYSV void ski_jit_iter_end(value_t **slot, uint64_t *state);
+SKI_JIT_SYSV value_t *ski_jit_load_upvalue(function_def *def,
                                uint32_t index, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_store_upvalue(function_def *def,
+SKI_JIT_SYSV value_t *ski_jit_store_upvalue(function_def *def,
                                 uint32_t index, value_t *value, int line,
                                 int column);
-SKEIN_JIT_SYSV value_t *skein_jit_compound_upvalue(function_def *def,
+SKI_JIT_SYSV value_t *ski_jit_compound_upvalue(function_def *def,
                                    uint32_t index, int op, value_t *value,
                                    int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_incdec_upvalue(function_def *def,
+SKI_JIT_SYSV value_t *ski_jit_incdec_upvalue(function_def *def,
                                  uint32_t index, int delta, int prefix,
                                  int line, int column);
-SKEIN_JIT_SYSV size_t skein_jit_push_cell_mark(skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV void skein_jit_close_cells(skein::jit::thread_state *ts,
+SKI_JIT_SYSV size_t ski_jit_push_cell_mark(ski::jit::thread_state *ts);
+SKI_JIT_SYSV void ski_jit_close_cells(ski::jit::thread_state *ts,
                            size_t mark);
-SKEIN_JIT_SYSV void skein_jit_push_frame_scope(function_def *def);
-SKEIN_JIT_SYSV void skein_jit_frame_scope_pushed(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV size_t skein_jit_push_handler_mark(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV void skein_jit_discard_handlers(
-    skein::jit::thread_state *ts, size_t mark);
-SKEIN_JIT_SYSV int skein_jit_push_handler(skein::jit::thread_state *ts,
+SKI_JIT_SYSV void ski_jit_push_frame_scope(function_def *def);
+SKI_JIT_SYSV void ski_jit_frame_scope_pushed(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV size_t ski_jit_push_handler_mark(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV void ski_jit_discard_handlers(
+    ski::jit::thread_state *ts, size_t mark);
+SKI_JIT_SYSV int ski_jit_push_handler(ski::jit::thread_state *ts,
                                           int kind, int32_t target,
                                           int32_t stack_depth, int flags,
                                           uint64_t loc);
-SKEIN_JIT_SYSV void skein_jit_pop_handler(skein::jit::thread_state *ts,
+SKI_JIT_SYSV void ski_jit_pop_handler(ski::jit::thread_state *ts,
                                           size_t mark);
-SKEIN_JIT_SYSV void skein_jit_enter_handler_body(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV void skein_jit_leave_handler_body(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV int skein_jit_check_result(skein::jit::thread_state *ts,
+SKI_JIT_SYSV void ski_jit_enter_handler_body(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV void ski_jit_leave_handler_body(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV int ski_jit_check_result(ski::jit::thread_state *ts,
                                           value_t **slot, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_bind_name(skein::jit::thread_state *ts,
+SKI_JIT_SYSV value_t *ski_jit_bind_name(ski::jit::thread_state *ts,
                                             value_t **slot, const char *name,
                                             int is_const, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_bind_func(skein::jit::thread_state *ts,
+SKI_JIT_SYSV value_t *ski_jit_bind_func(ski::jit::thread_state *ts,
                                             value_t *value,
-                                            const skein::bc::Proto *proto,
+                                            const ski::bc::Proto *proto,
                                             uint32_t name_index, int exported,
                                             uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_import(const skein::bc::Proto *proto,
+SKI_JIT_SYSV value_t *ski_jit_import(const ski::bc::Proto *proto,
                                          uint32_t index, value_t **slots,
                                          uint32_t slot_index, uint64_t loc);
-SKEIN_JIT_SYSV void skein_jit_recover(skein::jit::thread_state *ts,
+SKI_JIT_SYSV void ski_jit_recover(ski::jit::thread_state *ts,
                                       value_t *value, uint64_t loc);
-SKEIN_JIT_SYSV void skein_jit_pass(skein::jit::thread_state *ts,
+SKI_JIT_SYSV void ski_jit_pass(ski::jit::thread_state *ts,
                                    value_t *value, uint64_t loc);
-SKEIN_JIT_SYSV int64_t skein_jit_unwind(skein::jit::thread_state *ts,
+SKI_JIT_SYSV int64_t ski_jit_unwind(ski::jit::thread_state *ts,
                                         size_t mark);
-SKEIN_JIT_SYSV value_t *skein_jit_take_unwind_value(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV void skein_jit_drop_slots(value_t **slots, uint32_t count);
-SKEIN_JIT_SYSV void skein_jit_clear_slot(skein::jit::thread_state *ts,
+SKI_JIT_SYSV value_t *ski_jit_take_unwind_value(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV void ski_jit_drop_slots(value_t **slots, uint32_t count);
+SKI_JIT_SYSV void ski_jit_clear_slot(ski::jit::thread_state *ts,
                                          value_t **slot);
-SKEIN_JIT_SYSV int skein_jit_defer_push(skein::jit::thread_state *ts,
-                                        const skein::bc::Proto *proto,
+SKI_JIT_SYSV int ski_jit_defer_push(ski::jit::thread_state *ts,
+                                        const ski::bc::Proto *proto,
                                         uint32_t index, value_t **frame_values,
                                         function_def *def, uint64_t loc);
-SKEIN_JIT_SYSV void skein_jit_push_defer_scope(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV void skein_jit_pop_defer_scope(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV void skein_jit_enter_defer_frame(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV int skein_jit_run_frame_defers(
-    skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV value_t *skein_jit_closure(
-    skein::jit::thread_state *ts, function_def *def,
-    const skein::bc::Proto *proto, uint32_t const_index,
+SKI_JIT_SYSV void ski_jit_push_defer_scope(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV void ski_jit_pop_defer_scope(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV void ski_jit_enter_defer_frame(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV int ski_jit_run_frame_defers(
+    ski::jit::thread_state *ts);
+SKI_JIT_SYSV value_t *ski_jit_closure(
+    ski::jit::thread_state *ts, function_def *def,
+    const ski::bc::Proto *proto, uint32_t const_index,
     value_t **frame_values, uint64_t loc);
-SKEIN_JIT_SYSV void skein_jit_push_scope();
-SKEIN_JIT_SYSV void skein_jit_pop_scope(skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV value_t *skein_jit_new_list(value_t **items, uint32_t count,
+SKI_JIT_SYSV void ski_jit_push_scope();
+SKI_JIT_SYSV void ski_jit_pop_scope(ski::jit::thread_state *ts);
+SKI_JIT_SYSV value_t *ski_jit_new_list(value_t **items, uint32_t count,
                             uint32_t frozen, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_new_dict(value_t **items, uint32_t count, int line,
+SKI_JIT_SYSV value_t *ski_jit_new_dict(value_t **items, uint32_t count, int line,
                             int column);
-SKEIN_JIT_SYSV int skein_jit_bind_patterns(function_def *def, value_t **values,
+SKI_JIT_SYSV int ski_jit_bind_patterns(function_def *def, value_t **values,
                             uint32_t argc);
-SKEIN_JIT_SYSV value_t *skein_jit_invoke(value_t *callee, value_t **args, uint32_t argc,
+SKI_JIT_SYSV value_t *ski_jit_invoke(value_t *callee, value_t **args, uint32_t argc,
                           int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_invoke_raw(value_t *callee, value_t **args,
+SKI_JIT_SYSV value_t *ski_jit_invoke_raw(value_t *callee, value_t **args,
                              uint32_t argc, int line, int column);
 /*
  * Fast-path resolver used by generated CALL sites.  Returns the native entry
  * of an already-compiled callee, or null when the generic invoke path must be
  * used.  It does not consume `callee` or `args`.
  */
-SKEIN_JIT_SYSV void *skein_jit_direct_target(value_t *callee, value_t **args,
+SKI_JIT_SYSV void *ski_jit_direct_target(value_t *callee, value_t **args,
                                              uint32_t argc,
-                                             skein::jit::thread_state *ts,
+                                             ski::jit::thread_state *ts,
                                              function_def **def_out);
-SKEIN_JIT_SYSV void skein_jit_set_call_location(int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_invoke_method_cached(
+SKI_JIT_SYSV void ski_jit_set_call_location(int line, int column);
+SKI_JIT_SYSV value_t *ski_jit_invoke_method_cached(
     value_t *receiver, const char *name, value_t **args, uint32_t argc,
-    skein::bc::MethodCallCacheEntry *cache,
-    skein::jit::thread_state *ts);
-char skein_jit_method_fallback_marker = 0;
-SKEIN_JIT_SYSV value_t *skein_jit_tail_invoke(value_t *callee, value_t **args,
+    ski::bc::MethodCallCacheEntry *cache,
+    ski::jit::thread_state *ts);
+char ski_jit_method_fallback_marker = 0;
+SKI_JIT_SYSV value_t *ski_jit_tail_invoke(value_t *callee, value_t **args,
                                uint32_t argc, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
+SKI_JIT_SYSV value_t *ski_jit_invoke_method(
     value_t *receiver, const char *name, value_t **args, uint32_t argc,
     int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_list_append_self(
+SKI_JIT_SYSV value_t *ski_jit_list_append_self(
     value_t *callee, value_t *list, value_t **args, uint32_t argc,
     int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_list_concat_self(value_t *left,
+SKI_JIT_SYSV value_t *ski_jit_list_concat_self(value_t *left,
                                                    value_t *right,
                                                    int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_string_append_self(
+SKI_JIT_SYSV value_t *ski_jit_string_append_self(
     value_t *left, value_t *right, int line, int column);
-SKEIN_JIT_SYSV int skein_jit_tail_self(skein::jit::thread_state *ts,
+SKI_JIT_SYSV int ski_jit_tail_self(ski::jit::thread_state *ts,
                         function_def *current_def, value_t *callee,
                         value_t **params, value_t **args, uint32_t argc);
-SKEIN_JIT_SYSV value_t *skein_jit_tail_request(skein::jit::thread_state *ts,
+SKI_JIT_SYSV value_t *ski_jit_tail_request(ski::jit::thread_state *ts,
                                 value_t *callee, value_t **args,
                                 uint32_t argc);
-SKEIN_JIT_SYSV size_t skein_jit_push_roots(skein::jit::thread_state *ts,
+SKI_JIT_SYSV size_t ski_jit_push_roots(ski::jit::thread_state *ts,
                                            value_t **values,
                                            uint32_t count);
-SKEIN_JIT_SYSV void skein_jit_pop_roots(skein::jit::thread_state *ts,
+SKI_JIT_SYSV void ski_jit_pop_roots(ski::jit::thread_state *ts,
                                         size_t mark);
-SKEIN_JIT_SYSV value_t *skein_jit_define_slot(const skein::bc::SlotDesc *desc,
+SKI_JIT_SYSV value_t *ski_jit_define_slot(const ski::bc::SlotDesc *desc,
                                value_t *value, value_t **dest, int line,
                                int column);
-SKEIN_JIT_SYSV value_t *skein_jit_load_slot(value_t *value, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_store_slot(const skein::bc::SlotDesc *desc,
+SKI_JIT_SYSV value_t *ski_jit_load_slot(value_t *value, int line, int column);
+SKI_JIT_SYSV value_t *ski_jit_store_slot(const ski::bc::SlotDesc *desc,
                               value_t *value, value_t **dest, int line,
                               int column);
-SKEIN_JIT_SYSV value_t *skein_jit_compound_slot(const skein::bc::SlotDesc *desc,
+SKI_JIT_SYSV value_t *ski_jit_compound_slot(const ski::bc::SlotDesc *desc,
                                  value_t *value, value_t **dest, int op,
                                  uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_incdec_slot(const skein::bc::SlotDesc *desc,
+SKI_JIT_SYSV value_t *ski_jit_incdec_slot(const ski::bc::SlotDesc *desc,
                                value_t **dest, int delta, int prefix,
                                uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_compound_param(
+SKI_JIT_SYSV value_t *ski_jit_compound_param(
     function_def *def, uint32_t index, value_t *value, value_t **dest,
     int op, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_incdec_param(
+SKI_JIT_SYSV value_t *ski_jit_incdec_param(
     function_def *def, uint32_t index, int delta, int prefix,
     value_t **dest, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_slot_binary(value_t *left, value_t *right,
+SKI_JIT_SYSV value_t *ski_jit_slot_binary(value_t *left, value_t *right,
                                value_t **dest,
-                               const skein::bc::SlotDesc *desc, int op,
+                               const ski::bc::SlotDesc *desc, int op,
                                uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_slot_binary_const(value_t *left,
+SKI_JIT_SYSV value_t *ski_jit_slot_binary_const(value_t *left,
                                      const value_t *constant,
                                      value_t **dest,
-                                     const skein::bc::SlotDesc *desc,
+                                     const ski::bc::SlotDesc *desc,
                                      int op, uint64_t loc);
-SKEIN_JIT_SYSV value_t *skein_jit_new_struct(const skein::bc::ConstructDesc *desc,
+SKI_JIT_SYSV value_t *ski_jit_new_struct(const ski::bc::ConstructDesc *desc,
                               value_t **fields);
-SKEIN_JIT_SYSV value_t *skein_jit_get_field(value_t *container, const char *name, int line,
+SKI_JIT_SYSV value_t *ski_jit_get_field(value_t *container, const char *name, int line,
                              int column);
-SKEIN_JIT_SYSV value_t *skein_jit_get_index_cached(
+SKI_JIT_SYSV value_t *ski_jit_get_index_cached(
     value_t *container, value_t *index,
-    skein::bc::IndexReadCacheEntry *cache, int line, int column);
-SKEIN_JIT_SYSV value_t *skein_jit_get_index_base_cached(
-    const skein::bc::IndexDesc *desc, value_t **base_slot, value_t *key,
-    skein::bc::IndexReadCacheEntry *cache, uint64_t packed_loc);
-SKEIN_JIT_SYSV value_t *skein_jit_assign_index(const skein::bc::IndexDesc *desc,
+    ski::bc::IndexReadCacheEntry *cache, int line, int column);
+SKI_JIT_SYSV value_t *ski_jit_get_index_base_cached(
+    const ski::bc::IndexDesc *desc, value_t **base_slot, value_t *key,
+    ski::bc::IndexReadCacheEntry *cache, uint64_t packed_loc);
+SKI_JIT_SYSV value_t *ski_jit_assign_index(const ski::bc::IndexDesc *desc,
                                 value_t **indices, value_t *value,
                                 value_t **base_slot, uint64_t packed_loc);
-SKEIN_JIT_SYSV value_t *skein_jit_compound_index(
-    const skein::bc::IndexDesc *desc, value_t **indices, value_t *value,
+SKI_JIT_SYSV value_t *ski_jit_compound_index(
+    const ski::bc::IndexDesc *desc, value_t **indices, value_t *value,
     value_t **base_slot, int op, uint64_t packed_loc);
-SKEIN_JIT_SYSV value_t *skein_jit_incdec_index(
-    const skein::bc::IndexDesc *desc, value_t **indices, int delta,
+SKI_JIT_SYSV value_t *ski_jit_incdec_index(
+    const ski::bc::IndexDesc *desc, value_t **indices, int delta,
     int prefix, value_t **base_slot, uint64_t packed_loc);
-SKEIN_JIT_SYSV int skein_jit_enter(skein::jit::thread_state *ts, function_def *def);
-SKEIN_JIT_SYSV void skein_jit_leave(skein::jit::thread_state *ts);
-SKEIN_JIT_SYSV void skein_jit_cleanup(skein::jit::thread_state *ts, value_t **values,
+SKI_JIT_SYSV int ski_jit_enter(ski::jit::thread_state *ts, function_def *def);
+SKI_JIT_SYSV void ski_jit_leave(ski::jit::thread_state *ts);
+SKI_JIT_SYSV void ski_jit_cleanup(ski::jit::thread_state *ts, value_t **values,
                        uint32_t count);
-SKEIN_JIT_SYSV int skein_jit_check_interrupt();
+SKI_JIT_SYSV int ski_jit_check_interrupt();
 }
 
 namespace {
 
-using skein::jit::internal::read_bool_env;
+using ski::jit::internal::read_bool_env;
 
 struct JitRuntimeState {
     asmjit::JitRuntime runtime;
@@ -307,17 +307,17 @@ constexpr int kHeaderSize = 72;
 #endif
 
 int slot_op_char(uint8_t opcode) {
-    switch (static_cast<skein::bc::Op>(opcode)) {
-        case skein::bc::Op::Add: return '+';
-        case skein::bc::Op::Sub: return '-';
-        case skein::bc::Op::Mul: return '*';
-        case skein::bc::Op::Div: return '/';
-        case skein::bc::Op::Mod: return '%';
-        case skein::bc::Op::BitAnd: return '&';
-        case skein::bc::Op::BitOr: return '|';
-        case skein::bc::Op::BitXor: return '^';
-        case skein::bc::Op::Shl: return 's';
-        case skein::bc::Op::Shr: return 'r';
+    switch (static_cast<ski::bc::Op>(opcode)) {
+        case ski::bc::Op::Add: return '+';
+        case ski::bc::Op::Sub: return '-';
+        case ski::bc::Op::Mul: return '*';
+        case ski::bc::Op::Div: return '/';
+        case ski::bc::Op::Mod: return '%';
+        case ski::bc::Op::BitAnd: return '&';
+        case ski::bc::Op::BitOr: return '|';
+        case ski::bc::Op::BitXor: return '^';
+        case ski::bc::Op::Shl: return 's';
+        case ski::bc::Op::Shr: return 'r';
         default: return 0;
     }
 }
@@ -332,18 +332,18 @@ bool is_binary_op_char(int op) {
     }
 }
 
-uint64_t pack_loc(const skein::bc::SourceLoc &loc) {
+uint64_t pack_loc(const ski::bc::SourceLoc &loc) {
     return (static_cast<uint64_t>(static_cast<uint32_t>(loc.line)) << 32) |
            static_cast<uint32_t>(loc.column);
 }
 
 } // namespace
 
-namespace skein {
+namespace ski {
 namespace jit {
 
 struct JitCode {
-    const skein::bc::Proto *proto = nullptr;
+    const ski::bc::Proto *proto = nullptr;
     asmjit::JitRuntime *runtime = nullptr;
     void (*entry)() = nullptr;
     size_t size = 0;
@@ -360,7 +360,7 @@ bind_frame_fn g_bind_frame = nullptr;
 direct_fn g_direct = nullptr;
 /*
  * The VM bridge installs the cached method dispatcher at runtime.  Keeping it
- * behind a callback lets libskein_jit stay independent of the interpreter
+ * behind a callback lets libski_jit stay independent of the interpreter
  * layer that owns struct/type metadata.
  */
 invoke_method_cached_fn g_invoke_method_cached = nullptr;
@@ -391,7 +391,7 @@ invoke_method_cached_fn invoke_method_cached() {
     return g_invoke_method_cached;
 }
 value_t *method_fallback_marker() {
-    return reinterpret_cast<value_t *>(&skein_jit_method_fallback_marker);
+    return reinterpret_cast<value_t *>(&ski_jit_method_fallback_marker);
 }
 void set_generator_test(generator_test_fn fn) { g_generator_test = fn; }
 generator_test_fn generator_test() { return g_generator_test; }
@@ -411,7 +411,7 @@ bool available() {
     return state != 0;
 }
 
-bool can_compile(const skein::bc::Proto &proto, bool top_level,
+bool can_compile(const ski::bc::Proto &proto, bool top_level,
                  bool pattern_frame) {
     auto reject = [&](const char *why) {
         if (read_bool_env("SKI_JIT_DEBUG", false))
@@ -458,47 +458,47 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
         return reject("frame too large");
 
     for (size_t pc = 0; pc < proto.code.size(); ++pc) {
-        const skein::bc::Instr &ins = proto.code[pc];
-        switch (static_cast<skein::bc::Op>(ins.op)) {
-            case skein::bc::Op::Nop:
-            case skein::bc::Op::LoadNull:
-            case skein::bc::Op::Add:
-            case skein::bc::Op::Sub:
-            case skein::bc::Op::Mul:
-            case skein::bc::Op::Div:
-            case skein::bc::Op::Mod:
-            case skein::bc::Op::BitAnd:
-            case skein::bc::Op::BitOr:
-            case skein::bc::Op::BitXor:
-            case skein::bc::Op::Shl:
-            case skein::bc::Op::Shr:
-            case skein::bc::Op::Neg:
-            case skein::bc::Op::Not:
-            case skein::bc::Op::BitNot:
-            case skein::bc::Op::Jump:
-            case skein::bc::Op::JumpIfFalse:
-            case skein::bc::Op::JumpIfTrue:
-            case skein::bc::Op::CmpJump:
-            case skein::bc::Op::CmpEq:
-            case skein::bc::Op::CmpNe:
-            case skein::bc::Op::CmpLt:
-            case skein::bc::Op::CmpLe:
-            case skein::bc::Op::CmpGt:
-            case skein::bc::Op::CmpGe:
+        const ski::bc::Instr &ins = proto.code[pc];
+        switch (static_cast<ski::bc::Op>(ins.op)) {
+            case ski::bc::Op::Nop:
+            case ski::bc::Op::LoadNull:
+            case ski::bc::Op::Add:
+            case ski::bc::Op::Sub:
+            case ski::bc::Op::Mul:
+            case ski::bc::Op::Div:
+            case ski::bc::Op::Mod:
+            case ski::bc::Op::BitAnd:
+            case ski::bc::Op::BitOr:
+            case ski::bc::Op::BitXor:
+            case ski::bc::Op::Shl:
+            case ski::bc::Op::Shr:
+            case ski::bc::Op::Neg:
+            case ski::bc::Op::Not:
+            case ski::bc::Op::BitNot:
+            case ski::bc::Op::Jump:
+            case ski::bc::Op::JumpIfFalse:
+            case ski::bc::Op::JumpIfTrue:
+            case ski::bc::Op::CmpJump:
+            case ski::bc::Op::CmpEq:
+            case ski::bc::Op::CmpNe:
+            case ski::bc::Op::CmpLt:
+            case ski::bc::Op::CmpLe:
+            case ski::bc::Op::CmpGt:
+            case ski::bc::Op::CmpGe:
                 break;
-            case skein::bc::Op::LoadParam:
+            case ski::bc::Op::LoadParam:
                 if (ins.b >= proto.nparams)
                     return reject("parameter index");
                 break;
-            case skein::bc::Op::CompoundParam:
+            case ski::bc::Op::CompoundParam:
                 if (ins.b >= proto.nparams || !is_binary_op_char(ins.flags))
                     return reject("compound parameter");
                 break;
-            case skein::bc::Op::IncDecParam:
+            case ski::bc::Op::IncDecParam:
                 if (ins.b >= proto.nparams)
                     return reject("incdec parameter");
                 break;
-            case skein::bc::Op::Call:
+            case ski::bc::Op::Call:
                 /* `launch f()` uses flags & 1 to start a new fiber.  The JIT
                  * call helpers do not implement fiber launch, so compiling
                  * such a call would invoke the callee synchronously in the
@@ -508,17 +508,17 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
                 if (ins.flags & 1)
                     return reject("fiber launch call");
                 break;
-            case skein::bc::Op::CallMethod:
+            case ski::bc::Op::CallMethod:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return reject("call-method constant");
                 break;
-            case skein::bc::Op::ListAppendSelf:
-            case skein::bc::Op::ListConcatSelf:
-            case skein::bc::Op::StringAppendSelf:
+            case ski::bc::Op::ListAppendSelf:
+            case ski::bc::Op::ListConcatSelf:
+            case ski::bc::Op::StringAppendSelf:
                 break;
-            case skein::bc::Op::TailCall:
+            case ski::bc::Op::TailCall:
                 /* Defensive: compile_call() never sets launch on a tail call,
                  * but the JIT call path is synchronous either way. */
                 if (ins.flags & 1)
@@ -526,131 +526,131 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
                 if (top_level)
                     return reject("top-level tail call");
                 break;
-            case skein::bc::Op::Return:
-            case skein::bc::Op::PushScope:
-            case skein::bc::Op::PopScope:
-            case skein::bc::Op::Pop:
-            case skein::bc::Op::Dup:
-            case skein::bc::Op::Fail:
-            case skein::bc::Op::Pass:
-            case skein::bc::Op::Recover:
-            case skein::bc::Op::CheckResult:
-            case skein::bc::Op::EnterHandlerBody:
-            case skein::bc::Op::LeaveHandlerBody:
-            case skein::bc::Op::PopHandler:
+            case ski::bc::Op::Return:
+            case ski::bc::Op::PushScope:
+            case ski::bc::Op::PopScope:
+            case ski::bc::Op::Pop:
+            case ski::bc::Op::Dup:
+            case ski::bc::Op::Fail:
+            case ski::bc::Op::Pass:
+            case ski::bc::Op::Recover:
+            case ski::bc::Op::CheckResult:
+            case ski::bc::Op::EnterHandlerBody:
+            case ski::bc::Op::LeaveHandlerBody:
+            case ski::bc::Op::PopHandler:
                 if (top_level &&
-                    static_cast<skein::bc::Op>(ins.op) ==
-                        skein::bc::Op::Return)
+                    static_cast<ski::bc::Op>(ins.op) ==
+                        ski::bc::Op::Return)
                     return reject("top-level return");
                 break;
-            case skein::bc::Op::PushFailHandler:
-            case skein::bc::Op::PushRecoverHandler:
+            case ski::bc::Op::PushFailHandler:
+            case ski::bc::Op::PushRecoverHandler:
                 if (ins.b >= proto.code.size())
                     return reject("handler target");
                 break;
-            case skein::bc::Op::BindName:
+            case ski::bc::Op::BindName:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return reject("bind name constant");
                 if (ins.a != UINT16_MAX && ins.a >= proto.slots.size())
                     return reject("bind name slot");
                 break;
-            case skein::bc::Op::BindFunc:
+            case ski::bc::Op::BindFunc:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return reject("bind func name");
                 break;
-            case skein::bc::Op::Import:
+            case ski::bc::Op::Import:
                 if (ins.a >= proto.imports.size())
                     return reject("import descriptor");
                 if (ins.b != UINT32_MAX && ins.b >= proto.slots.size())
                     return reject("import slot");
-                for (const skein::bc::ImportSelectionDesc &sel :
+                for (const ski::bc::ImportSelectionDesc &sel :
                      proto.imports[ins.a].selections)
                     if (sel.slot != UINT32_MAX &&
                         sel.slot >= proto.slots.size())
                         return reject("import selection slot");
                 break;
-            case skein::bc::Op::RuntimeError:
+            case ski::bc::Op::RuntimeError:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return reject("runtime-error message");
                 break;
-            case skein::bc::Op::DeferPush:
+            case ski::bc::Op::DeferPush:
                 if (ins.b >= proto.defer_protos.size())
                     return reject("defer descriptor");
                 break;
-            case skein::bc::Op::LoadConst:
+            case ski::bc::Op::LoadConst:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Value ||
+                        ski::bc::ConstantKind::Value ||
                     !proto.consts[ins.b].value)
                     return reject("load-const");
                 break;
-            case skein::bc::Op::LoadGlobal:
-            case skein::bc::Op::StoreGlobal:
+            case ski::bc::Op::LoadGlobal:
+            case ski::bc::Op::StoreGlobal:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return reject("global constant");
                 break;
-            case skein::bc::Op::CompoundGlobal:
+            case ski::bc::Op::CompoundGlobal:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name ||
+                        ski::bc::ConstantKind::Name ||
                     !is_binary_op_char(ins.flags))
                     return false;
                 break;
-            case skein::bc::Op::IncDecGlobal:
+            case ski::bc::Op::IncDecGlobal:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return false;
                 break;
-            case skein::bc::Op::LoadUpvalue:
-            case skein::bc::Op::StoreUpvalue:
+            case ski::bc::Op::LoadUpvalue:
+            case ski::bc::Op::StoreUpvalue:
                 if (ins.b >= proto.upvalues.size())
                     return false;
                 break;
-            case skein::bc::Op::CompoundUpvalue:
+            case ski::bc::Op::CompoundUpvalue:
                 if (ins.b >= proto.upvalues.size() ||
                     !is_binary_op_char(ins.flags))
                     return false;
                 break;
-            case skein::bc::Op::IncDecUpvalue:
+            case ski::bc::Op::IncDecUpvalue:
                 if (ins.b >= proto.upvalues.size())
                     return false;
                 break;
-            case skein::bc::Op::Closure:
+            case ski::bc::Op::Closure:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Function ||
+                        ski::bc::ConstantKind::Function ||
                     !proto.consts[ins.b].function)
                     return reject("closure constant");
                 break;
-            case skein::bc::Op::LoadSlot:
-            case skein::bc::Op::StoreSlot:
-            case skein::bc::Op::ClearSlot:
+            case ski::bc::Op::LoadSlot:
+            case ski::bc::Op::StoreSlot:
+            case ski::bc::Op::ClearSlot:
                 if (ins.b >= proto.slots.size())
                     return reject("slot index");
                 break;
-            case skein::bc::Op::CompoundSlot:
+            case ski::bc::Op::CompoundSlot:
                 if (ins.b >= proto.slots.size() ||
                     !is_binary_op_char(ins.flags))
                     return false;
                 break;
-            case skein::bc::Op::IncDecSlot:
+            case ski::bc::Op::IncDecSlot:
                 if (ins.b >= proto.slots.size())
                     return false;
                 break;
-            case skein::bc::Op::DefineSlot:
+            case ski::bc::Op::DefineSlot:
                 if (ins.b >= proto.slots.size() || (ins.flags & 1) == 0)
                     return reject("define slot");
                 break;
-            case skein::bc::Op::BinarySlots: {
+            case ski::bc::Op::BinarySlots: {
                 const uint32_t left = ins.a;
                 const uint32_t right = ins.b & 0xffffu;
                 const uint32_t dest = ins.b >> 16;
@@ -661,28 +661,28 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
                     return false;
                 break;
             }
-            case skein::bc::Op::BinarySlotConst:
+            case ski::bc::Op::BinarySlotConst:
                 if (ins.a >= proto.slots.size() ||
                     ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Value ||
+                        ski::bc::ConstantKind::Value ||
                     !proto.consts[ins.b].value ||
                     slot_op_char(ins.flags) == 0)
                     return false;
                 break;
-            case skein::bc::Op::NewList:
+            case ski::bc::Op::NewList:
                 if (proto.stack_depth[pc] < static_cast<int>(ins.b))
                     return false;
                 break;
-            case skein::bc::Op::NewDict:
+            case ski::bc::Op::NewDict:
                 if (proto.stack_depth[pc] <
                     static_cast<int>(ins.b) * 2)
                     return false;
                 break;
-            case skein::bc::Op::NewStruct: {
+            case ski::bc::Op::NewStruct: {
                 if (ins.b >= proto.constructs.size())
                     return false;
-                const skein::bc::ConstructDesc &desc =
+                const ski::bc::ConstructDesc &desc =
                     proto.constructs[ins.b];
                 const int depth = proto.stack_depth[pc];
                 if (depth < static_cast<int>(desc.fields.size()))
@@ -692,28 +692,28 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
                         return false;
                 break;
             }
-            case skein::bc::Op::GetFieldName:
+            case ski::bc::Op::GetFieldName:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return reject("field-name constant");
                 break;
-            case skein::bc::Op::GetFieldOrEnum:
+            case ski::bc::Op::GetFieldOrEnum:
                 if (ins.b >= proto.field_or_enum.size())
                     return reject("field-or-enum descriptor");
                 break;
-            case skein::bc::Op::GetIndexCached:
+            case ski::bc::Op::GetIndexCached:
                 if (ins.b >= proto.index_read_ic.size())
                     return reject("index-read descriptor");
                 break;
-            case skein::bc::Op::GetIndexBaseCached: {
+            case ski::bc::Op::GetIndexBaseCached: {
                 if (ins.b >= proto.index_ops.size())
                     return reject("index-read-base descriptor");
-                const skein::bc::IndexDesc &desc =
+                const ski::bc::IndexDesc &desc =
                     proto.index_ops[ins.b];
                 if (desc.fields.size() != 1)
                     return reject("index-read-base fields");
-                using skein::bc::IndexBaseKind;
+                using ski::bc::IndexBaseKind;
                 if (desc.base_kind == IndexBaseKind::Slot ||
                     desc.base_kind == IndexBaseKind::Param) {
                     const size_t limit =
@@ -731,26 +731,26 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
                 if (desc.const_key != UINT32_MAX) {
                     if (desc.const_key >= proto.consts.size() ||
                         proto.consts[desc.const_key].kind !=
-                            skein::bc::ConstantKind::Value ||
+                            ski::bc::ConstantKind::Value ||
                         !proto.consts[desc.const_key].value)
                         return reject("index-read-base key");
                 }
                 break;
             }
-            case skein::bc::Op::AssignIndex:
-            case skein::bc::Op::CompoundIndex:
-            case skein::bc::Op::IncDecIndex: {
+            case ski::bc::Op::AssignIndex:
+            case ski::bc::Op::CompoundIndex:
+            case ski::bc::Op::IncDecIndex: {
                 if (ins.b >= proto.index_ops.size())
                     return reject("index-write descriptor");
-                if (static_cast<skein::bc::Op>(ins.op) ==
-                        skein::bc::Op::CompoundIndex &&
+                if (static_cast<ski::bc::Op>(ins.op) ==
+                        ski::bc::Op::CompoundIndex &&
                     !is_binary_op_char(ins.flags))
                     return reject("compound index operator");
-                const skein::bc::IndexDesc &desc =
+                const ski::bc::IndexDesc &desc =
                     proto.index_ops[ins.b];
                 if (desc.fields.empty())
                     return reject("index-write fields");
-                using skein::bc::IndexBaseKind;
+                using ski::bc::IndexBaseKind;
                 if (desc.base_kind == IndexBaseKind::Slot ||
                     desc.base_kind == IndexBaseKind::Param) {
                     const size_t limit =
@@ -768,47 +768,47 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
                 }
                 break;
             }
-            case skein::bc::Op::LoadName:
-            case skein::bc::Op::StoreName:
+            case ski::bc::Op::LoadName:
+            case ski::bc::Op::StoreName:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return reject("name constant");
                 break;
-            case skein::bc::Op::CompoundName:
+            case ski::bc::Op::CompoundName:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name ||
+                        ski::bc::ConstantKind::Name ||
                     !is_binary_op_char(ins.flags))
                     return false;
                 break;
-            case skein::bc::Op::IncDecName:
-            case skein::bc::Op::CheckRedefine:
+            case ski::bc::Op::IncDecName:
+            case ski::bc::Op::CheckRedefine:
                 if (ins.b >= proto.consts.size() ||
                     proto.consts[ins.b].kind !=
-                        skein::bc::ConstantKind::Name)
+                        ski::bc::ConstantKind::Name)
                     return false;
                 break;
-            case skein::bc::Op::DefineName:
+            case ski::bc::Op::DefineName:
                 if (ins.b >= proto.decls.size() || (ins.flags & 1) == 0)
                     return false;
                 break;
-            case skein::bc::Op::IterNew:
-            case skein::bc::Op::IterEnd: {
+            case ski::bc::Op::IterNew:
+            case ski::bc::Op::IterEnd: {
                 if (ins.a >= proto.iters.size())
                     return reject("iterator index");
-                const skein::bc::IterDesc &desc = proto.iters[ins.a];
+                const ski::bc::IterDesc &desc = proto.iters[ins.a];
                 if (desc.key_slot >= proto.slots.size())
                     return reject("iterator key slot");
                 if (desc.two_vars && desc.value_slot >= proto.slots.size())
                     return reject("iterator value slot");
                 break;
             }
-            case skein::bc::Op::IterNext: {
+            case ski::bc::Op::IterNext: {
                 if (ins.a >= proto.iters.size() ||
                     ins.b > proto.code.size())
                     return reject("iterator target");
-                const skein::bc::IterDesc &desc = proto.iters[ins.a];
+                const ski::bc::IterDesc &desc = proto.iters[ins.a];
                 if (desc.key_slot >= proto.slots.size())
                     return reject("iterator key slot");
                 if (desc.two_vars && desc.value_slot >= proto.slots.size())
@@ -818,8 +818,8 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
             default:
                 if (read_bool_env("SKI_JIT_DEBUG", false))
                     std::fprintf(stderr, "[jit] unsupported op %s in %s\n",
-                                 skein::bc::op_name(
-                                     static_cast<skein::bc::Op>(ins.op)),
+                                 ski::bc::op_name(
+                                     static_cast<ski::bc::Op>(ins.op)),
                                  proto.name.empty() ? "<anonymous>"
                                                     : proto.name.c_str());
                 return false;
@@ -828,7 +828,7 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
     return true;
 }
 
-JitCode *compile(const skein::bc::Proto &proto, bool top_level,
+JitCode *compile(const ski::bc::Proto &proto, bool top_level,
                  bool pattern_frame) {
     if (!available() || !can_compile(proto, top_level, pattern_frame))
         return nullptr;
@@ -859,10 +859,10 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
     std::vector<int> handler_depths;
     std::vector<asmjit::Label> handler_dispatch;
     for (size_t pc = 0; pc < proto.code.size(); ++pc) {
-        const skein::bc::Instr &ins = proto.code[pc];
-        const skein::bc::Op op = static_cast<skein::bc::Op>(ins.op);
-        if (op != skein::bc::Op::PushFailHandler &&
-            op != skein::bc::Op::PushRecoverHandler)
+        const ski::bc::Instr &ins = proto.code[pc];
+        const ski::bc::Op op = static_cast<ski::bc::Op>(ins.op);
+        if (op != ski::bc::Op::PushFailHandler &&
+            op != ski::bc::Op::PushRecoverHandler)
             continue;
         if (std::find(handler_targets.begin(), handler_targets.end(),
                       ins.b) != handler_targets.end())
@@ -886,16 +886,16 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
      */
     std::vector<bool> poll_at(labels.size(), false);
     for (size_t pc = 0; pc < proto.code.size(); ++pc) {
-        const skein::bc::Instr &ins = proto.code[pc];
-        switch (static_cast<skein::bc::Op>(ins.op)) {
-            case skein::bc::Op::Jump:
-            case skein::bc::Op::CmpJump:
-            case skein::bc::Op::JumpIfFalse:
-            case skein::bc::Op::JumpIfTrue:
+        const ski::bc::Instr &ins = proto.code[pc];
+        switch (static_cast<ski::bc::Op>(ins.op)) {
+            case ski::bc::Op::Jump:
+            case ski::bc::Op::CmpJump:
+            case ski::bc::Op::JumpIfFalse:
+            case ski::bc::Op::JumpIfTrue:
                 if (ins.b < labels.size() && ins.b <= pc)
                     poll_at[ins.b] = true;
                 break;
-            case skein::bc::Op::TailCall:
+            case ski::bc::Op::TailCall:
                 if (!proto.code.empty())
                     poll_at[0] = true;
                 break;
@@ -974,7 +974,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                   static_cast<int>(offsetof(int_value_t, interned))),
               asmjit::imm(0));
         a.jne(skip);
-        call_addr(fn_address(&skein_jit_free));
+        call_addr(fn_address(&ski_jit_free));
         a.bind(skip);
         clear_slot(depth);
     };
@@ -1034,7 +1034,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
     a.mov(asmjit::x86::rsi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
-    call_addr(fn_address(&skein_jit_enter));
+    call_addr(fn_address(&ski_jit_enter));
     a.test(asmjit::x86::eax, asmjit::x86::eax);
     a.jz(abort_label);
     if (pattern_frame) {
@@ -1043,12 +1043,12 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
         a.lea(asmjit::x86::rsi,
               asmjit::x86::ptr(asmjit::x86::rbp, -values_low));
         a.mov(asmjit::x86::edx, asmjit::imm(proto.nparams));
-        call_addr(fn_address(&skein_jit_bind_patterns));
+        call_addr(fn_address(&ski_jit_bind_patterns));
         a.test(asmjit::x86::eax, asmjit::x86::eax);
         a.jz(abort_label);
         a.mov(asmjit::x86::rdi,
               asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-        call_addr(fn_address(&skein_jit_frame_scope_pushed));
+        call_addr(fn_address(&ski_jit_frame_scope_pushed));
     } else if ((proto.has_closures || proto.uses_names ||
                 proto.uses_handlers) &&
                !top_level) {
@@ -1057,32 +1057,32 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
          * code deliberately runs in the global scope. */
         a.mov(asmjit::x86::rdi,
               asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
-        call_addr(fn_address(&skein_jit_push_frame_scope));
+        call_addr(fn_address(&ski_jit_push_frame_scope));
         a.mov(asmjit::x86::rdi,
               asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-        call_addr(fn_address(&skein_jit_frame_scope_pushed));
+        call_addr(fn_address(&ski_jit_frame_scope_pushed));
     }
     a.mov(asmjit::x86::rdi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-    call_addr(fn_address(&skein_jit_push_cell_mark));
+    call_addr(fn_address(&ski_jit_push_cell_mark));
     a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp, -kCellMarkOff),
           asmjit::x86::rax);
     a.mov(asmjit::x86::rdi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-    call_addr(fn_address(&skein_jit_push_handler_mark));
+    call_addr(fn_address(&ski_jit_push_handler_mark));
     a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp, -kHandlerMarkOff),
           asmjit::x86::rax);
     if (proto.uses_defers) {
         a.mov(asmjit::x86::rdi,
               asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-        call_addr(fn_address(&skein_jit_enter_defer_frame));
+        call_addr(fn_address(&ski_jit_enter_defer_frame));
     }
     a.mov(asmjit::x86::rdi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
     a.lea(asmjit::x86::rsi,
           asmjit::x86::ptr(asmjit::x86::rbp, -values_low));
     a.mov(asmjit::x86::edx, asmjit::imm(value_count));
-    call_addr(fn_address(&skein_jit_push_roots));
+    call_addr(fn_address(&ski_jit_push_roots));
     a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp, -kRootMarkOff),
           asmjit::x86::rax);
     a.jmp(proto.code.empty() ? end_label : labels[0]);
@@ -1090,7 +1090,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
     for (size_t pc = 0; pc < proto.code.size(); ++pc) {
         a.bind(labels[pc]);
         if (poll_at[pc]) {
-            call_addr(fn_address(&skein_jit_check_interrupt));
+            call_addr(fn_address(&ski_jit_check_interrupt));
             a.test(asmjit::x86::eax, asmjit::x86::eax);
             a.jnz(abort_label);
         }
@@ -1098,21 +1098,21 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
         if (depth < 0)
             continue;
 
-        const skein::bc::Instr &ins = proto.code[pc];
-        const skein::bc::SourceLoc loc =
+        const ski::bc::Instr &ins = proto.code[pc];
+        const ski::bc::SourceLoc loc =
             pc < proto.locs.size() ? proto.locs[pc]
-                                   : skein::bc::SourceLoc();
-        switch (static_cast<skein::bc::Op>(ins.op)) {
-            case skein::bc::Op::Nop:
+                                   : ski::bc::SourceLoc();
+        switch (static_cast<ski::bc::Op>(ins.op)) {
+            case ski::bc::Op::Nop:
                 break;
 
-            case skein::bc::Op::LoadNull:
-                call_addr(fn_address(&skein_jit_null));
+            case ski::bc::Op::LoadNull:
+                call_addr(fn_address(&ski_jit_null));
                 push_reg(depth, asmjit::x86::rax);
                 break;
 
-            case skein::bc::Op::LoadConst: {
-                const skein::bc::Constant &constant = proto.consts[ins.b];
+            case ski::bc::Op::LoadConst: {
+                const ski::bc::Constant &constant = proto.consts[ins.b];
                 const value_t *value = constant.value.get();
                 bool shared_singleton = false;
                 if (value) {
@@ -1130,7 +1130,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 } else {
                     a.mov(asmjit::x86::rdi,
                           asmjit::imm(fn_address(value)));
-                    call_addr(fn_address(&skein_jit_dup));
+                    call_addr(fn_address(&ski_jit_dup));
                     push_reg(depth, asmjit::x86::rax);
                     a.test(asmjit::x86::rax, asmjit::x86::rax);
                     a.jz(abort_label);
@@ -1138,7 +1138,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::LoadParam: {
+            case ski::bc::Op::LoadParam: {
                 const asmjit::Label slow_load = a.new_label();
                 const asmjit::Label load_done = a.new_label();
                 a.mov(asmjit::x86::rax,
@@ -1161,7 +1161,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              param_off(ins.b)));
-                call_addr(fn_address(&skein_jit_dup));
+                call_addr(fn_address(&ski_jit_dup));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
@@ -1169,32 +1169,32 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::LoadGlobal:
+            case ski::bc::Op::LoadGlobal:
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.a));
                 a.mov(asmjit::x86::edx, asmjit::imm(ins.b));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_load_global));
+                call_addr(fn_address(&ski_jit_load_global));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::LoadName:
+            case ski::bc::Op::LoadName:
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.b));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_load_name));
+                call_addr(fn_address(&ski_jit_load_name));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::StoreName: {
+            case ski::bc::Op::StoreName: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
@@ -1204,7 +1204,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_store_name));
+                call_addr(fn_address(&ski_jit_store_name));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1212,7 +1212,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::CompoundName: {
+            case ski::bc::Op::CompoundName: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
@@ -1222,7 +1222,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(ins.flags));
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_compound_name));
+                call_addr(fn_address(&ski_jit_compound_name));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1230,7 +1230,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::IncDecName:
+            case ski::bc::Op::IncDecName:
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.b));
@@ -1238,23 +1238,23 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::ecx,
                       asmjit::imm((ins.flags & 1) ? 1 : 0));
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_incdec_name));
+                call_addr(fn_address(&ski_jit_incdec_name));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::CheckRedefine:
+            case ski::bc::Op::CheckRedefine:
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.b));
                 a.mov(asmjit::x86::rdx, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_check_redefine));
+                call_addr(fn_address(&ski_jit_check_redefine));
                 a.test(asmjit::x86::eax, asmjit::x86::eax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::DefineName: {
+            case ski::bc::Op::DefineName: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
@@ -1263,7 +1263,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::rcx, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_define_name));
+                call_addr(fn_address(&ski_jit_define_name));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1271,7 +1271,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::IterNew: {
+            case ski::bc::Op::IterNew: {
                 const int value_depth = depth - 1;
                 const uint32_t desc_index = ins.a;
                 a.lea(asmjit::x86::rdi,
@@ -1288,16 +1288,16 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_iter_new));
+                call_addr(fn_address(&ski_jit_iter_new));
                 clear_slot(value_depth);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::IterNext: {
+            case ski::bc::Op::IterNext: {
                 const uint32_t desc_index = ins.a;
-                const skein::bc::IterDesc &desc = proto.iters[desc_index];
+                const ski::bc::IterDesc &desc = proto.iters[desc_index];
                 a.lea(asmjit::x86::rdi,
                       asmjit::x86::ptr(
                           asmjit::x86::rbp,
@@ -1318,14 +1318,14 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::r8,
                       asmjit::imm(fn_address(&desc)));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_iter_next));
+                call_addr(fn_address(&ski_jit_iter_next));
                 a.test(asmjit::x86::eax, asmjit::x86::eax);
                 a.js(abort_label);
                 a.jnz(target_label(ins.b));
                 break;
             }
 
-            case skein::bc::Op::IterEnd:
+            case ski::bc::Op::IterEnd:
                 a.lea(asmjit::x86::rdi,
                       asmjit::x86::ptr(
                           asmjit::x86::rbp,
@@ -1334,10 +1334,10 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.lea(asmjit::x86::rsi,
                       asmjit::x86::ptr(asmjit::x86::rbp,
                                        iter_state_off(ins.a)));
-                call_addr(fn_address(&skein_jit_iter_end));
+                call_addr(fn_address(&ski_jit_iter_end));
                 break;
 
-            case skein::bc::Op::StoreGlobal: {
+            case ski::bc::Op::StoreGlobal: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
@@ -1348,7 +1348,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r9d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_store_global));
+                call_addr(fn_address(&ski_jit_store_global));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1356,7 +1356,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::CompoundGlobal: {
+            case ski::bc::Op::CompoundGlobal: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
@@ -1367,7 +1367,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::r8d, asmjit::imm(ins.flags));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_compound_global));
+                call_addr(fn_address(&ski_jit_compound_global));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1375,7 +1375,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::IncDecGlobal:
+            case ski::bc::Op::IncDecGlobal:
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.a));
@@ -1385,13 +1385,13 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::r8d,
                       asmjit::imm((ins.flags & 1) ? 1 : 0));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_incdec_global));
+                call_addr(fn_address(&ski_jit_incdec_global));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::Closure: {
+            case ski::bc::Op::Closure: {
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
                 a.mov(asmjit::x86::rsi,
@@ -1402,26 +1402,26 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.lea(asmjit::x86::r8,
                       asmjit::x86::ptr(asmjit::x86::rbp, -values_low));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_closure));
+                call_addr(fn_address(&ski_jit_closure));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::LoadUpvalue:
+            case ski::bc::Op::LoadUpvalue:
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.b));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_load_upvalue));
+                call_addr(fn_address(&ski_jit_load_upvalue));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::StoreUpvalue: {
+            case ski::bc::Op::StoreUpvalue: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
@@ -1431,7 +1431,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_store_upvalue));
+                call_addr(fn_address(&ski_jit_store_upvalue));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1439,7 +1439,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::CompoundUpvalue: {
+            case ski::bc::Op::CompoundUpvalue: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
@@ -1450,7 +1450,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r9d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_compound_upvalue));
+                call_addr(fn_address(&ski_jit_compound_upvalue));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1458,7 +1458,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::IncDecUpvalue:
+            case ski::bc::Op::IncDecUpvalue:
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.b));
@@ -1467,26 +1467,26 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::imm((ins.flags & 1) ? 1 : 0));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r9d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_incdec_upvalue));
+                call_addr(fn_address(&ski_jit_incdec_upvalue));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::LoadSlot: {
+            case ski::bc::Op::LoadSlot: {
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              slot_off(ins.b)));
                 a.mov(asmjit::x86::esi, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_load_slot));
+                call_addr(fn_address(&ski_jit_load_slot));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::DefineSlot: {
+            case ski::bc::Op::DefineSlot: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto.slots[ins.b])));
@@ -1498,7 +1498,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                        slot_off(ins.b)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_define_slot));
+                call_addr(fn_address(&ski_jit_define_slot));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1506,7 +1506,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::StoreSlot: {
+            case ski::bc::Op::StoreSlot: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto.slots[ins.b])));
@@ -1518,7 +1518,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                        slot_off(ins.b)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_store_slot));
+                call_addr(fn_address(&ski_jit_store_slot));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1526,7 +1526,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::CompoundSlot: {
+            case ski::bc::Op::CompoundSlot: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto.slots[ins.b])));
@@ -1538,7 +1538,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                        slot_off(ins.b)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(ins.flags));
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_compound_slot));
+                call_addr(fn_address(&ski_jit_compound_slot));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1546,7 +1546,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::IncDecSlot:
+            case ski::bc::Op::IncDecSlot:
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto.slots[ins.b])));
                 a.lea(asmjit::x86::rsi,
@@ -1557,13 +1557,13 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::ecx,
                       asmjit::imm((ins.flags & 1) ? 1 : 0));
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_incdec_slot));
+                call_addr(fn_address(&ski_jit_incdec_slot));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::CompoundParam: {
+            case ski::bc::Op::CompoundParam: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
@@ -1576,7 +1576,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                        param_off(ins.b)));
                 a.mov(asmjit::x86::r8d, asmjit::imm(ins.flags));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_compound_param));
+                call_addr(fn_address(&ski_jit_compound_param));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1584,7 +1584,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::IncDecParam:
+            case ski::bc::Op::IncDecParam:
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.b));
@@ -1596,22 +1596,22 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::ptr(asmjit::x86::rbp,
                                        param_off(ins.b)));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_incdec_param));
+                call_addr(fn_address(&ski_jit_incdec_param));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
 
-            case skein::bc::Op::ClearSlot:
+            case ski::bc::Op::ClearSlot:
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
                 a.lea(asmjit::x86::rsi,
                       asmjit::x86::ptr(asmjit::x86::rbp,
                                        slot_off(ins.b)));
-                call_addr(fn_address(&skein_jit_clear_slot));
+                call_addr(fn_address(&ski_jit_clear_slot));
                 break;
 
-            case skein::bc::Op::BinarySlots: {
+            case ski::bc::Op::BinarySlots: {
                 const uint32_t left = ins.a;
                 const uint32_t right = ins.b & 0xffffu;
                 const uint32_t dest = ins.b >> 16;
@@ -1629,14 +1629,14 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::r8d,
                       asmjit::imm(slot_op_char(ins.flags)));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_slot_binary));
+                call_addr(fn_address(&ski_jit_slot_binary));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::BinarySlotConst: {
+            case ski::bc::Op::BinarySlotConst: {
                 const uint32_t dest = ins.a;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -1652,14 +1652,14 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::r8d,
                       asmjit::imm(slot_op_char(ins.flags)));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_slot_binary_const));
+                call_addr(fn_address(&ski_jit_slot_binary_const));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::NewList: {
+            case ski::bc::Op::NewList: {
                 const int count = static_cast<int>(ins.b);
                 const int first = depth - count;
                 a.lea(asmjit::x86::rdi,
@@ -1670,7 +1670,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::imm(static_cast<uint32_t>(ins.flags & 1)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_new_list));
+                call_addr(fn_address(&ski_jit_new_list));
                 for (int i = first; i < depth; ++i)
                     clear_slot(i);
                 push_reg(first, asmjit::x86::rax);
@@ -1679,7 +1679,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::NewDict: {
+            case ski::bc::Op::NewDict: {
                 const int count = static_cast<int>(ins.b);
                 const int first = depth - count * 2;
                 a.lea(asmjit::x86::rdi,
@@ -1688,7 +1688,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::esi, asmjit::imm(count));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_new_dict));
+                call_addr(fn_address(&ski_jit_new_dict));
                 for (int i = first; i < depth; ++i)
                     clear_slot(i);
                 push_reg(first, asmjit::x86::rax);
@@ -1697,8 +1697,8 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::NewStruct: {
-                const skein::bc::ConstructDesc &desc =
+            case ski::bc::Op::NewStruct: {
+                const ski::bc::ConstructDesc &desc =
                     proto.constructs[ins.b];
                 const int count = static_cast<int>(desc.fields.size());
                 const int first = depth - count;
@@ -1707,7 +1707,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.lea(asmjit::x86::rsi,
                       asmjit::x86::ptr(asmjit::x86::rbp,
                                        stack_off(first)));
-                call_addr(fn_address(&skein_jit_new_struct));
+                call_addr(fn_address(&ski_jit_new_struct));
                 for (int i = first; i < depth; ++i)
                     clear_slot(i);
                 push_reg(first, asmjit::x86::rax);
@@ -1716,7 +1716,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::GetFieldName: {
+            case ski::bc::Op::GetFieldName: {
                 const int value_depth = depth - 1;
                 const std::string &name = proto.consts[ins.b].name;
                 a.mov(asmjit::x86::rdi,
@@ -1726,7 +1726,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::imm(fn_address(name.c_str())));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_get_field));
+                call_addr(fn_address(&ski_jit_get_field));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -1734,22 +1734,22 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::GetFieldOrEnum: {
-                const skein::bc::FieldOrEnumDesc &desc =
+            case ski::bc::Op::GetFieldOrEnum: {
+                const ski::bc::FieldOrEnumDesc &desc =
                     proto.field_or_enum[ins.b];
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&desc)));
                 a.mov(asmjit::x86::esi, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_get_field_or_enum));
+                call_addr(fn_address(&ski_jit_get_field_or_enum));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::GetIndexBaseCached: {
-                const skein::bc::IndexDesc &desc =
+            case ski::bc::Op::GetIndexBaseCached: {
+                const ski::bc::IndexDesc &desc =
                     proto.index_ops[ins.b];
                 const bool const_key = desc.const_key != UINT32_MAX;
                 const int key_depth = depth - 1;
@@ -1757,12 +1757,12 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&desc)));
                 switch (desc.base_kind) {
-                    case skein::bc::IndexBaseKind::Slot:
+                    case ski::bc::IndexBaseKind::Slot:
                         a.lea(asmjit::x86::rsi,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                slot_off(desc.base_index)));
                         break;
-                    case skein::bc::IndexBaseKind::Param:
+                    case ski::bc::IndexBaseKind::Param:
                         a.lea(asmjit::x86::rsi,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                param_off(desc.base_index)));
@@ -1788,7 +1788,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                     a.xor_(asmjit::x86::ecx, asmjit::x86::ecx);
                 }
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_get_index_base_cached));
+                call_addr(fn_address(&ski_jit_get_index_base_cached));
                 if (!const_key)
                     clear_slot(key_depth);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -1799,7 +1799,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::GetIndexCached: {
+            case ski::bc::Op::GetIndexCached: {
                 const int container_depth = depth - 2;
                 const int index_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
@@ -1813,7 +1813,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                           &proto.index_read_ic[ins.b])));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_get_index_cached));
+                call_addr(fn_address(&ski_jit_get_index_cached));
                 clear_slot(container_depth);
                 clear_slot(index_depth);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -1824,8 +1824,8 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::AssignIndex: {
-                const skein::bc::IndexDesc &desc =
+            case ski::bc::Op::AssignIndex: {
+                const ski::bc::IndexDesc &desc =
                     proto.index_ops[ins.b];
                 const int count = static_cast<int>(desc.fields.size());
                 const int value_depth = depth - count - 1;
@@ -1839,17 +1839,17 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
                 switch (desc.base_kind) {
-                    case skein::bc::IndexBaseKind::Slot:
+                    case ski::bc::IndexBaseKind::Slot:
                         a.lea(asmjit::x86::rcx,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                slot_off(desc.base_index)));
                         break;
-                    case skein::bc::IndexBaseKind::Param:
+                    case ski::bc::IndexBaseKind::Param:
                         a.lea(asmjit::x86::rcx,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                param_off(desc.base_index)));
                         break;
-                    case skein::bc::IndexBaseKind::Upvalue:
+                    case ski::bc::IndexBaseKind::Upvalue:
                         a.mov(asmjit::x86::rcx,
                               asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                                      -kDefOff));
@@ -1859,7 +1859,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                         break;
                 }
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_assign_index));
+                call_addr(fn_address(&ski_jit_assign_index));
                 for (int i = value_depth; i < depth; ++i)
                     clear_slot(i);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -1870,8 +1870,8 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::CompoundIndex: {
-                const skein::bc::IndexDesc &desc =
+            case ski::bc::Op::CompoundIndex: {
+                const ski::bc::IndexDesc &desc =
                     proto.index_ops[ins.b];
                 const int count = static_cast<int>(desc.fields.size());
                 const int value_depth = depth - count - 1;
@@ -1885,17 +1885,17 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
                 switch (desc.base_kind) {
-                    case skein::bc::IndexBaseKind::Slot:
+                    case ski::bc::IndexBaseKind::Slot:
                         a.lea(asmjit::x86::rcx,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                slot_off(desc.base_index)));
                         break;
-                    case skein::bc::IndexBaseKind::Param:
+                    case ski::bc::IndexBaseKind::Param:
                         a.lea(asmjit::x86::rcx,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                param_off(desc.base_index)));
                         break;
-                    case skein::bc::IndexBaseKind::Upvalue:
+                    case ski::bc::IndexBaseKind::Upvalue:
                         a.mov(asmjit::x86::rcx,
                               asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                                      -kDefOff));
@@ -1906,7 +1906,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 }
                 a.mov(asmjit::x86::r8d, asmjit::imm(ins.flags));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_compound_index));
+                call_addr(fn_address(&ski_jit_compound_index));
                 for (int i = value_depth; i < depth; ++i)
                     clear_slot(i);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -1917,8 +1917,8 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::IncDecIndex: {
-                const skein::bc::IndexDesc &desc =
+            case ski::bc::Op::IncDecIndex: {
+                const ski::bc::IndexDesc &desc =
                     proto.index_ops[ins.b];
                 const int count = static_cast<int>(desc.fields.size());
                 const int base_depth = depth - count;
@@ -1932,17 +1932,17 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::ecx,
                       asmjit::imm((ins.flags & 1) ? 1 : 0));
                 switch (desc.base_kind) {
-                    case skein::bc::IndexBaseKind::Slot:
+                    case ski::bc::IndexBaseKind::Slot:
                         a.lea(asmjit::x86::r8,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                slot_off(desc.base_index)));
                         break;
-                    case skein::bc::IndexBaseKind::Param:
+                    case ski::bc::IndexBaseKind::Param:
                         a.lea(asmjit::x86::r8,
                               asmjit::x86::ptr(asmjit::x86::rbp,
                                                param_off(desc.base_index)));
                         break;
-                    case skein::bc::IndexBaseKind::Upvalue:
+                    case ski::bc::IndexBaseKind::Upvalue:
                         a.mov(asmjit::x86::r8,
                               asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                                      -kDefOff));
@@ -1952,7 +1952,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                         break;
                 }
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_incdec_index));
+                call_addr(fn_address(&ski_jit_incdec_index));
                 for (int i = base_depth; i < depth; ++i)
                     clear_slot(i);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -1963,22 +1963,22 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::Neg:
-            case skein::bc::Op::Not:
-            case skein::bc::Op::BitNot: {
+            case ski::bc::Op::Neg:
+            case ski::bc::Op::Not:
+            case ski::bc::Op::BitNot: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::esi, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.column));
-                const skein::bc::Op unary =
-                    static_cast<skein::bc::Op>(ins.op);
-                uint64_t fn = unary == skein::bc::Op::Neg
-                                  ? fn_address(&skein_jit_neg)
-                                  : unary == skein::bc::Op::Not
-                                        ? fn_address(&skein_jit_not)
-                                        : fn_address(&skein_jit_bitnot);
+                const ski::bc::Op unary =
+                    static_cast<ski::bc::Op>(ins.op);
+                uint64_t fn = unary == ski::bc::Op::Neg
+                                  ? fn_address(&ski_jit_neg)
+                                  : unary == ski::bc::Op::Not
+                                        ? fn_address(&ski_jit_not)
+                                        : fn_address(&ski_jit_bitnot);
                 call_addr(fn);
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
@@ -1987,34 +1987,34 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::Dup: {
+            case ski::bc::Op::Dup: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
-                call_addr(fn_address(&skein_jit_dup));
+                call_addr(fn_address(&ski_jit_dup));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::CmpEq:
-            case skein::bc::Op::CmpNe:
-            case skein::bc::Op::CmpLt:
-            case skein::bc::Op::CmpLe:
-            case skein::bc::Op::CmpGt:
-            case skein::bc::Op::CmpGe: {
+            case ski::bc::Op::CmpEq:
+            case ski::bc::Op::CmpNe:
+            case ski::bc::Op::CmpLt:
+            case ski::bc::Op::CmpLe:
+            case ski::bc::Op::CmpGt:
+            case ski::bc::Op::CmpGe: {
                 const int left_depth = depth - 2;
                 const int right_depth = depth - 1;
                 int op = 4;
-                switch (static_cast<skein::bc::Op>(ins.op)) {
-                    case skein::bc::Op::CmpGt: op = 1; break;
-                    case skein::bc::Op::CmpLt: op = 2; break;
-                    case skein::bc::Op::CmpNe: op = 3; break;
-                    case skein::bc::Op::CmpEq: op = 4; break;
-                    case skein::bc::Op::CmpGe: op = 5; break;
-                    case skein::bc::Op::CmpLe: op = 6; break;
+                switch (static_cast<ski::bc::Op>(ins.op)) {
+                    case ski::bc::Op::CmpGt: op = 1; break;
+                    case ski::bc::Op::CmpLt: op = 2; break;
+                    case ski::bc::Op::CmpNe: op = 3; break;
+                    case ski::bc::Op::CmpEq: op = 4; break;
+                    case ski::bc::Op::CmpGe: op = 5; break;
+                    case ski::bc::Op::CmpLe: op = 6; break;
                     default: break;
                 }
                 a.mov(asmjit::x86::rdi, asmjit::imm(op));
@@ -2026,7 +2026,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(right_depth)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_compare_value));
+                call_addr(fn_address(&ski_jit_compare_value));
                 clear_slot(left_depth);
                 clear_slot(right_depth);
                 push_reg(left_depth, asmjit::x86::rax);
@@ -2035,16 +2035,16 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::Add:
-            case skein::bc::Op::Sub:
-            case skein::bc::Op::Mul:
-            case skein::bc::Op::Div:
-            case skein::bc::Op::Mod:
-            case skein::bc::Op::BitAnd:
-            case skein::bc::Op::BitOr:
-            case skein::bc::Op::BitXor:
-            case skein::bc::Op::Shl:
-            case skein::bc::Op::Shr: {
+            case ski::bc::Op::Add:
+            case ski::bc::Op::Sub:
+            case ski::bc::Op::Mul:
+            case ski::bc::Op::Div:
+            case ski::bc::Op::Mod:
+            case ski::bc::Op::BitAnd:
+            case ski::bc::Op::BitOr:
+            case ski::bc::Op::BitXor:
+            case ski::bc::Op::Shl:
+            case ski::bc::Op::Shr: {
                 const int left_depth = depth - 2;
                 const int right_depth = depth - 1;
                 const int op = slot_op_char(ins.op);
@@ -2100,7 +2100,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                     a.mov(asmjit::x86::rdi,
                           asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                                  -kResultOff));
-                    call_addr(fn_address(&skein_jit_int));
+                    call_addr(fn_address(&ski_jit_int));
                     a.mov(asmjit::x86::qword_ptr(
                               asmjit::x86::rbp, stack_off(left_depth)),
                           asmjit::x86::rax);
@@ -2120,7 +2120,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::edx, asmjit::imm(op));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_binary));
+                call_addr(fn_address(&ski_jit_binary));
                 clear_slot(right_depth);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(left_depth)),
@@ -2132,7 +2132,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::CmpJump: {
+            case ski::bc::Op::CmpJump: {
                 const int left_depth = depth - 2;
                 const int right_depth = depth - 1;
                 const int op = ins.flags & 0x7f;
@@ -2219,7 +2219,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::ptr(asmjit::x86::rbp, -kStatusOff));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r9d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_compare));
+                call_addr(fn_address(&ski_jit_compare));
                 clear_slot(left_depth);
                 clear_slot(right_depth);
                 a.cmp(asmjit::x86::dword_ptr(asmjit::x86::rbp,
@@ -2236,38 +2236,38 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::Jump:
+            case ski::bc::Op::Jump:
                 a.jmp(target_label(ins.b));
                 break;
 
-            case skein::bc::Op::JumpIfFalse:
-            case skein::bc::Op::JumpIfTrue: {
+            case ski::bc::Op::JumpIfFalse:
+            case ski::bc::Op::JumpIfTrue: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
-                call_addr(fn_address(&skein_jit_truthy));
+                call_addr(fn_address(&ski_jit_truthy));
                 clear_slot(value_depth);
                 a.test(asmjit::x86::al, asmjit::x86::al);
-                if (static_cast<skein::bc::Op>(ins.op) ==
-                    skein::bc::Op::JumpIfFalse)
+                if (static_cast<ski::bc::Op>(ins.op) ==
+                    ski::bc::Op::JumpIfFalse)
                     a.jz(target_label(ins.b));
                 else
                     a.jnz(target_label(ins.b));
                 break;
             }
 
-            case skein::bc::Op::Pop: {
+            case ski::bc::Op::Pop: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
-                call_addr(fn_address(&skein_jit_free));
+                call_addr(fn_address(&ski_jit_free));
                 clear_slot(value_depth);
                 break;
             }
 
-            case skein::bc::Op::Call: {
+            case ski::bc::Op::Call: {
                 const int argc = static_cast<int>(ins.b);
                 const int callee_depth = depth - argc - 1;
                 if (ins.flags & 4) {
@@ -2282,7 +2282,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                     a.mov(asmjit::x86::edx, asmjit::imm(argc));
                     a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                     a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                    call_addr(fn_address(&skein_jit_invoke_raw));
+                    call_addr(fn_address(&ski_jit_invoke_raw));
                     for (int i = callee_depth; i < depth; ++i)
                         clear_slot(i);
                     a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -2303,7 +2303,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                  */
                 a.mov(asmjit::x86::edi, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::esi, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_set_call_location));
+                call_addr(fn_address(&ski_jit_set_call_location));
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(callee_depth)));
@@ -2315,7 +2315,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
                 a.lea(asmjit::x86::r8,
                       asmjit::x86::ptr(asmjit::x86::rbp, -kDirectDefOff));
-                call_addr(fn_address(&skein_jit_direct_target));
+                call_addr(fn_address(&ski_jit_direct_target));
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(slow_call);
 
@@ -2349,7 +2349,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(callee_depth)));
-                call_addr(fn_address(&skein_jit_free));
+                call_addr(fn_address(&ski_jit_free));
                 for (int i = callee_depth; i < depth; ++i)
                     clear_slot(i);
                 a.mov(asmjit::x86::rax,
@@ -2358,9 +2358,9 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(callee_depth)),
                       asmjit::x86::rax);
-                /* The direct JIT-to-JIT path bypasses skein_jit_invoke(),
+                /* The direct JIT-to-JIT path bypasses ski_jit_invoke(),
                  * which polls after a call; keep interrupt handling equal. */
-                call_addr(fn_address(&skein_jit_check_interrupt));
+                call_addr(fn_address(&ski_jit_check_interrupt));
                 a.test(asmjit::x86::eax, asmjit::x86::eax);
                 a.jnz(abort_label);
                 a.mov(asmjit::x86::rax,
@@ -2380,7 +2380,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::edx, asmjit::imm(argc));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_invoke));
+                call_addr(fn_address(&ski_jit_invoke));
                 for (int i = callee_depth; i < depth; ++i)
                     clear_slot(i);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -2392,7 +2392,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::CallMethod: {
+            case ski::bc::Op::CallMethod: {
                 const int argc = static_cast<int>(ins.a);
                 const int receiver_depth = depth - argc - 1;
                 const std::string &method_name = proto.consts[ins.b].name;
@@ -2400,7 +2400,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 const asmjit::Label method_done = a.new_label();
                 a.mov(asmjit::x86::edi, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::esi, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_set_call_location));
+                call_addr(fn_address(&ski_jit_set_call_location));
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(receiver_depth)));
@@ -2414,10 +2414,10 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::imm(fn_address(&proto.call_method_ic[pc])));
                 a.mov(asmjit::x86::r9,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-                call_addr(fn_address(&skein_jit_invoke_method_cached));
+                call_addr(fn_address(&ski_jit_invoke_method_cached));
                 a.mov(asmjit::x86::r10,
                       asmjit::imm(fn_address(
-                          &skein_jit_method_fallback_marker)));
+                          &ski_jit_method_fallback_marker)));
                 a.cmp(asmjit::x86::rax, asmjit::x86::r10);
                 a.je(slow_method);
                 for (int i = receiver_depth; i < depth; ++i)
@@ -2439,7 +2439,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::ecx, asmjit::imm(argc));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r9d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_invoke_method));
+                call_addr(fn_address(&ski_jit_invoke_method));
                 for (int i = receiver_depth; i < depth; ++i)
                     clear_slot(i);
                 push_reg(receiver_depth, asmjit::x86::rax);
@@ -2449,7 +2449,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::ListAppendSelf: {
+            case ski::bc::Op::ListAppendSelf: {
                 const int argc = static_cast<int>(ins.a);
                 const int callee_depth = depth - argc - 2;
                 a.mov(asmjit::x86::rdi,
@@ -2464,7 +2464,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::ecx, asmjit::imm(argc));
                 a.mov(asmjit::x86::r8d, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::r9d, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_list_append_self));
+                call_addr(fn_address(&ski_jit_list_append_self));
                 for (int i = callee_depth; i < depth; ++i)
                     clear_slot(i);
                 push_reg(callee_depth, asmjit::x86::rax);
@@ -2473,7 +2473,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::ListConcatSelf: {
+            case ski::bc::Op::ListConcatSelf: {
                 const int left_depth = depth - 2;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -2483,7 +2483,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(left_depth + 1)));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_list_concat_self));
+                call_addr(fn_address(&ski_jit_list_concat_self));
                 clear_slot(left_depth);
                 clear_slot(left_depth + 1);
                 push_reg(left_depth, asmjit::x86::rax);
@@ -2492,7 +2492,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::StringAppendSelf: {
+            case ski::bc::Op::StringAppendSelf: {
                 const int left_depth = depth - 2;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -2502,7 +2502,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                                              stack_off(left_depth + 1)));
                 a.mov(asmjit::x86::edx, asmjit::imm(loc.line));
                 a.mov(asmjit::x86::ecx, asmjit::imm(loc.column));
-                call_addr(fn_address(&skein_jit_string_append_self));
+                call_addr(fn_address(&ski_jit_string_append_self));
                 clear_slot(left_depth);
                 clear_slot(left_depth + 1);
                 push_reg(left_depth, asmjit::x86::rax);
@@ -2511,7 +2511,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::TailCall: {
+            case ski::bc::Op::TailCall: {
                 const int argc = static_cast<int>(ins.b);
                 const int callee_depth = depth - argc - 1;
                 const asmjit::Label slow_tail = a.new_label();
@@ -2531,7 +2531,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                     a.mov(asmjit::x86::edx, asmjit::imm(argc));
                     a.mov(asmjit::x86::ecx, asmjit::imm(loc.line));
                     a.mov(asmjit::x86::r8d, asmjit::imm(loc.column));
-                    call_addr(fn_address(&skein_jit_invoke));
+                    call_addr(fn_address(&ski_jit_invoke));
                     for (int i = callee_depth; i < depth; ++i)
                         clear_slot(i);
                     a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -2560,7 +2560,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                           asmjit::x86::ptr(asmjit::x86::rbp,
                                            stack_off(depth - argc)));
                     a.mov(asmjit::x86::r9d, asmjit::imm(argc));
-                    call_addr(fn_address(&skein_jit_tail_self));
+                    call_addr(fn_address(&ski_jit_tail_self));
                     a.test(asmjit::x86::eax, asmjit::x86::eax);
                     a.jz(slow_tail);
                     for (int i = callee_depth; i < depth; ++i)
@@ -2578,7 +2578,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::ptr(asmjit::x86::rbp,
                                        stack_off(depth - argc)));
                 a.mov(asmjit::x86::ecx, asmjit::imm(argc));
-                call_addr(fn_address(&skein_jit_tail_request));
+                call_addr(fn_address(&ski_jit_tail_request));
                 for (int i = callee_depth; i < depth; ++i)
                     clear_slot(i);
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -2588,19 +2588,19 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::Fail: {
+            case ski::bc::Op::Fail: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::rsi, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_fail));
+                call_addr(fn_address(&ski_jit_fail));
                 clear_slot(value_depth);
                 a.jmp(abort_label);
                 break;
             }
 
-            case skein::bc::Op::Pass: {
+            case ski::bc::Op::Pass: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
@@ -2608,13 +2608,13 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(value_depth)));
                 a.mov(asmjit::x86::rdx, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_pass));
+                call_addr(fn_address(&ski_jit_pass));
                 clear_slot(value_depth);
                 a.jmp(abort_label);
                 break;
             }
 
-            case skein::bc::Op::Recover: {
+            case ski::bc::Op::Recover: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
@@ -2625,17 +2625,17 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              -kHandlerMarkOff));
                 a.mov(asmjit::x86::rcx, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_recover));
+                call_addr(fn_address(&ski_jit_recover));
                 clear_slot(value_depth);
                 a.jmp(abort_label);
                 break;
             }
 
-            case skein::bc::Op::PushFailHandler:
-            case skein::bc::Op::PushRecoverHandler: {
+            case ski::bc::Op::PushFailHandler:
+            case ski::bc::Op::PushRecoverHandler: {
                 const bool fail =
-                    static_cast<skein::bc::Op>(ins.op) ==
-                    skein::bc::Op::PushFailHandler;
+                    static_cast<ski::bc::Op>(ins.op) ==
+                    ski::bc::Op::PushFailHandler;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
                 a.mov(asmjit::x86::esi, asmjit::imm(fail ? 0 : 1));
@@ -2643,34 +2643,34 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::ecx, asmjit::imm(depth));
                 a.mov(asmjit::x86::r8d, asmjit::imm(ins.flags));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_push_handler));
+                call_addr(fn_address(&ski_jit_push_handler));
                 a.test(asmjit::x86::eax, asmjit::x86::eax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::PopHandler:
+            case ski::bc::Op::PopHandler:
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
                 a.mov(asmjit::x86::rsi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              -kHandlerMarkOff));
-                call_addr(fn_address(&skein_jit_pop_handler));
+                call_addr(fn_address(&ski_jit_pop_handler));
                 break;
 
-            case skein::bc::Op::EnterHandlerBody:
+            case ski::bc::Op::EnterHandlerBody:
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-                call_addr(fn_address(&skein_jit_enter_handler_body));
+                call_addr(fn_address(&ski_jit_enter_handler_body));
                 break;
 
-            case skein::bc::Op::LeaveHandlerBody:
+            case ski::bc::Op::LeaveHandlerBody:
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-                call_addr(fn_address(&skein_jit_leave_handler_body));
+                call_addr(fn_address(&ski_jit_leave_handler_body));
                 break;
 
-            case skein::bc::Op::CheckResult: {
+            case ski::bc::Op::CheckResult: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
@@ -2678,13 +2678,13 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::ptr(asmjit::x86::rbp,
                                        stack_off(value_depth)));
                 a.mov(asmjit::x86::rdx, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_check_result));
+                call_addr(fn_address(&ski_jit_check_result));
                 a.test(asmjit::x86::eax, asmjit::x86::eax);
                 a.jnz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::BindName: {
+            case ski::bc::Op::BindName: {
                 const int value_depth = depth - 1;
                 const std::string &name = proto.consts[ins.b].name;
                 a.mov(asmjit::x86::rdi,
@@ -2703,14 +2703,14 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::r8d,
                       asmjit::imm((ins.flags & 1) ? 1 : 0));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_bind_name));
+                call_addr(fn_address(&ski_jit_bind_name));
                 clear_slot(value_depth);
                 a.test(asmjit::x86::eax, asmjit::x86::eax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::DeferPush: {
+            case ski::bc::Op::DeferPush: {
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
                 a.mov(asmjit::x86::rsi,
@@ -2721,13 +2721,13 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::r8,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kDefOff));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_defer_push));
+                call_addr(fn_address(&ski_jit_defer_push));
                 a.test(asmjit::x86::eax, asmjit::x86::eax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::BindFunc: {
+            case ski::bc::Op::BindFunc: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
@@ -2740,7 +2740,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 a.mov(asmjit::x86::r8d,
                       asmjit::imm((ins.flags & 1) ? 1 : 0));
                 a.mov(asmjit::x86::r9, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_bind_func));
+                call_addr(fn_address(&ski_jit_bind_func));
                 clear_slot(value_depth);
                 push_reg(value_depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
@@ -2748,7 +2748,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::Import: {
+            case ski::bc::Op::Import: {
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(&proto)));
                 a.mov(asmjit::x86::esi, asmjit::imm(ins.a));
@@ -2760,24 +2760,24 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                     a.xor_(asmjit::x86::edx, asmjit::x86::edx);
                 a.mov(asmjit::x86::ecx, asmjit::imm(ins.b));
                 a.mov(asmjit::x86::r8, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_import));
+                call_addr(fn_address(&ski_jit_import));
                 push_reg(depth, asmjit::x86::rax);
                 a.test(asmjit::x86::rax, asmjit::x86::rax);
                 a.jz(abort_label);
                 break;
             }
 
-            case skein::bc::Op::RuntimeError: {
+            case ski::bc::Op::RuntimeError: {
                 const std::string &message = proto.consts[ins.b].name;
                 a.mov(asmjit::x86::rdi,
                       asmjit::imm(fn_address(message.c_str())));
                 a.mov(asmjit::x86::rsi, asmjit::imm(pack_loc(loc)));
-                call_addr(fn_address(&skein_jit_runtime_error));
+                call_addr(fn_address(&ski_jit_runtime_error));
                 a.jmp(abort_label);
                 break;
             }
 
-            case skein::bc::Op::Return: {
+            case ski::bc::Op::Return: {
                 const int value_depth = depth - 1;
                 a.mov(asmjit::x86::rax,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp,
@@ -2790,27 +2790,27 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
 
-            case skein::bc::Op::PushScope:
+            case ski::bc::Op::PushScope:
                 if (proto.uses_names || proto.uses_handlers)
-                    call_addr(fn_address(&skein_jit_push_scope));
+                    call_addr(fn_address(&ski_jit_push_scope));
                 if (proto.uses_defers) {
                     a.mov(asmjit::x86::rdi,
                           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-                    call_addr(fn_address(&skein_jit_push_defer_scope));
+                    call_addr(fn_address(&ski_jit_push_defer_scope));
                 }
                 break;
 
-            case skein::bc::Op::PopScope:
+            case ski::bc::Op::PopScope:
                 if (proto.uses_defers) {
                     a.mov(asmjit::x86::rdi,
                           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-                    call_addr(fn_address(&skein_jit_pop_defer_scope));
+                    call_addr(fn_address(&ski_jit_pop_defer_scope));
                 }
                 if (proto.uses_names || proto.uses_handlers) {
                     a.mov(asmjit::x86::rdi,
                           asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                                  -kTsOff));
-                    call_addr(fn_address(&skein_jit_pop_scope));
+                    call_addr(fn_address(&ski_jit_pop_scope));
                 }
                 break;
 
@@ -2836,13 +2836,13 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                   asmjit::x86::rax);
             clear_slot(value_depth);
         } else {
-            call_addr(fn_address(&skein_jit_null));
+            call_addr(fn_address(&ski_jit_null));
             a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                          -kResultOff),
                   asmjit::x86::rax);
         }
     } else {
-        call_addr(fn_address(&skein_jit_null));
+        call_addr(fn_address(&ski_jit_null));
         a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp, -kResultOff),
               asmjit::x86::rax);
     }
@@ -2855,7 +2855,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
               asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
         a.mov(asmjit::x86::rsi,
               asmjit::x86::qword_ptr(asmjit::x86::rbp, -kHandlerMarkOff));
-        call_addr(fn_address(&skein_jit_unwind));
+        call_addr(fn_address(&ski_jit_unwind));
         a.cmp(asmjit::x86::rax, asmjit::imm(-1));
         a.je(no_handler);
         for (size_t i = 0; i < handler_targets.size(); ++i) {
@@ -2877,19 +2877,19 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
                       asmjit::x86::ptr(asmjit::x86::rbp,
                                        stack_off(start)));
                 a.mov(asmjit::x86::esi, asmjit::imm(count));
-                call_addr(fn_address(&skein_jit_drop_slots));
+                call_addr(fn_address(&ski_jit_drop_slots));
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-                call_addr(fn_address(&skein_jit_take_unwind_value));
+                call_addr(fn_address(&ski_jit_take_unwind_value));
                 a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp,
                                              stack_off(start)),
                       asmjit::x86::rax);
             } else {
                 a.mov(asmjit::x86::rdi,
                       asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-                call_addr(fn_address(&skein_jit_take_unwind_value));
+                call_addr(fn_address(&ski_jit_take_unwind_value));
                 a.mov(asmjit::x86::rdi, asmjit::x86::rax);
-                call_addr(fn_address(&skein_jit_free));
+                call_addr(fn_address(&ski_jit_free));
             }
             a.jmp(target < labels.size() ? labels[target] : end_label);
         }
@@ -2903,7 +2903,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
         const asmjit::Label defer_done = a.new_label();
         a.mov(asmjit::x86::rdi,
               asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
-        call_addr(fn_address(&skein_jit_run_frame_defers));
+        call_addr(fn_address(&ski_jit_run_frame_defers));
         a.test(asmjit::x86::eax, asmjit::x86::eax);
         a.jz(defer_done);
         a.mov(asmjit::x86::qword_ptr(asmjit::x86::rbp, -kResultOff),
@@ -2914,23 +2914,23 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
     a.mov(asmjit::x86::rsi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kRootMarkOff));
-    call_addr(fn_address(&skein_jit_pop_roots));
+    call_addr(fn_address(&ski_jit_pop_roots));
     a.mov(asmjit::x86::rdi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
     a.mov(asmjit::x86::rsi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kCellMarkOff));
-    call_addr(fn_address(&skein_jit_close_cells));
+    call_addr(fn_address(&ski_jit_close_cells));
     a.mov(asmjit::x86::rdi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
     a.mov(asmjit::x86::rsi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kHandlerMarkOff));
-    call_addr(fn_address(&skein_jit_discard_handlers));
+    call_addr(fn_address(&ski_jit_discard_handlers));
     a.mov(asmjit::x86::rdi,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kTsOff));
     a.lea(asmjit::x86::rsi,
           asmjit::x86::ptr(asmjit::x86::rbp, -values_low));
     a.mov(asmjit::x86::edx, asmjit::imm(value_count));
-    call_addr(fn_address(&skein_jit_cleanup));
+    call_addr(fn_address(&ski_jit_cleanup));
     a.mov(asmjit::x86::rax,
           asmjit::x86::qword_ptr(asmjit::x86::rbp, -kResultOff));
 #if defined(_WIN32)
@@ -2996,4 +2996,4 @@ void release(JitCode *code) {
 }
 
 } // namespace jit
-} // namespace skein
+} // namespace ski

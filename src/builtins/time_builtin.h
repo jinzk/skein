@@ -1,5 +1,5 @@
-#ifndef SKEIN_TIME_BUILTIN_H
-#define SKEIN_TIME_BUILTIN_H
+#ifndef SKI_TIME_BUILTIN_H
+#define SKI_TIME_BUILTIN_H
 
 #include "valuetype.h"
 

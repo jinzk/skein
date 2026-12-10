@@ -1,5 +1,5 @@
-#ifndef SKEIN_TYPECHECK_TYPES_H
-#define SKEIN_TYPECHECK_TYPES_H
+#ifndef SKI_TYPECHECK_TYPES_H
+#define SKI_TYPECHECK_TYPES_H
 
 #include "static_type.h"
 
@@ -15,7 +15,7 @@ struct structtype_lookup_result;
 struct symlist;
 struct value_t;
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 namespace detail {
 
@@ -102,6 +102,6 @@ const TypeNode *instantiate_type(const TypeNode *type,
 
 } // namespace detail
 } // namespace typecheck
-} // namespace skein
+} // namespace ski
 
 #endif

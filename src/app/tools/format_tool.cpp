@@ -141,7 +141,7 @@ bool validate_source(const std::string &formatted, const std::string &path,
     analysis.source_name = path;
     analysis.encoding = options.encoding;
     analysis.package_dirs = options.package_dirs;
-    analysis.typecheck_mode = skein::typecheck::Mode::Off;
+    analysis.typecheck_mode = ski::typecheck::Mode::Off;
     analysis.keep_going = true;
     analysis.suppress_text = true;
     analysis.resolve_macros = false;
@@ -188,10 +188,10 @@ int run_format_tool(const std::vector<std::string> &args,
             return 2;
         }
 
-        skein::formatter::FormatOptions format_settings;
+        ski::formatter::FormatOptions format_settings;
         format_settings.max_width = options.max_width;
         std::string formatted;
-        if (!skein::formatter::format_source(source, formatted, error,
+        if (!ski::formatter::format_source(source, formatted, error,
                                              format_settings)) {
             std::fprintf(stderr, "ski fmt: %s: %s\n", path.c_str(),
                          error.c_str());

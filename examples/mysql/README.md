@@ -5,7 +5,7 @@
 
 - `module.ski`：模块声明、`native { ... }` 构建配置和导出表；
 - `native/mysql_module.cpp`：纯 C ABI 插件，只包含随模块分发的
-  `skein_module.h`，不链接解释器符号；通过 opaque userdata 持有
+  `ski_module.h`，不链接解释器符号；通过 opaque userdata 持有
   `MYSQL*` / `MYSQL_RES*`；
 - `native/mysql_headers.h`：兼容 CMake 构建和 `ski build` 源码构建的
   MySQL/MariaDB 头文件探测层；
@@ -19,11 +19,11 @@
 ## 源码 native module 流程
 
 把 `examples/mysql` 单独发布成 git 仓库，模块路径使用
-`skein.examples/mysql`。在应用项目里：
+`ski.examples/mysql`。在应用项目里：
 
 ```bash
-ski get skein.examples/mysql@v0.1.0
-ski build skein.examples/mysql@v0.1.0
+ski get ski.examples/mysql@v0.1.0
+ski build ski.examples/mysql@v0.1.0
 SKI_ALLOW_NATIVE=1 ./ski main.ski
 ```
 
@@ -31,14 +31,14 @@ SKI_ALLOW_NATIVE=1 ./ski main.ski
 
 ```text
 import std;
-import "skein.examples/mysql" as mysql;
+import "ski.examples/mysql" as mysql;
 std.console.write_line(mysql.VERSION);
 std.console.write_line(mysql.library_version());
 ```
 
 第三方 module 内的 `std.native.load` 默认禁止，因此运行脚本时必须设置
 `SKI_ALLOW_NATIVE=1`。`ski build` 会在缓存目录旁生成动态库，封装包通过
-`std.module.native("skein.examples/mysql")` 取得路径，不绑定固定 `.so` 位置。
+`std.module.native("ski.examples/mysql")` 取得路径，不绑定固定 `.so` 位置。
 
 本地验证时可以用 URL override 指向仓库副本：
 
@@ -46,7 +46,7 @@ std.console.write_line(mysql.library_version());
 export SKI_MODULE_URL=/path/to/mysql-module-repo
 ```
 
-模块在 `native/skein_module.h` 自带一份 ABI 头文件副本；升级宿主 ABI 时需要
+模块在 `native/ski_module.h` 自带一份 ABI 头文件副本；升级宿主 ABI 时需要
 同步更新该副本。
 
 ## 直接构建插件
@@ -54,23 +54,23 @@ export SKI_MODULE_URL=/path/to/mysql-module-repo
 也可以只构建动态库，用于开发或单独测试：
 
 ```bash
-cmake -S . -B build -DSKEIN_BUILD_MYSQL_PLUGIN=ON
+cmake -S . -B build -DSKI_BUILD_MYSQL_PLUGIN=ON
 cmake --build build --parallel
 ```
 
-产物是 `build/libskein_mysql_module.so`（Linux）。CMake 只在找到
+产物是 `build/libski_mysql_module.so`（Linux）。CMake 只在找到
 `mysql.h` 和客户端库时构建该目标；找不到时目标与测试会跳过。
 
 直接复制 `api/mysql.ski` 到项目里时，封装包优先读取
 `SKI_MYSQL_PLUGIN`，未设置才回退到 `std.module.native`：
 
 ```bash
-export SKI_MYSQL_PLUGIN="$PWD/build/libskein_mysql_module.so"
+export SKI_MYSQL_PLUGIN="$PWD/build/libski_mysql_module.so"
 export SKI_TEST_MYSQL_HOST=127.0.0.1
 export SKI_TEST_MYSQL_PORT=3306
 export SKI_TEST_MYSQL_USER=root
 export SKI_TEST_MYSQL_PASSWORD=
-export SKI_TEST_MYSQL_DATABASE=skein_test
+export SKI_TEST_MYSQL_DATABASE=ski_test
 ./build/ski examples/mysql/example.ski
 ```
 
@@ -105,8 +105,8 @@ client.Result.fields()              -> list[string]
 client.Result.close()               -> null
 ```
 
-原生插件导出模块名 `skein.mysql`，函数都是同步的；错误通过
-`skein_api.error` 返回，Ski 侧看到 `runtime` 错误类别。
+原生插件导出模块名 `ski.mysql`，函数都是同步的；错误通过
+`ski_api.error` 返回，Ski 侧看到 `runtime` 错误类别。
 
 ## 数据类型对齐
 
@@ -133,13 +133,13 @@ let score = mysql.as_float(row["score"]); // float | null
 let active = mysql.as_bool(row["active"]); // bool | null
 ```
 
-`new_string_len` 是 ABI v3 新增的 `skein_api` 字段，从 `(data, len)` 构造
+`new_string_len` 是 ABI v3 新增的 `ski_api` 字段，从 `(data, len)` 构造
 字符串，不要求 NUL 结尾。当前 ABI v5 只接受 v5 模块，v1–v4 模块需要重新
 编译。结果对象持有连接 userdata 的引用，连接不会在结果仍存活时被释放。
 
 ## 异步查询（ABI v2，v5 字段名 call_async）
 
-`query_async` 使用 `skein_api.call_async` 在 worker 线程执行 SQL，返回标准
+`query_async` 使用 `ski_api.call_async` 在 worker 线程执行 SQL，返回标准
 Ski task。task 的结果是需要包装的 native userdata，用 `mysql.wrap_result`
 转成 `client.Result`：
 

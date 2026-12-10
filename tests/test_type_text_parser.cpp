@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-using skein::typecheck::parse_type_list_text;
-using skein::typecheck::type_from_constraint;
-using skein::typecheck::type_display;
+using ski::typecheck::parse_type_list_text;
+using ski::typecheck::type_from_constraint;
+using ski::typecheck::type_display;
 
 static int failures = 0;
 

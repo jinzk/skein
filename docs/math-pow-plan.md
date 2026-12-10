@@ -159,8 +159,8 @@ slot / upvalue / struct field 的显式 int 目标检查负指数。
 
 ```text
 tokens.l
-  "**"  -> SKEIN_TOK_POW
-  "**=" -> SKEIN_TOK_POW_ASSIGN
+  "**"  -> SKI_TOK_POW
+  "**=" -> SKI_TOK_POW_ASSIGN
 ```
 
 ### 语法
@@ -256,7 +256,7 @@ src/interpreter/std_namespace.cpp
 docs/stdlib.md
 SYNTAX.md
 tests/cases/math_pow.py
-tests/test_skein.py
+tests/test_ski.py
 README.md
 docs/math-pow-plan.md
 ```

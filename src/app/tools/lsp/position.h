@@ -1,10 +1,10 @@
-#ifndef SKEIN_LSP_POSITION_H
-#define SKEIN_LSP_POSITION_H
+#ifndef SKI_LSP_POSITION_H
+#define SKI_LSP_POSITION_H
 
 #include <cstddef>
 #include <string>
 
-namespace skein {
+namespace ski {
 namespace lsp {
 
 struct lsp_position {
@@ -30,6 +30,6 @@ std::size_t decode_utf8(const std::string &text, std::size_t pos,
                         unsigned int &codepoint);
 
 } // namespace lsp
-} // namespace skein
+} // namespace ski
 
 #endif

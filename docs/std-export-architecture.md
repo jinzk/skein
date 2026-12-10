@@ -13,7 +13,7 @@ lib/std/modules.ski
 ```text
 module utils = native;
 module list = native;
-module ffi = native if SKEIN_ENABLE_FFI;
+module ffi = native if SKI_ENABLE_FFI;
 module complex = script;
 ```
 

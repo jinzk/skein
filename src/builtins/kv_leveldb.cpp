@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#ifdef SKEIN_ENABLE_LEVELDB
+#ifdef SKI_ENABLE_LEVELDB
 #include <leveldb/db.h>
 #include <leveldb/iterator.h>
 #include <leveldb/options.h>
@@ -23,7 +23,7 @@ namespace {
 struct leveldb_store {
     std::mutex mutex;
     bool closed = false;
-#ifdef SKEIN_ENABLE_LEVELDB
+#ifdef SKI_ENABLE_LEVELDB
     std::unique_ptr<leveldb::DB> db;
 #endif
 };
@@ -72,7 +72,7 @@ bool leveldb_store_from_value(struct value_t *value,
         yyerror("std.kv leveldb store is closed");
         return false;
     }
-#ifdef SKEIN_ENABLE_LEVELDB
+#ifdef SKI_ENABLE_LEVELDB
     if (!out->db) {
         yyerror("std.kv leveldb store is closed");
         return false;
@@ -99,7 +99,7 @@ bool leveldb_bytes(struct value_t *value, std::string &out,
     return false;
 }
 
-#ifndef SKEIN_ENABLE_LEVELDB
+#ifndef SKI_ENABLE_LEVELDB
 struct value_t *leveldb_unavailable(const char *name) {
     yyerror("std.kv: LevelDB backend is not enabled (%s)", name);
     return nullptr;
@@ -110,7 +110,7 @@ struct value_t *leveldb_unavailable(const char *name) {
 
 struct value_t *call_kv_leveldb_builtin(
     int functype, const std::vector<struct value_t *> &args) {
-#ifdef SKEIN_ENABLE_LEVELDB
+#ifdef SKI_ENABLE_LEVELDB
     switch (functype) {
         case B_kv_leveldb_available:
             if (!args.empty()) {

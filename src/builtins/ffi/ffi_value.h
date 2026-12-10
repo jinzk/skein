@@ -1,5 +1,5 @@
-#ifndef SKEIN_FFI_VALUE_H
-#define SKEIN_FFI_VALUE_H
+#ifndef SKI_FFI_VALUE_H
+#define SKI_FFI_VALUE_H
 
 #include "dynamic_library.h"
 #include "ffi_marshal.h"

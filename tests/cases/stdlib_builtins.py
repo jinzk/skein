@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Standard library, FFI, encoding, protocols and processes.
 
-Extracted from the original test_skein.py main() body, lines 7539-8920.
+Extracted from the original test_ski.py main() body, lines 7539-8920.
 """
 from harness import *  # noqa: F401,F403
 
@@ -18,11 +18,11 @@ GC_STRESS_ENV = dict(os.environ, SKI_GC_STRESS="1")
 
 
 def run_cases():
-    run_skein("ipc.ski")
+    run_ski("ipc.ski")
     if sys.platform != "win32":
-        run_skein("ipc_shared.ski")
-    run_skein("net_registry.ski")
-    run_skein("complex.ski")
+        run_ski("ipc_shared.ski")
+    run_ski("net_registry.ski")
+    run_ski("complex.ski")
     check(
         "manifest native modules import directly",
         "import std;\n"
@@ -170,13 +170,13 @@ def run_cases():
                 drain_proc.kill()
                 drain_proc.communicate()
 
-        shared_dir = tempfile.mkdtemp(prefix="skein-ipc-shared-")
+        shared_dir = tempfile.mkdtemp(prefix="ski-ipc-shared-")
         shared_path = os.path.join(shared_dir, "state.bin")
         try:
             init = run(
                 "import std;\n"
                 "import std.ipc;\n"
-                f"let st = ipc.shared_state({skein_string(shared_path)}, "
+                f"let st = ipc.shared_state({ski_string(shared_path)}, "
                 '{"create": true, "slots": ["count"]});\n'
                 'st.store("count", 0);\n'
                 "st.close();\n"
@@ -185,7 +185,7 @@ def run_cases():
             worker = (
                 "import std;\n"
                 "import std.ipc;\n"
-                f"let st = ipc.shared_state({skein_string(shared_path)}, "
+                f"let st = ipc.shared_state({ski_string(shared_path)}, "
                 '{"slots": ["count"]});\n'
                 "for (let i = 0; i < 250; i = i + 1) {\n"
                 '  st.fetch_add("count", 1);\n'
@@ -218,7 +218,7 @@ def run_cases():
             final = run(
                 "import std;\n"
                 "import std.ipc;\n"
-                f"let st = ipc.shared_state({skein_string(shared_path)}, "
+                f"let st = ipc.shared_state({ski_string(shared_path)}, "
                 '{"slots": ["count"]});\n'
                 'std.console.write_line(str(st.load("count")));\n'
                 "st.close();\n"
@@ -332,7 +332,7 @@ def run_cases():
             )
 
     if has_ffi and FFI_SHIM:
-        shim = skein_string(FFI_SHIM)
+        shim = ski_string(FFI_SHIM)
         check(
             "std ffi scalar types",
             "import std;\n"
@@ -953,7 +953,7 @@ def run_cases():
         )
         import json
         manifest_path = os.path.join(tempfile.gettempdir(),
-                                     "skein_ffi_manifest_test.json")
+                                     "ski_ffi_manifest_test.json")
         with open(manifest_path, "w", encoding="utf-8") as handle:
             json.dump({
                 "ffi": 1,
@@ -976,7 +976,7 @@ def run_cases():
             "std ffi json manifest",
             "import std;\n"
             f"let lib = std.ffi.open({shim}, "
-            f"{skein_string(manifest_path)});\n"
+            f"{ski_string(manifest_path)});\n"
             'std.ffi.call(lib, "shim_point_sum", [{"x": 2.0, "y": 3.0}])\n'
             "std.ffi.close(lib);\n",
             stdout="= 5.0",
@@ -1452,7 +1452,7 @@ def run_cases():
             stderr="must have at least one field",
         )
     if NATIVE_MODULE:
-        native_module = skein_string(NATIVE_MODULE)
+        native_module = ski_string(NATIVE_MODULE)
         check(
             "native module dynamic load",
             "import std;\n"
@@ -1616,8 +1616,8 @@ def run_cases():
             check(
                 "native module missing descriptor",
                 "import std;\n"
-                f"std.native.load({skein_string(FFI_SHIM)})\n",
-                stderr="missing skein_module_descriptor",
+                f"std.native.load({ski_string(FFI_SHIM)})\n",
+                stderr="missing ski_module_descriptor",
             )
     import json as _json
     bindgen_header = os.path.normpath(os.path.join(
@@ -1894,7 +1894,7 @@ def run_cases():
             check(
                 "ffi bindgen manifest validates",
                 "import std;\n"
-                f'std.ffi.manifest({skein_string(bindgen_output)})\n',
+                f'std.ffi.manifest({ski_string(bindgen_output)})\n',
                 stdout="= <ffi_manifest sample>",
             )
     check(
@@ -3636,12 +3636,12 @@ def run_cases():
         sleep_script = os.path.join(sleep_dir, "child_sleep.ski")
         with open(sleep_script, "w", encoding="utf-8") as handle:
             handle.write("import std;\nstd.task.sleep(2000).wait();\n")
-        skein_path = os.path.abspath(BIN).replace("\\", "\\\\")
+        ski_path = os.path.abspath(BIN).replace("\\", "\\\\")
         script_path = sleep_script.replace("\\", "\\\\")
         check(
             "process wait timeout is prompt and non-destructive",
             "import std;\n"
-            f'let p = std.process.spawn_command("{skein_path}", '
+            f'let p = std.process.spawn_command("{ski_path}", '
             f'{{"args": ["{script_path}"]}});\n'
             "let timed_out = std.process.wait(p, 50) on error(e) {\n"
             "  std.error.recover!(0);\n"
@@ -3663,7 +3663,7 @@ def run_cases():
         check(
             "process stderr option uses enum",
             "import std;\n"
-            f'let p = std.process.spawn_command("{skein_path}", '
+            f'let p = std.process.spawn_command("{ski_path}", '
             f'{{"args": ["{script_path}"], '
             '"stderr": std.process.StderrMode.Inherit});\n'
             'std.console.write_line(str(std.process.pid(p) > 0));\n'
@@ -3674,7 +3674,7 @@ def run_cases():
         check(
             "process stderr string rejected",
             "import std;\n"
-            f'std.process.spawn_command("{skein_path}", '
+            f'std.process.spawn_command("{ski_path}", '
             f'{{"args": ["{script_path}"], "stderr": "inherit"}})\n',
             stderr="stderr must be std.process.StderrMode",
         )

@@ -14,17 +14,17 @@
 #include <utility>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace modfile {
 namespace {
 
 namespace fs = std::filesystem;
 
 fs::path path_of(const std::string &text) {
-    return skein::path_from_utf8(text);
+    return ski::path_from_utf8(text);
 }
 
-std::string text_of(const fs::path &path) { return skein::path_to_utf8(path); }
+std::string text_of(const fs::path &path) { return ski::path_to_utf8(path); }
 
 std::string trim(const std::string &text) {
     size_t begin = 0;
@@ -677,7 +677,7 @@ std::string native_build_dir(const std::string &path,
 }
 
 std::string native_library_name(const std::string &output) {
-    const std::string name = output.empty() ? "skein_native" : output;
+    const std::string name = output.empty() ? "ski_native" : output;
 #if defined(_WIN32)
     return name + ".dll";
 #elif defined(__APPLE__)
@@ -721,14 +721,14 @@ bool dirhash(const std::string &directory, std::string &hash,
         std::string data;
         if (!platform_read_file(item.second, data, error))
             return false;
-        manifest += skein_hex_encode(skein_sha256_bytes(data));
+        manifest += ski_hex_encode(ski_sha256_bytes(data));
         manifest += "  ";
         manifest += item.first;
         manifest += "\n";
     }
-    hash = "h1:" + base64_encode(skein_sha256_bytes(manifest));
+    hash = "h1:" + base64_encode(ski_sha256_bytes(manifest));
     return true;
 }
 
 }  // namespace modfile
-}  // namespace skein
+}  // namespace ski

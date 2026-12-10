@@ -44,10 +44,10 @@
 #include <dispatch/dispatch.h>
 #endif
 
-namespace skein_fs_watch {
+namespace ski_fs_watch {
 namespace {
 
-namespace fs = skein::fs;
+namespace fs = ski::fs;
 
 enum class event_type { create, modify, remove, rename, overflow };
 
@@ -327,13 +327,13 @@ class watcher_state : public std::enable_shared_from_this<watcher_state> {
 
     std::string absolute_path(const std::string &relative) const {
         if (watch_file_)
-            return skein::path_to_utf8(target_);
-        fs::path combined = watch_root_ / skein::path_from_utf8(relative);
+            return ski::path_to_utf8(target_);
+        fs::path combined = watch_root_ / ski::path_from_utf8(relative);
         std::error_code ec;
         fs::path absolute = fs::absolute(combined, ec);
         if (!ec)
-            return skein::path_to_utf8(absolute.lexically_normal());
-        return skein::path_to_utf8(combined);
+            return ski::path_to_utf8(absolute.lexically_normal());
+        return ski::path_to_utf8(combined);
     }
 
     void emit(event_type type, const std::string &relative, bool is_dir,
@@ -361,7 +361,7 @@ class watcher_state : public std::enable_shared_from_this<watcher_state> {
             return;
         watch_event event;
         event.type = event_type::overflow;
-        event.path = skein::path_to_utf8(watch_root_);
+        event.path = ski::path_to_utf8(watch_root_);
         push_event(std::move(event));
     }
 
@@ -433,7 +433,7 @@ class win_backend final : public platform_backend {
         state_ = &state;
         recursive_ = recursive;
         std::wstring wide;
-        if (!platform_utf8_to_wide(skein::path_to_utf8(watch_root), wide)) {
+        if (!platform_utf8_to_wide(ski::path_to_utf8(watch_root), wide)) {
             kind = "fs.invalid_path";
             error = "watch path is not valid UTF-8";
             return false;
@@ -520,7 +520,7 @@ class win_backend final : public platform_backend {
             return true;
         std::error_code ec;
         fs::path candidate = state_->watch_root() /
-                             skein::path_from_utf8(relative);
+                             ski::path_from_utf8(relative);
         const bool directory = fs::is_directory(candidate, ec);
         if (!ec && directory)
             known_dirs_.insert(relative);
@@ -694,7 +694,7 @@ class linux_backend final : public platform_backend {
                  it != end && !ec; it.increment(ec)) {
                 if (!it->is_directory(ec) || ec)
                     continue;
-                const std::string relative = skein::path_to_utf8_generic(
+                const std::string relative = ski::path_to_utf8_generic(
                     fs::relative(it->path(), watch_root, ec));
                 if (!ec && !relative.empty())
                     add_watch(it->path(), relative, mask, false);
@@ -728,7 +728,7 @@ class linux_backend final : public platform_backend {
   private:
     bool add_watch(const fs::path &directory, const std::string &relative,
                    std::uint32_t mask, bool report_error) {
-        const std::string native = skein::path_to_utf8(directory);
+        const std::string native = ski::path_to_utf8(directory);
         const int wd = inotify_add_watch(fd_, native.c_str(), mask);
         if (wd < 0)
             return false;
@@ -805,7 +805,7 @@ class linux_backend final : public platform_backend {
                     if (recursive_ && is_dir && !name.empty()) {
                         fs::path child =
                             state_->watch_root() /
-                            skein::path_from_utf8(relative);
+                            ski::path_from_utf8(relative);
                         add_watch(child, relative, watched_mask(), false);
                     }
                 } else if (event->mask & IN_MOVED_FROM) {
@@ -823,7 +823,7 @@ class linux_backend final : public platform_backend {
                     if (recursive_ && is_dir && !name.empty()) {
                         fs::path child =
                             state_->watch_root() /
-                            skein::path_from_utf8(relative);
+                            ski::path_from_utf8(relative);
                         add_watch(child, relative, watched_mask(), false);
                     }
                 } else if (event->mask & IN_MODIFY ||
@@ -873,7 +873,7 @@ class mac_backend final : public platform_backend {
                const char *&kind) override {
         (void)recursive;
         state_ = &state;
-        root_ = skein::path_to_utf8_generic(watch_root);
+        root_ = ski::path_to_utf8_generic(watch_root);
         while (root_.size() > 1 && root_.back() == '/')
             root_.pop_back();
         CFStringRef path = CFStringCreateWithCString(
@@ -909,7 +909,7 @@ class mac_backend final : public platform_backend {
             state_ = nullptr;
             return false;
         }
-        queue_ = dispatch_queue_create("skein.fs.watch", DISPATCH_QUEUE_SERIAL);
+        queue_ = dispatch_queue_create("ski.fs.watch", DISPATCH_QUEUE_SERIAL);
         if (!queue_) {
             kind = "fs.watch_error";
             error = "cannot create FSEvents dispatch queue";
@@ -1041,13 +1041,13 @@ bool watcher_timeout_arg(const std::vector<value_t *> &args,
     if (args.empty())
         return true;
     if (args.size() != 1 || !args[0] || args[0]->type != T_int) {
-        skein_fs::raise_error("fs.invalid_option",
+        ski_fs::raise_error("fs.invalid_option",
                               "watcher.events expects an optional int timeout");
         return false;
     }
     timeout_ms = ((int_value_t *)args[0])->value;
     if (timeout_ms < 0) {
-        skein_fs::raise_error("fs.invalid_option",
+        ski_fs::raise_error("fs.invalid_option",
                               "watcher timeout must be non-negative");
         return false;
     }
@@ -1111,7 +1111,7 @@ value_t *watcher_get_field_with_self(value_t *self, void *data,
                                      const char *name) {
     auto *state = static_cast<watcher_state *>(data);
     if (!state || !name) {
-        skein_fs::raise_error("fs.watch_error", "watcher is closed");
+        ski_fs::raise_error("fs.watch_error", "watcher is closed");
         return nullptr;
     }
     auto keepalive = state->shared_from_this();
@@ -1148,58 +1148,58 @@ value_t *watcher_get_field_with_self(value_t *self, void *data,
     if (std::strcmp(name, "close") == 0) {
         return method([state](const std::vector<value_t *> &args) {
             if (!args.empty()) {
-                skein_fs::raise_error("fs.invalid_option",
+                ski_fs::raise_error("fs.invalid_option",
                                       "watcher.close expects no arguments");
                 return (value_t *)nullptr;
             }
             return newboolval(state->close());
         });
     }
-    skein_fs::raise_error("fs.watch_error",
+    ski_fs::raise_error("fs.watch_error",
                           std::string("watcher has no field ") + name);
     return nullptr;
 }
 
 value_t *call_fs_watch(int functype, const std::vector<value_t *> &args) {
     (void)functype;
-    if (!skein_fs::check_arg_count(args, 1, 2))
+    if (!ski_fs::check_arg_count(args, 1, 2))
         return nullptr;
     std::string path_text;
     if (!args[0] || args[0]->type != T_string) {
-        skein_fs::raise_error("fs.invalid_path", "path must be a string");
+        ski_fs::raise_error("fs.invalid_path", "path must be a string");
         return nullptr;
     }
     path_text = ((string_value_t *)args[0])->value;
-    if (path_text.empty() || !skein::is_valid_utf8(path_text)) {
-        skein_fs::raise_error("fs.invalid_path", "path is empty or invalid");
+    if (path_text.empty() || !ski::is_valid_utf8(path_text)) {
+        ski_fs::raise_error("fs.invalid_path", "path is empty or invalid");
         return nullptr;
     }
 
     value_t *options = nullptr;
-    if (!skein_fs::get_options_arg(args, 1, options, "std.fs.watch"))
+    if (!ski_fs::get_options_arg(args, 1, options, "std.fs.watch"))
         return nullptr;
-    if (!skein_fs::validate_options(
+    if (!ski_fs::validate_options(
             options, "std.fs.watch", {"recursive", "filter", "timeout_ms"}))
         return nullptr;
 
     bool recursive = false;
     long long timeout_ms = 5000;
     std::string filter;
-    if (!skein_fs::option_bool(options, "recursive", false, recursive,
+    if (!ski_fs::option_bool(options, "recursive", false, recursive,
                                "std.fs.watch") ||
-        !skein_fs::option_int(options, "timeout_ms", 5000, timeout_ms,
+        !ski_fs::option_int(options, "timeout_ms", 5000, timeout_ms,
                               "std.fs.watch"))
         return nullptr;
     if (timeout_ms < 0) {
-        skein_fs::raise_error("fs.invalid_option",
+        ski_fs::raise_error("fs.invalid_option",
                               "option timeout_ms must be non-negative");
         return nullptr;
     }
     if (options) {
-        value_t *filter_value = skein_fs::dict_get(options, "filter");
+        value_t *filter_value = ski_fs::dict_get(options, "filter");
         if (filter_value && filter_value->type != T_null) {
             if (filter_value->type != T_string) {
-                skein_fs::raise_error("fs.invalid_option",
+                ski_fs::raise_error("fs.invalid_option",
                                       "option filter must be a string or null");
                 return nullptr;
             }
@@ -1207,42 +1207,42 @@ value_t *call_fs_watch(int functype, const std::vector<value_t *> &args) {
         }
     }
 
-    const fs::path input = skein::path_from_utf8(thread_resolve_path(path_text));
+    const fs::path input = ski::path_from_utf8(thread_resolve_path(path_text));
     std::error_code ec;
     if (!fs::exists(input, ec) || ec) {
-        skein_fs::raise_error("fs.not_found", "watch path does not exist");
+        ski_fs::raise_error("fs.not_found", "watch path does not exist");
         return nullptr;
     }
     const bool is_dir = fs::is_directory(input, ec);
     if (ec) {
-        skein_fs::report_error(ec, "cannot inspect watch path");
+        ski_fs::report_error(ec, "cannot inspect watch path");
         return nullptr;
     }
     if (recursive && !is_dir) {
-        skein_fs::raise_error("fs.invalid_option",
+        ski_fs::raise_error("fs.invalid_option",
                               "recursive watch requires a directory");
         return nullptr;
     }
     fs::path target = fs::absolute(input, ec);
     if (ec) {
-        skein_fs::report_error(ec, "cannot resolve watch path");
+        ski_fs::report_error(ec, "cannot resolve watch path");
         return nullptr;
     }
     target = target.lexically_normal();
     fs::path watch_root = is_dir ? target : target.parent_path();
     if (watch_root.empty()) {
-        skein_fs::raise_error("fs.invalid_path", "watch path has no parent");
+        ski_fs::raise_error("fs.invalid_path", "watch path has no parent");
         return nullptr;
     }
     const std::string file_name = is_dir ? std::string()
-                                         : skein::path_to_utf8(target.filename());
+                                         : ski::path_to_utf8(target.filename());
 
     auto state = std::make_shared<watcher_state>(
         target, watch_root, !is_dir, file_name, recursive, filter, timeout_ms);
     std::string error;
     const char *kind = nullptr;
     if (!state->start(error, kind)) {
-        skein_fs::raise_error(kind ? kind : "fs.watch_error",
+        ski_fs::raise_error(kind ? kind : "fs.watch_error",
                               error.empty() ? "cannot start file watch"
                                             : error);
         return nullptr;
@@ -1257,9 +1257,9 @@ value_t *call_fs_watch_entry(int functype,
     return call_fs_watch(functype, args);
 }
 
-} // namespace skein_fs_watch
+} // namespace ski_fs_watch
 
 value_t *call_fs_watch_builtin(int functype,
                                const std::vector<value_t *> &args) {
-    return skein_fs_watch::call_fs_watch_entry(functype, args);
+    return ski_fs_watch::call_fs_watch_entry(functype, args);
 }

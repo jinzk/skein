@@ -1,5 +1,5 @@
-#ifndef SKEIN_BUILTIN_IDS_H
-#define SKEIN_BUILTIN_IDS_H
+#ifndef SKI_BUILTIN_IDS_H
+#define SKI_BUILTIN_IDS_H
 
 enum bifs {
     B_sqrt = 1,

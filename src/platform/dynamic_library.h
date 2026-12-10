@@ -1,5 +1,5 @@
-#ifndef SKEIN_DYNAMIC_LIBRARY_H
-#define SKEIN_DYNAMIC_LIBRARY_H
+#ifndef SKI_DYNAMIC_LIBRARY_H
+#define SKI_DYNAMIC_LIBRARY_H
 
 #include <memory>
 #include <string>

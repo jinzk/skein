@@ -216,7 +216,7 @@ value_t *open_shared_state(const std::vector<value_t *> &args) {
     const std::size_t total_size =
         data_offset + slots.size() * sizeof(long long);
     const std::string native_path =
-        skein::path_from_utf8(path).string();
+        ski::path_from_utf8(path).string();
 
     int flags = O_RDWR;
 #ifdef O_CLOEXEC

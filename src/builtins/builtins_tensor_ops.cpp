@@ -395,7 +395,7 @@ struct value_t *call_tensor_ops_builtin(
             const char *path = tensor_string_arg(functype, args[0], "path");
             if (!path)
                 return NULL;
-            if (!skein_native_load_allowed("std.tensor.plugin_load"))
+            if (!ski_native_load_allowed("std.tensor.plugin_load"))
                 return NULL;
             tensor_plugin_info info;
             if (!tensor_plugin_load(path, &info, &error))

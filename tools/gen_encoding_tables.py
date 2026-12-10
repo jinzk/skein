@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate compact GB18030/GBK tables for the Skein encoding module.
+"""Generate compact GB18030/GBK tables for the Ski encoding module.
 
 The generated files are committed so normal builds do not need Python.
 Run this script only when intentionally changing the table source.

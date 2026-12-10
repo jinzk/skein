@@ -3604,7 +3604,7 @@ ski get github.com/acme/util@v1.2.3
 网络不可达时可用 `SKI_MODULE_URL` 把模块改写到镜像。它既支持单个 URL，也支持 `path=url,path=url` 映射；两种形式都支持 `{path}` 和 `{version}` 模板，例如：
 
 ```text
-SKI_MODULE_URL=https://mirror.example/skein/{path}
+SKI_MODULE_URL=https://mirror.example/ski/{path}
 SKI_MODULE_URL=github.com/acme/util=https://mirror.example/acme/util,example.test/x=https://mirror.example/x
 ```
 
@@ -3664,7 +3664,7 @@ module myutil {
 - 主脚本里的原生调用保持原行为；**第三方 module 内**的 `std.native.load` /
   `std.ffi.open` 默认禁止，必须显式设置 `SKI_ALLOW_NATIVE=1`
   （设为 `0` / `false` / `off` / `no` 则全局禁止）；
-- `skein_module.h` 是纯 C ABI 头，module 应自带一份，不需要链接 Ski 符号；
+- `ski_module.h` 是纯 C ABI 头，module 应自带一份，不需要链接 Ski 符号；
   ABI v2 的异步导出规则见 `docs/stdlib.md`。
 
 #### include 声明包含

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Skein module manifests without executing package code.
+"""Validate Ski module manifests without executing package code.
 
 Usage:
     python tools/check_modules.py [project-root] [--list]

@@ -1,5 +1,5 @@
-#ifndef SKEIN_FS_API_H
-#define SKEIN_FS_API_H
+#ifndef SKI_FS_API_H
+#define SKI_FS_API_H
 
 #include "builtins_internal.h"
 #include "dict.h"
@@ -18,7 +18,7 @@
 
 /* Shared helpers for the normalized std.fs builtins: options dicts,
  * structured errors, and filesystem task spawning. */
-namespace skein_fs {
+namespace ski_fs {
 
 inline void raise_error(const char *kind, const std::string &message) {
     if (g_interrupted)
@@ -265,6 +265,6 @@ inline value_t *spawn_task(std::function<value_t *()> body) {
     return new_task_value(std::move(task));
 }
 
-}  // namespace skein_fs
+}  // namespace ski_fs
 
 #endif

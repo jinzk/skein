@@ -4,7 +4,7 @@
 
 #include <cstring>
 
-namespace skein {
+namespace ski {
 namespace ast_analysis {
 
 namespace {
@@ -598,4 +598,4 @@ void walk_ast(const struct ast *node, const AstWalkEnter &enter,
 }
 
 } // namespace ast_analysis
-} // namespace skein
+} // namespace ski

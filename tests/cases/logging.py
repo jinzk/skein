@@ -145,7 +145,7 @@ def run_cases():
         proc = run(
             "import std;\n"
             f'let lg = std.log.new({{"output": std.log.Output.File, '
-            f'"path": {skein_string(path)}, "format": std.log.Format.Json, '
+            f'"path": {ski_string(path)}, "format": std.log.Format.Json, '
             '"name": "file"});\n'
             'lg.emit("info", "one", {"x": 1});\n'
             'lg.emit("warn", "two");\n'
@@ -160,7 +160,7 @@ def run_cases():
         proc = run(
             "import std;\n"
             f'let lg = std.log.new({{"output": std.log.Output.File, '
-            f'"path": {skein_string(path)}, "format": std.log.Format.Json, '
+            f'"path": {ski_string(path)}, "format": std.log.Format.Json, '
             '"append": false});\n'
             'lg.emit("info", "truncated");\n'
             "lg.flush();\n"
@@ -201,7 +201,7 @@ def run_cases():
             "import std;\n"
             "let r = std.result.capture(func() { return "
             'std.log.new({"output": std.log.Output.File, "path": ' +
-            skein_string(missing) + '}); });\n'
+            ski_string(missing) + '}); });\n'
             "std.error.kind(std.result.error(r));\n",
             stdout="= fs.not_found",
         )

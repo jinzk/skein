@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """web.route: explicit registration, trie dispatch and async middleware.
 
-The cases live in tests/skein/route.ski; this module keeps the existing
+The cases live in tests/ski/route.ski; this module keeps the existing
 ctest module name and shard wiring.  One Python golden stays here as an
 independent check of dispatch output.
 """
-from harness import check, run_skein
+from harness import check, run_ski
 
 
 def run_cases():
-    run_skein("route.ski")
+    run_ski("route.ski")
     check(
         "route golden output",
         "import std;\n"

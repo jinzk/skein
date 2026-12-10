@@ -8,17 +8,17 @@ if (dsn == "") {
 
 ts_test("mysql exec and query", func() {
   let db = std.db.open(dsn);
-  std.db.exec(db, "CREATE TEMPORARY TABLE skein_db_mysql (id INT AUTO_INCREMENT PRIMARY KEY, name TEXT, score DOUBLE, amount DECIMAL(10,2), ok BOOLEAN, data BLOB, note TEXT)");
+  std.db.exec(db, "CREATE TEMPORARY TABLE ski_db_mysql (id INT AUTO_INCREMENT PRIMARY KEY, name TEXT, score DOUBLE, amount DECIMAL(10,2), ok BOOLEAN, data BLOB, note TEXT)");
   let inserted = std.db.exec(
     db,
-    "INSERT INTO skein_db_mysql(name, score, amount, ok, data, note) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO ski_db_mysql(name, score, amount, ok, data, note) VALUES (?, ?, ?, ?, ?, ?)",
     ["alice", 1.5, "12.34", true, std.bytes.from_hex("00ff"), null]);
   ts_eq(inserted["changes"], 1);
   ts_eq(inserted["last_insert_rowid"], 1);
 
   let rows = std.db.query(
     db,
-    "SELECT id, name, score, amount, ok, data, note FROM skein_db_mysql WHERE id = ?",
+    "SELECT id, name, score, amount, ok, data, note FROM ski_db_mysql WHERE id = ?",
     [1]);
   ts_eq((rows).length(), 1);
   ts_eq(rows[0]["id"], 1);
@@ -30,15 +30,15 @@ ts_test("mysql exec and query", func() {
   ts_eq(rows[0]["note"], null);
 
   let all_rows = std.db.query(
-    db, "SELECT id, name FROM skein_db_mysql ORDER BY id");
+    db, "SELECT id, name FROM ski_db_mysql ORDER BY id");
   ts_eq((all_rows).length(), 1);
   ts_eq(all_rows[0]["name"], "alice");
 
   let updated = std.db.exec(
-    db, "UPDATE skein_db_mysql SET name = ? WHERE id = ?", ["bob", 1]);
+    db, "UPDATE ski_db_mysql SET name = ? WHERE id = ?", ["bob", 1]);
   ts_eq(updated["changes"], 1);
   ts_eq(std.db.query(
-    db, "SELECT name FROM skein_db_mysql WHERE id = ?", [1])[0]["name"],
+    db, "SELECT name FROM ski_db_mysql WHERE id = ?", [1])[0]["name"],
     "bob");
 
   std.db.close(db);
@@ -46,16 +46,16 @@ ts_test("mysql exec and query", func() {
 
 ts_test("mysql transaction", func() {
   let db = std.db.open(dsn);
-  std.db.exec(db, "CREATE TEMPORARY TABLE skein_db_mysql_tx (n INTEGER)");
+  std.db.exec(db, "CREATE TEMPORARY TABLE ski_db_mysql_tx (n INTEGER)");
   std.db.begin(db);
-  std.db.exec(db, "INSERT INTO skein_db_mysql_tx VALUES (?)", [1]);
+  std.db.exec(db, "INSERT INTO ski_db_mysql_tx VALUES (?)", [1]);
   std.db.rollback(db);
-  ts_eq((std.db.query(db, "SELECT * FROM skein_db_mysql_tx")).length(), 0);
+  ts_eq((std.db.query(db, "SELECT * FROM ski_db_mysql_tx")).length(), 0);
 
   std.db.begin(db);
-  std.db.exec(db, "INSERT INTO skein_db_mysql_tx VALUES (?)", [2]);
+  std.db.exec(db, "INSERT INTO ski_db_mysql_tx VALUES (?)", [2]);
   std.db.commit(db);
-  let rows = std.db.query(db, "SELECT n FROM skein_db_mysql_tx");
+  let rows = std.db.query(db, "SELECT n FROM ski_db_mysql_tx");
   ts_eq((rows).length(), 1);
   ts_eq(rows[0]["n"], 2);
 
@@ -65,7 +65,7 @@ ts_test("mysql transaction", func() {
 ts_test("mysql errors and closed handle", func() {
   let db = std.db.open(dsn);
   ts_error(func() {
-    std.db.query(db, "SELECT * FROM skein_missing_table");
+    std.db.query(db, "SELECT * FROM ski_missing_table");
   }, "std.db query");
   std.db.close(db);
   ts_error(func() {
@@ -88,7 +88,7 @@ ts_test("mysql migrations", func() {
   let db = std.db.open(dsn);
   let suffix = str(std.time.now_ms()) + "_" +
                str(std.random.int(0, 999999));
-  let version_table = "skein_migrate_mysql_" + suffix;
+  let version_table = "ski_migrate_mysql_" + suffix;
   let migrations = [
     {"version": 1, "name": "create",
      "up": "CREATE TEMPORARY TABLE migrate_t (id INTEGER PRIMARY KEY, name TEXT)"},

@@ -1,7 +1,7 @@
-#ifndef SKEIN_BINDING_REGISTRY_H
-#define SKEIN_BINDING_REGISTRY_H
+#ifndef SKI_BINDING_REGISTRY_H
+#define SKI_BINDING_REGISTRY_H
 
-#include "skein_module.h"
+#include "ski_module.h"
 #include "valuetype.h"
 
 #include <memory>
@@ -9,7 +9,7 @@
 
 struct dynamic_library;
 
-namespace skein {
+namespace ski {
 
 /* Module owning the native call currently executing on this thread.  Async
  * completions install it again so userdata created in a finish callback keeps
@@ -27,13 +27,13 @@ struct module_owner_guard {
 };
 
 /* Register a native module.  Static bindings pass a null library. */
-bool register_module(const skein_module *module,
+bool register_module(const ski_module *module,
                      std::shared_ptr<dynamic_library> library,
                      std::string &error);
 
 bool module_registered(const std::string &name);
 
-/* dlopen a plugin and register its `skein_module_descriptor`.  Returns the
+/* dlopen a plugin and register its `ski_module_descriptor`.  Returns the
  * suggested import path. */
 bool load_dynamic_module(const std::string &path, std::string &import_path,
                          std::string &error);
@@ -46,6 +46,6 @@ struct value_t *import_module(const std::string &name, std::string &error);
  * the last bound function/userdata is released, then fini/dlclose run. */
 bool unload_module(const std::string &name, std::string &error);
 
-} // namespace skein
+} // namespace ski
 
 #endif

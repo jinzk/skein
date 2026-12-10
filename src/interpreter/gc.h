@@ -1,5 +1,5 @@
-#ifndef SKEIN_GC_H
-#define SKEIN_GC_H
+#ifndef SKI_GC_H
+#define SKI_GC_H
 
 #include "gc_roots.h"
 

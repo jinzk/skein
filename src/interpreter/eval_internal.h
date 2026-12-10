@@ -1,5 +1,5 @@
-#ifndef SKEIN_EVAL_INTERNAL_H
-#define SKEIN_EVAL_INTERNAL_H
+#ifndef SKI_EVAL_INTERNAL_H
+#define SKI_EVAL_INTERNAL_H
 
 #include "ast.h"
 #include "diagnostics.h"

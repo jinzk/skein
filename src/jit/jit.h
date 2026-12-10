@@ -1,5 +1,5 @@
-#ifndef SKEIN_JIT_H
-#define SKEIN_JIT_H
+#ifndef SKI_JIT_H
+#define SKI_JIT_H
 
 #include "bytecode.h"
 #include "valuetype.h"
@@ -14,7 +14,7 @@
 struct eval_context;
 struct function_def;
 
-namespace skein {
+namespace ski {
 namespace jit {
 
 /*
@@ -101,7 +101,7 @@ struct thread_state {
      * one vector each.
      */
     struct defer_record {
-        skein::bc::ProtoPtr proto;
+        ski::bc::ProtoPtr proto;
         std::vector<std::shared_ptr<struct upvalue_cell>> upvalues;
     };
     std::vector<std::vector<defer_record>> defer_scopes;
@@ -128,7 +128,7 @@ using invoke_fn = value_t *(*)(value_t *callee, value_t **args,
  * interpreter's struct metadata; the JIT only passes the descriptor and the
  * field values (ownership transfers to the callback).
  */
-using construct_fn = value_t *(*)(const skein::bc::ConstructDesc &desc,
+using construct_fn = value_t *(*)(const ski::bc::ConstructDesc &desc,
                                   value_t **fields);
 
 /*
@@ -204,7 +204,7 @@ direct_fn direct();
  */
 using invoke_method_cached_fn = value_t *(
     *)(value_t *receiver, const char *name, value_t **args, uint32_t argc,
-       skein::bc::MethodCallCacheEntry *cache, thread_state *ts);
+       ski::bc::MethodCallCacheEntry *cache, thread_state *ts);
 void set_invoke_method_cached(invoke_method_cached_fn fn);
 invoke_method_cached_fn invoke_method_cached();
 value_t *method_fallback_marker();
@@ -213,7 +213,7 @@ value_t *method_fallback_marker();
 bool available();
 
 /* Compile-time and Proto-level eligibility check. */
-bool can_compile(const skein::bc::Proto &proto, bool top_level = false,
+bool can_compile(const ski::bc::Proto &proto, bool top_level = false,
                  bool pattern_frame = false);
 
 /*
@@ -221,7 +221,7 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level = false,
  * implicit end-of-code result (the VM returns the top operand for statements,
  * while a function fallthrough returns null).
  */
-JitCode *compile(const skein::bc::Proto &proto, bool top_level = false,
+JitCode *compile(const ski::bc::Proto &proto, bool top_level = false,
                  bool pattern_frame = false);
 
 /* Execute a compiled Proto.  Takes ownership of the argument pointers. */
@@ -235,6 +235,6 @@ void *entry(JitCode *code);
 void release(JitCode *code);
 
 } // namespace jit
-} // namespace skein
+} // namespace ski
 
 #endif

@@ -1,4 +1,4 @@
-// Shared helpers for the Skein benchmark tools.
+// Shared helpers for the Ski benchmark tools.
 //
 // Kept in a relative package (`import .bench_common;`) so `bench_vm.ski` and
 // `bench_jit.ski` agree on timing, medians and failure reporting.

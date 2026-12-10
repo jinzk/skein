@@ -1,11 +1,11 @@
-#ifndef SKEIN_ERROR_REPORT_H
-#define SKEIN_ERROR_REPORT_H
+#ifndef SKI_ERROR_REPORT_H
+#define SKI_ERROR_REPORT_H
 
 #include "diag_collect.h"
 
 #include <vector>
 
-/* Interpreter-side handler installed into skein_context::error. */
+/* Interpreter-side handler installed into ski_context::error. */
 void runtime_error_report(const char *message);
 
 /* Secondary locations for the next error reported on this thread.  Used by

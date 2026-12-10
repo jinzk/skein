@@ -193,9 +193,9 @@ N2b2b2a 已完成：ThreadServer 的状态、生命周期、stats、capabilities
 native_type 和用户数据方法已移到 `http_server.cpp`；`reuse_port_server_state`
 类型同步进入内部头文件。
 
-N2b2b2b1 已完成：worker bootstrap 生成/写盘和 `escape_skein_string` 已移到
+N2b2b2b1 已完成：worker bootstrap 生成/写盘和 `escape_ski_string` 已移到
 `http_server.cpp`，通过 `http_server_make_worker_bootstrap` /
-`http_server_write_worker_bootstrap` / `http_server_escape_skein_string`
+`http_server_write_worker_bootstrap` / `http_server_escape_ski_string`
 adapter 使用。
 
 N2b2b2b2a 已完成：`thread_dispatch` 已移到 `http_server.cpp`，并新增
@@ -354,7 +354,7 @@ server conformance     tests/cases/server_api.py
 tls conformance        tests/cases/net.py / http_api.py
 web conformance        tests/cases/web.py
 route conformance      tests/cases/route.py
-ipc/rpc conformance    tests/skein/ipc.ski / stdlib_builtins.py
+ipc/rpc conformance    tests/ski/ipc.ski / stdlib_builtins.py
 ```
 
 `tests/cases/server_api.py` 覆盖：

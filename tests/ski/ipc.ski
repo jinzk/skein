@@ -19,7 +19,7 @@ ts_test("ipc frame encoding", func() {
 });
 
 ts_test("ipc stream frame roundtrip", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_ipc_"});
   let path = std.path.join([directory, "frames.bin"]);
   let file = std.fs.open(path, std.fs.OpenMode.WriteUpdate);
   ipc.write_frame(
@@ -36,7 +36,7 @@ ts_test("ipc stream frame roundtrip", func() {
 });
 
 ts_test("ipc channel state", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_ipc_"});
   let path = std.path.join([directory, "channel.bin"]);
   let file = std.fs.open(path, std.fs.OpenMode.WriteUpdate);
   let channel = ipc.connect(file);
@@ -54,7 +54,7 @@ ts_test("ipc channel state", func() {
 });
 
 ts_test("ipc frame limits", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_ipc_"});
   let path = std.path.join([directory, "limits.bin"]);
   let file = std.fs.open(path, std.fs.OpenMode.WriteUpdate);
 
@@ -78,7 +78,7 @@ ts_test("ipc frame limits", func() {
 });
 
 ts_test("ipc line limit", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_ipc_"});
   let path = std.path.join([directory, "line.bin"]);
   let file = std.fs.open(path, std.fs.OpenMode.WriteUpdate);
   ipc.write_frame(file, {"id": 1, "padding": "0123456789"});

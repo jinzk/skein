@@ -1,5 +1,5 @@
-#ifndef SKEIN_RANDOM_BUILTIN_H
-#define SKEIN_RANDOM_BUILTIN_H
+#ifndef SKI_RANDOM_BUILTIN_H
+#define SKI_RANDOM_BUILTIN_H
 
 #include "valuetype.h"
 

@@ -63,7 +63,7 @@ ts_test("sqlite migrations", func() {
      "up": "ALTER TABLE migrate_t ADD COLUMN note TEXT"}
   ];
   let first = std.db.migrate(
-    db, migrations, {"table": "skein_migrate_test"});
+    db, migrations, {"table": "ski_migrate_test"});
   ts_eq(first["applied"], [1, 2, 3]);
   ts_eq(first["current"], 3);
   let rows = std.db.query(db, "SELECT id, name, note FROM migrate_t");
@@ -72,7 +72,7 @@ ts_test("sqlite migrations", func() {
   ts_eq(rows[0]["note"], null);
 
   let second = std.db.migrate(
-    db, migrations, {"table": "skein_migrate_test"});
+    db, migrations, {"table": "ski_migrate_test"});
   ts_eq(second["applied"], []);
   ts_eq(second["current"], 3);
   std.db.close(db);
@@ -89,7 +89,7 @@ ts_test("sqlite migration rollback", func() {
     ]}
   ];
   ts_error(func() {
-    std.db.migrate(db, broken, {"table": "skein_migrate_rollback"});
+    std.db.migrate(db, broken, {"table": "ski_migrate_rollback"});
   }, "std.db exec");
   ts_eq((std.db.query(db, "SELECT * FROM migrate_rollback")).length(), 0);
   std.db.close(db);
@@ -123,7 +123,7 @@ ts_test("sqlite connection pool", func() {
 
 ts_test("sqlite relative path uses thread cwd", func() {
   let original_cwd = std.fs.cwd();
-  let temp = std.fs.mkdtemp({"prefix": "skein-db-relative-"});
+  let temp = std.fs.mkdtemp({"prefix": "ski-db-relative-"});
   let name = "relative.db";
   let absolute = path.join([temp, name], {"style": path.HOST});
   std.fs.chdir(temp);
@@ -137,7 +137,7 @@ ts_test("sqlite relative path uses thread cwd", func() {
 
 ts_test("sqlite pool relative path resolves at acquire", func() {
   let original_cwd = std.fs.cwd();
-  let temp = std.fs.mkdtemp({"prefix": "skein-db-pool-relative-"});
+  let temp = std.fs.mkdtemp({"prefix": "ski-db-pool-relative-"});
   let name = "pool-relative.db";
   let absolute = path.join([temp, name], {"style": path.HOST});
   // The pool keeps the relative path; acquire() resolves it in the cwd that

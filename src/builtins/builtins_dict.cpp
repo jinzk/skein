@@ -154,7 +154,7 @@ struct value_t *call_dict_builtin(
                 std::vector<struct value_t *> call_args;
                 call_args.push_back(dupval(item));
                 struct value_t *key =
-                    skein_call_function(key_fn, std::move(call_args));
+                    ski_call_function(key_fn, std::move(call_args));
                 if (!key) {
                     roots.reset();
                     freeval((struct value_t *)out);

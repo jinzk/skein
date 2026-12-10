@@ -1,18 +1,18 @@
 /*
  * Example static binding for the native module ABI.  It is written in C
- * style on purpose: a binding only needs skein_module.h.
+ * style on purpose: a binding only needs ski_module.h.
  */
-#include "skein_module.h"
+#include "ski_module.h"
 
 #include <cstdlib>
 #include <cstring>
 
 namespace {
 
-const skein_api *g_api = nullptr;
+const ski_api *g_api = nullptr;
 
-skein_status add_fn(skein_context *ctx, const skein_value *const *args,
-                    size_t argc, skein_value **result) {
+ski_status add_fn(ski_context *ctx, const ski_value *const *args,
+                    size_t argc, ski_value **result) {
     if (argc != 2)
         return g_api->error(ctx, "type", "add expects 2 arguments");
     int64_t left = 0;
@@ -20,11 +20,11 @@ skein_status add_fn(skein_context *ctx, const skein_value *const *args,
     if (!g_api->as_int(args[0], &left) || !g_api->as_int(args[1], &right))
         return g_api->error(ctx, "type", "add expects integers");
     *result = g_api->new_int(ctx, left + right);
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_status join_fn(skein_context *ctx, const skein_value *const *args,
-                     size_t argc, skein_value **result) {
+ski_status join_fn(ski_context *ctx, const ski_value *const *args,
+                     size_t argc, ski_value **result) {
     if (argc != 2)
         return g_api->error(ctx, "type", "join expects 2 arguments");
     const char *left = g_api->as_string(args[0]);
@@ -41,7 +41,7 @@ skein_status join_fn(skein_context *ctx, const skein_value *const *args,
     buffer[left_len + right_len] = '\0';
     *result = g_api->new_string(ctx, buffer);
     std::free(buffer);
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
 typedef struct {
@@ -55,7 +55,7 @@ const char *counter_describe(void *data) {
 
 void counter_destroy(void *data) { std::free(data); }
 
-skein_value *counter_get_field(skein_context *ctx, void *data,
+ski_value *counter_get_field(ski_context *ctx, void *data,
                                const char *name) {
     counter_data *counter = (counter_data *)data;
     if (name && std::strcmp(name, "value") == 0)
@@ -64,9 +64,9 @@ skein_value *counter_get_field(skein_context *ctx, void *data,
     return NULL;
 }
 
-skein_status counter_set_field(skein_context *ctx, void *data,
+ski_status counter_set_field(ski_context *ctx, void *data,
                                const char *name,
-                               const skein_value *value) {
+                               const ski_value *value) {
     counter_data *counter = (counter_data *)data;
     if (!name || std::strcmp(name, "value") != 0)
         return g_api->error(ctx, "type", "Counter has no such field");
@@ -74,16 +74,16 @@ skein_status counter_set_field(skein_context *ctx, void *data,
     if (!g_api->as_int(value, &number))
         return g_api->error(ctx, "type", "value expects an integer");
     counter->value = number;
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-void counter_visit_children(void *data, void *ctx, skein_visit_fn fn) {
+void counter_visit_children(void *data, void *ctx, ski_visit_fn fn) {
     (void)data;
     (void)ctx;
     (void)fn;
 }
 
-const skein_native_type counter_type = {
+const ski_native_type counter_type = {
     "Counter",
     counter_describe,
     counter_destroy,
@@ -92,8 +92,8 @@ const skein_native_type counter_type = {
     counter_visit_children,
 };
 
-skein_status counter_new(skein_context *ctx, const skein_value *const *args,
-                          size_t argc, skein_value **result) {
+ski_status counter_new(ski_context *ctx, const ski_value *const *args,
+                          size_t argc, ski_value **result) {
     int64_t initial = 0;
     if (argc > 1)
         return g_api->error(ctx, "type", "counter_new expects 0 or 1 arguments");
@@ -106,9 +106,9 @@ skein_status counter_new(skein_context *ctx, const skein_value *const *args,
     *result = g_api->new_userdata(ctx, &counter_type, counter);
     if (!*result) {
         std::free(counter);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
 /* -------------------------------------------------------------------------
@@ -139,7 +139,7 @@ const char *packed_header_describe(void *data) {
 
 void packed_header_destroy(void *data) { std::free(data); }
 
-skein_value *packed_header_get_field(skein_context *ctx, void *data,
+ski_value *packed_header_get_field(ski_context *ctx, void *data,
                                      const char *name) {
     packed_header_data *header = (packed_header_data *)data;
     if (!name)
@@ -160,9 +160,9 @@ skein_value *packed_header_get_field(skein_context *ctx, void *data,
     return NULL;
 }
 
-skein_status packed_header_set_field(skein_context *ctx, void *data,
+ski_status packed_header_set_field(ski_context *ctx, void *data,
                                      const char *name,
-                                     const skein_value *value) {
+                                     const ski_value *value) {
     packed_header_data *header = (packed_header_data *)data;
     int64_t number = 0;
     if (!g_api->as_int(value, &number))
@@ -171,28 +171,28 @@ skein_status packed_header_set_field(skein_context *ctx, void *data,
         return g_api->error(ctx, "type", "PackedHeader has no such field");
     if (std::strcmp(name, "tag") == 0) {
         header->tag = (uint8_t)number;
-        return SKEIN_OK;
+        return SKI_OK;
     }
     if (std::strcmp(name, "length") == 0) {
         uint32_t length = (uint32_t)number;
         std::memcpy(&header->length, &length, sizeof length);
-        return SKEIN_OK;
+        return SKI_OK;
     }
     if (std::strcmp(name, "flags") == 0) {
         uint16_t flags = (uint16_t)number;
         std::memcpy(&header->flags, &flags, sizeof flags);
-        return SKEIN_OK;
+        return SKI_OK;
     }
     return g_api->error(ctx, "type", "PackedHeader has no such field");
 }
 
-void packed_header_visit_children(void *data, void *ctx, skein_visit_fn fn) {
+void packed_header_visit_children(void *data, void *ctx, ski_visit_fn fn) {
     (void)data;
     (void)ctx;
     (void)fn;
 }
 
-const skein_native_type packed_header_type = {
+const ski_native_type packed_header_type = {
     "PackedHeader", packed_header_describe, packed_header_destroy,
     packed_header_get_field, packed_header_set_field,
     packed_header_visit_children,
@@ -205,7 +205,7 @@ const char *packed_flags_describe(void *data) {
 
 void packed_flags_destroy(void *data) { std::free(data); }
 
-skein_value *packed_flags_get_field(skein_context *ctx, void *data,
+ski_value *packed_flags_get_field(ski_context *ctx, void *data,
                                     const char *name) {
     packed_flags_data *flags = (packed_flags_data *)data;
     if (!name)
@@ -220,9 +220,9 @@ skein_value *packed_flags_get_field(skein_context *ctx, void *data,
     return NULL;
 }
 
-skein_status packed_flags_set_field(skein_context *ctx, void *data,
+ski_status packed_flags_set_field(ski_context *ctx, void *data,
                                     const char *name,
-                                    const skein_value *value) {
+                                    const ski_value *value) {
     packed_flags_data *flags = (packed_flags_data *)data;
     int64_t number = 0;
     if (!g_api->as_int(value, &number))
@@ -231,34 +231,34 @@ skein_status packed_flags_set_field(skein_context *ctx, void *data,
         return g_api->error(ctx, "type", "PackedFlags has no such field");
     if (std::strcmp(name, "a") == 0) {
         flags->a = (unsigned)number & 1u;
-        return SKEIN_OK;
+        return SKI_OK;
     }
     if (std::strcmp(name, "b") == 0) {
         flags->b = (unsigned)number & 7u;
-        return SKEIN_OK;
+        return SKI_OK;
     }
     if (std::strcmp(name, "c") == 0) {
         flags->c = (unsigned)number & 15u;
-        return SKEIN_OK;
+        return SKI_OK;
     }
     return g_api->error(ctx, "type", "PackedFlags has no such field");
 }
 
-void packed_flags_visit_children(void *data, void *ctx, skein_visit_fn fn) {
+void packed_flags_visit_children(void *data, void *ctx, ski_visit_fn fn) {
     (void)data;
     (void)ctx;
     (void)fn;
 }
 
-const skein_native_type packed_flags_type = {
+const ski_native_type packed_flags_type = {
     "PackedFlags", packed_flags_describe, packed_flags_destroy,
     packed_flags_get_field, packed_flags_set_field,
     packed_flags_visit_children,
 };
 
-skein_status packed_header_new(skein_context *ctx,
-                               const skein_value *const *args, size_t argc,
-                               skein_value **result) {
+ski_status packed_header_new(ski_context *ctx,
+                               const ski_value *const *args, size_t argc,
+                               ski_value **result) {
     if (argc != 3)
         return g_api->error(ctx, "type", "packed_header_new expects 3 arguments");
     int64_t tag = 0;
@@ -279,24 +279,24 @@ skein_status packed_header_new(skein_context *ctx,
     *result = g_api->new_userdata(ctx, &packed_header_type, header);
     if (!*result) {
         std::free(header);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_status packed_header_size(skein_context *ctx,
-                                const skein_value *const *args, size_t argc,
-                                skein_value **result) {
+ski_status packed_header_size(ski_context *ctx,
+                                const ski_value *const *args, size_t argc,
+                                ski_value **result) {
     (void)args;
     if (argc != 0)
         return g_api->error(ctx, "type", "packed_header_size expects no arguments");
     *result = g_api->new_int(ctx, (int64_t)sizeof(packed_header_data));
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_status packed_flags_new(skein_context *ctx,
-                              const skein_value *const *args, size_t argc,
-                              skein_value **result) {
+ski_status packed_flags_new(ski_context *ctx,
+                              const ski_value *const *args, size_t argc,
+                              ski_value **result) {
     if (argc != 3)
         return g_api->error(ctx, "type", "packed_flags_new expects 3 arguments");
     int64_t a = 0;
@@ -315,19 +315,19 @@ skein_status packed_flags_new(skein_context *ctx,
     *result = g_api->new_userdata(ctx, &packed_flags_type, flags);
     if (!*result) {
         std::free(flags);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
 
-const skein_native_type *const module_types[] = {
+const ski_native_type *const module_types[] = {
     &counter_type,
     &packed_header_type,
     &packed_flags_type,
 };
 
-const skein_function module_functions[] = {
+const ski_function module_functions[] = {
     {"add", add_fn},
     {"join", join_fn},
     {"counter_new", counter_new},
@@ -336,44 +336,44 @@ const skein_function module_functions[] = {
     {"packed_flags_new", packed_flags_new},
 };
 
-skein_constant make_int_constant(const char *name, int64_t value) {
-    skein_constant constant{};
+ski_constant make_int_constant(const char *name, int64_t value) {
+    ski_constant constant{};
     constant.name = name;
-    constant.kind = SKEIN_CONST_INT;
+    constant.kind = SKI_CONST_INT;
     constant.value.i = value;
     return constant;
 }
 
-skein_constant make_float_constant(const char *name, double value) {
-    skein_constant constant{};
+ski_constant make_float_constant(const char *name, double value) {
+    ski_constant constant{};
     constant.name = name;
-    constant.kind = SKEIN_CONST_FLOAT;
+    constant.kind = SKI_CONST_FLOAT;
     constant.value.f = value;
     return constant;
 }
 
-skein_constant make_string_constant(const char *name, const char *value) {
-    skein_constant constant{};
+ski_constant make_string_constant(const char *name, const char *value) {
+    ski_constant constant{};
     constant.name = name;
-    constant.kind = SKEIN_CONST_STRING;
+    constant.kind = SKI_CONST_STRING;
     constant.value.s = value;
     return constant;
 }
 
-const skein_constant module_constants[] = {
+const ski_constant module_constants[] = {
     make_int_constant("ANSWER", 42),
     make_float_constant("PI", 3.14159),
     make_string_constant("NAME", "example"),
 };
 
-skein_status module_init(skein_context *ctx, const skein_api *api) {
+ski_status module_init(ski_context *ctx, const ski_api *api) {
     (void)ctx;
     g_api = api;
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-const skein_module module = {
-    SKEIN_MODULE_ABI_VERSION,
+const ski_module module = {
+    SKI_MODULE_ABI_VERSION,
     "example.math",
     module_init,
     NULL,
@@ -387,4 +387,4 @@ const skein_module module = {
 
 } // namespace
 
-const skein_module *skein_example_module() { return &module; }
+const ski_module *ski_example_module() { return &module; }

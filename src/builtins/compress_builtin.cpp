@@ -8,13 +8,13 @@
 #include <string>
 #include <vector>
 
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
 #include <zlib.h>
 #endif
 
 namespace {
 
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
 constexpr size_t kMaxDecompressed = 256 * 1024 * 1024;
 
 bool zlib_encode(const std::string &input, int window_bits,
@@ -115,7 +115,7 @@ struct value_t *call_compress_builtin(
         yyerror("%s expects bytes, got %s", name, typename_of(args[0]));
         return NULL;
     }
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
     const std::string &input = ((struct bytes_value_t *)args[0])->value;
     std::string output;
     std::string error;

@@ -94,15 +94,15 @@ struct lint_options {
     std::string source;
     std::string encoding;
     std::vector<std::string> package_dirs;
-    skein::typecheck::Mode typecheck_mode = skein::typecheck::Mode::Warn;
+    ski::typecheck::Mode typecheck_mode = ski::typecheck::Mode::Warn;
     bool json = false;
     bool keep_going = true;
     bool have_source = false;
 };
 
 bool parse_mode_value(const std::string &program, const std::string &value,
-                      skein::typecheck::Mode &mode) {
-    if (!skein::typecheck::parse_mode(value.c_str(), mode)) {
+                      ski::typecheck::Mode &mode) {
+    if (!ski::typecheck::parse_mode(value.c_str(), mode)) {
         std::fprintf(stderr, "%s: invalid --typecheck value '%s'\n",
                      program.c_str(), value.c_str());
         return false;

@@ -1,9 +1,9 @@
-#ifndef SKEIN_EXAMPLE_BINDING_H
-#define SKEIN_EXAMPLE_BINDING_H
+#ifndef SKI_EXAMPLE_BINDING_H
+#define SKI_EXAMPLE_BINDING_H
 
-struct skein_module;
+struct ski_module;
 
 /* Static example binding registered at startup. */
-const struct skein_module *skein_example_module();
+const struct ski_module *ski_example_module();
 
 #endif

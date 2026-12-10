@@ -1,5 +1,5 @@
-#ifndef SKEIN_VM_FRAME_H
-#define SKEIN_VM_FRAME_H
+#ifndef SKI_VM_FRAME_H
+#define SKI_VM_FRAME_H
 
 #include "bytecode.h"
 #include "vm_state.h"
@@ -16,7 +16,7 @@ struct eval_context;
  * non-const pointers to both the slots and the recycling pools.
  */
 struct VmFrameView {
-    const skein::bc::Proto **proto = nullptr;
+    const ski::bc::Proto **proto = nullptr;
     size_t *pc = nullptr;
     size_t *scope_mark = nullptr;
     size_t *frame_stack_base = nullptr;

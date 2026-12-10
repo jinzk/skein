@@ -16,16 +16,16 @@
 #include <utility>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace native_async {
 namespace {
 
 struct job {
-    skein_task_work_fn work = nullptr;
-    skein_task_finish_fn finish = nullptr;
-    skein_task_destroy_fn destroy = nullptr;
+    ski_task_work_fn work = nullptr;
+    ski_task_finish_fn finish = nullptr;
+    ski_task_destroy_fn destroy = nullptr;
     void *data = nullptr;
-    skein_context owner_context;
+    ski_context owner_context;
     std::shared_ptr<void> module_owner;
     task_ptr task;
     std::shared_ptr<std::atomic<bool>> cancelled;
@@ -47,8 +47,8 @@ std::vector<std::shared_ptr<job>> &job_queue() {
 /* ABI v4 posted callbacks.  Values are copied on the posting thread, then
  * released on the owner thread when the callback runs or is cancelled. */
 struct post_job {
-    skein_post_id id = 0;
-    skein_context owner_context;
+    ski_post_id id = 0;
+    ski_context owner_context;
     std::shared_ptr<void> module_owner;
     value_t *callee = nullptr;
     std::vector<value_t *> args;
@@ -65,8 +65,8 @@ std::vector<std::shared_ptr<post_job>> &post_queue() {
     return queue;
 }
 
-std::atomic<skein_post_id> &next_post_id() {
-    static std::atomic<skein_post_id> id{1};
+std::atomic<ski_post_id> &next_post_id() {
+    static std::atomic<ski_post_id> id{1};
     return id;
 }
 
@@ -93,7 +93,7 @@ void visit_post_roots(void *, gc_mark_fn mark, void *mark_ctx, gc_pin_fn pin,
 
 } // namespace
 
-void install(skein_context *ctx) {
+void install(ski_context *ctx) {
     if (!ctx)
         return;
     static const bool roots_registered = [] {
@@ -108,9 +108,9 @@ void install(skein_context *ctx) {
     ctx->cancel_post_callback = cancel_post_callback;
 }
 
-struct value_t *call_async(skein_task_work_fn work,
-                           skein_task_finish_fn finish,
-                           skein_task_destroy_fn destroy, void *data) {
+struct value_t *call_async(ski_task_work_fn work,
+                           ski_task_finish_fn finish,
+                           ski_task_destroy_fn destroy, void *data) {
     if (g_check_only) {
         yyerror("native async tasks are disabled in check-only mode");
         return NULL;
@@ -119,7 +119,7 @@ struct value_t *call_async(skein_task_work_fn work,
         yyerror("native call_async requires work and finish callbacks");
         return NULL;
     }
-    const skein_context *current = skein_context_current();
+    const ski_context *current = ski_context_current();
     if (!current) {
         yyerror("native call_async requires a runtime context");
         return NULL;
@@ -169,7 +169,7 @@ bool task_cancelled(struct value_t *task) {
     return task_get_state(handle) == TASK_STATE_CANCELLED;
 }
 
-skein_post_id post_callback(skein_context *ctx, const value_t *callee,
+ski_post_id post_callback(ski_context *ctx, const value_t *callee,
                             const value_t *const *args, size_t argc) {
     if (g_check_only) {
         yyerror("native post_callback is disabled in check-only mode");
@@ -206,7 +206,7 @@ skein_post_id post_callback(skein_context *ctx, const value_t *callee,
         job->args.push_back(arg);
     }
 
-    skein_post_id id = job->id;
+    ski_post_id id = job->id;
     {
         std::lock_guard<std::mutex> lock(post_mutex());
         post_queue().push_back(std::move(job));
@@ -214,7 +214,7 @@ skein_post_id post_callback(skein_context *ctx, const value_t *callee,
     return id;
 }
 
-bool cancel_post_callback(skein_context *ctx, skein_post_id id) {
+bool cancel_post_callback(ski_context *ctx, ski_post_id id) {
     (void)ctx;
     if (!id)
         return false;
@@ -241,13 +241,13 @@ void drain_post_callbacks() {
     for (const std::shared_ptr<post_job> &job : ready) {
         module_owner_guard owner_guard(job->module_owner);
         if (!job->cancelled.load()) {
-            skein_context *previous = skein_context_current();
-            skein_context_set(&job->owner_context);
+            ski_context *previous = ski_context_current();
+            ski_context_set(&job->owner_context);
             std::vector<value_t *> args = std::move(job->args);
             eval_capture_snapshot snapshot;
             eval_capture_begin(snapshot);
             value_t *result =
-                skein_call_function(job->callee, std::move(args));
+                ski_call_function(job->callee, std::move(args));
             eval_capture_result captured = eval_capture_end(snapshot);
             if (captured.failed || !result) {
                 std::string message =
@@ -260,7 +260,7 @@ void drain_post_callbacks() {
                 freeval(captured.error);
                 freeval(result);
             }
-            skein_context_set(previous);
+            ski_context_set(previous);
         }
         release_post_values(*job);
     }
@@ -300,8 +300,8 @@ void background_drain() {
         if (state->thread.joinable())
             state->thread.join();
 
-        skein_context *previous = skein_context_current();
-        skein_context_set(&state->owner_context);
+        ski_context *previous = ski_context_current();
+        ski_context_set(&state->owner_context);
         module_owner_guard owner_guard(state->module_owner);
         if (state->failed->load()) {
             task_fail(state->task, "native task failed");
@@ -315,7 +315,7 @@ void background_drain() {
         }
         if (state->destroy && state->data)
             state->destroy(state->data);
-        skein_context_set(previous);
+        ski_context_set(previous);
     }
 }
 
@@ -344,4 +344,4 @@ void shutdown() {
 }
 
 } // namespace native_async
-} // namespace skein
+} // namespace ski

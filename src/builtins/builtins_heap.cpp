@@ -9,7 +9,7 @@ static bool heap_call_less(struct value_t *less, struct value_t *a,
     std::vector<struct value_t *> call_args;
     call_args.push_back(dupval(a));
     call_args.push_back(dupval(b));
-    struct value_t *r = skein_call_function(less, std::move(call_args));
+    struct value_t *r = ski_call_function(less, std::move(call_args));
     if (!r)
         return false;
     result = truthy(r);

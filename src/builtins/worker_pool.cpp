@@ -354,7 +354,7 @@ bool spawn_worker(worker_slot &slot, const std::string &script,
                   std::string &error) {
     const std::string executable = platform_executable_path();
     if (executable.empty()) {
-        error = "cannot locate the skein executable";
+        error = "cannot locate the ski executable";
         return false;
     }
 

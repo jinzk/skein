@@ -10,8 +10,8 @@
   - `src/interpreter/vm.*`：栈式执行器、函数体接入、函数 Proto 缓存。
 - VM 默认启用；`--no-vm` 或 `SKI_VM=0` 可切换到 AST 后端。
 - AST 解释器作为差分测试的参考实现保留。
-- `ctest` 同时运行 AST 与 VM 两套用例（`skein_tests` 与
-  `skein_vm_tests`）。
+- `ctest` 同时运行 AST 与 VM 两套用例（`ski_tests` 与
+  `ski_vm_tests`）。
 
 ## 2. 使用方式
 
@@ -53,7 +53,7 @@ SKI_VM=1 SKI_KEEP_AST=1 ./build/ski script.ski
 SKI_VM_STATS=1 ./build/ski script.ski
 
 # VM-only 构建：不编译 AST 参考后端，--no-vm 不可用
-cmake -S . -B build-vm-only -DSKEIN_VM_ONLY=ON
+cmake -S . -B build-vm-only -DSKI_VM_ONLY=ON
 cmake --build build-vm-only
 
 # task / generator fiber 栈大小（KB，默认 1024）
@@ -181,7 +181,7 @@ pattern AST；literal pattern 的表达式会编译为独立 Proto 执行。
 参数 destructuring pattern 已经编译为 `PatternDesc`：函数体 Proto 在
 `param_patterns` 中记录每个参数的 pattern 根，并在编译期分配 binding
 slots。VM fast frame 和 JIT frame 进入时直接把匹配结果写入 slot；AST
-调用路径从已绑定的 scope 复制到 slot。`skein_vm_match_parameter_pattern()`
+调用路径从已绑定的 scope 复制到 slot。`ski_vm_match_parameter_pattern()`
 仍负责 pattern 集合的编译与匹配。
 
 仍使用 AST 的运行时代码：
@@ -288,14 +288,14 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
 两边都是 list 时按 COW 原地扩展 left；字面量元素直接转移，非 list 操作数
 回退到普通 `+`。右侧不是 list 字面量时保持普通 `+` 编译，避免影响数值循环。
 
-两条指令在 JIT 中通过 `skein_jit_list_append_self` /
-`skein_jit_list_concat_self` helper 执行。
+两条指令在 JIT 中通过 `ski_jit_list_append_self` /
+`ski_jit_list_concat_self` helper 执行。
 
 `STRING_APPEND_SELF` 用于 `s = s + <string|char 字面量>`：栈上是左右操作数。
 运行时在目标是 string 且 buffer 没有额外别名时原地 `append` 并刷新缓存的
 `value` 指针；有别名则先按 COW 复制。存储赋值 helper 会同步旧值的 `value`
 缓存，避免重新分配后悬空。非 string 操作数回退到普通 `+`。JIT 通过
-`skein_jit_string_append_self` helper 执行。
+`ski_jit_string_append_self` helper 执行。
 
 每个 Proto 编译完成后会经过 `ski::bc::verify()`：
 
@@ -311,19 +311,19 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
 
 ## 5. 运行时接入点
 
-- `bytecode.*` / `verifier.*` 已拆为 `skein_bytecode` target，
-  只依赖 `skein_runtime`；
+- `bytecode.*` / `verifier.*` 已拆为 `ski_bytecode` target，
+  只依赖 `ski_runtime`；
 - value/symbol/index helper、control 原语、eval_context、diagnostics 与
-  scope/symbol 表位于 `skein_value_runtime`，不依赖 AST/evaluator；
-- `vm.cpp` 现在是独立 `skein_vm` target；编译、fallback、默认参数和
+  scope/symbol 表位于 `ski_value_runtime`，不依赖 AST/evaluator；
+- `vm.cpp` 现在是独立 `ski_vm` target；编译、fallback、默认参数和
   pattern 接入位于 `vm_bridge.cpp`，执行器不 include `ast.h` /
   `compiler.h` / `eval.h` / `eval_internal.h`；fiber/package/struct/
   pattern 与求值调用通过 `vm_host.h` 注入；
-- `parser.y` 的 `top_statement` 调用 `skein_vm_eval_statement()`；
+- `parser.y` 的 `top_statement` 调用 `ski_vm_eval_statement()`；
 - `eval_call.cpp` 的 `invoke_function_body()` 在函数作用域和参数绑定完成后
-  尝试 `skein_vm_try_execute_function_body()`；
+  尝试 `ski_vm_try_execute_function_body()`；
 - `ast.cpp` 的 `free_function_code()` 调用
-  `skein_vm_forget_function_code()` 清理 VM side table；
+  `ski_vm_forget_function_code()` 清理 VM side table；
 - 函数体 AST 保存在 `ast.cpp` 的 L2 `function_bodies` side table，
   `function_code` 不再包含 `ast*` 字段；
 - 默认参数 / 参数 pattern AST 保存在 `ast.cpp` 的
@@ -397,7 +397,7 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
 
 ## 8. 验收标准
 
-- `ctest` 中 `skein_tests` 与 `skein_vm_tests` 均通过；
+- `ctest` 中 `ski_tests` 与 `ski_vm_tests` 均通过；
 - `tools/check_all.sh` 在干净构建目录中通过 Debug / Release /
   ASan+UBSan / LSan / VM-only / runtime-only 链接检查；
 - `tools/check_boundaries.py` 通过；
@@ -405,5 +405,5 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
 - `vm_differential_test` 的随机生成程序在 AST / VM 下输出一致；
 - `tools/bench_vm.py --check` 的 VM/AST 基准回归通过；
 - ASan/UBSan 下 VM 路径无新增问题；
-- sanitizer 构建中 `skein_vm_lsan_tests_shard*` 通过；已知的非 VM 泄漏
+- sanitizer 构建中 `ski_vm_lsan_tests_shard*` 通过；已知的非 VM 泄漏
   （`freeval` 深度保护、可选 FFI 内存块）在测试环境中显式排除。

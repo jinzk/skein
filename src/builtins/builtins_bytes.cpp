@@ -105,25 +105,25 @@ static bool parse_bytes_options(const std::vector<struct value_t *> &args,
                                 long long &timeout_ms) {
     struct value_t *options = NULL;
     timeout_ms = 0;
-    if (!skein_fs::get_options_arg(args, index, options, who))
+    if (!ski_fs::get_options_arg(args, index, options, who))
         return false;
-    if (task && !skein_fs::timeout_option(options, timeout_ms, who))
+    if (task && !ski_fs::timeout_option(options, timeout_ms, who))
         return false;
     if (task)
-        return skein_fs::validate_options(options, who, {"timeout_ms"});
-    return skein_fs::validate_options(options, who, {});
+        return ski_fs::validate_options(options, who, {"timeout_ms"});
+    return ski_fs::validate_options(options, who, {});
 }
 
 static struct value_t *do_read_bytes(const std::string &resolved_path) {
     std::string data;
-    if (!skein_fs::read_file_data(resolved_path, data))
+    if (!ski_fs::read_file_data(resolved_path, data))
         return NULL;
     return newbytesval(std::move(data));
 }
 
 static struct value_t *do_write_bytes(const std::string &resolved_path,
                                       const std::string &data, bool append) {
-    if (!skein_fs::write_file_data(resolved_path, data, append))
+    if (!ski_fs::write_file_data(resolved_path, data, append))
         return NULL;
     return newintval((long long)data.size());
 }
@@ -451,8 +451,8 @@ struct value_t *call_bytes_builtin(
         case B_read_bytes: {
             std::string path;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", path) ||
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", path) ||
                 !parse_bytes_options(args, 1, "std.fs.read_bytes", false,
                                      timeout_ms))
                 break;
@@ -467,9 +467,9 @@ struct value_t *call_bytes_builtin(
             std::string path;
             std::string data;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "path", path) ||
-                !skein_fs::require_bytes(args[1], data) ||
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "path", path) ||
+                !ski_fs::require_bytes(args[1], data) ||
                 !parse_bytes_options(args, 2, who, false, timeout_ms))
                 break;
             ret = do_write_bytes(thread_resolve_path(path), data,
@@ -479,13 +479,13 @@ struct value_t *call_bytes_builtin(
         case B_fs_read_bytes_async: {
             std::string path;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", path) ||
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", path) ||
                 !parse_bytes_options(args, 1, "std.fs.read_bytes_async", true,
                                      timeout_ms))
                 break;
             const std::string resolved = thread_resolve_path(path);
-            ret = skein_fs::spawn_task(
+            ret = ski_fs::spawn_task(
                 [resolved]() -> struct value_t * {
                     return do_read_bytes(resolved);
                 });
@@ -499,14 +499,14 @@ struct value_t *call_bytes_builtin(
             std::string path;
             std::string data;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "path", path) ||
-                !skein_fs::require_bytes(args[1], data) ||
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "path", path) ||
+                !ski_fs::require_bytes(args[1], data) ||
                 !parse_bytes_options(args, 2, who, true, timeout_ms))
                 break;
             const std::string resolved = thread_resolve_path(path);
             const bool append = functype == B_fs_append_bytes_async;
-            ret = skein_fs::spawn_task(
+            ret = ski_fs::spawn_task(
                 [resolved, data, append]() -> struct value_t * {
                     return do_write_bytes(resolved, data, append);
                 });

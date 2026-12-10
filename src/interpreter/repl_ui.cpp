@@ -9,7 +9,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace repl_ui {
 namespace {
 
@@ -424,11 +424,11 @@ std::vector<std::string> path_completions(const std::string &prefix) {
         separator == std::string::npos ? prefix : prefix.substr(separator + 1);
 
     std::error_code ec;
-    fs::directory_iterator it(skein::path_from_utf8(base_text), ec);
+    fs::directory_iterator it(ski::path_from_utf8(base_text), ec);
     const fs::directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
         const std::string name =
-            skein::path_to_utf8(it->path().filename());
+            ski::path_to_utf8(it->path().filename());
         if (name.rfind(leaf, 0) != 0)
             continue;
         std::string candidate = directory_text + name;
@@ -441,4 +441,4 @@ std::vector<std::string> path_completions(const std::string &prefix) {
 }
 
 }  // namespace repl_ui
-}  // namespace skein
+}  // namespace ski

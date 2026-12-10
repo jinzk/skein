@@ -151,11 +151,11 @@ bool parse_spec(const std::string &text, parsed_spec &out) {
             body.resize(at);
         }
     }
-    if (!skein::modfile::is_valid_module_path(body))
+    if (!ski::modfile::is_valid_module_path(body))
         return false;
     out.module = body;
     if (!out.version.empty() &&
-        !skein::modfile::is_valid_version(out.version))
+        !ski::modfile::is_valid_version(out.version))
         return false;
     return true;
 }
@@ -163,16 +163,16 @@ bool parse_spec(const std::string &text, parsed_spec &out) {
 bool is_semver(const std::string &version) {
     std::vector<long long> numbers;
     bool prerelease = false;
-    return skein::modfile::parse_semver(version, numbers, prerelease);
+    return ski::modfile::parse_semver(version, numbers, prerelease);
 }
 
 /* A /vN module path requires a version whose major component equals N. */
 bool version_matches_path(const std::string &path, const std::string &version) {
-    if (!skein::modfile::has_version_suffix(path))
+    if (!ski::modfile::has_version_suffix(path))
         return true;
     std::vector<long long> numbers;
     bool prerelease = false;
-    if (!skein::modfile::parse_semver(version, numbers, prerelease) ||
+    if (!ski::modfile::parse_semver(version, numbers, prerelease) ||
         numbers.empty())
         return false;
     const std::string major = path.substr(path.rfind('/') + 2);
@@ -266,7 +266,7 @@ bool resolve_latest(const std::string &module, std::string &version,
         if (!is_semver(candidate) || !version_matches_path(module, candidate))
             continue;
         if (!have_best ||
-            skein::modfile::compare_semver(candidate, best) > 0) {
+            ski::modfile::compare_semver(candidate, best) > 0) {
             best = candidate;
             have_best = true;
         }
@@ -284,8 +284,8 @@ std::string unique_temp_dir(const std::string &cache) {
     const auto stamp = std::chrono::steady_clock::now()
                            .time_since_epoch()
                            .count();
-    return skein::path_to_utf8(
-        skein::path_from_utf8(cache) /
+    return ski::path_to_utf8(
+        ski::path_from_utf8(cache) /
         (".tmp-" + std::to_string(stamp)));
 }
 
@@ -307,12 +307,12 @@ bool remove_tree(const fs::path &path, std::string &error) {
     }
     if (ec) {
         error = "cannot prepare module cache for removal: " +
-                skein::path_to_utf8(path) + ": " + ec.message();
+                ski::path_to_utf8(path) + ": " + ec.message();
         return false;
     }
     fs::remove_all(path, ec);
     if (ec) {
-        error = "cannot remove module cache: " + skein::path_to_utf8(path) +
+        error = "cannot remove module cache: " + ski::path_to_utf8(path) +
                 ": " + ec.message();
         return false;
     }
@@ -337,7 +337,7 @@ std::vector<cached_module> list_cached_modules(const fs::path &cache) {
         cache, fs::directory_options::skip_permission_denied, ec);
     const fs::recursive_directory_iterator end;
     for (; !ec && it != end; it.increment(ec)) {
-        const std::string name = skein::path_to_utf8(it->path().filename());
+        const std::string name = ski::path_to_utf8(it->path().filename());
         if (!it->is_directory(ec))
             continue;
         if (name == ".build" || name == ".locks" || name == ".git" ||
@@ -357,20 +357,20 @@ std::vector<cached_module> list_cached_modules(const fs::path &cache) {
         const fs::path version_path = relative.parent_path();
         if (version_path.empty() || version_path.parent_path().empty())
             continue;
-        const std::string version = skein::path_to_utf8(version_path.filename());
-        const std::string module_name = skein::path_to_utf8(relative.filename());
+        const std::string version = ski::path_to_utf8(version_path.filename());
+        const std::string module_name = ski::path_to_utf8(relative.filename());
         const fs::path module_parent = version_path.parent_path();
-        const std::string parent_text = skein::path_to_utf8_generic(module_parent);
+        const std::string parent_text = ski::path_to_utf8_generic(module_parent);
         std::string module_path;
-        if (skein::modfile::has_version_suffix(parent_text) &&
-            skein::modfile::module_name_from_path(parent_text) == module_name) {
+        if (ski::modfile::has_version_suffix(parent_text) &&
+            ski::modfile::module_name_from_path(parent_text) == module_name) {
             module_path = parent_text;
         } else {
-            module_path = skein::path_to_utf8_generic(
+            module_path = ski::path_to_utf8_generic(
                 module_parent / relative.filename());
         }
-        if (!skein::modfile::is_valid_module_path(module_path) ||
-            !skein::modfile::is_valid_version(version))
+        if (!ski::modfile::is_valid_module_path(module_path) ||
+            !ski::modfile::is_valid_version(version))
             continue;
         modules.push_back({it->path(), module_path, version});
         it.disable_recursion_pending();
@@ -384,28 +384,28 @@ std::vector<cached_module> list_cached_modules(const fs::path &cache) {
  * --force and other projects sharing the cache are not disrupted. */
 struct pending_sums {
     std::string root;
-    std::vector<skein::modfile::sum_update> updates;
+    std::vector<ski::modfile::sum_update> updates;
     bool committed = false;
 
     ~pending_sums() {
         if (committed || root.empty() || updates.empty())
             return;
         std::string ignored;
-        skein::modfile::update_sums(root, updates, ignored);
+        ski::modfile::update_sums(root, updates, ignored);
     }
 };
 
 bool download_module(const std::string &module, const std::string &version,
                      const std::string &destination, std::string &error) {
-    const fs::path cache = skein::path_from_utf8(destination).parent_path();
+    const fs::path cache = ski::path_from_utf8(destination).parent_path();
     std::error_code ec;
     fs::create_directories(cache, ec);
     if (ec) {
-        error = "cannot create module cache: " + skein::path_to_utf8(cache);
+        error = "cannot create module cache: " + ski::path_to_utf8(cache);
         return false;
     }
 
-    const std::string temp = unique_temp_dir(skein::path_to_utf8(cache));
+    const std::string temp = unique_temp_dir(ski::path_to_utf8(cache));
     const std::string command =
         "git -c advice.detachedHead=false clone --quiet --depth 1 --branch " +
         shell_quote(version) + " " + shell_quote(module_url(module, version)) +
@@ -422,7 +422,7 @@ bool download_module(const std::string &module, const std::string &version,
     }
 
     std::error_code manifest_ec;
-    if (!fs::is_regular_file(skein::path_from_utf8(temp) / "module.ski",
+    if (!fs::is_regular_file(ski::path_from_utf8(temp) / "module.ski",
                              manifest_ec) ||
         manifest_ec) {
         discard_tree(temp);
@@ -451,25 +451,25 @@ struct selection {
  * `force` is the explicit opt-in that refreshes the cache and the sum. */
 bool prepare_module(const std::string &root, const std::string &path,
                     const std::string &version, bool force, bool offline,
-                    fs::path &directory, skein::modfile::mod_file &mod,
+                    fs::path &directory, ski::modfile::mod_file &mod,
                     std::string &hash, bool &needs_sum, std::string &error) {
     file_lock lock;
     if (!acquire_module_lock(path, version, lock, lock_mode::exclusive, error))
         return false;
 
-    directory = skein::path_from_utf8(
-        skein::modfile::cache_path(path, version));
+    directory = ski::path_from_utf8(
+        ski::modfile::cache_path(path, version));
     const bool cached = fs::is_directory(directory);
     bool have_sum = false;
     std::string expected;
-    if (!skein::modfile::find_sum_entry(root, path, version, have_sum,
+    if (!ski::modfile::find_sum_entry(root, path, version, have_sum,
                                         expected, error))
         return false;
 
     hash.clear();
     needs_sum = false;
     if (cached && !force && have_sum) {
-        if (!skein::modfile::dirhash(skein::path_to_utf8(directory), hash, error))
+        if (!ski::modfile::dirhash(ski::path_to_utf8(directory), hash, error))
             return false;
         if (hash != expected) {
             error = "checksum mismatch for " + path + "@" + version +
@@ -487,7 +487,7 @@ bool prepare_module(const std::string &root, const std::string &path,
             if (cached) {
                 error = "module " + path + "@" + version +
                         " is cached but has no checksum for this project; run "
-                        "'skein get " + path + "@" + version + "' online once";
+                        "'ski get " + path + "@" + version + "' online once";
             } else {
                 error = "module " + path + "@" + version +
                         " is not cached; run 'ski get " + path + "@" +
@@ -496,10 +496,10 @@ bool prepare_module(const std::string &root, const std::string &path,
             return false;
         }
         if (!download_module(path, version,
-                             skein::modfile::cache_path(path, version),
+                             ski::modfile::cache_path(path, version),
                              error))
             return false;
-        if (!skein::modfile::dirhash(skein::path_to_utf8(directory), hash, error)) {
+        if (!ski::modfile::dirhash(ski::path_to_utf8(directory), hash, error)) {
             discard_tree(directory);
             return false;
         }
@@ -514,7 +514,7 @@ bool prepare_module(const std::string &root, const std::string &path,
             needs_sum = true;
         }
     }
-    if (!skein::modfile::load(skein::path_to_utf8(directory), mod, error)) {
+    if (!ski::modfile::load(ski::path_to_utf8(directory), mod, error)) {
         if (!cached || force)
             discard_tree(directory);
         return false;
@@ -536,7 +536,7 @@ bool expand_modules(const std::string &root,
         if (!visited.insert(item).second)
             continue;
         fs::path directory;
-        skein::modfile::mod_file mod;
+        ski::modfile::mod_file mod;
         std::string hash;
         bool needs_sum = false;
         if (!prepare_module(root, item.first, item.second, force, offline,
@@ -544,7 +544,7 @@ bool expand_modules(const std::string &root,
             return false;
         if (needs_sum)
             sums.updates.push_back({item.first, item.second, hash});
-        for (const skein::modfile::require_spec &child : mod.requirements) {
+        for (const ski::modfile::require_spec &child : mod.requirements) {
             if (!is_semver(child.version)) {
                 error = item.first + " requires non-semver version " +
                         child.version + " of " + child.path;
@@ -559,7 +559,7 @@ bool expand_modules(const std::string &root,
             if (it == selected.end()) {
                 selected[child.path] = {child.version, true};
                 queue.push_back({child.path, child.version});
-            } else if (skein::modfile::compare_semver(child.version,
+            } else if (ski::modfile::compare_semver(child.version,
                                                       it->second.version) > 0) {
                 it->second.version = child.version;
                 queue.push_back({child.path, child.version});
@@ -596,8 +596,8 @@ int run_get_tool(const std::vector<std::string> &args,
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
                                   : options.directory;
-    const std::string root = skein::modfile::find_root(start);
-    if (root.empty() || !skein::modfile::exists(root)) {
+    const std::string root = ski::modfile::find_root(start);
+    if (root.empty() || !ski::modfile::exists(root)) {
         std::fprintf(stderr,
                      "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
@@ -627,8 +627,8 @@ int run_get_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file existing;
-    if (!skein::modfile::load(root, existing, error)) {
+    ski::modfile::mod_file existing;
+    if (!ski::modfile::load(root, existing, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
@@ -636,13 +636,13 @@ int run_get_tool(const std::vector<std::string> &args,
     /* Direct dependencies are: modules named on the command line, plus
      * existing root requirements not marked indirect. */
     std::set<std::string> direct;
-    for (const skein::modfile::require_spec &spec : existing.requirements) {
+    for (const ski::modfile::require_spec &spec : existing.requirements) {
         if (!spec.indirect)
             direct.insert(spec.path);
     }
 
     std::map<std::string, selection> selected;
-    for (const skein::modfile::require_spec &spec : existing.requirements) {
+    for (const ski::modfile::require_spec &spec : existing.requirements) {
         selected[spec.path] = {spec.version, spec.indirect};
     }
 
@@ -681,7 +681,7 @@ int run_get_tool(const std::vector<std::string> &args,
         direct.insert(resolved.module);
         auto it = selected.find(resolved.module);
         if (it == selected.end() ||
-            skein::modfile::compare_semver(resolved.version, it->second.version) >
+            ski::modfile::compare_semver(resolved.version, it->second.version) >
                 0)
             selected[resolved.module] = {resolved.version, false};
         else
@@ -697,19 +697,19 @@ int run_get_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file updated;
+    ski::modfile::mod_file updated;
     updated.module = existing.module;
     for (const auto &entry : selected) {
         updated.requirements.push_back(
             {entry.first, entry.second.version,
              entry.second.indirect || !direct.contains(entry.first)});
     }
-    if (!skein::modfile::update_sums(root, sums.updates, error)) {
+    if (!ski::modfile::update_sums(root, sums.updates, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
     sums.committed = true;
-    if (!skein::modfile::save(root, updated, error)) {
+    if (!ski::modfile::save(root, updated, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
@@ -742,8 +742,8 @@ int run_mod_download_tool(const std::vector<std::string> &args,
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
                                   : options.directory;
-    const std::string root = skein::modfile::find_root(start);
-    if (root.empty() || !skein::modfile::exists(root)) {
+    const std::string root = ski::modfile::find_root(start);
+    if (root.empty() || !ski::modfile::exists(root)) {
         std::fprintf(stderr,
                      "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
@@ -762,14 +762,14 @@ int run_mod_download_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file mod;
-    if (!skein::modfile::load(root, mod, error)) {
+    ski::modfile::mod_file mod;
+    if (!ski::modfile::load(root, mod, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
     pending_sums sums;
     sums.root = root;
-    for (const skein::modfile::require_spec &req : mod.requirements) {
+    for (const ski::modfile::require_spec &req : mod.requirements) {
         if (!is_semver(req.version)) {
             error = "module " + req.path + " has non-semver version " +
                     req.version;
@@ -783,7 +783,7 @@ int run_mod_download_tool(const std::vector<std::string> &args,
             return 1;
         }
         fs::path directory;
-        skein::modfile::mod_file dep;
+        ski::modfile::mod_file dep;
         std::string hash;
         bool needs_sum = false;
         if (!prepare_module(root, req.path, req.version, options.force,
@@ -797,7 +797,7 @@ int run_mod_download_tool(const std::vector<std::string> &args,
         std::printf("downloaded %s@%s\n", req.path.c_str(),
                     req.version.c_str());
     }
-    if (!skein::modfile::update_sums(root, sums.updates, error)) {
+    if (!ski::modfile::update_sums(root, sums.updates, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
@@ -824,8 +824,8 @@ int run_mod_verify_tool(const std::vector<std::string> &args,
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
                                   : options.directory;
-    const std::string root = skein::modfile::find_root(start);
-    if (root.empty() || !skein::modfile::exists(root)) {
+    const std::string root = ski::modfile::find_root(start);
+    if (root.empty() || !ski::modfile::exists(root)) {
         std::fprintf(stderr,
                      "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
@@ -839,12 +839,12 @@ int run_mod_verify_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file mod;
-    if (!skein::modfile::load(root, mod, error)) {
+    ski::modfile::mod_file mod;
+    if (!ski::modfile::load(root, mod, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
-    for (const skein::modfile::require_spec &req : mod.requirements) {
+    for (const ski::modfile::require_spec &req : mod.requirements) {
         if (!is_semver(req.version)) {
             error = "module " + req.path + " has non-semver version " +
                     req.version;
@@ -863,7 +863,7 @@ int run_mod_verify_tool(const std::vector<std::string> &args,
             std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
             return 1;
         }
-        if (!skein::modfile::verify_cached_module(root, req.path, req.version,
+        if (!ski::modfile::verify_cached_module(root, req.path, req.version,
                                                   error)) {
             std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
             return 1;
@@ -895,8 +895,8 @@ int run_mod_tidy_tool(const std::vector<std::string> &args,
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
                                   : options.directory;
-    const std::string root = skein::modfile::find_root(start);
-    if (root.empty() || !skein::modfile::exists(root)) {
+    const std::string root = ski::modfile::find_root(start);
+    if (root.empty() || !ski::modfile::exists(root)) {
         std::fprintf(stderr,
                      "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
@@ -915,15 +915,15 @@ int run_mod_tidy_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file existing;
-    if (!skein::modfile::load(root, existing, error)) {
+    ski::modfile::mod_file existing;
+    if (!ski::modfile::load(root, existing, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
 
     std::set<std::string> direct;
     std::map<std::string, selection> selected;
-    for (const skein::modfile::require_spec &req : existing.requirements) {
+    for (const ski::modfile::require_spec &req : existing.requirements) {
         if (!req.indirect) {
             direct.insert(req.path);
             selected[req.path] = {req.version, false};
@@ -938,19 +938,19 @@ int run_mod_tidy_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file updated;
+    ski::modfile::mod_file updated;
     updated.module = existing.module;
     for (const auto &entry : selected) {
         updated.requirements.push_back(
             {entry.first, entry.second.version,
              !direct.contains(entry.first)});
     }
-    if (!skein::modfile::update_sums(root, sums.updates, error)) {
+    if (!ski::modfile::update_sums(root, sums.updates, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
     sums.committed = true;
-    if (!skein::modfile::save(root, updated, error)) {
+    if (!ski::modfile::save(root, updated, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
@@ -975,8 +975,8 @@ int run_mod_prune_tool(const std::vector<std::string> &args,
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
                                   : options.directory;
-    const std::string root = skein::modfile::find_root(start);
-    if (root.empty() || !skein::modfile::exists(root)) {
+    const std::string root = ski::modfile::find_root(start);
+    if (root.empty() || !ski::modfile::exists(root)) {
         std::fprintf(stderr,
                      "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
@@ -995,16 +995,16 @@ int run_mod_prune_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file mod;
-    if (!skein::modfile::load(root, mod, error)) {
+    ski::modfile::mod_file mod;
+    if (!ski::modfile::load(root, mod, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
     std::set<std::string> keep;
-    for (const skein::modfile::require_spec &req : mod.requirements)
+    for (const ski::modfile::require_spec &req : mod.requirements)
         keep.insert(req.path + "@" + req.version);
 
-    const fs::path cache = skein::path_from_utf8(skein::modfile::cache_dir());
+    const fs::path cache = ski::path_from_utf8(ski::modfile::cache_dir());
     const std::vector<cached_module> cached = list_cached_modules(cache);
     std::vector<cached_module> unused;
     for (const cached_module &entry : cached) {
@@ -1027,8 +1027,8 @@ int run_mod_prune_tool(const std::vector<std::string> &args,
             std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
             return 1;
         }
-        const fs::path native = skein::path_from_utf8(
-            skein::modfile::native_build_dir(entry.path, entry.version));
+        const fs::path native = ski::path_from_utf8(
+            ski::modfile::native_build_dir(entry.path, entry.version));
         std::error_code ec;
         if (fs::exists(native, ec) && !remove_tree(native, error)) {
             std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
@@ -1081,16 +1081,16 @@ int run_mod_init_tool(const std::vector<std::string> &args,
         return 1;
     }
     std::error_code exists_ec;
-    if (fs::exists(skein::path_from_utf8(directory) / "ski.mod", exists_ec) &&
+    if (fs::exists(ski::path_from_utf8(directory) / "ski.mod", exists_ec) &&
         !exists_ec && !options.force) {
         std::fprintf(stderr, "%s: ski.mod already exists (use --force)\n",
                      program.c_str());
         return 1;
     }
 
-    skein::modfile::mod_file mod;
+    ski::modfile::mod_file mod;
     if (!positional.empty()) {
-        if (!skein::modfile::is_valid_module_path(positional[0])) {
+        if (!ski::modfile::is_valid_module_path(positional[0])) {
             std::fprintf(stderr, "%s: invalid module path '%s'\n",
                          program.c_str(), positional[0].c_str());
             return 2;
@@ -1098,12 +1098,12 @@ int run_mod_init_tool(const std::vector<std::string> &args,
         mod.module = positional[0];
     }
 
-    if (!skein::modfile::save(directory, mod, error)) {
+    if (!ski::modfile::save(directory, mod, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
     std::printf("created %s\n",
-                skein::path_to_utf8(skein::path_from_utf8(directory) /
+                ski::path_to_utf8(ski::path_from_utf8(directory) /
                                     "ski.mod").c_str());
     return 0;
 }
@@ -1123,7 +1123,7 @@ bool matches_env_path(const fs::path &candidate, const char *name) {
     if (!thread_env_get(name, value) || value.empty())
         return false;
     std::error_code ec;
-    const fs::path from_env = fs::absolute(skein::path_from_utf8(value), ec);
+    const fs::path from_env = fs::absolute(ski::path_from_utf8(value), ec);
     return !ec && same_path(candidate, from_env);
 }
 
@@ -1142,7 +1142,7 @@ bool unsafe_cache_root(const fs::path &root) {
     const std::string cwd = thread_cwd();
     if (!cwd.empty()) {
         const fs::path absolute_cwd =
-            fs::absolute(skein::path_from_utf8(cwd), ec);
+            fs::absolute(ski::path_from_utf8(cwd), ec);
         if (!ec && same_path(absolute, absolute_cwd))
             return true;
     }
@@ -1163,8 +1163,8 @@ int run_mod_clean_tool(const std::vector<std::string> &args,
     if (!options.cache.empty())
         platform_set_env("SKIMODCACHE", options.cache);
 
-    const fs::path root = skein::path_from_utf8(skein::modfile::cache_dir());
-    const std::string display = skein::path_to_utf8(root);
+    const fs::path root = ski::path_from_utf8(ski::modfile::cache_dir());
+    const std::string display = ski::path_to_utf8(root);
     if (!options.force && unsafe_cache_root(root)) {
         std::fprintf(stderr,
                      "%s: refusing to clean unsafe cache root %s; "

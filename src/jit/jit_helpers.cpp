@@ -32,25 +32,25 @@
 #include <vector>
 
 #if defined(_WIN32) && (defined(__GNUC__) || defined(__clang__))
-#define SKEIN_JIT_SYSV __attribute__((sysv_abi))
+#define SKI_JIT_SYSV __attribute__((sysv_abi))
 #else
-#define SKEIN_JIT_SYSV
+#define SKI_JIT_SYSV
 #endif
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_pop_scope(
-    skein::jit::thread_state *ts);
+extern "C" SKI_JIT_SYSV void ski_jit_pop_scope(
+    ski::jit::thread_state *ts);
 
-namespace import_runtime = skein::import_runtime;
+namespace import_runtime = ski::import_runtime;
 
 namespace {
 
-using skein::jit::internal::read_bool_env;
-using skein::jit::internal::resolve_global_symbol;
-using skein::jit::internal::unpack_loc;
+using ski::jit::internal::read_bool_env;
+using ski::jit::internal::resolve_global_symbol;
+using ski::jit::internal::unpack_loc;
 
 } // namespace
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_check_interrupt() {
+extern "C" SKI_JIT_SYSV int ski_jit_check_interrupt() {
     return g_interrupted ? 1 : 0;
 }
 
@@ -59,17 +59,17 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_check_interrupt() {
  * across the JIT frame.
  */
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_null() { return newnull(); }
+extern "C" SKI_JIT_SYSV value_t *ski_jit_null() { return newnull(); }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_int(long long value) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_int(long long value) {
     return newintval(value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_dup(value_t *value) { return dupval(value); }
+extern "C" SKI_JIT_SYSV value_t *ski_jit_dup(value_t *value) { return dupval(value); }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_free(value_t *value) { freeval(value); }
+extern "C" SKI_JIT_SYSV void ski_jit_free(value_t *value) { freeval(value); }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_binary(value_t *left, value_t *right, int op,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_binary(value_t *left, value_t *right, int op,
                                     int line, int column) {
     diag_set_location(line, column);
     if (!left || !right) {
@@ -83,7 +83,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_binary(value_t *left, value_t *righ
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_compare(int op, value_t *left, value_t *right,
+extern "C" SKI_JIT_SYSV int ski_jit_compare(int op, value_t *left, value_t *right,
                                  int *valid, int line, int column) {
     diag_set_location(line, column);
     if (valid)
@@ -111,7 +111,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_compare(int op, value_t *left, value_t *
         if (valid)
             *valid = 1;
     } else {
-        value_t *compared = skein_vm_do_compare(op, left, right);
+        value_t *compared = ski_vm_do_compare(op, left, right);
         if (compared) {
             result = truthy(compared);
             freeval(compared);
@@ -125,13 +125,13 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_compare(int op, value_t *left, value_t *
     return result ? 1 : 0;
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_truthy(value_t *value) {
+extern "C" SKI_JIT_SYSV int ski_jit_truthy(value_t *value) {
     int result = truthy(value) ? 1 : 0;
     freeval(value);
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_slot(value_t *value, int line,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_load_slot(value_t *value, int line,
                                         int column) {
     diag_set_location(line, column);
     if (!value) {
@@ -141,7 +141,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_slot(value_t *value, int line,
     return dupval(value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_define_slot(const skein::bc::SlotDesc *desc,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_define_slot(const ski::bc::SlotDesc *desc,
                                           value_t *value, value_t **dest,
                                           int line, int column) {
     diag_set_location(line, column);
@@ -168,7 +168,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_define_slot(const skein::bc::SlotDe
     return newnull();
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_slot(const skein::bc::SlotDesc *desc,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_store_slot(const ski::bc::SlotDesc *desc,
                                          value_t *value, value_t **dest,
                                          int line, int column) {
     diag_set_location(line, column);
@@ -201,8 +201,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_slot(const skein::bc::SlotDes
     return dupval(value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_slot(
-    const skein::bc::SlotDesc *desc, value_t *value, value_t **dest,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_compound_slot(
+    const ski::bc::SlotDesc *desc, value_t *value, value_t **dest,
     int op, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -242,8 +242,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_slot(
     return dupval(result);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_slot(
-    const skein::bc::SlotDesc *desc, value_t **dest, int delta, int prefix,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_incdec_slot(
+    const ski::bc::SlotDesc *desc, value_t **dest, int delta, int prefix,
     uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -306,7 +306,7 @@ static bool jit_check_param_type(struct symlist *meta, value_t *value) {
     return false;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_param(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_compound_param(
     function_def *def, uint32_t index, value_t *value, value_t **dest,
     int op, uint64_t packed_loc) {
     int line = 0;
@@ -344,7 +344,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_param(
     return dupval(result);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_param(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_incdec_param(
     function_def *def, uint32_t index, int delta, int prefix,
     value_t **dest, uint64_t packed_loc) {
     int line = 0;
@@ -375,9 +375,9 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_param(
     return ret;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_slot_binary(value_t *left, value_t *right,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_slot_binary(value_t *left, value_t *right,
                                           value_t **dest,
-                                          const skein::bc::SlotDesc *desc,
+                                          const ski::bc::SlotDesc *desc,
                                           int op, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -416,9 +416,9 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_slot_binary(value_t *left, value_t 
     return dupval(result);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_slot_binary_const(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_slot_binary_const(
     value_t *left, const value_t *constant, value_t **dest,
-    const skein::bc::SlotDesc *desc, int op, uint64_t packed_loc) {
+    const ski::bc::SlotDesc *desc, int op, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
     unpack_loc(packed_loc, line, column);
@@ -457,7 +457,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_slot_binary_const(
     return dupval(result);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_global(const skein::bc::Proto *proto,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_load_global(const ski::bc::Proto *proto,
                                           uint32_t slot,
                                           uint32_t name_index,
                                           int line, int column) {
@@ -479,7 +479,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_global(const skein::bc::Proto 
     return dupval(sym->val);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_global(const skein::bc::Proto *proto,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_store_global(const ski::bc::Proto *proto,
                                            uint32_t slot,
                                            uint32_t name_index,
                                            value_t *value, int line,
@@ -500,8 +500,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_global(const skein::bc::Proto
     return assign_symbol_direct(sym, value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_tail_request(
-    skein::jit::thread_state *ts, value_t *callee, value_t **args,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_tail_request(
+    ski::jit::thread_state *ts, value_t *callee, value_t **args,
     uint32_t argc) {
     if (!ts) {
         for (uint32_t i = 0; i < argc; ++i)
@@ -519,8 +519,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_tail_request(
     return nullptr;
 }
 
-extern "C" SKEIN_JIT_SYSV size_t skein_jit_push_roots(
-    skein::jit::thread_state *ts, value_t **values, uint32_t count) {
+extern "C" SKI_JIT_SYSV size_t ski_jit_push_roots(
+    ski::jit::thread_state *ts, value_t **values, uint32_t count) {
     if (!ts || !ts->ctx || !values)
         return SIZE_MAX;
     const size_t mark = gc_roots_push_array(
@@ -536,14 +536,14 @@ extern "C" SKEIN_JIT_SYSV size_t skein_jit_push_roots(
     return mark;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_pop_roots(
-    skein::jit::thread_state *ts, size_t mark) {
+extern "C" SKI_JIT_SYSV void ski_jit_pop_roots(
+    ski::jit::thread_state *ts, size_t mark) {
     if (!ts || !ts->ctx || mark == SIZE_MAX)
         return;
     gc_roots_pop(ts->ctx->scopes, mark);
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_tail_self(skein::jit::thread_state *ts,
+extern "C" SKI_JIT_SYSV int ski_jit_tail_self(ski::jit::thread_state *ts,
                                    function_def *current_def,
                                    value_t *callee, value_t **params,
                                    value_t **args, uint32_t argc) {
@@ -577,7 +577,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_tail_self(skein::jit::thread_state *ts,
     }
 
     while (ts->ctx->scopes.restore_stack.size() > ts->frame_scope_mark)
-        skein_jit_pop_scope(ts);
+        ski_jit_pop_scope(ts);
     while (ts->defer_scopes.size() > ts->frame_defer_mark)
         ts->defer_scopes.pop_back();
     for (uint32_t i = 0; i < argc; ++i) {
@@ -589,11 +589,11 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_tail_self(skein::jit::thread_state *ts,
     return 1;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_tail_invoke(value_t *callee, value_t **args,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_tail_invoke(value_t *callee, value_t **args,
                                           uint32_t argc, int line,
                                           int column) {
     diag_set_location(line, column);
-    skein::jit::invoke_fn fn = skein::jit::tail_invoke();
+    ski::jit::invoke_fn fn = ski::jit::tail_invoke();
     if (!fn) {
         for (uint32_t i = 0; i < argc; ++i)
             freeval(args[i]);
@@ -609,13 +609,13 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_tail_invoke(value_t *callee, value_
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_new_struct(
-    const skein::bc::ConstructDesc *desc, value_t **fields) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_new_struct(
+    const ski::bc::ConstructDesc *desc, value_t **fields) {
     if (!desc || !fields) {
         yyerror("invalid bytecode constructor");
         return nullptr;
     }
-    skein::jit::construct_fn fn = skein::jit::construct();
+    ski::jit::construct_fn fn = ski::jit::construct();
     if (!fn) {
         for (size_t i = 0; i < desc->fields.size(); ++i)
             freeval(fields[i]);
@@ -625,7 +625,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_new_struct(
     return fn(*desc, fields);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_field(value_t *container,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_get_field(value_t *container,
                                         const char *name, int line,
                                         int column) {
     diag_set_location(line, column);
@@ -707,13 +707,13 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_field(value_t *container,
     struct string_value_t key;
     key.type = T_string;
     key.value = const_cast<char *>(name);
-    value_t *result = skein_vm_read_member_value(
+    value_t *result = ski_vm_read_member_value(
         container, (value_t *)&key, true);
     freeval(container);
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_neg(value_t *value, int line, int column) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_neg(value_t *value, int line, int column) {
     diag_set_location(line, column);
     if (!value)
         return nullptr;
@@ -730,7 +730,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_neg(value_t *value, int line, int c
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_not(value_t *value, int line, int column) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_not(value_t *value, int line, int column) {
     diag_set_location(line, column);
     if (!value)
         return nullptr;
@@ -739,7 +739,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_not(value_t *value, int line, int c
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compare_value(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_compare_value(
     int op, value_t *left, value_t *right, int line, int column) {
     diag_set_location(line, column);
     if (!left || !right) {
@@ -748,13 +748,13 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compare_value(
         yyerror("symbol not found");
         return nullptr;
     }
-    value_t *result = skein_vm_do_compare(op, left, right);
+    value_t *result = ski_vm_do_compare(op, left, right);
     freeval(left);
     freeval(right);
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_bitnot(value_t *value, int line, int column) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_bitnot(value_t *value, int line, int column) {
     diag_set_location(line, column);
     if (!value)
         return nullptr;
@@ -768,8 +768,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_bitnot(value_t *value, int line, in
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_global(
-    const skein::bc::Proto *proto, uint32_t slot, uint32_t name_index,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_compound_global(
+    const ski::bc::Proto *proto, uint32_t slot, uint32_t name_index,
     value_t *value, int op, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -790,8 +790,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_global(
     return compound_symbol_direct(sym, op, value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_global(
-    const skein::bc::Proto *proto, uint32_t slot, uint32_t name_index,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_incdec_global(
+    const ski::bc::Proto *proto, uint32_t slot, uint32_t name_index,
     int delta, int prefix, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -810,8 +810,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_global(
     return increment_symbol_direct(sym, delta, prefix != 0);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_field_or_enum(
-    const skein::bc::FieldOrEnumDesc *desc, int line, int column) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_get_field_or_enum(
+    const ski::bc::FieldOrEnumDesc *desc, int line, int column) {
     diag_set_location(line, column);
     if (!desc) {
         yyerror("invalid field-or-enum descriptor");
@@ -832,7 +832,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_field_or_enum(
         key.type = T_string;
         key.value = const_cast<char *>(desc->field.c_str());
         value_t *result =
-            skein_vm_read_member_value(container, (value_t *)&key, true);
+            ski_vm_read_member_value(container, (value_t *)&key, true);
         freeval(container);
         return result;
     }
@@ -845,7 +845,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_field_or_enum(
         error);
     if (status == STRUCTTYPE_LOOKUP_FOUND &&
         lookup.kind == STRUCTTYPE_LOOKUP_ENUM && lookup.enumeration) {
-        skein::jit::build_enum_fn build = skein::jit::build_enum();
+        ski::jit::build_enum_fn build = ski::jit::build_enum();
         if (!build) {
             yyerror("enum construction is not installed");
             return nullptr;
@@ -877,7 +877,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_field_or_enum(
     return nullptr;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_fail(value_t *value,
+extern "C" SKI_JIT_SYSV void ski_jit_fail(value_t *value,
                                               uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -887,10 +887,10 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_fail(value_t *value,
         yyerror("fail value is missing");
         return;
     }
-    skein_vm_eval_raise(value);
+    ski_vm_eval_raise(value);
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_runtime_error(
+extern "C" SKI_JIT_SYSV void ski_jit_runtime_error(
     const char *message, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -899,7 +899,7 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_runtime_error(
     yyerror("%s", message ? message : "runtime error");
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_name(const skein::bc::Proto *proto,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_load_name(const ski::bc::Proto *proto,
                                         uint32_t name_index, int line,
                                         int column) {
     diag_set_location(line, column);
@@ -920,7 +920,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_name(const skein::bc::Proto *p
     return dupval(sym->val);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_name(const skein::bc::Proto *proto,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_store_name(const ski::bc::Proto *proto,
                                          uint32_t name_index,
                                          value_t *value, int line,
                                          int column) {
@@ -933,8 +933,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_name(const skein::bc::Proto *
     return assign_symbol_value(proto->consts[name_index].name.c_str(), value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_name(
-    const skein::bc::Proto *proto, uint32_t name_index, value_t *value,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_compound_name(
+    const ski::bc::Proto *proto, uint32_t name_index, value_t *value,
     int op, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -955,8 +955,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_name(
     return compound_symbol_direct(sym, op, value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_name(
-    const skein::bc::Proto *proto, uint32_t name_index, int delta, int prefix,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_incdec_name(
+    const ski::bc::Proto *proto, uint32_t name_index, int delta, int prefix,
     uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -975,8 +975,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_name(
     return increment_symbol_direct(sym, delta, prefix != 0);
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_check_redefine(
-    const skein::bc::Proto *proto, uint32_t name_index, uint64_t packed_loc) {
+extern "C" SKI_JIT_SYSV int ski_jit_check_redefine(
+    const ski::bc::Proto *proto, uint32_t name_index, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
     unpack_loc(packed_loc, line, column);
@@ -993,8 +993,8 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_check_redefine(
     return 1;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_define_name(
-    const skein::bc::Proto *proto, uint32_t decl_index, value_t *value,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_define_name(
+    const ski::bc::Proto *proto, uint32_t decl_index, value_t *value,
     uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1005,7 +1005,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_define_name(
         yyerror("invalid bytecode declaration");
         return nullptr;
     }
-    const skein::bc::DeclDesc &decl = proto->decls[decl_index];
+    const ski::bc::DeclDesc &decl = proto->decls[decl_index];
     if (isrepeated(decl.name.c_str())) {
         yyerror("symbol repeated %s", decl.name.c_str());
         freeval(value);
@@ -1035,7 +1035,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_define_name(
     return newnull();
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_upvalue(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_load_upvalue(
     function_def *def, uint32_t index, int line, int column) {
     diag_set_location(line, column);
     upvalue_cell *cell =
@@ -1053,7 +1053,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_load_upvalue(
     return value;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_upvalue(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_store_upvalue(
     function_def *def, uint32_t index, value_t *value, int line,
     int column) {
     diag_set_location(line, column);
@@ -1068,7 +1068,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_store_upvalue(
     return upvalue_store(cell, value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_upvalue(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_compound_upvalue(
     function_def *def, uint32_t index, int op, value_t *value, int line,
     int column) {
     diag_set_location(line, column);
@@ -1083,7 +1083,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_upvalue(
     return upvalue_compound(cell, op, value);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_upvalue(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_incdec_upvalue(
     function_def *def, uint32_t index, int delta, int prefix, int line,
     int column) {
     diag_set_location(line, column);
@@ -1097,28 +1097,28 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_upvalue(
     return upvalue_incdec(cell, delta, prefix != 0);
 }
 
-extern "C" SKEIN_JIT_SYSV size_t skein_jit_push_cell_mark(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV size_t ski_jit_push_cell_mark(
+    ski::jit::thread_state *ts) {
     return ts ? ts->open_cells.size() : SIZE_MAX;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_close_cells(
-    skein::jit::thread_state *ts, size_t mark) {
+extern "C" SKI_JIT_SYSV void ski_jit_close_cells(
+    ski::jit::thread_state *ts, size_t mark) {
     if (!ts || mark == SIZE_MAX || mark > ts->open_cells.size())
         return;
     for (size_t i = ts->open_cells.size(); i > mark; --i)
         close_upvalue_cell(*ts->open_cells[i - 1]);
     ts->open_cells.resize(mark);
 }
-extern "C" SKEIN_JIT_SYSV void skein_jit_push_frame_scope(
+extern "C" SKI_JIT_SYSV void ski_jit_push_frame_scope(
     function_def *def) {
-    skein_vm_eval_push_closure_scope(def ? def->closure : nullptr);
+    ski_vm_eval_push_closure_scope(def ? def->closure : nullptr);
 }
 
 namespace {
 
 std::shared_ptr<upvalue_cell> jit_open_cell(
-    skein::jit::thread_state *ts, value_t **storage,
+    ski::jit::thread_state *ts, value_t **storage,
     const struct type_constraint *type, const std::string &name, bool is_const) {
     if (ts) {
         for (const auto &cell : ts->open_cells)
@@ -1148,8 +1148,8 @@ const struct type_constraint *jit_param_type(function_def *def, uint32_t index) 
 }
 
 std::shared_ptr<upvalue_cell> jit_capture_upvalue(
-    skein::jit::thread_state *ts, function_def *def,
-    const skein::bc::Proto *proto, value_t **frame_values,
+    ski::jit::thread_state *ts, function_def *def,
+    const ski::bc::Proto *proto, value_t **frame_values,
     const std::string &name) {
     for (uint32_t i = 0; i < proto->param_names.size(); ++i) {
         if (proto->param_names[i] != name)
@@ -1158,7 +1158,7 @@ std::shared_ptr<upvalue_cell> jit_capture_upvalue(
                              jit_param_type(def, i), name, false);
     }
     for (uint32_t i = 0; i < proto->slots.size(); ++i) {
-        const skein::bc::SlotDesc &slot = proto->slots[i];
+        const ski::bc::SlotDesc &slot = proto->slots[i];
         if (slot.name != name)
             continue;
         return jit_open_cell(ts, &frame_values[proto->nparams + i],
@@ -1195,20 +1195,20 @@ std::shared_ptr<upvalue_cell> jit_capture_upvalue(
 
 } // namespace
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_closure(
-    skein::jit::thread_state *ts, function_def *def,
-    const skein::bc::Proto *proto, uint32_t const_index,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_closure(
+    ski::jit::thread_state *ts, function_def *def,
+    const ski::bc::Proto *proto, uint32_t const_index,
     value_t **frame_values, uint64_t loc) {
     int line = 0;
     int column = 0;
-    skein::jit::internal::unpack_loc(loc, line, column);
+    ski::jit::internal::unpack_loc(loc, line, column);
     diag_set_location(line, column);
     if (!proto || const_index >= proto->consts.size() || !frame_values) {
         yyerror("invalid bytecode function");
         return nullptr;
     }
-    const skein::bc::Constant &constant = proto->consts[const_index];
-    if (constant.kind != skein::bc::ConstantKind::Function ||
+    const ski::bc::Constant &constant = proto->consts[const_index];
+    if (constant.kind != ski::bc::ConstantKind::Function ||
         !constant.function) {
         yyerror("invalid bytecode function");
         return nullptr;
@@ -1227,17 +1227,17 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_closure(
     return newfuncval(constant.function, closure, std::move(upvalues));
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_push_scope() { skein_vm_eval_pushscope(); }
+extern "C" SKI_JIT_SYSV void ski_jit_push_scope() { ski_vm_eval_pushscope(); }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_frame_scope_pushed(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_frame_scope_pushed(
+    ski::jit::thread_state *ts) {
     if (ts && ts->ctx)
         ts->frame_scope_mark = ts->ctx->scopes.restore_stack.size();
 }
 
 namespace {
 
-int jit_handler_index(skein::jit::thread_state *ts, size_t mark, int kind) {
+int jit_handler_index(ski::jit::thread_state *ts, size_t mark, int kind) {
     if (!ts)
         return -1;
     for (size_t i = ts->handlers.size(); i > mark; --i) {
@@ -1247,23 +1247,23 @@ int jit_handler_index(skein::jit::thread_state *ts, size_t mark, int kind) {
     return -1;
 }
 
-value_t *jit_end_handler_capture(skein::jit::thread_state::handler_state &h) {
+value_t *jit_end_handler_capture(ski::jit::thread_state::handler_state &h) {
     if (!h.capture)
         return nullptr;
     h.capture = false;
-    eval_capture_result result = skein_vm_eval_capture_end(h.snapshot);
+    eval_capture_result result = ski_vm_eval_capture_end(h.snapshot);
     return result.error;
 }
 
 } // namespace
 
-extern "C" SKEIN_JIT_SYSV size_t skein_jit_push_handler_mark(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV size_t ski_jit_push_handler_mark(
+    ski::jit::thread_state *ts) {
     return ts ? ts->handlers.size() : SIZE_MAX;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_discard_handlers(
-    skein::jit::thread_state *ts, size_t mark) {
+extern "C" SKI_JIT_SYSV void ski_jit_discard_handlers(
+    ski::jit::thread_state *ts, size_t mark) {
     if (!ts || mark > ts->handlers.size())
         return;
     while (ts->handlers.size() > mark) {
@@ -1273,8 +1273,8 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_discard_handlers(
     }
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_push_handler(
-    skein::jit::thread_state *ts, int kind, int32_t target,
+extern "C" SKI_JIT_SYSV int ski_jit_push_handler(
+    ski::jit::thread_state *ts, int kind, int32_t target,
     int32_t stack_depth, int flags, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1284,7 +1284,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_push_handler(
         yyerror("handler state is not installed");
         return 0;
     }
-    skein::jit::thread_state::handler_state handler;
+    ski::jit::thread_state::handler_state handler;
     handler.kind = kind;
     handler.target = target;
     handler.stack_depth = stack_depth;
@@ -1295,13 +1295,13 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_push_handler(
     handler.eval_handler_depth = ts->ctx->handler_depth;
     handler.capture = kind == 0 && (flags & 1) != 0;
     if (handler.capture)
-        skein_vm_eval_capture_begin(handler.snapshot);
+        ski_vm_eval_capture_begin(handler.snapshot);
     ts->handlers.push_back(std::move(handler));
     return 1;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_pop_handler(
-    skein::jit::thread_state *ts, size_t mark) {
+extern "C" SKI_JIT_SYSV void ski_jit_pop_handler(
+    ski::jit::thread_state *ts, size_t mark) {
     if (!ts || ts->handlers.size() <= mark) {
         yyerror("internal bytecode handler underflow");
         return;
@@ -1311,16 +1311,16 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_pop_handler(
     ts->handlers.pop_back();
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_enter_handler_body(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_enter_handler_body(
+    ski::jit::thread_state *ts) {
     if (!ts || !ts->ctx)
         return;
     ++ts->handler_body_depth;
     ++ts->ctx->handler_depth;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_leave_handler_body(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_leave_handler_body(
+    ski::jit::thread_state *ts) {
     if (!ts || !ts->ctx)
         return;
     if (ts->handler_body_depth > 0)
@@ -1329,8 +1329,8 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_leave_handler_body(
         --ts->ctx->handler_depth;
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_check_result(
-    skein::jit::thread_state *ts, value_t **slot, uint64_t packed_loc) {
+extern "C" SKI_JIT_SYSV int ski_jit_check_result(
+    ski::jit::thread_state *ts, value_t **slot, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
     unpack_loc(packed_loc, line, column);
@@ -1361,8 +1361,8 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_check_result(
     return 1;
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_bind_name(
-    skein::jit::thread_state *ts, value_t *value, value_t **slot,
+extern "C" SKI_JIT_SYSV int ski_jit_bind_name(
+    ski::jit::thread_state *ts, value_t *value, value_t **slot,
     const char *name, int is_const, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1395,9 +1395,9 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_bind_name(
     return 1;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_bind_func(
-    skein::jit::thread_state *ts, value_t *value,
-    const skein::bc::Proto *proto, uint32_t name_index, int exported,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_bind_func(
+    ski::jit::thread_state *ts, value_t *value,
+    const ski::bc::Proto *proto, uint32_t name_index, int exported,
     uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1422,8 +1422,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_bind_func(
     return newnull();
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_import(
-    const skein::bc::Proto *proto, uint32_t index, value_t **slots,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_import(
+    const ski::bc::Proto *proto, uint32_t index, value_t **slots,
     uint32_t slot_index, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1433,12 +1433,12 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_import(
         yyerror("invalid bytecode import descriptor");
         return nullptr;
     }
-    const skein::bc::ImportDesc &desc = proto->imports[index];
+    const ski::bc::ImportDesc &desc = proto->imports[index];
     import_runtime::request request;
     request.path = desc.path;
     request.base = desc.base;
     request.alias = desc.alias;
-    for (const skein::bc::ImportSelectionDesc &sel : desc.selections) {
+    for (const ski::bc::ImportSelectionDesc &sel : desc.selections) {
         import_runtime::selection item;
         item.name = sel.name;
         item.alias = sel.alias;
@@ -1449,7 +1449,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_import(
     }
 
     import_runtime::result resolved;
-    if (!import_runtime::prepare(request, skein::jit::import(), resolved))
+    if (!import_runtime::prepare(request, ski::jit::import(), resolved))
         return nullptr;
     value_t *import_namespace = resolved.ns;
 
@@ -1519,8 +1519,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_import(
     return newnull();
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_recover(
-    skein::jit::thread_state *ts, value_t *value, size_t mark,
+extern "C" SKI_JIT_SYSV void ski_jit_recover(
+    ski::jit::thread_state *ts, value_t *value, size_t mark,
     uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1537,8 +1537,8 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_recover(
     }
     set_eval_control(EVAL_CONTROL_RECOVER, value);}
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_pass(
-    skein::jit::thread_state *ts, value_t *value, uint64_t packed_loc) {
+extern "C" SKI_JIT_SYSV void ski_jit_pass(
+    ski::jit::thread_state *ts, value_t *value, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
     unpack_loc(packed_loc, line, column);
@@ -1552,11 +1552,11 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_pass(
         freeval(value);
         return;
     }
-    skein_vm_eval_raise(value);
+    ski_vm_eval_raise(value);
 }
 
-extern "C" SKEIN_JIT_SYSV int64_t skein_jit_unwind(
-    skein::jit::thread_state *ts, size_t mark) {
+extern "C" SKI_JIT_SYSV int64_t ski_jit_unwind(
+    ski::jit::thread_state *ts, size_t mark) {
     if (!ts || !ts->ctx)
         return -1;
     eval_context &context = *ts->ctx;
@@ -1584,7 +1584,7 @@ extern "C" SKEIN_JIT_SYSV int64_t skein_jit_unwind(
         value_t *error = jit_end_handler_capture(ts->handlers[i - 1]);
         freeval(error);
     }
-    skein::jit::thread_state::handler_state handler =
+    ski::jit::thread_state::handler_state handler =
         ts->handlers[(size_t)index];
     value_t *captured = jit_end_handler_capture(ts->handlers[(size_t)index]);
     ts->handlers.resize((size_t)index);
@@ -1603,15 +1603,15 @@ extern "C" SKEIN_JIT_SYSV int64_t skein_jit_unwind(
         value = newerrorval("runtime", "runtime error");
 
     while (context.scopes.restore_stack.size() > handler.scope_depth)
-        skein_jit_pop_scope(ts);
+        ski_jit_pop_scope(ts);
     ts->handler_body_depth = handler.body_depth;
     context.handler_depth = handler.eval_handler_depth;
     ts->unwind_value = value;
     return handler.target;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_take_unwind_value(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_take_unwind_value(
+    ski::jit::thread_state *ts) {
     if (!ts)
         return nullptr;
     value_t *value = ts->unwind_value;
@@ -1619,8 +1619,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_take_unwind_value(
     return value;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_clear_slot(
-    skein::jit::thread_state *ts, value_t **slot) {
+extern "C" SKI_JIT_SYSV void ski_jit_clear_slot(
+    ski::jit::thread_state *ts, value_t **slot) {
     if (!slot)
         return;
     if (ts) {
@@ -1633,7 +1633,7 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_clear_slot(
     *slot = nullptr;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_drop_slots(value_t **slots,
+extern "C" SKI_JIT_SYSV void ski_jit_drop_slots(value_t **slots,
                                                     uint32_t count) {
     if (!slots)
         return;
@@ -1643,41 +1643,41 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_drop_slots(value_t **slots,
     }
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_enter_defer_frame(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_enter_defer_frame(
+    ski::jit::thread_state *ts) {
     if (!ts)
         return;
     ts->frame_defer_mark = ts->defer_scopes.size();
     ts->defer_scopes.emplace_back();
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_push_defer_scope(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_push_defer_scope(
+    ski::jit::thread_state *ts) {
     if (ts)
         ts->defer_scopes.emplace_back();
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_pop_defer_scope(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_pop_defer_scope(
+    ski::jit::thread_state *ts) {
     if (!ts || ts->defer_scopes.size() <= ts->frame_defer_mark)
         return;
-    std::vector<skein::jit::thread_state::defer_record> records =
+    std::vector<ski::jit::thread_state::defer_record> records =
         std::move(ts->defer_scopes.back());
     ts->defer_scopes.pop_back();
-    skein::jit::run_defer_scope_fn run = skein::jit::run_defer_scope();
+    ski::jit::run_defer_scope_fn run = ski::jit::run_defer_scope();
     if (run)
         run(records);
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_run_frame_defers(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV int ski_jit_run_frame_defers(
+    ski::jit::thread_state *ts) {
     if (!ts || !ts->ctx)
         return 0;
     eval_context &context = *ts->ctx;
     const int errors_before = context.runtime_error_count;
-    skein::jit::run_defer_scope_fn run = skein::jit::run_defer_scope();
+    ski::jit::run_defer_scope_fn run = ski::jit::run_defer_scope();
     while (ts->defer_scopes.size() > ts->frame_defer_mark) {
-        std::vector<skein::jit::thread_state::defer_record> records =
+        std::vector<ski::jit::thread_state::defer_record> records =
             std::move(ts->defer_scopes.back());
         ts->defer_scopes.pop_back();
         if (run)
@@ -1689,8 +1689,8 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_run_frame_defers(
                : 0;
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_defer_push(
-    skein::jit::thread_state *ts, const skein::bc::Proto *proto,
+extern "C" SKI_JIT_SYSV int ski_jit_defer_push(
+    ski::jit::thread_state *ts, const ski::bc::Proto *proto,
     uint32_t index, value_t **frame_values, function_def *def,
     uint64_t packed_loc) {
     int line = 0;
@@ -1704,27 +1704,27 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_defer_push(
         return 0;
     }
 
-    skein::jit::thread_state::defer_record record;
+    ski::jit::thread_state::defer_record record;
     record.proto = proto->defer_protos[index];
     if (index < proto->defer_captures.size()) {
-        for (const skein::bc::DeferCapture &capture :
+        for (const ski::bc::DeferCapture &capture :
              proto->defer_captures[index]) {
             std::shared_ptr<upvalue_cell> cell;
             switch (capture.kind) {
-                case skein::bc::DeferCaptureKind::Slot: {
+                case ski::bc::DeferCaptureKind::Slot: {
                     if (capture.index >= proto->slots.size()) {
                         yyerror("invalid defer slot capture %s",
                                 capture.name.c_str());
                         return 0;
                     }
-                    const skein::bc::SlotDesc &slot =
+                    const ski::bc::SlotDesc &slot =
                         proto->slots[capture.index];
                     cell = jit_open_cell(
                         ts, &frame_values[proto->nparams + capture.index],
                         &slot.type, capture.name, slot.is_const);
                     break;
                 }
-                case skein::bc::DeferCaptureKind::Param: {
+                case ski::bc::DeferCaptureKind::Param: {
                     if (capture.index >= proto->nparams) {
                         yyerror("invalid defer parameter capture %s",
                                 capture.name.c_str());
@@ -1736,7 +1736,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_defer_push(
                         false);
                     break;
                 }
-                case skein::bc::DeferCaptureKind::Upvalue: {
+                case ski::bc::DeferCaptureKind::Upvalue: {
                     if (capture.index >= def->upvalues.size() ||
                         !def->upvalues[capture.index]) {
                         yyerror("upvalue %s is not captured by a frame slot",
@@ -1763,8 +1763,8 @@ constexpr uint64_t jit_iter_generator = 2;
 
 } // namespace
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_iter_new(
-    value_t **slot, uint64_t *state, const skein::bc::IterDesc *desc,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_iter_new(
+    value_t **slot, uint64_t *state, const ski::bc::IterDesc *desc,
     value_t *iterable, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1800,7 +1800,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_iter_new(
         function.def = method;
         std::vector<value_t *> call_args;
         call_args.push_back(iterable);
-        value_t *result = skein_vm_call_value_args(
+        value_t *result = ski_vm_call_value_args(
             (value_t *)&function, std::move(call_args));
         if (!result || g_interrupted) {
             freeval(result);
@@ -1809,8 +1809,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_iter_new(
         iterable = result;
     }
 
-    if (skein::jit::generator_test() &&
-        skein::jit::generator_test()(iterable)) {
+    if (ski::jit::generator_test() &&
+        ski::jit::generator_test()(iterable)) {
         if (desc->two_vars) {
             yyerror("two-variable for-in requires dict, got generator");
             freeval(iterable);
@@ -1875,9 +1875,9 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_iter_new(
     return newnull();
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_iter_next(
+extern "C" SKI_JIT_SYSV int ski_jit_iter_next(
     value_t **slot, uint64_t *state, value_t **dest_key,
-    value_t **dest_value, const skein::bc::IterDesc *desc,
+    value_t **dest_value, const ski::bc::IterDesc *desc,
     uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -1891,7 +1891,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_iter_next(
         return 1;
 
     if (state[2] & jit_iter_generator) {
-        skein::jit::generator_step_fn step = skein::jit::generator_step();
+        ski::jit::generator_step_fn step = ski::jit::generator_step();
         if (!step) {
             yyerror("generator support is not installed");
             return -1;
@@ -1961,7 +1961,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_iter_next(
     return 0;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_iter_end(value_t **slot,
+extern "C" SKI_JIT_SYSV void ski_jit_iter_end(value_t **slot,
                                                   uint64_t *state) {
     if (slot) {
         freeval(*slot);
@@ -1974,8 +1974,8 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_iter_end(value_t **slot,
     }
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_pop_scope(
-    skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_pop_scope(
+    ski::jit::thread_state *ts) {
     /*
      * A block scope owns the symbols declared inside it.  Close any cells the
      * JIT opened on those values before the scope (and its symbols) is freed.
@@ -2003,12 +2003,12 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_pop_scope(
             }
         }
     }
-    skein_vm_eval_popscope();
+    ski_vm_eval_popscope();
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_bind_patterns(function_def *def, value_t **values,
+extern "C" SKI_JIT_SYSV int ski_jit_bind_patterns(function_def *def, value_t **values,
                                        uint32_t argc) {
-    skein::jit::bind_frame_fn fn = skein::jit::bind_frame();
+    ski::jit::bind_frame_fn fn = ski::jit::bind_frame();
     if (!fn) {
         yyerror("JIT pattern binder is not installed");
         return 0;
@@ -2016,7 +2016,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_bind_patterns(function_def *def, value_t
     return fn(def, values, argc);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_new_list(value_t **items,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_new_list(value_t **items,
                                        uint32_t count, uint32_t frozen,
                                        int line, int column) {
     diag_set_location(line, column);
@@ -2029,7 +2029,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_new_list(value_t **items,
     return (value_t *)list;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_new_dict(value_t **items, uint32_t count,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_new_dict(value_t **items, uint32_t count,
                                        int line, int column) {
     diag_set_location(line, column);
     struct dict_value_t *dict = newdictval();
@@ -2068,7 +2068,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_new_dict(value_t **items, uint32_t 
  * alive for the duration of the call; the returned value is a new reference.
  */
 static value_t *read_index_borrowed(value_t *container, value_t *index,
-                                    skein::bc::IndexReadCacheEntry *cache) {
+                                    ski::bc::IndexReadCacheEntry *cache) {
     if (container->type == T_dict && ((dict_value_t *)container)->payload) {
         struct dict_value_t *dict = (struct dict_value_t *)container;
         if (!dict_key_allowed(index)) {
@@ -2094,12 +2094,12 @@ static value_t *read_index_borrowed(value_t *container, value_t *index,
         }
         return dupval(items[(size_t)found].second);
     }
-    return skein_vm_read_member_value(container, index, false);
+    return ski_vm_read_member_value(container, index, false);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_index_cached(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_get_index_cached(
     value_t *container, value_t *index,
-    skein::bc::IndexReadCacheEntry *cache, int line, int column) {
+    ski::bc::IndexReadCacheEntry *cache, int line, int column) {
     diag_set_location(line, column);
     if (!container || !index) {
         freeval(container);
@@ -2117,9 +2117,9 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_index_cached(
  * global slot and the key may be borrowed from the proto constants, so
  * neither operand needs a reference-counted copy.
  */
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_index_base_cached(
-    const skein::bc::IndexDesc *desc, value_t **base_slot, value_t *key,
-    skein::bc::IndexReadCacheEntry *cache, uint64_t packed_loc) {
+extern "C" SKI_JIT_SYSV value_t *ski_jit_get_index_base_cached(
+    const ski::bc::IndexDesc *desc, value_t **base_slot, value_t *key,
+    ski::bc::IndexReadCacheEntry *cache, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
     unpack_loc(packed_loc, line, column);
@@ -2131,7 +2131,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_get_index_base_cached(
         return nullptr;
     }
 
-    using skein::bc::IndexBaseKind;
+    using ski::bc::IndexBaseKind;
     value_t *container = nullptr;
     if (desc->base_kind == IndexBaseKind::Slot ||
         desc->base_kind == IndexBaseKind::Param) {
@@ -2189,10 +2189,10 @@ struct jit_index_base_state {
     value_t **base_slot_ptr = nullptr;
 };
 
-static symbol *jit_resolve_index_base(const skein::bc::IndexDesc *desc,
+static symbol *jit_resolve_index_base(const ski::bc::IndexDesc *desc,
                                       value_t **base_slot,
                                       jit_index_base_state &state) {
-    using skein::bc::IndexBaseKind;
+    using ski::bc::IndexBaseKind;
     if (desc->base_kind == IndexBaseKind::Slot ||
         desc->base_kind == IndexBaseKind::Param) {
         if (!base_slot || !*base_slot) {
@@ -2267,8 +2267,8 @@ static void jit_sync_index_base(jit_index_base_state &state) {
     }
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_assign_index(
-    const skein::bc::IndexDesc *desc, value_t **indices,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_assign_index(
+    const ski::bc::IndexDesc *desc, value_t **indices,
     value_t *value, value_t **base_slot, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -2307,8 +2307,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_assign_index(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_index(
-    const skein::bc::IndexDesc *desc, value_t **indices, value_t *value,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_compound_index(
+    const ski::bc::IndexDesc *desc, value_t **indices, value_t *value,
     value_t **base_slot, int op, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -2336,8 +2336,8 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_compound_index(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_index(
-    const skein::bc::IndexDesc *desc, value_t **indices, int delta,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_incdec_index(
+    const ski::bc::IndexDesc *desc, value_t **indices, int delta,
     int prefix, value_t **base_slot, uint64_t packed_loc) {
     int line = 0;
     int column = 0;
@@ -2363,15 +2363,15 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_incdec_index(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_set_call_location(int line,
+extern "C" SKI_JIT_SYSV void ski_jit_set_call_location(int line,
                                                             int column) {
     diag_set_location(line, column);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke(value_t *callee, value_t **args,
+extern "C" SKI_JIT_SYSV value_t *ski_jit_invoke(value_t *callee, value_t **args,
                                      uint32_t argc, int line, int column) {
     diag_set_location(line, column);
-    skein::jit::invoke_fn fn = skein::jit::invoke();
+    ski::jit::invoke_fn fn = ski::jit::invoke();
     if (!fn) {
         for (uint32_t i = 0; i < argc; ++i)
             freeval(args[i]);
@@ -2387,10 +2387,10 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke(value_t *callee, value_t **a
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_raw(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_invoke_raw(
     value_t *callee, value_t **args, uint32_t argc, int line, int column) {
     diag_set_location(line, column);
-    skein::jit::invoke_fn fn = skein::jit::raw_invoke();
+    ski::jit::invoke_fn fn = ski::jit::raw_invoke();
     if (!fn) {
         for (uint32_t i = 0; i < argc; ++i)
             freeval(args[i]);
@@ -2406,18 +2406,18 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_raw(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method_cached(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_invoke_method_cached(
     value_t *receiver, const char *name, value_t **args, uint32_t argc,
-    skein::bc::MethodCallCacheEntry *cache,
-    skein::jit::thread_state *ts) {
-    skein::jit::invoke_method_cached_fn fn =
-        skein::jit::invoke_method_cached();
+    ski::bc::MethodCallCacheEntry *cache,
+    ski::jit::thread_state *ts) {
+    ski::jit::invoke_method_cached_fn fn =
+        ski::jit::invoke_method_cached();
     if (!fn)
-        return skein::jit::method_fallback_marker();
+        return ski::jit::method_fallback_marker();
     return fn(receiver, name, args, argc, cache, ts);
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_invoke_method(
     value_t *receiver, const char *name, value_t **args, uint32_t argc,
     int line, int column) {
     diag_set_location(line, column);
@@ -2428,7 +2428,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
             std::vector<value_t *> call_args;
             call_args.push_back(receiver);
             value_t *result =
-                skein_vm_call_value_args(builtin, std::move(call_args));
+                ski_vm_call_value_args(builtin, std::move(call_args));
             freeval(builtin);
             if (g_interrupted) {
                 freeval(result);
@@ -2453,7 +2453,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
             std::vector<value_t *> call_args;
             call_args.push_back(receiver);
             value_t *result =
-                skein_vm_call_value_args(builtin, std::move(call_args));
+                ski_vm_call_value_args(builtin, std::move(call_args));
             freeval(builtin);
             if (g_interrupted) {
                 freeval(result);
@@ -2506,7 +2506,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
             struct string_value_t key;
             key.type = T_string;
             key.value = const_cast<char *>(name);
-            callee = skein_vm_read_member_value(receiver,
+            callee = ski_vm_read_member_value(receiver,
                                                 (struct value_t *)&key,
                                                 true);
             /* Keep the receiver alive until the nested call returns: its JIT
@@ -2521,7 +2521,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
             freeval(args[i]);
         return nullptr;
     }
-    skein::jit::invoke_fn fn = skein::jit::invoke();
+    ski::jit::invoke_fn fn = ski::jit::invoke();
     if (!fn) {
         if (receiver_owned)
             freeval(receiver);
@@ -2541,7 +2541,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_invoke_method(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_list_append_self(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_list_append_self(
     value_t *callee, value_t *list, value_t **args, uint32_t argc,
     int line, int column) {
     diag_set_location(line, column);
@@ -2559,7 +2559,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_list_append_self(
     call_args.push_back(list);
     for (uint32_t i = 0; i < argc; ++i)
         call_args.push_back(args[i]);
-    skein::jit::invoke_fn fn = skein::jit::invoke();
+    ski::jit::invoke_fn fn = ski::jit::invoke();
     if (!fn) {
         freeval(callee);
         freeval(list);
@@ -2577,7 +2577,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_list_append_self(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_list_concat_self(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_list_concat_self(
     value_t *left, value_t *right, int line, int column) {
     diag_set_location(line, column);
     if (left && right && left->type == T_list && right->type == T_list &&
@@ -2587,7 +2587,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_list_concat_self(
         freeval(left);
         return result;
     }
-    value_t *result = skein_vm_apply_binary_value('+', left, right);
+    value_t *result = ski_vm_apply_binary_value('+', left, right);
     freeval(left);
     freeval(right);
     if (!result || g_interrupted) {
@@ -2597,7 +2597,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_list_concat_self(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV value_t *skein_jit_string_append_self(
+extern "C" SKI_JIT_SYSV value_t *ski_jit_string_append_self(
     value_t *left, value_t *right, int line, int column) {
     diag_set_location(line, column);
     if (!left || !right) {
@@ -2610,7 +2610,7 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_string_append_self(
         return left;
     }
     const int errors_before = active_eval_context().runtime_error_count;
-    value_t *result = skein_vm_apply_binary_value('+', left, right);
+    value_t *result = ski_vm_apply_binary_value('+', left, right);
     freeval(left);
     freeval(right);
     if (!result || g_interrupted ||
@@ -2621,16 +2621,16 @@ extern "C" SKEIN_JIT_SYSV value_t *skein_jit_string_append_self(
     return result;
 }
 
-extern "C" SKEIN_JIT_SYSV void *skein_jit_direct_target(
+extern "C" SKI_JIT_SYSV void *ski_jit_direct_target(
     value_t *callee, value_t **args, uint32_t argc,
-    skein::jit::thread_state *ts, function_def **def_out) {
-    skein::jit::direct_fn fn = skein::jit::direct();
+    ski::jit::thread_state *ts, function_def **def_out) {
+    ski::jit::direct_fn fn = ski::jit::direct();
     if (!fn)
         return nullptr;
     return fn(callee, args, argc, ts, def_out);
 }
 
-extern "C" SKEIN_JIT_SYSV int skein_jit_enter(skein::jit::thread_state *ts,
+extern "C" SKI_JIT_SYSV int ski_jit_enter(ski::jit::thread_state *ts,
                                function_def *def) {
     if (!ts || !ts->ctx)
         return 0;
@@ -2645,7 +2645,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_enter(skein::jit::thread_state *ts,
      * Direct JIT-to-JIT calls reuse the caller's thread_state.  Save the
      * caller's per-call fields so nested enters/leaves form a proper stack.
      */
-    skein::jit::thread_state::call_save saved;
+    ski::jit::thread_state::call_save saved;
     saved.saved_handler_depth = ts->saved_handler_depth;
     saved.handler_body_depth = ts->handler_body_depth;
     saved.scope_mark = ts->scope_mark;
@@ -2728,12 +2728,12 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_enter(skein::jit::thread_state *ts,
     return 1;
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_leave(skein::jit::thread_state *ts) {
+extern "C" SKI_JIT_SYSV void ski_jit_leave(ski::jit::thread_state *ts) {
     if (!ts || !ts->entered || !ts->ctx)
         return;
     eval_context &context = *ts->ctx;
     while (context.scopes.restore_stack.size() > ts->scope_mark)
-        skein_vm_eval_popscope();
+        ski_vm_eval_popscope();
     context.handler_depth = ts->saved_handler_depth;
     if (!ts->tail_pending) {
         if (ts->saved_package_valid)
@@ -2756,7 +2756,7 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_leave(skein::jit::thread_state *ts) {
     }
 
     if (!ts->saves.empty()) {
-        skein::jit::thread_state::call_save saved = std::move(ts->saves.back());
+        ski::jit::thread_state::call_save saved = std::move(ts->saves.back());
         ts->saves.pop_back();
         ts->saved_handler_depth = saved.saved_handler_depth;
         ts->handler_body_depth = saved.handler_body_depth;
@@ -2783,7 +2783,7 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_leave(skein::jit::thread_state *ts) {
     }
 }
 
-extern "C" SKEIN_JIT_SYSV void skein_jit_cleanup(skein::jit::thread_state *ts,
+extern "C" SKI_JIT_SYSV void ski_jit_cleanup(ski::jit::thread_state *ts,
                                   value_t **values, uint32_t count) {
     for (uint32_t i = 0; i < count; ++i) {
         value_t *value = values[i];
@@ -2798,5 +2798,5 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_cleanup(skein::jit::thread_state *ts,
         }
         freeval(value);
     }
-    skein_jit_leave(ts);
+    ski_jit_leave(ts);
 }

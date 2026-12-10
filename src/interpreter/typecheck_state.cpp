@@ -1,6 +1,6 @@
 #include "typecheck_state.h"
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 namespace detail {
 
@@ -34,4 +34,4 @@ std::unordered_map<std::string, std::vector<const TypeNode *>>
 
 } // namespace detail
 } // namespace typecheck
-} // namespace skein
+} // namespace ski

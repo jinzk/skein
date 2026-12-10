@@ -1,5 +1,5 @@
-#ifndef SKEIN_LSP_TOOL_H
-#define SKEIN_LSP_TOOL_H
+#ifndef SKI_LSP_TOOL_H
+#define SKI_LSP_TOOL_H
 
 #include <string>
 #include <vector>

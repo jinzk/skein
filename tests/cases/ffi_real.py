@@ -88,8 +88,8 @@ def _sqlite_cases(directory):
     check(
         "ffi sqlite3",
         "import std;\n"
-        f"let lib = std.ffi.open({skein_string(library)}, "
-        f"{skein_string(manifest)});\n"
+        f"let lib = std.ffi.open({ski_string(library)}, "
+        f"{ski_string(manifest)});\n"
         'let sqlite3 = std.ffi.type(lib, "sqlite3");\n'
         'let sqlite3Ptr = std.ffi.type(lib, "sqlite3Ptr");\n'
         'let ExecCb = std.ffi.type(lib, "ExecCb");\n'
@@ -151,8 +151,8 @@ def _zlib_cases(directory):
     check(
         "ffi zlib",
         "import std;\n"
-        f"let lib = std.ffi.open({skein_string(library)}, "
-        f"{skein_string(manifest)});\n"
+        f"let lib = std.ffi.open({ski_string(library)}, "
+        f"{ski_string(manifest)});\n"
         'let source = std.bytes.from_string("hello hello hello");\n'
         "let source_len = (source).length();\n"
         'let bound = std.ffi.call(lib, "compressBound", [source_len]);\n'

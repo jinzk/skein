@@ -123,7 +123,7 @@ static struct value_t *list_sort_with_cmp(struct list_value_t *list,
             call_args.push_back(dupval(a));
             call_args.push_back(dupval(b));
             struct value_t *result =
-                skein_call_function(cmp_fn, std::move(call_args));
+                ski_call_function(cmp_fn, std::move(call_args));
             if (!result) {
                 failed = true;
                 return false;
@@ -236,7 +236,7 @@ static struct value_t *list_top_k_impl(struct list_value_t *list, long long k,
                 call_args.push_back(dupval(a));
                 call_args.push_back(dupval(b));
                 struct value_t *result =
-                    skein_call_function(cmp_fn, std::move(call_args));
+                    ski_call_function(cmp_fn, std::move(call_args));
                 if (!result) {
                     failed = true;
                     return false;
@@ -296,7 +296,7 @@ static struct value_t *list_sort_by_key(struct list_value_t *list,
     for (struct value_t *item : list->payload->items) {
         std::vector<struct value_t *> call_args;
         call_args.push_back(dupval(item));
-        struct value_t *key = skein_call_function(key_fn, std::move(call_args));
+        struct value_t *key = ski_call_function(key_fn, std::move(call_args));
         if (!key) {
             roots.reset();
             free_keyed_items(items, true);
@@ -382,7 +382,7 @@ static struct value_t *list_is_sorted_value(struct list_value_t *list,
             call_args.push_back(dupval(list->payload->items[i]));
             call_args.push_back(dupval(list->payload->items[i + 1]));
             struct value_t *result =
-                skein_call_function(cmp_fn, std::move(call_args));
+                ski_call_function(cmp_fn, std::move(call_args));
             if (!result)
                 return NULL;
             if (result->type != T_int) {
@@ -462,7 +462,7 @@ static struct value_t *list_unique_impl(struct list_value_t *list,
         if (key_fn) {
             std::vector<struct value_t *> call_args;
             call_args.push_back(dupval(item));
-            key = skein_call_function(key_fn, std::move(call_args));
+            key = ski_call_function(key_fn, std::move(call_args));
             if (!key) {
                 failed = true;
                 break;
@@ -544,7 +544,7 @@ static struct value_t *list_group_by_impl(struct list_value_t *list,
     for (struct value_t *item : list->payload->items) {
         std::vector<struct value_t *> call_args;
         call_args.push_back(dupval(item));
-        struct value_t *key = skein_call_function(key_fn, std::move(call_args));
+        struct value_t *key = ski_call_function(key_fn, std::move(call_args));
         if (!key) {
             roots.reset();
             freeval((struct value_t *)out);
@@ -662,7 +662,7 @@ static bool list_compare_pair(struct value_t *a, struct value_t *b,
         call_args.push_back(dupval(a));
         call_args.push_back(dupval(b));
         struct value_t *result =
-            skein_call_function(cmp_fn, std::move(call_args));
+            ski_call_function(cmp_fn, std::move(call_args));
         if (!result)
             return false;
         if (result->type != T_int) {
@@ -934,7 +934,7 @@ struct value_t *call_list_builtin(
                     call_args.push_back(
                         dupval(list->payload->items[index]));
                     struct value_t *next =
-                        skein_call_function(fn, std::move(call_args));
+                        ski_call_function(fn, std::move(call_args));
                     if (!next) {
                         roots.reset();
                         freeval(acc);
@@ -966,7 +966,7 @@ struct value_t *call_list_builtin(
                 std::vector<struct value_t *> call_args;
                 call_args.push_back(dupval(item));
                 struct value_t *result =
-                    skein_call_function(fn, std::move(call_args));
+                    ski_call_function(fn, std::move(call_args));
                 if (!result) {
                     roots.reset();
                     freeval((struct value_t *)out);

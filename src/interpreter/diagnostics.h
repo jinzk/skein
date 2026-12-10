@@ -1,5 +1,5 @@
-#ifndef SKEIN_DIAGNOSTICS_H
-#define SKEIN_DIAGNOSTICS_H
+#ifndef SKI_DIAGNOSTICS_H
+#define SKI_DIAGNOSTICS_H
 
 #include <string>
 #include <string_view>

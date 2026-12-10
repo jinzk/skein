@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace startup_profile {
 namespace {
 
@@ -102,4 +102,4 @@ span_scope::~span_scope() {
 }
 
 } // namespace startup_profile
-} // namespace skein
+} // namespace ski

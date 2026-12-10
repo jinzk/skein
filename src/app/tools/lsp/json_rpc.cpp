@@ -24,7 +24,7 @@
 
 #include "stdio_stream.h"
 
-namespace skein {
+namespace ski {
 namespace lsp {
 namespace json_rpc {
 
@@ -232,4 +232,4 @@ bool write_message(FILE *output, const std::string &payload,
 
 } // namespace json_rpc
 } // namespace lsp
-} // namespace skein
+} // namespace ski

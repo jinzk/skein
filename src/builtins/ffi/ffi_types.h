@@ -1,5 +1,5 @@
-#ifndef SKEIN_FFI_TYPES_H
-#define SKEIN_FFI_TYPES_H
+#ifndef SKI_FFI_TYPES_H
+#define SKI_FFI_TYPES_H
 
 #include <ffi.h>
 

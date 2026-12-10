@@ -1,5 +1,5 @@
-#ifndef SKEIN_BUILTINS_NET_INTERNAL_H
-#define SKEIN_BUILTINS_NET_INTERNAL_H
+#ifndef SKI_BUILTINS_NET_INTERNAL_H
+#define SKI_BUILTINS_NET_INTERNAL_H
 
 #include <cstddef>
 #include <vector>
@@ -8,7 +8,7 @@
 #include "builtins_io.h"
 #include "valuetype.h"
 
-namespace skein {
+namespace ski {
 namespace builtins_internal {
 
 /* Release every value in an argument vector and empty it.  Kept in an
@@ -34,6 +34,6 @@ inline void close_socket(value_t *socket) {
 }
 
 } // namespace builtins_internal
-} // namespace skein
+} // namespace ski
 
 #endif

@@ -3,7 +3,7 @@
 #include <iomanip>
 #include <sstream>
 
-namespace skein {
+namespace ski {
 namespace bc {
 
 const char *op_name(Op op) {
@@ -257,4 +257,4 @@ std::string disassemble(const Proto &proto) {
 }
 
 } // namespace bc
-} // namespace skein
+} // namespace ski

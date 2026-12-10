@@ -1,5 +1,5 @@
-#ifndef SKEIN_TLS_H
-#define SKEIN_TLS_H
+#ifndef SKI_TLS_H
+#define SKI_TLS_H
 
 #include "valuetype.h"
 

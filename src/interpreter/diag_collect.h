@@ -1,5 +1,5 @@
-#ifndef SKEIN_DIAG_COLLECT_H
-#define SKEIN_DIAG_COLLECT_H
+#ifndef SKI_DIAG_COLLECT_H
+#define SKI_DIAG_COLLECT_H
 
 #include <string>
 #include <vector>

@@ -250,7 +250,7 @@ def run_cases():
         os.unlink(decl_path)
 
     comment_source = (
-        "#!/usr/bin/env skein\n"
+        "#!/usr/bin/env ski\n"
         "\n"
         "// header\n"
         "let x:int=1; // trailing\n"
@@ -259,7 +259,7 @@ def run_cases():
         "std.console.write(x);\n"
     )
     comment_expected = (
-        "#!/usr/bin/env skein\n"
+        "#!/usr/bin/env ski\n"
         "\n"
         "// header\n"
         "let x: int = 1;  // trailing\n"

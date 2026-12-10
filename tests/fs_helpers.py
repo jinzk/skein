@@ -14,14 +14,14 @@ def main():
     name = os.path.splitext(os.path.basename(BIN))[0]
     env = dict(os.environ)
     env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
-    with tempfile.TemporaryDirectory(prefix="skein-fs-helpers-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-fs-helpers-") as tmp:
         root = os.path.join(tmp, "root").replace("\\", "/")
         source = (
             "import std;\n"
             "import std.path;\n"
             f'let root = "{root}";\n'
             'std.fs.mkdir(root, {"recursive": true});\n'
-            'let base = std.fs.mkdtemp({"prefix": "skein-fs-"});\n'
+            'let base = std.fs.mkdtemp({"prefix": "ski-fs-"});\n'
             'std.console.write_line("mkdtemp=" + str(std.fs.stat(base, {})["kind"] == std.fs.FileKind.Dir));\n'
             'std.fs.mkdir(path.join([base, "a/b/c"], {"style": path.HOST}), '
             '{"recursive": true});\n'

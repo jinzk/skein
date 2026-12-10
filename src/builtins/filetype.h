@@ -1,5 +1,5 @@
-#ifndef SKEIN_FILETYPE_H
-#define SKEIN_FILETYPE_H
+#ifndef SKI_FILETYPE_H
+#define SKI_FILETYPE_H
 
 #include <memory>
 #include <string>

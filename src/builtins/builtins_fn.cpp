@@ -66,13 +66,13 @@ struct value_t *compose_call(
         return NULL;
     std::vector<struct value_t *> first = duplicate_args(args);
     struct value_t *current =
-        skein_call_function(captured.back(), std::move(first));
+        ski_call_function(captured.back(), std::move(first));
     if (!current)
         return NULL;
     for (int i = (int)captured.size() - 2; i >= 0; --i) {
         std::vector<struct value_t *> one;
         one.push_back(current);
-        current = skein_call_function(captured[(size_t)i], std::move(one));
+        current = ski_call_function(captured[(size_t)i], std::move(one));
         if (!current)
             return NULL;
     }
@@ -86,13 +86,13 @@ struct value_t *pipe_call(
         return NULL;
     std::vector<struct value_t *> first = duplicate_args(args);
     struct value_t *current =
-        skein_call_function(captured.front(), std::move(first));
+        ski_call_function(captured.front(), std::move(first));
     if (!current)
         return NULL;
     for (size_t i = 1; i < captured.size(); ++i) {
         std::vector<struct value_t *> one;
         one.push_back(current);
-        current = skein_call_function(captured[i], std::move(one));
+        current = ski_call_function(captured[i], std::move(one));
         if (!current)
             return NULL;
     }
@@ -150,7 +150,7 @@ struct value_t *fn_partial_builtin(const std::vector<struct value_t *> &args) {
                 combined.push_back(dupval(captured[i]));
             for (struct value_t *value : call_args)
                 combined.push_back(dupval(value));
-            return skein_call_function(captured[0], std::move(combined));
+            return ski_call_function(captured[0], std::move(combined));
         },
         args);
 }

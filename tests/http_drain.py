@@ -301,17 +301,17 @@ def dispatch_shutdown(tmp):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="skein-drain-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-drain-") as tmp:
         dispatch_shutdown(tmp)
     # Windows has no catchable SIGTERM: Popen.send_signal(SIGTERM) maps to
     # TerminateProcess, so the signal-driven cases only run on POSIX.
     if os.name != "nt":
-        with tempfile.TemporaryDirectory(prefix="skein-drain-sig-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="ski-drain-sig-") as tmp:
             graceful_drain(tmp)
-        with tempfile.TemporaryDirectory(prefix="skein-drain-stuck-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="ski-drain-stuck-") as tmp:
             drain_deadline(tmp)
     if sys.platform.startswith("linux") or sys.platform.startswith("freebsd"):
-        with tempfile.TemporaryDirectory(prefix="skein-drain-proc-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="ski-drain-proc-") as tmp:
             process_server_drain(tmp)
     print("http drain tests passed")
     return 0

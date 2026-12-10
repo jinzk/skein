@@ -1,5 +1,5 @@
-#ifndef SKEIN_GC_ROOTS_H
-#define SKEIN_GC_ROOTS_H
+#ifndef SKI_GC_ROOTS_H
+#define SKI_GC_ROOTS_H
 
 #include "valuetype.h"
 

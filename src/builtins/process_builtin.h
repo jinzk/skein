@@ -1,5 +1,5 @@
-#ifndef SKEIN_PROCESS_BUILTIN_H
-#define SKEIN_PROCESS_BUILTIN_H
+#ifndef SKI_PROCESS_BUILTIN_H
+#define SKI_PROCESS_BUILTIN_H
 
 #include "valuetype.h"
 

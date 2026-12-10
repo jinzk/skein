@@ -56,9 +56,9 @@ module set = native;
 module deque = native;
 module heap = native;
 
-module ffi = native if SKEIN_ENABLE_FFI;
-module db = native if SKEIN_ENABLE_DB;
-module tls = native if SKEIN_ENABLE_TLS;
+module ffi = native if SKI_ENABLE_FFI;
+module db = native if SKI_ENABLE_DB;
+module tls = native if SKI_ENABLE_TLS;
 
 module fsm = script;
 module server = script;

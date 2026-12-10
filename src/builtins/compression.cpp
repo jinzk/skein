@@ -8,11 +8,11 @@
 #include <cstring>
 #include <vector>
 
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
 #include <zlib.h>
 #endif
 
-#ifdef SKEIN_ENABLE_BROTLI
+#ifdef SKI_ENABLE_BROTLI
 #include <brotli/decode.h>
 #endif
 
@@ -32,9 +32,9 @@ std::string trim_ascii(std::string value) {
     return value.substr(start, end - start);
 }
 
-using skein::builtins_internal::lower_ascii;
+using ski::builtins_internal::lower_ascii;
 
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
 bool zlib_decode(const std::string &input, int window_bits,
                  std::string &output, std::string &error) {
     z_stream stream;
@@ -78,7 +78,7 @@ bool zlib_decode(const std::string &input, int window_bits,
 }
 #endif
 
-#ifdef SKEIN_ENABLE_BROTLI
+#ifdef SKI_ENABLE_BROTLI
 bool brotli_decode(const std::string &input, std::string &output,
                    std::string &error) {
     std::size_t capacity = input.size() * 4 + 1024;
@@ -116,7 +116,7 @@ bool decode_one(const std::string &encoding, const std::string &input,
         return true;
     }
     if (name == "gzip" || name == "x-gzip") {
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
         return zlib_decode(input, 15 + 32, output, error);
 #else
         error = "compression: gzip support is disabled";
@@ -124,7 +124,7 @@ bool decode_one(const std::string &encoding, const std::string &input,
 #endif
     }
     if (name == "deflate") {
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
         std::string zlib_error;
         if (zlib_decode(input, 15 + 32, output, zlib_error))
             return true;
@@ -136,7 +136,7 @@ bool decode_one(const std::string &encoding, const std::string &input,
 #endif
     }
     if (name == "br") {
-#ifdef SKEIN_ENABLE_BROTLI
+#ifdef SKI_ENABLE_BROTLI
         return brotli_decode(input, output, error);
 #else
         error = "compression: brotli support is disabled";
@@ -151,10 +151,10 @@ bool decode_one(const std::string &encoding, const std::string &input,
 
 std::string compression_accept_encoding() {
     std::string encodings;
-#ifdef SKEIN_ENABLE_ZLIB
+#ifdef SKI_ENABLE_ZLIB
     encodings = "gzip, deflate";
 #endif
-#ifdef SKEIN_ENABLE_BROTLI
+#ifdef SKI_ENABLE_BROTLI
     if (!encodings.empty())
         encodings += ", ";
     encodings += "br";

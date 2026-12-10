@@ -1,5 +1,5 @@
-#ifndef SKEIN_ANALYSIS_MODE_H
-#define SKEIN_ANALYSIS_MODE_H
+#ifndef SKI_ANALYSIS_MODE_H
+#define SKI_ANALYSIS_MODE_H
 
 /*
  * Analysis-only modes used by `ski lint` and future language services.

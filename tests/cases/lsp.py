@@ -290,7 +290,7 @@ def run_workspace_cases():
 
 def _run_windows_uri_cases():
     """Exercise UTF-8 path <-> file:// URI conversion with a non-ASCII path."""
-    with tempfile.TemporaryDirectory(prefix="skein_lsp_中文_") as temporary:
+    with tempfile.TemporaryDirectory(prefix="ski_lsp_中文_") as temporary:
         path = pathlib.Path(temporary) / "程序.ski"
         text = "import std;\nfunc probe() { std.console.write(\"hi\"); }\n"
         path.write_text(text, encoding="utf-8")

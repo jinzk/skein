@@ -340,7 +340,7 @@ bool resolve_paste_name(const char *encoded, expansion_state &state,
         state.failed = true;
         return false;
     }
-    for (const std::string &keyword : skein::repl_ui::keywords()) {
+    for (const std::string &keyword : ski::repl_ui::keywords()) {
         if (normalized == keyword) {
             report_at(line, column, "identifier paste produced a keyword",
                       normalized.c_str());
@@ -490,11 +490,11 @@ const positional_arg *find_positional_arg(expansion_state &state,
  * call-site type.  Generic arguments are captured in the graph rather than in
  * the flat constraint, so nested forms such as `Box[list[#T]]` need recursive
  * substitution before typechecking sees the expanded AST. */
-const skein::typecheck::TypeNode *substitute_type_node(
-    const skein::typecheck::TypeNode *node, expansion_state &state, int line,
+const ski::typecheck::TypeNode *substitute_type_node(
+    const ski::typecheck::TypeNode *node, expansion_state &state, int line,
     int column, bool &changed) {
     if (!node)
-        return skein::typecheck::type_any();
+        return ski::typecheck::type_any();
     std::string param_name;
     std::string arg_text;
     if (macro_arg_index_of(node->name.c_str(), &arg_text)) {
@@ -504,7 +504,7 @@ const skein::typecheck::TypeNode *substitute_type_node(
             report_at_arg_text(line, column, "macro argument placeholder #",
                                arg_text, " is only valid in a macro block");
             state.failed = true;
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         }
         std::size_t index = 0;
         if (!parse_macro_arg_index(arg_text, &index)) {
@@ -512,24 +512,24 @@ const skein::typecheck::TypeNode *substitute_type_node(
                                "invalid macro argument placeholder #", arg_text,
                                "");
             state.failed = true;
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         }
         const positional_arg *arg = find_positional_arg(state, index, line,
                                                         column);
         if (!arg)
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         if (arg->value->kind != user_macro_param_kind::type ||
             !arg->value->type) {
             report_at_numbered(line, column, "macro argument #", index + 1,
                                " cannot be used as a type");
             state.failed = true;
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         }
         mark_used(state, arg->name);
         changed = true;
-        const skein::typecheck::TypeNode *substituted =
-            skein::typecheck::type_from_constraint(arg->value->type);
-        return node->nullable ? skein::typecheck::type_nullable(substituted)
+        const ski::typecheck::TypeNode *substituted =
+            ski::typecheck::type_from_constraint(arg->value->type);
+        return node->nullable ? ski::typecheck::type_nullable(substituted)
                               : substituted;
     }
     std::string stringified;
@@ -538,7 +538,7 @@ const skein::typecheck::TypeNode *substitute_type_node(
                   "macro stringify cannot be used as a type or name",
                   stringified.c_str());
         state.failed = true;
-        return skein::typecheck::type_any();
+        return ski::typecheck::type_any();
     }
     std::string paste_left;
     std::string paste_right;
@@ -548,18 +548,18 @@ const skein::typecheck::TypeNode *substitute_type_node(
             report_at(line, column,
                       "identifier paste is not valid in a macro block; use #N");
             state.failed = true;
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         }
         std::string pasted;
         if (!resolve_paste_name(node->name.c_str(), state, line, column,
                                 &pasted))
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         changed = true;
         struct type_constraint *named = new_named_type_constraint(
             pasted.c_str(), diag_current_source_name().c_str());
         named->nullable = node->nullable;
-        const skein::typecheck::TypeNode *result =
-            skein::typecheck::type_from_constraint(named);
+        const ski::typecheck::TypeNode *result =
+            ski::typecheck::type_from_constraint(named);
         free_type_constraint(named);
         return result;
     }
@@ -569,7 +569,7 @@ const skein::typecheck::TypeNode *substitute_type_node(
                            param_name,
                            " is not valid in a macro block; use #N");
         state.failed = true;
-        return skein::typecheck::type_any();
+        return ski::typecheck::type_any();
     }
     if (placeholder_of(node->name.c_str(), &param_name)) {
         auto it = state.values.find(param_name);
@@ -577,37 +577,37 @@ const skein::typecheck::TypeNode *substitute_type_node(
             report_at(line, column, "unknown macro placeholder",
                       param_name.c_str());
             state.failed = true;
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         }
         if (it->second.kind != user_macro_param_kind::type ||
             !it->second.type) {
             report_at(line, column, "macro fragment cannot be used here",
                       param_name.c_str());
             state.failed = true;
-            return skein::typecheck::type_any();
+            return ski::typecheck::type_any();
         }
         mark_used(state, param_name);
         changed = true;
-        const skein::typecheck::TypeNode *substituted =
-            skein::typecheck::type_from_constraint(it->second.type);
+        const ski::typecheck::TypeNode *substituted =
+            ski::typecheck::type_from_constraint(it->second.type);
         return node->nullable
-                   ? skein::typecheck::type_nullable(substituted)
+                   ? ski::typecheck::type_nullable(substituted)
                    : substituted;
     }
 
     bool nested = false;
-    std::vector<const skein::typecheck::TypeNode *> args;
+    std::vector<const ski::typecheck::TypeNode *> args;
     args.reserve(node->args.size());
-    for (const skein::typecheck::TypeNode *arg : node->args)
+    for (const ski::typecheck::TypeNode *arg : node->args)
         args.push_back(substitute_type_node(arg, state, line, column, nested));
-    const skein::typecheck::TypeNode *rest =
+    const ski::typecheck::TypeNode *rest =
         node->rest ? substitute_type_node(node->rest, state, line, column,
                                           nested)
                    : NULL;
     changed = changed || nested;
     if (!nested)
         return node;
-    return skein::typecheck::type_rebuild(node, args, rest);
+    return ski::typecheck::type_rebuild(node, args, rest);
 }
 
 /* Replace `#T` type placeholders with the call-site constraint.  Literal
@@ -651,9 +651,9 @@ struct type_constraint *substitute_type(const struct type_constraint *type,
         mark_used(state, arg->name);
         struct type_constraint *copy = dup_type(arg->value->type);
         if (type->kind == TYPE_REF || type->kind == TYPE_WEAK)
-            copy = skein::typecheck::type_apply_prefix(type->kind, copy);
+            copy = ski::typecheck::type_apply_prefix(type->kind, copy);
         if (type->nullable && copy && !copy->nullable)
-            copy = skein::typecheck::type_apply_nullable(copy);
+            copy = ski::typecheck::type_apply_nullable(copy);
         return copy;
     }
     if ((state.block_clone || state.preserve_arg_placeholders) &&
@@ -682,20 +682,20 @@ struct type_constraint *substitute_type(const struct type_constraint *type,
         mark_used(state, param_name);
         struct type_constraint *copy = dup_type(it->second.type);
         if (type->kind == TYPE_REF || type->kind == TYPE_WEAK)
-            copy = skein::typecheck::type_apply_prefix(type->kind, copy);
+            copy = ski::typecheck::type_apply_prefix(type->kind, copy);
         if (type->nullable && copy && !copy->nullable)
-            copy = skein::typecheck::type_apply_nullable(copy);
+            copy = ski::typecheck::type_apply_nullable(copy);
         return copy;
     }
 
     bool changed = false;
-    const skein::typecheck::TypeNode *node =
-        skein::typecheck::type_from_constraint(type);
-    const skein::typecheck::TypeNode *rebuilt =
+    const ski::typecheck::TypeNode *node =
+        ski::typecheck::type_from_constraint(type);
+    const ski::typecheck::TypeNode *rebuilt =
         substitute_type_node(node, state, line, column, changed);
     if (!changed)
         return dup_type(type);
-    return skein::typecheck::type_constraint_from_node(rebuilt);
+    return ski::typecheck::type_constraint_from_node(rebuilt);
 }
 
 struct generic_type_arg *substitute_generic_type_args(
@@ -2859,9 +2859,9 @@ struct ast *guarded_call(struct ast *enabled, struct ast *body) {
 
 std::vector<std::string> log_level_names() {
     std::vector<std::string> names;
-    names.reserve(skein::log_levels::level_count);
-    for (const skein::log_levels::level_info &level :
-         skein::log_levels::levels)
+    names.reserve(ski::log_levels::level_count);
+    for (const ski::log_levels::level_info &level :
+         ski::log_levels::levels)
         names.emplace_back(level.name);
     return names;
 }

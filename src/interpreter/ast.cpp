@@ -1240,7 +1240,7 @@ void clear_function_body_ast(struct function_code *code) {
 
 void free_function_code(struct function_code *code) {
     if (!code) return;
-    skein_vm_forget_function_code(code);
+    ski_vm_forget_function_code(code);
     clear_function_body_ast(code);
     if (code->sl) symlistfree_full(code->sl);
     delete code;
@@ -1314,8 +1314,8 @@ std::shared_ptr<function_code> get_function_code(struct funcdef *node) {
     if (!body)
         body = newret(newnullast());
     set_function_body_ast(code.get(), body);
-    if (!skein_vm_enabled())
-        skein_check_function_labels(code.get(), body);
+    if (!ski_vm_enabled())
+        ski_check_function_labels(code.get(), body);
     function_codes[node] = code;
     return code;
 }

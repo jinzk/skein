@@ -35,9 +35,9 @@ extern int yylex();
 extern int yyparse();
 
 /* Defined by the lexer; see tokens.l. */
-extern void skein_lexer_finish_do_expression();
-extern void skein_lexer_abort_pending_do();
-extern void skein_lexer_abort_pending_construct();
+extern void ski_lexer_finish_do_expression();
+extern void ski_lexer_abort_pending_do();
+extern void ski_lexer_abort_pending_construct();
 
 /*
  * Parser errors abandon the current statement.  Drop any pending `do`
@@ -50,7 +50,7 @@ static void parser_report_error(const char *s, ...);
 #define yyerror parser_report_error
 
 static void parser_report_error(const char *s, ...) {
-    skein_lexer_abort_pending_do();
+    ski_lexer_abort_pending_do();
     va_list ap;
     va_start(ap, s);
     yyerror_v(s, ap);
@@ -517,13 +517,13 @@ static char *copy_text(const char *text) {
 
 static char *make_external_import_path(char *raw) {
     const std::string path = raw ? raw : "";
-    if (!skein::modfile::is_valid_module_path(path)) {
+    if (!ski::modfile::is_valid_module_path(path)) {
         yyerror("invalid external module path '%s'", raw ? raw : "");
         std::free(raw);
         return copy_text("");
     }
     std::free(raw);
-    return copy_text((std::string(SKEIN_EXTERNAL_IMPORT_PREFIX) + path).c_str());
+    return copy_text((std::string(SKI_EXTERNAL_IMPORT_PREFIX) + path).c_str());
 }
 
 static char *external_import_alias(const char *path) {
@@ -1232,22 +1232,22 @@ static struct type_constraint *make_generic_type(struct type_constraint *base,
             args.push_back(arg1);
         if (arg2)
             args.push_back(arg2);
-        return skein::typecheck::type_apply_named_generic(base, args);
+        return ski::typecheck::type_apply_named_generic(base, args);
     }
-    return skein::typecheck::type_apply_generic(base, arg1, arg2);
+    return ski::typecheck::type_apply_generic(base, arg1, arg2);
 }
 
 static struct type_constraint *make_nullable_type(
     struct type_constraint *base) {
-    return skein::typecheck::type_apply_nullable(base);
+    return ski::typecheck::type_apply_nullable(base);
 }
 
 static struct type_constraint *make_ref_type(struct type_constraint *inner) {
-    return skein::typecheck::type_apply_prefix(TYPE_REF, inner);
+    return ski::typecheck::type_apply_prefix(TYPE_REF, inner);
 }
 
 static struct type_constraint *make_weak_type(struct type_constraint *inner) {
-    return skein::typecheck::type_apply_prefix(TYPE_WEAK, inner);
+    return ski::typecheck::type_apply_prefix(TYPE_WEAK, inner);
 }
 
 struct parsed_type_list {
@@ -1299,8 +1299,8 @@ static struct type_constraint *make_generic_type_list(
         args.push_back(item->type);
     struct type_constraint *type =
         base && base->kind == TYPE_NAMED
-            ? skein::typecheck::type_apply_named_generic(base, args)
-            : skein::typecheck::type_apply_generic_list(base, args);
+            ? ski::typecheck::type_apply_named_generic(base, args)
+            : ski::typecheck::type_apply_generic_list(base, args);
     /* type_apply_generic_list takes ownership of the constraint nodes. */
     while (list) {
         struct parsed_type_list *next = list->next;
@@ -1376,7 +1376,7 @@ static struct type_constraint *make_function_type(
     for (struct parsed_type_list *item = params; item; item = item->next)
         types.push_back(item->type);
     struct type_constraint *type =
-        skein::typecheck::type_apply_function(types, result);
+        ski::typecheck::type_apply_function(types, result);
     /* type_apply_function takes ownership of the constraint nodes. */
     while (params) {
         struct parsed_type_list *next = params->next;
@@ -1390,12 +1390,12 @@ static struct type_constraint *runtime_type_or_error(
     struct type_constraint *type, const char *where) {
     const char *message = NULL;
     char buffer[128];
-    if (skein::typecheck::type_constraint_is_function_type(type)) {
+    if (ski::typecheck::type_constraint_is_function_type(type)) {
         std::snprintf(buffer, sizeof(buffer),
                       "function type signatures are not allowed in %s",
                       where);
         message = buffer;
-    } else if (skein::typecheck::type_constraint_has_arguments(type)) {
+    } else if (ski::typecheck::type_constraint_has_arguments(type)) {
         std::snprintf(buffer, sizeof(buffer),
                       "generic type arguments are not allowed in %s", where);
         message = buffer;
@@ -1516,7 +1516,7 @@ static struct generic_type_arg *capture_generic_type_args(
     int saved_column = g_token_column;
     g_token_line = start_line;
     g_token_column = start_column;
-    skein::typecheck::parse_type_list_text(
+    ski::typecheck::parse_type_list_text(
         text, diag_current_source_name().c_str(), constraints, error, true);
     g_token_line = saved_line;
     g_token_column = saved_column;
@@ -1699,7 +1699,7 @@ static struct ast *new_qualified_structlit(const std::string &path,
     struct macro_constraint_list *constraints;
 }
 
-%define api.token.prefix {SKEIN_TOK_}
+%define api.token.prefix {SKI_TOK_}
 
 %token <d> FLOAT "float"
 %token <i> INT "integer"
@@ -2926,7 +2926,7 @@ exp: exp '+' exp                          { $$ = newarith('+', $1, $3); }
      */
     | do_start do_block {
         finish_do_expression_block();
-        skein_lexer_finish_do_expression();
+        ski_lexer_finish_do_expression();
         $$ = $2;
       }
     | '-' exp %prec UMINUS                { $$ = newunary('M', $2); }
@@ -3601,7 +3601,7 @@ symlist: %empty                           { $$ = NULL; }
  * `as` / `is` untouched. */
 type: type_no_union %prec '?'             { $$ = $1; }
     | type '|' type_no_union %prec RARROW  {
-        $$ = skein::typecheck::type_make_union($1, $3);
+        $$ = ski::typecheck::type_make_union($1, $3);
       }
     ;
 
@@ -3692,11 +3692,11 @@ top_statement: top_expression EOL {
         if (!g_macro_only_parse) {
             note_generic_decl($1);
             if (!g_statement_invalid && $1 &&
-                !skein::typecheck::check_statement($1))
+                !ski::typecheck::check_statement($1))
                 g_statement_invalid = true;
 
             if (g_check_only && $1 &&
-                skein::ast_analysis::ast_is_external_import($1)) {
+                ski::ast_analysis::ast_is_external_import($1)) {
                 const struct import_node *import =
                     (const struct import_node *)$1;
                 std::string import_error;
@@ -3713,15 +3713,15 @@ top_statement: top_expression EOL {
         bool skip_eval = g_macro_only_parse || invalid || sys_exit_requested() ||
                          (!g_interactive && g_script_stop) ||
                          (g_check_only &&
-                          (!skein::ast_analysis::ast_is_declaration($1) ||
-                           skein::ast_analysis::ast_is_external_import($1)));
+                          (!ski::ast_analysis::ast_is_declaration($1) ||
+                           ski::ast_analysis::ast_is_external_import($1)));
         struct value_t *rslt = NULL;
 
         if (!skip_eval) {
             if (!g_package_loading)
                 maybe_collect_cycles();
 
-            rslt = skein_vm_eval_statement($1);
+            rslt = ski_vm_eval_statement($1);
             if (eval_control_pending())
                 eval_finish_statement_control();
             if (g_interactive && rslt && rslt->type != T_null &&
@@ -3800,7 +3800,7 @@ program: %empty
 %%
 
 void parser_begin_nested_parse() {
-    yychar = SKEIN_TOK_YYEMPTY;
+    yychar = SKI_TOK_YYEMPTY;
     yynerrs = 0;
     block_contexts.clear();
     user_macros_push();
@@ -3814,7 +3814,7 @@ void parser_end_nested_parse() {
 
 int yyreport_syntax_error(const yypcontext_t *ctx) {
     /* Bison reports syntax errors through this hook rather than yyerror. */
-    skein_lexer_abort_pending_construct();
+    ski_lexer_abort_pending_construct();
     parser_abort_pending_construct();
     if (diag_lexical_error_on_line(g_token_line)) {
         clear_func_locations();

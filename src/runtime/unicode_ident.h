@@ -1,5 +1,5 @@
-#ifndef SKEIN_UNICODE_IDENT_H
-#define SKEIN_UNICODE_IDENT_H
+#ifndef SKI_UNICODE_IDENT_H
+#define SKI_UNICODE_IDENT_H
 
 #include <cstddef>
 #include <cstdint>

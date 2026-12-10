@@ -1,5 +1,5 @@
-#ifndef SKEIN_BINDGEN_DEP_H
-#define SKEIN_BINDGEN_DEP_H
+#ifndef SKI_BINDGEN_DEP_H
+#define SKI_BINDGEN_DEP_H
 
 typedef struct DepPoint {
     double x;

@@ -96,7 +96,7 @@ bool parse_options(const std::vector<std::string> &args, size_t start,
 bool safe_relative(const std::string &value) {
     if (value.empty())
         return false;
-    fs::path path = skein::path_from_utf8(value);
+    fs::path path = ski::path_from_utf8(value);
     if (path.is_absolute())
         return false;
     for (const fs::path &part : path)
@@ -118,7 +118,7 @@ bool build_one(const std::string &root, const std::string &path,
     file_lock lock;
     if (!acquire_module_lock(path, version, lock, lock_mode::exclusive, error))
         return false;
-    if (!skein::modfile::verify_cached_module(root, path, version, error))
+    if (!ski::modfile::verify_cached_module(root, path, version, error))
         return false;
 
     module_native_spec spec;
@@ -135,20 +135,20 @@ bool build_one(const std::string &root, const std::string &path,
         return false;
     }
 
-    const fs::path source_root = skein::path_from_utf8(
-        skein::modfile::cache_path(path, version));
-    const fs::path destination = skein::path_from_utf8(
-        skein::modfile::native_build_dir(path, version));
+    const fs::path source_root = ski::path_from_utf8(
+        ski::modfile::cache_path(path, version));
+    const fs::path destination = ski::path_from_utf8(
+        ski::modfile::native_build_dir(path, version));
     std::error_code ec;
     fs::create_directories(destination, ec);
     if (ec) {
         error = "cannot create native build directory: " +
-                skein::path_to_utf8(destination);
+                ski::path_to_utf8(destination);
         return false;
     }
 
-    const std::string artifact = skein::path_to_utf8(
-        destination / skein::modfile::native_library_name(spec.output));
+    const std::string artifact = ski::path_to_utf8(
+        destination / ski::modfile::native_library_name(spec.output));
     const std::string compiler = native_compiler_from_env();
     std::string compiler_version;
     bool compiler_available = false;
@@ -157,47 +157,47 @@ bool build_one(const std::string &root, const std::string &path,
                             version_error);
     if (!compiler_available)
         compiler_version = "unknown";
-    const fs::path compiler_path = skein::path_from_utf8(compiler);
+    const fs::path compiler_path = ski::path_from_utf8(compiler);
     const std::string compiler_name =
-        skein::path_to_utf8(compiler_path.filename());
+        ski::path_to_utf8(compiler_path.filename());
     const bool msvc = compiler_name == "cl" || compiler_name == "cl.exe";
 
     std::string build_flags;
     if (!msvc) {
-        build_flags = "-std=c++17 -O2 -shared -DSKEIN_MODULE_BUILD=1";
+        build_flags = "-std=c++17 -O2 -shared -DSKI_MODULE_BUILD=1";
 #ifndef _WIN32
         build_flags += " -fPIC";
 #else
         build_flags += " -Wl,--export-all-symbols -Wl,--no-insert-timestamp";
 #endif
         build_flags += " -ffile-prefix-map=" +
-                       shell_quote(slash_path(skein::path_to_utf8(source_root)) + "=.");
+                       shell_quote(slash_path(ski::path_to_utf8(source_root)) + "=.");
     } else {
         build_flags =
-            "/nologo /LD /EHsc /O2 /DSKEIN_MODULE_BUILD=1 /Brepro";
+            "/nologo /LD /EHsc /O2 /DSKI_MODULE_BUILD=1 /Brepro";
     }
     std::string command = shell_quote(compiler) + " " + build_flags;
 
     if (msvc) {
-        command += " /I" + shell_quote(skein::path_to_utf8(source_root));
+        command += " /I" + shell_quote(ski::path_to_utf8(source_root));
         for (const std::string &include : spec.includes) {
             if (!safe_relative(include)) {
                 error = "invalid native include path: " + include;
                 return false;
             }
-            command += " /I" + shell_quote(skein::path_to_utf8(source_root / skein::path_from_utf8(include)));
+            command += " /I" + shell_quote(ski::path_to_utf8(source_root / ski::path_from_utf8(include)));
         }
         for (const std::string &define : spec.defines)
             command += " /D" + shell_quote(define);
         command += " /Fe:" + shell_quote(artifact);
     } else {
-        command += " -I" + shell_quote(skein::path_to_utf8(source_root));
+        command += " -I" + shell_quote(ski::path_to_utf8(source_root));
         for (const std::string &include : spec.includes) {
             if (!safe_relative(include)) {
                 error = "invalid native include path: " + include;
                 return false;
             }
-            command += " -I" + shell_quote(skein::path_to_utf8(source_root / skein::path_from_utf8(include)));
+            command += " -I" + shell_quote(ski::path_to_utf8(source_root / ski::path_from_utf8(include)));
         }
         for (const std::string &define : spec.defines)
             command += " -D" + shell_quote(define);
@@ -209,7 +209,7 @@ bool build_one(const std::string &root, const std::string &path,
             error = "invalid native source path: " + source;
             return false;
         }
-        command += " " + shell_quote(skein::path_to_utf8(source_root / skein::path_from_utf8(source)));
+        command += " " + shell_quote(ski::path_to_utf8(source_root / ski::path_from_utf8(source)));
     }
     for (const std::string &lib : spec.libs)
         command += msvc ? " " + shell_quote(lib)
@@ -218,12 +218,12 @@ bool build_one(const std::string &root, const std::string &path,
                                : " -l" + shell_quote(lib));
 
     std::string canonical = slash_path(command);
-    replace_all(canonical, slash_path(skein::path_to_utf8(source_root)), "<source>");
-    replace_all(canonical, slash_path(skein::path_to_utf8(destination)),
+    replace_all(canonical, slash_path(ski::path_to_utf8(source_root)), "<source>");
+    replace_all(canonical, slash_path(ski::path_to_utf8(destination)),
                 "<build>");
     replace_all(canonical, slash_path(artifact), "<artifact>");
     const std::string command_hash =
-        skein_hex_encode(skein_sha256_bytes(canonical));
+        ski_hex_encode(ski_sha256_bytes(canonical));
 
     int status = -1;
     const std::vector<std::pair<std::string, std::string>> build_env = {
@@ -237,7 +237,7 @@ bool build_one(const std::string &root, const std::string &path,
         error = "native build failed for " + path + "@" + version;
         return false;
     }
-    if (!fs::is_regular_file(skein::path_from_utf8(artifact), ec)) {
+    if (!fs::is_regular_file(ski::path_from_utf8(artifact), ec)) {
         error = "native compiler did not produce " + artifact;
         return false;
     }
@@ -263,8 +263,8 @@ int run_build_tool(const std::vector<std::string> &args,
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
                                   : options.directory;
-    const std::string root = skein::modfile::find_root(start);
-    if (root.empty() || !skein::modfile::exists(root)) {
+    const std::string root = ski::modfile::find_root(start);
+    if (root.empty() || !ski::modfile::exists(root)) {
         std::fprintf(stderr,
                      "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
@@ -283,15 +283,15 @@ int run_build_tool(const std::vector<std::string> &args,
         return 1;
     }
 
-    skein::modfile::mod_file mod;
-    if (!skein::modfile::load(root, mod, error)) {
+    ski::modfile::mod_file mod;
+    if (!ski::modfile::load(root, mod, error)) {
         std::fprintf(stderr, "%s: %s\n", program.c_str(), error.c_str());
         return 1;
     }
 
     std::vector<std::pair<std::string, std::string>> targets;
     if (positional.empty()) {
-        for (const skein::modfile::require_spec &req : mod.requirements)
+        for (const ski::modfile::require_spec &req : mod.requirements)
             targets.push_back({req.path, req.version});
     } else {
         for (const std::string &spec : positional) {
@@ -301,20 +301,20 @@ int run_build_tool(const std::vector<std::string> &args,
             if (at != std::string::npos) {
                 path = spec.substr(0, at);
                 version = spec.substr(at + 1);
-                if (!skein::modfile::is_valid_module_path(path) ||
-                    !skein::modfile::is_valid_version(version)) {
+                if (!ski::modfile::is_valid_module_path(path) ||
+                    !ski::modfile::is_valid_version(version)) {
                     std::fprintf(stderr, "%s: invalid module spec '%s'\n",
                                  program.c_str(), spec.c_str());
                     return 2;
                 }
             } else {
-                if (!skein::modfile::is_valid_module_path(path)) {
+                if (!ski::modfile::is_valid_module_path(path)) {
                     std::fprintf(stderr, "%s: invalid module spec '%s'\n",
                                  program.c_str(), spec.c_str());
                     return 2;
                 }
                 bool found = false;
-                for (const skein::modfile::require_spec &req : mod.requirements) {
+                for (const ski::modfile::require_spec &req : mod.requirements) {
                     if (req.path == path) {
                         version = req.version;
                         found = true;

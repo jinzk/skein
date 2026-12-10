@@ -1,10 +1,10 @@
-#ifndef SKEIN_LSP_JSON_RPC_H
-#define SKEIN_LSP_JSON_RPC_H
+#ifndef SKI_LSP_JSON_RPC_H
+#define SKI_LSP_JSON_RPC_H
 
 #include <cstdio>
 #include <string>
 
-namespace skein {
+namespace ski {
 namespace lsp {
 namespace json_rpc {
 
@@ -31,6 +31,6 @@ bool write_message(FILE *output, const std::string &payload,
 
 } // namespace json_rpc
 } // namespace lsp
-} // namespace skein
+} // namespace ski
 
 #endif

@@ -20,7 +20,7 @@
 #include "runtime_state.h"
 #include "vm_host.h"
 
-#ifdef SKEIN_ENABLE_JIT
+#ifdef SKI_ENABLE_JIT
 #include "jit.h"
 #endif
 
@@ -41,7 +41,7 @@
 namespace {
 
 struct default_cache_entry {
-    std::vector<skein::bc::ProtoPtr> protos;
+    std::vector<ski::bc::ProtoPtr> protos;
 };
 
 /*
@@ -61,7 +61,7 @@ struct function_vm_cache {
      * last external reference cannot leave a dangling cache entry.
      */
     std::shared_ptr<function_code> keepalive;
-    skein::bc::ProtoPtr proto;
+    ski::bc::ProtoPtr proto;
     std::shared_ptr<const compiled_pattern_set> param_patterns;
     struct ParamPatternPlan {
         enum class Kind { None, List, Dict };
@@ -72,8 +72,8 @@ struct function_vm_cache {
         std::vector<std::string> keys;
     };
     std::vector<ParamPatternPlan> param_plans;
-#ifdef SKEIN_ENABLE_JIT
-    skein::jit::JitCode *jit = nullptr;
+#ifdef SKI_ENABLE_JIT
+    ski::jit::JitCode *jit = nullptr;
     uint32_t jit_hits = 0;
     bool jit_failed = false;
     /* -1 unknown, 0 no loop, 1 body contains a backward branch. */
@@ -95,9 +95,9 @@ thread_local std::unordered_map<function_code *, std::unique_ptr<function_vm_cac
 std::mutex cache_transfer_mutex;
 
 void release_jit_code(function_vm_cache *cache) {
-#ifdef SKEIN_ENABLE_JIT
+#ifdef SKI_ENABLE_JIT
     if (cache && cache->jit) {
-        skein::jit::release(cache->jit);
+        ski::jit::release(cache->jit);
         cache->jit = nullptr;
     }
 #else
@@ -132,7 +132,7 @@ function_vm_cache *cache_for(function_code *code) {
             ? static_cast<function_vm_cache *>(code->vm_cache)
             : nullptr;
         if (source && source->proto) {
-            entry->proto = std::make_shared<skein::bc::Proto>(*source->proto);
+            entry->proto = std::make_shared<ski::bc::Proto>(*source->proto);
             entry->proto->name_ic.clear();
             entry->proto->member_ic.clear();
             entry->proto->index_read_ic.clear();
@@ -179,7 +179,7 @@ bool keep_function_ast() {
     return read_bool_env("SKI_KEEP_AST", false);
 }
 
-#ifdef SKEIN_ENABLE_JIT
+#ifdef SKI_ENABLE_JIT
 int read_int_env(const char *name, int fallback) {
     const char *value = std::getenv(name);
     if (!value || !*value)
@@ -216,7 +216,7 @@ void record_fallback_reason(const std::string &reason,
     ++vm_stats.fallback_reasons[key];
 }
 
-skein::bc::ProtoPtr prepare_function_body(
+ski::bc::ProtoPtr prepare_function_body(
     const std::shared_ptr<function_def> &def) {
     if (!def || !def->code)
         return nullptr;
@@ -227,12 +227,12 @@ skein::bc::ProtoPtr prepare_function_body(
     if (cache.proto)
         return cache.proto;
 
-    skein_vm_ensure_stats_flags();
+    ski_vm_ensure_stats_flags();
     const auto compile_start = std::chrono::steady_clock::now();
     std::string error;
     int errors_before = active_eval_context().runtime_error_count;
-    skein::bc::ProtoPtr proto =
-        skein_compile_function_body(code, code->package, error);
+    ski::bc::ProtoPtr proto =
+        ski_compile_function_body(code, code->package, error);
     if (vm_stats_enabled)
         vm_stats.compile_ns += elapsed_ns(compile_start);
     if (!proto) {
@@ -273,8 +273,8 @@ struct bridge_depth_guard {
     ~bridge_depth_guard() { --context.vm_call_depth; }
 };
 
-#ifdef SKEIN_ENABLE_JIT
-void jit_debug_proto(const char *what, const skein::bc::Proto &proto) {
+#ifdef SKI_ENABLE_JIT
+void jit_debug_proto(const char *what, const ski::bc::Proto &proto) {
     if (!read_bool_env("SKI_JIT_DEBUG", false))
         return;
     std::fprintf(stderr,
@@ -307,14 +307,14 @@ void jit_debug_suspendable(function_code *code) {
 }
 
 /* Short reason string for stats: why can_compile declined this proto. */
-const char *jit_decline_reason(const skein::bc::Proto &proto) {
+const char *jit_decline_reason(const ski::bc::Proto &proto) {
     if (proto.uses_handlers)
         return "handlers";
     if (proto.uses_defers)
         return "defers";
     if (proto.has_closures)
         return "closures";
-    if (skein::bc::proto_may_suspend(proto))
+    if (ski::bc::proto_may_suspend(proto))
         return "suspend";
     if (proto.variadic)
         return "variadic";
@@ -361,7 +361,7 @@ bool jit_patterns_ready(function_code *code) {
         return !cache->param_patterns->failed;
     std::string error;
     std::shared_ptr<const compiled_pattern_set> compiled =
-        skein_compile_parameter_patterns(code, code->package, error);
+        ski_compile_parameter_patterns(code, code->package, error);
     if (!compiled) {
         std::shared_ptr<compiled_pattern_set> failed =
             std::make_shared<compiled_pattern_set>();
@@ -402,16 +402,16 @@ bool jit_loop_entry_enabled() {
  * call is included because recursive tail calls must enter the JIT: a
  * standalone VM frame cannot reuse itself for a tail call.
  */
-bool proto_has_loop(const skein::bc::Proto &proto) {
+bool proto_has_loop(const ski::bc::Proto &proto) {
     for (size_t pc = 0; pc < proto.code.size(); ++pc) {
-        const skein::bc::Instr &ins = proto.code[pc];
-        switch (static_cast<skein::bc::Op>(ins.op)) {
-            case skein::bc::Op::TailCall:
+        const ski::bc::Instr &ins = proto.code[pc];
+        switch (static_cast<ski::bc::Op>(ins.op)) {
+            case ski::bc::Op::TailCall:
                 return true;
-            case skein::bc::Op::Jump:
-            case skein::bc::Op::JumpIfFalse:
-            case skein::bc::Op::JumpIfTrue:
-            case skein::bc::Op::CmpJump:
+            case ski::bc::Op::Jump:
+            case ski::bc::Op::JumpIfFalse:
+            case ski::bc::Op::JumpIfTrue:
+            case ski::bc::Op::CmpJump:
                 if (ins.b <= pc)
                     return true;
                 break;
@@ -426,7 +426,7 @@ bool function_has_loop(const std::shared_ptr<function_def> &def,
                        function_vm_cache *cache) {
     if (cache->jit_loops >= 0)
         return cache->jit_loops != 0;
-    skein::bc::ProtoPtr proto = prepare_function_body(def);
+    ski::bc::ProtoPtr proto = prepare_function_body(def);
     cache->jit_loops = proto && proto_has_loop(*proto) ? 1 : 0;
     return cache->jit_loops != 0;
 }
@@ -439,7 +439,7 @@ bool function_has_loop(const std::shared_ptr<function_def> &def,
  * always borrowed.
  */
 bool jit_resolve_and_enter(value_t *callee, value_t **args,
-                           uint32_t argc, skein::jit::thread_state *ts,
+                           uint32_t argc, ski::jit::thread_state *ts,
                            value_t **out) {
     *out = nullptr;
     if (!callee || !ts)
@@ -504,7 +504,7 @@ bool jit_resolve_and_enter(value_t *callee, value_t **args,
     }
 
     if (!cache->jit) {
-        if (!skein_vm_enabled())
+        if (!ski_vm_enabled())
             return false;
         if (jit_code_may_suspend(code)) {
             jit_debug_suspendable(code);
@@ -528,10 +528,10 @@ bool jit_resolve_and_enter(value_t *callee, value_t **args,
             return false;
         if (!jit_args_match(code, call_args, call_argc, pattern_frame))
             return false;
-        skein::bc::ProtoPtr proto = prepare_function_body(def);
+        ski::bc::ProtoPtr proto = prepare_function_body(def);
         if (proto)
             jit_debug_proto("try", *proto);
-        if (proto && skein::bc::proto_may_suspend(*proto)) {
+        if (proto && ski::bc::proto_may_suspend(*proto)) {
             if (read_bool_env("SKI_JIT_DEBUG", false))
                 std::fprintf(stderr, "[jit] suspendable %s\n",
                              code->name.empty() ? "<anonymous>"
@@ -544,7 +544,7 @@ bool jit_resolve_and_enter(value_t *callee, value_t **args,
             return false;
         }
         if (!proto ||
-            !skein::jit::can_compile(*proto, false, pattern_frame)) {
+            !ski::jit::can_compile(*proto, false, pattern_frame)) {
             if (read_bool_env("SKI_JIT_DEBUG", false))
                 std::fprintf(stderr, "[jit] cannot compile %s\n",
                              code->name.empty() ? "<anonymous>"
@@ -558,7 +558,7 @@ bool jit_resolve_and_enter(value_t *callee, value_t **args,
             }
             return false;
         }
-        cache->jit = skein::jit::compile(*proto, false, pattern_frame);
+        cache->jit = ski::jit::compile(*proto, false, pattern_frame);
         if (!cache->jit) {
             cache->jit_failed = true;
             if (vm_stats_enabled)
@@ -590,23 +590,23 @@ bool jit_resolve_and_enter(value_t *callee, value_t **args,
         ts->root_source = diag_current_source_name();
         ts->root_set = true;
     }
-    *out = skein::jit::enter(cache->jit, ts, def.get(), call_args,
+    *out = ski::jit::enter(cache->jit, ts, def.get(), call_args,
                              call_argc);
     if (vm_stats_enabled)
         ++vm_stats.jit_calls;
     return true;
 }
 
-bool skein_vm_try_jit_call_impl(value_t *callee, value_t **args,
+bool ski_vm_try_jit_call_impl(value_t *callee, value_t **args,
                                 uint32_t argc, value_t **out,
                                 bool tail_call) {
     *out = nullptr;
-    if (!skein::jit::available() || !callee)
+    if (!ski::jit::available() || !callee)
         return false;
 
-    skein::jit::thread_state ts;
+    ski::jit::thread_state ts;
     ts.ctx = &active_eval_context();
-    ts.max_depth = skein_vm_max_depth();
+    ts.max_depth = ski_vm_max_depth();
     ts.tail_call = tail_call;
 
     value_t *result = nullptr;
@@ -633,7 +633,7 @@ bool skein_vm_try_jit_call_impl(value_t *callee, value_t **args,
                                             next_argc, &ts, &next_out);
         }
         if (!entered) {
-            value_t *vm_result = skein_vm_call_value_args(
+            value_t *vm_result = ski_vm_call_value_args(
                 next_callee, std::move(next_args));
             freeval(next_callee);
             result = vm_result;
@@ -654,7 +654,7 @@ bool skein_vm_try_jit_call_impl(value_t *callee, value_t **args,
 }
 
 static bool find_param_binding_slot(
-    const std::vector<skein::bc::PatternSlotDesc> &slots,
+    const std::vector<ski::bc::PatternSlotDesc> &slots,
     const std::string &name, uint32_t &slot) {
     for (const auto &entry : slots) {
         if (entry.name == name && entry.slot != UINT32_MAX) {
@@ -666,7 +666,7 @@ static bool find_param_binding_slot(
 }
 
 static bool build_param_pattern_plan(
-    const skein::bc::Proto &proto, uint32_t root,
+    const ski::bc::Proto &proto, uint32_t root,
     function_vm_cache::ParamPatternPlan &plan) {
     plan.checked = true;
     plan.valid = false;
@@ -675,14 +675,14 @@ static bool build_param_pattern_plan(
     plan.keys.clear();
     if (root == UINT32_MAX || root >= proto.patterns.size())
         return false;
-    const skein::bc::PatternDesc &pattern = proto.patterns[root];
+    const ski::bc::PatternDesc &pattern = proto.patterns[root];
 
-    if (pattern.kind == skein::bc::PatternDesc::Kind::List) {
+    if (pattern.kind == ski::bc::PatternDesc::Kind::List) {
         for (uint32_t item_index : pattern.items) {
             if (item_index >= proto.patterns.size())
                 return false;
-            const skein::bc::PatternDesc &item = proto.patterns[item_index];
-            if (item.kind != skein::bc::PatternDesc::Kind::Binding)
+            const ski::bc::PatternDesc &item = proto.patterns[item_index];
+            if (item.kind != ski::bc::PatternDesc::Kind::Binding)
                 return false;
             uint32_t slot = UINT32_MAX;
             if (!find_param_binding_slot(pattern.binding_slots, item.name,
@@ -695,15 +695,15 @@ static bool build_param_pattern_plan(
         return true;
     }
 
-    if (pattern.kind == skein::bc::PatternDesc::Kind::Container &&
+    if (pattern.kind == ski::bc::PatternDesc::Kind::Container &&
         pattern.is_dict && pattern.variant.empty() &&
         pattern.type_name.empty()) {
         for (const auto &field : pattern.fields) {
             if (field.rest || field.pattern >= proto.patterns.size())
                 return false;
-            const skein::bc::PatternDesc &item =
+            const ski::bc::PatternDesc &item =
                 proto.patterns[field.pattern];
-            if (item.kind != skein::bc::PatternDesc::Kind::Binding)
+            if (item.kind != ski::bc::PatternDesc::Kind::Binding)
                 return false;
             uint32_t slot = UINT32_MAX;
             if (!find_param_binding_slot(pattern.binding_slots, item.name,
@@ -761,18 +761,18 @@ static bool bind_param_pattern_plan(
     return false;
 }
 
-int skein_vm_bind_pattern_frame(function_def *def, value_t **values,
+int ski_vm_bind_pattern_frame(function_def *def, value_t **values,
                                 uint32_t argc) {
     if (!def || !def->code)
         return 0;
-    skein_vm_eval_push_closure_scope(def->closure);
+    ski_vm_eval_push_closure_scope(def->closure);
 
     std::shared_ptr<function_def> def_ref(def, [](function_def *) {});
     /* When the compiled body binds destructuring parameters into slots, the
      * JIT frame stores those slots directly after the parameters and the body
      * reads them from there.  Otherwise the body resolves the bound names
      * through scope symbols. */
-    skein::bc::ProtoPtr proto = prepare_function_body(def_ref);
+    ski::bc::ProtoPtr proto = prepare_function_body(def_ref);
     const bool slot_mode = proto && proto->param_patterns_bound;
     const size_t slot_base = proto ? (size_t)proto->nparams : 0;
     function_vm_cache *cache = slot_mode ? cache_for(def->code.get()) : nullptr;
@@ -804,7 +804,7 @@ int skein_vm_bind_pattern_frame(function_def *def, value_t **values,
                 }
             }
             std::vector<pattern_binding> bindings;
-            ParamPatternResult native = skein_vm_match_parameter_pattern(
+            ParamPatternResult native = ski_vm_match_parameter_pattern(
                 def_ref, index, values[(size_t)index], bindings);
             if (native != ParamPatternResult::Matched) {
                 free_pattern_bindings(bindings);
@@ -825,7 +825,7 @@ int skein_vm_bind_pattern_frame(function_def *def, value_t **values,
                     yyerror("function parameter pattern is not compiled");
                     return 0;
                 }
-                const std::vector<skein::bc::PatternSlotDesc> &slots =
+                const std::vector<ski::bc::PatternSlotDesc> &slots =
                     proto->patterns[root].binding_slots;
                 for (auto &binding : bindings) {
                     bool bound = false;
@@ -867,7 +867,7 @@ int skein_vm_bind_pattern_frame(function_def *def, value_t **values,
     return 1;
 }
 
-value_t *skein_vm_build_struct(const skein::bc::ConstructDesc &desc,
+value_t *ski_vm_build_struct(const ski::bc::ConstructDesc &desc,
                                value_t **fields) {
     std::vector<std::pair<std::string, value_t *>> entries;
     entries.reserve(desc.fields.size());
@@ -875,7 +875,7 @@ value_t *skein_vm_build_struct(const skein::bc::ConstructDesc &desc,
         entries.emplace_back(desc.fields[i], fields[i]);
         fields[i] = nullptr;
     }
-    auto fn = skein_vm_host().fn_build_struct_value;
+    auto fn = ski_vm_host().fn_build_struct_value;
     if (!fn) {
         for (auto &entry : entries)
             freeval(entry.second);
@@ -898,11 +898,11 @@ static bool jit_generator_step(value_t *value, value_t *&out, bool &done) {
  * regular bytecode functions with the captured cells as upvalues.
  */
 static void jit_run_defer_scope(
-    std::vector<skein::jit::thread_state::defer_record> &records) {
+    std::vector<ski::jit::thread_state::defer_record> &records) {
     if (records.empty())
         return;
     eval_context &context = active_eval_context();
-    std::vector<skein::jit::thread_state::defer_record> defers =
+    std::vector<ski::jit::thread_state::defer_record> defers =
         std::move(records);
     records.clear();
 
@@ -924,7 +924,7 @@ static void jit_run_defer_scope(
             std::shared_ptr<function_def> def =
                 std::make_shared<function_def>();
             def->upvalues = defers[i - 1].upvalues;
-            result = skein_vm_execute_proto(*defers[i - 1].proto, def);
+            result = ski_vm_execute_proto(*defers[i - 1].proto, def);
         }
         freeval(result);
         if (context.control == EVAL_CONTROL_NONE)
@@ -970,42 +970,42 @@ static void jit_run_defer_scope(
 }
 
 /* CALL helper used by generated code.  Always consumes callee and args. */
-value_t *skein_vm_jit_invoke(value_t *callee, value_t **args, uint32_t argc) {
+value_t *ski_vm_jit_invoke(value_t *callee, value_t **args, uint32_t argc) {
     value_t *out = nullptr;
-    if (skein_vm_try_jit_call_impl(callee, args, argc, &out, false)) {
+    if (ski_vm_try_jit_call_impl(callee, args, argc, &out, false)) {
         freeval(callee);
         return out;
     }
 
     std::vector<value_t *> fallback(args, args + argc);
-    value_t *result = skein_vm_call_value_args(callee, std::move(fallback));
+    value_t *result = ski_vm_call_value_args(callee, std::move(fallback));
     freeval(callee);
     return result;
 }
 
-value_t *skein_vm_jit_invoke_raw(value_t *callee, value_t **args,
+value_t *ski_vm_jit_invoke_raw(value_t *callee, value_t **args,
                                  uint32_t argc) {
     std::vector<value_t *> fallback(args, args + argc);
-    value_t *result = skein_vm_call_value_args_raw(callee, std::move(fallback));
+    value_t *result = ski_vm_call_value_args_raw(callee, std::move(fallback));
     freeval(callee);
     return result;
 }
 
-bool skein_vm_try_jit_call(value_t *callee, value_t **args, uint32_t argc,
+bool ski_vm_try_jit_call(value_t *callee, value_t **args, uint32_t argc,
                            value_t **out) {
-    return skein_vm_try_jit_call_impl(callee, args, argc, out, false);
+    return ski_vm_try_jit_call_impl(callee, args, argc, out, false);
 }
 
-value_t *skein_vm_jit_tail_invoke(value_t *callee, value_t **args,
+value_t *ski_vm_jit_tail_invoke(value_t *callee, value_t **args,
                                   uint32_t argc) {
     value_t *out = nullptr;
-    if (skein_vm_try_jit_call_impl(callee, args, argc, &out, true)) {
+    if (ski_vm_try_jit_call_impl(callee, args, argc, &out, true)) {
         freeval(callee);
         return out;
     }
 
     std::vector<value_t *> fallback(args, args + argc);
-    value_t *result = skein_vm_call_value_args(callee, std::move(fallback));
+    value_t *result = ski_vm_call_value_args(callee, std::move(fallback));
     freeval(callee);
     return result;
 }
@@ -1013,18 +1013,18 @@ value_t *skein_vm_jit_tail_invoke(value_t *callee, value_t **args,
 
 } // namespace
 
-bool skein_vm_try_jit_call_args(value_t *callee,
+bool ski_vm_try_jit_call_args(value_t *callee,
                                 std::vector<value_t *> &args,
                                 value_t **out) {
-#ifdef SKEIN_ENABLE_JIT
-    if (!skein_vm_enabled())
+#ifdef SKI_ENABLE_JIT
+    if (!ski_vm_enabled())
         return false;
     if (args.empty()) {
-        if (!skein_vm_try_jit_call_impl(callee, nullptr, 0, out, false))
+        if (!ski_vm_try_jit_call_impl(callee, nullptr, 0, out, false))
             return false;
         return true;
     }
-    if (!skein_vm_try_jit_call_impl(callee, args.data(),
+    if (!ski_vm_try_jit_call_impl(callee, args.data(),
                                     static_cast<uint32_t>(args.size()), out,
                                     false))
         return false;
@@ -1038,17 +1038,17 @@ bool skein_vm_try_jit_call_args(value_t *callee,
 #endif
 }
 
-#ifdef SKEIN_ENABLE_JIT
+#ifdef SKI_ENABLE_JIT
 /*
  * Cached method dispatch used by generated CALL_METHOD sites.  The cache is
  * per Proto call site and is cleared whenever a Proto crosses threads.
  */
-value_t *skein_vm_jit_invoke_method_cached(
+value_t *ski_vm_jit_invoke_method_cached(
     value_t *receiver, const char *name, value_t **args, uint32_t argc,
-    skein::bc::MethodCallCacheEntry *cache,
-    skein::jit::thread_state *ts) {
+    ski::bc::MethodCallCacheEntry *cache,
+    ski::jit::thread_state *ts) {
     auto fallback = []() {
-        return skein::jit::method_fallback_marker();
+        return ski::jit::method_fallback_marker();
     };
     if (!cache || !ts || !receiver || !name)
         return fallback();
@@ -1108,9 +1108,9 @@ value_t *skein_vm_jit_invoke_method_cached(
         return fallback();
     if (cache->tail_calls < 0) {
         cache->tail_calls = 0;
-        for (const skein::bc::Instr &ins : vm->proto->code) {
-            if (static_cast<skein::bc::Op>(ins.op) ==
-                skein::bc::Op::TailCall) {
+        for (const ski::bc::Instr &ins : vm->proto->code) {
+            if (static_cast<ski::bc::Op>(ins.op) ==
+                ski::bc::Op::TailCall) {
                 cache->tail_calls = 1;
                 break;
             }
@@ -1123,10 +1123,10 @@ value_t *skein_vm_jit_invoke_method_cached(
     if (!jit_args_match(code, method_args, argc + 1, false))
         return fallback();
 
-    using raw_entry = value_t *(*)(skein::jit::thread_state *, function_def *,
+    using raw_entry = value_t *(*)(ski::jit::thread_state *, function_def *,
                                    value_t **, uint32_t);
     raw_entry entry =
-        reinterpret_cast<raw_entry>(skein::jit::entry(vm->jit));
+        reinterpret_cast<raw_entry>(ski::jit::entry(vm->jit));
     value_t *result = entry(ts, method.get(), method_args, argc + 1);
     if (g_interrupted) {
         freeval(result);
@@ -1144,7 +1144,7 @@ value_t *skein_vm_jit_invoke_method_cached(
  */
 static void *jit_resolve_direct_target(value_t *callee, value_t **args,
                                        uint32_t argc,
-                                       skein::jit::thread_state *ts,
+                                       ski::jit::thread_state *ts,
                                        function_def **def_out) {
     if (def_out)
         *def_out = nullptr;
@@ -1172,19 +1172,19 @@ static void *jit_resolve_direct_target(value_t *callee, value_t **args,
         return nullptr;
     if (cache->jit_pattern_frame != pattern_frame)
         return nullptr;
-    for (const skein::bc::Instr &ins : cache->proto->code) {
-        if (static_cast<skein::bc::Op>(ins.op) == skein::bc::Op::TailCall)
+    for (const ski::bc::Instr &ins : cache->proto->code) {
+        if (static_cast<ski::bc::Op>(ins.op) == ski::bc::Op::TailCall)
             return nullptr;
     }
     if (def_out)
         *def_out = fn->def.get();
-    return skein::jit::entry(cache->jit);
+    return ski::jit::entry(cache->jit);
 }
 #endif
 
 static void ensure_vm_host() {
     static const bool installed = []() {
-        vm_host &host = skein_vm_host();
+        vm_host &host = ski_vm_host();
         host.fn_bind_pattern_value = &bind_pattern_value;
         host.fn_free_pattern_bindings = &free_pattern_bindings;
         host.fn_resolve_qualified_literal_type =
@@ -1206,55 +1206,55 @@ static void ensure_vm_host() {
         host.fn_package_import = &package_import;
         host.fn_package_is_loading = &package_is_loading;
         host.fn_package_publish = &package_publish;
-        host.fn_skein_vm_call_value_args = &skein_vm_call_value_args;
-        host.fn_skein_vm_call_value_args_raw =
-            &skein_vm_call_value_args_raw;
-        host.fn_skein_vm_prepare_function_body =
-            &skein_vm_prepare_function_body;
-#ifdef SKEIN_ENABLE_JIT
-        host.fn_skein_vm_try_jit_call = &skein_vm_try_jit_call;
-        host.fn_skein_vm_jit_invoke = &skein_vm_jit_invoke;
-        skein::jit::set_invoke(&skein_vm_jit_invoke);
-        skein::jit::set_raw_invoke(&skein_vm_jit_invoke_raw);
-        skein::jit::set_direct(&jit_resolve_direct_target);
-        skein::jit::set_tail_invoke(&skein_vm_jit_tail_invoke);
-        skein::jit::set_invoke_method_cached(
-            &skein_vm_jit_invoke_method_cached);
-        skein::jit::set_construct(&skein_vm_build_struct);
-        skein::jit::set_bind_frame(&skein_vm_bind_pattern_frame);
-        skein::jit::set_generator_test(&fiber_is_generator);
-        skein::jit::set_generator_step(&jit_generator_step);
-        skein::jit::set_build_enum(&build_enum_value);
-        skein::jit::set_run_defer_scope(&jit_run_defer_scope);
-        skein::jit::set_import(&package_import);
+        host.fn_ski_vm_call_value_args = &ski_vm_call_value_args;
+        host.fn_ski_vm_call_value_args_raw =
+            &ski_vm_call_value_args_raw;
+        host.fn_ski_vm_prepare_function_body =
+            &ski_vm_prepare_function_body;
+#ifdef SKI_ENABLE_JIT
+        host.fn_ski_vm_try_jit_call = &ski_vm_try_jit_call;
+        host.fn_ski_vm_jit_invoke = &ski_vm_jit_invoke;
+        ski::jit::set_invoke(&ski_vm_jit_invoke);
+        ski::jit::set_raw_invoke(&ski_vm_jit_invoke_raw);
+        ski::jit::set_direct(&jit_resolve_direct_target);
+        ski::jit::set_tail_invoke(&ski_vm_jit_tail_invoke);
+        ski::jit::set_invoke_method_cached(
+            &ski_vm_jit_invoke_method_cached);
+        ski::jit::set_construct(&ski_vm_build_struct);
+        ski::jit::set_bind_frame(&ski_vm_bind_pattern_frame);
+        ski::jit::set_generator_test(&fiber_is_generator);
+        ski::jit::set_generator_step(&jit_generator_step);
+        ski::jit::set_build_enum(&build_enum_value);
+        ski::jit::set_run_defer_scope(&jit_run_defer_scope);
+        ski::jit::set_import(&package_import);
 #endif
         return true;
     }();
     (void)installed;
 }
 
-struct value_t *skein_vm_call_value_args(
+struct value_t *ski_vm_call_value_args(
     struct value_t *callee, std::vector<struct value_t *> args) {
     return call_value_args(callee, std::move(args));
 }
 
-struct value_t *skein_vm_call_value_args_raw(
+struct value_t *ski_vm_call_value_args_raw(
     struct value_t *callee, std::vector<struct value_t *> args) {
     return call_value_args_raw(callee, std::move(args));
 }
 
-skein::bc::ProtoPtr skein_vm_prepare_function_body(
+ski::bc::ProtoPtr ski_vm_prepare_function_body(
     const std::shared_ptr<function_def> &def) {
     ensure_vm_host();
     return prepare_function_body(def);
 }
 
-bool skein_vm_prepare_generator_body(
+bool ski_vm_prepare_generator_body(
     const std::shared_ptr<function_def> &def) {
-    if (!def || !def->code || !skein_vm_enabled())
+    if (!def || !def->code || !ski_vm_enabled())
         return true;
     prepare_function_body(def);
-    return !skein_vm_function_had_semantic_error(def->code.get());
+    return !ski_vm_function_had_semantic_error(def->code.get());
 }
 
 static void populate_ast_upvalues(const std::shared_ptr<function_def> &def) {
@@ -1276,7 +1276,7 @@ static void populate_ast_upvalues(const std::shared_ptr<function_def> &def) {
 }
 
 static void recover_ast_proto_upvalues(
-    const std::shared_ptr<function_def> &def, skein::bc::Proto &copy) {
+    const std::shared_ptr<function_def> &def, ski::bc::Proto &copy) {
     if (!copy.upvalues.empty() || !def->closure)
         return;
     /* A cached Proto may have been compiled before the AST backend
@@ -1301,15 +1301,15 @@ static void recover_ast_proto_upvalues(
             return;
         copy.upvalues.push_back(name);
     };
-    for (const skein::bc::Instr &ins : copy.code) {
-        switch ((skein::bc::Op)ins.op) {
-            case skein::bc::Op::LoadName:
-            case skein::bc::Op::StoreName:
-            case skein::bc::Op::CompoundName:
-            case skein::bc::Op::IncDecName:
+    for (const ski::bc::Instr &ins : copy.code) {
+        switch ((ski::bc::Op)ins.op) {
+            case ski::bc::Op::LoadName:
+            case ski::bc::Op::StoreName:
+            case ski::bc::Op::CompoundName:
+            case ski::bc::Op::IncDecName:
                 if (ins.b < copy.consts.size()) {
-                    const skein::bc::Constant &constant = copy.consts[ins.b];
-                    if (constant.kind == skein::bc::ConstantKind::Name)
+                    const ski::bc::Constant &constant = copy.consts[ins.b];
+                    if (constant.kind == ski::bc::ConstantKind::Name)
                         add_upvalue(constant.name);
                 }
                 break;
@@ -1317,16 +1317,16 @@ static void recover_ast_proto_upvalues(
                 break;
         }
     }
-    for (const skein::bc::IndexDesc &index : copy.index_ops) {
-        if (index.base_kind == skein::bc::IndexBaseKind::Name)
+    for (const ski::bc::IndexDesc &index : copy.index_ops) {
+        if (index.base_kind == ski::bc::IndexBaseKind::Name)
             add_upvalue(index.base_name);
     }
 }
 
-static std::shared_ptr<skein::bc::Proto> clone_thread_proto(
-    const skein::bc::ProtoPtr &source) {
-    std::shared_ptr<skein::bc::Proto> copy =
-        std::make_shared<skein::bc::Proto>(*source);
+static std::shared_ptr<ski::bc::Proto> clone_thread_proto(
+    const ski::bc::ProtoPtr &source) {
+    std::shared_ptr<ski::bc::Proto> copy =
+        std::make_shared<ski::bc::Proto>(*source);
     copy->name_ic.clear();
     copy->member_ic.clear();
     copy->index_read_ic.clear();
@@ -1341,10 +1341,10 @@ static std::shared_ptr<skein::bc::Proto> clone_thread_proto(
  * worker thread.
  */
 static void prepare_nested_thread_function_protos(
-    const skein::bc::Proto &proto,
+    const ski::bc::Proto &proto,
     std::unordered_set<const function_code *> &visiting) {
-    for (const skein::bc::Constant &constant : proto.consts) {
-        if (constant.kind != skein::bc::ConstantKind::Function ||
+    for (const ski::bc::Constant &constant : proto.consts) {
+        if (constant.kind != ski::bc::ConstantKind::Function ||
             !constant.function)
             continue;
         const function_code *raw = constant.function.get();
@@ -1352,7 +1352,7 @@ static void prepare_nested_thread_function_protos(
             continue;
         std::shared_ptr<function_def> nested = std::make_shared<function_def>();
         nested->code = constant.function;
-        skein::bc::ProtoPtr compiled = prepare_function_body(nested);
+        ski::bc::ProtoPtr compiled = prepare_function_body(nested);
         if (compiled)
             prepare_nested_thread_function_protos(*compiled, visiting);
         visiting.erase(raw);
@@ -1360,7 +1360,7 @@ static void prepare_nested_thread_function_protos(
 }
 
 static bool validate_transferable_body(
-    const skein::bc::ProtoPtr &source, const char *what,
+    const ski::bc::ProtoPtr &source, const char *what,
     std::string &error) {
     (void)source;
     (void)what;
@@ -1368,8 +1368,8 @@ static bool validate_transferable_body(
     return true;
 }
 
-bool skein_vm_prepare_thread_proto(
-    const struct value_t *function, skein::bc::ProtoPtr &proto,
+bool ski_vm_prepare_thread_proto(
+    const struct value_t *function, ski::bc::ProtoPtr &proto,
     std::string &error) {
     if (!function || function->type != T_func) {
         error = "entry must be a function";
@@ -1390,7 +1390,7 @@ bool skein_vm_prepare_thread_proto(
         return false;
     }
     populate_ast_upvalues(def);
-    skein::bc::ProtoPtr source = skein_vm_prepare_function_body(def);
+    ski::bc::ProtoPtr source = ski_vm_prepare_function_body(def);
     if (!source) {
         error = "cannot compile thread entry";
         return false;
@@ -1401,14 +1401,14 @@ bool skein_vm_prepare_thread_proto(
         std::unordered_set<const function_code *> visiting;
         prepare_nested_thread_function_protos(*source, visiting);
     }
-    std::shared_ptr<skein::bc::Proto> copy = clone_thread_proto(source);
+    std::shared_ptr<ski::bc::Proto> copy = clone_thread_proto(source);
     recover_ast_proto_upvalues(def, *copy);
     proto = std::move(copy);
     return true;
 }
 
-bool skein_vm_prepare_thread_helper(
-    const struct value_t *function, skein::bc::ProtoPtr &proto,
+bool ski_vm_prepare_thread_helper(
+    const struct value_t *function, ski::bc::ProtoPtr &proto,
     std::string &error) {
     if (!function || function->type != T_func) {
         error = "entry function value is not callable";
@@ -1435,7 +1435,7 @@ bool skein_vm_prepare_thread_helper(
         }
     }
     populate_ast_upvalues(def);
-    skein::bc::ProtoPtr source = skein_vm_prepare_function_body(def);
+    ski::bc::ProtoPtr source = ski_vm_prepare_function_body(def);
     if (!source) {
         error = "cannot compile entry function value";
         return false;
@@ -1446,7 +1446,7 @@ bool skein_vm_prepare_thread_helper(
         std::unordered_set<const function_code *> visiting;
         prepare_nested_thread_function_protos(*source, visiting);
     }
-    std::shared_ptr<skein::bc::Proto> copy = clone_thread_proto(source);
+    std::shared_ptr<ski::bc::Proto> copy = clone_thread_proto(source);
     recover_ast_proto_upvalues(def, *copy);
     proto = std::move(copy);
     return true;
@@ -1491,7 +1491,7 @@ void free_transferred_def(struct function_def *def) {
 
 std::shared_ptr<function_code> make_transfer_code(
     const thread_transfer_function &payload) {
-    const skein::bc::Proto &proto = *payload.proto;
+    const ski::bc::Proto &proto = *payload.proto;
     std::shared_ptr<function_code> code(
         new function_code(), free_function_code);
     code->nparams = (int)proto.nparams;
@@ -1806,7 +1806,7 @@ bool materialize_thread_function(
 
 } // namespace
 
-std::shared_ptr<function_code> skein_vm_make_transferred_function_code(
+std::shared_ptr<function_code> ski_vm_make_transferred_function_code(
     const struct thread_transfer_function &payload, std::string &error) {
     ensure_vm_host();
     if (!payload.proto) {
@@ -1834,11 +1834,11 @@ std::shared_ptr<function_code> skein_vm_make_transferred_function_code(
 }
 
 std::shared_ptr<thread_transfer_context>
-skein_vm_thread_transfer_context_create() {
+ski_vm_thread_transfer_context_create() {
     return std::make_shared<thread_transfer_context>();
 }
 
-bool skein_vm_materialize_thread_value(
+bool ski_vm_materialize_thread_value(
     const std::shared_ptr<thread_transfer_context> &context,
     const struct thread_transfer_value &value, struct value_t *&out,
     std::string &error) {
@@ -1851,7 +1851,7 @@ bool skein_vm_materialize_thread_value(
     return materialize_thread_value(context, value, out, error);
 }
 
-bool skein_vm_apply_thread_types(
+bool ski_vm_apply_thread_types(
     const std::shared_ptr<thread_transfer_context> &context,
     const std::vector<struct thread_transfer_type> &types,
     std::string &error) {
@@ -1966,7 +1966,7 @@ bool skein_vm_apply_thread_types(
 static thread_local bool cache_clearing = false;
 static thread_local bool vm_bridge_teardown = false;
 
-void skein_vm_forget_function_code(function_code *code) {
+void ski_vm_forget_function_code(function_code *code) {
     if (!code || cache_clearing || vm_bridge_teardown)
         return;
     default_cache.erase(code);
@@ -1977,7 +1977,7 @@ void skein_vm_forget_function_code(function_code *code) {
     }
 }
 
-void skein_vm_shutdown() {
+void ski_vm_shutdown() {
     if (cache_clearing)
         return;
     cache_clearing = true;
@@ -1990,7 +1990,7 @@ void skein_vm_shutdown() {
     cache_clearing = false;
 }
 
-struct value_t *skein_vm_eval_statement(struct ast *statement) {
+struct value_t *ski_vm_eval_statement(struct ast *statement) {
     ensure_vm_host();
     if (statement && statement->nodetype == NODE_INCLUDE)
         return eval(statement);
@@ -2014,21 +2014,21 @@ struct value_t *skein_vm_eval_statement(struct ast *statement) {
     std::string defer_error;
     int defer_line = 0;
     int defer_column = 0;
-    if (!skein_validate_defer_references(statement, defer_error,
+    if (!ski_validate_defer_references(statement, defer_error,
                                          &defer_line, &defer_column)) {
         if (defer_line > 0)
             diag_set_location(defer_line, defer_column);
         yyerror("%s", defer_error.c_str());
         return NULL;
     }
-    if (!skein_vm_enabled())
+    if (!ski_vm_enabled())
         return eval(statement);
 
-    skein_vm_ensure_stats_flags();
+    ski_vm_ensure_stats_flags();
     const auto compile_start = std::chrono::steady_clock::now();
     std::string error;
     int errors_before = active_eval_context().runtime_error_count;
-    skein::bc::ProtoPtr proto = skein_compile_statement(
+    ski::bc::ProtoPtr proto = ski_compile_statement(
         statement, diag_current_package_name(), error);
     if (vm_stats_enabled)
         vm_stats.compile_ns += elapsed_ns(compile_start);
@@ -2055,23 +2055,23 @@ struct value_t *skein_vm_eval_statement(struct ast *statement) {
     }
     if (vm_stats_enabled)
         ++vm_stats.statements_compiled;
-#ifdef SKEIN_ENABLE_JIT
+#ifdef SKI_ENABLE_JIT
     static const bool top_level_jit =
         read_bool_env("SKI_JIT_TOP_LEVEL", true);
-    if (top_level_jit && skein::jit::available() &&
-        skein::jit::can_compile(*proto, true)) {
-        skein::jit::JitCode *code = skein::jit::compile(*proto, true);
+    if (top_level_jit && ski::jit::available() &&
+        ski::jit::can_compile(*proto, true)) {
+        ski::jit::JitCode *code = ski::jit::compile(*proto, true);
         if (code) {
             if (read_bool_env("SKI_JIT_DEBUG", false))
                 std::fprintf(stderr, "[jit] top-level\n");
             const auto jit_start = std::chrono::steady_clock::now();
-            skein::jit::thread_state ts;
+            ski::jit::thread_state ts;
             ts.ctx = &active_eval_context();
-            ts.max_depth = skein_vm_max_depth();
+            ts.max_depth = ski_vm_max_depth();
             ts.top_level = true;
             value_t *result =
-                skein::jit::enter(code, &ts, nullptr, nullptr, 0);
-            skein::jit::release(code);
+                ski::jit::enter(code, &ts, nullptr, nullptr, 0);
+            ski::jit::release(code);
             if (vm_stats_enabled)
                 vm_stats.execute_ns += elapsed_ns(jit_start);
             if (active_eval_context().control != EVAL_CONTROL_NONE)
@@ -2081,7 +2081,7 @@ struct value_t *skein_vm_eval_statement(struct ast *statement) {
     }
 #endif
     const auto execute_start = std::chrono::steady_clock::now();
-    value_t *result = skein_vm_execute_proto(*proto);
+    value_t *result = ski_vm_execute_proto(*proto);
     if (vm_stats_enabled)
         vm_stats.execute_ns += elapsed_ns(execute_start);
     if (active_eval_context().control != EVAL_CONTROL_NONE)
@@ -2089,7 +2089,7 @@ struct value_t *skein_vm_eval_statement(struct ast *statement) {
     return result;
 }
 
-bool skein_vm_try_eval_default(const std::shared_ptr<function_def> &def,
+bool ski_vm_try_eval_default(const std::shared_ptr<function_def> &def,
                                int index, struct value_t *&out) {
     ensure_vm_host();
     out = NULL;
@@ -2099,7 +2099,7 @@ bool skein_vm_try_eval_default(const std::shared_ptr<function_def> &def,
     function_code *code = def->code.get();
     auto it = default_cache.find(code);
     if (it == default_cache.end()) {
-        if (!skein_vm_enabled())
+        if (!ski_vm_enabled())
             return false;
         default_cache_entry entry;
         entry.protos.resize(code->nparams);
@@ -2110,7 +2110,7 @@ bool skein_vm_try_eval_default(const std::shared_ptr<function_def> &def,
             if (!param->has_default || !default_ast)
                 continue;
             std::string error;
-            skein::bc::ProtoPtr proto = skein_compile_default_expression(
+            ski::bc::ProtoPtr proto = ski_compile_default_expression(
                 code, default_ast, i, code->package, error);
             if (!proto) {
                 if (read_bool_env("SKI_VM_DEBUG", false) &&
@@ -2132,27 +2132,27 @@ bool skein_vm_try_eval_default(const std::shared_ptr<function_def> &def,
         !it->second.protos[(size_t)index])
         return false;
 
-    out = skein_vm_execute_proto(*it->second.protos[(size_t)index]);
+    out = ski_vm_execute_proto(*it->second.protos[(size_t)index]);
     return true;
 }
 
-ParamPatternResult skein_vm_match_parameter_pattern(
+ParamPatternResult ski_vm_match_parameter_pattern(
     const std::shared_ptr<function_def> &def, int index,
     struct value_t *value, std::vector<pattern_binding> &bindings) {
     ensure_vm_host();
     if (!def || !def->code || index < 0 || !value)
         return ParamPatternResult::Unsupported;
-    if (!skein_vm_enabled())
+    if (!ski_vm_enabled())
         return ParamPatternResult::Unsupported;
 
     function_code *code = def->code.get();
     function_vm_cache &cache = *cache_for(code);
     if (!cache.param_patterns) {
-        if (!skein_vm_enabled())
+        if (!ski_vm_enabled())
             return ParamPatternResult::Unsupported;
         std::string error;
         std::shared_ptr<const compiled_pattern_set> compiled =
-            skein_compile_parameter_patterns(code, code->package, error);
+            ski_compile_parameter_patterns(code, code->package, error);
         if (!compiled) {
             std::shared_ptr<compiled_pattern_set> failed =
                 std::make_shared<compiled_pattern_set>();
@@ -2187,7 +2187,7 @@ ParamPatternResult skein_vm_match_parameter_pattern(
     if (root == UINT32_MAX)
         return ParamPatternResult::Unsupported;
 
-    bool matched = skein_vm_match_pattern_proto(
+    bool matched = ski_vm_match_pattern_proto(
         *compiled->proto, root, value, bindings);
     return matched ? ParamPatternResult::Matched
                    : ParamPatternResult::NotMatched;
@@ -2226,13 +2226,13 @@ static bool prepare_value_methods_inner(
     return ok;
 }
 
-bool skein_vm_prepare_value_methods(const struct value_t *value) {
+bool ski_vm_prepare_value_methods(const struct value_t *value) {
     std::unordered_set<const type_def *> types;
     std::unordered_set<const void *> visiting;
     return prepare_value_methods_inner(value, types, visiting);
 }
 
-bool skein_vm_try_execute_function_body(
+bool ski_vm_try_execute_function_body(
     const std::shared_ptr<function_def> &def, struct value_t *&out) {
     ensure_vm_host();
     out = NULL;
@@ -2247,15 +2247,15 @@ bool skein_vm_try_execute_function_body(
      * AST backend, otherwise transferred methods and callbacks fail with
      * "function body is unavailable".
      */
-    if (!skein_vm_enabled() && !cached->proto)
+    if (!ski_vm_enabled() && !cached->proto)
         return false;
 
-    skein::bc::ProtoPtr proto = prepare_function_body(def);
+    ski::bc::ProtoPtr proto = prepare_function_body(def);
     if (!proto)
         return false;
 
     eval_context &context = active_eval_context();
-    int limit = skein_vm_max_depth();
+    int limit = ski_vm_max_depth();
     if (context.vm_call_depth >= limit) {
         yyerror("maximum recursion depth (%d) exceeded", limit);
         out = NULL;
@@ -2266,11 +2266,11 @@ bool skein_vm_try_execute_function_body(
     if (vm_stats_enabled &&
         (uint64_t)context.vm_call_depth > vm_stats.max_depth)
         vm_stats.max_depth = context.vm_call_depth;
-    out = skein_vm_execute_proto(*proto, def);
+    out = ski_vm_execute_proto(*proto, def);
     return true;
 }
 
-bool skein_vm_function_had_semantic_error(const function_code *code) {
+bool ski_vm_function_had_semantic_error(const function_code *code) {
     if (!code)
         return false;
     function_vm_cache *cache = cache_for(const_cast<function_code *>(code));
@@ -2285,15 +2285,15 @@ static void collect_nested_upvalue_names_inner(
         return;
     std::shared_ptr<function_def> def = std::make_shared<function_def>();
     def->code = code;
-    skein::bc::ProtoPtr proto = prepare_function_body(def);
+    ski::bc::ProtoPtr proto = prepare_function_body(def);
     if (!proto)
         return;
-    for (const skein::bc::Instr &ins : proto->code) {
-        switch ((skein::bc::Op)ins.op) {
-            case skein::bc::Op::LoadUpvalue:
-            case skein::bc::Op::StoreUpvalue:
-            case skein::bc::Op::CompoundUpvalue:
-            case skein::bc::Op::IncDecUpvalue:
+    for (const ski::bc::Instr &ins : proto->code) {
+        switch ((ski::bc::Op)ins.op) {
+            case ski::bc::Op::LoadUpvalue:
+            case ski::bc::Op::StoreUpvalue:
+            case ski::bc::Op::CompoundUpvalue:
+            case ski::bc::Op::IncDecUpvalue:
                 if (ins.b < proto->upvalues.size())
                     names.push_back(proto->upvalues[ins.b]);
                 break;
@@ -2301,19 +2301,19 @@ static void collect_nested_upvalue_names_inner(
                 break;
         }
     }
-    for (const skein::bc::IndexDesc &index : proto->index_ops) {
-        if (index.base_kind == skein::bc::IndexBaseKind::Upvalue &&
+    for (const ski::bc::IndexDesc &index : proto->index_ops) {
+        if (index.base_kind == ski::bc::IndexBaseKind::Upvalue &&
             index.base_index < proto->upvalues.size())
             names.push_back(proto->upvalues[index.base_index]);
     }
-    for (const skein::bc::Constant &constant : proto->consts) {
-        if (constant.kind == skein::bc::ConstantKind::Function &&
+    for (const ski::bc::Constant &constant : proto->consts) {
+        if (constant.kind == ski::bc::ConstantKind::Function &&
             constant.function)
             collect_nested_upvalue_names_inner(constant.function, names, seen);
     }
 }
 
-void skein_vm_collect_nested_upvalue_names(
+void ski_vm_collect_nested_upvalue_names(
     const std::shared_ptr<struct function_code> &code,
     std::vector<std::string> &names) {
     std::unordered_set<const function_code *> seen;

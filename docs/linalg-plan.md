@@ -399,7 +399,7 @@ std._linalg.inverse(a) -> tensor
 - AST
 - VM
 - JIT（启用时）
-- `SKEIN_SIMD=OFF`
+- `SKI_SIMD=OFF`
 - ASan / UBSan
 - Windows MinGW-w64
 - Linux

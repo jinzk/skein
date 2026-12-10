@@ -1,5 +1,5 @@
-#ifndef SKEIN_TYPEINFO_H
-#define SKEIN_TYPEINFO_H
+#ifndef SKI_TYPEINFO_H
+#define SKI_TYPEINFO_H
 
 struct value_t;
 

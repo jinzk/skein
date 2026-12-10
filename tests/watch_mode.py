@@ -58,7 +58,7 @@ def check_usage_errors():
             f"missing-script check failed: {proc.returncode}\n"
             f"{proc.stdout}\n{proc.stderr}")
 
-    with tempfile.TemporaryDirectory(prefix="skein-watch-bad-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-watch-bad-") as tmp:
         script_path = os.path.join(tmp, "app.ski")
         write_text(script_path, "import std;\nstd.console.write(1);\n")
         proc = subprocess.run(
@@ -76,7 +76,7 @@ def check_usage_errors():
 
 
 def check_restart():
-    with tempfile.TemporaryDirectory(prefix="skein-watch-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-watch-") as tmp:
         script_path = os.path.join(tmp, "app.ski")
         output_path = os.path.join(tmp, "run.txt")
         write_text(script_path, script("v1"))
@@ -121,7 +121,7 @@ def check_restart():
 
 
 def check_sigterm_stops_watcher():
-    with tempfile.TemporaryDirectory(prefix="skein-watch-term-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-watch-term-") as tmp:
         script_path = os.path.join(tmp, "app.ski")
         output_path = os.path.join(tmp, "run.txt")
         write_text(script_path, script("v1"))

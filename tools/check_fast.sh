@@ -91,9 +91,9 @@ if [[ "$DO_BUILD" == "1" ]]; then
     cmake --build "$BUILD_DIR" --parallel "$JOBS"
 fi
 
-SKEIN_BIN="$BUILD_DIR/ski.exe"
-if [[ ! -f "$SKEIN_BIN" ]]; then
-    SKEIN_BIN="$BUILD_DIR/ski"
+SKI_BIN="$BUILD_DIR/ski.exe"
+if [[ ! -f "$SKI_BIN" ]]; then
+    SKI_BIN="$BUILD_DIR/ski"
 fi
 
 start="$(date +%s)"
@@ -116,28 +116,28 @@ case "$MODE" in
     coverage)
         printf '==> opcode coverage\n'
         python3 "$ROOT/tools/check_opcode_coverage.py" \
-            --bin "$SKEIN_BIN" --check
+            --bin "$SKI_BIN" --check
         ;;
     fallback)
         printf '==> VM fallback regression\n'
         python3 "$ROOT/tools/check_vm_fallback.py" \
-            --bin "$SKEIN_BIN" --check
+            --bin "$SKI_BIN" --check
         ;;
     jit)
         printf '==> JIT smoke + differential + stress\n'
         SKI_JIT=1 SKI_JIT_THRESHOLD=0 \
             ctest --test-dir "$BUILD_DIR" -j "$JOBS" --output-on-failure \
-            -R '^(skein_vm_tests|vm_differential_test|jit_smoke_test|jit_differential_test|gc_stress_test|worker_vm_stress_test|thread_stress_test)$'
+            -R '^(ski_vm_tests|vm_differential_test|jit_smoke_test|jit_differential_test|gc_stress_test|worker_vm_stress_test|thread_stress_test)$'
         ;;
     vm)
         printf '==> VM tests + differential\n'
         ctest --test-dir "$BUILD_DIR" -j "$JOBS" --output-on-failure \
-            -R '^(bytecode_verifier_test|skein_vm_tests|vm_differential_test)$'
+            -R '^(bytecode_verifier_test|ski_vm_tests|vm_differential_test)$'
         ;;
     ast)
         printf '==> AST/reference tests\n'
         ctest --test-dir "$BUILD_DIR" -j "$JOBS" --output-on-failure \
-            -R '^(bytecode_verifier_test|skein_tests)$'
+            -R '^(bytecode_verifier_test|ski_tests)$'
         ;;
     tools)
         printf '==> lint / fmt / LSP tool tests\n'

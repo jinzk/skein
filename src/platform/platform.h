@@ -1,12 +1,12 @@
-#ifndef SKEIN_PLATFORM_H
-#define SKEIN_PLATFORM_H
+#ifndef SKI_PLATFORM_H
+#define SKI_PLATFORM_H
 
 /* Platforms where libuv's UV_TCP_REUSEPORT bind flag is available. */
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__DragonFly__) || \
     defined(__sun) || defined(_AIX)
-#define SKEIN_HAS_REUSE_PORT 1
+#define SKI_HAS_REUSE_PORT 1
 #else
-#define SKEIN_HAS_REUSE_PORT 0
+#define SKI_HAS_REUSE_PORT 0
 #endif
 
 #include <cstdio>

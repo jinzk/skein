@@ -8,4 +8,4 @@ from harness import *  # noqa: F401,F403
 
 def run_cases():
     if os.environ.get("SKI_TEST_REDIS_DSN"):
-        run_skein("cache.ski")
+        run_ski("cache.ski")

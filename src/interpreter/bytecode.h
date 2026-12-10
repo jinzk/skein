@@ -1,5 +1,5 @@
-#ifndef SKEIN_BYTECODE_H
-#define SKEIN_BYTECODE_H
+#ifndef SKI_BYTECODE_H
+#define SKI_BYTECODE_H
 
 #include "valuetype.h"
 #include "symbol.h"
@@ -13,7 +13,7 @@ struct ast;
 struct symdef;
 struct type_constraint;
 
-namespace skein {
+namespace ski {
 namespace bc {
 
 /*
@@ -566,6 +566,6 @@ std::string disassemble(const Proto &proto);
 bool proto_may_suspend(const Proto &proto);
 
 } // namespace bc
-} // namespace skein
+} // namespace ski
 
 #endif

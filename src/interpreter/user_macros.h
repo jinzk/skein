@@ -1,5 +1,5 @@
-#ifndef SKEIN_USER_MACROS_H
-#define SKEIN_USER_MACROS_H
+#ifndef SKI_USER_MACROS_H
+#define SKI_USER_MACROS_H
 
 #include "ast.h"
 

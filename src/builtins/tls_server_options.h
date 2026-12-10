@@ -1,5 +1,5 @@
-#ifndef SKEIN_TLS_SERVER_OPTIONS_H
-#define SKEIN_TLS_SERVER_OPTIONS_H
+#ifndef SKI_TLS_SERVER_OPTIONS_H
+#define SKI_TLS_SERVER_OPTIONS_H
 
 #include "fs_api.h"
 #include "path_option.h"
@@ -13,7 +13,7 @@
 /* Shared TLS server option parsing for std.tls.server, std.http.listen_tls,
  * std.server and the thread/process server pools.  Path failures raise
  * structured fs.* errors; semantic option failures return a message. */
-namespace skein_tls_server_options {
+namespace ski_tls_server_options {
 
 struct sni_cert {
     std::string server_name;
@@ -41,7 +41,7 @@ inline std::string lower_ascii(std::string value) {
 inline bool read_optional_string(value_t *dict, const char *key,
                                  std::string &out, std::string &error,
                                  const char *who) {
-    value_t *value = skein_fs::dict_get(dict, key);
+    value_t *value = ski_fs::dict_get(dict, key);
     if (!value) {
         out.clear();
         return true;
@@ -81,7 +81,7 @@ inline bool client_auth_string(value_t *value, std::string &out) {
 
 inline bool option_client_auth(value_t *dict, std::string &out,
                                std::string &error, const char *who) {
-    if (!client_auth_string(skein_fs::dict_get(dict, "client_auth"), out)) {
+    if (!client_auth_string(ski_fs::dict_get(dict, "client_auth"), out)) {
         error = std::string(who) + ": client_auth must be std.tls.ClientAuth";
         return false;
     }
@@ -113,11 +113,11 @@ inline bool parse(value_t *dict, const char *who, options &out,
         return false;
     }
 
-    /* Path validation intentionally uses skein_path so failures preserve the
+    /* Path validation intentionally uses ski_path so failures preserve the
      * structured fs.invalid_path / fs.not_found / fs.permission errors. */
-    if (!skein_path::option_file_pair(dict, "cert_path", "key_path", who,
+    if (!ski_path::option_file_pair(dict, "cert_path", "key_path", who,
                                       out.cert_path, out.key_path) ||
-        !skein_path::option_file(dict, "client_ca_path", who,
+        !ski_path::option_file(dict, "client_ca_path", who,
                                  out.client_ca_path))
         return false;
 
@@ -131,7 +131,7 @@ inline bool parse(value_t *dict, const char *who, options &out,
     }
 
     out.alpn.clear();
-    value_t *alpn = skein_fs::dict_get(dict, "alpn");
+    value_t *alpn = ski_fs::dict_get(dict, "alpn");
     if (alpn && alpn->type != T_null) {
         if (alpn->type != T_list) {
             error = std::string(who) + ": alpn must be a list of strings";
@@ -153,7 +153,7 @@ inline bool parse(value_t *dict, const char *who, options &out,
     }
 
     out.certs.clear();
-    value_t *certs = skein_fs::dict_get(dict, "certs");
+    value_t *certs = ski_fs::dict_get(dict, "certs");
     if (certs && certs->type != T_null) {
         if (certs->type != T_list) {
             error = std::string(who) + ": certs must be a list";
@@ -168,7 +168,7 @@ inline bool parse(value_t *dict, const char *who, options &out,
             sni_cert spec;
             if (!read_optional_string(item, "server_name", spec.server_name,
                                       error, who) ||
-                !skein_path::option_file_pair(
+                !ski_path::option_file_pair(
                     item, "cert_path", "key_path", who, spec.cert_file,
                     spec.key_file))
                 return false;
@@ -199,6 +199,6 @@ inline bool parse(value_t *dict, const char *who, options &out,
     return true;
 }
 
-} // namespace skein_tls_server_options
+} // namespace ski_tls_server_options
 
 #endif

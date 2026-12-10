@@ -49,7 +49,7 @@
 #include <utility>
 #include <vector>
 
-namespace import_runtime = skein::import_runtime;
+namespace import_runtime = ski::import_runtime;
 
 thread_local vm_stats_data vm_stats;
 std::atomic<bool> vm_stats_enabled{false};
@@ -99,7 +99,7 @@ void merge_vm_stats(vm_stats_data &target, const vm_stats_data &source) {
 }
 } // namespace
 
-void skein_vm_stats_merge_thread() {
+void ski_vm_stats_merge_thread() {
     if (vm_stats_merged)
         return;
     vm_stats_merged = true;
@@ -109,14 +109,14 @@ void skein_vm_stats_merge_thread() {
 
 namespace {
 
-using skein::bc::Constant;
-using skein::bc::ConstantKind;
-using skein::bc::Instr;
-using skein::bc::NameCacheEntry;
-using skein::bc::Op;
-using skein::bc::Proto;
-using skein::bc::ProtoPtr;
-using skein::bc::SourceLoc;
+using ski::bc::Constant;
+using ski::bc::ConstantKind;
+using ski::bc::Instr;
+using ski::bc::NameCacheEntry;
+using ski::bc::Op;
+using ski::bc::Proto;
+using ski::bc::ProtoPtr;
+using ski::bc::SourceLoc;
 
 thread_local int vm_enabled_state = -1;
 thread_local int vm_max_depth_state = -1;
@@ -182,7 +182,7 @@ void ensure_stats_flags() {
 
 void ensure_runtime_flags() {
     ensure_stats_flags();
-#ifdef SKEIN_VM_ONLY
+#ifdef SKI_VM_ONLY
     vm_enabled_state = 1;
 #else
     if (vm_enabled_state < 0)
@@ -219,7 +219,7 @@ int pattern_dict_string_key_index(const dict_value_t *dict,
 }
 
 bool pattern_fields_have_key(
-    const std::vector<skein::bc::PatternFieldDesc> &fields,
+    const std::vector<ski::bc::PatternFieldDesc> &fields,
     const char *key) {
     for (const auto &field : fields) {
         if (!field.rest && field.key == key)
@@ -231,7 +231,7 @@ bool pattern_fields_have_key(
 void pop_scopes_to(size_t mark) {
     eval_context &context = active_eval_context();
     while (context.scopes.restore_stack.size() > mark)
-        skein_vm_eval_popscope();
+        ski_vm_eval_popscope();
 }
 
 void free_stack(std::vector<value_t *> &stack) {
@@ -242,13 +242,13 @@ void free_stack(std::vector<value_t *> &stack) {
 
 value_t *fiber_launch_host(value_t *callee, std::vector<value_t *> args,
                            bool observed) {
-    if (!skein_vm_host().fn_fiber_launch_value) {
+    if (!ski_vm_host().fn_fiber_launch_value) {
         for (value_t *arg : args)
             freeval(arg);
         yyerror("launch is not available");
         return NULL;
     }
-    return skein_vm_host().fn_fiber_launch_value(callee, std::move(args),
+    return ski_vm_host().fn_fiber_launch_value(callee, std::move(args),
                                                  observed);
 }
 
@@ -367,7 +367,7 @@ public:
                 handler.capture = op == Op::PushFailHandler &&
                                   (ins.flags & 1) != 0;
                 if (handler.capture)
-                    skein_vm_eval_capture_begin(handler.snapshot);
+                    ski_vm_eval_capture_begin(handler.snapshot);
                 handlers_.push_back(handler);
                 if (vm_stats_enabled &&
                     handlers_.size() > vm_stats.max_handler_depth)
@@ -424,7 +424,7 @@ public:
                     error = newerrorval("fail", "");
                 if (has_handler(UnwindKind::Fail))
                     throw_unwind(UnwindKind::Fail, error);
-                skein_vm_eval_raise(error);
+                ski_vm_eval_raise(error);
                 return OpResult::Abort;
             }
 
@@ -449,10 +449,10 @@ public:
                 defer_record record;
                 record.proto = proto().defer_protos[ins.b];
                 if (ins.b < proto().defer_captures.size()) {
-                    const std::vector<skein::bc::DeferCapture> &captures =
+                    const std::vector<ski::bc::DeferCapture> &captures =
                         proto().defer_captures[ins.b];
                     record.upvalues.reserve(captures.size());
-                    for (const skein::bc::DeferCapture &capture : captures) {
+                    for (const ski::bc::DeferCapture &capture : captures) {
                         std::shared_ptr<struct upvalue_cell> cell =
                             capture_defer_cell(capture);
                         if (!cell)
@@ -481,7 +481,7 @@ public:
                     yyerror("invalid bytecode package descriptor");
                     return OpResult::Abort;
                 }
-                const skein::bc::PackageDesc &desc = proto().packages[ins.b];
+                const ski::bc::PackageDesc &desc = proto().packages[ins.b];
                 if (!desc.body) {
                     yyerror("invalid package body");
                     return OpResult::Abort;
@@ -490,9 +490,9 @@ public:
                 int package_errors = context_.runtime_error_count;
                 std::string error;
                 if (package_is_loading())
-                    skein_vm_eval_pushscope();
+                    ski_vm_eval_pushscope();
                 else
-                    skein_vm_eval_push_isolated_scope();
+                    ski_vm_eval_push_isolated_scope();
 
                 std::string saved_package = diag_current_package_name();
                 std::string package_name =
@@ -513,7 +513,7 @@ public:
                 value_t *ns = NULL;
                 if (context_.runtime_error_count == package_errors)
                     ns = package_build_namespace(current_scope().get(), error);
-                skein_vm_eval_popscope();
+                ski_vm_eval_popscope();
                 diag_set_package_name(saved_package);
                 freeval(body_ret);
 
@@ -540,12 +540,12 @@ public:
                     yyerror("invalid bytecode import descriptor");
                     return OpResult::Abort;
                 }
-                const skein::bc::ImportDesc &desc = proto().imports[ins.a];
+                const ski::bc::ImportDesc &desc = proto().imports[ins.a];
                 import_runtime::request request;
                 request.path = desc.path;
                 request.base = desc.base;
                 request.alias = desc.alias;
-                for (const skein::bc::ImportSelectionDesc &sel :
+                for (const ski::bc::ImportSelectionDesc &sel :
                      desc.selections) {
                     import_runtime::selection item;
                     item.name = sel.name;
@@ -655,7 +655,7 @@ public:
                     yyerror("invalid bytecode struct declaration");
                     return OpResult::Abort;
                 }
-                const skein::bc::StructDeclMeta &meta =
+                const ski::bc::StructDeclMeta &meta =
                     proto().struct_decls[ins.b];
                 std::vector<field_meta> fields;
                 fields.reserve(meta.fields.size());
@@ -687,7 +687,7 @@ public:
                     yyerror("invalid bytecode enum declaration");
                     return OpResult::Abort;
                 }
-                const skein::bc::EnumDeclMeta &meta =
+                const ski::bc::EnumDeclMeta &meta =
                     proto().enum_decls[ins.b];
                 std::vector<variant_meta> variants;
                 variants.reserve(meta.variants.size());
@@ -727,7 +727,7 @@ public:
                     yyerror("invalid bytecode proto declaration");
                     return OpResult::Abort;
                 }
-                const skein::bc::ProtocolDeclMeta &meta =
+                const ski::bc::ProtocolDeclMeta &meta =
                     proto().protocol_decls[ins.b];
                 std::vector<protocol_method_meta> methods;
                 methods.reserve(meta.methods.size());
@@ -771,7 +771,7 @@ public:
                     yyerror("invalid bytecode impl declaration");
                     return OpResult::Abort;
                 }
-                const skein::bc::ImplDeclMeta &meta =
+                const ski::bc::ImplDeclMeta &meta =
                     proto().impl_decls[ins.b];
                 std::vector<std::pair<
                     std::string, std::shared_ptr<function_code>>>
@@ -801,7 +801,7 @@ public:
                     yyerror("invalid bytecode constructor");
                     return OpResult::Abort;
                 }
-                const skein::bc::ConstructDesc &desc =
+                const ski::bc::ConstructDesc &desc =
                     proto().constructs[ins.b];
                 std::vector<std::pair<std::string, value_t *>>
                     fields(desc.fields.size());
@@ -1038,7 +1038,7 @@ public:
                  * anything.  Cached outer-symbol pointers remain valid
                  * until a declaration in the new scope invalidates them.
                  */
-                skein_vm_eval_pushscope();
+                ski_vm_eval_pushscope();
                 if (proto().uses_defers)
                     defer_scopes_.emplace_back();
                 return OpResult::Continue;
@@ -1060,7 +1060,7 @@ public:
                     defer_scopes_.pop_back();
                 }
                 close_scope_upvalues(scope);
-                skein_vm_eval_popscope();
+                ski_vm_eval_popscope();
                 if (had_symbols)
                     invalidate_name_cache();
                 if (context_.control != EVAL_CONTROL_NONE)
@@ -1094,7 +1094,7 @@ public:
             yyerror("invalid bytecode index descriptor");
             return OpResult::Abort;
         }
-        const skein::bc::IndexDesc &desc = proto().index_ops[ins.b];
+        const ski::bc::IndexDesc &desc = proto().index_ops[ins.b];
         size_t count = desc.fields.size();
         if (count == 0) {
             yyerror("invalid bytecode index descriptor");
@@ -1113,7 +1113,7 @@ public:
         value_t *result = NULL;
         struct symbol *base = index_base_symbol(desc);
         if (op == Op::IncDecIndex) {
-            result = skein_vm_increment_index_symbol(
+            result = ski_vm_increment_index_symbol(
                 base, desc.base_name.c_str(), ins.a ? 1 : -1,
                 (ins.flags & 1) != 0, indices, desc.fields);
         } else {
@@ -1123,11 +1123,11 @@ public:
                 return OpResult::Abort;
             }
             if (op == Op::AssignIndex) {
-                result = skein_vm_assign_index_symbol(
+                result = ski_vm_assign_index_symbol(
                     base, desc.base_name.c_str(), indices, desc.fields,
                     value);
             } else {
-                result = skein_vm_compound_index_symbol(
+                result = ski_vm_compound_index_symbol(
                     base, desc.base_name.c_str(), (int)ins.flags, indices,
                     desc.fields, value);
             }
@@ -1169,7 +1169,7 @@ public:
                     return OpResult::Abort;
                 }
                 value_t *subject = stack_.back();
-                if (!skein_vm_switch_value_supported(subject)) {
+                if (!ski_vm_switch_value_supported(subject)) {
                     yyerror("switch does not support %s",
                             typename_of(subject));
                     return OpResult::Abort;
@@ -1194,7 +1194,7 @@ public:
                 }
                 struct list_value_t *list = (struct list_value_t *)values;
                 for (value_t *item : list->payload->items) {
-                    if (!skein_vm_switch_value_supported(item)) {
+                    if (!ski_vm_switch_value_supported(item)) {
                         yyerror("switch does not support %s case value",
                                 typename_of(item));
                         freeval(values);
@@ -1227,7 +1227,7 @@ public:
                     yyerror("invalid bytecode function");
                     return OpResult::Abort;
                 }
-                if (!skein_vm_validate_function_params(
+                if (!ski_vm_validate_function_params(
                         c->function->name.c_str(), c->function->sl))
                     return OpResult::Abort;
                 std::shared_ptr<scope_t> closure = current_scope();
@@ -1271,7 +1271,7 @@ public:
             yyerror("invalid bytecode call descriptor");
             return OpResult::Abort;
         }
-        const skein::bc::CallDesc &desc = proto().call_descs[ins.b];
+        const ski::bc::CallDesc &desc = proto().call_descs[ins.b];
         size_t count = desc.spread.size();
         std::vector<value_t *> raw(count);
         for (size_t i = count; i > 0; --i) {
@@ -1320,7 +1320,7 @@ public:
             (ins.flags & 1)
                 ? fiber_launch_host(callee, std::move(args),
                                     (ins.flags & 2) != 0)
-                : skein_vm_call_value_args(callee, std::move(args));
+                : ski_vm_call_value_args(callee, std::move(args));
         freeval(callee);
         return finish_call_result(result, control_out);
     }
@@ -1361,7 +1361,7 @@ public:
                     freeval(container);
                     return OpResult::Abort;
                 }
-                value_t *result = skein_vm_read_member_value(
+                value_t *result = ski_vm_read_member_value(
                     container, index, op == Op::GetField);
                 freeval(container);
                 freeval(index);
@@ -1376,7 +1376,7 @@ public:
                     freeval(container);
                     return OpResult::Abort;
                 }
-                skein::bc::IndexReadCacheEntry *cache = NULL;
+                ski::bc::IndexReadCacheEntry *cache = NULL;
                 if (ins.b < proto().index_read_ic.size())
                     cache = &proto().index_read_ic[ins.b];
                 value_t *result = read_index_cached(container, index, cache);
@@ -1390,7 +1390,7 @@ public:
                     yyerror("invalid bytecode index descriptor");
                     return OpResult::Abort;
                 }
-                const skein::bc::IndexDesc &desc =
+                const ski::bc::IndexDesc &desc =
                     proto().index_ops[ins.b];
                 if (desc.fields.size() != 1) {
                     yyerror("invalid bytecode index descriptor");
@@ -1410,7 +1410,7 @@ public:
                 }
                 if (!base->val) {
                     if (desc.base_kind ==
-                        skein::bc::IndexBaseKind::Param)
+                        ski::bc::IndexBaseKind::Param)
                         yyerror("parameter %s is used before it is "
                                 "initialized",
                                 desc.base_name.c_str());
@@ -1424,7 +1424,7 @@ public:
                 if (desc.const_key != UINT32_MAX) {
                     if (desc.const_key >= proto().consts.size() ||
                         proto().consts[desc.const_key].kind !=
-                            skein::bc::ConstantKind::Value ||
+                            ski::bc::ConstantKind::Value ||
                         !proto().consts[desc.const_key].value) {
                         yyerror("invalid bytecode constant");
                         return OpResult::Abort;
@@ -1436,7 +1436,7 @@ public:
                         return OpResult::Abort;
                     owns_key = true;
                 }
-                skein::bc::IndexReadCacheEntry *cache = NULL;
+                ski::bc::IndexReadCacheEntry *cache = NULL;
                 if (desc.read_cache < proto().index_read_ic.size())
                     cache = &proto().index_read_ic[desc.read_cache];
                 value_t *result = read_index_cached(base->val, key, cache);
@@ -1460,7 +1460,7 @@ public:
                     yyerror("invalid field-or-enum descriptor");
                     return OpResult::Abort;
                 }
-                const skein::bc::FieldOrEnumDesc &desc =
+                const ski::bc::FieldOrEnumDesc &desc =
                     proto().field_or_enum[ins.b];
                 value_t *result = NULL;
                 struct symbol *base = lookupsym(desc.base.c_str());
@@ -1529,7 +1529,7 @@ public:
                     yyerror("invalid bytecode iterator");
                     return OpResult::Abort;
                 }
-                const skein::bc::IterDesc &desc = proto().iters[desc_index];
+                const ski::bc::IterDesc &desc = proto().iters[desc_index];
                 value_t *iterable = pop_checked();
                 if (!iterable)
                     return OpResult::Abort;
@@ -1572,7 +1572,7 @@ public:
                     function.def = method;
                     std::vector<value_t *> call_args;
                     call_args.push_back(iterable);
-                    value_t *result = skein_vm_call_value_args(
+                    value_t *result = ski_vm_call_value_args(
                         (value_t *)&function, std::move(call_args));
                     if (!result || g_interrupted ||
                         context_.control != EVAL_CONTROL_NONE ||
@@ -1871,7 +1871,7 @@ public:
                     ++vm_stats.fallback_calls;
                 std::vector<value_t *> fallback(args, args + argc);
                 value_t *result =
-                    skein_vm_call_value_args(callee, std::move(fallback));
+                    ski_vm_call_value_args(callee, std::move(fallback));
                 freeval(callee);
                 if (g_interrupted) {
                     freeval(result);
@@ -1973,7 +1973,7 @@ public:
                     freeval(value);
                     return OpResult::Abort;
                 }
-                value_t *result = skein_vm_assign_symbol_direct(sym, value);
+                value_t *result = ski_vm_assign_symbol_direct(sym, value);
                 if (!result)
                     return OpResult::Abort;
                 if (is_control(result)) {
@@ -1998,7 +1998,7 @@ public:
                     freeval(value);
                     return OpResult::Abort;
                 }
-                value_t *result = skein_vm_compound_symbol_direct(
+                value_t *result = ski_vm_compound_symbol_direct(
                     sym, (int)ins.flags, value);
                 if (!result)
                     return OpResult::Abort;
@@ -2023,7 +2023,7 @@ public:
                             name_at(proto(), ins.b));
                     return OpResult::Abort;
                 }
-                value_t *result = skein_vm_increment_symbol_direct(
+                value_t *result = ski_vm_increment_symbol_direct(
                     sym, direction, (ins.flags & 1) != 0);
                 if (!result)
                     return OpResult::Abort;
@@ -2083,7 +2083,7 @@ public:
                         freeval(value);
                         return OpResult::Abort;
                     }
-                    result = skein_vm_assign_symbol_direct(sym, value);
+                    result = ski_vm_assign_symbol_direct(sym, value);
                 }
                 if (!result)
                     return OpResult::Abort;
@@ -2110,7 +2110,7 @@ public:
                         freeval(value);
                         return OpResult::Abort;
                     }
-                    result = skein_vm_compound_symbol_direct(
+                    result = ski_vm_compound_symbol_direct(
                         sym, (int)ins.flags, value);
                 }
                 if (!result)
@@ -2133,7 +2133,7 @@ public:
                     struct symbol *sym = upvalue_fallback_symbol(ins.b);
                     if (!sym)
                         return OpResult::Abort;
-                    result = skein_vm_increment_symbol_direct(
+                    result = ski_vm_increment_symbol_direct(
                         sym, ins.a ? 1 : -1, (ins.flags & 1) != 0);
                 }
                 if (!result)
@@ -2226,7 +2226,7 @@ public:
                     return OpResult::Abort;
                 }
                 value_t *result =
-                    skein_vm_assign_symbol_direct(param_symbols_[ins.b],
+                    ski_vm_assign_symbol_direct(param_symbols_[ins.b],
                                                   value);
                 if (!result)
                     return OpResult::Abort;
@@ -2268,7 +2268,7 @@ public:
                     freeval(value);
                     return OpResult::Abort;
                 }
-                value_t *result = skein_vm_compound_symbol_direct(
+                value_t *result = ski_vm_compound_symbol_direct(
                     param_symbols_[ins.b], (int)ins.flags, value);
                 if (!result)
                     return OpResult::Abort;
@@ -2302,7 +2302,7 @@ public:
                     yyerror("invalid bytecode parameter slot");
                     return OpResult::Abort;
                 }
-                value_t *result = skein_vm_increment_symbol_direct(
+                value_t *result = ski_vm_increment_symbol_direct(
                     param_symbols_[ins.b], ins.a ? 1 : -1,
                     (ins.flags & 1) != 0);
                 if (!result)
@@ -2328,14 +2328,14 @@ public:
                     yyerror("invalid bytecode slot");
                     return OpResult::Abort;
                 }
-                const skein::bc::SlotDesc &slot = proto().slots[ins.b];
+                const ski::bc::SlotDesc &slot = proto().slots[ins.b];
                 value_t *value = NULL;
                 if (ins.flags & 1) {
                     value = pop_checked();
                     if (!value)
                         return OpResult::Abort;
                 } else {
-                    value = skein_vm_default_value_for_type(&slot.type);
+                    value = ski_vm_default_value_for_type(&slot.type);
                     if (!value) {
                         yyerror("variable %s of type %s requires an "
                                 "initializer", slot.name.c_str(),
@@ -2408,7 +2408,7 @@ public:
                     yyerror("invalid bytecode slot");
                     return OpResult::Abort;
                 }
-                const skein::bc::SlotDesc &slot = proto().slots[ins.b];
+                const ski::bc::SlotDesc &slot = proto().slots[ins.b];
                 if (direct_slots_) {
                     if (ins.b >= slot_values_.size() ||
                         !slot_values_[ins.b]) {
@@ -2444,7 +2444,7 @@ public:
                     freeval(value);
                     return OpResult::Abort;
                 }
-                const skein::bc::SlotDesc &slot = proto().slots[ins.b];
+                const ski::bc::SlotDesc &slot = proto().slots[ins.b];
                 value_t *current =
                     direct_slots_
                         ? (ins.b < slot_values_.size() ? slot_values_[ins.b]
@@ -2467,10 +2467,10 @@ public:
                 }
                 value_t *result = NULL;
                 if (slot_symbols_[ins.b])
-                    result = skein_vm_assign_symbol_direct(
+                    result = ski_vm_assign_symbol_direct(
                         slot_symbols_[ins.b], value);
                 else
-                    result = skein_vm_assign_symbol_value(
+                    result = ski_vm_assign_symbol_value(
                         slot.name.c_str(), value);
                 if (!result)
                     return OpResult::Abort;
@@ -2492,7 +2492,7 @@ public:
                     freeval(value);
                     return OpResult::Abort;
                 }
-                const skein::bc::SlotDesc &slot = proto().slots[ins.b];
+                const ski::bc::SlotDesc &slot = proto().slots[ins.b];
                 if (direct_slots_) {
                     value_t *result =
                         compound_direct_slot(ins.b, (int)ins.flags, value);
@@ -2507,10 +2507,10 @@ public:
                 }
                 value_t *result = NULL;
                 if (slot_symbols_[ins.b])
-                    result = skein_vm_compound_symbol_direct(
+                    result = ski_vm_compound_symbol_direct(
                         slot_symbols_[ins.b], (int)ins.flags, value);
                 else
-                    result = skein_vm_compound_symbol_value(
+                    result = ski_vm_compound_symbol_value(
                         slot.name.c_str(), (int)ins.flags, value);
                 if (!result)
                     return OpResult::Abort;
@@ -2528,7 +2528,7 @@ public:
                     yyerror("invalid bytecode slot");
                     return OpResult::Abort;
                 }
-                const skein::bc::SlotDesc &slot = proto().slots[ins.b];
+                const ski::bc::SlotDesc &slot = proto().slots[ins.b];
                 if (direct_slots_) {
                     value_t *result = incdec_direct_slot(
                         ins.b, ins.a ? 1 : -1, (ins.flags & 1) != 0);
@@ -2543,11 +2543,11 @@ public:
                 }
                 value_t *result = NULL;
                 if (slot_symbols_[ins.b])
-                    result = skein_vm_increment_symbol_direct(
+                    result = ski_vm_increment_symbol_direct(
                         slot_symbols_[ins.b], ins.a ? 1 : -1,
                         (ins.flags & 1) != 0);
                 else
-                    result = skein_vm_increment_symbol_value(
+                    result = ski_vm_increment_symbol_value(
                         slot.name.c_str(), ins.a ? 1 : -1,
                         (ins.flags & 1) != 0);
                 if (!result)
@@ -2684,7 +2684,7 @@ public:
                     return OpResult::Abort;
                 }
                 value_t *result =
-                    skein_vm_call_value_args(callee, std::move(call_args));
+                    ski_vm_call_value_args(callee, std::move(call_args));
                 freeval(callee);
                 return finish_call_result(result, control_out);
             }
@@ -2707,7 +2707,7 @@ public:
                 const int errors_before_concat =
                     context_.runtime_error_count;
                 value_t *result =
-                    skein_vm_apply_binary_value('+', left, right);
+                    ski_vm_apply_binary_value('+', left, right);
                 freeval(left);
                 freeval(right);
                 if (!result)
@@ -2740,7 +2740,7 @@ public:
                 const int errors_before_append =
                     context_.runtime_error_count;
                 value_t *result =
-                    skein_vm_apply_binary_value('+', left, right);
+                    ski_vm_apply_binary_value('+', left, right);
                 freeval(left);
                 freeval(right);
                 if (!result)
@@ -2795,7 +2795,7 @@ public:
                 }
                 if (ins.flags & 4) {
                     std::vector<value_t *> owned(args, args + argc);
-                    value_t *result = skein_vm_call_value_args_raw(
+                    value_t *result = ski_vm_call_value_args_raw(
                         callee, std::move(owned));
                     freeval(callee);
                     return finish_call_result(result, control_out);
@@ -2834,7 +2834,7 @@ public:
                     ++vm_stats.fallback_calls;
                 std::vector<value_t *> fallback(args, args + argc);
                 value_t *result =
-                    skein_vm_call_value_args(callee, std::move(fallback));
+                    ski_vm_call_value_args(callee, std::move(fallback));
                 freeval(callee);
                 return finish_call_result(result, control_out);
             }
@@ -2900,7 +2900,7 @@ public:
                     }
                     if (vm_stats_enabled)
                         ++vm_stats.fallback_calls;
-                    value_t *result = skein_vm_call_value_args(
+                    value_t *result = ski_vm_call_value_args(
                         (value_t *)&function, std::move(call_args));
                     return finish_call_result(result, control_out);
                 }
@@ -2911,7 +2911,7 @@ public:
                         value_t *builtin = newbuiltinval(builtin_id);
                         std::vector<value_t *> call_args;
                         call_args.push_back(receiver);
-                        value_t *result = skein_vm_call_value_args(
+                        value_t *result = ski_vm_call_value_args(
                             builtin, std::move(call_args));
                         freeval(builtin);
                         return finish_call_result(result, control_out);
@@ -2933,7 +2933,7 @@ public:
                         value_t *builtin = newbuiltinval(builtin_id);
                         std::vector<value_t *> call_args;
                         call_args.push_back(receiver);
-                        value_t *result = skein_vm_call_value_args(
+                        value_t *result = ski_vm_call_value_args(
                             builtin, std::move(call_args));
                         freeval(builtin);
                         return finish_call_result(result, control_out);
@@ -2973,7 +2973,7 @@ public:
                     ++vm_stats.fallback_calls;
                 std::vector<value_t *> fallback(args, args + argc);
                 value_t *result =
-                    skein_vm_call_value_args(callee, std::move(fallback));
+                    ski_vm_call_value_args(callee, std::move(fallback));
                 freeval(callee);
                 return finish_call_result(result, control_out);
             }
@@ -3114,14 +3114,14 @@ public:
                     yyerror("invalid bytecode declaration");
                     return OpResult::Abort;
                 }
-                const skein::bc::DeclDesc &def = proto().decls[ins.b];
+                const ski::bc::DeclDesc &def = proto().decls[ins.b];
                 value_t *value = NULL;
                 if (ins.flags & 1) {
                     value = pop_checked();
                     if (!value)
                         return OpResult::Abort;
                 } else {
-                    value = skein_vm_default_value_for_type(&def.type);
+                    value = ski_vm_default_value_for_type(&def.type);
                     if (!value) {
                         yyerror("variable %s of type %s requires an "
                                 "initializer", def.name.c_str(),
@@ -3350,7 +3350,7 @@ public:
                              "[vm] %s pc=%zu op=%s a=%u b=%u stack=%zu\n",
                              proto().name.empty() ? "<top>"
                                                  : proto().name.c_str(),
-                             pc_ - 1, skein::bc::op_name(
+                             pc_ - 1, ski::bc::op_name(
                                           static_cast<Op>(ins.op)),
                              (unsigned)ins.a, ins.b, stack_.size());
             }
@@ -3833,7 +3833,7 @@ private:
             (int)argc != code->nparams)
             return false;
 
-        proto = skein_vm_prepare_function_body(def);
+        proto = ski_vm_prepare_function_body(def);
         if (!proto || !proto_can_frame(*proto))
             return false;
 
@@ -3967,7 +3967,7 @@ private:
     }
 
     static void reset_slot_symbol(struct symbol *sym,
-                                  const skein::bc::SlotDesc &slot,
+                                  const ski::bc::SlotDesc &slot,
                                   value_t *value) {
         sym->val = value;
         type_constraint_assign(&sym->type, &slot.type);
@@ -4174,7 +4174,7 @@ private:
             frame_needs_scope(p) || !direct_params_ ||
             (!p.slots.empty() && !direct_slots_);
         if (frame_scope_pushed_)
-            skein_vm_eval_push_closure_scope(current_def_->closure);
+            ski_vm_eval_push_closure_scope(current_def_->closure);
 
         /* Blocks only need a runtime scope when their locals are not direct
          * slots (no name lookups, closures, handlers, patterns or iterators
@@ -4240,10 +4240,10 @@ private:
 
     FastCallResult try_fast_call(value_t *callee,
                                  value_t **args, size_t argc) {
-#ifdef SKEIN_ENABLE_JIT
-        if (skein_vm_host().fn_skein_vm_try_jit_call) {
+#ifdef SKI_ENABLE_JIT
+        if (ski_vm_host().fn_ski_vm_try_jit_call) {
             value_t *jit_result = NULL;
-            if (skein_vm_try_jit_call(callee, args, (uint32_t)argc,
+            if (ski_vm_try_jit_call(callee, args, (uint32_t)argc,
                                       &jit_result)) {
                 if (!jit_result)
                     return FastCallResult::JitFailed;
@@ -4503,7 +4503,7 @@ private:
     }
 
     value_t *read_index_cached(value_t *container, value_t *index,
-                               skein::bc::IndexReadCacheEntry *cache) {
+                               ski::bc::IndexReadCacheEntry *cache) {
         if (container && container->type == T_dict) {
             struct dict_value_t *dict = (struct dict_value_t *)container;
             if (!dict_key_allowed(index)) {
@@ -4532,12 +4532,12 @@ private:
             }
             return dupval(items[(size_t)found].second);
         }
-        return skein_vm_read_member_value(container, index, false);
+        return ski_vm_read_member_value(container, index, false);
     }
 
     std::shared_ptr<function_def> lookup_method_cached(
         value_t *receiver, const char *name,
-        skein::bc::MemberCacheEntry *cache) {
+        ski::bc::MemberCacheEntry *cache) {
         if (!receiver || !name)
             return nullptr;
         const char *private_owner = nullptr;
@@ -4607,7 +4607,7 @@ private:
     }
 
     value_t *read_field_cached(value_t *container, const char *name,
-                               skein::bc::MemberCacheEntry *cache) {
+                               ski::bc::MemberCacheEntry *cache) {
         if (!container || !name)
             return NULL;
         const char *private_owner = nullptr;
@@ -4740,10 +4740,10 @@ private:
         struct string_value_t key;
         key.type = T_string;
         key.value = const_cast<char *>(name);
-        return skein_vm_read_member_value(container, (struct value_t *)&key, true);
+        return ski_vm_read_member_value(container, (struct value_t *)&key, true);
     }
 
-    skein::bc::MemberCacheEntry *member_cache(uint32_t index) {
+    ski::bc::MemberCacheEntry *member_cache(uint32_t index) {
         if (proto().member_ic.size() < proto().consts.size())
             proto().member_ic.resize(proto().consts.size());
         if (index >= proto().member_ic.size())
@@ -4808,8 +4808,8 @@ private:
         return lookupsym(name);
     }
 
-    struct symbol *index_base_symbol(const skein::bc::IndexDesc &desc) {
-        using skein::bc::IndexBaseKind;
+    struct symbol *index_base_symbol(const ski::bc::IndexDesc &desc) {
+        using ski::bc::IndexBaseKind;
         switch (desc.base_kind) {
             case IndexBaseKind::Slot:
                 if (direct_slots_)
@@ -4952,15 +4952,15 @@ private:
     }
 
     std::shared_ptr<struct upvalue_cell> capture_defer_cell(
-        const skein::bc::DeferCapture &capture) {
+        const ski::bc::DeferCapture &capture) {
         switch (capture.kind) {
-            case skein::bc::DeferCaptureKind::Slot: {
+            case ski::bc::DeferCaptureKind::Slot: {
                 if (capture.index >= proto().slots.size()) {
                     yyerror("invalid defer slot capture %s",
                             capture.name.c_str());
                     return NULL;
                 }
-                const skein::bc::SlotDesc &slot =
+                const ski::bc::SlotDesc &slot =
                     proto().slots[capture.index];
                 bool is_const =
                     slot.is_const ||
@@ -4979,7 +4979,7 @@ private:
                 return open_cell(&sym->val, &sym->type, capture.name,
                                  sym->is_const);
             }
-            case skein::bc::DeferCaptureKind::Param: {
+            case ski::bc::DeferCaptureKind::Param: {
                 if (capture.index >= proto().param_names.size()) {
                     yyerror("invalid defer parameter capture %s",
                             capture.name.c_str());
@@ -5002,7 +5002,7 @@ private:
                 return open_cell(&sym->val, &sym->type, capture.name,
                                  sym->is_const);
             }
-            case skein::bc::DeferCaptureKind::Upvalue:
+            case ski::bc::DeferCaptureKind::Upvalue:
                 if (!current_def_ ||
                     capture.index >= current_def_->upvalues.size() ||
                     !current_def_->upvalues[capture.index]) {
@@ -5051,7 +5051,7 @@ private:
         }
         if (direct_slots_) {
             for (size_t i = 0; i < proto().slots.size(); ++i) {
-                const skein::bc::SlotDesc &slot = proto().slots[i];
+                const ski::bc::SlotDesc &slot = proto().slots[i];
                 if (slot.name != name)
                     continue;
                 return open_cell(
@@ -5300,10 +5300,10 @@ public:
                                     std::vector<pattern_binding> &bindings) {
         if (index >= proto.patterns.size() || !value)
             return false;
-        const skein::bc::PatternDesc &pattern = proto.patterns[index];
+        const ski::bc::PatternDesc &pattern = proto.patterns[index];
 
         switch (pattern.kind) {
-            case skein::bc::PatternDesc::Kind::Literal: {
+            case ski::bc::PatternDesc::Kind::Literal: {
                 value_t *literal = NULL;
                 if (pattern.literal_value) {
                     literal = dupval(pattern.literal_value.get());
@@ -5316,12 +5316,12 @@ public:
                 freeval(literal);
                 return equal;
             }
-            case skein::bc::PatternDesc::Kind::Binding:
+            case ski::bc::PatternDesc::Kind::Binding:
                 return bind_pattern_value(bindings, pattern.name.c_str(),
                                           value);
-            case skein::bc::PatternDesc::Kind::Type:
+            case ski::bc::PatternDesc::Kind::Type:
                 return type_constraint_matches(&pattern.type, value);
-            case skein::bc::PatternDesc::Kind::Or: {
+            case ski::bc::PatternDesc::Kind::Or: {
                 size_t mark = bindings.size();
                 for (uint32_t item_index : pattern.items) {
                     if (match_pattern_proto(proto, item_index, value, bindings))
@@ -5332,24 +5332,24 @@ public:
                 }
                 return false;
             }
-            case skein::bc::PatternDesc::Kind::Range:
+            case ski::bc::PatternDesc::Kind::Range:
                 return value->type == T_int &&
                        ((struct int_value_t *)value)->value >=
                            pattern.range_start &&
                        ((struct int_value_t *)value)->value <=
                            pattern.range_end;
-            case skein::bc::PatternDesc::Kind::As:
+            case ski::bc::PatternDesc::Kind::As:
                 if (!match_pattern_proto(proto, pattern.child, value, bindings))
                     return false;
                 return bind_pattern_value(bindings, pattern.name.c_str(),
                                           value);
-            case skein::bc::PatternDesc::Kind::Rest:
+            case ski::bc::PatternDesc::Kind::Rest:
                 yyerror("rest pattern is only allowed at the end of a "
                         "list or dict pattern");
                 return false;
-            case skein::bc::PatternDesc::Kind::Never:
+            case ski::bc::PatternDesc::Kind::Never:
                 return false;
-            case skein::bc::PatternDesc::Kind::List: {
+            case ski::bc::PatternDesc::Kind::List: {
                 if (value->type != T_list)
                     return false;
                 struct list_value_t *list = (struct list_value_t *)value;
@@ -5359,10 +5359,10 @@ public:
                      ++pattern_index_pos) {
                     uint32_t pattern_index =
                         pattern.items[pattern_index_pos];
-                    const skein::bc::PatternDesc &item =
+                    const ski::bc::PatternDesc &item =
                         proto.patterns[pattern_index];
                     if (item.kind ==
-                        skein::bc::PatternDesc::Kind::Rest) {
+                        ski::bc::PatternDesc::Kind::Rest) {
                         if (pattern_index_pos + 1 !=
                             pattern.items.size()) {
                             yyerror("rest pattern must be last");
@@ -5388,7 +5388,7 @@ public:
                 }
                 return item_index == list->payload->items.size();
             }
-            case skein::bc::PatternDesc::Kind::Tuple: {
+            case ski::bc::PatternDesc::Kind::Tuple: {
                 if (value->type != T_list)
                     return false;
                 struct list_value_t *list = (struct list_value_t *)value;
@@ -5404,7 +5404,7 @@ public:
                 }
                 return true;
             }
-            case skein::bc::PatternDesc::Kind::Container: {
+            case ski::bc::PatternDesc::Kind::Container: {
                 const char *pattern_name =
                     pattern.type_name.empty()
                         ? nullptr
@@ -5421,9 +5421,9 @@ public:
                 if (pattern.qualified) {
                     qualified_literal_type qualified;
                     bool resolved = false;
-                    if (skein_vm_host().fn_resolve_qualified_literal_type)
+                    if (ski_vm_host().fn_resolve_qualified_literal_type)
                         resolved =
-                            skein_vm_host().fn_resolve_qualified_literal_type(
+                            ski_vm_host().fn_resolve_qualified_literal_type(
                                 pattern.source.c_str(),
                                 pattern.type_name.c_str(), qualified);
                     if (resolved) {
@@ -5680,15 +5680,15 @@ private:
                                  uint32_t index) {
         if (index >= proto().patterns.size())
             return false;
-        const skein::bc::PatternDesc &pattern = proto().patterns[index];
-        if (pattern.kind == skein::bc::PatternDesc::Kind::As)
+        const ski::bc::PatternDesc &pattern = proto().patterns[index];
+        if (pattern.kind == ski::bc::PatternDesc::Kind::As)
             return pattern_covers_all_desc(def, subject, pattern.child);
-        if (pattern.kind == skein::bc::PatternDesc::Kind::Binding)
+        if (pattern.kind == ski::bc::PatternDesc::Kind::Binding)
             return true;
-        if (pattern.kind == skein::bc::PatternDesc::Kind::Type &&
+        if (pattern.kind == ski::bc::PatternDesc::Kind::Type &&
             type_constraint_matches(&pattern.type, subject))
             return true;
-        if (pattern.kind == skein::bc::PatternDesc::Kind::Or) {
+        if (pattern.kind == ski::bc::PatternDesc::Kind::Or) {
             for (uint32_t child : pattern.items) {
                 if (pattern_covers_all_desc(def, subject, child))
                     return true;
@@ -5701,20 +5701,20 @@ private:
                                     std::vector<bool> &covered) {
         if (index >= proto().patterns.size())
             return;
-        const skein::bc::PatternDesc &pattern = proto().patterns[index];
-        if (pattern.kind == skein::bc::PatternDesc::Kind::As) {
+        const ski::bc::PatternDesc &pattern = proto().patterns[index];
+        if (pattern.kind == ski::bc::PatternDesc::Kind::As) {
             collect_enum_variants_desc(def, pattern.child, covered);
             return;
         }
-        if (pattern.kind == skein::bc::PatternDesc::Kind::Or) {
+        if (pattern.kind == ski::bc::PatternDesc::Kind::Or) {
             for (uint32_t child : pattern.items)
                 collect_enum_variants_desc(def, child, covered);
             return;
         }
         if (pattern.kind ==
-                skein::bc::PatternDesc::Kind::Container ||
+                ski::bc::PatternDesc::Kind::Container ||
             pattern.kind ==
-                skein::bc::PatternDesc::Kind::Literal) {
+                ski::bc::PatternDesc::Kind::Literal) {
             const char *variant_name =
                 pattern.variant.empty() ? nullptr
                                         : pattern.variant.c_str();
@@ -5722,13 +5722,13 @@ private:
             std::string fallback_name;
             std::string fallback_variant;
             if (pattern.kind ==
-                    skein::bc::PatternDesc::Kind::Container &&
+                    ski::bc::PatternDesc::Kind::Container &&
                 pattern.qualified) {
                 qualified_literal_type qualified;
                 bool resolved = false;
-                if (skein_vm_host().fn_resolve_qualified_literal_type)
+                if (ski_vm_host().fn_resolve_qualified_literal_type)
                     resolved =
-                        skein_vm_host().fn_resolve_qualified_literal_type(
+                        ski_vm_host().fn_resolve_qualified_literal_type(
                             pattern.source.c_str(),
                             pattern.type_name.c_str(), qualified);
                 if (resolved && qualified.enumeration) {
@@ -5777,7 +5777,7 @@ private:
             return true;
 
         std::vector<bool> covered(def->variants.size(), false);
-        for (const skein::bc::MatchArmDesc &arm :
+        for (const ski::bc::MatchArmDesc &arm :
              proto().match_arms[arms_index]) {
             if (arm.pattern == UINT32_MAX)
                 return true;
@@ -5815,7 +5815,7 @@ private:
         if (!handler.capture)
             return NULL;
         handler.capture = false;
-        eval_capture_result result = skein_vm_eval_capture_end(handler.snapshot);
+        eval_capture_result result = ski_vm_eval_capture_end(handler.snapshot);
         return result.error;
     }
 
@@ -5930,7 +5930,7 @@ private:
                 defer_scopes_.pop_back();
             }
             close_scope_upvalues(topscope());
-            skein_vm_eval_popscope();
+            ski_vm_eval_popscope();
         }
     }
 
@@ -5978,7 +5978,7 @@ private:
         eval_annotate_error(error);
         if (has_handler(UnwindKind::Fail))
             throw_unwind(UnwindKind::Fail, error);
-        skein_vm_eval_raise(error);
+        ski_vm_eval_raise(error);
     }
 
     value_t *abort_control(value_t *control) {
@@ -5999,7 +5999,7 @@ private:
                 if (context_.control == EVAL_CONTROL_FAIL &&
                     has_handler(UnwindKind::Fail)) {
                     value_t *error =
-                        skein_vm_take_eval_control(EVAL_CONTROL_FAIL);
+                        ski_vm_take_eval_control(EVAL_CONTROL_FAIL);
                     if (!error)
                         error = newerrorval("fail", "");
                     throw_unwind(UnwindKind::Fail, error);
@@ -6007,7 +6007,7 @@ private:
                 if (context_.control == EVAL_CONTROL_RECOVER &&
                     has_handler(UnwindKind::Recover)) {
                     value_t *value =
-                        skein_vm_take_eval_control(EVAL_CONTROL_RECOVER);
+                        ski_vm_take_eval_control(EVAL_CONTROL_RECOVER);
                     throw_unwind(UnwindKind::Recover, value);
                 }
                 if (context_.control == EVAL_CONTROL_NONE &&
@@ -6132,8 +6132,8 @@ private:
         if (!result)
             return NULL;
         if (slot_symbols_[dest_index])
-            return skein_vm_assign_symbol_direct(dest, result);
-        return skein_vm_assign_symbol_value(dest->name, result);
+            return ski_vm_assign_symbol_direct(dest, result);
+        return ski_vm_assign_symbol_value(dest->name, result);
     }
 
     bool binary_op(uint8_t opcode) {
@@ -6268,7 +6268,7 @@ private:
             case Op::Shr: symbol = 'r'; break;
             default: break;
         }
-        value_t *result = skein_vm_apply_binary_value(symbol, left, right);
+        value_t *result = ski_vm_apply_binary_value(symbol, left, right);
         freeval(left);
         freeval(right);
         if (!result)
@@ -6307,7 +6307,7 @@ private:
             return true;
         }
 
-        value_t *result = skein_vm_do_compare(op, left, right);
+        value_t *result = ski_vm_do_compare(op, left, right);
         if (!result)
             return false;
         value = truthy(result);
@@ -6365,7 +6365,7 @@ struct vm_module_guard {
 value_t *execute_proto(const Proto &proto,
                        const std::shared_ptr<function_def> &def) {
     if (vm_trace_state)
-        std::fputs(skein::bc::disassemble(proto).c_str(), stderr);
+        std::fputs(ski::bc::disassemble(proto).c_str(), stderr);
     vm_module_guard module_guard(
         def && def->code ? def->code->package : std::string(),
         def && def->code ? def->code->source : std::string());
@@ -6377,33 +6377,33 @@ value_t *execute_proto(const Proto &proto,
 
 } // namespace
 
-int skein_vm_max_depth() {
+int ski_vm_max_depth() {
     return vm_max_depth();
 }
 
-void skein_vm_ensure_stats_flags() {
+void ski_vm_ensure_stats_flags() {
     ensure_stats_flags();
 }
 
-value_t *skein_vm_execute_proto(
+value_t *ski_vm_execute_proto(
     const Proto &proto, const std::shared_ptr<function_def> &def) {
     return execute_proto(proto, def);
 }
 
-bool skein_vm_match_pattern_proto(
+bool ski_vm_match_pattern_proto(
     const Proto &proto, uint32_t index, value_t *value,
     std::vector<pattern_binding> &bindings) {
     return Executor::match_pattern_proto(proto, index, value, bindings);
 }
 
-bool skein_vm_enabled() {
+bool ski_vm_enabled() {
     ensure_runtime_flags();
     return vm_enabled_state != 0;
 }
 
-void skein_vm_set_enabled(bool enabled) {
+void ski_vm_set_enabled(bool enabled) {
     ensure_runtime_flags();
-#ifdef SKEIN_VM_ONLY
+#ifdef SKI_VM_ONLY
     (void)enabled;
     vm_enabled_state = 1;
 #else
@@ -6411,16 +6411,16 @@ void skein_vm_set_enabled(bool enabled) {
 #endif
 }
 
-void skein_vm_set_stats(bool enabled) {
+void ski_vm_set_stats(bool enabled) {
     ensure_runtime_flags();
     vm_stats_state = enabled ? 1 : 0;
     vm_stats_enabled = enabled;
 }
 
-void skein_vm_stats_report() {
+void ski_vm_stats_report() {
     ensure_stats_flags();
     const bool enabled = vm_stats_enabled;
-    skein_vm_stats_merge_thread();
+    ski_vm_stats_merge_thread();
     std::lock_guard<std::mutex> lock(vm_stats_total_mutex);
     const vm_stats_data &stats = vm_stats_total;
     std::string coverage_path;
@@ -6433,7 +6433,7 @@ void skein_vm_stats_report() {
                     continue;
                 std::fprintf(
                     out, "%zu %s %llu\n", i,
-                    skein::bc::op_name(static_cast<Op>(i)),
+                    ski::bc::op_name(static_cast<Op>(i)),
                     (unsigned long long)stats.opcodes[i]);
             }
             std::fclose(out);
@@ -6528,7 +6528,7 @@ void skein_vm_stats_report() {
     for (size_t i = 0; i < stats.opcodes.size(); ++i) {
         if (stats.opcodes[i] != 0)
             top.emplace_back(stats.opcodes[i],
-                             skein::bc::op_name(static_cast<Op>(i)));
+                             ski::bc::op_name(static_cast<Op>(i)));
     }
     std::sort(top.begin(), top.end(),
               [](const auto &a, const auto &b) {

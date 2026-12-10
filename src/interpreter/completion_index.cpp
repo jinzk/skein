@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace completion {
 namespace {
 
@@ -146,4 +146,4 @@ std::vector<item> runtime_value_members(const value_t *value) {
 }
 
 }  // namespace completion
-}  // namespace skein
+}  // namespace ski

@@ -1527,7 +1527,7 @@ value_t *io_close_async(const std::vector<value_t *> &args) {
 /* Standard streams share the generic std.io task API.  The runtime layer
  * exposes the stream ops but not the event loop, so the async slots are
  * installed here, where task / uv integration lives. */
-struct stdio_async_op : skein_async::state {
+struct stdio_async_op : ski_async::state {
     uv_fs_t request = {};
     std::shared_ptr<void> owner;
     stdio_resource *resource = NULL;
@@ -1566,19 +1566,19 @@ void on_stdio_read_async(uv_fs_t *request) {
         if (op->resource)
             op->resource->eof = false;
         finish_stdio_async(op);
-        skein_async::async_complete(op, newbytesval(std::move(op->buffer)));
+        ski_async::async_complete(op, newbytesval(std::move(op->buffer)));
         return;
     }
     if (result == 0) {
         if (op->resource)
             op->resource->eof = true;
         finish_stdio_async(op);
-        skein_async::async_complete(op, newnull());
+        ski_async::async_complete(op, newnull());
         return;
     }
     std::string error = std::string("read_async: ") + uv_strerror((int)result);
     finish_stdio_async(op);
-    skein_async::async_fail(op, error);
+    ski_async::async_fail(op, error);
 }
 
 void on_stdio_write_async(uv_fs_t *request) {
@@ -1597,12 +1597,12 @@ void on_stdio_write_async(uv_fs_t *request) {
         if (op->resource && op->resource->file == stdout)
             note_stdout_bytes(op->buffer.data(), (std::size_t)result);
         finish_stdio_async(op);
-        skein_async::async_complete(op, newintval((long long)result));
+        ski_async::async_complete(op, newintval((long long)result));
         return;
     }
     std::string error = std::string("write_async: ") + uv_strerror((int)result);
     finish_stdio_async(op);
-    skein_async::async_fail(op, error);
+    ski_async::async_fail(op, error);
 }
 
 value_t *stdio_read_async(void *data, const std::shared_ptr<void> &owner,
@@ -1629,9 +1629,9 @@ value_t *stdio_read_async(void *data, const std::shared_ptr<void> &owner,
 
     stdio_async_op *op = new stdio_async_op;
     task_ptr task;
-    if (!skein_async::prepare_async(
+    if (!ski_async::prepare_async(
             op, task, timeout_ms,
-            skein_async::async_timeout_error("read_async", timeout_ms))) {
+            ski_async::async_timeout_error("read_async", timeout_ms))) {
         delete op;
         error = "read_async: cannot initialize event loop";
         return NULL;
@@ -1655,7 +1655,7 @@ value_t *stdio_read_async(void *data, const std::shared_ptr<void> &owner,
                         on_stdio_read_async);
     if (rc < 0) {
         resource->async_pending = false;
-        skein_async::async_fail(op,
+        ski_async::async_fail(op,
                                 std::string("read_async: ") + uv_strerror(rc));
     }
     return new_task_value(std::move(task));
@@ -1690,9 +1690,9 @@ value_t *stdio_write_async(void *data, const std::shared_ptr<void> &owner,
 
     stdio_async_op *op = new stdio_async_op;
     task_ptr task;
-    if (!skein_async::prepare_async(
+    if (!ski_async::prepare_async(
             op, task, timeout_ms,
-            skein_async::async_timeout_error("write_async", timeout_ms))) {
+            ski_async::async_timeout_error("write_async", timeout_ms))) {
         delete op;
         error = "write_async: cannot initialize event loop";
         return NULL;
@@ -1716,7 +1716,7 @@ value_t *stdio_write_async(void *data, const std::shared_ptr<void> &owner,
                          on_stdio_write_async);
     if (rc < 0) {
         resource->async_pending = false;
-        skein_async::async_fail(op,
+        ski_async::async_fail(op,
                                 std::string("write_async: ") + uv_strerror(rc));
     }
     return new_task_value(std::move(task));

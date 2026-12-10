@@ -164,9 +164,9 @@ static bool prev_token_package_name = false;
 static void note_for_header_token(int tok) {
     if (expect_paren_for_head) {
         expect_paren_for_head = false;
-        for_paren_header = tok != SKEIN_TOK_LET && tok != SKEIN_TOK_EOL;
+        for_paren_header = tok != SKI_TOK_LET && tok != SKI_TOK_EOL;
     }
-    if (for_body_pending && tok != SKEIN_TOK_EOL && !contextual_in_separator)
+    if (for_body_pending && tok != SKI_TOK_EOL && !contextual_in_separator)
         for_operand_started = true;
 }
 
@@ -217,11 +217,11 @@ static bool statement_start_token(int tok) {
         case ';':
         case '{':
         case '}':
-        case SKEIN_TOK_EOL:
-        case SKEIN_TOK_BODY_LBRACE:
-        case SKEIN_TOK_EMPTY_BLOCK_CLOSE:
-        case SKEIN_TOK_EMPTY_DICT_CLOSE:
-        case SKEIN_TOK_LABEL:
+        case SKI_TOK_EOL:
+        case SKI_TOK_BODY_LBRACE:
+        case SKI_TOK_EMPTY_BLOCK_CLOSE:
+        case SKI_TOK_EMPTY_DICT_CLOSE:
+        case SKI_TOK_LABEL:
             return true;
         default:
             return false;
@@ -235,16 +235,16 @@ static bool expression_start_token(int tok) {
         return true;
     switch (tok) {
         case '=':
-        case SKEIN_TOK_PLUS_ASSIGN:
-        case SKEIN_TOK_MINUS_ASSIGN:
-        case SKEIN_TOK_MUL_ASSIGN:
-        case SKEIN_TOK_DIV_ASSIGN:
-        case SKEIN_TOK_MOD_ASSIGN:
-        case SKEIN_TOK_AND_ASSIGN:
-        case SKEIN_TOK_OR_ASSIGN:
-        case SKEIN_TOK_XOR_ASSIGN:
-        case SKEIN_TOK_SHL_ASSIGN:
-        case SKEIN_TOK_SHR_ASSIGN:
+        case SKI_TOK_PLUS_ASSIGN:
+        case SKI_TOK_MINUS_ASSIGN:
+        case SKI_TOK_MUL_ASSIGN:
+        case SKI_TOK_DIV_ASSIGN:
+        case SKI_TOK_MOD_ASSIGN:
+        case SKI_TOK_AND_ASSIGN:
+        case SKI_TOK_OR_ASSIGN:
+        case SKI_TOK_XOR_ASSIGN:
+        case SKI_TOK_SHL_ASSIGN:
+        case SKI_TOK_SHR_ASSIGN:
         case '+':
         case '-':
         case '*':
@@ -255,35 +255,35 @@ static bool expression_start_token(int tok) {
         case '|':
         case '~':
         case '!':
-        case SKEIN_TOK_LOGAND:
-        case SKEIN_TOK_LOGOR:
-        case SKEIN_TOK_SHL:
-        case SKEIN_TOK_SHR:
-        case SKEIN_TOK_PIPE:
-        case SKEIN_TOK_CMP:
-        case SKEIN_TOK_IS:
-        case SKEIN_TOK_AS:
+        case SKI_TOK_LOGAND:
+        case SKI_TOK_LOGOR:
+        case SKI_TOK_SHL:
+        case SKI_TOK_SHR:
+        case SKI_TOK_PIPE:
+        case SKI_TOK_CMP:
+        case SKI_TOK_IS:
+        case SKI_TOK_AS:
         case '?':
         case ':':
         case ',':
         case '(':
         case '[':
         case '{':
-        case SKEIN_TOK_HEADER_LPAREN:
-        case SKEIN_TOK_DO_WHILE_LPAREN:
-        case SKEIN_TOK_RARROW:
-        case SKEIN_TOK_ARROW:
-        case SKEIN_TOK_IF:
-        case SKEIN_TOK_WHILE:
-        case SKEIN_TOK_FOR:
-        case SKEIN_TOK_MATCH:
-        case SKEIN_TOK_CASE:
-        case SKEIN_TOK_DEFAULT:
-        case SKEIN_TOK_RETURN:
-        case SKEIN_TOK_YIELD:
-        case SKEIN_TOK_DEFER:
-        case SKEIN_TOK_LAUNCH:
-        case SKEIN_TOK_AWAIT:
+        case SKI_TOK_HEADER_LPAREN:
+        case SKI_TOK_DO_WHILE_LPAREN:
+        case SKI_TOK_RARROW:
+        case SKI_TOK_ARROW:
+        case SKI_TOK_IF:
+        case SKI_TOK_WHILE:
+        case SKI_TOK_FOR:
+        case SKI_TOK_MATCH:
+        case SKI_TOK_CASE:
+        case SKI_TOK_DEFAULT:
+        case SKI_TOK_RETURN:
+        case SKI_TOK_YIELD:
+        case SKI_TOK_DEFER:
+        case SKI_TOK_LAUNCH:
+        case SKI_TOK_AWAIT:
             return true;
         default:
             return false;
@@ -294,24 +294,24 @@ static bool expression_start_token(int tok) {
  * handler suffix, and a following `as` is a cast / alias / pattern binding. */
 static bool expression_end_token(int tok) {
     switch (tok) {
-        case SKEIN_TOK_NAME:
-        case SKEIN_TOK_POSTFIX_MACRO_NAME:
-        case SKEIN_TOK_BUILTIN:
-        case SKEIN_TOK_INT:
-        case SKEIN_TOK_FLOAT:
-        case SKEIN_TOK_XSTRING:
-        case SKEIN_TOK_CHAR:
-        case SKEIN_TOK_TRUE:
-        case SKEIN_TOK_FALSE:
-        case SKEIN_TOK_NULLVAL:
-        case SKEIN_TOK_MACRO_BANG:
-        case SKEIN_TOK_MACRO_ARG_EXPAND:
-        case SKEIN_TOK_MACRO_BLOCK_STMT:
+        case SKI_TOK_NAME:
+        case SKI_TOK_POSTFIX_MACRO_NAME:
+        case SKI_TOK_BUILTIN:
+        case SKI_TOK_INT:
+        case SKI_TOK_FLOAT:
+        case SKI_TOK_XSTRING:
+        case SKI_TOK_CHAR:
+        case SKI_TOK_TRUE:
+        case SKI_TOK_FALSE:
+        case SKI_TOK_NULLVAL:
+        case SKI_TOK_MACRO_BANG:
+        case SKI_TOK_MACRO_ARG_EXPAND:
+        case SKI_TOK_MACRO_BLOCK_STMT:
         case ')':
         case ']':
         case '}':
-        case SKEIN_TOK_EMPTY_BLOCK_CLOSE:
-        case SKEIN_TOK_EMPTY_DICT_CLOSE:
+        case SKI_TOK_EMPTY_BLOCK_CLOSE:
+        case SKI_TOK_EMPTY_DICT_CLOSE:
             return true;
         default:
             return false;
@@ -354,12 +354,12 @@ static bool lexer_recovering_from_error = false;
  * the do-while bookkeeping so a later `while` at the same indent is not
  * mistaken for its tail.
  */
-void skein_lexer_finish_do_expression() {
+void ski_lexer_finish_do_expression() {
     if (!do_stack.empty() && do_stack.back() == indent_count)
         do_stack.pop_back();
 }
 
-void skein_lexer_abort_pending_do() {
+void ski_lexer_abort_pending_do() {
     do_stack.clear();
 }
 
@@ -372,7 +372,7 @@ void skein_lexer_abort_pending_do() {
  * kept: it is still the next input line and will be replayed by
  * read_input_line().
  */
-void skein_lexer_abort_pending_construct() {
+void ski_lexer_abort_pending_construct() {
     lexer_recovering_from_error = true;
     indent_count = 0;
     do_stack.clear();
@@ -436,7 +436,7 @@ static void note_header_context_token(int tok) {
     if (pending_header_skip) {
         pending_header_skip = false;
     } else if (pending_header_kind != 0) {
-        if (tok != '(' && tok != SKEIN_TOK_EOL)
+        if (tok != '(' && tok != SKI_TOK_EOL)
             header_stack.push_back(
                 header_context{pending_header_kind, pending_header_indent});
         pending_header_kind = 0;
@@ -461,7 +461,7 @@ static void note_header_context_token(int tok) {
     } else if (pending_match_paren) {
         if (tok != ':' && tok != ',' && tok != '}')
             header_stack.push_back(
-                header_context{SKEIN_TOK_MATCH, pending_match_indent});
+                header_context{SKI_TOK_MATCH, pending_match_indent});
         pending_match_paren = false;
     }
 
@@ -469,8 +469,8 @@ static void note_header_context_token(int tok) {
         pending_decl_skip = false;
     } else if (pending_decl_kind != 0) {
         if (tok != ':' && tok != ',' && tok != '}' && tok != ';' &&
-            tok != SKEIN_TOK_EOL) {
-            if (pending_decl_kind == SKEIN_TOK_EXTERN)
+            tok != SKI_TOK_EOL) {
+            if (pending_decl_kind == SKI_TOK_EXTERN)
                 extern_header = true;
             else
                 declaration_header = true;
@@ -478,7 +478,7 @@ static void note_header_context_token(int tok) {
         pending_decl_kind = 0;
     }
 
-    if (tok == SKEIN_TOK_EOL) {
+    if (tok == SKI_TOK_EOL) {
         header_stack.clear();
         c_for_pending = false;
     } else if (tok == ';') {
@@ -509,10 +509,10 @@ static void note_function_signature_token(int tok) {
         func_signature_indents.pop_back();
     if (func_signature_indents.empty())
         return;
-    if (tok == SKEIN_TOK_EOL) {
+    if (tok == SKI_TOK_EOL) {
         func_signature_indents.clear();
     } else if ((tok == ';' || tok == ',' || tok == '=' ||
-                tok == SKEIN_TOK_RARROW) &&
+                tok == SKI_TOK_RARROW) &&
                func_signature_indents.back() == indent_count) {
         func_signature_indents.pop_back();
     }
@@ -721,42 +721,42 @@ static void restore_lexer_state(const lexer_state_snapshot &s) {
 static bool block_follow_continues_expression(int tok, block_expr_kind kind) {
     if (tok == 0 || tok == ';')
         return true;
-    if (tok == SKEIN_TOK_IS || tok == SKEIN_TOK_AS || tok == SKEIN_TOK_ON)
+    if (tok == SKI_TOK_IS || tok == SKI_TOK_AS || tok == SKI_TOK_ON)
         return true;
-    if (kind == block_expr_kind::DoBlock && tok == SKEIN_TOK_WHILE)
+    if (kind == block_expr_kind::DoBlock && tok == SKI_TOK_WHILE)
         return true;
 
     switch (tok) {
         case '.':
-        case SKEIN_TOK_QUESTION_DOT:
+        case SKI_TOK_QUESTION_DOT:
         case '?':
         case ':':
         case ',':
-        case SKEIN_TOK_COLONCOLON:
+        case SKI_TOK_COLONCOLON:
         case '(':
         case ')':
         case '[':
         case ']':
-        case SKEIN_TOK_MACRO_BANG:
-        case SKEIN_TOK_CMP:
+        case SKI_TOK_MACRO_BANG:
+        case SKI_TOK_CMP:
         case '=':
-        case SKEIN_TOK_PLUS_ASSIGN:
-        case SKEIN_TOK_MINUS_ASSIGN:
-        case SKEIN_TOK_MUL_ASSIGN:
-        case SKEIN_TOK_DIV_ASSIGN:
-        case SKEIN_TOK_MOD_ASSIGN:
-        case SKEIN_TOK_AND_ASSIGN:
-        case SKEIN_TOK_OR_ASSIGN:
-        case SKEIN_TOK_XOR_ASSIGN:
-        case SKEIN_TOK_SHL_ASSIGN:
-        case SKEIN_TOK_SHR_ASSIGN:
-        case SKEIN_TOK_LOGAND:
-        case SKEIN_TOK_LOGOR:
-        case SKEIN_TOK_SHL:
-        case SKEIN_TOK_SHR:
-        case SKEIN_TOK_PIPE:
-        case SKEIN_TOK_INC:
-        case SKEIN_TOK_DEC:
+        case SKI_TOK_PLUS_ASSIGN:
+        case SKI_TOK_MINUS_ASSIGN:
+        case SKI_TOK_MUL_ASSIGN:
+        case SKI_TOK_DIV_ASSIGN:
+        case SKI_TOK_MOD_ASSIGN:
+        case SKI_TOK_AND_ASSIGN:
+        case SKI_TOK_OR_ASSIGN:
+        case SKI_TOK_XOR_ASSIGN:
+        case SKI_TOK_SHL_ASSIGN:
+        case SKI_TOK_SHR_ASSIGN:
+        case SKI_TOK_LOGAND:
+        case SKI_TOK_LOGOR:
+        case SKI_TOK_SHL:
+        case SKI_TOK_SHR:
+        case SKI_TOK_PIPE:
+        case SKI_TOK_INC:
+        case SKI_TOK_DEC:
         case '+':
         case '-':
         case '*':
@@ -770,8 +770,8 @@ static bool block_follow_continues_expression(int tok, block_expr_kind kind) {
             break;
     }
 
-    if (tok == '}' || tok == SKEIN_TOK_EMPTY_BLOCK_CLOSE ||
-        tok == SKEIN_TOK_EMPTY_DICT_CLOSE)
+    if (tok == '}' || tok == SKI_TOK_EMPTY_BLOCK_CLOSE ||
+        tok == SKI_TOK_EMPTY_DICT_CLOSE)
         return brace_stack.empty() || brace_stack.back().is_dict;
 
     return false;
@@ -798,7 +798,7 @@ static void push_back_lookahead_text(const char *text, int length) {
     }
 }
 
-int skein_yylex_raw(void);
+int ski_yylex_raw(void);
 
 /* Parser-facing scanner: inject the separator required by `scope: line ';'`
  * after a trailing block.  Macro calls always allow the separator to be
@@ -807,7 +807,7 @@ int skein_yylex_raw(void);
 int yylex(void) {
     YYSTYPE close_val = yylval;
     YYLTYPE close_loc = yylloc;
-    int tok = skein_yylex_raw();
+    int tok = ski_yylex_raw();
     if (pending_block_expr == block_expr_kind::None)
         return tok;
 
@@ -816,19 +816,19 @@ int yylex(void) {
     lexer_state_snapshot before = capture_lexer_state();
 
     token_lookahead = true;
-    int follow = skein_yylex_raw();
+    int follow = ski_yylex_raw();
     const char *follow_start = follow != 0 ? yytext : NULL;
     bool postfix_follow = false;
-    if ((follow == SKEIN_TOK_NAME ||
-         follow == SKEIN_TOK_POSTFIX_MACRO_NAME) &&
+    if ((follow == SKI_TOK_NAME ||
+         follow == SKI_TOK_POSTFIX_MACRO_NAME) &&
         kind == block_expr_kind::MacroCall &&
         yylval.str && macro_name_is_postfix(yylval.str)) {
         /* `} catch!(...)`: only a declared postfix macro may continue the
          * preceding macro-call block without an inserted separator.  Look one
          * token further so a plain `catch` expression is not mistaken for a
          * postfix call. */
-        int follow2 = skein_yylex_raw();
-        postfix_follow = follow2 == SKEIN_TOK_MACRO_BANG;
+        int follow2 = ski_yylex_raw();
+        postfix_follow = follow2 == SKI_TOK_MACRO_BANG;
     }
     /* Push back the whole lookahead span, including whitespace and the
      * optional second token.  Pushing back token texts separately would lose
@@ -863,15 +863,15 @@ int yylex(void) {
 }
 
 /* Flex generates the raw scanner; yylex() above wraps it. */
-#define yylex skein_yylex_raw
+#define yylex ski_yylex_raw
 
-#define YYRET(tok) do { int yyret_tok = (tok); if (yyret_tok == SKEIN_TOK_EOL) lexer_recovering_from_error = false; else if (lexer_recovering_from_error) skein_lexer_abort_pending_construct(); if (yyret_tok != ')') { just_closed_macro_call_args = false; just_closed_on_error_args = false; } if (yyret_tok != SKEIN_TOK_ON && yyret_tok != SKEIN_TOK_ERROR && yyret_tok != '(') pending_on_error_args = false; if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != ')' && yyret_tok != '}' && yyret_tok != SKEIN_TOK_EMPTY_BLOCK_CLOSE && yyret_tok != SKEIN_TOK_ELSE) pending_body = pending_body_state::None; note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKEIN_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKEIN_TOK_EOL); if (yyret_tok == SKEIN_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKEIN_TOK_EOL && yyret_tok != '{' && yyret_tok != SKEIN_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
+#define YYRET(tok) do { int yyret_tok = (tok); if (yyret_tok == SKI_TOK_EOL) lexer_recovering_from_error = false; else if (lexer_recovering_from_error) ski_lexer_abort_pending_construct(); if (yyret_tok != ')') { just_closed_macro_call_args = false; just_closed_on_error_args = false; } if (yyret_tok != SKI_TOK_ON && yyret_tok != SKI_TOK_ERROR && yyret_tok != '(') pending_on_error_args = false; if (yyret_tok != SKI_TOK_EOL && yyret_tok != ')' && yyret_tok != '}' && yyret_tok != SKI_TOK_EMPTY_BLOCK_CLOSE && yyret_tok != SKI_TOK_ELSE) pending_body = pending_body_state::None; note_for_header_token(yyret_tok); note_header_context_token(yyret_tok); note_function_signature_token(yyret_tok); note_token(yyret_tok); if (yyret_tok != SKI_TOK_EOL) { prev_token_line = last_token_line; last_token_line = g_token_line; last_token_end_column = yylloc.last_column; } prev_token = last_token; last_token = yyret_tok; line_has_token = (yyret_tok != SKI_TOK_EOL); if (yyret_tok == SKI_TOK_RARROW) lambda_brace_pending = true; else if (yyret_tok != SKI_TOK_EOL && yyret_tok != '{' && yyret_tok != SKI_TOK_BODY_LBRACE) lambda_brace_pending = false; prev_token_package_name = last_token_package_name; last_token_package_name = contextual_package_name; contextual_package_name = false; contextual_in_separator = false; return yyret_tok; } while (0)
 
 
 /* After '.', keywords and builtin names are ordinary member names. */
 #define MEMBER_NAME_AFTER_DOT()                                   \
     do {                                                            \
-        if (last_token == '.' || last_token == SKEIN_TOK_QUESTION_DOT) { \
+        if (last_token == '.' || last_token == SKI_TOK_QUESTION_DOT) { \
             int member_tok = make_name_token(yytext, yyleng);       \
             if (member_tok == 0)                                    \
                 return 0;                                           \
@@ -899,10 +899,10 @@ int yylex(void) {
         if (macro_tok == 0)                                         \
             return 0;                                               \
         note_for_name_token();                                      \
-        if (macro_tok == SKEIN_TOK_NAME && yylval.str &&            \
+        if (macro_tok == SKI_TOK_NAME && yylval.str &&            \
             expression_end_token(last_token) &&                     \
             macro_name_is_defined(yylval.str))                      \
-            YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);                    \
+            YYRET(SKI_TOK_POSTFIX_MACRO_NAME);                    \
         YYRET(macro_tok);                                           \
     } while (0)
 
@@ -942,17 +942,17 @@ static int contextual_task_token(int keyword) {
 /* `ref` stays a keyword only for `ref(x)`, `ref Point { ... }` and the `ref T`
  * type prefix.  A bare `ref` is an ordinary identifier. */
 static int contextual_ref_token() {
-    if (expression_start_token(last_token) || last_token == SKEIN_TOK_REF ||
-        last_token == SKEIN_TOK_WEAK)
-        return SKEIN_TOK_REF;
+    if (expression_start_token(last_token) || last_token == SKI_TOK_REF ||
+        last_token == SKI_TOK_WEAK)
+        return SKI_TOK_REF;
     return contextual_name_token();
 }
 
 /* `weak` only prefixes a type; elsewhere it is an ordinary identifier. */
 static int contextual_weak_token() {
-    if (expression_start_token(last_token) || last_token == SKEIN_TOK_REF ||
-        last_token == SKEIN_TOK_WEAK)
-        return SKEIN_TOK_WEAK;
+    if (expression_start_token(last_token) || last_token == SKI_TOK_REF ||
+        last_token == SKI_TOK_WEAK)
+        return SKI_TOK_WEAK;
     return contextual_name_token();
 }
 
@@ -960,7 +960,7 @@ static int contextual_weak_token() {
  * Its spelling stays an ordinary identifier elsewhere, including macro names. */
 static int contextual_is_token() {
     if (expression_end_token(last_token) || expression_start_token(last_token))
-        return SKEIN_TOK_IS;
+        return SKI_TOK_IS;
     return contextual_name_token();
 }
 
@@ -1375,10 +1375,10 @@ static int lex_decimal_integer(const char *text, int len) {
     long long value = std::strtoll(clean.c_str(), NULL, 10);
     if (errno == ERANGE) {
         yylval.d = std::strtod(clean.c_str(), NULL);
-        return SKEIN_TOK_FLOAT;
+        return SKI_TOK_FLOAT;
     }
     yylval.i = value;
-    return SKEIN_TOK_INT;
+    return SKI_TOK_INT;
 }
 
 static int lex_prefixed_integer(const char *text, int len, int base,
@@ -1390,16 +1390,16 @@ static int lex_prefixed_integer(const char *text, int len, int base,
         diag_report_lexical(g_token_line, g_token_column,
                             "%s integer literal out of range", kind);
         yylval.i = 0;
-        return SKEIN_TOK_INT;
+        return SKI_TOK_INT;
     }
     yylval.i = (long long)value;
-    return SKEIN_TOK_INT;
+    return SKI_TOK_INT;
 }
 
 static int lex_float(const char *text, int len) {
     std::string clean = strip_numeric_underscores(text, len);
     yylval.d = std::strtod(clean.c_str(), NULL);
-    return SKEIN_TOK_FLOAT;
+    return SKI_TOK_FLOAT;
 }
 
 /* Copy a token of explicit byte length into yylval.str, NFC-normalizing
@@ -1433,7 +1433,7 @@ static int make_name_token(const char *text, int len) {
     std::memcpy(raw, name.data(), name.size());
     raw[name.size()] = '\0';
     yylval.str = raw;
-    return SKEIN_TOK_NAME;
+    return SKI_TOK_NAME;
 }
 
 /* Copy the full placeholder lexeme ("$", "$1"-"$9", or an invalid form that
@@ -1447,7 +1447,7 @@ static int make_placeholder_token() {
     std::memcpy(raw, yytext, (size_t)yyleng);
     raw[yyleng] = '\0';
     yylval.str = raw;
-    return SKEIN_TOK_PLACEHOLDER;
+    return SKI_TOK_PLACEHOLDER;
 }
 
 /* Encode `#name` as an ordinary NAME with a prefix that cannot be written in
@@ -1495,7 +1495,7 @@ static int make_macro_arg_token() {
     std::memcpy(raw + prefix_len, yytext + 1, digits_len);
     raw[prefix_len + digits_len] = '\0';
     yylval.str = raw;
-    return SKEIN_TOK_NAME;
+    return SKI_TOK_NAME;
 }
 
 /* Encode `#a ## suffix` (or `#a ## #b`) as one NAME.  Both identifiers are
@@ -1556,7 +1556,7 @@ static int make_macro_paste_token(bool right_is_param) {
     }
     std::memcpy(yylval.str, raw.data(), raw.size() + 1);
     note_for_name_token();
-    return SKEIN_TOK_NAME;
+    return SKI_TOK_NAME;
 }
 
 /* Encode `#(n)` as a NAME with a reserved prefix.  Only ident fragments are
@@ -1597,7 +1597,7 @@ static int make_macro_stringify_token() {
     std::memcpy(raw + prefix_len, name.data(), name.size() + 1);
     yylval.str = raw;
     note_for_name_token();
-    return SKEIN_TOK_NAME;
+    return SKI_TOK_NAME;
 }
 
 /*
@@ -1607,28 +1607,28 @@ static int make_macro_stringify_token() {
  * choice is irrelevant because the closing brace stays a normal '}'.
  */
 static bool brace_starts_block() {
-    if (last_token == SKEIN_TOK_LABEL)
+    if (last_token == SKI_TOK_LABEL)
         return true;
     if (!func_signature_indents.empty() &&
         func_signature_indents.back() == indent_count)
         return true;
-    if (last_token == SKEIN_TOK_NAME && prev_token_package_name)
+    if (last_token == SKI_TOK_NAME && prev_token_package_name)
         return true;
     if (declaration_header || extern_header)
         return true;
-    if (last_token == ')' || last_token == SKEIN_TOK_ELSE || last_token == SKEIN_TOK_DO ||
-        last_token == SKEIN_TOK_ARROW ||
-        last_token == SKEIN_TOK_MACRO_BANG)
+    if (last_token == ')' || last_token == SKI_TOK_ELSE || last_token == SKI_TOK_DO ||
+        last_token == SKI_TOK_ARROW ||
+        last_token == SKI_TOK_MACRO_BANG)
         return true;
     switch (last_token) {
         case 0:
         case ';':
         case '}':
         case '{':
-        case SKEIN_TOK_BODY_LBRACE:
-        case SKEIN_TOK_EOL:
-        case SKEIN_TOK_EMPTY_BLOCK_CLOSE:
-        case SKEIN_TOK_EMPTY_DICT_CLOSE:
+        case SKI_TOK_BODY_LBRACE:
+        case SKI_TOK_EOL:
+        case SKI_TOK_EMPTY_BLOCK_CLOSE:
+        case SKI_TOK_EMPTY_DICT_CLOSE:
             if (brace_stack.empty())
                 return false;
             return !brace_stack.back().is_dict &&
@@ -1677,14 +1677,14 @@ static bool label_allowed(const char *text, int len) {
         case '{':
         case '}':
         case ')':
-        case SKEIN_TOK_BODY_LBRACE:
-        case SKEIN_TOK_EMPTY_BLOCK_CLOSE:
-        case SKEIN_TOK_EMPTY_DICT_CLOSE:
-        case SKEIN_TOK_EOL:
-        case SKEIN_TOK_ELSE:
-        case SKEIN_TOK_DO:
-        case SKEIN_TOK_ARROW:
-        case SKEIN_TOK_LABEL:
+        case SKI_TOK_BODY_LBRACE:
+        case SKI_TOK_EMPTY_BLOCK_CLOSE:
+        case SKI_TOK_EMPTY_DICT_CLOSE:
+        case SKI_TOK_EOL:
+        case SKI_TOK_ELSE:
+        case SKI_TOK_DO:
+        case SKI_TOK_ARROW:
+        case SKI_TOK_LABEL:
             return true;
         default:
             return false;
@@ -1698,9 +1698,9 @@ static bool label_allowed(const char *text, int len) {
 static void note_token(int tok) {
     if (brace_stack.empty())
         return;
-    if (tok == '{' || tok == '}' || tok == SKEIN_TOK_BODY_LBRACE ||
-        tok == SKEIN_TOK_EMPTY_DICT_CLOSE || tok == SKEIN_TOK_EMPTY_BLOCK_CLOSE ||
-        tok == SKEIN_TOK_EOL)
+    if (tok == '{' || tok == '}' || tok == SKI_TOK_BODY_LBRACE ||
+        tok == SKI_TOK_EMPTY_DICT_CLOSE || tok == SKI_TOK_EMPTY_BLOCK_CLOSE ||
+        tok == SKI_TOK_EOL)
         return;
     brace_stack.back().empty = false;
 }
@@ -1733,23 +1733,23 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 
 ^"#!"[^\n]*\n? { }
 
-"?." { YYRET(SKEIN_TOK_QUESTION_DOT); }
-"++" { YYRET(SKEIN_TOK_INC); }
-"--" { YYRET(SKEIN_TOK_DEC); }
-"**=" { YYRET(SKEIN_TOK_POW_ASSIGN); }
-"**" { YYRET(SKEIN_TOK_POW); }
+"?." { YYRET(SKI_TOK_QUESTION_DOT); }
+"++" { YYRET(SKI_TOK_INC); }
+"--" { YYRET(SKI_TOK_DEC); }
+"**=" { YYRET(SKI_TOK_POW_ASSIGN); }
+"**" { YYRET(SKI_TOK_POW); }
 
-"+=" { YYRET(SKEIN_TOK_PLUS_ASSIGN); }
-"-=" { YYRET(SKEIN_TOK_MINUS_ASSIGN); }
-"*=" { YYRET(SKEIN_TOK_MUL_ASSIGN); }
-"/=" { YYRET(SKEIN_TOK_DIV_ASSIGN); }
-"%=" { YYRET(SKEIN_TOK_MOD_ASSIGN); }
-"&=" { YYRET(SKEIN_TOK_AND_ASSIGN); }
-"|=" { YYRET(SKEIN_TOK_OR_ASSIGN); }
-"|>" { YYRET(SKEIN_TOK_PIPE); }
-"^=" { YYRET(SKEIN_TOK_XOR_ASSIGN); }
-"<<=" { YYRET(SKEIN_TOK_SHL_ASSIGN); }
-">>=" { YYRET(SKEIN_TOK_SHR_ASSIGN); }
+"+=" { YYRET(SKI_TOK_PLUS_ASSIGN); }
+"-=" { YYRET(SKI_TOK_MINUS_ASSIGN); }
+"*=" { YYRET(SKI_TOK_MUL_ASSIGN); }
+"/=" { YYRET(SKI_TOK_DIV_ASSIGN); }
+"%=" { YYRET(SKI_TOK_MOD_ASSIGN); }
+"&=" { YYRET(SKI_TOK_AND_ASSIGN); }
+"|=" { YYRET(SKI_TOK_OR_ASSIGN); }
+"|>" { YYRET(SKI_TOK_PIPE); }
+"^=" { YYRET(SKI_TOK_XOR_ASSIGN); }
+"<<=" { YYRET(SKI_TOK_SHL_ASSIGN); }
+">>=" { YYRET(SKI_TOK_SHR_ASSIGN); }
 
  /*
   * A bang attached to a macro-callee name is always a macro invocation marker:
@@ -1757,11 +1757,11 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
   * distinct preserves unary `!` precedence and leaves `!=` untouched.
   */
 "!" {
-    if ((last_token == SKEIN_TOK_NAME ||
-         last_token == SKEIN_TOK_POSTFIX_MACRO_NAME) &&
+    if ((last_token == SKI_TOK_NAME ||
+         last_token == SKI_TOK_POSTFIX_MACRO_NAME) &&
         last_token_line == g_token_line &&
         last_token_end_column == yylloc.first_column)
-        YYRET(SKEIN_TOK_MACRO_BANG);
+        YYRET(SKI_TOK_MACRO_BANG);
     YYRET('!');
 }
 
@@ -1854,14 +1854,14 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     int tok = make_macro_expand_token();
     if (tok == 0)
         return 0;
-    YYRET(SKEIN_TOK_MACRO_ARG_EXPAND);
+    YYRET(SKI_TOK_MACRO_ARG_EXPAND);
 }
 
 "#"{UNICODE_NAME}"..." {
     int tok = make_macro_expand_token();
     if (tok == 0)
         return 0;
-    YYRET(SKEIN_TOK_MACRO_ARG_EXPAND);
+    YYRET(SKI_TOK_MACRO_ARG_EXPAND);
 }
 
 "#"{ASCII_NAME} {
@@ -1870,7 +1870,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         return 0;
     note_for_name_token();
     if (macro_param_is_block(yytext + 1))
-        tok = SKEIN_TOK_MACRO_BLOCK_STMT;
+        tok = SKI_TOK_MACRO_BLOCK_STMT;
     YYRET(tok);
 }
 
@@ -1880,37 +1880,37 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         return 0;
     note_for_name_token();
     if (macro_param_is_block(yytext + 1))
-        tok = SKEIN_TOK_MACRO_BLOCK_STMT;
+        tok = SKI_TOK_MACRO_BLOCK_STMT;
     YYRET(tok);
 }
 
-"..." { YYRET(SKEIN_TOK_ELLIPSIS); }
+"..." { YYRET(SKI_TOK_ELLIPSIS); }
 
-".." { YYRET(SKEIN_TOK_DOTDOT); }
+".." { YYRET(SKI_TOK_DOTDOT); }
 
-"=>" { YYRET(SKEIN_TOK_ARROW); }
-"->" { YYRET(SKEIN_TOK_RARROW); }
+"=>" { YYRET(SKI_TOK_ARROW); }
+"->" { YYRET(SKI_TOK_RARROW); }
 
-"::" { YYRET(SKEIN_TOK_COLONCOLON); }
+"::" { YYRET(SKI_TOK_COLONCOLON); }
 
-"&&" { YYRET(SKEIN_TOK_LOGAND); }
-"||" { YYRET(SKEIN_TOK_LOGOR); }
-"<<" { YYRET(SKEIN_TOK_SHL); }
-">>" { YYRET(SKEIN_TOK_SHR); }
+"&&" { YYRET(SKI_TOK_LOGAND); }
+"||" { YYRET(SKI_TOK_LOGOR); }
+"<<" { YYRET(SKI_TOK_SHL); }
+">>" { YYRET(SKI_TOK_SHR); }
 
 "{" {
     int prev_line = last_token_line;
     if (!brace_stack.empty())
         brace_stack.back().empty = false;
     bool macro_call_block =
-        last_token == SKEIN_TOK_MACRO_BANG || just_closed_macro_call_args;
-    bool do_block = last_token == SKEIN_TOK_DO;
+        last_token == SKI_TOK_MACRO_BANG || just_closed_macro_call_args;
+    bool do_block = last_token == SKI_TOK_DO;
     bool on_error_block = just_closed_on_error_args;
     just_closed_macro_call_args = false;
     just_closed_on_error_args = false;
     bool declaration_body =
         declaration_header || extern_header ||
-        (last_token == SKEIN_TOK_NAME && prev_token_package_name);
+        (last_token == SKI_TOK_NAME && prev_token_package_name);
     bool function_body =
         !func_signature_indents.empty() &&
         func_signature_indents.back() == indent_count;
@@ -1927,7 +1927,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         brace_stack.push_back(
             brace_frame{false, true, false, false, false, false, false});
         indent_count++;
-        YYRET(SKEIN_TOK_BODY_LBRACE);
+        YYRET(SKI_TOK_BODY_LBRACE);
     }
     bool header_body = false;
     if (!header_stack.empty() &&
@@ -1948,8 +1948,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     bool header_brace =
         body_token || declaration_body || function_body ||
         last_token == ')' ||
-        last_token == SKEIN_TOK_ELSE || last_token == SKEIN_TOK_DO ||
-        last_token == SKEIN_TOK_ARROW;
+        last_token == SKI_TOK_ELSE || last_token == SKI_TOK_DO ||
+        last_token == SKI_TOK_ARROW;
     bool statement_body =
         (pending_body == pending_body_state::Header ||
          pending_body == pending_body_state::Else) &&
@@ -1961,7 +1961,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     if (header_brace && prev_line != 0 && g_token_line != prev_line &&
         pending_body != pending_body_state::Header &&
         pending_body != pending_body_state::Else &&
-        !declaration_body && !function_body && last_token != SKEIN_TOK_DO)
+        !declaration_body && !function_body && last_token != SKI_TOK_DO)
         report_same_line_error(
             "opening brace must be on the same line as its header");
     for_header = FOR_HEADER_NONE;
@@ -1973,7 +1973,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         brace_stack.push_back(
             brace_frame{false, true, false, false, false, false, true});
         indent_count++;
-        YYRET(SKEIN_TOK_BODY_LBRACE);
+        YYRET(SKI_TOK_BODY_LBRACE);
     }
     if (for_body_pending && indent_count < for_body_indent)
         for_body_pending = false;
@@ -2002,7 +2002,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         if (frame.statement_body && !g_show_prompt)
             pending_body = pending_body_state::ControlBodyEnd;
         if (frame.empty)
-            tok = frame.is_dict ? SKEIN_TOK_EMPTY_DICT_CLOSE : SKEIN_TOK_EMPTY_BLOCK_CLOSE;
+            tok = frame.is_dict ? SKI_TOK_EMPTY_DICT_CLOSE : SKI_TOK_EMPTY_BLOCK_CLOSE;
         if (frame.macro_call_block)
             pending_block_expr = block_expr_kind::MacroCall;
         else if (frame.do_block)
@@ -2015,11 +2015,11 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 "[" {
     if (generic_param_depth > 0) {
         generic_param_depth++;
-    } else if (last_token == SKEIN_TOK_NAME &&
-               (prev_token == SKEIN_TOK_STRUCT ||
-                prev_token == SKEIN_TOK_ENUM ||
-                prev_token == SKEIN_TOK_FUNC ||
-                prev_token == SKEIN_TOK_PROTOCOL)) {
+    } else if (last_token == SKI_TOK_NAME &&
+               (prev_token == SKI_TOK_STRUCT ||
+                prev_token == SKI_TOK_ENUM ||
+                prev_token == SKI_TOK_FUNC ||
+                prev_token == SKI_TOK_PROTOCOL)) {
         generic_param_depth = 1;
     }
     indent_count++;
@@ -2032,37 +2032,37 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     YYRET(']');
 }
 "(" {
-    const bool type_arg_open = last_token == SKEIN_TOK_TYPE_ARG_MARK;
+    const bool type_arg_open = last_token == SKI_TOK_TYPE_ARG_MARK;
     if (pending_on_error_args &&
-        (last_token == SKEIN_TOK_ON || last_token == SKEIN_TOK_ERROR)) {
+        (last_token == SKI_TOK_ON || last_token == SKI_TOK_ERROR)) {
         pending_on_error_args = false;
         on_error_args_open = true;
     }
-    if (last_token == SKEIN_TOK_MACRO_BANG)
+    if (last_token == SKI_TOK_MACRO_BANG)
         macro_arg_depth = 1;
     else if (macro_arg_depth > 0)
         ++macro_arg_depth;
     if (pending_match_paren) {
         header_stack.push_back(
-            header_context{SKEIN_TOK_MATCH, pending_match_indent});
+            header_context{SKI_TOK_MATCH, pending_match_indent});
         pending_match_paren = false;
         pending_match_skip = false;
         header_paren_depth = 1;
         indent_count++;
-        YYRET(SKEIN_TOK_HEADER_LPAREN);
+        YYRET(SKI_TOK_HEADER_LPAREN);
     }
     if (pending_do_while_paren) {
         pending_do_while_paren = false;
         pending_do_while_skip = false;
         indent_count++;
-        YYRET(SKEIN_TOK_DO_WHILE_LPAREN);
+        YYRET(SKI_TOK_DO_WHILE_LPAREN);
     }
     if (pending_header_kind != 0) {
         pending_header_kind = 0;
         pending_header_skip = false;
         header_paren_depth = 1;
         indent_count++;
-        YYRET(SKEIN_TOK_HEADER_LPAREN);
+        YYRET(SKI_TOK_HEADER_LPAREN);
     }
     if (pending_for_paren) {
         pending_for_paren = false;
@@ -2072,7 +2072,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         expect_paren_for_head = true;
         header_paren_depth = 1;
         indent_count++;
-        YYRET(SKEIN_TOK_HEADER_LPAREN);
+        YYRET(SKI_TOK_HEADER_LPAREN);
     }
     if (for_header != FOR_HEADER_NONE)
         for_header = FOR_HEADER_NONE;
@@ -2080,7 +2080,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         ++header_paren_depth;
     indent_count++;
     int paren_token = type_arg_open
-                          ? static_cast<int>(SKEIN_TOK_TYPE_ARG_LPAREN)
+                          ? static_cast<int>(SKI_TOK_TYPE_ARG_LPAREN)
                           : static_cast<int>('(');
     YYRET(paren_token);
 }
@@ -2098,23 +2098,23 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     YYRET(')');
 }
 
-">" { yylval.fn = 1; YYRET(SKEIN_TOK_CMP); }
-"<" { yylval.fn = 2; YYRET(SKEIN_TOK_CMP); }
+">" { yylval.fn = 1; YYRET(SKI_TOK_CMP); }
+"<" { yylval.fn = 2; YYRET(SKI_TOK_CMP); }
 "<>" |
-"!=" { yylval.fn = 3; YYRET(SKEIN_TOK_CMP); }
-"==" { yylval.fn = 4; YYRET(SKEIN_TOK_CMP); }
-">=" { yylval.fn = 5; YYRET(SKEIN_TOK_CMP); }
-"<=" { yylval.fn = 6; YYRET(SKEIN_TOK_CMP); }
+"!=" { yylval.fn = 3; YYRET(SKI_TOK_CMP); }
+"==" { yylval.fn = 4; YYRET(SKI_TOK_CMP); }
+">=" { yylval.fn = 5; YYRET(SKI_TOK_CMP); }
+"<=" { yylval.fn = 6; YYRET(SKI_TOK_CMP); }
 
 "if" { MEMBER_NAME_AFTER_DOT();
-    start_header_context(SKEIN_TOK_IF);
-    YYRET(SKEIN_TOK_IF);
+    start_header_context(SKI_TOK_IF);
+    YYRET(SKI_TOK_IF);
 }
 "else" { MEMBER_NAME_AFTER_DOT();
     /* A newline after a control body is swallowed in scripts, so `else` may
      * start on the next line; `ski fmt` rewrites it to compact K&R form. */
     pending_body = pending_body_state::Else;
-    YYRET(SKEIN_TOK_ELSE);
+    YYRET(SKI_TOK_ELSE);
 }
 "while" { MEMBER_NAME_AFTER_DOT();
     while_kind kind = classify_while();
@@ -2122,13 +2122,13 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         pending_do_while_paren = true;
         pending_do_while_skip = true;
     } else {
-        start_header_context(SKEIN_TOK_WHILE);
+        start_header_context(SKI_TOK_WHILE);
     }
-    YYRET(SKEIN_TOK_WHILE);
+    YYRET(SKI_TOK_WHILE);
 }
 "do" { MEMBER_NAME_AFTER_DOT();
     do_stack.push_back(indent_count);
-    YYRET(SKEIN_TOK_DO);
+    YYRET(SKI_TOK_DO);
 }
 "for" { MEMBER_NAME_AFTER_DOT();
     if (!declaration_header) {
@@ -2138,35 +2138,35 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         pending_for_paren = true;
         pending_for_skip = true;
     }
-    YYRET(SKEIN_TOK_FOR);
+    YYRET(SKI_TOK_FOR);
 }
 "struct" { MEMBER_NAME_AFTER_DOT();
     if (last_token != '.') {
-        pending_decl_kind = SKEIN_TOK_STRUCT;
+        pending_decl_kind = SKI_TOK_STRUCT;
         pending_decl_skip = true;
     }
-    YYRET(SKEIN_TOK_STRUCT);
+    YYRET(SKI_TOK_STRUCT);
 }
 "extern" { MEMBER_NAME_AFTER_DOT();
     if (last_token != '.') {
-        pending_decl_kind = SKEIN_TOK_EXTERN;
+        pending_decl_kind = SKI_TOK_EXTERN;
         pending_decl_skip = true;
     }
-    YYRET(SKEIN_TOK_EXTERN);
+    YYRET(SKI_TOK_EXTERN);
 }
 "enum" { MEMBER_NAME_AFTER_DOT();
     if (last_token != '.') {
-        pending_decl_kind = SKEIN_TOK_ENUM;
+        pending_decl_kind = SKI_TOK_ENUM;
         pending_decl_skip = true;
     }
-    YYRET(SKEIN_TOK_ENUM);
+    YYRET(SKI_TOK_ENUM);
 }
 "impl" { MEMBER_NAME_AFTER_DOT();
     if (last_token != '.') {
-        pending_decl_kind = SKEIN_TOK_IMPL;
+        pending_decl_kind = SKI_TOK_IMPL;
         pending_decl_skip = true;
     }
-    YYRET(SKEIN_TOK_IMPL);
+    YYRET(SKI_TOK_IMPL);
 }
 "ref"/"!" { MACRO_CALLEE_NAME(); }
 "ref"/[ \t]*"as"[^A-Za-z0-9_] {
@@ -2189,8 +2189,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
   }
 "weak" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "switch" { MEMBER_NAME_AFTER_DOT();
-    start_header_context(SKEIN_TOK_SWITCH);
-    YYRET(SKEIN_TOK_SWITCH);
+    start_header_context(SKI_TOK_SWITCH);
+    YYRET(SKI_TOK_SWITCH);
 }
 "match" { MEMBER_NAME_AFTER_DOT();
     if (last_token != '.') {
@@ -2203,37 +2203,37 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         pending_match_paren = true;
         pending_match_skip = true;
     }
-    YYRET(SKEIN_TOK_MATCH);
+    YYRET(SKI_TOK_MATCH);
 }
-"case" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_CASE); }
-"default" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_DEFAULT); }
-"let" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_LET); }
-"const" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_CONST); }
+"case" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_CASE); }
+"default" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_DEFAULT); }
+"let" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_LET); }
+"const" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_CONST); }
 "func" { MEMBER_NAME_AFTER_DOT();
     if (func_signature_indents.empty() ||
         func_signature_indents.back() < indent_count)
         func_signature_indents.push_back(indent_count);
-    YYRET(SKEIN_TOK_FUNC);
+    YYRET(SKI_TOK_FUNC);
 }
 "macro" { MEMBER_NAME_AFTER_DOT();
     if (last_token != '.') {
-        pending_decl_kind = SKEIN_TOK_MACRO;
+        pending_decl_kind = SKI_TOK_MACRO;
         pending_decl_skip = true;
     }
-    YYRET(SKEIN_TOK_MACRO);
+    YYRET(SKI_TOK_MACRO);
 }
  /* `postfix` is a contextual macro modifier.  The trailing context makes it a
   * keyword only directly before `macro`; otherwise it remains an ordinary
   * identifier through the generic NAME rule. */
 "postfix"/[ \t]*"macro" {
     MEMBER_NAME_AFTER_DOT();
-    YYRET(SKEIN_TOK_POSTFIX_KW);
+    YYRET(SKI_TOK_POSTFIX_KW);
 }
-"yield" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_YIELD); }
+"yield" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_YIELD); }
 "launch"/"!" { MACRO_CALLEE_NAME(); }
 "launch"/[ \t]*{TASK_KEYWORD_NEXT} {
     MEMBER_NAME_AFTER_DOT();
-    YYRET(contextual_task_token(SKEIN_TOK_LAUNCH));
+    YYRET(contextual_task_token(SKI_TOK_LAUNCH));
 }
 "launch" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "wait"/"!" { MACRO_CALLEE_OR_POSTFIX_NAME(); }
@@ -2241,26 +2241,26 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 "await"/"!" { MACRO_CALLEE_NAME(); }
 "await"/[ \t]*{TASK_KEYWORD_NEXT} {
     MEMBER_NAME_AFTER_DOT();
-    YYRET(contextual_task_token(SKEIN_TOK_AWAIT));
+    YYRET(contextual_task_token(SKI_TOK_AWAIT));
 }
 "await" {
     MEMBER_NAME_AFTER_DOT();
     YYRET(contextual_name_token());
 }
-"defer" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_DEFER); }
+"defer" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_DEFER); }
 "include" {
     MEMBER_NAME_AFTER_DOT();
     if (statement_start_token(last_token))
-        YYRET(SKEIN_TOK_INCLUDE);
+        YYRET(SKI_TOK_INCLUDE);
     int tok = make_name_token(yytext, yyleng);
     if (tok == 0)
         return 0;
     note_for_name_token();
     YYRET(tok);
 }
-"return" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_RETURN); }
-"break" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_BREAK); }
-"continue" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_CONTINUE); }
+"return" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_RETURN); }
+"break" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_BREAK); }
+"continue" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_CONTINUE); }
 "fail"/"!" { MACRO_CALLEE_OR_POSTFIX_NAME(); }
 "fail" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "is"/"!" { MACRO_CALLEE_NAME(); }
@@ -2278,27 +2278,27 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
   }
 "is"/[ \t]*\( {
     MEMBER_NAME_AFTER_DOT();
-    if (expression_end_token(last_token) || last_token == SKEIN_TOK_CASE ||
+    if (expression_end_token(last_token) || last_token == SKI_TOK_CASE ||
         last_token == '|')
-        YYRET(SKEIN_TOK_IS);
+        YYRET(SKI_TOK_IS);
     YYRET(contextual_name_token());
   }
 "is" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
-"goto" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_GOTO); }
+"goto" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_GOTO); }
 "on"/[ \t]*"error" {
     MEMBER_NAME_AFTER_DOT();
     if (expression_end_token(last_token)) {
         pending_on_error_args = true;
-        YYRET(SKEIN_TOK_ON);
+        YYRET(SKI_TOK_ON);
     }
     YYRET(contextual_name_token());
   }
 "on" { MEMBER_NAME_AFTER_DOT(); YYRET(contextual_name_token()); }
 "error" {
     MEMBER_NAME_AFTER_DOT();
-    if (last_token == SKEIN_TOK_ON) {
+    if (last_token == SKI_TOK_ON) {
         pending_on_error_args = true;
-        YYRET(SKEIN_TOK_ERROR);
+        YYRET(SKI_TOK_ERROR);
     }
     YYRET(contextual_name_token());
   }
@@ -2310,7 +2310,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     MEMBER_NAME_AFTER_DOT();
     note_contextual_declaration_name(yytext, yyleng);
     if (statement_start_token(last_token))
-        YYRET(SKEIN_TOK_PACKAGE);
+        YYRET(SKI_TOK_PACKAGE);
     int tok = make_name_token(yytext, yyleng);
     if (tok == 0)
         return 0;
@@ -2320,7 +2320,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 "import" {
     MEMBER_NAME_AFTER_DOT();
     if (statement_start_token(last_token))
-        YYRET(SKEIN_TOK_IMPORT);
+        YYRET(SKI_TOK_IMPORT);
     int tok = make_name_token(yytext, yyleng);
     if (tok == 0)
         return 0;
@@ -2330,20 +2330,20 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 "as" {
     MEMBER_NAME_AFTER_DOT();
     if (expression_end_token(last_token))
-        YYRET(SKEIN_TOK_AS);
+        YYRET(SKI_TOK_AS);
     YYRET(contextual_name_token());
   }
-"null" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_NULLVAL); }
-"true" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_TRUE); }
-"false" { MEMBER_NAME_AFTER_DOT(); YYRET(SKEIN_TOK_FALSE); }
+"null" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_NULLVAL); }
+"true" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_TRUE); }
+"false" { MEMBER_NAME_AFTER_DOT(); YYRET(SKI_TOK_FALSE); }
 
     /* Ordinary builtins, including list/dict, are prelude values. */
-"int" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_int; YYRET(SKEIN_TOK_BUILTIN); }
-"float" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_float; YYRET(SKEIN_TOK_BUILTIN); }
-"bool" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_bool; YYRET(SKEIN_TOK_BUILTIN); }
-"str" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_str; YYRET(SKEIN_TOK_BUILTIN); }
-"char" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_char; YYRET(SKEIN_TOK_BUILTIN); }
-"byte" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_byte; YYRET(SKEIN_TOK_BUILTIN); }
+"int" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_int; YYRET(SKI_TOK_BUILTIN); }
+"float" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_float; YYRET(SKI_TOK_BUILTIN); }
+"bool" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_bool; YYRET(SKI_TOK_BUILTIN); }
+"str" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_str; YYRET(SKI_TOK_BUILTIN); }
+"char" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_char; YYRET(SKI_TOK_BUILTIN); }
+"byte" { MEMBER_NAME_AFTER_DOT(); yylval.fn = B_byte; YYRET(SKI_TOK_BUILTIN); }
     /* Type introspection names are prelude values in std.type, not keywords. */
 
 <INITIAL>{ASCII_NAME}[ \t]*":" {
@@ -2364,7 +2364,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     int tok = make_name_token(yytext, name_len);
     if (tok == 0)
         return 0;
-    YYRET(SKEIN_TOK_LABEL);
+    YYRET(SKI_TOK_LABEL);
 }
 
 <INITIAL>{UNICODE_NAME}[ \t]*":" {
@@ -2385,13 +2385,13 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     int tok = make_name_token(yytext, name_len);
     if (tok == 0)
         return 0;
-    YYRET(SKEIN_TOK_LABEL);
+    YYRET(SKI_TOK_LABEL);
 }
 
 "type"/"(" {
     MEMBER_NAME_AFTER_DOT();
     if (macro_arg_depth > 0)
-        YYRET(SKEIN_TOK_TYPE_ARG_MARK);
+        YYRET(SKI_TOK_TYPE_ARG_MARK);
     int tok = make_name_token(yytext, yyleng);
     if (tok == 0)
         return 0;
@@ -2400,8 +2400,8 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 }
 "type" {
     MEMBER_NAME_AFTER_DOT();
-    if (generic_param_depth > 0 && last_token == SKEIN_TOK_NAME)
-        YYRET(SKEIN_TOK_TYPE_MARK);
+    if (generic_param_depth > 0 && last_token == SKI_TOK_NAME)
+        YYRET(SKI_TOK_TYPE_MARK);
     int tok = make_name_token(yytext, yyleng);
     if (tok == 0)
         return 0;
@@ -2410,13 +2410,13 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
 }
 "proto" {
     MEMBER_NAME_AFTER_DOT();
-    if (generic_param_depth > 0 && last_token == SKEIN_TOK_NAME)
-        YYRET(SKEIN_TOK_PROTO_MARK);
+    if (generic_param_depth > 0 && last_token == SKI_TOK_NAME)
+        YYRET(SKI_TOK_PROTO_MARK);
     if (last_token != '.') {
-        pending_decl_kind = SKEIN_TOK_PROTOCOL;
+        pending_decl_kind = SKI_TOK_PROTOCOL;
         pending_decl_skip = true;
     }
-    YYRET(SKEIN_TOK_PROTOCOL);
+    YYRET(SKI_TOK_PROTOCOL);
 }
  /* A dotted macro path ending in `!` can be a canonical postfix macro callee,
   * for example `expr std.error.catch!(e) { ... }`.  Consume the `!` with the
@@ -2433,7 +2433,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
             diag_scan_rewind(yytext + path.size(), 1);
             yyless((int)(yyleng - 1));
             yylloc.last_column = yylloc.first_column + (int)path.size();
-            YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
+            YYRET(SKI_TOK_POSTFIX_MACRO_NAME);
         }
     }
     diag_scan_rewind(yytext + first_len, yyleng - first_len);
@@ -2460,7 +2460,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
             diag_scan_rewind(yytext + path.size(), 1);
             yyless((int)(yyleng - 1));
             yylloc.last_column = yylloc.first_column + (int)path.size();
-            YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
+            YYRET(SKI_TOK_POSTFIX_MACRO_NAME);
         }
     }
     diag_scan_rewind(yytext + first_len, yyleng - first_len);
@@ -2487,10 +2487,10 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     int tok = contextual_name_token();
     if (tok == 0)
         return 0;
-    if (tok == SKEIN_TOK_NAME && yylval.str &&
+    if (tok == SKI_TOK_NAME && yylval.str &&
         expression_end_token(last_token) &&
         macro_name_is_defined(yylval.str))
-        YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
+        YYRET(SKI_TOK_POSTFIX_MACRO_NAME);
     YYRET(tok);
 }
 
@@ -2512,10 +2512,10 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     int tok = contextual_name_token();
     if (tok == 0)
         return 0;
-    if (tok == SKEIN_TOK_NAME && yylval.str &&
+    if (tok == SKI_TOK_NAME && yylval.str &&
         expression_end_token(last_token) &&
         macro_name_is_defined(yylval.str))
-        YYRET(SKEIN_TOK_POSTFIX_MACRO_NAME);
+        YYRET(SKI_TOK_POSTFIX_MACRO_NAME);
     YYRET(tok);
 }
 
@@ -2565,19 +2565,19 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     diag_report_lexical(g_token_line, g_token_column,
                         "invalid hexadecimal integer literal");
     yylval.i = 0;
-    YYRET(SKEIN_TOK_INT);
+    YYRET(SKI_TOK_INT);
 }
 0[bB][0-9A-Za-z_]* {
     diag_report_lexical(g_token_line, g_token_column,
                         "invalid binary integer literal");
     yylval.i = 0;
-    YYRET(SKEIN_TOK_INT);
+    YYRET(SKI_TOK_INT);
 }
 0[oO][0-9A-Za-z_]* {
     diag_report_lexical(g_token_line, g_token_column,
                         "invalid octal integer literal");
     yylval.i = 0;
-    YYRET(SKEIN_TOK_INT);
+    YYRET(SKI_TOK_INT);
 }
 
 {DIGITS}".." { yyless((int)(yyleng - 2)); YYRET(lex_decimal_integer(yytext, yyleng)); }
@@ -2590,7 +2590,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
     diag_report_lexical(g_token_line, g_token_column,
                         "invalid numeric literal");
     yylval.i = 0;
-    YYRET(SKEIN_TOK_INT);
+    YYRET(SKI_TOK_INT);
 }
 
 "." { YYRET('.'); }
@@ -2627,7 +2627,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
                             "unterminated string literal");
         string_buffer.clear();
         BEGIN(INITIAL);
-        YYRET(SKEIN_TOK_EOL);
+        YYRET(SKI_TOK_EOL);
     }
     <<EOF>> {
         diag_report_lexical(string_start_line, string_start_column,
@@ -2649,7 +2649,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
         }
         std::memcpy(yylval.str, string_buffer.c_str(), len);
         yylval.str[len] = '\0';
-        YYRET(SKEIN_TOK_XSTRING);
+        YYRET(SKI_TOK_XSTRING);
     }
     . {
         append_unescaped(yytext, (int)yyleng);
@@ -2669,7 +2669,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
                             "unterminated character literal");
         char_buffer.clear();
         BEGIN(INITIAL);
-        YYRET(SKEIN_TOK_EOL);
+        YYRET(SKI_TOK_EOL);
     }
     <<EOF>> {
         diag_report_lexical(char_start_line, char_start_column,
@@ -2693,7 +2693,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
             yylval.i = (long long)codepoint;
         }
         char_buffer.clear();
-        YYRET(SKEIN_TOK_CHAR);
+        YYRET(SKI_TOK_CHAR);
     }
     . {
         char_buffer += yytext;
@@ -2716,7 +2716,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
          * parses cannot steal a queued token. */
         if (after_control_body) {
             if (!next_source_line_starts_else())
-                YYRET(SKEIN_TOK_EOL);
+                YYRET(SKI_TOK_EOL);
             /* Otherwise swallow: `else` continues the control statement. */
         } else {
             /*
@@ -2734,7 +2734,7 @@ TYPE_PREFIX_NEXT ([A-Za-z_]|{UTF8_SEQ}|#)
                  !func_signature_indents.empty() || pending_decl_kind != 0))
                 ; /* swallowed: the body brace is scanned next */
             else if (g_show_prompt || do_stack.empty() || do_stack.back() != 0)
-                YYRET(SKEIN_TOK_EOL);
+                YYRET(SKI_TOK_EOL);
         }
     }
 }

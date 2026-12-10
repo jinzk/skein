@@ -132,7 +132,7 @@ def native_extern_policy(tmp):
         tmp,
         "extlib/bind.ski",
         "package bind {\n"
-        '  extern "c" lib sample from ' + skein_string(shim_path) + ' {\n'
+        '  extern "c" lib sample from ' + ski_string(shim_path) + ' {\n'
         "    type Point { x: f64; y: f64; }\n"
         "    func shim_point_sum(p: Point) => f64;\n"
         "  }\n"

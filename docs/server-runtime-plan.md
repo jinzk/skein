@@ -141,7 +141,7 @@ src/builtins/ipc_shared.cpp 私有 native 实现
 lib/std/ipc.ski
 src/builtins/ipc_shared.cpp
 src/builtins/ipc_shared.h
-tests/skein/ipc_shared.ski
+tests/ski/ipc_shared.ski
 tests/cases/stdlib_builtins.py  双进程计数测试
 ```
 
@@ -222,7 +222,7 @@ registry.close_all() -> int
 ```text
 src/builtins/net_registry.cpp
 src/builtins/net_registry.h
-tests/skein/net_registry.ski
+tests/ski/net_registry.ski
 ```
 
 ### 语义
@@ -312,8 +312,8 @@ examples/server/README.md
 ```text
 tests/cases/server_api.py       custom_http1 / custom_tcp_echo smoke
 tests/cases/net.py              raw h2c + h2_session
-tests/skein/net_registry.ski  connection registry
-tests/skein/ipc_shared.ski    POSIX shared_state
+tests/ski/net_registry.ski  connection registry
+tests/ski/ipc_shared.ski    POSIX shared_state
 tests/cases/stdlib_builtins.py  双进程 shared counter
 ```
 

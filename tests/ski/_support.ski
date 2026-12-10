@@ -1,11 +1,11 @@
-// Shared assertions for Skein test files.
+// Shared assertions for Ski test files.
 //
 // Test files must import std before including this file.
 // Successful runs end with a line like:
 //
 //   ok: 29 case(s), 0 skipped
 //
-// The Python harness (tests/harness.py:run_skein) requires that marker so a
+// The Python harness (tests/harness.py:run_ski) requires that marker so a
 // test file that exits early without running anything is reported as a
 // failure instead of passing silently.
 

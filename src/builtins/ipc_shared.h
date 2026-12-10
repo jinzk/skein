@@ -1,5 +1,5 @@
-#ifndef SKEIN_IPC_SHARED_H
-#define SKEIN_IPC_SHARED_H
+#ifndef SKI_IPC_SHARED_H
+#define SKI_IPC_SHARED_H
 
 #include <vector>
 

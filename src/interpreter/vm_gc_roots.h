@@ -1,5 +1,5 @@
-#ifndef SKEIN_VM_GC_ROOTS_H
-#define SKEIN_VM_GC_ROOTS_H
+#ifndef SKI_VM_GC_ROOTS_H
+#define SKI_VM_GC_ROOTS_H
 
 #include "gc_roots.h"
 #include "vm_state.h"

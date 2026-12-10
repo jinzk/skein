@@ -23,9 +23,9 @@ cmake --build build
 JIT 使用仓库内置的 `third_party/asmjit`（固定 1.25.0，版本与来源见
 `third_party/asmjit/VERSION.md`），无需额外安装 asmjit；该版本要求 CMake
 3.24 以上。平台仅支持 64 位 CPU（当前目标 x86-64 / ARM64）；x86-32
-与 arm32 明确不支持。在 Linux / Windows 的 x86-64 上 `SKEIN_ENABLE_JIT`
+与 arm32 明确不支持。在 Linux / Windows 的 x86-64 上 `SKI_ENABLE_JIT`
 默认 ON，普通配置即可编译 JIT；其他受支持的 64 位平台默认 OFF，
-x86-64 可用 `-DSKEIN_ENABLE_JIT=ON` 显式开启（JIT 仅支持 64-bit x86）：
+x86-64 可用 `-DSKI_ENABLE_JIT=ON` 显式开启（JIT 仅支持 64-bit x86）：
 
 ```bash
 cmake -S . -B build -G Ninja
@@ -45,7 +45,7 @@ python3 tools/bench_jit.py --bin ./build/ski --repeats 5 --check
 
 基准脚本在进程内预热后只对工作负载计时，并输出 `SKI_BENCH_MS=`，因此不包含
 进程启动和 JIT 编译时间。工具会先探测目标二进制是否真正进入 JIT；如果构建时
-`SKEIN_ENABLE_JIT=OFF`，会直接报错而不是给出误导性的 1.0x 数据。
+`SKI_ENABLE_JIT=OFF`，会直接报错而不是给出误导性的 1.0x 数据。
 各平台收益见 [roadmap.md](roadmap.md)。
 
 ## 启动性能分析
@@ -99,7 +99,7 @@ python3 tools/startup_profile.py --bin ./build/ski --verbose
 Windows 上可选用 mimalloc 降低小对象分配开销：
 
 ```bash
-cmake -S . -B build -G Ninja -DSKEIN_ENABLE_JIT=ON -DSKEIN_USE_MIMALLOC=ON
+cmake -S . -B build -G Ninja -DSKI_ENABLE_JIT=ON -DSKI_USE_MIMALLOC=ON
 cmake --build build
 ```
 
@@ -110,10 +110,10 @@ Windows（MSYS2 / MinGW）下，构建 `ski` 后会自动把运行时依赖 DLL
 （`libstdc++-6.dll`、`libgcc_s_seh-1.dll`、`libwinpthread-1.dll`、OpenSSL、libuv、
 PCRE2 等）复制到可执行文件所在目录；System32 / SysWOW64 / WinSxS 中的系统 DLL
 不会复制。这样 build 目录可以直接运行或打包，不依赖 MSYS2 的 `PATH`。该行为由
-`SKEIN_COPY_RUNTIME_DLLS`（Windows 上默认 `ON`）控制：
+`SKI_COPY_RUNTIME_DLLS`（Windows 上默认 `ON`）控制：
 
 ```bash
-cmake -S . -B build -DSKEIN_COPY_RUNTIME_DLLS=OFF
+cmake -S . -B build -DSKI_COPY_RUNTIME_DLLS=OFF
 ```
 
 实现见 `tools/copy_windows_dlls.cmake`；无法解析的第三方 DLL 只警告，不中断构建。
@@ -121,7 +121,7 @@ cmake -S . -B build -DSKEIN_COPY_RUNTIME_DLLS=OFF
 只构建 VM 后端（不支持 `--no-vm`）：
 
 ```bash
-cmake -S . -B build-vm-only -G Ninja -DSKEIN_VM_ONLY=ON
+cmake -S . -B build-vm-only -G Ninja -DSKI_VM_ONLY=ON
 cmake --build build-vm-only
 ```
 
@@ -129,7 +129,7 @@ Tensor `f32` / `f64` 连续路径默认启用 AVX2 运行时检测。可关闭�
 kernel，只保留标量实现：
 
 ```bash
-cmake -S . -B build -DSKEIN_SIMD=OFF
+cmake -S . -B build -DSKI_SIMD=OFF
 ```
 
 测试时可用 `SKI_SIMD_LEVEL=scalar` 或 `SKI_SIMD_LEVEL=avx2` 强制选择；
@@ -143,7 +143,7 @@ sudo apt install libuv1-dev libboost-context-dev libpcre2-dev
 
 HTTP/1.1 解析器使用 vendored `llhttp`（`third_party/llhttp`），Unicode 归一化使用 vendored `utf8proc`（`third_party/utf8proc`），密码哈希使用 vendored `libargon2`（`third_party/argon2`），都不需要额外的系统包。
 
-`std.db` 的 SQLite 驱动使用系统 SQLite 3（`SKEIN_ENABLE_SQLITE=ON`，默认），PostgreSQL 驱动使用 libpq（`SKEIN_ENABLE_POSTGRES=ON`，默认），MySQL / MariaDB 驱动使用 MariaDB Connector/C 或 libmysqlclient（`SKEIN_ENABLE_MYSQL=ON`，默认）。找不到某个驱动的头文件或库时只禁用该驱动；全部不可用时 `std.db` 整体禁用。Debian/Ubuntu 可安装 `libsqlite3-dev libpq-dev libmariadb-dev`。
+`std.db` 的 SQLite 驱动使用系统 SQLite 3（`SKI_ENABLE_SQLITE=ON`，默认），PostgreSQL 驱动使用 libpq（`SKI_ENABLE_POSTGRES=ON`，默认），MySQL / MariaDB 驱动使用 MariaDB Connector/C 或 libmysqlclient（`SKI_ENABLE_MYSQL=ON`，默认）。找不到某个驱动的头文件或库时只禁用该驱动；全部不可用时 `std.db` 整体禁用。Debian/Ubuntu 可安装 `libsqlite3-dev libpq-dev libmariadb-dev`。
 
 TLS 是可选模块；启用时需要 OpenSSL 开发文件：
 
@@ -151,18 +151,18 @@ TLS 是可选模块；启用时需要 OpenSSL 开发文件：
 sudo apt install libssl-dev
 ```
 
-没有 OpenSSL 时使用 `-DSKEIN_ENABLE_TLS=OFF`，`std.tls` 和 `https://` 不可用。
+没有 OpenSSL 时使用 `-DSKI_ENABLE_TLS=OFF`，`std.tls` 和 `https://` 不可用。
 
 `std.ffi` 是可选模块，需要 libffi >= 3.3（用于布局校验）；找不到 libffi 时会自动禁用。可以显式关闭：
 
 ```bash
-cmake -S . -B build -G Ninja -DSKEIN_ENABLE_FFI=OFF
+cmake -S . -B build -G Ninja -DSKI_ENABLE_FFI=OFF
 ```
 
 用于验证 native module / plugin ABI 的 MySQL 示例插件是可选的独立目标，默认不构建。需要 MySQL/MariaDB 客户端头文件与库：
 
 ```bash
-cmake -S . -B build -G Ninja -DSKEIN_BUILD_MYSQL_PLUGIN=ON
+cmake -S . -B build -G Ninja -DSKI_BUILD_MYSQL_PLUGIN=ON
 cmake --build build
 ctest --test-dir build -R mysql_plugin_test --output-on-failure
 ```
@@ -175,13 +175,13 @@ tensor 插件 ABI 提供一个可选的 OpenBLAS 测试插件，默认不构建�
 开发文件和 `cblas.h`：
 
 ```bash
-cmake -S . -B build -G Ninja -DSKEIN_BUILD_OPENBLAS_PLUGIN=ON
+cmake -S . -B build -G Ninja -DSKI_BUILD_OPENBLAS_PLUGIN=ON
 cmake --build build
 ```
 
-构建出的 `skein_openblas_plugin` 会被 tensor 测试自动发现；它注册
+构建出的 `ski_openblas_plugin` 会被 tensor 测试自动发现；它注册
 `openblas.matmul` / `openblas.matmul_f32`，用于验证真实 BLAS 通过
-`skein_tensor_plugin` 的调用路径。OpenBLAS 未安装时不要启用该选项；
+`ski_tensor_plugin` 的调用路径。OpenBLAS 未安装时不要启用该选项；
 Windows 下需要与当前 MSYS2 工具链前缀一致的 OpenBLAS（例如 UCRT64 构建使用
 UCRT64 包）。
 
@@ -196,22 +196,22 @@ ctest --test-dir build --output-on-failure
 PostgreSQL 集成测试默认跳过；设置 `SKI_TEST_POSTGRES_DSN` 后会执行：
 
 ```bash
-SKI_TEST_POSTGRES_DSN=postgresql://user:password@127.0.0.1:5432/skein_test \
-  ctest --test-dir build -R skein_tests --output-on-failure
+SKI_TEST_POSTGRES_DSN=postgresql://user:password@127.0.0.1:5432/ski_test \
+  ctest --test-dir build -R ski_tests --output-on-failure
 ```
 
 MySQL / MariaDB 集成测试同理，设置 `SKI_TEST_MYSQL_DSN`：
 
 ```bash
-SKI_TEST_MYSQL_DSN=mysql://user:password@127.0.0.1:3306/skein_test \
-  ctest --test-dir build -R skein_tests --output-on-failure
+SKI_TEST_MYSQL_DSN=mysql://user:password@127.0.0.1:3306/ski_test \
+  ctest --test-dir build -R ski_tests --output-on-failure
 ```
 
 Redis / Valkey `std.cache` 集成测试通过 `SKI_TEST_REDIS_DSN` 显式启用：
 
 ```bash
 SKI_TEST_REDIS_DSN=redis://127.0.0.1:6379 \
-  ctest --test-dir build -R skein_tests --output-on-failure
+  ctest --test-dir build -R ski_tests --output-on-failure
 ```
 
 `.github/workflows/ci.yml` 的 Linux job 会自动启动 PostgreSQL、MySQL 和
@@ -239,7 +239,7 @@ python3 tools/check_vm_fallback.py --bin ./build/ski --check
 ASan/UBSan 构建：
 
 ```bash
-cmake -S . -B build-asan -G Ninja -DSKEIN_SANITIZE=ON
+cmake -S . -B build-asan -G Ninja -DSKI_SANITIZE=ON
 cmake --build build-asan
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 \
   SKI_TEST_TIMEOUT=120 \
@@ -248,9 +248,9 @@ ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 \
 
 sanitize 构建会把 Python 套件按模块分成 ASan/UBSan 分片和 LSan 分片；
 `-j 6`（或接近 CPU 核数）可让 AST/VM/LSan 三组并行，避免整份套件串行跑三遍。
-只需要 leak 检查时可以单独运行 `-R skein_vm_lsan_tests_shard`。
+只需要 leak 检查时可以单独运行 `-R ski_vm_lsan_tests_shard`。
 
-Windows（MSYS2/MinGW）的 GCC 不提供 `libasan`，`SKEIN_SANITIZE` 无法链接；
+Windows（MSYS2/MinGW）的 GCC 不提供 `libasan`，`SKI_SANITIZE` 无法链接；
 `tools/check_all.sh` 会自动探测并跳过 ASan 阶段。Windows 可执行文件预留
 16 MiB 主线程栈，让解释器的递归深度限制先于系统栈溢出触发。
 
@@ -262,10 +262,10 @@ task / generator 的 fiber 栈默认 1 MiB，带 guard page，栈按线程复用
 栈即将耗尽时会在挂起点报 `fiber_stack` 错误；越过 guard page 会立即崩溃。
 AST 参考后端的调用深度可用 `SKI_MAX_CALL_DEPTH` 调整（sanitizer 测试使用 128）。
 
-TSan 构建（不能与 `SKEIN_SANITIZE` 同时启用）：
+TSan 构建（不能与 `SKI_SANITIZE` 同时启用）：
 
 ```bash
-cmake -S . -B build-tsan -G Ninja -DSKEIN_TSAN=ON
+cmake -S . -B build-tsan -G Ninja -DSKI_TSAN=ON
 cmake --build build-tsan
 TSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-tsan \
   -R 'thread_tsan|net_tsan' --output-on-failure
@@ -305,7 +305,7 @@ cmake --build build
 build\ski.exe
 ```
 
-Windows 构建需要 MSYS2 中的 MinGW-w64 GCC、CMake、Bison、Flex、libuv、PCRE2 和 Boost.Context。可选安装 `mingw-w64-ucrt-x86_64-mimalloc`，并用 `-DSKEIN_USE_MIMALLOC=ON` 降低分配密集型负载的开销。平台相关代码集中在 `platform_win.cpp`：
+Windows 构建需要 MSYS2 中的 MinGW-w64 GCC、CMake、Bison、Flex、libuv、PCRE2 和 Boost.Context。可选安装 `mingw-w64-ucrt-x86_64-mimalloc`，并用 `-DSKI_USE_MIMALLOC=ON` 降低分配密集型负载的开销。平台相关代码集中在 `platform_win.cpp`：
 
 - 设置控制台输入输出代码页为 UTF-8；
 - 命令行参数通过 `GetCommandLineW` / `CommandLineToArgvW` 转换为 UTF-8，脚本路径和 `-I` / `--package-path` 支持中文路径；

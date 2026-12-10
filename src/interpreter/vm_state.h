@@ -1,5 +1,5 @@
-#ifndef SKEIN_VM_STATE_H
-#define SKEIN_VM_STATE_H
+#ifndef SKI_VM_STATE_H
+#define SKI_VM_STATE_H
 
 #include "bytecode.h"
 #include "valuetype.h"
@@ -29,7 +29,7 @@ struct handler_state {
 };
 
 struct defer_record {
-    std::shared_ptr<const skein::bc::Proto> proto;
+    std::shared_ptr<const ski::bc::Proto> proto;
     std::vector<std::shared_ptr<struct upvalue_cell>> upvalues;
 };
 
@@ -58,7 +58,7 @@ struct NameCacheSlot {
  * or suspension points, so the saved vectors are usually empty.
  */
 struct SavedVmState {
-    const skein::bc::Proto *proto = nullptr;
+    const ski::bc::Proto *proto = nullptr;
     size_t pc = 0;
     size_t scope_mark = 0;
     size_t frame_stack_base = 0;

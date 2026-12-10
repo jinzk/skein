@@ -1,5 +1,5 @@
-#ifndef SKEIN_OS_INFO_BUILTIN_H
-#define SKEIN_OS_INFO_BUILTIN_H
+#ifndef SKI_OS_INFO_BUILTIN_H
+#define SKI_OS_INFO_BUILTIN_H
 
 #include <string>
 

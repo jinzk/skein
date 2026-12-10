@@ -13,7 +13,7 @@
 
 namespace {
 
-using skein::ast_analysis::AstWalkAction;
+using ski::ast_analysis::AstWalkAction;
 
 struct label_control_ref {
     bool is_break = false;
@@ -24,7 +24,7 @@ struct label_control_ref {
 
 struct enclosing_label_target {
     std::string name;
-    skein::labels::TargetInfo target;
+    ski::labels::TargetInfo target;
 };
 
 struct label_check_state {
@@ -34,7 +34,7 @@ struct label_check_state {
     int error_line = 0;
     int error_column = 0;
     std::string error;
-    std::unordered_map<std::string, skein::labels::LabelInfo> labels;
+    std::unordered_map<std::string, ski::labels::LabelInfo> labels;
     std::vector<enclosing_label_target> enclosing_targets;
     std::vector<label_control_ref> unresolved_controls;
     std::unordered_set<std::string> used;
@@ -65,8 +65,8 @@ static AstWalkAction enter_label_node(label_check_state &state,
             if (name.empty())
                 return AstWalkAction::Continue;
 
-            skein::labels::LabelInfo info =
-                skein::labels::label_info(node);
+            ski::labels::LabelInfo info =
+                ski::labels::label_info(node);
             if (state.labels.count(name)) {
                 if (!state.duplicate) {
                     state.duplicate = true;
@@ -112,7 +112,7 @@ static AstWalkAction enter_label_node(label_check_state &state,
                 const enclosing_label_target &target =
                     state.enclosing_targets[i - 1];
                 if (target.name == label &&
-                    skein::labels::accepts(target.target, is_break)) {
+                    ski::labels::accepts(target.target, is_break)) {
                     found = true;
                     break;
                 }
@@ -141,7 +141,7 @@ static void leave_label_node(label_check_state &state,
 
 } // namespace
 
-void skein_check_function_labels(struct function_code *code,
+void ski_check_function_labels(struct function_code *code,
                                  struct ast *body) {
     if (!code || !body)
         return;
@@ -155,7 +155,7 @@ void skein_check_function_labels(struct function_code *code,
     auto leave = [&](const struct ast *node) {
         leave_label_node(state, node);
     };
-    skein::ast_analysis::walk_ast(body, enter, leave);
+    ski::ast_analysis::walk_ast(body, enter, leave);
 
     if (state.duplicate || state.goto_in_generator) {
         diag_set_location(state.error_line, state.error_column);
@@ -167,7 +167,7 @@ void skein_check_function_labels(struct function_code *code,
         const label_control_ref &ref = state.unresolved_controls.front();
         bool exists = state.labels.contains(ref.name);
         std::string message =
-            skein::labels::target_error(ref.is_break, ref.name, exists);
+            ski::labels::target_error(ref.is_break, ref.name, exists);
         diag_set_location(ref.line, ref.column);
         yyerror("%s", message.c_str());
         return;

@@ -2,7 +2,7 @@
 """Integration tests for the optional MySQL native plugin example.
 
 The no-server checks validate the native module ABI itself (load, constants,
-errors, unload) and the source-native module packaging path (`skein get` /
+errors, unload) and the source-native module packaging path (`ski get` /
 `ski build` / `std.module.native`).  When SKI_TEST_MYSQL_* is set, the
 wrapper is also exercised against a real MySQL/MariaDB server.
 """
@@ -18,11 +18,11 @@ PLUGIN = os.path.abspath(sys.argv[2])
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MODULE_ROOT = os.path.join(ROOT, "examples", "mysql")
 WRAPPER = os.path.join(MODULE_ROOT, "api", "mysql.ski")
-MODULE_PATH = "skein.examples/mysql"
+MODULE_PATH = "ski.examples/mysql"
 MODULE_TAG = "v0.1.0"
 
 
-def skein_string(value):
+def ski_string(value):
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
 
@@ -113,8 +113,8 @@ def test_abi():
     check(
         "mysql plugin argument error",
         "import std;\n"
-        f"std.native.load({skein_string(os.path.abspath(PLUGIN))});\n"
-        "import skein.mysql as native;\n"
+        f"std.native.load({ski_string(os.path.abspath(PLUGIN))});\n"
+        "import ski.mysql as native;\n"
         "native.connect(1, 2, 3, 4) on error(e) {\n"
         "  std.console.write_line(std.error.kind(e));\n"
         "  std.error.recover!(null);\n"
@@ -124,8 +124,8 @@ def test_abi():
     check(
         "mysql plugin async export",
         "import std;\n"
-        f"std.native.load({skein_string(os.path.abspath(PLUGIN))});\n"
-        "import skein.mysql as native;\n"
+        f"std.native.load({ski_string(os.path.abspath(PLUGIN))});\n"
+        "import ski.mysql as native;\n"
         "native.query_async(1) on error(e) {\n"
         "  std.console.write_line(std.error.kind(e));\n"
         "  std.error.recover!(null);\n"
@@ -137,7 +137,7 @@ def test_abi():
         "import std;\n"
         "import mysql;\n"
         "std.console.write_line(mysql.VERSION);\n"
-        'std.native.unload("skein.mysql");\n'
+        'std.native.unload("ski.mysql");\n'
         "std.console.write_line(mysql.library_version());\n",
         stdout="0.1.0",
     )
@@ -170,10 +170,10 @@ def integration_config():
 
 def test_integration(config):
     connect_args = ", ".join([
-        skein_string(config["host"]),
-        skein_string(config["user"]),
-        skein_string(config["password"]),
-        skein_string(config["database"]),
+        ski_string(config["host"]),
+        ski_string(config["user"]),
+        ski_string(config["password"]),
+        ski_string(config["database"]),
         str(config["port"]),
     ])
     source = (
@@ -181,18 +181,18 @@ def test_integration(config):
         "import mysql;\n"
         f"let c = mysql.connect({connect_args});\n"
         "std.console.write_line(c.ping());\n"
-        "c.execute(\"DROP TABLE IF EXISTS skein_plugin_test\");\n"
-        "c.execute(\"CREATE TABLE skein_plugin_test ("
+        "c.execute(\"DROP TABLE IF EXISTS ski_plugin_test\");\n"
+        "c.execute(\"CREATE TABLE ski_plugin_test ("
         "id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(64), "
         "note VARCHAR(64), payload BLOB) CHARACTER SET utf8mb4\");\n"
         "let quoted = c.quote(\"O'Reilly\");\n"
-        "c.execute(\"INSERT INTO skein_plugin_test (name, note, payload) "
+        "c.execute(\"INSERT INTO ski_plugin_test (name, note, payload) "
         "VALUES ('\" + quoted + \"', NULL, X'0102FF')\");\n"
         "std.console.write_line(c.affected_rows());\n"
         "std.console.write_line(c.insert_id());\n"
         "let r = c.query(\"SELECT id, name, note, payload "
-        "FROM skein_plugin_test\");\n"
-        "std.native.unload(\"skein.mysql\");\n"
+        "FROM ski_plugin_test\");\n"
+        "std.native.unload(\"ski.mysql\");\n"
         "std.console.write_line(r.fields());\n"
         "std.console.write_line(r.count());\n"
         "let rows = r.rows();\n"
@@ -209,7 +209,7 @@ def test_integration(config):
         "let ar = mysql.wrap_result(at);\n"
         "std.console.write_line(ar.rows()[0][\"answer\"]);\n"
         "ar.close();\n"
-        "let failed = launch c.query_async(\"SELECT * FROM skein_missing_table\");\n"
+        "let failed = launch c.query_async(\"SELECT * FROM ski_missing_table\");\n"
         "let caught = std.task.catch(failed).wait();\n"
         "std.console.write_line(std.result.is_err(caught));\n"
         "std.console.write_line(c.last_error() != \"\");\n"
@@ -217,12 +217,12 @@ def test_integration(config):
         "std.task.cancel(cancelled);\n"
         "let ccaught = std.task.catch(cancelled).wait();\n"
         "std.console.write_line(std.result.is_err(ccaught));\n"
-        "c.execute(\"SELECT * FROM skein_missing_table\") on error(e) {\n"
+        "c.execute(\"SELECT * FROM ski_missing_table\") on error(e) {\n"
         "  std.console.write_line(std.error.kind(e));\n"
         "  std.error.recover!(null);\n"
         "};\n"
         "std.console.write_line(c.last_error() != \"\");\n"
-        "c.execute(\"DROP TABLE skein_plugin_test\");\n"
+        "c.execute(\"DROP TABLE ski_plugin_test\");\n"
         "r.close();\n"
         "c.close();\n"
     )
@@ -238,13 +238,13 @@ def test_integration(config):
 
 
 def test_vendored_abi_header():
-    with open(os.path.join(ROOT, "src", "runtime", "skein_module.h"),
+    with open(os.path.join(ROOT, "src", "runtime", "ski_module.h"),
               encoding="utf-8") as handle:
         expected = handle.read()
-    with open(os.path.join(MODULE_ROOT, "native", "skein_module.h"),
+    with open(os.path.join(MODULE_ROOT, "native", "ski_module.h"),
               encoding="utf-8") as handle:
         actual = handle.read()
-    assert actual == expected, "examples/mysql/native/skein_module.h is stale"
+    assert actual == expected, "examples/mysql/native/ski_module.h is stale"
 
 
 def test_source_module():
@@ -259,7 +259,7 @@ def test_source_module():
         shutil.copytree(MODULE_ROOT, repo)
 
         # CMake may discover headers in a non-default include directory.  Add
-        # a source-local shim so `skein build` uses the same client headers.
+        # a source-local shim so `ski build` uses the same client headers.
         include_dir = os.environ.get("SKI_TEST_MYSQL_INCLUDE_DIR", "")
         if include_dir:
             shim_dir = os.path.join(repo, "native", "include", "mysql")
@@ -287,7 +287,7 @@ def test_source_module():
 
         git("init", "-q")
         git("config", "user.email", "test@example.com")
-        git("config", "user.name", "Skein Test")
+        git("config", "user.name", "Ski Test")
         git("add", "-A")
         git("commit", "-qm", "initial")
         git("tag", MODULE_TAG)
@@ -319,7 +319,7 @@ def test_source_module():
         main = os.path.join(project, "main.ski")
         with open(main, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(
-                'import std;\nimport "skein.examples/mysql" as mysql;\n'
+                'import std;\nimport "ski.examples/mysql" as mysql;\n'
                 "std.console.write_line(mysql.VERSION);\n"
                 'std.console.write_line(mysql.library_version() != "");\n'
                 "std.console.write_line(mysql.wrap_result != null);\n"

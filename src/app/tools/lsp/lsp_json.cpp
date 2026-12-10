@@ -6,7 +6,7 @@
 #include "json.h"
 #include "valuetype.h"
 
-namespace skein {
+namespace ski {
 namespace lsp {
 namespace json {
 
@@ -84,4 +84,4 @@ std::string stringify(const struct value_t *value, std::string &error) {
 
 } // namespace json
 } // namespace lsp
-} // namespace skein
+} // namespace ski

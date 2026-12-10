@@ -199,7 +199,7 @@ static struct value_t *invoke_function_body(
 
         if (sl->has_pattern) {
             std::vector<pattern_binding> bindings;
-            ParamPatternResult native = skein_vm_match_parameter_pattern(
+            ParamPatternResult native = ski_vm_match_parameter_pattern(
                 def, i, sym->val, bindings);
             bool matched = false;
             if (native == ParamPatternResult::Unsupported) {
@@ -247,8 +247,8 @@ static struct value_t *invoke_function_body(
     int saved_handler_depth = eval_ctx().handler_depth;
     eval_ctx().handler_depth = 0;
     struct value_t *body_ret = NULL;
-    if (!skein_vm_try_execute_function_body(def, body_ret)) {
-        if (skein_vm_function_had_semantic_error(def->code.get())) {
+    if (!ski_vm_try_execute_function_body(def, body_ret)) {
+        if (ski_vm_function_had_semantic_error(def->code.get())) {
             body_ret = NULL;
         } else {
             struct ast *body_ast = function_body_ast(def->code.get());
@@ -348,7 +348,7 @@ static bool fill_default_arguments(
                 free_args(args);
                 return false;
             }
-            if (!skein_vm_try_eval_default(def, i, v)) {
+            if (!ski_vm_try_eval_default(def, i, v)) {
                 struct ast *default_ast = symlist_default_ast(sl);
                 if (!default_ast) {
                     yyerror("function %s cannot evaluate default "
@@ -404,7 +404,7 @@ static struct value_t *invoke_value(
     }
 
     if (callee->type == T_builtin) {
-        struct skein_context *ctx = skein_context_current();
+        struct ski_context *ctx = ski_context_current();
         struct value_t *ret = NULL;
         if (!ctx || !ctx->call_builtin) {
             yyerror("runtime is not initialized");
@@ -436,7 +436,7 @@ static struct value_t *invoke_value(
         return ret;
     }
 
-#ifdef SKEIN_ENABLE_JIT
+#ifdef SKI_ENABLE_JIT
     /*
      * The generic evaluator path (builtin callbacks, map/filter/sort/compose,
      * task bodies) bypasses the VM fast-call bridge.  Try the JIT first so
@@ -446,7 +446,7 @@ static struct value_t *invoke_value(
         private_package_guard private_guard(
             private_package_from_callee(callee));
         value_t *jit_result = nullptr;
-        if (skein_vm_try_jit_call_args(callee, args, &jit_result))
+        if (ski_vm_try_jit_call_args(callee, args, &jit_result))
             return jit_result;
     }
 #endif
@@ -562,7 +562,7 @@ static struct value_t *invoke_value(
     }
 
     if (def->code->is_generator) {
-        if (!skein_vm_prepare_generator_body(def)) {
+        if (!ski_vm_prepare_generator_body(def)) {
             free_args(args);
             return NULL;
         }
@@ -591,7 +591,7 @@ static struct value_t *invoke_value(
 static struct value_t *invoke_value_raw(
     struct value_t *callee, std::vector<struct value_t *> &args) {
     if (callee && callee->type == T_builtin) {
-        struct skein_context *ctx = skein_context_current();
+        struct ski_context *ctx = ski_context_current();
         struct value_t *ret = NULL;
         if (!ctx || !ctx->call_builtin_raw) {
             yyerror("runtime is not initialized");

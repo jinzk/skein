@@ -226,7 +226,7 @@ std::string thread_cwd() {
     fs::path path = fs::current_path(error);
     if (error)
         return std::string();
-    return skein::path_to_utf8(path);
+    return ski::path_to_utf8(path);
 }
 
 const std::string &thread_cwd_override() {
@@ -236,7 +236,7 @@ const std::string &thread_cwd_override() {
 bool thread_chdir(const std::string &path, std::string &error) {
     const std::string resolved = thread_resolve_path(path);
     std::error_code fs_error;
-    fs::path target = skein::path_from_utf8(resolved);
+    fs::path target = ski::path_from_utf8(resolved);
     if (!fs::is_directory(target, fs_error) || fs_error) {
         error = fs_error ? fs_error.message() : "not a directory";
         return false;
@@ -248,21 +248,21 @@ bool thread_chdir(const std::string &path, std::string &error) {
     }
     thread_environment &state = environment();
     state.has_cwd = true;
-    state.cwd = skein::path_to_utf8(target.lexically_normal());
+    state.cwd = ski::path_to_utf8(target.lexically_normal());
     return true;
 }
 
 std::string thread_resolve_path(const std::string &path) {
     if (path.empty())
         return path;
-    fs::path value = skein::path_from_utf8(path);
+    fs::path value = ski::path_from_utf8(path);
     if (value.is_absolute())
         return path;
     const std::string base = thread_cwd();
     if (base.empty())
         return path;
-    return skein::path_to_utf8(
-        (skein::path_from_utf8(base) / value).lexically_normal());
+    return ski::path_to_utf8(
+        (ski::path_from_utf8(base) / value).lexically_normal());
 }
 
 namespace {

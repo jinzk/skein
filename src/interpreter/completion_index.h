@@ -1,5 +1,5 @@
-#ifndef SKEIN_COMPLETION_INDEX_H
-#define SKEIN_COMPLETION_INDEX_H
+#ifndef SKI_COMPLETION_INDEX_H
+#define SKI_COMPLETION_INDEX_H
 
 #include <map>
 #include <string>
@@ -7,7 +7,7 @@
 
 struct value_t;
 
-namespace skein {
+namespace ski {
 namespace completion {
 
 struct item {
@@ -42,6 +42,6 @@ void add_runtime_std(index &out, const value_t *root);
 std::vector<item> runtime_value_members(const value_t *value);
 
 }  // namespace completion
-}  // namespace skein
+}  // namespace ski
 
 #endif

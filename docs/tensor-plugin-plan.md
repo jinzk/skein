@@ -76,15 +76,15 @@ registry 提供：
 
 ## 3. 外部 ABI
 
-第二阶段增加独立的 C ABI，不与 `skein_module` / `skein_api` 混用：
+第二阶段增加独立的 C ABI，不与 `ski_module` / `ski_api` 混用：
 
 ```text
-src/runtime/skein_tensor_plugin.h
+src/runtime/ski_tensor_plugin.h
 ```
 
 原则：
 
-- tensor 以 opaque `skein_tensor *` 传递；
+- tensor 以 opaque `ski_tensor *` 传递；
 - 不暴露 `tensor_storage`、`std::shared_ptr` 或 C++ ABI；
 - 访问通过 `dtype` / `rank` / `shape` / `strides` / `data` 函数；
 - 输出通过 `create` 创建，所有权交给 host；
@@ -95,7 +95,7 @@ src/runtime/skein_tensor_plugin.h
 插件描述符：
 
 ```c
-const skein_tensor_plugin *skein_tensor_plugin_descriptor(void);
+const ski_tensor_plugin *ski_tensor_plugin_descriptor(void);
 ```
 
 插件在 `init` 中接收 host API 和注册函数，在 `fini` 中释放自己的资源。
@@ -160,7 +160,7 @@ tensor.abi_mismatch
 
 - `std.tensor.bind` / `call_bound` / `op_close` 已实现；
 - `std.tensor.set_backend` / `clear_backend` / `backend` / `backends` 已实现，支持 `matmul` / `solve` / `inverse` / `det` 的通用和 dtype 专用覆盖；`qr` / `svd` / `cholesky` / `lstsq` / `eigh` / `eigvals` / `eig` 也可通过 backend override 选择分解实现；
-- 可选 OpenBLAS/LAPACK 插件 `tests/native/openblas_plugin.cpp`，通过 `SKEIN_BUILD_OPENBLAS_PLUGIN=ON` 构建为独立共享库；不依赖 Python 测试开关，默认不构建、不加载；
+- 可选 OpenBLAS/LAPACK 插件 `tests/native/openblas_plugin.cpp`，通过 `SKI_BUILD_OPENBLAS_PLUGIN=ON` 构建为独立共享库；不依赖 Python 测试开关，默认不构建、不加载；
 - `linalg.qr` / `linalg.svd` / `linalg.eigh` / `linalg.eigvals` 通过 `qr` / `svd` / `eigh` / `eigvals` op 接入 OpenBLAS 插件；`f32` 使用 `*_f32` op；`eig` 当前提供 f32 / f64。
 - `linalg.least_squares` 在秩亏且 SVD 可用时使用伪逆，否则优先 LAPACK `lstsq` op，最后回退 QR；`linalg.pseudo_inverse` 通过 SVD 组合 API 实现。
 - `linalg.rank` / `linalg.condition_number` 基于 SVD；`linalg.cholesky` / `cholesky_solve` / `logdet` 通过 OpenBLAS/LAPACK `cholesky` op 实现。

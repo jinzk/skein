@@ -13,9 +13,9 @@
 
 namespace {
 
-using skein::repl_ui::completion_context;
-using skein::repl_ui::token_kind;
-using skein::repl_ui::token_span;
+using ski::repl_ui::completion_context;
+using ski::repl_ui::token_kind;
+using ski::repl_ui::token_span;
 
 void require(bool condition, const char *message) {
     if (!condition) {
@@ -36,7 +36,7 @@ const token_span *find(const std::vector<token_span> &spans,
 
 void test_tokens() {
     const std::string line = "let x = \"hi\" // note";
-    const std::vector<token_span> spans = skein::repl_ui::tokenize(line);
+    const std::vector<token_span> spans = ski::repl_ui::tokenize(line);
     require(find(spans, token_kind::keyword, line) != nullptr,
             "keyword token missing");
     require(find(spans, token_kind::string, line) != nullptr,
@@ -46,13 +46,13 @@ void test_tokens() {
 
     const std::string unclosed = "\"unterminated";
     const std::vector<token_span> broken =
-        skein::repl_ui::tokenize(unclosed);
+        ski::repl_ui::tokenize(unclosed);
     require(find(broken, token_kind::error, unclosed) != nullptr,
             "unclosed string should be an error token");
 
     const std::string command = ":load demo.ski";
     const std::vector<token_span> command_spans =
-        skein::repl_ui::tokenize(command);
+        ski::repl_ui::tokenize(command);
     require(command_spans.size() == 1 &&
                 command_spans[0].kind == token_kind::command,
             "REPL command should be one command token");
@@ -60,9 +60,9 @@ void test_tokens() {
 
 void test_render() {
     const std::string line = "let x = 42";
-    require(skein::repl_ui::render(line, false) == line,
+    require(ski::repl_ui::render(line, false) == line,
             "plain render changed the line");
-    const std::string colored = skein::repl_ui::render(line, true);
+    const std::string colored = ski::repl_ui::render(line, true);
     require(colored.find("\x1b[36m") != std::string::npos,
             "keyword color missing");
     require(colored.find("\x1b[33m") != std::string::npos,
@@ -72,58 +72,58 @@ void test_render() {
 }
 
 void test_completion_context() {
-    completion_context ctx = skein::repl_ui::completion_context_at(
+    completion_context ctx = ski::repl_ui::completion_context_at(
         "std.str", 7);
     require(ctx.start == 4, "qualified completion start");
     require(ctx.prefix == "str", "qualified completion prefix");
     require(ctx.qualifier == "std", "qualified completion qualifier");
     require(!ctx.command, "qualified completion should not be a command");
 
-    ctx = skein::repl_ui::completion_context_at("pri", 3);
+    ctx = ski::repl_ui::completion_context_at("pri", 3);
     require(ctx.start == 0 && ctx.prefix == "pri", "bare completion");
     require(ctx.qualifier.empty(), "bare completion should have no qualifier");
 
-    ctx = skein::repl_ui::completion_context_at(":lo", 3);
+    ctx = ski::repl_ui::completion_context_at(":lo", 3);
     require(ctx.command && ctx.start == 0 && ctx.prefix == ":lo",
             "command completion");
 
-    ctx = skein::repl_ui::completion_context_at(":load fi", 8);
+    ctx = ski::repl_ui::completion_context_at(":load fi", 8);
     require(ctx.command && ctx.start == 6 && ctx.prefix == "fi",
             "command argument context");
 
-    ctx = skein::repl_ui::completion_context_at("let x = \"abc", 11);
+    ctx = ski::repl_ui::completion_context_at("let x = \"abc", 11);
     require(ctx.suppressed, "completion inside string should be suppressed");
 
-    ctx = skein::repl_ui::completion_context_at("let x = 1 // note", 18);
+    ctx = ski::repl_ui::completion_context_at("let x = 1 // note", 18);
     require(ctx.suppressed, "completion inside comment should be suppressed");
 }
 
 void test_indentation() {
-    require(skein::repl_ui::indentation(0) == "", "zero indentation");
-    require(skein::repl_ui::indentation(3) == "      ",
+    require(ski::repl_ui::indentation(0) == "", "zero indentation");
+    require(ski::repl_ui::indentation(3) == "      ",
             "three indentation levels");
-    require(skein::repl_ui::indentation(100).size() == 80,
+    require(ski::repl_ui::indentation(100).size() == 80,
             "indentation should be capped");
 
     std::string line = "      value";
     std::size_t cursor = 6;
-    require(skein::repl_ui::dedent_for_closing(line, cursor, '}') == 4,
+    require(ski::repl_ui::dedent_for_closing(line, cursor, '}') == 4,
             "closing brace should dedent");
     require(line == "    value", "dedent should remove two spaces");
 
     line = "    x";
     cursor = 5;
-    require(skein::repl_ui::dedent_for_closing(line, cursor, '}') == 5,
+    require(ski::repl_ui::dedent_for_closing(line, cursor, '}') == 5,
             "closing brace after code should not dedent");
     require(line == "    x", "non-leading code must stay unchanged");
 }
 
 void test_continuation_lines() {
-    require(skein::repl_ui::continues_line("let x = 1 +"),
+    require(ski::repl_ui::continues_line("let x = 1 +"),
             "operator continuation");
-    require(skein::repl_ui::continues_line("foo(a,"),
+    require(ski::repl_ui::continues_line("foo(a,"),
             "comma continuation");
-    require(!skein::repl_ui::continues_line("let x = 1"),
+    require(!ski::repl_ui::continues_line("let x = 1"),
             "plain line should not continue");
 }
 
@@ -134,14 +134,14 @@ void test_path_completions() {
                            .count();
     const fs::path root =
         fs::temp_directory_path() /
-        ("skein-repl-ui-" + std::to_string((long long)stamp));
+        ("ski-repl-ui-" + std::to_string((long long)stamp));
     fs::create_directories(root / "alps");
     std::ofstream(root / "alpha.ski") << "x";
     std::ofstream(root / "alpine.txt") << "x";
 
-    const std::string prefix = skein::path_to_utf8(root / "al");
+    const std::string prefix = ski::path_to_utf8(root / "al");
     const std::vector<std::string> candidates =
-        skein::repl_ui::path_completions(prefix);
+        ski::repl_ui::path_completions(prefix);
     require(candidates.size() == 3, "path completion count");
     require(std::is_sorted(candidates.begin(), candidates.end()),
             "path completions should be sorted");
@@ -155,7 +155,7 @@ void test_path_completions() {
 }
 
 void test_completion_index() {
-    skein::completion::index index;
+    ski::completion::index index;
     index.add_top({"alpha", 6, "variable", false});
     index.add_top({"beta", 6, "variable", false});
     index.add_member("p", {"name", 6, "field", false});
@@ -173,7 +173,7 @@ void test_completion_index() {
 }
 
 void test_completion_popup() {
-    const auto view = skein::repl_ui::format_completion_popup(
+    const auto view = ski::repl_ui::format_completion_popup(
         {"alpha", "alpine", "beta"}, 40, 6, 1);
     require(view.visible_count == 3, "popup should show all candidates");
     require(view.rows.size() >= 5, "popup should have borders and rows");
@@ -188,7 +188,7 @@ void test_completion_popup() {
     for (int i = 0; i < 24; ++i)
         many.push_back("name" + std::to_string(i));
     const auto clipped =
-        skein::repl_ui::format_completion_popup(many, 36, 3, 0);
+        ski::repl_ui::format_completion_popup(many, 36, 3, 0);
     require(clipped.visible_count < many.size(),
             "popup should clip long candidate lists");
     bool more = false;
@@ -199,21 +199,21 @@ void test_completion_popup() {
 
 void test_candidates() {
     std::vector<std::string> candidates = {"std.", "string", "std", "string"};
-    candidates = skein::repl_ui::filter_and_sort(candidates, "st");
+    candidates = ski::repl_ui::filter_and_sort(candidates, "st");
     require(candidates.size() == 3, "filter should remove duplicates");
     require(candidates[0] == "std" && candidates[1] == "std." &&
                 candidates[2] == "string",
             "candidates should be sorted");
 
     const std::string common =
-        skein::repl_ui::common_prefix({"std.", "string"});
+        ski::repl_ui::common_prefix({"std.", "string"});
     require(common == "st", "common prefix");
-    require(skein::repl_ui::common_prefix({}).empty(),
+    require(ski::repl_ui::common_prefix({}).empty(),
             "empty common prefix");
-    require(skein::repl_ui::common_prefix({"\xC3\xA9" "a", "\xC3\xA9" "b"}) ==
+    require(ski::repl_ui::common_prefix({"\xC3\xA9" "a", "\xC3\xA9" "b"}) ==
                 "\xC3\xA9",
             "UTF-8 common prefix");
-    require(skein::repl_ui::common_prefix({"\xC3\xA9", "\xC3\xAA"}).empty(),
+    require(ski::repl_ui::common_prefix({"\xC3\xA9", "\xC3\xAA"}).empty(),
             "common prefix must not split UTF-8");
 }
 

@@ -1,5 +1,5 @@
-#ifndef SKEIN_ENCODING_H
-#define SKEIN_ENCODING_H
+#ifndef SKI_ENCODING_H
+#define SKI_ENCODING_H
 
 #include "valuetype.h"
 

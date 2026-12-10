@@ -49,7 +49,7 @@ bool compare_with_op_cmp(const struct value_t *left,
         yyerror("%s left value is not Comparable", name);
         return false;
     }
-    if (!skein_context_current() || !skein_context_current()->call) {
+    if (!ski_context_current() || !ski_context_current()->call) {
         yyerror("%s requires an interpreter context", name);
         return false;
     }
@@ -58,7 +58,7 @@ bool compare_with_op_cmp(const struct value_t *left,
         newmethodval(dupval(const_cast<struct value_t *>(left)), method);
     if (!callee)
         return false;
-    struct value_t *result = skein_call_function(
+    struct value_t *result = ski_call_function(
         callee, {dupval(const_cast<struct value_t *>(right))});
     freeval(callee);
     if (!result)

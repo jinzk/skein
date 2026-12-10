@@ -1,1 +1,1 @@
-"""Feature test groups for the Skein interpreter."""
+"""Feature test groups for the Ski interpreter."""

@@ -1,6 +1,6 @@
 #include "document_store.h"
 
-namespace skein {
+namespace ski {
 namespace lsp {
 
 lsp_document *document_store::find(const std::string &uri) {
@@ -20,4 +20,4 @@ void document_store::put(const lsp_document &document) {
 void document_store::erase(const std::string &uri) { documents_.erase(uri); }
 
 } // namespace lsp
-} // namespace skein
+} // namespace ski

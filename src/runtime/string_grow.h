@@ -1,5 +1,5 @@
-#ifndef SKEIN_STRING_GROW_H
-#define SKEIN_STRING_GROW_H
+#ifndef SKI_STRING_GROW_H
+#define SKI_STRING_GROW_H
 
 #include <cstddef>
 

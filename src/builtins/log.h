@@ -1,5 +1,5 @@
-#ifndef SKEIN_LOG_H
-#define SKEIN_LOG_H
+#ifndef SKI_LOG_H
+#define SKI_LOG_H
 
 #include <vector>
 

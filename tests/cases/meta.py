@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """std.meta type introspection and protocol conformance.
 
-Pure introspection cases live in tests/skein/meta.ski.  Structural protocol
-facades live in tests/skein/protocol_facade.ski.  Package visibility tests
+Pure introspection cases live in tests/ski/meta.ski.  Structural protocol
+facades live in tests/ski/protocol_facade.ski.  Package visibility tests
 stay here because they need temp modules and CLI diagnostics.
 """
 import os
@@ -12,8 +12,8 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("meta.ski")
-    run_skein("protocol_facade.ski")
+    run_ski("meta.ski")
+    run_ski("protocol_facade.ski")
     check(
         "meta golden output",
         "import std;\n"

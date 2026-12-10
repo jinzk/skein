@@ -1,5 +1,5 @@
-#ifndef SKEIN_RUNTIME_STATE_H
-#define SKEIN_RUNTIME_STATE_H
+#ifndef SKI_RUNTIME_STATE_H
+#define SKI_RUNTIME_STATE_H
 
 #include <csignal>
 #include <memory>

@@ -1,5 +1,5 @@
-#ifndef SKEIN_TENSOR_H_
-#define SKEIN_TENSOR_H_
+#ifndef SKI_TENSOR_H_
+#define SKI_TENSOR_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -43,7 +43,7 @@ std::uint16_t tensor_float_to_half(float value);
 float tensor_bf16_to_float(std::uint16_t value);
 std::uint16_t tensor_float_to_bf16(float value);
 
-/* Structured validation error.  `kind` is the public Skein error kind and
+/* Structured validation error.  `kind` is the public Ski error kind and
  * `message` is the human-readable detail. */
 struct tensor_error {
     std::string kind;

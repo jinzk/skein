@@ -87,14 +87,14 @@ bool getaddrinfo_async(const char *node, const char *service,
     return true;
 }
 
-using async_state = skein_async::state;
-using skein_async::async_complete;
-using skein_async::async_fail;
-using skein_async::async_cancel;
-using skein_async::async_timeout;
-using skein_async::start_async_timeout;
-using skein_async::prepare_async;
-using skein_async::async_timeout_error;
+using async_state = ski_async::state;
+using ski_async::async_complete;
+using ski_async::async_fail;
+using ski_async::async_cancel;
+using ski_async::async_timeout;
+using ski_async::start_async_timeout;
+using ski_async::prepare_async;
+using ski_async::async_timeout_error;
 
 struct net_socket;
 struct accept_async_op;
@@ -815,7 +815,7 @@ value_t *net_tcp_listen(const std::vector<value_t *> &args) {
             reuse_port = ((bool_value_t *)flag)->value;
         }
     }
-    if (reuse_port && !SKEIN_HAS_REUSE_PORT) {
+    if (reuse_port && !SKI_HAS_REUSE_PORT) {
         yyerror("tcp_listen: reuse_port is not supported on this platform");
         return NULL;
     }
@@ -844,7 +844,7 @@ value_t *net_tcp_listen(const std::vector<value_t *> &args) {
     }
 
     unsigned int bind_flags = 0;
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     if (reuse_port)
         bind_flags |= UV_TCP_REUSEPORT;
 #endif
@@ -2482,7 +2482,7 @@ void on_listen_async_resolve(uv_getaddrinfo_t *request, int status,
 
     int last_status = 0;
     unsigned int bind_flags = 0;
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     if (op->reuse_port)
         bind_flags |= UV_TCP_REUSEPORT;
 #endif
@@ -2554,7 +2554,7 @@ value_t *net_tcp_listen_async(const std::vector<value_t *> &args) {
             reuse_port = ((bool_value_t *)flag)->value;
         }
     }
-    if (reuse_port && !SKEIN_HAS_REUSE_PORT) {
+    if (reuse_port && !SKI_HAS_REUSE_PORT) {
         yyerror("tcp_listen_async: reuse_port is not supported on this "
                 "platform");
         return NULL;

@@ -12,7 +12,7 @@
 #include <cstring>
 #include <unordered_set>
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 namespace detail {
 
@@ -1518,4 +1518,4 @@ bool bind_type(const TypeNode *actual, const TypeNode *pattern,
 
 } // namespace detail
 } // namespace typecheck
-} // namespace skein
+} // namespace ski

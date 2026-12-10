@@ -12,6 +12,6 @@ module mysql {
   native {
     sources "native/mysql_module.cpp";
     libs "mysqlclient";
-    output "skein_mysql_module";
+    output "ski_mysql_module";
   }
 }

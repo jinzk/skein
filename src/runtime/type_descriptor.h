@@ -1,5 +1,5 @@
-#ifndef SKEIN_TYPE_DESCRIPTOR_H
-#define SKEIN_TYPE_DESCRIPTOR_H
+#ifndef SKI_TYPE_DESCRIPTOR_H
+#define SKI_TYPE_DESCRIPTOR_H
 
 #include <memory>
 #include <string>

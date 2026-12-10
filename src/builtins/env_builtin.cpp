@@ -108,30 +108,30 @@ static struct value_t *sys_capabilities_value() {
     capabilities_set(caps, "strategy", newstrval("auto"));
     struct list_value_t *strategies = newlistval();
     strategies->payload->items.push_back(newstrval("dispatch"));
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     strategies->payload->items.push_back(newstrval("reuse_port"));
 #endif
     capabilities_set(caps, "strategies", (struct value_t *)strategies);
     capabilities_set(caps, "reuse_port",
-                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+                     newboolval(SKI_HAS_REUSE_PORT != 0));
     capabilities_set(caps, "dispatch", newboolval(true));
     capabilities_set(caps, "http1", newboolval(true));
-#if defined(SKEIN_ENABLE_HTTP2)
+#if defined(SKI_ENABLE_HTTP2)
     capabilities_set(caps, "http2",
-                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+                     newboolval(SKI_HAS_REUSE_PORT != 0));
 #else
     capabilities_set(caps, "http2", newboolval(false));
 #endif
-#if defined(SKEIN_ENABLE_TLS)
+#if defined(SKI_ENABLE_TLS)
     capabilities_set(caps, "tls", newboolval(true));
 #else
     capabilities_set(caps, "tls", newboolval(false));
 #endif
     capabilities_set(caps, "keep_alive", newboolval(true));
     capabilities_set(caps, "stream_request_body",
-                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+                     newboolval(SKI_HAS_REUSE_PORT != 0));
     capabilities_set(caps, "stream_response",
-                     newboolval(SKEIN_HAS_REUSE_PORT != 0));
+                     newboolval(SKI_HAS_REUSE_PORT != 0));
     capabilities_set(caps, "websocket", newboolval(false));
     capabilities_set(caps, "sse", newboolval(false));
     capabilities_set(caps, "raw_socket", newboolval(false));

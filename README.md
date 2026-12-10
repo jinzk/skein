@@ -2,7 +2,7 @@
 
 Ski（ski-lang）是一门动态类型脚本语言，面向数据处理、并发和网络服务。它默认运行在字节码 VM 上（可选 JIT），同时保留 AST 解释器；标准库覆盖文件、网络、编码、容器与模块管理。语法上强调管道、模式匹配和表达式级 `on error`。
 
-> `.ski` 是规范扩展名，`.skein` 继续兼容；C ABI、C++ namespace、内部静态库和 CMake 选项暂时保留 `skein` 前缀，后续按大版本迁移。
+> `.ski` 是规范扩展名，`.skein` 和 `module.skein` 继续兼容；C ABI、C++ namespace、内部静态库和 CMake 选项已完成 `ski` / `SKI` 迁移。
 
 按目标阅读：
 
@@ -48,7 +48,7 @@ Linux / Windows 的 x86-64 默认会编译 JIT，运行时默认启用：
 # 对比纯 VM：SKI_JIT=0 ./build/ski benchmarks/fib_bench.ski
 ```
 
-其他受支持的 64 位平台默认不编译 JIT；x86-64 可用 `-DSKEIN_ENABLE_JIT=ON` 显式开启。
+其他受支持的 64 位平台默认不编译 JIT；x86-64 可用 `-DSKI_ENABLE_JIT=ON` 显式开启。
 
 Windows / MinGW：
 
@@ -529,7 +529,7 @@ src/
                   serialization.*、typeinfo.*、json.*、format.*、encoding.*、unicode.*、
                   unicode_ident.*、stdio_stream.*、runtime_context.*、runtime_error.*、
                   tensor.*、tensor_kernels.*、tensor_ops.*、tensor_simd.*、tensor_linalg.*、
-                  binding_registry.*、builtin_ids.h、skein_module.h
+                  binding_registry.*、builtin_ids.h、ski_module.h
     data/        L1  提交到仓库的生成表：encoding_gb18030_data.inc、
                   encoding_gbk_validity.inc、unicode_ident_data.inc、
                   unicode_quickcheck.inc、unicode_case_data.inc
@@ -553,7 +553,7 @@ src/
 docs/            架构、编码、FFI、Unicode、字节码与 JIT 计划文档
 lib/std/         以 Ski 编写的标准库包（构建时嵌入）
 examples/         各类特性用法示例（当前：mysql/ native module / plugin ABI）
-tests/           自动化回归测试（test_skein.py + cases/ + skein/）
+tests/           自动化回归测试（test_ski.py + cases/ + ski/）
 tools/           生成器与一致性检查脚本
 third_party/     llhttp、utf8proc、asmjit、argon2
 cmake/           构建辅助脚本

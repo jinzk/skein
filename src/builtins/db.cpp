@@ -254,7 +254,7 @@ namespace {
 std::unique_ptr<db_backend> db_create_backend(const std::string &path,
                                               struct value_t *options) {
     if (db_is_postgres_uri(path)) {
-#ifdef SKEIN_ENABLE_POSTGRES
+#ifdef SKI_ENABLE_POSTGRES
         return db_open_postgres(path, options);
 #else
         yyerror("std.db: postgres driver is not enabled in this build");
@@ -262,14 +262,14 @@ std::unique_ptr<db_backend> db_create_backend(const std::string &path,
 #endif
     }
     if (db_is_mysql_uri(path)) {
-#ifdef SKEIN_ENABLE_MYSQL
+#ifdef SKI_ENABLE_MYSQL
         return db_open_mysql(path, options);
 #else
         yyerror("std.db: mysql driver is not enabled in this build");
         return NULL;
 #endif
     }
-#ifdef SKEIN_ENABLE_SQLITE
+#ifdef SKI_ENABLE_SQLITE
     return db_open_sqlite(path, options);
 #else
     yyerror("std.db: sqlite driver is not enabled in this build");
@@ -654,7 +654,7 @@ struct value_t *db_migrate(const std::vector<struct value_t *> &args) {
     if (!db_parse_migrations(args[1], migrations))
         return NULL;
 
-    std::string table = "skein_schema_migrations";
+    std::string table = "ski_schema_migrations";
     if (args.size() == 3 && args[2] && args[2]->type != T_null) {
         if (args[2]->type != T_dict) {
             yyerror("std.db.migrate options must be a dict");
@@ -782,13 +782,13 @@ struct value_t *db_drivers(const std::vector<struct value_t *> &args) {
         return NULL;
     }
     struct list_value_t *list = newlistval();
-#ifdef SKEIN_ENABLE_SQLITE
+#ifdef SKI_ENABLE_SQLITE
     list->payload->items.push_back(newstrval("sqlite"));
 #endif
-#ifdef SKEIN_ENABLE_POSTGRES
+#ifdef SKI_ENABLE_POSTGRES
     list->payload->items.push_back(newstrval("postgres"));
 #endif
-#ifdef SKEIN_ENABLE_MYSQL
+#ifdef SKI_ENABLE_MYSQL
     list->payload->items.push_back(newstrval("mysql"));
 #endif
     return (struct value_t *)list;
@@ -802,21 +802,21 @@ struct value_t *db_available(const std::vector<struct value_t *> &args) {
     const std::string driver =
         ((struct string_value_t *)args[0])->value;
     if (driver == "sqlite") {
-#ifdef SKEIN_ENABLE_SQLITE
+#ifdef SKI_ENABLE_SQLITE
         return newboolval(true);
 #else
         return newboolval(false);
 #endif
     }
     if (driver == "postgres" || driver == "postgresql") {
-#ifdef SKEIN_ENABLE_POSTGRES
+#ifdef SKI_ENABLE_POSTGRES
         return newboolval(true);
 #else
         return newboolval(false);
 #endif
     }
     if (driver == "mysql" || driver == "mariadb") {
-#ifdef SKEIN_ENABLE_MYSQL
+#ifdef SKI_ENABLE_MYSQL
         return newboolval(true);
 #else
         return newboolval(false);

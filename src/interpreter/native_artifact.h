@@ -1,5 +1,5 @@
-#ifndef SKEIN_NATIVE_ARTIFACT_H
-#define SKEIN_NATIVE_ARTIFACT_H
+#ifndef SKI_NATIVE_ARTIFACT_H
+#define SKI_NATIVE_ARTIFACT_H
 
 #include <string>
 

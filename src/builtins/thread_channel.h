@@ -1,5 +1,5 @@
-#ifndef SKEIN_THREAD_CHANNEL_H
-#define SKEIN_THREAD_CHANNEL_H
+#ifndef SKI_THREAD_CHANNEL_H
+#define SKI_THREAD_CHANNEL_H
 
 #include "valuetype.h"
 
@@ -32,7 +32,7 @@ struct value_t *thread_message_payload(struct value_t *message);
 
 /*
  * Common per-thread runtime setup/teardown for worker threads that execute
- * Skein code (thread pool workers and reuse-port HTTP workers).
+ * Ski code (thread pool workers and reuse-port HTTP workers).
  */
 bool thread_worker_begin(bool worker_vm, std::string &error);
 void thread_worker_end();

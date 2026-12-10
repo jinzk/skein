@@ -2,7 +2,7 @@
 
 #include "ast.h"
 
-namespace skein {
+namespace ski {
 namespace labels {
 
 TargetInfo target_info(const struct ast *stmt) {
@@ -57,4 +57,4 @@ std::string target_error(bool is_break, const std::string &name,
 }
 
 } // namespace labels
-} // namespace skein
+} // namespace ski

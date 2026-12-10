@@ -1,5 +1,5 @@
-#ifndef SKEIN_LSP_SERVER_H
-#define SKEIN_LSP_SERVER_H
+#ifndef SKI_LSP_SERVER_H
+#define SKI_LSP_SERVER_H
 
 #include <cstdio>
 #include <string>
@@ -7,18 +7,18 @@
 
 #include "typecheck.h"
 
-namespace skein {
+namespace ski {
 namespace lsp {
 
 struct lsp_options {
     std::vector<std::string> package_dirs;
     std::string encoding;
-    skein::typecheck::Mode typecheck_mode = skein::typecheck::Mode::Warn;
+    ski::typecheck::Mode typecheck_mode = ski::typecheck::Mode::Warn;
 };
 
 int run_lsp_server(const lsp_options &options, FILE *input, FILE *output);
 
 } // namespace lsp
-} // namespace skein
+} // namespace ski
 
 #endif

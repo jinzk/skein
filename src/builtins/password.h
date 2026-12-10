@@ -1,5 +1,5 @@
-#ifndef SKEIN_PASSWORD_H
-#define SKEIN_PASSWORD_H
+#ifndef SKI_PASSWORD_H
+#define SKI_PASSWORD_H
 
 #include "valuetype.h"
 

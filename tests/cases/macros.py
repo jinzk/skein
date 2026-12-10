@@ -5,13 +5,13 @@ import os
 import subprocess
 import tempfile
 
-from harness import BIN, check, run, run_file, run_skein
+from harness import BIN, check, run, run_file, run_ski
 
 
 def run_cases():
-    run_skein("macros_assert.ski")
-    run_skein("macros_capture.ski")
-    run_skein("macros_iter.ski")
+    run_ski("macros_assert.ski")
+    run_ski("macros_capture.ski")
+    run_ski("macros_iter.ski")
 
     proc = run(
         "import std;\n"

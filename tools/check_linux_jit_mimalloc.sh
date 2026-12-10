@@ -16,8 +16,8 @@ cmake_args=(
   -B "$build"
   -G Ninja
   -DCMAKE_BUILD_TYPE=RelWithDebInfo
-  -DSKEIN_ENABLE_JIT=ON
-  -DSKEIN_USE_MIMALLOC=ON
+  -DSKI_ENABLE_JIT=ON
+  -DSKI_USE_MIMALLOC=ON
 )
 if [[ -n "${MIMALLOC_PREFIX:-}" ]]; then
   cmake_args+=(-DCMAKE_PREFIX_PATH="$MIMALLOC_PREFIX")

@@ -1,5 +1,5 @@
-#ifndef SKEIN_WORKER_POOL_H
-#define SKEIN_WORKER_POOL_H
+#ifndef SKI_WORKER_POOL_H
+#define SKI_WORKER_POOL_H
 
 #include "valuetype.h"
 

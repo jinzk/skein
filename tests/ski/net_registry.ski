@@ -2,7 +2,7 @@ import std;
 include "_support.ski";
 
 ts_test("connection registry tracks streams", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_net_registry_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_net_registry_"});
   let path = std.path.join([directory, "connection.bin"]);
   let file = std.fs.open(path, std.fs.OpenMode.WriteUpdate);
   let registry = std.net.connection_registry();

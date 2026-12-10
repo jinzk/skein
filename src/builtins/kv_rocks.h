@@ -1,5 +1,5 @@
-#ifndef SKEIN_KV_ROCKS_H
-#define SKEIN_KV_ROCKS_H
+#ifndef SKI_KV_ROCKS_H
+#define SKI_KV_ROCKS_H
 
 #include "valuetype.h"
 

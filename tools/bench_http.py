@@ -28,7 +28,7 @@ DEFAULT_BASELINE = os.path.join(ROOT, "benchmarks",
                                 "bench_http_baseline.json")
 
 
-def escape_skein_path(path):
+def escape_ski_path(path):
     return path.replace("\\", "\\\\")
 
 
@@ -65,7 +65,7 @@ def build_server(mode, workers, requests, strategy, worker_path):
     lines.extend([
         '  "protocol": std.http.Protocol.Auto,\n',
         '  "listen": {"host": "127.0.0.1", "port": 0},\n',
-        f'  "entry": {{"script": "{escape_skein_path(worker_path)}", '
+        f'  "entry": {{"script": "{escape_ski_path(worker_path)}", '
         f'"func": "handle"}},\n',
         f'  "workers": {workers},\n',
         f'  "limits": {{"max_requests": {requests}, '
@@ -407,7 +407,7 @@ def read_tree_rss(pid):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", default="./ski",
-                        help="path to the skein interpreter")
+                        help="path to the ski interpreter")
     parser.add_argument("--mode", choices=["threads", "processes", "both"],
                         default="both", help="server mode to benchmark")
     parser.add_argument("--workers", type=int, default=4,

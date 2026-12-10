@@ -1,5 +1,5 @@
-#ifndef SKEIN_HTTP_MULTIPART_H
-#define SKEIN_HTTP_MULTIPART_H
+#ifndef SKI_HTTP_MULTIPART_H
+#define SKI_HTTP_MULTIPART_H
 
 #include "valuetype.h"
 

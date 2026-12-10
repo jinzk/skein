@@ -1,5 +1,5 @@
-#ifndef SKEIN_ITER_H
-#define SKEIN_ITER_H
+#ifndef SKI_ITER_H
+#define SKI_ITER_H
 
 #include <vector>
 

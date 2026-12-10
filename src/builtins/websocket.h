@@ -1,5 +1,5 @@
-#ifndef SKEIN_WEBSOCKET_H
-#define SKEIN_WEBSOCKET_H
+#ifndef SKI_WEBSOCKET_H
+#define SKI_WEBSOCKET_H
 
 #include "valuetype.h"
 

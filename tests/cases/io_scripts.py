@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Files, scripts, imports, formatting and REPL behavior.
 
-Extracted from the original test_skein.py main() body, lines 8922-10145.
+Extracted from the original test_ski.py main() body, lines 8922-10145.
 """
 from harness import *  # noqa: F401,F403
 
@@ -693,11 +693,11 @@ def run_cases():
             'std.console.write_line("glob=" + str((simple).length() == 1) + "," + '
             'str((recursive).length() > 1) + "," + '
             'str((none).length() == 0));\n'
-            'let temp = std.fs.mkdtemp({"prefix": "skein-io-"});\n'
+            'let temp = std.fs.mkdtemp({"prefix": "ski-io-"});\n'
             'std.console.write_line("mkdtemp=" + '
             'std.enum.tag(std.fs.stat(temp, {})["kind"]) + "," + str('
             'std.string.starts_with(path.basename(temp, {"style": path.HOST}), '
-            '"skein-io-") == 1));\n'
+            '"ski-io-") == 1));\n'
             'std.console.write_line("mkdtemp_removed=" + str(std.fs.remove(temp, '
             '{"recursive": true, "missing_ok": true})));\n',
             stdout_all=["which=true,null", "glob=true,true,true",
@@ -1159,7 +1159,7 @@ def run_cases():
         script = os.path.join(tmp, "script.ski")
         with open(script, "w", encoding="utf-8") as f:
             f.write(
-                "#!/usr/bin/env skein\nimport std;\n"
+                "#!/usr/bin/env ski\nimport std;\n"
                 'std.console.write_line("script");\n'
                 "1 + 2;\n"
             )
@@ -1177,7 +1177,7 @@ def run_cases():
 
         bom_script = os.path.join(tmp, "bom.ski")
         with open(bom_script, "w", encoding="utf-8") as f:
-            f.write("﻿#!/usr/bin/env skein\nimport std;\nstd.console.write_line(\"bom\");\n")
+            f.write("﻿#!/usr/bin/env ski\nimport std;\nstd.console.write_line(\"bom\");\n")
         proc = run_file(bom_script)
         assert proc.returncode == 0, proc.stderr
         assert proc.stdout == "bom\n", repr(proc.stdout)

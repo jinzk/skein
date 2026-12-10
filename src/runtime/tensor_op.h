@@ -1,5 +1,5 @@
-#ifndef SKEIN_TENSOR_OP_H_
-#define SKEIN_TENSOR_OP_H_
+#ifndef SKI_TENSOR_OP_H_
+#define SKI_TENSOR_OP_H_
 
 #include "tensor.h"
 

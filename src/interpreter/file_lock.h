@@ -1,5 +1,5 @@
-#ifndef SKEIN_FILE_LOCK_H
-#define SKEIN_FILE_LOCK_H
+#ifndef SKI_FILE_LOCK_H
+#define SKI_FILE_LOCK_H
 
 #include <string>
 

@@ -1,5 +1,5 @@
-#ifndef SKEIN_STATIC_TYPE_H
-#define SKEIN_STATIC_TYPE_H
+#ifndef SKI_STATIC_TYPE_H
+#define SKI_STATIC_TYPE_H
 
 #include "symbol.h"
 
@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 
 /*
@@ -102,6 +102,6 @@ struct type_constraint *type_make_union(struct type_constraint *left,
                                         struct type_constraint *right);
 
 } // namespace typecheck
-} // namespace skein
+} // namespace ski
 
 #endif

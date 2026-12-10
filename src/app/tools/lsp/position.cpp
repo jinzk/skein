@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace skein {
+namespace ski {
 namespace lsp {
 
 namespace {
@@ -141,4 +141,4 @@ int line_utf16_length(const std::string &text, int line) {
 }
 
 } // namespace lsp
-} // namespace skein
+} // namespace ski

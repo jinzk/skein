@@ -30,11 +30,11 @@ struct temp_files {
     ~temp_files() {
         std::error_code ignored;
         if (!input.empty())
-            fs::remove(skein::path_from_utf8(input), ignored);
+            fs::remove(ski::path_from_utf8(input), ignored);
         if (!output_path.empty())
-            fs::remove(skein::path_from_utf8(output_path), ignored);
+            fs::remove(ski::path_from_utf8(output_path), ignored);
         if (!error_path.empty())
-            fs::remove(skein::path_from_utf8(error_path), ignored);
+            fs::remove(ski::path_from_utf8(error_path), ignored);
     }
 };
 
@@ -46,13 +46,13 @@ std::string temp_path(const char *suffix) {
             .time_since_epoch()
             .count();
     char name[96];
-    std::snprintf(name, sizeof name, "skein-%016llx-%s",
+    std::snprintf(name, sizeof name, "ski-%016llx-%s",
                   (unsigned long long)value, suffix);
     std::error_code error;
     const fs::path directory = fs::temp_directory_path(error);
     if (error)
         return std::string();
-    return skein::path_to_utf8(directory / skein::path_from_utf8(name));
+    return ski::path_to_utf8(directory / ski::path_from_utf8(name));
 }
 
 #ifndef _WIN32

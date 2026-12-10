@@ -157,12 +157,12 @@ static bool file_errors_option(value_t *options, std::string &errors,
     errors = "strict";
     if (!options || options->type != T_dict)
         return true;
-    value_t *value = skein_fs::dict_get(options, "errors");
+    value_t *value = ski_fs::dict_get(options, "errors");
     if (!value)
         return true;
     std::string name;
     if (!builtin_enum_arg_name(value, "std.encoding", "ErrorMode", name)) {
-        skein_fs::raise_error("fs.invalid_option",
+        ski_fs::raise_error("fs.invalid_option",
                               "option errors must be std.encoding.ErrorMode");
         return false;
     }
@@ -170,7 +170,7 @@ static bool file_errors_option(value_t *options, std::string &errors,
     else if (name == "Replace") errors = "replace";
     else if (name == "Ignore") errors = "ignore";
     else {
-        skein_fs::raise_error("fs.invalid_option",
+        ski_fs::raise_error("fs.invalid_option",
                               "option errors must be std.encoding.ErrorMode");
         return false;
     }
@@ -183,29 +183,29 @@ static bool parse_text_options(const std::vector<struct value_t *> &args,
                                long long &timeout_ms) {
     struct value_t *options = NULL;
     timeout_ms = 0;
-    if (!skein_fs::get_options_arg(args, index, options, who) ||
-        !skein_fs::option_string(options, "encoding", "utf-8", encoding, who) ||
+    if (!ski_fs::get_options_arg(args, index, options, who) ||
+        !ski_fs::option_string(options, "encoding", "utf-8", encoding, who) ||
         !file_errors_option(options, errors, who))
         return false;
-    if (task && !skein_fs::timeout_option(options, timeout_ms, who))
+    if (task && !ski_fs::timeout_option(options, timeout_ms, who))
         return false;
     if (task) {
-        return skein_fs::validate_options(
+        return ski_fs::validate_options(
             options, who, {"encoding", "errors", "timeout_ms"});
     }
-    return skein_fs::validate_options(options, who, {"encoding", "errors"});
+    return ski_fs::validate_options(options, who, {"encoding", "errors"});
 }
 
 static struct value_t *do_read_text(const std::string &resolved_path,
                                     const std::string &encoding,
                                     const std::string &errors) {
     std::string data;
-    if (!skein_fs::read_file_data(resolved_path, data))
+    if (!ski_fs::read_file_data(resolved_path, data))
         return NULL;
     std::string text;
     std::string error;
     if (!decode_text(data, encoding, errors, text, error)) {
-        skein_fs::raise_error("encoding.error",
+        ski_fs::raise_error("encoding.error",
                               error.empty() ? "text decoding failed" : error);
         return NULL;
     }
@@ -219,11 +219,11 @@ static struct value_t *do_write_text(const std::string &resolved_path,
     std::string data;
     std::string error;
     if (!encode_text(text, encoding, errors, data, error)) {
-        skein_fs::raise_error("encoding.error",
+        ski_fs::raise_error("encoding.error",
                               error.empty() ? "text encoding failed" : error);
         return NULL;
     }
-    if (!skein_fs::write_file_data(resolved_path, data, append))
+    if (!ski_fs::write_file_data(resolved_path, data, append))
         return NULL;
     return newintval((long long)data.size());
 }
@@ -310,8 +310,8 @@ struct value_t *call_file_builtin(
             std::string encoding;
             std::string errors;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", path) ||
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", path) ||
                 !parse_text_options(args, 1, "std.fs.read_text", false,
                                     encoding, errors, timeout_ms))
                 break;
@@ -328,9 +328,9 @@ struct value_t *call_file_builtin(
             std::string encoding;
             std::string errors;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "path", path) ||
-                !skein_fs::require_string(args[1], "text", text) ||
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "path", path) ||
+                !ski_fs::require_string(args[1], "text", text) ||
                 !parse_text_options(args, 2, who, false, encoding, errors,
                                     timeout_ms))
                 break;
@@ -340,8 +340,8 @@ struct value_t *call_file_builtin(
         }
         case B_fs_exists: {
             std::string path;
-            if (!skein_fs::check_arg_count(args, 1, 1) ||
-                !skein_fs::require_string(args[0], "path", path))
+            if (!ski_fs::check_arg_count(args, 1, 1) ||
+                !ski_fs::require_string(args[0], "path", path))
                 break;
             ret = newboolval(platform_file_exists(thread_resolve_path(path)));
             break;
@@ -350,13 +350,13 @@ struct value_t *call_file_builtin(
             std::string path;
             std::string mode;
             struct value_t *options = NULL;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "path", path) ||
-                !skein_fs::get_options_arg(args, 2, options, "std.fs.open") ||
-                !skein_fs::validate_options(options, "std.fs.open", {}))
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "path", path) ||
+                !ski_fs::get_options_arg(args, 2, options, "std.fs.open") ||
+                !ski_fs::validate_options(options, "std.fs.open", {}))
                 break;
             if (!file_mode_from_enum(args[1], mode)) {
-                skein_fs::raise_error(
+                ski_fs::raise_error(
                     "fs.invalid_mode",
                     "mode must be std.fs.OpenMode");
                 break;
@@ -364,25 +364,25 @@ struct value_t *call_file_builtin(
             std::string error;
             const std::string open_mode = normalize_file_mode(mode, error);
             if (open_mode.empty()) {
-                skein_fs::raise_error("fs.invalid_mode", error);
+                ski_fs::raise_error("fs.invalid_mode", error);
                 break;
             }
             const std::string resolved = thread_resolve_path(path);
             platform_file_ptr file =
                 platform_file_open(resolved, open_mode, error);
             if (!file)
-                skein_fs::report_message_error(error, "cannot open file");
+                ski_fs::report_message_error(error, "cannot open file");
             else
                 ret = new_file_value(file, resolved);
             break;
         }
         case B_fs_open_mode: {
             std::string mode;
-            if (!skein_fs::check_arg_count(args, 1, 1) ||
-                !skein_fs::require_string(args[0], "mode", mode))
+            if (!ski_fs::check_arg_count(args, 1, 1) ||
+                !ski_fs::require_string(args[0], "mode", mode))
                 break;
             if (!valid_file_mode(mode)) {
-                skein_fs::raise_error(
+                ski_fs::raise_error(
                     "fs.invalid_mode",
                     "mode must be one of r, w, a, r+, w+, a+");
                 break;
@@ -390,7 +390,7 @@ struct value_t *call_file_builtin(
             ret = builtin_enum_value("std.fs", "OpenMode",
                                      file_mode_variant_name(mode));
             if (!ret)
-                skein_fs::raise_error("fs.invalid_mode",
+                ski_fs::raise_error("fs.invalid_mode",
                                       "std.fs.OpenMode is not registered");
             break;
         }
@@ -399,13 +399,13 @@ struct value_t *call_file_builtin(
             std::string encoding;
             std::string errors;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", path) ||
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", path) ||
                 !parse_text_options(args, 1, "std.fs.read_text_async", true,
                                     encoding, errors, timeout_ms))
                 break;
             const std::string resolved = thread_resolve_path(path);
-            ret = skein_fs::spawn_task(
+            ret = ski_fs::spawn_task(
                 [resolved, encoding, errors]() -> struct value_t * {
                     return do_read_text(resolved, encoding, errors);
                 });
@@ -421,15 +421,15 @@ struct value_t *call_file_builtin(
             std::string encoding;
             std::string errors;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 2, 3) ||
-                !skein_fs::require_string(args[0], "path", path) ||
-                !skein_fs::require_string(args[1], "text", text) ||
+            if (!ski_fs::check_arg_count(args, 2, 3) ||
+                !ski_fs::require_string(args[0], "path", path) ||
+                !ski_fs::require_string(args[1], "text", text) ||
                 !parse_text_options(args, 2, who, true, encoding, errors,
                                     timeout_ms))
                 break;
             const std::string resolved = thread_resolve_path(path);
             const bool append = functype == B_fs_append_text_async;
-            ret = skein_fs::spawn_task(
+            ret = ski_fs::spawn_task(
                 [resolved, text, encoding, errors,
                  append]() -> struct value_t * {
                     return do_write_text(resolved, text, encoding, errors,
@@ -441,17 +441,17 @@ struct value_t *call_file_builtin(
             std::string path;
             struct value_t *options = NULL;
             long long timeout_ms = 0;
-            if (!skein_fs::check_arg_count(args, 1, 2) ||
-                !skein_fs::require_string(args[0], "path", path) ||
-                !skein_fs::get_options_arg(args, 1, options,
+            if (!ski_fs::check_arg_count(args, 1, 2) ||
+                !ski_fs::require_string(args[0], "path", path) ||
+                !ski_fs::get_options_arg(args, 1, options,
                                            "std.fs.exists_async") ||
-                !skein_fs::timeout_option(options, timeout_ms,
+                !ski_fs::timeout_option(options, timeout_ms,
                                           "std.fs.exists_async") ||
-                !skein_fs::validate_options(options, "std.fs.exists_async",
+                !ski_fs::validate_options(options, "std.fs.exists_async",
                                             {"timeout_ms"}))
                 break;
             const std::string resolved = thread_resolve_path(path);
-            ret = skein_fs::spawn_task(
+            ret = ski_fs::spawn_task(
                 [resolved]() -> struct value_t * {
                     return newboolval(platform_file_exists(resolved));
                 });

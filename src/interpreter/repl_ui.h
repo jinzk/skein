@@ -1,11 +1,11 @@
-#ifndef SKEIN_REPL_UI_H
-#define SKEIN_REPL_UI_H
+#ifndef SKI_REPL_UI_H
+#define SKI_REPL_UI_H
 
 #include <cstddef>
 #include <string>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace repl_ui {
 
 enum class token_kind {
@@ -80,6 +80,6 @@ std::vector<std::string> path_completions(const std::string &prefix);
 bool continues_line(const std::string &line);
 
 }  // namespace repl_ui
-}  // namespace skein
+}  // namespace ski
 
 #endif

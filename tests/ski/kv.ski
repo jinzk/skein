@@ -3,7 +3,7 @@ import std.kv;
 import std.path;
 include "_support.ski";
 
-let temp = std.fs.mkdtemp({"prefix": "skein-kv-"});
+let temp = std.fs.mkdtemp({"prefix": "ski-kv-"});
 let db_path = path.join([temp, "test.kv"], {"style": path.HOST});
 
 func kv_facade(s: kv.StoreApi) {
@@ -139,7 +139,7 @@ ts_test("kv errors use kv kind", func() {
 
 ts_test("kv relative path uses thread cwd", func() {
   let original_cwd = std.fs.cwd();
-  let relative_temp = std.fs.mkdtemp({"prefix": "skein-kv-relative-"});
+  let relative_temp = std.fs.mkdtemp({"prefix": "ski-kv-relative-"});
   let name = "relative.kv";
   let absolute = path.join([relative_temp, name], {"style": path.HOST});
   std.fs.chdir(relative_temp);
@@ -164,7 +164,7 @@ ts_test("kv rocksdb backend", func() {
     return;
   }
 
-  let directory = std.fs.mkdtemp({"prefix": "skein-kv-rocks-"});
+  let directory = std.fs.mkdtemp({"prefix": "ski-kv-rocks-"});
   let uri = "rocksdb://" + path.join([directory, "store"],
                                      {"style": path.HOST});
   let store = kv.open(uri);
@@ -202,7 +202,7 @@ ts_test("kv leveldb backend", func() {
     return;
   }
 
-  let directory = std.fs.mkdtemp({"prefix": "skein-kv-leveldb-"});
+  let directory = std.fs.mkdtemp({"prefix": "ski-kv-leveldb-"});
   let uri = "leveldb://" + path.join([directory, "store"],
                                      {"style": path.HOST});
   let store = kv.open(uri);

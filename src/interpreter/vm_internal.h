@@ -1,5 +1,5 @@
-#ifndef SKEIN_VM_INTERNAL_H
-#define SKEIN_VM_INTERNAL_H
+#ifndef SKI_VM_INTERNAL_H
+#define SKI_VM_INTERNAL_H
 
 #include "bytecode.h"
 #include "pattern.h"
@@ -50,30 +50,30 @@ struct vm_stats_data {
     uint64_t compile_ns = 0;
     uint64_t execute_ns = 0;
     std::unordered_map<std::string, uint64_t> fallback_reasons;
-    std::array<uint64_t, static_cast<size_t>(skein::bc::Op::Count)> opcodes{};
+    std::array<uint64_t, static_cast<size_t>(ski::bc::Op::Count)> opcodes{};
 };
 
 extern thread_local vm_stats_data vm_stats;
 /* Shared, cheap hot-path flag; counters themselves stay thread-local. */
 extern std::atomic<bool> vm_stats_enabled;
 /* Merge the current thread's stats into the process-wide report total. */
-void skein_vm_stats_merge_thread();
+void ski_vm_stats_merge_thread();
 
 /* Executor entry points used by the AST/compiler bridge. */
-struct value_t *skein_vm_execute_proto(
-    const skein::bc::Proto &proto,
+struct value_t *ski_vm_execute_proto(
+    const ski::bc::Proto &proto,
     const std::shared_ptr<function_def> &def = nullptr);
-bool skein_vm_match_pattern_proto(
-    const skein::bc::Proto &proto, uint32_t index, struct value_t *value,
+bool ski_vm_match_pattern_proto(
+    const ski::bc::Proto &proto, uint32_t index, struct value_t *value,
     std::vector<pattern_binding> &bindings);
 /* Rebuild a function_code from an inline declaration function payload. */
-std::shared_ptr<function_code> skein_vm_make_transferred_function_code(
+std::shared_ptr<function_code> ski_vm_make_transferred_function_code(
     const struct thread_transfer_function &payload, std::string &error);
-int skein_vm_max_depth();
-void skein_vm_ensure_stats_flags();
+int ski_vm_max_depth();
+void ski_vm_ensure_stats_flags();
 
 /* Compile/cache a function body.  Implemented by vm_bridge.cpp. */
-skein::bc::ProtoPtr skein_vm_prepare_function_body(
+ski::bc::ProtoPtr ski_vm_prepare_function_body(
     const std::shared_ptr<function_def> &def);
 
 #endif

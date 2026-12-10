@@ -204,7 +204,7 @@ package auth {
       if (std.type.kind_of(cache_client) != "struct") {
         std.error.fail!("auth.new_store cache must be a std.cache client");
       }
-      let prefix = std.dict.get(options, "prefix", "skein:session:");
+      let prefix = std.dict.get(options, "prefix", "ski:session:");
       if (std.type.kind_of(prefix) != "string" || prefix == "") {
         std.error.fail!("auth.new_store prefix must be a non-empty string");
       }

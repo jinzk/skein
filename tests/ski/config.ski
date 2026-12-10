@@ -7,7 +7,7 @@ struct ConfigServer {
   port: int;
 }
 
-let config_temp = std.fs.mkdtemp({"prefix": "skein-config-"});
+let config_temp = std.fs.mkdtemp({"prefix": "ski-config-"});
 let config_file = config_temp + "/app.json";
 std.fs.write_text(config_file,
   "{\"db\":{\"host\":\"file\",\"port\":1},\"debug\":true,\"tags\":[\"a\"]}");

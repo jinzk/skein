@@ -1,5 +1,5 @@
-#ifndef SKEIN_PACKAGE_H
-#define SKEIN_PACKAGE_H
+#ifndef SKI_PACKAGE_H
+#define SKI_PACKAGE_H
 
 #include <string>
 #include <vector>
@@ -9,7 +9,7 @@ struct scope_t;
 struct ast;
 
 /* Prefix stored in an import AST node for quoted external module paths. */
-#define SKEIN_EXTERNAL_IMPORT_PREFIX "\x02"
+#define SKI_EXTERNAL_IMPORT_PREFIX "\x02"
 
 /* Optional `native { ... }` block of a module.ski manifest. */
 struct module_native_spec {

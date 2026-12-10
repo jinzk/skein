@@ -1,5 +1,5 @@
-#ifndef SKEIN_SERIALIZATION_H
-#define SKEIN_SERIALIZATION_H
+#ifndef SKI_SERIALIZATION_H
+#define SKI_SERIALIZATION_H
 
 struct value_t;
 struct enum_def;

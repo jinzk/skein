@@ -8,16 +8,16 @@ if (dsn == "") {
 
 ts_test("postgres exec and query", func() {
   let db = std.db.open(dsn);
-  std.db.exec(db, "CREATE TEMP TABLE skein_db_test (id SERIAL PRIMARY KEY, name TEXT, score DOUBLE PRECISION, ok BOOLEAN, data BYTEA)");
+  std.db.exec(db, "CREATE TEMP TABLE ski_db_test (id SERIAL PRIMARY KEY, name TEXT, score DOUBLE PRECISION, ok BOOLEAN, data BYTEA)");
   let inserted = std.db.exec(
     db,
-    "INSERT INTO skein_db_test(name, score, ok, data) VALUES ($1, $2, $3, $4)",
+    "INSERT INTO ski_db_test(name, score, ok, data) VALUES ($1, $2, $3, $4)",
     ["alice", 1.5, true, std.bytes.from_hex("00ff")]);
   ts_eq(inserted["changes"], 1);
   ts_eq(inserted["last_insert_rowid"], 0);
 
   let rows = std.db.query(
-    db, "SELECT id, name, score, ok, data FROM skein_db_test");
+    db, "SELECT id, name, score, ok, data FROM ski_db_test");
   ts_eq((rows).length(), 1);
   ts_eq(rows[0]["id"], 1);
   ts_eq(rows[0]["name"], "alice");
@@ -41,16 +41,16 @@ ts_test("postgres null and numeric values", func() {
 
 ts_test("postgres transaction", func() {
   let db = std.db.open(dsn);
-  std.db.exec(db, "CREATE TEMP TABLE skein_db_tx (n INTEGER)");
+  std.db.exec(db, "CREATE TEMP TABLE ski_db_tx (n INTEGER)");
   std.db.begin(db);
-  std.db.exec(db, "INSERT INTO skein_db_tx VALUES ($1)", [1]);
+  std.db.exec(db, "INSERT INTO ski_db_tx VALUES ($1)", [1]);
   std.db.rollback(db);
-  ts_eq((std.db.query(db, "SELECT * FROM skein_db_tx")).length(), 0);
+  ts_eq((std.db.query(db, "SELECT * FROM ski_db_tx")).length(), 0);
 
   std.db.begin(db);
-  std.db.exec(db, "INSERT INTO skein_db_tx VALUES ($1)", [2]);
+  std.db.exec(db, "INSERT INTO ski_db_tx VALUES ($1)", [2]);
   std.db.commit(db);
-  let rows = std.db.query(db, "SELECT n FROM skein_db_tx");
+  let rows = std.db.query(db, "SELECT n FROM ski_db_tx");
   ts_eq((rows).length(), 1);
   ts_eq(rows[0]["n"], 2);
 
@@ -60,7 +60,7 @@ ts_test("postgres transaction", func() {
 ts_test("postgres errors and closed handle", func() {
   let db = std.db.open(dsn);
   ts_error(func() {
-    std.db.query(db, "SELECT * FROM skein_missing_table");
+    std.db.query(db, "SELECT * FROM ski_missing_table");
   }, "std.db query");
   std.db.close(db);
   ts_error(func() {
@@ -83,7 +83,7 @@ ts_test("postgres migrations", func() {
   let db = std.db.open(dsn);
   let suffix = str(std.time.now_ms()) + "_" +
                str(std.random.int(0, 999999));
-  let version_table = "skein_migrate_pg_" + suffix;
+  let version_table = "ski_migrate_pg_" + suffix;
   let migrations = [
     {"version": 1, "name": "create",
      "up": "CREATE TEMP TABLE migrate_t (id INTEGER PRIMARY KEY, name TEXT)"},

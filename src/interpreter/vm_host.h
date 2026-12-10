@@ -1,5 +1,5 @@
-#ifndef SKEIN_VM_HOST_H
-#define SKEIN_VM_HOST_H
+#ifndef SKI_VM_HOST_H
+#define SKI_VM_HOST_H
 
 #include "fiber.h"
 #include "package.h"
@@ -42,25 +42,25 @@ struct vm_host {
     decltype(&package_publish) fn_package_publish = nullptr;
 
 
-    decltype(&skein_vm_call_value_args) fn_skein_vm_call_value_args = nullptr;
-    decltype(&skein_vm_call_value_args_raw)
-        fn_skein_vm_call_value_args_raw = nullptr;
-    decltype(&skein_vm_prepare_function_body)
-        fn_skein_vm_prepare_function_body = nullptr;
+    decltype(&ski_vm_call_value_args) fn_ski_vm_call_value_args = nullptr;
+    decltype(&ski_vm_call_value_args_raw)
+        fn_ski_vm_call_value_args_raw = nullptr;
+    decltype(&ski_vm_prepare_function_body)
+        fn_ski_vm_prepare_function_body = nullptr;
 
     /*
-     * Optional JIT hooks.  They stay null when SKEIN_ENABLE_JIT is off.
+     * Optional JIT hooks.  They stay null when SKI_ENABLE_JIT is off.
      * try_jit_call borrows the callee and takes ownership of the args when it
      * returns true; jit_invoke always consumes the callee and args.
      */
-    bool (*fn_skein_vm_try_jit_call)(struct value_t *, struct value_t **,
+    bool (*fn_ski_vm_try_jit_call)(struct value_t *, struct value_t **,
                                      uint32_t, struct value_t **) = nullptr;
-    struct value_t *(*fn_skein_vm_jit_invoke)(struct value_t *,
+    struct value_t *(*fn_ski_vm_jit_invoke)(struct value_t *,
                                               struct value_t **,
                                               uint32_t) = nullptr;
 };
 
 /* Returns the process-wide host table.  Fields are null until installed. */
-vm_host &skein_vm_host();
+vm_host &ski_vm_host();
 
 #endif

@@ -1,12 +1,12 @@
-#ifndef SKEIN_CONTROL_RUNTIME_H
-#define SKEIN_CONTROL_RUNTIME_H
+#ifndef SKI_CONTROL_RUNTIME_H
+#define SKI_CONTROL_RUNTIME_H
 
 #include "vm_eval.h"
 
 /*
  * Value-only control flow primitives shared by the AST evaluator and the
  * bytecode executor.  These do not depend on the AST, but they do operate on
- * the active eval_context, so they live in skein_value_runtime alongside the
+ * the active eval_context, so they live in ski_value_runtime alongside the
  * scope and symbol tables.
  */
 

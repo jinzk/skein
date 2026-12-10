@@ -1,5 +1,5 @@
-#ifndef SKEIN_PATTERN_H
-#define SKEIN_PATTERN_H
+#ifndef SKI_PATTERN_H
+#define SKI_PATTERN_H
 
 #include <string>
 #include <vector>

@@ -97,7 +97,7 @@ bool script_eval(const std::string &source,
     context.eval_statement_result = NULL;
     context.collect_eval_statement_result = true;
 
-    skein::typecheck::suppress_scope typecheck_scope(!options.typecheck);
+    ski::typecheck::suppress_scope typecheck_scope(!options.typecheck);
     const int status = yyparse();
     if (options.collect_diagnostics)
         diagnostics = diag_collect_end();

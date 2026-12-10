@@ -22,8 +22,8 @@ import urllib.request
 BIN = sys.argv[1] if len(sys.argv) > 1 else "./ski"
 FFI_SHIM = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
 DEFAULT_TIMEOUT = float(os.environ.get("SKI_TEST_TIMEOUT", "5"))
-SKEIN_CASES_DIR = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "skein")
+SKI_CASES_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "ski")
 EXAMPLES_DIR = os.path.abspath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "examples"))
 _FRAMEWORK_PATH = os.environ.get("SKI_PACKAGE_PATH", "")
@@ -32,7 +32,7 @@ if _FRAMEWORK_PATH:
         EXAMPLES_DIR + os.pathsep + _FRAMEWORK_PATH)
 else:
     os.environ["SKI_PACKAGE_PATH"] = EXAMPLES_DIR
-SKEIN_FILE_TIMEOUT = float(
+SKI_FILE_TIMEOUT = float(
     os.environ.get("SKI_FILE_TEST_TIMEOUT", "300"))
 
 
@@ -40,9 +40,9 @@ def _find_native_module():
     if not BIN:
         return None
     directory = os.path.dirname(os.path.abspath(BIN))
-    for name in ("libskein_native_module.so",
-                 "libskein_native_module.dylib",
-                 "skein_native_module.dll"):
+    for name in ("libski_native_module.so",
+                 "libski_native_module.dylib",
+                 "ski_native_module.dll"):
         candidate = os.path.join(directory, name)
         if os.path.exists(candidate):
             return candidate
@@ -52,7 +52,7 @@ def _find_native_module():
 NATIVE_MODULE = _find_native_module()
 
 
-def skein_string(value):
+def ski_string(value):
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
 
@@ -115,11 +115,11 @@ def run_file(path, timeout=None):
     )
 
 
-def run_skein_path(path, label=None, timeout=None):
+def run_ski_path(path, label=None, timeout=None):
     """Run a self-checking test file from an explicit path."""
     label = label or path
     if timeout is None:
-        timeout = SKEIN_FILE_TIMEOUT
+        timeout = SKI_FILE_TIMEOUT
     try:
         proc = subprocess.run(
             [BIN, path],
@@ -140,15 +140,15 @@ def run_skein_path(path, label=None, timeout=None):
             f"stdout:\n{stdout}\nstderr:\n{stderr}")
 
 
-def run_skein(name, timeout=None):
-    """Run one self-checking test file from tests/skein/.
+def run_ski(name, timeout=None):
+    """Run one self-checking test file from tests/ski/.
 
     The file must end with ts_finish(), which prints "ok: ..." on success.
     Requiring that marker catches a file that exits early without running any
     cases.  The outer Python process still owns timeouts and crash isolation,
     so a hang or interpreter crash is reported against the file.
     """
-    return run_skein_path(os.path.join(SKEIN_CASES_DIR, name), name, timeout)
+    return run_ski_path(os.path.join(SKI_CASES_DIR, name), name, timeout)
 
 
 TEST_SKIP = {
@@ -552,7 +552,7 @@ def check_extended_stdlib():
             "import std;\n"
             'std.env.set("SKI_THREAD_ENV", "parent");\n'
             'let msg = std.thread.Message.from({"x": 1});\n'
-            f'let t = std.thread.spawn_script({skein_string(env_worker)}, msg);\n'
+            f'let t = std.thread.spawn_script({ski_string(env_worker)}, msg);\n'
             'let r = t.join();\n'
             'std.console.write("child_before=" + r["value"]["before"]);\n'
             'std.console.write("|child_after=" + r["value"]["after"]);\n'
@@ -583,11 +583,11 @@ def check_extended_stdlib():
         check(
             "std fs chdir thread isolation",
             "import std;\n"
-            f"std.fs.chdir({skein_string(cwd_parent)});\n"
+            f"std.fs.chdir({ski_string(cwd_parent)});\n"
             "let before = std.fs.cwd();\n"
             f'let msg = std.thread.Message.from({{"dir": '
-            f"{skein_string(cwd_child)}}});\n"
-            f'let t = std.thread.spawn_script({skein_string(cwd_worker)}, msg);\n'
+            f"{ski_string(cwd_child)}}});\n"
+            f'let t = std.thread.spawn_script({ski_string(cwd_worker)}, msg);\n'
             'let r = t.join();\n'
             'std.console.write("child_text=" + r["value"]["text"]);\n'
             'std.console.write("|child_exists=" + str(r["value"]["exists"]));\n'
@@ -605,19 +605,19 @@ def check_extended_stdlib():
                 "std.env.get(\"SKI_SPAWN_ENV\")));\n"
                 "let cwd = std.string.replace(std.fs.cwd(), \"\\\\\", \"/\");\n"
                 "let want = std.string.replace("
-                "str(std.env.get(\"SKEIN_SPAWN_CWD\")), \"\\\\\", \"/\");\n"
+                "str(std.env.get(\"SKI_SPAWN_CWD\")), \"\\\\\", \"/\");\n"
                 "std.console.write_line(\"cwd_ok=\" + str(cwd == want));\n"
             )
         check(
             "std process spawn thread env and cwd",
             "import std;\n"
             'std.env.set("SKI_SPAWN_ENV", "from-thread");\n'
-            f"std.env.set(\"SKEIN_SPAWN_CWD\", "
-            f"{skein_string(cwd_child)});\n"
-            f"std.fs.chdir({skein_string(cwd_child)});\n"
+            f"std.env.set(\"SKI_SPAWN_CWD\", "
+            f"{ski_string(cwd_child)});\n"
+            f"std.fs.chdir({ski_string(cwd_child)});\n"
             f'let p = std.process.spawn_command('
-            f"{skein_string(os.path.abspath(BIN))}, "
-            f'{{"args": [{skein_string(spawn_child)}]}});\n'
+            f"{ski_string(os.path.abspath(BIN))}, "
+            f'{{"args": [{ski_string(spawn_child)}]}});\n'
             f'let line0: any = std.io.read_line(p["stdout"]);\n'
             f'let line1: any = std.io.read_line(p["stdout"]);\n'
             "std.console.write(std.bytes.to_string(line0));\n"
@@ -2627,8 +2627,8 @@ def check_extended_stdlib():
                 handle.write(
                     "import std;\n"
                     f"let lib = std.ffi.open("
-                    f"{skein_string(os.path.abspath(FFI_SHIM))}, "
-                    f"{skein_string(crash_manifest)});\n"
+                    f"{ski_string(os.path.abspath(FFI_SHIM))}, "
+                    f"{ski_string(crash_manifest)});\n"
                     "func handle(req) {\n"
                     "  if (req[\"path\"] == \"/crash\") {\n"
                     "    std.ffi.call(lib, \"shim_throw\", []);\n"
@@ -5049,22 +5049,22 @@ def check_extended_stdlib():
                 f'"{cancel_worker_path}", '
                 '{"entry": "handle", "queue": 8});\n'
                 f'let f1 = pool.submit({{"n": 1, "path": '
-                f"{skein_string(cancel_paths[0])}}});\n"
+                f"{ski_string(cancel_paths[0])}}});\n"
                 f'let f2 = pool.submit({{"n": 2, "path": '
-                f"{skein_string(cancel_paths[1])}}});\n"
+                f"{ski_string(cancel_paths[1])}}});\n"
                 'std.console.write("cancel=" + str(f2.cancel()) + "|");\n'
                 'let r1 = f1.wait();\n'
                 'std.console.write("r1=" + str(r1["value"]["n"]) + "|");\n'
                 f'let f3 = pool.submit({{"n": 3, "path": '
-                f"{skein_string(cancel_paths[2])}}});\n"
+                f"{ski_string(cancel_paths[2])}}});\n"
                 'let r3 = f3.wait();\n'
                 'std.console.write("r3=" + str(r3["value"]["n"]) + "|");\n'
                 f'std.console.write("p1=" + str(std.fs.exists('
-                f"{skein_string(cancel_paths[0])})) + \"|\");\n"
+                f"{ski_string(cancel_paths[0])})) + \"|\");\n"
                 f'std.console.write("p2=" + str(std.fs.exists('
-                f"{skein_string(cancel_paths[1])})) + \"|\");\n"
+                f"{ski_string(cancel_paths[1])})) + \"|\");\n"
                 f'std.console.write("p3=" + str(std.fs.exists('
-                f"{skein_string(cancel_paths[2])})) + \"|\");\n"
+                f"{ski_string(cancel_paths[2])})) + \"|\");\n"
                 'pool.close();\n'
                 'pool.join();\n',
                 stdout_all=["cancel=true|", "r1=1|", "r3=3|",
@@ -5126,8 +5126,8 @@ def check_extended_stdlib():
                 with open(crash_worker, "w", encoding="utf-8") as handle:
                     handle.write(
                         "import std;\n"
-                        f"let lib = std.ffi.open({skein_string(os.path.abspath(FFI_SHIM))}, "
-                        f"{skein_string(manifest)});\n"
+                        f"let lib = std.ffi.open({ski_string(os.path.abspath(FFI_SHIM))}, "
+                        f"{ski_string(manifest)});\n"
                         "func main(payload) {\n"
                         "    if (payload[\"crash\"]) {\n"
                         "        std.ffi.call(lib, \"shim_throw\", []);\n"
@@ -5284,11 +5284,11 @@ __all__ = [
     "BIN",
     "FFI_SHIM",
     "NATIVE_MODULE",
-    "skein_string",
+    "ski_string",
     "run",
     "run_file",
-    "run_skein",
-    "run_skein_path",
+    "run_ski",
+    "run_ski_path",
     "check",
     "ws_recv_exact",
     "ws_read_frame",

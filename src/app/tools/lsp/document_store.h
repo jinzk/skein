@@ -1,5 +1,5 @@
-#ifndef SKEIN_LSP_DOCUMENT_STORE_H
-#define SKEIN_LSP_DOCUMENT_STORE_H
+#ifndef SKI_LSP_DOCUMENT_STORE_H
+#define SKI_LSP_DOCUMENT_STORE_H
 
 #include <map>
 #include <string>
@@ -7,7 +7,7 @@
 
 #include "tools/tool_analysis.h"
 
-namespace skein {
+namespace ski {
 namespace lsp {
 
 struct lsp_document {
@@ -29,6 +29,6 @@ private:
 };
 
 } // namespace lsp
-} // namespace skein
+} // namespace ski
 
 #endif

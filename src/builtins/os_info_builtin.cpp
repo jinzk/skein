@@ -50,6 +50,6 @@ struct value_t *os_info_value() {
     result->payload->items.push_back(std::make_pair(
         newstrval("arch"), newstrval(arch.c_str())));
     result->payload->items.push_back(std::make_pair(
-        newstrval("reuse_port"), newboolval(SKEIN_HAS_REUSE_PORT != 0)));
+        newstrval("reuse_port"), newboolval(SKI_HAS_REUSE_PORT != 0)));
     return (struct value_t *)result;
 }

@@ -1,5 +1,5 @@
-#ifndef SKEIN_VALUE_OPS_H
-#define SKEIN_VALUE_OPS_H
+#ifndef SKI_VALUE_OPS_H
+#define SKI_VALUE_OPS_H
 
 #include "valuetype.h"
 

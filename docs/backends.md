@@ -25,17 +25,17 @@ dtype
 ## 构建 OpenBLAS/LAPACK 插件
 
 ```text
-cmake -S . -B build-openblas -DSKEIN_BUILD_OPENBLAS_PLUGIN=ON
-cmake --build build-openblas --target skein_openblas_plugin
+cmake -S . -B build-openblas -DSKI_BUILD_OPENBLAS_PLUGIN=ON
+cmake --build build-openblas --target ski_openblas_plugin
 ```
 
-插件是独立共享库，不链接进 `skein` 主程序。需要在部署环境中显式加载：
+插件是独立共享库，不链接进 `ski` 主程序。需要在部署环境中显式加载：
 
 ```ski
 import std;
 import std.tensor;
 
-let name = std.tensor.plugin_load("libskein_openblas_plugin.so");
+let name = std.tensor.plugin_load("libski_openblas_plugin.so");
 ```
 
 Windows 使用对应的 `.dll` 路径。

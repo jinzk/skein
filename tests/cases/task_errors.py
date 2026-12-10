@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Error handling, math, generators and task failures.
 
-Extracted from the original test_skein.py main() body, lines 2888-3522.
+Extracted from the original test_ski.py main() body, lines 2888-3522.
 """
 from harness import *  # noqa: F401,F403
 
@@ -401,7 +401,7 @@ def run_cases():
         check(
             "thread error keeps trace",
             "import std;\n"
-            f"let t = std.thread.spawn_script({skein_string(thread_worker)}, "
+            f"let t = std.thread.spawn_script({ski_string(thread_worker)}, "
             "std.thread.Message.from({}));\n"
             "let r = t.join();\n"
             'let e = r["error"];\n'
@@ -425,7 +425,7 @@ def run_cases():
             "thread payload preserves tuple dict keys",
             "import std;\n"
             'let d = {(1, "a"): 42};\n'
-            f"let t = std.thread.spawn_script({skein_string(tuple_worker)}, "
+            f"let t = std.thread.spawn_script({ski_string(tuple_worker)}, "
             'std.thread.Message.from({"d": d}));\n'
             "let r = t.join();\n"
             'std.console.write_line(str(r["ok"]));\n'
@@ -448,7 +448,7 @@ def run_cases():
             'struct Key { id: int; tag: string; }\n'
             'let k = Key { id: 1, tag: "a" };\n'
             "let d = {k: 42};\n"
-            f"let t = std.thread.spawn_script({skein_string(struct_worker)}, "
+            f"let t = std.thread.spawn_script({ski_string(struct_worker)}, "
             'std.thread.Message.from({"d": d, "k": k}));\n'
             "let r = t.join();\n"
             'std.console.write_line(str(r["ok"]));\n'

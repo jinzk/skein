@@ -1,5 +1,5 @@
-#ifndef SKEIN_TYPECHECK_BUILTINS_H
-#define SKEIN_TYPECHECK_BUILTINS_H
+#ifndef SKI_TYPECHECK_BUILTINS_H
+#define SKI_TYPECHECK_BUILTINS_H
 
 #include "static_type.h"
 #include "typecheck_state.h"
@@ -9,7 +9,7 @@
 
 struct ast;
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 namespace detail {
 
@@ -50,6 +50,6 @@ const TypeNode *builtin_polymorphic_type(const std::string &canonical_path);
 
 } // namespace detail
 } // namespace typecheck
-} // namespace skein
+} // namespace ski
 
 #endif

@@ -13,7 +13,7 @@
 #include "event_loop.h"
 #include "fiber.h"
 #include "http.h"
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
 #include "http2.h"
 #endif
 #include "net.h"
@@ -67,18 +67,18 @@ void collect_typecheck_symbols(const std::string &source,
                                std::unordered_set<std::string> &seen,
                                std::vector<analysis_symbol> &symbols) {
     const auto it =
-        skein::typecheck::detail::g_persistent_bindings.find(source);
-    if (it == skein::typecheck::detail::g_persistent_bindings.end())
+        ski::typecheck::detail::g_persistent_bindings.find(source);
+    if (it == ski::typecheck::detail::g_persistent_bindings.end())
         return;
     for (const auto &entry : it->second) {
         if (entry.first.empty() || !seen.insert(entry.first).second)
             continue;
         analysis_symbol info;
         info.name = entry.first;
-        const skein::typecheck::TypeNode *type = entry.second.type;
+        const ski::typecheck::TypeNode *type = entry.second.type;
         if (type) {
             info.type = type->display;
-            info.callable = skein::typecheck::type_is_function_signature(type);
+            info.callable = ski::typecheck::type_is_function_signature(type);
         }
         symbols.push_back(std::move(info));
     }
@@ -111,7 +111,7 @@ void shutdown_analysis_runtime() {
     task_shutdown();
     fiber_shutdown();
     http_shutdown();
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     http2_shutdown();
 #endif
     net_shutdown();
@@ -119,7 +119,7 @@ void shutdown_analysis_runtime() {
     ref_shutdown();
     ast_thread_shutdown();
     process_spawn_shutdown();
-    skein_vm_shutdown();
+    ski_vm_shutdown();
     structtype_shutdown();
     event_loop_shutdown();
     process_spawn_finish();
@@ -133,12 +133,12 @@ analysis_result analyze_source_text(const std::string &source,
 
     std::string executable = platform_executable_path();
     if (executable.empty())
-        executable = "skein";
+        executable = "ski";
     sys_invocation_set({}, options.source_name, executable);
 
     source_encoding_set(options.encoding);
     package_configure(options.source_name, options.package_dirs);
-    skein::typecheck::set_mode(options.typecheck_mode);
+    ski::typecheck::set_mode(options.typecheck_mode);
 
     g_interactive = false;
     g_show_prompt = false;
@@ -151,7 +151,7 @@ analysis_result analyze_source_text(const std::string &source,
     diag_set_source_name(options.source_name);
     diag_set_package_name("main");
     diag_set_module_name("");
-    skein::typecheck::forget_source(options.source_name);
+    ski::typecheck::forget_source(options.source_name);
 
     eval_context context;
     set_active_eval_context(&context);

@@ -1,5 +1,5 @@
-#ifndef SKEIN_BINDGEN_TYPES_H
-#define SKEIN_BINDGEN_TYPES_H
+#ifndef SKI_BINDGEN_TYPES_H
+#define SKI_BINDGEN_TYPES_H
 
 #include <stdint.h>
 

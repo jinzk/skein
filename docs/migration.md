@@ -25,7 +25,23 @@ mv skein.sum ski.sum
 mv .skeinroot .skiroot
 ```
 
-C ABI、C++ namespace、内部静态库和 CMake 选项仍保留 `skein` 前缀，属于后续阶段。
+### Phase 3：C ABI、C++ 与构建
+
+Phase 3 已把内部前缀统一为 `ski` / `SKI`：
+
+| 旧名 | 新名 |
+| --- | --- |
+| `skein_module.h` / `skein_engine.h` | `ski_module.h` / `ski_engine.h` |
+| `skein_module` / `skein_engine` / `skein_value` | `ski_module` / `ski_engine` / `ski_value` |
+| `skein_module_descriptor` | `ski_module_descriptor` |
+| `skein_api` / `skein_context` / `skein_status` | `ski_api` / `ski_context` / `ski_status` |
+| `skein_tensor_plugin` / `skein_tensor_api` | `ski_tensor_plugin` / `ski_tensor_api` |
+| `SKEIN_MODULE_ABI_VERSION` / `SKEIN_OK` / `SKEIN_ERROR` | `SKI_MODULE_ABI_VERSION` / `SKI_OK` / `SKI_ERROR` |
+| C++ namespace `skein` | C++ namespace `ski` |
+| CMake 库 / 变量 `skein_*` / `SKEIN_*` | `ski_*` / `SKI_*` |
+
+原生模块需要按新头文件和新 ABI 名称重新编译；源码级的 `.skein` / `module.skein`
+兼容不受影响。
 
 ## `std.net` 句柄类型与 API 命名
 

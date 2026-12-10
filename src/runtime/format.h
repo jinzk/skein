@@ -1,5 +1,5 @@
-#ifndef SKEIN_FORMAT_H
-#define SKEIN_FORMAT_H
+#ifndef SKI_FORMAT_H
+#define SKI_FORMAT_H
 
 #include <string>
 #include <vector>

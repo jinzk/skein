@@ -3,7 +3,7 @@ import std.ipc;
 include "_support.ski";
 
 ts_test("ipc shared state slots", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_shared_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_ipc_shared_"});
   let path = std.path.join([directory, "state.bin"]);
   let state = ipc.shared_state(path, {
     "create": true,
@@ -34,7 +34,7 @@ ts_test("ipc shared state slots", func() {
 });
 
 ts_test("ipc shared state schema validation", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_shared_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_ipc_shared_"});
   let path = std.path.join([directory, "state.bin"]);
   let state = ipc.shared_state(path, {
     "create": true,
@@ -52,7 +52,7 @@ ts_test("ipc shared state schema validation", func() {
 });
 
 ts_test("ipc shared state remove on close", func() {
-  let directory = std.fs.mkdtemp({"prefix": "skein_ipc_shared_"});
+  let directory = std.fs.mkdtemp({"prefix": "ski_ipc_shared_"});
   let path = std.path.join([directory, "state.bin"]);
   let state = ipc.shared_state(path, {
     "create": true,

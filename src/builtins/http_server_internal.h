@@ -1,5 +1,5 @@
-#ifndef SKEIN_HTTP_SERVER_INTERNAL_H
-#define SKEIN_HTTP_SERVER_INTERNAL_H
+#ifndef SKI_HTTP_SERVER_INTERNAL_H
+#define SKI_HTTP_SERVER_INTERNAL_H
 
 #include "http.h"
 #include "task.h"
@@ -47,7 +47,7 @@ struct http_server_state {
 
 struct thread_pool_link;
 
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
 
 struct reuse_port_server_state
     : std::enable_shared_from_this<reuse_port_server_state> {
@@ -59,7 +59,7 @@ struct reuse_port_server_state
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    std::vector<skein_tls_server_options::sni_cert> certs;
+    std::vector<ski_tls_server_options::sni_cert> certs;
     std::string script;
     std::string entry = "handle";
     bool worker_vm = false;
@@ -150,14 +150,14 @@ struct thread_server_state : std::enable_shared_from_this<thread_server_state> {
     std::string unsupported_message;
     std::mutex mutex;
     value_t *on_request_body = nullptr;
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     std::shared_ptr<reuse_port_server_state> reuse;
 #endif
 
     ~thread_server_state() {
         freeval(on_request_body);
         on_request_body = nullptr;
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
         if (reuse) {
             reuse->stop_server();
             reuse->join_server();
@@ -278,7 +278,7 @@ value_t *new_thread_server_value(
     const std::shared_ptr<thread_server_state> &server);
 std::shared_ptr<http_shared_state> http_server_map_shared_state_file(
     const std::string &path, bool create, std::string &error);
-std::string http_server_escape_skein_string(const std::string &text);
+std::string http_server_escape_ski_string(const std::string &text);
 std::string http_server_make_worker_bootstrap(const std::string &script,
                                               const std::string &entry);
 bool http_server_write_worker_bootstrap(const std::string &source,
@@ -299,25 +299,25 @@ using http_connection_fn = std::function<void(
     value_t *, value_t *, http_server_state *)>;
 bool http_server_parse_tls_certs(
     value_t *dict, const char *who,
-    std::vector<skein_tls_server_options::sni_cert> &out);
+    std::vector<ski_tls_server_options::sni_cert> &out);
 task_ptr http_server_start_http_server(
     value_t *socket, value_t *handler,
     std::shared_ptr<http_server_state> state, const std::string &cert_file,
     const std::string &key_file, const std::string &client_ca_file = {},
     const std::string &client_auth = {},
     const std::vector<std::string> &alpn = {},
-    const std::vector<skein_tls_server_options::sni_cert> &sni_certs = {},
+    const std::vector<ski_tls_server_options::sni_cert> &sni_certs = {},
     const http_connection_fn &connection_fn = {});
 std::string http_server_read_protocol_option(
     value_t *options, value_t *server, const std::string &fallback);
 std::string http_server_platform_name();
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
 std::shared_ptr<reuse_port_server_state> http_server_create_reuse_port_server(
     const std::string &host, int port, const std::string &script,
     const std::string &entry, std::size_t workers, bool worker_vm,
     const std::string &cert_file, const std::string &key_file,
     const std::string &client_ca_file, const std::string &client_auth,
-    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    const std::vector<ski_tls_server_options::sni_cert> &sni_certs,
     std::shared_ptr<http_server_state> config, std::string &error);
 #endif
 value_t *http_serve_threads(const std::vector<value_t *> &args);

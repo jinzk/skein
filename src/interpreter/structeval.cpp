@@ -168,7 +168,7 @@ static bool check_field_default_names(
     code.package = diag_current_package_name();
 
     std::string error;
-    if (!skein_check_default_references(&code, expr, forbidden,
+    if (!ski_check_default_references(&code, expr, forbidden,
                                         code.package, error)) {
         yyerror("field %s default: %s",
                 field ? field : "?", error.c_str());

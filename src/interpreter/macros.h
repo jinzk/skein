@@ -1,5 +1,5 @@
-#ifndef SKEIN_MACROS_H
-#define SKEIN_MACROS_H
+#ifndef SKI_MACROS_H
+#define SKI_MACROS_H
 
 /*
  * Restricted AST-level expansion for the first batch of built-in macros.

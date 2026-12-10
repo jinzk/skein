@@ -8,7 +8,7 @@
 
 #include "unicode_ident.h"
 
-namespace skein {
+namespace ski {
 namespace formatter {
 
 namespace {
@@ -1078,4 +1078,4 @@ bool format_source(const std::string &source, std::string &formatted,
 }
 
 } // namespace formatter
-} // namespace skein
+} // namespace ski

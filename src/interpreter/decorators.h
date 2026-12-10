@@ -1,5 +1,5 @@
-#ifndef SKEIN_DECORATORS_H
-#define SKEIN_DECORATORS_H
+#ifndef SKI_DECORATORS_H
+#define SKI_DECORATORS_H
 
 struct ast;
 struct funcdef;

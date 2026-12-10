@@ -1,11 +1,11 @@
-#ifndef SKEIN_LSP_JSON_H
-#define SKEIN_LSP_JSON_H
+#ifndef SKI_LSP_JSON_H
+#define SKI_LSP_JSON_H
 
 #include <string>
 
 #include "valuetype.h"
 
-namespace skein {
+namespace ski {
 namespace lsp {
 namespace json {
 
@@ -34,6 +34,6 @@ std::string stringify(const struct value_t *value, std::string &error);
 
 } // namespace json
 } // namespace lsp
-} // namespace skein
+} // namespace ski
 
 #endif

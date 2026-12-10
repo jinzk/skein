@@ -1,5 +1,5 @@
-#ifndef SKEIN_APP_WATCH_H
-#define SKEIN_APP_WATCH_H
+#ifndef SKI_APP_WATCH_H
+#define SKI_APP_WATCH_H
 
 #include <string>
 #include <vector>

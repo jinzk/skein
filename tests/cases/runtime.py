@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Strings, closures, loops, generators and async.
 
-String cases live in tests/skein/runtime_strings.ski.  Range cases live in
-tests/skein/runtime_range.ski.  List/dict copy-on-write cases live in
-tests/skein/runtime_collections.ski.  Len/list/math cases live in
-tests/skein/runtime_values.ski.  Loop/control-flow cases live in
-tests/skein/runtime_control.ski.  Const/value-semantics cases live in
-tests/skein/runtime_misc.ski.
+String cases live in tests/ski/runtime_strings.ski.  Range cases live in
+tests/ski/runtime_range.ski.  List/dict copy-on-write cases live in
+tests/ski/runtime_collections.ski.  Len/list/math cases live in
+tests/ski/runtime_values.ski.  Loop/control-flow cases live in
+tests/ski/runtime_control.ski.  Const/value-semantics cases live in
+tests/ski/runtime_misc.ski.
 """
 import os
 
@@ -14,12 +14,12 @@ from harness import *  # noqa: F401,F403
 
 
 def run_cases():
-    run_skein("runtime_strings.ski")
-    run_skein("runtime_range.ski")
-    run_skein("runtime_collections.ski")
-    run_skein("runtime_values.ski")
-    run_skein("runtime_control.ski")
-    run_skein("runtime_misc.ski")
+    run_ski("runtime_strings.ski")
+    run_ski("runtime_range.ski")
+    run_ski("runtime_collections.ski")
+    run_ski("runtime_values.ski")
+    run_ski("runtime_control.ski")
+    run_ski("runtime_misc.ski")
     check(
         "strings golden output",
         "\"a\" + \"b\"\n"

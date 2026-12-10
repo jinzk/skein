@@ -21,7 +21,7 @@ struct symlist *param_meta(const function_def *def, uint32_t index) {
     return NULL;
 }
 
-const char *param_name(const skein::bc::Proto &proto,
+const char *param_name(const ski::bc::Proto &proto,
                        const function_def *def, uint32_t index) {
     if (index < proto.param_names.size())
         return proto.param_names[index].c_str();
@@ -53,7 +53,7 @@ bool check_direct_slot(const VmSlotView &view, uint32_t index,
                        value_t *&value, bool check_const) {
     if (index >= view.proto->slots.size())
         return false;
-    const skein::bc::SlotDesc &slot = view.proto->slots[index];
+    const ski::bc::SlotDesc &slot = view.proto->slots[index];
     if (check_const &&
         (slot.is_const ||
          (index < view.slot_const->size() && (*view.slot_const)[index]))) {
@@ -77,22 +77,22 @@ bool check_direct_slot(const VmSlotView &view, uint32_t index,
 }
 
 int slot_binary_char(uint8_t opcode) {
-    switch (static_cast<skein::bc::Op>(opcode)) {
-        case skein::bc::Op::Add: return '+';
-        case skein::bc::Op::Sub: return '-';
-        case skein::bc::Op::Mul: return '*';
-        case skein::bc::Op::Div: return '/';
-        case skein::bc::Op::Mod: return '%';
-        case skein::bc::Op::BitAnd: return '&';
-        case skein::bc::Op::BitOr: return '|';
-        case skein::bc::Op::BitXor: return '^';
-        case skein::bc::Op::Shl: return 's';
-        case skein::bc::Op::Shr: return 'r';
+    switch (static_cast<ski::bc::Op>(opcode)) {
+        case ski::bc::Op::Add: return '+';
+        case ski::bc::Op::Sub: return '-';
+        case ski::bc::Op::Mul: return '*';
+        case ski::bc::Op::Div: return '/';
+        case ski::bc::Op::Mod: return '%';
+        case ski::bc::Op::BitAnd: return '&';
+        case ski::bc::Op::BitOr: return '|';
+        case ski::bc::Op::BitXor: return '^';
+        case ski::bc::Op::Shl: return 's';
+        case ski::bc::Op::Shr: return 'r';
         default: return 0;
     }
 }
 
-const skein::bc::Constant *constant_at(const skein::bc::Proto &proto,
+const ski::bc::Constant *constant_at(const ski::bc::Proto &proto,
                                        uint32_t index) {
     if (index >= proto.consts.size())
         return NULL;
@@ -199,7 +199,7 @@ value_t *compound_direct_slot(const VmSlotView &view, uint32_t index,
         yyerror("invalid bytecode slot");
         return NULL;
     }
-    const skein::bc::SlotDesc *slot =
+    const ski::bc::SlotDesc *slot =
         view.proto && index < view.proto->slots.size()
             ? &view.proto->slots[index]
             : nullptr;
@@ -246,7 +246,7 @@ value_t *incdec_direct_slot(const VmSlotView &view, uint32_t index,
 }
 
 value_t *binary_slot_fused_direct(const VmSlotView &view,
-                                  const skein::bc::Instr &ins,
+                                  const ski::bc::Instr &ins,
                                   bool constant_rhs) {
     const uint16_t left_index = ins.a;
     const uint16_t right_index =
@@ -264,9 +264,9 @@ value_t *binary_slot_fused_direct(const VmSlotView &view,
     value_t *left = dupval((*view.slot_values)[left_index]);
     value_t *right = NULL;
     if (constant_rhs) {
-        const skein::bc::Constant *constant = constant_at(*view.proto, ins.b);
+        const ski::bc::Constant *constant = constant_at(*view.proto, ins.b);
         if (!constant ||
-            constant->kind != skein::bc::ConstantKind::Value) {
+            constant->kind != ski::bc::ConstantKind::Value) {
             freeval(left);
             yyerror("invalid bytecode constant");
             return NULL;

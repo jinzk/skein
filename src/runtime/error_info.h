@@ -1,5 +1,5 @@
-#ifndef SKEIN_ERROR_INFO_H
-#define SKEIN_ERROR_INFO_H
+#ifndef SKI_ERROR_INFO_H
+#define SKI_ERROR_INFO_H
 
 #include <string>
 #include <vector>

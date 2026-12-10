@@ -1,12 +1,12 @@
-#ifndef SKEIN_STD_NAMESPACE_H
-#define SKEIN_STD_NAMESPACE_H
+#ifndef SKI_STD_NAMESPACE_H
+#define SKI_STD_NAMESPACE_H
 
 #include <functional>
 #include <string>
 
 struct value_t;
 
-namespace skein {
+namespace ski {
 namespace stdlib {
 
 using adapter_parser = std::function<bool(
@@ -24,6 +24,6 @@ bool install_adapters(value_t *root, const adapter_parser &parse,
                       std::string &error);
 
 } // namespace stdlib
-} // namespace skein
+} // namespace ski
 
 #endif

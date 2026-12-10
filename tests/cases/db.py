@@ -13,9 +13,9 @@ def run_cases():
         "std.db.close(db);\n"
     )
     if probe.returncode == 0 and not probe.stderr.strip():
-        run_skein("db.ski")
-        run_skein("kv.ski")
+        run_ski("db.ski")
+        run_ski("kv.ski")
     if os.environ.get("SKI_TEST_POSTGRES_DSN"):
-        run_skein("db_postgres.ski")
+        run_ski("db_postgres.ski")
     if os.environ.get("SKI_TEST_MYSQL_DSN"):
-        run_skein("db_mysql.ski")
+        run_ski("db_mysql.ski")

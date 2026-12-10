@@ -9,7 +9,7 @@
 #include <memory>
 #include <unordered_map>
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 
 namespace {
@@ -823,4 +823,4 @@ struct type_constraint *type_make_union(struct type_constraint *left,
 }
 
 } // namespace typecheck
-} // namespace skein
+} // namespace ski

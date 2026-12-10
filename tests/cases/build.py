@@ -13,40 +13,40 @@ MODULE = "example.test/nativeutil"
 TAG = "v1.0.0"
 
 SOURCE = r'''
-#include "skein_module.h"
+#include "ski_module.h"
 
 namespace {
 
-const skein_api *g_api = nullptr;
+const ski_api *g_api = nullptr;
 
-skein_status twice(skein_context *ctx, const skein_value *const *args,
-                   size_t argc, skein_value **result) {
+ski_status twice(ski_context *ctx, const ski_value *const *args,
+                   size_t argc, ski_value **result) {
     if (argc != 1)
         return g_api->error(ctx, "type", "twice expects 1 argument");
     int64_t value = 0;
     if (!g_api->as_int(args[0], &value))
         return g_api->error(ctx, "type", "twice expects an integer");
     *result = g_api->new_int(ctx, value * 2);
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-const skein_function functions[] = {{"twice", twice}};
+const ski_function functions[] = {{"twice", twice}};
 
-skein_status init(skein_context *, const skein_api *api) {
+ski_status init(ski_context *, const ski_api *api) {
     g_api = api;
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-void fini(skein_context *) {}
+void fini(ski_context *) {}
 
-const skein_module module = {
-    SKEIN_MODULE_ABI_VERSION, "nativeutil", init, fini, functions, 1,
+const ski_module module = {
+    SKI_MODULE_ABI_VERSION, "nativeutil", init, fini, functions, 1,
     nullptr, 0, nullptr, 0,
 };
 
 } // namespace
 
-SKEIN_MODULE_EXPORT const skein_module *skein_module_descriptor(void) {
+SKI_MODULE_EXPORT const ski_module *ski_module_descriptor(void) {
     return &module;
 }
 '''
@@ -66,7 +66,7 @@ def git(repo, *args):
     assert proc.returncode == 0, proc.stderr
 
 
-def run_skein(args, env=None, cwd=None, timeout=None):
+def run_ski(args, env=None, cwd=None, timeout=None):
     return subprocess.run([harness.BIN, *args], text=True, encoding="utf-8",
                           capture_output=True, env=env, cwd=cwd,
                           timeout=timeout or harness.DEFAULT_TIMEOUT)
@@ -77,14 +77,14 @@ def run_cases():
     if not compiler or shutil.which("git") is None:
         return
 
-    skein_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
+    ski_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
                                               ".."))
     with tempfile.TemporaryDirectory() as root:
         repo = os.path.join(root, "repo")
         os.makedirs(repo)
         git(repo, "init", "-q")
         git(repo, "config", "user.email", "test@example.com")
-        git(repo, "config", "user.name", "Skein Test")
+        git(repo, "config", "user.name", "Ski Test")
         write(repo, "module.ski",
               "module nativeutil {\n"
               "  export package api;\n"
@@ -100,8 +100,8 @@ def run_cases():
               "  export func marker() { return 1; }\n"
               "}\n")
         write(repo, "native/add.cpp", SOURCE)
-        header = os.path.join(skein_root, "src", "runtime", "skein_module.h")
-        shutil.copyfile(header, os.path.join(repo, "native", "skein_module.h"))
+        header = os.path.join(ski_root, "src", "runtime", "ski_module.h")
+        shutil.copyfile(header, os.path.join(repo, "native", "ski_module.h"))
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "initial")
         git(repo, "tag", TAG)
@@ -114,9 +114,9 @@ def run_cases():
 
         project = os.path.join(root, "project")
         os.makedirs(project)
-        init = run_skein(["mod", "init", "-C", project, "example.test/app"], env)
+        init = run_ski(["mod", "init", "-C", project, "example.test/app"], env)
         assert init.returncode == 0, init.stderr
-        fetched = run_skein(["get", "-C", project, MODULE + "@" + TAG], env)
+        fetched = run_ski(["get", "-C", project, MODULE + "@" + TAG], env)
         assert fetched.returncode == 0, fetched.stderr
 
         main = write(project, "main.ski",
@@ -126,12 +126,12 @@ def run_cases():
                      "std.console.write_line(nativeutil.twice(21));\n")
 
         # Before building there is no artifact.
-        missing = run_skein([main], dict(env, SKI_ALLOW_NATIVE="1"),
+        missing = run_ski([main], dict(env, SKI_ALLOW_NATIVE="1"),
                             cwd=project)
         assert missing.returncode == 1, missing.stdout
         assert "run 'ski build" in missing.stderr, missing.stderr
 
-        built = run_skein(["build", "-C", project, MODULE + "@" + TAG], env)
+        built = run_ski(["build", "-C", project, MODULE + "@" + TAG], env)
         assert built.returncode == 0, built.stderr
         artifacts = [name for name in os.listdir(os.path.join(
             env["SKIMODCACHE"], "example.test", TAG, ".build"))
@@ -163,38 +163,38 @@ def run_cases():
 
         # The source checksum still describes source only, and two builds
         # produce identical bytes.
-        run_again = run_skein(["build", "-C", project], env)
+        run_again = run_ski(["build", "-C", project], env)
         assert run_again.returncode == 0, run_again.stderr
         with open(artifact, "rb") as handle:
             assert handle.read() == first_bytes, "native build is not reproducible"
 
         allowed = dict(env, SKI_ALLOW_NATIVE="1")
-        result = run_skein([main], allowed, cwd=project)
+        result = run_ski([main], allowed, cwd=project)
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == "42", result.stdout
 
         # A tampered artifact must not load, even with native allowed.
         with open(artifact, "ab") as handle:
             handle.write(b"tampered")
-        tampered = run_skein([main], allowed, cwd=project)
+        tampered = run_ski([main], allowed, cwd=project)
         assert tampered.returncode == 1, tampered.stdout
         assert "run 'ski build" in tampered.stderr, tampered.stderr
 
-        rebuilt = run_skein(["build", "-C", project, MODULE + "@" + TAG], env)
+        rebuilt = run_ski(["build", "-C", project, MODULE + "@" + TAG], env)
         assert rebuilt.returncode == 0, rebuilt.stderr
-        restored = run_skein([main], allowed, cwd=project)
+        restored = run_ski([main], allowed, cwd=project)
         assert restored.returncode == 0, restored.stderr
         assert restored.stdout.strip() == "42", restored.stdout
 
         # Metadata is part of the artifact trust boundary.
         os.remove(metadata)
-        unverified = run_skein([main], allowed, cwd=project)
+        unverified = run_ski([main], allowed, cwd=project)
         assert unverified.returncode == 1, unverified.stdout
         assert "run 'ski build" in unverified.stderr, unverified.stderr
-        rebuilt_again = run_skein(
+        rebuilt_again = run_ski(
             ["build", "-C", project, MODULE + "@" + TAG], env)
         assert rebuilt_again.returncode == 0, rebuilt_again.stderr
 
-        denied = run_skein([main], env, cwd=project)
+        denied = run_ski([main], env, cwd=project)
         assert denied.returncode == 1, denied.stdout
         assert "SKI_ALLOW_NATIVE" in denied.stderr, denied.stderr

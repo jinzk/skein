@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure Skein interpreter startup phases.
+"""Measure Ski interpreter startup phases.
 
 The in-process marks emitted by SKI_STARTUP_STATS only cover time inside
 main().  Wall time also includes process creation, the OS loader, CRT startup

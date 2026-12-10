@@ -10,7 +10,7 @@ BIN = os.path.abspath(sys.argv[1])
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="skein-sys-args-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-sys-args-") as tmp:
         script = os.path.join(tmp, "probe.ski")
         with open(script, "w", encoding="utf-8") as handle:
             handle.write(

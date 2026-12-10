@@ -1,11 +1,11 @@
-#ifndef SKEIN_TYPECHECK_H
-#define SKEIN_TYPECHECK_H
+#ifndef SKI_TYPECHECK_H
+#define SKI_TYPECHECK_H
 
 #include <string>
 
 struct ast;
 
-namespace skein {
+namespace ski {
 namespace typecheck {
 
 enum class Mode {
@@ -45,6 +45,6 @@ class suppress_scope {
 void forget_source(const std::string &source_name);
 
 } // namespace typecheck
-} // namespace skein
+} // namespace ski
 
 #endif

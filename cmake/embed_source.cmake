@@ -9,6 +9,6 @@ endif()
 file(READ "${INPUT}" CONTENT)
 file(WRITE "${OUTPUT}"
   "/* Generated from ${INPUT}. Do not edit. */\n"
-  "static const char ${SYMBOL}[] = R\"SKEIN_EMBEDDED(\n"
+  "static const char ${SYMBOL}[] = R\"SKI_EMBEDDED(\n"
   "${CONTENT}"
-  "\n)SKEIN_EMBEDDED\";\n")
+  "\n)SKI_EMBEDDED\";\n")

@@ -1,5 +1,5 @@
-#ifndef SKEIN_EVENT_LOOP_H
-#define SKEIN_EVENT_LOOP_H
+#ifndef SKI_EVENT_LOOP_H
+#define SKI_EVENT_LOOP_H
 
 #include <uv.h>
 

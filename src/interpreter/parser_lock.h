@@ -1,5 +1,5 @@
-#ifndef SKEIN_PARSER_LOCK_H
-#define SKEIN_PARSER_LOCK_H
+#ifndef SKI_PARSER_LOCK_H
+#define SKI_PARSER_LOCK_H
 
 #include <mutex>
 

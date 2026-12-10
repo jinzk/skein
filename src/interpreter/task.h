@@ -1,5 +1,5 @@
-#ifndef SKEIN_TASK_H
-#define SKEIN_TASK_H
+#ifndef SKI_TASK_H
+#define SKI_TASK_H
 
 #include "valuetype.h"
 

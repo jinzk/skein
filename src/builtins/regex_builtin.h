@@ -1,5 +1,5 @@
-#ifndef SKEIN_REGEX_BUILTIN_H
-#define SKEIN_REGEX_BUILTIN_H
+#ifndef SKI_REGEX_BUILTIN_H
+#define SKI_REGEX_BUILTIN_H
 
 #include "valuetype.h"
 

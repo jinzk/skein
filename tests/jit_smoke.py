@@ -133,7 +133,7 @@ def main():
     ok &= compare(binary, "pattern-bench",
                   ROOT / "benchmarks" / "pattern_bench.ski")
 
-    with tempfile.TemporaryDirectory(prefix="skein-jit-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-jit-") as tmp:
         tmp_path = Path(tmp)
 
         values = tmp_path / "values.ski"
@@ -1172,7 +1172,7 @@ def main():
 
     # Default-on: without SKI_JIT in the environment the JIT must run.
     # SKI_JIT=0 remains the kill switch.
-    with tempfile.TemporaryDirectory(prefix="skein-jit-default-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-jit-default-") as tmp:
         default_probe = Path(tmp) / "default_probe.ski"
         default_probe.write_text(
             "import std;\nfunc ping(n) { return n + 1; }\n"

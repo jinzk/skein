@@ -1,5 +1,5 @@
-#ifndef SKEIN_DB_H
-#define SKEIN_DB_H
+#ifndef SKI_DB_H
+#define SKI_DB_H
 
 #include "valuetype.h"
 

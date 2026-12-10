@@ -1,5 +1,5 @@
-#ifndef SKEIN_HTTP2_H
-#define SKEIN_HTTP2_H
+#ifndef SKI_HTTP2_H
+#define SKI_HTTP2_H
 
 #include "http.h"
 #include "valuetype.h"

@@ -1,7 +1,7 @@
 #include "tensor_plugin.h"
 
 #include "dynamic_library.h"
-#include "skein_tensor_plugin.h"
+#include "ski_tensor_plugin.h"
 #include "tensor_op.h"
 
 #include <atomic>
@@ -16,7 +16,7 @@
 
 /* C ABI opaque handle.  Kept in this translation unit so plugins never see
  * tensor_storage or std::shared_ptr. */
-struct skein_tensor {
+struct ski_tensor {
     tensor_storage_ptr storage;
     std::vector<std::int64_t> shape;
     std::vector<std::int64_t> strides;
@@ -28,15 +28,15 @@ namespace {
 struct tensor_plugin_state;
 struct plugin_op_binding {
     tensor_plugin_state *state = nullptr;
-    const skein_tensor_op *op = nullptr;
+    const ski_tensor_op *op = nullptr;
 };
 
 struct tensor_plugin_state : tensor_op_owner {
     std::string name;
     std::string path;
     std::shared_ptr<dynamic_library> library;
-    const skein_tensor_plugin *descriptor = nullptr;
-    skein_tensor_api api{};
+    const ski_tensor_plugin *descriptor = nullptr;
+    ski_tensor_api api{};
     std::vector<std::unique_ptr<plugin_op_binding>> bindings;
     std::vector<std::string> op_names;
     std::atomic<int> bound_ops{0};
@@ -68,17 +68,17 @@ void fail(tensor_error *error, const char *kind, const std::string &message) {
         error->set(kind, message);
 }
 
-void copy_plugin_error(tensor_error *error, const skein_tensor_error &source,
+void copy_plugin_error(tensor_error *error, const ski_tensor_error &source,
                        const char *fallback) {
     const char *kind = source.kind ? source.kind : fallback;
     const char *message = source.message ? source.message : "tensor op failed";
     fail(error, kind, message);
 }
 
-skein_tensor *make_handle(const tensor_storage_ptr &storage) {
+ski_tensor *make_handle(const tensor_storage_ptr &storage) {
     if (!storage)
         return nullptr;
-    auto *handle = new (std::nothrow) skein_tensor();
+    auto *handle = new (std::nothrow) ski_tensor();
     if (!handle)
         return nullptr;
     handle->storage = storage;
@@ -91,44 +91,44 @@ skein_tensor *make_handle(const tensor_storage_ptr &storage) {
     return handle;
 }
 
-skein_tensor *api_retain(const skein_tensor *tensor) {
+ski_tensor *api_retain(const ski_tensor *tensor) {
     if (!tensor)
         return nullptr;
-    auto *handle = const_cast<skein_tensor *>(tensor);
+    auto *handle = const_cast<ski_tensor *>(tensor);
     handle->refs.fetch_add(1);
     return handle;
 }
 
-void api_release(skein_tensor *tensor) {
+void api_release(ski_tensor *tensor) {
     if (!tensor)
         return;
     if (tensor->refs.fetch_sub(1) == 1)
         delete tensor;
 }
 
-int api_dtype(const skein_tensor *tensor) {
+int api_dtype(const ski_tensor *tensor) {
     return tensor && tensor->storage ? static_cast<int>(tensor->storage->dtype)
                                      : -1;
 }
 
-std::size_t api_rank(const skein_tensor *tensor) {
+std::size_t api_rank(const ski_tensor *tensor) {
     return tensor ? tensor->shape.size() : 0;
 }
 
-const std::int64_t *api_shape(const skein_tensor *tensor) {
+const std::int64_t *api_shape(const ski_tensor *tensor) {
     return tensor && !tensor->shape.empty() ? tensor->shape.data() : nullptr;
 }
 
-const std::int64_t *api_strides(const skein_tensor *tensor) {
+const std::int64_t *api_strides(const ski_tensor *tensor) {
     return tensor && !tensor->strides.empty() ? tensor->strides.data()
                                              : nullptr;
 }
 
-const void *api_data(const skein_tensor *tensor) {
+const void *api_data(const ski_tensor *tensor) {
     return tensor && tensor->storage ? tensor->storage->bytes() : nullptr;
 }
 
-void *api_mutable_data(skein_tensor *tensor) {
+void *api_mutable_data(ski_tensor *tensor) {
     return tensor && tensor->storage ? tensor->storage->bytes() : nullptr;
 }
 
@@ -137,7 +137,7 @@ void *api_mutable_data(skein_tensor *tensor) {
 thread_local std::string api_error_kind;
 thread_local std::string api_error_message;
 
-void api_set_error(skein_tensor_error *error, const char *kind,
+void api_set_error(ski_tensor_error *error, const char *kind,
                    const char *message) {
     if (!error)
         return;
@@ -145,10 +145,10 @@ void api_set_error(skein_tensor_error *error, const char *kind,
     error->message = message;
 }
 
-skein_tensor *api_create(int dtype, std::size_t rank,
+ski_tensor *api_create(int dtype, std::size_t rank,
                          const std::int64_t *shape,
-                         skein_tensor_error *error) {
-    if (dtype < SKEIN_TENSOR_F32 || dtype > SKEIN_TENSOR_I64) {
+                         ski_tensor_error *error) {
+    if (dtype < SKI_TENSOR_F32 || dtype > SKI_TENSOR_I64) {
         api_error_kind = "tensor.unsupported_dtype";
         api_error_message = "unsupported tensor dtype";
         api_set_error(error, api_error_kind.c_str(), api_error_message.c_str());
@@ -192,7 +192,7 @@ skein_tensor *api_create(int dtype, std::size_t rank,
         return nullptr;
     }
 
-    skein_tensor *handle = make_handle(storage);
+    ski_tensor *handle = make_handle(storage);
     if (!handle) {
         api_error_kind = "tensor.error";
         api_error_message = "cannot allocate tensor handle";
@@ -202,9 +202,9 @@ skein_tensor *api_create(int dtype, std::size_t rank,
     return handle;
 }
 
-skein_tensor_api make_api() {
-    skein_tensor_api api{};
-    api.abi_version = SKEIN_TENSOR_PLUGIN_ABI_VERSION;
+ski_tensor_api make_api() {
+    ski_tensor_api api{};
+    api.abi_version = SKI_TENSOR_PLUGIN_ABI_VERSION;
     api.size = sizeof(api);
     api.dtype = api_dtype;
     api.rank = api_rank;
@@ -250,14 +250,14 @@ bool plugin_op_call(const std::vector<tensor_storage_ptr> &inputs,
              "tensor plugin is unloading: " + state.name);
         return false;
     }
-    const skein_tensor_op &op = *binding->op;
+    const ski_tensor_op &op = *binding->op;
 
-    std::vector<skein_tensor *> input_handles;
+    std::vector<ski_tensor *> input_handles;
     input_handles.reserve(inputs.size());
     for (const tensor_storage_ptr &storage : inputs) {
-        skein_tensor *handle = make_handle(storage);
+        ski_tensor *handle = make_handle(storage);
         if (!handle) {
-            for (skein_tensor *created : input_handles)
+            for (ski_tensor *created : input_handles)
                 api_release(created);
             fail(error, "tensor.op_invalid",
                  "cannot create tensor handle for plugin input");
@@ -266,14 +266,14 @@ bool plugin_op_call(const std::vector<tensor_storage_ptr> &inputs,
         input_handles.push_back(handle);
     }
 
-    std::vector<skein_tensor *> output_handles(op.output_count, nullptr);
-    skein_tensor_options c_options{};
+    std::vector<ski_tensor *> output_handles(op.output_count, nullptr);
+    ski_tensor_options c_options{};
     c_options.size = sizeof(c_options);
     c_options.deterministic = options.deterministic;
     c_options.allow_inplace = options.allow_inplace;
-    skein_tensor_error c_error{nullptr, nullptr};
+    ski_tensor_error c_error{nullptr, nullptr};
 
-    skein_tensor_status status = SKEIN_TENSOR_ERROR;
+    ski_tensor_status status = SKI_TENSOR_ERROR;
     try {
         status = op.call(&state.api, input_handles.data(), input_handles.size(),
                          &c_options, output_handles.data(),
@@ -286,19 +286,19 @@ bool plugin_op_call(const std::vector<tensor_storage_ptr> &inputs,
              "tensor plugin op threw an unknown exception");
     }
 
-    for (skein_tensor *handle : input_handles)
+    for (ski_tensor *handle : input_handles)
         api_release(handle);
 
-    if (status != SKEIN_TENSOR_OK) {
+    if (status != SKI_TENSOR_OK) {
         if (error && !error->failed())
             copy_plugin_error(error, c_error, "tensor.op_error");
-        for (skein_tensor *handle : output_handles)
+        for (ski_tensor *handle : output_handles)
             api_release(handle);
         return false;
     }
 
     for (std::size_t i = 0; i < output_handles.size(); ++i) {
-        skein_tensor *handle = output_handles[i];
+        ski_tensor *handle = output_handles[i];
         if (!handle || !handle->storage) {
             fail(error, "tensor.op_invalid",
                  "tensor plugin op returned an empty output");
@@ -321,13 +321,13 @@ bool plugin_op_call(const std::vector<tensor_storage_ptr> &inputs,
     return true;
 }
 
-bool validate_plugin(const skein_tensor_plugin &plugin, tensor_error *error) {
-    if (plugin.abi_version != SKEIN_TENSOR_PLUGIN_ABI_VERSION) {
+bool validate_plugin(const ski_tensor_plugin &plugin, tensor_error *error) {
+    if (plugin.abi_version != SKI_TENSOR_PLUGIN_ABI_VERSION) {
         fail(error, "tensor.abi_mismatch",
              "tensor plugin ABI version mismatch (expected 1)");
         return false;
     }
-    if (plugin.size < offsetof(skein_tensor_plugin, fini) +
+    if (plugin.size < offsetof(ski_tensor_plugin, fini) +
                            sizeof(plugin.fini)) {
         fail(error, "tensor.abi_mismatch",
              "tensor plugin descriptor is too small");
@@ -343,7 +343,7 @@ bool validate_plugin(const skein_tensor_plugin &plugin, tensor_error *error) {
         return false;
     }
     for (std::size_t i = 0; i < plugin.op_count; ++i) {
-        const skein_tensor_op &op = plugin.ops[i];
+        const ski_tensor_op &op = plugin.ops[i];
         if (!op.name || !*op.name || !op.call || op.output_count == 0) {
             fail(error, "tensor.op_invalid",
                  "tensor plugin contains an invalid op");
@@ -374,19 +374,19 @@ bool tensor_plugin_load(const std::string &path, tensor_plugin_info *info,
         return false;
     }
 
-    void *symbol = library->symbol("skein_tensor_plugin_descriptor",
+    void *symbol = library->symbol("ski_tensor_plugin_descriptor",
                                    open_error);
     if (!symbol) {
         fail(error, "tensor.plugin_load",
-             "missing skein_tensor_plugin_descriptor: " + open_error);
+             "missing ski_tensor_plugin_descriptor: " + open_error);
         return false;
     }
-    using descriptor_fn = const skein_tensor_plugin *(*)();
+    using descriptor_fn = const ski_tensor_plugin *(*)();
     descriptor_fn descriptor = reinterpret_cast<descriptor_fn>(symbol);
-    const skein_tensor_plugin *plugin = descriptor();
+    const ski_tensor_plugin *plugin = descriptor();
     if (!plugin) {
         fail(error, "tensor.plugin_load",
-             "skein_tensor_plugin_descriptor returned null");
+             "ski_tensor_plugin_descriptor returned null");
         return false;
     }
     if (!validate_plugin(*plugin, error))
@@ -410,9 +410,9 @@ bool tensor_plugin_load(const std::string &path, tensor_plugin_info *info,
     }
 
     if (plugin->init) {
-        skein_tensor_error init_error{nullptr, nullptr};
-        skein_tensor_status status = plugin->init(&state->api, &init_error);
-        if (status != SKEIN_TENSOR_OK) {
+        ski_tensor_error init_error{nullptr, nullptr};
+        ski_tensor_status status = plugin->init(&state->api, &init_error);
+        if (status != SKI_TENSOR_OK) {
             copy_plugin_error(error, init_error, "tensor.plugin_load");
             return false;
         }
@@ -420,7 +420,7 @@ bool tensor_plugin_load(const std::string &path, tensor_plugin_info *info,
 
     // Register after init so a failing init cannot leave half-registered ops.
     for (std::size_t i = 0; i < plugin->op_count; ++i) {
-        const skein_tensor_op &source = plugin->ops[i];
+        const ski_tensor_op &source = plugin->ops[i];
         auto binding = std::make_unique<plugin_op_binding>();
         binding->state = state.get();
         binding->op = &source;

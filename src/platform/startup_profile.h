@@ -1,10 +1,10 @@
-#ifndef SKEIN_STARTUP_PROFILE_H
-#define SKEIN_STARTUP_PROFILE_H
+#ifndef SKI_STARTUP_PROFILE_H
+#define SKI_STARTUP_PROFILE_H
 
 #include <chrono>
 #include <string>
 
-namespace skein {
+namespace ski {
 namespace startup_profile {
 
 /* Startup profiling is enabled by setting SKI_STARTUP_STATS=1.  Marks are
@@ -33,6 +33,6 @@ class span_scope {
 };
 
 } // namespace startup_profile
-} // namespace skein
+} // namespace ski
 
 #endif

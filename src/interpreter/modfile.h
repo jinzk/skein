@@ -1,10 +1,10 @@
-#ifndef SKEIN_MODFILE_H
-#define SKEIN_MODFILE_H
+#ifndef SKI_MODFILE_H
+#define SKI_MODFILE_H
 
 #include <string>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace modfile {
 
 struct require_spec {
@@ -77,6 +77,6 @@ bool dirhash(const std::string &directory, std::string &hash,
              std::string &error);
 
 }  // namespace modfile
-}  // namespace skein
+}  // namespace ski
 
 #endif

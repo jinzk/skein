@@ -1,4 +1,4 @@
-#include "skein_tensor_plugin.h"
+#include "ski_tensor_plugin.h"
 
 #include <cblas.h>
 
@@ -81,18 +81,18 @@ void cgeev_(const char *jobvl, const char *jobvr, const int *n, void *a,
 
 namespace {
 
-skein_tensor_status fail(skein_tensor_error *error, const char *kind,
+ski_tensor_status fail(ski_tensor_error *error, const char *kind,
                          const char *message) {
     if (error) {
         error->kind = kind;
         error->message = message;
     }
-    return SKEIN_TENSOR_ERROR;
+    return SKI_TENSOR_ERROR;
 }
 
-bool matrix_info(const skein_tensor_api *api, const skein_tensor *tensor,
+bool matrix_info(const ski_tensor_api *api, const ski_tensor *tensor,
                  int dtype, std::size_t *rows, std::size_t *cols,
-                 const void **data, skein_tensor_error *error) {
+                 const void **data, ski_tensor_error *error) {
     if (api->rank(tensor) != 2)
         return false;
     if (api->dtype(tensor) != dtype)
@@ -114,12 +114,12 @@ bool matrix_info(const skein_tensor_api *api, const skein_tensor *tensor,
 }
 
 template <typename T>
-skein_tensor_status matmul_impl(const skein_tensor_api *api,
-                                const skein_tensor *const *inputs,
+ski_tensor_status matmul_impl(const ski_tensor_api *api,
+                                const ski_tensor *const *inputs,
                                 size_t input_count,
-                                const skein_tensor_options *options,
-                                skein_tensor **outputs, size_t output_count,
-                                int dtype, skein_tensor_error *error) {
+                                const ski_tensor_options *options,
+                                ski_tensor **outputs, size_t output_count,
+                                int dtype, ski_tensor_error *error) {
     (void)options;
     if (input_count != 2 || output_count != 1)
         return fail(error, "tensor.op_arity",
@@ -146,9 +146,9 @@ skein_tensor_status matmul_impl(const skein_tensor_api *api,
 
     const std::int64_t shape[2] = {
         static_cast<std::int64_t>(m), static_cast<std::int64_t>(n)};
-    skein_tensor *result = api->create(dtype, 2, shape, error);
+    ski_tensor *result = api->create(dtype, 2, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     T *out = static_cast<T *>(api->mutable_data(result));
     if (!out) {
         api->release(result);
@@ -163,26 +163,26 @@ skein_tensor_status matmul_impl(const skein_tensor_api *api,
                 static_cast<int>(n), 0.0, static_cast<double *>(out),
                 static_cast<int>(n));
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status matmul_f64(const skein_tensor_api *api,
-                               const skein_tensor *const *inputs,
+ski_tensor_status matmul_f64(const ski_tensor_api *api,
+                               const ski_tensor *const *inputs,
                                size_t input_count,
-                               const skein_tensor_options *options,
-                               skein_tensor **outputs, size_t output_count,
-                               void *user_data, skein_tensor_error *error) {
+                               const ski_tensor_options *options,
+                               ski_tensor **outputs, size_t output_count,
+                               void *user_data, ski_tensor_error *error) {
     (void)user_data;
     return matmul_impl<double>(api, inputs, input_count, options, outputs,
-                               output_count, SKEIN_TENSOR_F64, error);
+                               output_count, SKI_TENSOR_F64, error);
 }
 
-skein_tensor_status matmul_f32(const skein_tensor_api *api,
-                               const skein_tensor *const *inputs,
+ski_tensor_status matmul_f32(const ski_tensor_api *api,
+                               const ski_tensor *const *inputs,
                                size_t input_count,
-                               const skein_tensor_options *options,
-                               skein_tensor **outputs, size_t output_count,
-                               void *user_data, skein_tensor_error *error) {
+                               const ski_tensor_options *options,
+                               ski_tensor **outputs, size_t output_count,
+                               void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 2 || output_count != 1)
@@ -195,8 +195,8 @@ skein_tensor_status matmul_f32(const skein_tensor_api *api,
     std::size_t m = 0, k = 0, k2 = 0, n = 0;
     const void *left = nullptr;
     const void *right = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &m, &k, &left, error) ||
-        !matrix_info(api, inputs[1], SKEIN_TENSOR_F32, &k2, &n, &right,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &m, &k, &left, error) ||
+        !matrix_info(api, inputs[1], SKI_TENSOR_F32, &k2, &n, &right,
                      error))
         return fail(error, "tensor.not_contiguous",
                     "openblas.matmul_f32 requires contiguous rank-2 tensors");
@@ -211,9 +211,9 @@ skein_tensor_status matmul_f32(const skein_tensor_api *api,
 
     const std::int64_t shape[2] = {
         static_cast<std::int64_t>(m), static_cast<std::int64_t>(n)};
-    skein_tensor *result = api->create(SKEIN_TENSOR_F32, 2, shape, error);
+    ski_tensor *result = api->create(SKI_TENSOR_F32, 2, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     float *out = static_cast<float *>(api->mutable_data(result));
     if (!out) {
         api->release(result);
@@ -228,15 +228,15 @@ skein_tensor_status matmul_f32(const skein_tensor_api *api,
                 static_cast<const float *>(right), static_cast<int>(n), 0.0f,
                 out, static_cast<int>(n));
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status qr(const skein_tensor_api *api,
-                       const skein_tensor *const *inputs,
+ski_tensor_status qr(const ski_tensor_api *api,
+                       const ski_tensor *const *inputs,
                        size_t input_count,
-                       const skein_tensor_options *options,
-                       skein_tensor **outputs, size_t output_count,
-                       void *user_data, skein_tensor_error *error) {
+                       const ski_tensor_options *options,
+                       ski_tensor **outputs, size_t output_count,
+                       void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 2)
@@ -248,7 +248,7 @@ skein_tensor_status qr(const skein_tensor_api *api,
 
     std::size_t m = 0, n = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &m, &n, &source, error))
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &m, &n, &source, error))
         return fail(error, "tensor.not_contiguous",
                     "qr requires a contiguous rank-2 f64 tensor");
     if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
@@ -265,14 +265,14 @@ skein_tensor_status qr(const skein_tensor_api *api,
         static_cast<std::int64_t>(m), static_cast<std::int64_t>(k)};
     const std::int64_t r_shape[2] = {
         static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
-    skein_tensor *q_out = api->create(SKEIN_TENSOR_F64, 2, q_shape, error);
-    skein_tensor *r_out = api->create(SKEIN_TENSOR_F64, 2, r_shape, error);
+    ski_tensor *q_out = api->create(SKI_TENSOR_F64, 2, q_shape, error);
+    ski_tensor *r_out = api->create(SKI_TENSOR_F64, 2, r_shape, error);
     if (!q_out || !r_out) {
         if (q_out)
             api->release(q_out);
         if (r_out)
             api->release(r_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     double *q_data = static_cast<double *>(api->mutable_data(q_out));
@@ -286,7 +286,7 @@ skein_tensor_status qr(const skein_tensor_api *api,
     if (k == 0) {
         outputs[0] = q_out;
         outputs[1] = r_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<double> a(m * n);
@@ -350,15 +350,15 @@ skein_tensor_status qr(const skein_tensor_api *api,
 
     outputs[0] = q_out;
     outputs[1] = r_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status qr_f32(const skein_tensor_api *api,
-                           const skein_tensor *const *inputs,
+ski_tensor_status qr_f32(const ski_tensor_api *api,
+                           const ski_tensor *const *inputs,
                            size_t input_count,
-                           const skein_tensor_options *options,
-                           skein_tensor **outputs, size_t output_count,
-                           void *user_data, skein_tensor_error *error) {
+                           const ski_tensor_options *options,
+                           ski_tensor **outputs, size_t output_count,
+                           void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 2)
@@ -370,7 +370,7 @@ skein_tensor_status qr_f32(const skein_tensor_api *api,
 
     std::size_t m = 0, n = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &m, &n, &source, error))
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &m, &n, &source, error))
         return fail(error, "tensor.not_contiguous",
                     "qr_f32 requires a contiguous rank-2 f32 tensor");
     if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
@@ -387,14 +387,14 @@ skein_tensor_status qr_f32(const skein_tensor_api *api,
         static_cast<std::int64_t>(m), static_cast<std::int64_t>(k)};
     const std::int64_t r_shape[2] = {
         static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
-    skein_tensor *q_out = api->create(SKEIN_TENSOR_F32, 2, q_shape, error);
-    skein_tensor *r_out = api->create(SKEIN_TENSOR_F32, 2, r_shape, error);
+    ski_tensor *q_out = api->create(SKI_TENSOR_F32, 2, q_shape, error);
+    ski_tensor *r_out = api->create(SKI_TENSOR_F32, 2, r_shape, error);
     if (!q_out || !r_out) {
         if (q_out)
             api->release(q_out);
         if (r_out)
             api->release(r_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     float *q_data = static_cast<float *>(api->mutable_data(q_out));
@@ -409,7 +409,7 @@ skein_tensor_status qr_f32(const skein_tensor_api *api,
     if (k == 0) {
         outputs[0] = q_out;
         outputs[1] = r_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<float> a(m * n);
@@ -473,15 +473,15 @@ skein_tensor_status qr_f32(const skein_tensor_api *api,
 
     outputs[0] = q_out;
     outputs[1] = r_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status svd(const skein_tensor_api *api,
-                        const skein_tensor *const *inputs,
+ski_tensor_status svd(const ski_tensor_api *api,
+                        const ski_tensor *const *inputs,
                         size_t input_count,
-                        const skein_tensor_options *options,
-                        skein_tensor **outputs, size_t output_count,
-                        void *user_data, skein_tensor_error *error) {
+                        const ski_tensor_options *options,
+                        ski_tensor **outputs, size_t output_count,
+                        void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 3)
@@ -493,7 +493,7 @@ skein_tensor_status svd(const skein_tensor_api *api,
 
     std::size_t m = 0, n = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &m, &n, &source, error))
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &m, &n, &source, error))
         return fail(error, "tensor.not_contiguous",
                     "svd requires a contiguous rank-2 f64 tensor");
     if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
@@ -511,9 +511,9 @@ skein_tensor_status svd(const skein_tensor_api *api,
     const std::int64_t s_shape[1] = {static_cast<std::int64_t>(k)};
     const std::int64_t vt_shape[2] = {
         static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
-    skein_tensor *u_out = api->create(SKEIN_TENSOR_F64, 2, u_shape, error);
-    skein_tensor *s_out = api->create(SKEIN_TENSOR_F64, 1, s_shape, error);
-    skein_tensor *vt_out = api->create(SKEIN_TENSOR_F64, 2, vt_shape, error);
+    ski_tensor *u_out = api->create(SKI_TENSOR_F64, 2, u_shape, error);
+    ski_tensor *s_out = api->create(SKI_TENSOR_F64, 1, s_shape, error);
+    ski_tensor *vt_out = api->create(SKI_TENSOR_F64, 2, vt_shape, error);
     if (!u_out || !s_out || !vt_out) {
         if (u_out)
             api->release(u_out);
@@ -521,7 +521,7 @@ skein_tensor_status svd(const skein_tensor_api *api,
             api->release(s_out);
         if (vt_out)
             api->release(vt_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     double *u_data = static_cast<double *>(api->mutable_data(u_out));
@@ -539,7 +539,7 @@ skein_tensor_status svd(const skein_tensor_api *api,
         outputs[0] = u_out;
         outputs[1] = s_out;
         outputs[2] = vt_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<double> a(m * n);
@@ -589,15 +589,15 @@ skein_tensor_status svd(const skein_tensor_api *api,
     outputs[0] = u_out;
     outputs[1] = s_out;
     outputs[2] = vt_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status svd_f32(const skein_tensor_api *api,
-                            const skein_tensor *const *inputs,
+ski_tensor_status svd_f32(const ski_tensor_api *api,
+                            const ski_tensor *const *inputs,
                             size_t input_count,
-                            const skein_tensor_options *options,
-                            skein_tensor **outputs, size_t output_count,
-                            void *user_data, skein_tensor_error *error) {
+                            const ski_tensor_options *options,
+                            ski_tensor **outputs, size_t output_count,
+                            void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 3)
@@ -609,7 +609,7 @@ skein_tensor_status svd_f32(const skein_tensor_api *api,
 
     std::size_t m = 0, n = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &m, &n, &source, error))
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &m, &n, &source, error))
         return fail(error, "tensor.not_contiguous",
                     "svd_f32 requires a contiguous rank-2 f32 tensor");
     if (m > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
@@ -627,9 +627,9 @@ skein_tensor_status svd_f32(const skein_tensor_api *api,
     const std::int64_t s_shape[1] = {static_cast<std::int64_t>(k)};
     const std::int64_t vt_shape[2] = {
         static_cast<std::int64_t>(k), static_cast<std::int64_t>(n)};
-    skein_tensor *u_out = api->create(SKEIN_TENSOR_F32, 2, u_shape, error);
-    skein_tensor *s_out = api->create(SKEIN_TENSOR_F32, 1, s_shape, error);
-    skein_tensor *vt_out = api->create(SKEIN_TENSOR_F32, 2, vt_shape, error);
+    ski_tensor *u_out = api->create(SKI_TENSOR_F32, 2, u_shape, error);
+    ski_tensor *s_out = api->create(SKI_TENSOR_F32, 1, s_shape, error);
+    ski_tensor *vt_out = api->create(SKI_TENSOR_F32, 2, vt_shape, error);
     if (!u_out || !s_out || !vt_out) {
         if (u_out)
             api->release(u_out);
@@ -637,7 +637,7 @@ skein_tensor_status svd_f32(const skein_tensor_api *api,
             api->release(s_out);
         if (vt_out)
             api->release(vt_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     float *u_data = static_cast<float *>(api->mutable_data(u_out));
@@ -656,7 +656,7 @@ skein_tensor_status svd_f32(const skein_tensor_api *api,
         outputs[0] = u_out;
         outputs[1] = s_out;
         outputs[2] = vt_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<float> a(m * n);
@@ -706,15 +706,15 @@ skein_tensor_status svd_f32(const skein_tensor_api *api,
     outputs[0] = u_out;
     outputs[1] = s_out;
     outputs[2] = vt_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status eigh(const skein_tensor_api *api,
-                         const skein_tensor *const *inputs,
+ski_tensor_status eigh(const ski_tensor_api *api,
+                         const ski_tensor *const *inputs,
                          size_t input_count,
-                         const skein_tensor_options *options,
-                         skein_tensor **outputs, size_t output_count,
-                         void *user_data, skein_tensor_error *error) {
+                         const ski_tensor_options *options,
+                         ski_tensor **outputs, size_t output_count,
+                         void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 2)
@@ -726,7 +726,7 @@ skein_tensor_status eigh(const skein_tensor_api *api,
 
     std::size_t rows = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &rows, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &rows, &cols, &source,
                      error))
         return fail(error, "tensor.not_contiguous",
                     "eigh requires a contiguous rank-2 f64 tensor");
@@ -742,16 +742,16 @@ skein_tensor_status eigh(const skein_tensor_api *api,
     const std::int64_t values_shape[1] = {static_cast<std::int64_t>(n)};
     const std::int64_t vectors_shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *values_out =
-        api->create(SKEIN_TENSOR_F64, 1, values_shape, error);
-    skein_tensor *vectors_out =
-        api->create(SKEIN_TENSOR_F64, 2, vectors_shape, error);
+    ski_tensor *values_out =
+        api->create(SKI_TENSOR_F64, 1, values_shape, error);
+    ski_tensor *vectors_out =
+        api->create(SKI_TENSOR_F64, 2, vectors_shape, error);
     if (!values_out || !vectors_out) {
         if (values_out)
             api->release(values_out);
         if (vectors_out)
             api->release(vectors_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     double *values_data =
@@ -767,7 +767,7 @@ skein_tensor_status eigh(const skein_tensor_api *api,
     if (n == 0) {
         outputs[0] = values_out;
         outputs[1] = vectors_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<double> matrix(n * n);
@@ -804,15 +804,15 @@ skein_tensor_status eigh(const skein_tensor_api *api,
 
     outputs[0] = values_out;
     outputs[1] = vectors_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status eigh_f32(const skein_tensor_api *api,
-                             const skein_tensor *const *inputs,
+ski_tensor_status eigh_f32(const ski_tensor_api *api,
+                             const ski_tensor *const *inputs,
                              size_t input_count,
-                             const skein_tensor_options *options,
-                             skein_tensor **outputs, size_t output_count,
-                             void *user_data, skein_tensor_error *error) {
+                             const ski_tensor_options *options,
+                             ski_tensor **outputs, size_t output_count,
+                             void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 2)
@@ -824,7 +824,7 @@ skein_tensor_status eigh_f32(const skein_tensor_api *api,
 
     std::size_t rows = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &rows, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &rows, &cols, &source,
                      error))
         return fail(error, "tensor.not_contiguous",
                     "eigh_f32 requires a contiguous rank-2 f32 tensor");
@@ -840,14 +840,14 @@ skein_tensor_status eigh_f32(const skein_tensor_api *api,
     const std::int64_t values_shape[1] = {static_cast<std::int64_t>(n)};
     const std::int64_t vectors_shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *values_out =
-        api->create(SKEIN_TENSOR_F32, 1, values_shape, error);
-    skein_tensor *vectors_out =
-        api->create(SKEIN_TENSOR_F32, 2, vectors_shape, error);
+    ski_tensor *values_out =
+        api->create(SKI_TENSOR_F32, 1, values_shape, error);
+    ski_tensor *vectors_out =
+        api->create(SKI_TENSOR_F32, 2, vectors_shape, error);
     if (!values_out || !vectors_out) {
         api->release(values_out);
         api->release(vectors_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     float *values_data =
@@ -863,7 +863,7 @@ skein_tensor_status eigh_f32(const skein_tensor_api *api,
     if (n == 0) {
         outputs[0] = values_out;
         outputs[1] = vectors_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<float> matrix(n * n);
@@ -900,15 +900,15 @@ skein_tensor_status eigh_f32(const skein_tensor_api *api,
 
     outputs[0] = values_out;
     outputs[1] = vectors_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status eigvals(const skein_tensor_api *api,
-                            const skein_tensor *const *inputs,
+ski_tensor_status eigvals(const ski_tensor_api *api,
+                            const ski_tensor *const *inputs,
                             size_t input_count,
-                            const skein_tensor_options *options,
-                            skein_tensor **outputs, size_t output_count,
-                            void *user_data, skein_tensor_error *error) {
+                            const ski_tensor_options *options,
+                            ski_tensor **outputs, size_t output_count,
+                            void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 2)
@@ -920,7 +920,7 @@ skein_tensor_status eigvals(const skein_tensor_api *api,
 
     std::size_t rows = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &rows, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &rows, &cols, &source,
                      error))
         return fail(error, "tensor.not_contiguous",
                     "eigvals requires a contiguous rank-2 f64 tensor");
@@ -934,16 +934,16 @@ skein_tensor_status eigvals(const skein_tensor_api *api,
     const std::size_t n = rows;
     const int n_i = static_cast<int>(n);
     const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
-    skein_tensor *real_out =
-        api->create(SKEIN_TENSOR_F64, 1, shape, error);
-    skein_tensor *imag_out =
-        api->create(SKEIN_TENSOR_F64, 1, shape, error);
+    ski_tensor *real_out =
+        api->create(SKI_TENSOR_F64, 1, shape, error);
+    ski_tensor *imag_out =
+        api->create(SKI_TENSOR_F64, 1, shape, error);
     if (!real_out || !imag_out) {
         if (real_out)
             api->release(real_out);
         if (imag_out)
             api->release(imag_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     double *real_data = static_cast<double *>(api->mutable_data(real_out));
@@ -957,7 +957,7 @@ skein_tensor_status eigvals(const skein_tensor_api *api,
     if (n == 0) {
         outputs[0] = real_out;
         outputs[1] = imag_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<double> matrix(n * n);
@@ -993,15 +993,15 @@ skein_tensor_status eigvals(const skein_tensor_api *api,
 
     outputs[0] = real_out;
     outputs[1] = imag_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status eigvals_f32(const skein_tensor_api *api,
-                                const skein_tensor *const *inputs,
+ski_tensor_status eigvals_f32(const ski_tensor_api *api,
+                                const ski_tensor *const *inputs,
                                 size_t input_count,
-                                const skein_tensor_options *options,
-                                skein_tensor **outputs, size_t output_count,
-                                void *user_data, skein_tensor_error *error) {
+                                const ski_tensor_options *options,
+                                ski_tensor **outputs, size_t output_count,
+                                void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 2)
@@ -1013,7 +1013,7 @@ skein_tensor_status eigvals_f32(const skein_tensor_api *api,
 
     std::size_t rows = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &rows, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &rows, &cols, &source,
                      error))
         return fail(error, "tensor.not_contiguous",
                     "eigvals_f32 requires a contiguous rank-2 f32 tensor");
@@ -1027,14 +1027,14 @@ skein_tensor_status eigvals_f32(const skein_tensor_api *api,
     const std::size_t n = rows;
     const int n_i = static_cast<int>(n);
     const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
-    skein_tensor *real_out =
-        api->create(SKEIN_TENSOR_F32, 1, shape, error);
-    skein_tensor *imag_out =
-        api->create(SKEIN_TENSOR_F32, 1, shape, error);
+    ski_tensor *real_out =
+        api->create(SKI_TENSOR_F32, 1, shape, error);
+    ski_tensor *imag_out =
+        api->create(SKI_TENSOR_F32, 1, shape, error);
     if (!real_out || !imag_out) {
         api->release(real_out);
         api->release(imag_out);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     float *real_data = static_cast<float *>(api->mutable_data(real_out));
@@ -1048,7 +1048,7 @@ skein_tensor_status eigvals_f32(const skein_tensor_api *api,
     if (n == 0) {
         outputs[0] = real_out;
         outputs[1] = imag_out;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<float> matrix(n * n);
@@ -1084,15 +1084,15 @@ skein_tensor_status eigvals_f32(const skein_tensor_api *api,
 
     outputs[0] = real_out;
     outputs[1] = imag_out;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status eig(const skein_tensor_api *api,
-                        const skein_tensor *const *inputs,
+ski_tensor_status eig(const ski_tensor_api *api,
+                        const ski_tensor *const *inputs,
                         size_t input_count,
-                        const skein_tensor_options *options,
-                        skein_tensor **outputs, size_t output_count,
-                        void *user_data, skein_tensor_error *error) {
+                        const ski_tensor_options *options,
+                        ski_tensor **outputs, size_t output_count,
+                        void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 4)
@@ -1104,7 +1104,7 @@ skein_tensor_status eig(const skein_tensor_api *api,
 
     std::size_t rows = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &rows, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &rows, &cols, &source,
                      error))
         return fail(error, "tensor.not_contiguous",
                     "eig requires a contiguous rank-2 f64 tensor");
@@ -1121,14 +1121,14 @@ skein_tensor_status eig(const skein_tensor_api *api,
         static_cast<std::int64_t>(n)};
     const std::int64_t matrix_shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *real_values =
-        api->create(SKEIN_TENSOR_F64, 1, vector_shape, error);
-    skein_tensor *imag_values =
-        api->create(SKEIN_TENSOR_F64, 1, vector_shape, error);
-    skein_tensor *real_vectors =
-        api->create(SKEIN_TENSOR_F64, 2, matrix_shape, error);
-    skein_tensor *imag_vectors =
-        api->create(SKEIN_TENSOR_F64, 2, matrix_shape, error);
+    ski_tensor *real_values =
+        api->create(SKI_TENSOR_F64, 1, vector_shape, error);
+    ski_tensor *imag_values =
+        api->create(SKI_TENSOR_F64, 1, vector_shape, error);
+    ski_tensor *real_vectors =
+        api->create(SKI_TENSOR_F64, 2, matrix_shape, error);
+    ski_tensor *imag_vectors =
+        api->create(SKI_TENSOR_F64, 2, matrix_shape, error);
     if (!real_values || !imag_values || !real_vectors || !imag_vectors) {
         if (real_values)
             api->release(real_values);
@@ -1138,7 +1138,7 @@ skein_tensor_status eig(const skein_tensor_api *api,
             api->release(real_vectors);
         if (imag_vectors)
             api->release(imag_vectors);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     double *wr = static_cast<double *>(api->mutable_data(real_values));
@@ -1162,7 +1162,7 @@ skein_tensor_status eig(const skein_tensor_api *api,
         outputs[1] = imag_values;
         outputs[2] = real_vectors;
         outputs[3] = imag_vectors;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<double> matrix(n * n);
@@ -1223,15 +1223,15 @@ skein_tensor_status eig(const skein_tensor_api *api,
     outputs[1] = imag_values;
     outputs[2] = real_vectors;
     outputs[3] = imag_vectors;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status eig_f32(const skein_tensor_api *api,
-                            const skein_tensor *const *inputs,
+ski_tensor_status eig_f32(const ski_tensor_api *api,
+                            const ski_tensor *const *inputs,
                             size_t input_count,
-                            const skein_tensor_options *options,
-                            skein_tensor **outputs, size_t output_count,
-                            void *user_data, skein_tensor_error *error) {
+                            const ski_tensor_options *options,
+                            ski_tensor **outputs, size_t output_count,
+                            void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 4)
@@ -1243,7 +1243,7 @@ skein_tensor_status eig_f32(const skein_tensor_api *api,
 
     std::size_t rows = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &rows, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &rows, &cols, &source,
                      error))
         return fail(error, "tensor.not_contiguous",
                     "eig_f32 requires a contiguous rank-2 f32 tensor");
@@ -1260,14 +1260,14 @@ skein_tensor_status eig_f32(const skein_tensor_api *api,
         static_cast<std::int64_t>(n)};
     const std::int64_t matrix_shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *real_values =
-        api->create(SKEIN_TENSOR_F32, 1, vector_shape, error);
-    skein_tensor *imag_values =
-        api->create(SKEIN_TENSOR_F32, 1, vector_shape, error);
-    skein_tensor *real_vectors =
-        api->create(SKEIN_TENSOR_F32, 2, matrix_shape, error);
-    skein_tensor *imag_vectors =
-        api->create(SKEIN_TENSOR_F32, 2, matrix_shape, error);
+    ski_tensor *real_values =
+        api->create(SKI_TENSOR_F32, 1, vector_shape, error);
+    ski_tensor *imag_values =
+        api->create(SKI_TENSOR_F32, 1, vector_shape, error);
+    ski_tensor *real_vectors =
+        api->create(SKI_TENSOR_F32, 2, matrix_shape, error);
+    ski_tensor *imag_vectors =
+        api->create(SKI_TENSOR_F32, 2, matrix_shape, error);
     if (!real_values || !imag_values || !real_vectors || !imag_vectors) {
         if (real_values)
             api->release(real_values);
@@ -1277,7 +1277,7 @@ skein_tensor_status eig_f32(const skein_tensor_api *api,
             api->release(real_vectors);
         if (imag_vectors)
             api->release(imag_vectors);
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
 
     float *wr = static_cast<float *>(api->mutable_data(real_values));
@@ -1301,7 +1301,7 @@ skein_tensor_status eig_f32(const skein_tensor_api *api,
         outputs[1] = imag_values;
         outputs[2] = real_vectors;
         outputs[3] = imag_vectors;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<float> matrix(n * n);
@@ -1362,15 +1362,15 @@ skein_tensor_status eig_f32(const skein_tensor_api *api,
     outputs[1] = imag_values;
     outputs[2] = real_vectors;
     outputs[3] = imag_vectors;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status solve(const skein_tensor_api *api,
-                          const skein_tensor *const *inputs,
+ski_tensor_status solve(const ski_tensor_api *api,
+                          const ski_tensor *const *inputs,
                           size_t input_count,
-                          const skein_tensor_options *options,
-                          skein_tensor **outputs, size_t output_count,
-                          void *user_data, skein_tensor_error *error) {
+                          const ski_tensor_options *options,
+                          ski_tensor **outputs, size_t output_count,
+                          void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 2 || output_count != 1)
@@ -1382,7 +1382,7 @@ skein_tensor_status solve(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *left = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &left,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &n, &cols, &left,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1415,10 +1415,10 @@ skein_tensor_status solve(const skein_tensor_api *api,
                     "openblas.solve requires a contiguous RHS");
 
     const std::int64_t *out_shape = rhs_shape;
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F64, rhs_rank, out_shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F64, rhs_rank, out_shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     double *out = static_cast<double *>(api->mutable_data(result));
     if (!out && n * rhs_cols != 0) {
         api->release(result);
@@ -1458,15 +1458,15 @@ skein_tensor_status solve(const skein_tensor_api *api,
             out[i * rhs_cols + j] = b[j * n + i];
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status inverse(const skein_tensor_api *api,
-                            const skein_tensor *const *inputs,
+ski_tensor_status inverse(const ski_tensor_api *api,
+                            const ski_tensor *const *inputs,
                             size_t input_count,
-                            const skein_tensor_options *options,
-                            skein_tensor **outputs, size_t output_count,
-                            void *user_data, skein_tensor_error *error) {
+                            const ski_tensor_options *options,
+                            ski_tensor **outputs, size_t output_count,
+                            void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 1)
@@ -1478,7 +1478,7 @@ skein_tensor_status inverse(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &n, &cols, &source,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1489,10 +1489,10 @@ skein_tensor_status inverse(const skein_tensor_api *api,
 
     const std::int64_t shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F64, 2, shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F64, 2, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     double *out = static_cast<double *>(api->mutable_data(result));
     if (!out && n * n != 0) {
         api->release(result);
@@ -1532,15 +1532,15 @@ skein_tensor_status inverse(const skein_tensor_api *api,
             out[i * n + j] = b[j * n + i];
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status solve_f32(const skein_tensor_api *api,
-                              const skein_tensor *const *inputs,
+ski_tensor_status solve_f32(const ski_tensor_api *api,
+                              const ski_tensor *const *inputs,
                               size_t input_count,
-                              const skein_tensor_options *options,
-                              skein_tensor **outputs, size_t output_count,
-                              void *user_data, skein_tensor_error *error) {
+                              const ski_tensor_options *options,
+                              ski_tensor **outputs, size_t output_count,
+                              void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 2 || output_count != 1)
@@ -1552,7 +1552,7 @@ skein_tensor_status solve_f32(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *left = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &left,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &n, &cols, &left,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1583,10 +1583,10 @@ skein_tensor_status solve_f32(const skein_tensor_api *api,
         return fail(error, "tensor.not_contiguous",
                     "openblas.solve_f32 requires a contiguous RHS");
 
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F32, rhs_rank, rhs_shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F32, rhs_rank, rhs_shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     float *out = static_cast<float *>(api->mutable_data(result));
     if (!out && n * rhs_cols != 0) {
         api->release(result);
@@ -1628,15 +1628,15 @@ skein_tensor_status solve_f32(const skein_tensor_api *api,
             out[i * rhs_cols + j] = b[j * n + i];
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status inverse_f32(const skein_tensor_api *api,
-                                const skein_tensor *const *inputs,
+ski_tensor_status inverse_f32(const ski_tensor_api *api,
+                                const ski_tensor *const *inputs,
                                 size_t input_count,
-                                const skein_tensor_options *options,
-                                skein_tensor **outputs, size_t output_count,
-                                void *user_data, skein_tensor_error *error) {
+                                const ski_tensor_options *options,
+                                ski_tensor **outputs, size_t output_count,
+                                void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 1)
@@ -1648,7 +1648,7 @@ skein_tensor_status inverse_f32(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &n, &cols, &source,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1659,10 +1659,10 @@ skein_tensor_status inverse_f32(const skein_tensor_api *api,
 
     const std::int64_t shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F32, 2, shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F32, 2, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     float *out = static_cast<float *>(api->mutable_data(result));
     if (!out && n * n != 0) {
         api->release(result);
@@ -1702,15 +1702,15 @@ skein_tensor_status inverse_f32(const skein_tensor_api *api,
             out[i * n + j] = b[j * n + i];
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status det_f64(const skein_tensor_api *api,
-                            const skein_tensor *const *inputs,
+ski_tensor_status det_f64(const ski_tensor_api *api,
+                            const ski_tensor *const *inputs,
                             size_t input_count,
-                            const skein_tensor_options *options,
-                            skein_tensor **outputs, size_t output_count,
-                            void *user_data, skein_tensor_error *error) {
+                            const ski_tensor_options *options,
+                            ski_tensor **outputs, size_t output_count,
+                            void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 1)
@@ -1722,7 +1722,7 @@ skein_tensor_status det_f64(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &n, &cols, &source,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1731,9 +1731,9 @@ skein_tensor_status det_f64(const skein_tensor_api *api,
         return fail(error, "tensor.overflow",
                     "openblas.det dimension exceeds LAPACK limits");
 
-    skein_tensor *result = api->create(SKEIN_TENSOR_F64, 0, nullptr, error);
+    ski_tensor *result = api->create(SKI_TENSOR_F64, 0, nullptr, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     double *out = static_cast<double *>(api->mutable_data(result));
     if (!out) {
         api->release(result);
@@ -1744,7 +1744,7 @@ skein_tensor_status det_f64(const skein_tensor_api *api,
     if (n == 0) {
         *out = 1.0;
         outputs[0] = result;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<double> a(n * n);
@@ -1772,15 +1772,15 @@ skein_tensor_status det_f64(const skein_tensor_api *api,
     }
     *out = determinant;
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status det_f32(const skein_tensor_api *api,
-                            const skein_tensor *const *inputs,
+ski_tensor_status det_f32(const ski_tensor_api *api,
+                            const ski_tensor *const *inputs,
                             size_t input_count,
-                            const skein_tensor_options *options,
-                            skein_tensor **outputs, size_t output_count,
-                            void *user_data, skein_tensor_error *error) {
+                            const ski_tensor_options *options,
+                            ski_tensor **outputs, size_t output_count,
+                            void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 1)
@@ -1792,7 +1792,7 @@ skein_tensor_status det_f32(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &n, &cols, &source,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1801,9 +1801,9 @@ skein_tensor_status det_f32(const skein_tensor_api *api,
         return fail(error, "tensor.overflow",
                     "openblas.det_f32 dimension exceeds LAPACK limits");
 
-    skein_tensor *result = api->create(SKEIN_TENSOR_F32, 0, nullptr, error);
+    ski_tensor *result = api->create(SKI_TENSOR_F32, 0, nullptr, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     float *out = static_cast<float *>(api->mutable_data(result));
     if (!out) {
         api->release(result);
@@ -1814,7 +1814,7 @@ skein_tensor_status det_f32(const skein_tensor_api *api,
     if (n == 0) {
         *out = 1.0f;
         outputs[0] = result;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<float> a(n * n);
@@ -1842,15 +1842,15 @@ skein_tensor_status det_f32(const skein_tensor_api *api,
     }
     *out = determinant;
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status cholesky_f64(const skein_tensor_api *api,
-                                 const skein_tensor *const *inputs,
+ski_tensor_status cholesky_f64(const ski_tensor_api *api,
+                                 const ski_tensor *const *inputs,
                                  size_t input_count,
-                                 const skein_tensor_options *options,
-                                 skein_tensor **outputs, size_t output_count,
-                                 void *user_data, skein_tensor_error *error) {
+                                 const ski_tensor_options *options,
+                                 ski_tensor **outputs, size_t output_count,
+                                 void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 1)
@@ -1862,7 +1862,7 @@ skein_tensor_status cholesky_f64(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &n, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &n, &cols, &source,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1873,10 +1873,10 @@ skein_tensor_status cholesky_f64(const skein_tensor_api *api,
 
     const std::int64_t shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F64, 2, shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F64, 2, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     double *out = static_cast<double *>(api->mutable_data(result));
     if (!out && n * n != 0) {
         api->release(result);
@@ -1905,15 +1905,15 @@ skein_tensor_status cholesky_f64(const skein_tensor_api *api,
             out[i * n + j] = j <= i ? a[j * n + i] : 0.0;
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status cholesky_f32(const skein_tensor_api *api,
-                                 const skein_tensor *const *inputs,
+ski_tensor_status cholesky_f32(const ski_tensor_api *api,
+                                 const ski_tensor *const *inputs,
                                  size_t input_count,
-                                 const skein_tensor_options *options,
-                                 skein_tensor **outputs, size_t output_count,
-                                 void *user_data, skein_tensor_error *error) {
+                                 const ski_tensor_options *options,
+                                 ski_tensor **outputs, size_t output_count,
+                                 void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 1 || output_count != 1)
@@ -1925,7 +1925,7 @@ skein_tensor_status cholesky_f32(const skein_tensor_api *api,
 
     std::size_t n = 0, cols = 0;
     const void *source = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &n, &cols, &source,
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &n, &cols, &source,
                      error) ||
         n != cols)
         return fail(error, "linalg.not_square",
@@ -1936,10 +1936,10 @@ skein_tensor_status cholesky_f32(const skein_tensor_api *api,
 
     const std::int64_t shape[2] = {
         static_cast<std::int64_t>(n), static_cast<std::int64_t>(n)};
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F32, 2, shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F32, 2, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     float *out = static_cast<float *>(api->mutable_data(result));
     if (!out && n * n != 0) {
         api->release(result);
@@ -1968,15 +1968,15 @@ skein_tensor_status cholesky_f32(const skein_tensor_api *api,
             out[i * n + j] = j <= i ? a[j * n + i] : 0.0f;
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status lstsq_f64(const skein_tensor_api *api,
-                              const skein_tensor *const *inputs,
+ski_tensor_status lstsq_f64(const ski_tensor_api *api,
+                              const ski_tensor *const *inputs,
                               size_t input_count,
-                              const skein_tensor_options *options,
-                              skein_tensor **outputs, size_t output_count,
-                              void *user_data, skein_tensor_error *error) {
+                              const ski_tensor_options *options,
+                              ski_tensor **outputs, size_t output_count,
+                              void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 2 || output_count != 1)
@@ -1988,7 +1988,7 @@ skein_tensor_status lstsq_f64(const skein_tensor_api *api,
 
     std::size_t m = 0, n = 0;
     const void *left = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F64, &m, &n, &left, error))
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F64, &m, &n, &left, error))
         return fail(error, "tensor.not_contiguous",
                     "lstsq requires a contiguous rank-2 f64 matrix");
     if (m < n)
@@ -2008,10 +2008,10 @@ skein_tensor_status lstsq_f64(const skein_tensor_api *api,
                     "lstsq dimensions exceed LAPACK limits");
 
     const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F64, 1, shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F64, 1, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     double *out = static_cast<double *>(api->mutable_data(result));
     if (!out && n != 0) {
         api->release(result);
@@ -2020,7 +2020,7 @@ skein_tensor_status lstsq_f64(const skein_tensor_api *api,
     }
     if (n == 0) {
         outputs[0] = result;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<double> a(m * n);
@@ -2060,15 +2060,15 @@ skein_tensor_status lstsq_f64(const skein_tensor_api *api,
         out[i] = b[i];
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-skein_tensor_status lstsq_f32(const skein_tensor_api *api,
-                              const skein_tensor *const *inputs,
+ski_tensor_status lstsq_f32(const ski_tensor_api *api,
+                              const ski_tensor *const *inputs,
                               size_t input_count,
-                              const skein_tensor_options *options,
-                              skein_tensor **outputs, size_t output_count,
-                              void *user_data, skein_tensor_error *error) {
+                              const ski_tensor_options *options,
+                              ski_tensor **outputs, size_t output_count,
+                              void *user_data, ski_tensor_error *error) {
     (void)options;
     (void)user_data;
     if (input_count != 2 || output_count != 1)
@@ -2080,7 +2080,7 @@ skein_tensor_status lstsq_f32(const skein_tensor_api *api,
 
     std::size_t m = 0, n = 0;
     const void *left = nullptr;
-    if (!matrix_info(api, inputs[0], SKEIN_TENSOR_F32, &m, &n, &left, error))
+    if (!matrix_info(api, inputs[0], SKI_TENSOR_F32, &m, &n, &left, error))
         return fail(error, "tensor.not_contiguous",
                     "lstsq_f32 requires a contiguous rank-2 f32 matrix");
     if (m < n)
@@ -2100,10 +2100,10 @@ skein_tensor_status lstsq_f32(const skein_tensor_api *api,
                     "lstsq_f32 dimensions exceed LAPACK limits");
 
     const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
-    skein_tensor *result =
-        api->create(SKEIN_TENSOR_F32, 1, shape, error);
+    ski_tensor *result =
+        api->create(SKI_TENSOR_F32, 1, shape, error);
     if (!result)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     float *out = static_cast<float *>(api->mutable_data(result));
     if (!out && n != 0) {
         api->release(result);
@@ -2112,7 +2112,7 @@ skein_tensor_status lstsq_f32(const skein_tensor_api *api,
     }
     if (n == 0) {
         outputs[0] = result;
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<float> a(m * n);
@@ -2152,15 +2152,15 @@ skein_tensor_status lstsq_f32(const skein_tensor_api *api,
         out[i] = b[i];
 
     outputs[0] = result;
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
 template <typename T>
-bool complex_pair_info(const skein_tensor_api *api,
-                       const skein_tensor *real_tensor,
-                       const skein_tensor *imag_tensor, int dtype,
+bool complex_pair_info(const ski_tensor_api *api,
+                       const ski_tensor *real_tensor,
+                       const ski_tensor *imag_tensor, int dtype,
                        std::size_t *rows, std::size_t *cols, const T **real,
-                       const T **imag, skein_tensor_error *error) {
+                       const T **imag, ski_tensor_error *error) {
     std::size_t rr = 0, rc = 0, ir = 0, ic = 0;
     const void *real_data = nullptr;
     const void *imag_data = nullptr;
@@ -2203,18 +2203,18 @@ void unpack_complex(const std::vector<std::complex<T>> &packed,
 }
 
 template <typename T>
-skein_tensor_status create_complex_outputs(
-    const skein_tensor_api *api, int dtype, int rank,
-    const std::int64_t *shape, std::size_t count, skein_tensor **out_real,
-    skein_tensor **out_imag, T **real, T **imag, skein_tensor_error *error) {
+ski_tensor_status create_complex_outputs(
+    const ski_tensor_api *api, int dtype, int rank,
+    const std::int64_t *shape, std::size_t count, ski_tensor **out_real,
+    ski_tensor **out_imag, T **real, T **imag, ski_tensor_error *error) {
     *out_real = api->create(dtype, rank, shape, error);
     if (!*out_real)
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     *out_imag = api->create(dtype, rank, shape, error);
     if (!*out_imag) {
         api->release(*out_real);
         *out_real = nullptr;
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     }
     *real = static_cast<T *>(api->mutable_data(*out_real));
     *imag = static_cast<T *>(api->mutable_data(*out_imag));
@@ -2226,15 +2226,15 @@ skein_tensor_status create_complex_outputs(
         return fail(error, "tensor.op_invalid",
                     "complex output data is unavailable");
     }
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
 template <typename T>
-skein_tensor_status complex_solve_impl(
-    const skein_tensor_api *api, const skein_tensor *const *inputs,
-    size_t input_count, const skein_tensor_options *options,
-    skein_tensor **outputs, size_t output_count, int dtype,
-    const char *name, skein_tensor_error *error) {
+ski_tensor_status complex_solve_impl(
+    const ski_tensor_api *api, const ski_tensor *const *inputs,
+    size_t input_count, const ski_tensor_options *options,
+    ski_tensor **outputs, size_t output_count, int dtype,
+    const char *name, ski_tensor_error *error) {
     (void)options;
     if (input_count != 4 || output_count != 2)
         return fail(error, "tensor.op_arity",
@@ -2251,13 +2251,13 @@ skein_tensor_status complex_solve_impl(
     const T *bi = nullptr;
     if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &ncols,
                               &ar, &ai, error))
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     if (n != ncols)
         return fail(error, "linalg.not_square",
                     "complex_solve requires a square matrix");
     if (!complex_pair_info<T>(api, inputs[2], inputs[3], dtype, &rhs_rows,
                               &rhs_cols, &br, &bi, error))
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     if (rhs_rows != n)
         return fail(error, "tensor.shape_mismatch",
                     "complex_solve RHS row count does not match");
@@ -2270,10 +2270,10 @@ skein_tensor_status complex_solve_impl(
     const std::int64_t *rhs_shape = api->shape(inputs[2]);
     T *out_real = nullptr;
     T *out_imag = nullptr;
-    skein_tensor_status status = create_complex_outputs<T>(
+    ski_tensor_status status = create_complex_outputs<T>(
         api, dtype, 2, rhs_shape, n * rhs_cols, &outputs[0], &outputs[1],
         &out_real, &out_imag, error);
-    if (status != SKEIN_TENSOR_OK)
+    if (status != SKI_TENSOR_OK)
         return status;
 
     std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
@@ -2304,15 +2304,15 @@ skein_tensor_status complex_solve_impl(
         return fail(error, "linalg.solve", "complex_solve invalid argument");
     }
     unpack_complex(b, n, rhs_cols, out_real, out_imag);
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
 template <typename T>
-skein_tensor_status complex_inverse_impl(
-    const skein_tensor_api *api, const skein_tensor *const *inputs,
-    size_t input_count, const skein_tensor_options *options,
-    skein_tensor **outputs, size_t output_count, int dtype,
-    const char *name, skein_tensor_error *error) {
+ski_tensor_status complex_inverse_impl(
+    const ski_tensor_api *api, const ski_tensor *const *inputs,
+    size_t input_count, const ski_tensor_options *options,
+    ski_tensor **outputs, size_t output_count, int dtype,
+    const char *name, ski_tensor_error *error) {
     (void)options;
     if (input_count != 2 || output_count != 2)
         return fail(error, "tensor.op_arity",
@@ -2326,7 +2326,7 @@ skein_tensor_status complex_inverse_impl(
     const T *ai = nullptr;
     if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
                               &ai, error))
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     if (n != cols)
         return fail(error, "linalg.not_square",
                     "complex_inverse requires a square matrix");
@@ -2338,10 +2338,10 @@ skein_tensor_status complex_inverse_impl(
                                    static_cast<std::int64_t>(n)};
     T *out_real = nullptr;
     T *out_imag = nullptr;
-    skein_tensor_status status = create_complex_outputs<T>(
+    ski_tensor_status status = create_complex_outputs<T>(
         api, dtype, 2, shape, n * n, &outputs[0], &outputs[1], &out_real,
         &out_imag, error);
-    if (status != SKEIN_TENSOR_OK)
+    if (status != SKI_TENSOR_OK)
         return status;
 
     std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
@@ -2376,15 +2376,15 @@ skein_tensor_status complex_inverse_impl(
                     "complex_inverse invalid argument");
     }
     unpack_complex(b, n, n, out_real, out_imag);
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
 template <typename T>
-skein_tensor_status complex_det_impl(
-    const skein_tensor_api *api, const skein_tensor *const *inputs,
-    size_t input_count, const skein_tensor_options *options,
-    skein_tensor **outputs, size_t output_count, int dtype,
-    const char *name, skein_tensor_error *error) {
+ski_tensor_status complex_det_impl(
+    const ski_tensor_api *api, const ski_tensor *const *inputs,
+    size_t input_count, const ski_tensor_options *options,
+    ski_tensor **outputs, size_t output_count, int dtype,
+    const char *name, ski_tensor_error *error) {
     (void)options;
     if (input_count != 2 || output_count != 2)
         return fail(error, "tensor.op_arity",
@@ -2398,7 +2398,7 @@ skein_tensor_status complex_det_impl(
     const T *ai = nullptr;
     if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
                               &ai, error))
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     if (n != cols)
         return fail(error, "linalg.not_square",
                     "complex_det requires a square matrix");
@@ -2409,16 +2409,16 @@ skein_tensor_status complex_det_impl(
     const std::int64_t shape[1] = {1};
     T *out_real = nullptr;
     T *out_imag = nullptr;
-    skein_tensor_status status = create_complex_outputs<T>(
+    ski_tensor_status status = create_complex_outputs<T>(
         api, dtype, 1, shape, 1, &outputs[0], &outputs[1], &out_real,
         &out_imag, error);
-    if (status != SKEIN_TENSOR_OK)
+    if (status != SKI_TENSOR_OK)
         return status;
 
     if (n == 0) {
         out_real[0] = static_cast<T>(1);
         out_imag[0] = static_cast<T>(0);
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
     }
 
     std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
@@ -2450,15 +2450,15 @@ skein_tensor_status complex_det_impl(
     }
     out_real[0] = determinant.real();
     out_imag[0] = determinant.imag();
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
 template <typename T>
-skein_tensor_status complex_eig_impl(
-    const skein_tensor_api *api, const skein_tensor *const *inputs,
-    size_t input_count, const skein_tensor_options *options,
-    skein_tensor **outputs, size_t output_count, int dtype,
-    const char *name, skein_tensor_error *error) {
+ski_tensor_status complex_eig_impl(
+    const ski_tensor_api *api, const ski_tensor *const *inputs,
+    size_t input_count, const ski_tensor_options *options,
+    ski_tensor **outputs, size_t output_count, int dtype,
+    const char *name, ski_tensor_error *error) {
     (void)options;
     if (input_count != 2 || output_count != 4)
         return fail(error, "tensor.op_arity",
@@ -2472,7 +2472,7 @@ skein_tensor_status complex_eig_impl(
     const T *ai = nullptr;
     if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
                               &ai, error))
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     if (n != cols)
         return fail(error, "linalg.not_square",
                     "complex_eig requires a square matrix");
@@ -2487,15 +2487,15 @@ skein_tensor_status complex_eig_impl(
     T *value_imag = nullptr;
     T *vector_real = nullptr;
     T *vector_imag = nullptr;
-    skein_tensor_status status = create_complex_outputs<T>(
+    ski_tensor_status status = create_complex_outputs<T>(
         api, dtype, 1, vec_shape, n, &outputs[0], &outputs[1], &value_real,
         &value_imag, error);
-    if (status != SKEIN_TENSOR_OK)
+    if (status != SKI_TENSOR_OK)
         return status;
     status = create_complex_outputs<T>(
         api, dtype, 2, mat_shape, n * n, &outputs[2], &outputs[3],
         &vector_real, &vector_imag, error);
-    if (status != SKEIN_TENSOR_OK) {
+    if (status != SKI_TENSOR_OK) {
         api->release(outputs[0]);
         api->release(outputs[1]);
         outputs[0] = outputs[1] = nullptr;
@@ -2503,7 +2503,7 @@ skein_tensor_status complex_eig_impl(
     }
 
     if (n == 0)
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
 
     std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
     std::vector<std::complex<T>> values(n);
@@ -2569,15 +2569,15 @@ skein_tensor_status complex_eig_impl(
         value_imag[i] = values[i].imag();
     }
     unpack_complex(vectors, n, n, vector_real, vector_imag);
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
 template <typename T>
-skein_tensor_status complex_eigvals_impl(
-    const skein_tensor_api *api, const skein_tensor *const *inputs,
-    size_t input_count, const skein_tensor_options *options,
-    skein_tensor **outputs, size_t output_count, int dtype,
-    const char *name, skein_tensor_error *error) {
+ski_tensor_status complex_eigvals_impl(
+    const ski_tensor_api *api, const ski_tensor *const *inputs,
+    size_t input_count, const ski_tensor_options *options,
+    ski_tensor **outputs, size_t output_count, int dtype,
+    const char *name, ski_tensor_error *error) {
     (void)options;
     if (input_count != 2 || output_count != 2)
         return fail(error, "tensor.op_arity",
@@ -2591,7 +2591,7 @@ skein_tensor_status complex_eigvals_impl(
     const T *ai = nullptr;
     if (!complex_pair_info<T>(api, inputs[0], inputs[1], dtype, &n, &cols, &ar,
                               &ai, error))
-        return SKEIN_TENSOR_ERROR;
+        return SKI_TENSOR_ERROR;
     if (n != cols)
         return fail(error, "linalg.not_square",
                     "complex_eigvals requires a square matrix");
@@ -2602,14 +2602,14 @@ skein_tensor_status complex_eigvals_impl(
     const std::int64_t shape[1] = {static_cast<std::int64_t>(n)};
     T *out_real = nullptr;
     T *out_imag = nullptr;
-    skein_tensor_status status = create_complex_outputs<T>(
+    ski_tensor_status status = create_complex_outputs<T>(
         api, dtype, 1, shape, n, &outputs[0], &outputs[1], &out_real,
         &out_imag, error);
-    if (status != SKEIN_TENSOR_OK)
+    if (status != SKI_TENSOR_OK)
         return status;
 
     if (n == 0)
-        return SKEIN_TENSOR_OK;
+        return SKI_TENSOR_OK;
 
     std::vector<std::complex<T>> a = pack_complex(ar, ai, n, n);
     std::vector<std::complex<T>> values(n);
@@ -2669,114 +2669,114 @@ skein_tensor_status complex_eigvals_impl(
         out_real[i] = values[i].real();
         out_imag[i] = values[i].imag();
     }
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
-#define SKEIN_COMPLEX_OP(NAME, TYPE, DTYPE, IMPL, IN, OUT)                 \
-    skein_tensor_status NAME(const skein_tensor_api *api,                  \
-                             const skein_tensor *const *inputs,            \
+#define SKI_COMPLEX_OP(NAME, TYPE, DTYPE, IMPL, IN, OUT)                 \
+    ski_tensor_status NAME(const ski_tensor_api *api,                  \
+                             const ski_tensor *const *inputs,            \
                              size_t input_count,                           \
-                             const skein_tensor_options *options,          \
-                             skein_tensor **outputs, size_t output_count,  \
-                             void *user_data, skein_tensor_error *error) { \
+                             const ski_tensor_options *options,          \
+                             ski_tensor **outputs, size_t output_count,  \
+                             void *user_data, ski_tensor_error *error) { \
         (void)user_data;                                                   \
         return IMPL<TYPE>(api, inputs, input_count, options, outputs,      \
                           output_count, DTYPE, #NAME, error);              \
     }
 
-SKEIN_COMPLEX_OP(complex_solve, double, SKEIN_TENSOR_F64, complex_solve_impl,
+SKI_COMPLEX_OP(complex_solve, double, SKI_TENSOR_F64, complex_solve_impl,
                  4, 2)
-SKEIN_COMPLEX_OP(complex_solve_f32, float, SKEIN_TENSOR_F32,
+SKI_COMPLEX_OP(complex_solve_f32, float, SKI_TENSOR_F32,
                  complex_solve_impl, 4, 2)
-SKEIN_COMPLEX_OP(complex_inverse, double, SKEIN_TENSOR_F64,
+SKI_COMPLEX_OP(complex_inverse, double, SKI_TENSOR_F64,
                  complex_inverse_impl, 2, 2)
-SKEIN_COMPLEX_OP(complex_inverse_f32, float, SKEIN_TENSOR_F32,
+SKI_COMPLEX_OP(complex_inverse_f32, float, SKI_TENSOR_F32,
                  complex_inverse_impl, 2, 2)
-SKEIN_COMPLEX_OP(complex_det, double, SKEIN_TENSOR_F64, complex_det_impl, 2,
+SKI_COMPLEX_OP(complex_det, double, SKI_TENSOR_F64, complex_det_impl, 2,
                  2)
-SKEIN_COMPLEX_OP(complex_det_f32, float, SKEIN_TENSOR_F32, complex_det_impl,
+SKI_COMPLEX_OP(complex_det_f32, float, SKI_TENSOR_F32, complex_det_impl,
                  2, 2)
-SKEIN_COMPLEX_OP(complex_eig, double, SKEIN_TENSOR_F64, complex_eig_impl, 2,
+SKI_COMPLEX_OP(complex_eig, double, SKI_TENSOR_F64, complex_eig_impl, 2,
                  4)
-SKEIN_COMPLEX_OP(complex_eig_f32, float, SKEIN_TENSOR_F32, complex_eig_impl,
+SKI_COMPLEX_OP(complex_eig_f32, float, SKI_TENSOR_F32, complex_eig_impl,
                  2, 4)
-SKEIN_COMPLEX_OP(complex_eigvals, double, SKEIN_TENSOR_F64,
+SKI_COMPLEX_OP(complex_eigvals, double, SKI_TENSOR_F64,
                  complex_eigvals_impl, 2, 2)
-SKEIN_COMPLEX_OP(complex_eigvals_f32, float, SKEIN_TENSOR_F32,
+SKI_COMPLEX_OP(complex_eigvals_f32, float, SKI_TENSOR_F32,
                  complex_eigvals_impl, 2, 2)
 
-#undef SKEIN_COMPLEX_OP
+#undef SKI_COMPLEX_OP
 
-const skein_tensor_op g_ops[] = {
-    {"openblas.matmul", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
+const ski_tensor_op g_ops[] = {
+    {"openblas.matmul", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 1, matmul_f64,
      nullptr},
-    {"openblas.matmul_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1,
+    {"openblas.matmul_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 1,
      matmul_f32, nullptr},
-    {"qr", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, qr, nullptr},
-    {"svd", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 3, svd, nullptr},
-    {"eigh", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigh, nullptr},
-    {"eigvals", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigvals, nullptr},
-    {"qr_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, qr_f32, nullptr},
-    {"svd_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 3, svd_f32, nullptr},
-    {"eigh_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigh_f32, nullptr},
-    {"eigvals_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 2, eigvals_f32,
+    {"qr", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 2, qr, nullptr},
+    {"svd", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 3, svd, nullptr},
+    {"eigh", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 2, eigh, nullptr},
+    {"eigvals", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 2, eigvals, nullptr},
+    {"qr_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 2, qr_f32, nullptr},
+    {"svd_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 3, svd_f32, nullptr},
+    {"eigh_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 2, eigh_f32, nullptr},
+    {"eigvals_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 2, eigvals_f32,
      nullptr},
-    {"eig", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 4, eig, nullptr},
-    {"eig_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 4, eig_f32, nullptr},
-    {"openblas.solve", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, solve,
+    {"eig", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 4, eig, nullptr},
+    {"eig_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 4, eig_f32, nullptr},
+    {"openblas.solve", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 1, solve,
      nullptr},
-    {"openblas.inverse", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, inverse,
+    {"openblas.inverse", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 1, inverse,
      nullptr},
-    {"openblas.solve_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1,
+    {"openblas.solve_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 1,
      solve_f32, nullptr},
-    {"openblas.inverse_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1,
+    {"openblas.inverse_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 1,
      inverse_f32, nullptr},
-    {"openblas.det", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, det_f64,
+    {"openblas.det", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 1, det_f64,
      nullptr},
-    {"openblas.det_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, det_f32,
+    {"openblas.det_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 1, det_f32,
      nullptr},
-    {"cholesky", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f64,
+    {"cholesky", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f64,
      nullptr},
-    {"cholesky_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f32,
+    {"cholesky_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 1, 1, cholesky_f32,
      nullptr},
-    {"lstsq", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f64, nullptr},
-    {"lstsq_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f32,
+    {"lstsq", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f64, nullptr},
+    {"lstsq_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 1, lstsq_f32,
      nullptr},
-    {"complex_solve", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 4, 2, complex_solve,
+    {"complex_solve", 1, SKI_TENSOR_OP_DETERMINISTIC, 4, 2, complex_solve,
      nullptr},
-    {"complex_solve_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 4, 2,
+    {"complex_solve_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 4, 2,
      complex_solve_f32, nullptr},
-    {"complex_inverse", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+    {"complex_inverse", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 2,
      complex_inverse, nullptr},
-    {"complex_inverse_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+    {"complex_inverse_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 2,
      complex_inverse_f32, nullptr},
-    {"complex_det", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2, complex_det,
+    {"complex_det", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 2, complex_det,
      nullptr},
-    {"complex_det_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+    {"complex_det_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 2,
      complex_det_f32, nullptr},
-    {"complex_eig", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 4, complex_eig,
+    {"complex_eig", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 4, complex_eig,
      nullptr},
-    {"complex_eig_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 4,
+    {"complex_eig_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 4,
      complex_eig_f32, nullptr},
-    {"complex_eigvals", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+    {"complex_eigvals", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 2,
      complex_eigvals, nullptr},
-    {"complex_eigvals_f32", 1, SKEIN_TENSOR_OP_DETERMINISTIC, 2, 2,
+    {"complex_eigvals_f32", 1, SKI_TENSOR_OP_DETERMINISTIC, 2, 2,
      complex_eigvals_f32, nullptr},
 };
 
-skein_tensor_status plugin_init(const skein_tensor_api *api,
-                                skein_tensor_error *error) {
-    if (!api || api->abi_version != SKEIN_TENSOR_PLUGIN_ABI_VERSION)
+ski_tensor_status plugin_init(const ski_tensor_api *api,
+                                ski_tensor_error *error) {
+    if (!api || api->abi_version != SKI_TENSOR_PLUGIN_ABI_VERSION)
         return fail(error, "tensor.abi_mismatch",
                     "OpenBLAS plugin requires tensor ABI v1");
-    return SKEIN_TENSOR_OK;
+    return SKI_TENSOR_OK;
 }
 
 void plugin_fini() {}
 
-const skein_tensor_plugin g_plugin = {
-    SKEIN_TENSOR_PLUGIN_ABI_VERSION,
-    sizeof(skein_tensor_plugin),
+const ski_tensor_plugin g_plugin = {
+    SKI_TENSOR_PLUGIN_ABI_VERSION,
+    sizeof(ski_tensor_plugin),
     "openblas.test",
     g_ops,
     sizeof(g_ops) / sizeof(g_ops[0]),
@@ -2786,7 +2786,7 @@ const skein_tensor_plugin g_plugin = {
 
 } // namespace
 
-extern "C" SKEIN_TENSOR_PLUGIN_EXPORT const skein_tensor_plugin *
-skein_tensor_plugin_descriptor(void) {
+extern "C" SKI_TENSOR_PLUGIN_EXPORT const ski_tensor_plugin *
+ski_tensor_plugin_descriptor(void) {
     return &g_plugin;
 }

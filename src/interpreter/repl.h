@@ -1,5 +1,5 @@
-#ifndef SKEIN_REPL_H
-#define SKEIN_REPL_H
+#ifndef SKI_REPL_H
+#define SKI_REPL_H
 
 #include "runtime_state.h"
 

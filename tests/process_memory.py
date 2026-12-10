@@ -9,12 +9,12 @@ import tempfile
 BIN = os.path.abspath(sys.argv[1])
 
 
-def skein_path(path):
+def ski_path(path):
     return path.replace("\\", "/")
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="skein-proc-mem-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-proc-mem-") as tmp:
         leaf = os.path.join(tmp, "leaf.ski")
         parent = os.path.join(tmp, "parent.ski")
         with open(leaf, "w", encoding="utf-8") as handle:
@@ -22,8 +22,8 @@ def main():
         with open(parent, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
-                f'let leaf = std.process.spawn_command("{skein_path(BIN)}", '
-                '{"args": ["' + skein_path(leaf) + '"]});\n'
+                f'let leaf = std.process.spawn_command("{ski_path(BIN)}", '
+                '{"args": ["' + ski_path(leaf) + '"]});\n'
                 "std.console.write_line(str(std.process.pid(leaf)));\n"
                 "std.io.flush(std.io.stdout);\n"
                 "std.task.sleep(1000).wait();\n"
@@ -32,8 +32,8 @@ def main():
             )
         source = (
             "import std;\n"
-            f'let parent = std.process.spawn_command("{skein_path(BIN)}", '
-            '{"args": ["' + skein_path(parent) + '"]});\n'
+            f'let parent = std.process.spawn_command("{ski_path(BIN)}", '
+            '{"args": ["' + ski_path(parent) + '"]});\n'
             'let leaf_line: any = std.io.read_line(parent["stdout"]);\n'
             'let leaf_pid = int(std.bytes.to_string(leaf_line));\n'
             "std.task.sleep(300).wait();\n"

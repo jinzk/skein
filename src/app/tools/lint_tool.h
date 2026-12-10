@@ -1,5 +1,5 @@
-#ifndef SKEIN_LINT_TOOL_H
-#define SKEIN_LINT_TOOL_H
+#ifndef SKI_LINT_TOOL_H
+#define SKI_LINT_TOOL_H
 
 #include <string>
 #include <vector>

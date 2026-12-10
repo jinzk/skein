@@ -1,5 +1,5 @@
-#ifndef SKEIN_FFI_CALLBACKS_H
-#define SKEIN_FFI_CALLBACKS_H
+#ifndef SKI_FFI_CALLBACKS_H
+#define SKI_FFI_CALLBACKS_H
 
 #include "ffi_marshal.h"
 #include "ffi_types.h"

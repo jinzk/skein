@@ -1,7 +1,7 @@
 # Vendored asmjit
 
 This directory contains a pinned copy of [asmjit](https://github.com/asmjit/asmjit)
-used by the optional `SKEIN_ENABLE_JIT` build.
+used by the optional `SKI_ENABLE_JIT` build.
 
 - Upstream commit: `c5e044a02494a0f01c2399940b7cd50e59880d67`
 - `ASMJIT_LIBRARY_VERSION`: `1.25.0` (2026-11-25)
@@ -14,7 +14,7 @@ Only the library sources are vendored; asmjit's `asmjit-testing/`, `tools/`,
 upstream snapshot as the `mingw-w64-ucrt-x86_64-asmjit` package shipped by
 MSYS2.
 
-The Skein JIT targets the asmjit 1.25 API (snake_case methods, `asmjit/x86.h`
+The Ski JIT targets the asmjit 1.25 API (snake_case methods, `asmjit/x86.h`
 and friends).  Do not downgrade this directory without migrating `src/jit/`.
 
 asmjit is distributed under the zlib license; see `LICENSE.md`.

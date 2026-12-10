@@ -4,8 +4,8 @@
 Two checks:
 
 1. Source-level: runtime sources must not include evaluator/parser/CLI headers.
-2. Link-level (when `nm` is available): symbols undefined in libskein_runtime
-   must not be provided by libskein_interpreter or libskein_builtins.
+2. Link-level (when `nm` is available): symbols undefined in libski_runtime
+   must not be provided by libski_interpreter or libski_builtins.
 """
 
 import argparse
@@ -26,10 +26,10 @@ FORBIDDEN_RUNTIME_INCLUDES = {
     "package.h", "repl.h", "builtins.h", "diagnostics.h", "main.cpp",
 }
 
-RUNTIME_TARGETS = ("skein_runtime", "skein_platform", "skein_utf8proc")
+RUNTIME_TARGETS = ("ski_runtime", "ski_platform", "ski_utf8proc")
 
 # Module-layer policy: C++ native modules are foundation/runtime/protocol
-# primitives; application and composition modules stay in Skein scripts.
+# primitives; application and composition modules stay in Ski scripts.
 BASE_SCRIPT_MODULES = {
     "arena", "array", "path", "lru", "dict_key", "ops", "traits", "graph",
     "fsm", "complex", "linalg", "config", "ipc",
@@ -134,7 +134,7 @@ def check_module_layers(source_dir, errors):
         if kind == "native" and name not in BASE_NATIVE_MODULES:
             errors.append(
                 f"module layers: unexpected native module std.{name}; "
-                "application modules must stay in Skein script")
+                "application modules must stay in Ski script")
         elif kind == "script" and name not in SCRIPT_MODULES:
             errors.append(
                 f"module layers: script module std.{name} is not classified; "
@@ -167,9 +167,9 @@ def check_link_boundary(build_dir, errors, warnings):
     if shutil.which("nm") is None:
         warnings.append("nm not found; skipping link-level boundary check")
         return
-    runtime_archive = build_dir / "libskein_runtime.a"
+    runtime_archive = build_dir / "libski_runtime.a"
     if not runtime_archive.exists():
-        warnings.append("libskein_runtime.a not built; skipping link check")
+        warnings.append("libski_runtime.a not built; skipping link check")
         return
 
     runtime_defined = set()
@@ -177,9 +177,9 @@ def check_link_boundary(build_dir, errors, warnings):
         runtime_defined |= nm_symbols(build_dir / f"lib{target}.a", True, errors)
     runtime_undefined = nm_symbols(runtime_archive, False, errors)
     interp_defined = nm_symbols(
-        build_dir / "libskein_interpreter.a", True, errors)
+        build_dir / "libski_interpreter.a", True, errors)
     builtins_defined = nm_symbols(
-        build_dir / "libskein_builtins.a", True, errors)
+        build_dir / "libski_builtins.a", True, errors)
 
     leaked = (runtime_undefined & (interp_defined | builtins_defined))
     leaked -= runtime_defined
@@ -188,22 +188,22 @@ def check_link_boundary(build_dir, errors, warnings):
             f"runtime depends on upper-layer symbol: {symbol}")
 
     interpreter_undefined = nm_symbols(
-        build_dir / "libskein_interpreter.a", False, errors)
+        build_dir / "libski_interpreter.a", False, errors)
     if "call_builtin" in interpreter_undefined or any(
             name.startswith("call_builtin(") for name in interpreter_undefined):
         errors.append(
-            "interpreter must call builtins through skein_context, not call_builtin")
+            "interpreter must call builtins through ski_context, not call_builtin")
 
-    bytecode_archive = build_dir / "libskein_bytecode.a"
+    bytecode_archive = build_dir / "libski_bytecode.a"
     if bytecode_archive.exists():
         bytecode_undefined = nm_symbols(bytecode_archive, False, errors)
         leaked = (bytecode_undefined & (interp_defined | builtins_defined))
         leaked -= runtime_defined
         for symbol in sorted(leaked):
             errors.append(
-                f"skein_bytecode depends on upper-layer symbol: {symbol}")
+                f"ski_bytecode depends on upper-layer symbol: {symbol}")
 
-    value_archive = build_dir / "libskein_value_runtime.a"
+    value_archive = build_dir / "libski_value_runtime.a"
     value_defined = set()
     if value_archive.exists():
         value_defined = nm_symbols(value_archive, True, errors)
@@ -212,27 +212,27 @@ def check_link_boundary(build_dir, errors, warnings):
         leaked -= runtime_defined
         for symbol in sorted(leaked):
             errors.append(
-                f"skein_value_runtime depends on upper-layer symbol: {symbol}")
+                f"ski_value_runtime depends on upper-layer symbol: {symbol}")
 
     bytecode_defined = nm_symbols(
-        build_dir / "libskein_bytecode.a", True, errors)
-    vm_archive = build_dir / "libskein_vm.a"
+        build_dir / "libski_bytecode.a", True, errors)
+    vm_archive = build_dir / "libski_vm.a"
     if vm_archive.exists():
         vm_undefined = nm_symbols(vm_archive, False, errors)
         leaked = (vm_undefined & (interp_defined | builtins_defined))
         leaked -= runtime_defined | value_defined | bytecode_defined
         for symbol in sorted(leaked):
             errors.append(
-                f"skein_vm depends on upper-layer symbol: {symbol}")
+                f"ski_vm depends on upper-layer symbol: {symbol}")
 
-    jit_archive = build_dir / "libskein_jit.a"
+    jit_archive = build_dir / "libski_jit.a"
     if jit_archive.exists():
         jit_undefined = nm_symbols(jit_archive, False, errors)
         leaked = (jit_undefined & (interp_defined | builtins_defined))
         leaked -= runtime_defined | value_defined | bytecode_defined
         for symbol in sorted(leaked):
             errors.append(
-                f"skein_jit depends on upper-layer symbol: {symbol}")
+                f"ski_jit depends on upper-layer symbol: {symbol}")
 
 
 def main():
@@ -253,9 +253,9 @@ def main():
         print(f"boundary check: cannot read {cmake}: {exc}", file=sys.stderr)
         return 1
 
-    runtime_sources = cmake_sources(cmake_text, "skein_runtime")
+    runtime_sources = cmake_sources(cmake_text, "ski_runtime")
     if not runtime_sources:
-        errors.append("cannot find skein_runtime sources in CMakeLists.txt")
+        errors.append("cannot find ski_runtime sources in CMakeLists.txt")
     for name in runtime_sources:
         scan_includes(source_dir / name, errors)
     runtime_dirs = (source_dir / "src/runtime", source_dir / "src/platform")

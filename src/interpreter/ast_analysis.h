@@ -1,5 +1,5 @@
-#ifndef SKEIN_AST_ANALYSIS_H
-#define SKEIN_AST_ANALYSIS_H
+#ifndef SKI_AST_ANALYSIS_H
+#define SKI_AST_ANALYSIS_H
 
 #include <functional>
 #include <string>
@@ -8,7 +8,7 @@
 
 struct ast;
 
-namespace skein {
+namespace ski {
 namespace ast_analysis {
 
 /* Read-only traversal for analysis passes.  `enter` may skip the current
@@ -40,6 +40,6 @@ void collect_referenced_names(const struct ast *node,
                               std::unordered_set<std::string> &names);
 
 } // namespace ast_analysis
-} // namespace skein
+} // namespace ski
 
 #endif

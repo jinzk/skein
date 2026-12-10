@@ -1,5 +1,5 @@
 /*
- * Link-level guard: this executable links against skein_vm only (plus its
+ * Link-level guard: this executable links against ski_vm only (plus its
  * bytecode/value-runtime dependencies).  It must never depend on interpreter
  * or builtins symbols.
  */
@@ -25,13 +25,13 @@ std::shared_ptr<value_t> own_value(value_t *value) {
 } // namespace
 
 int main() {
-    bool previous = skein_vm_enabled();
-    skein_vm_set_enabled(true);
-    bool enabled = skein_vm_enabled();
-    skein_vm_set_enabled(false);
-    bool disabled = skein_vm_enabled();
-    skein_vm_set_enabled(previous);
-#ifdef SKEIN_VM_ONLY
+    bool previous = ski_vm_enabled();
+    ski_vm_set_enabled(true);
+    bool enabled = ski_vm_enabled();
+    ski_vm_set_enabled(false);
+    bool disabled = ski_vm_enabled();
+    ski_vm_set_enabled(previous);
+#ifdef SKI_VM_ONLY
     if (!enabled || !disabled)
         return 1;
 #else
@@ -39,10 +39,10 @@ int main() {
         return 1;
 #endif
 
-    using skein::bc::Constant;
-    using skein::bc::Instr;
-    using skein::bc::Op;
-    using skein::bc::Proto;
+    using ski::bc::Constant;
+    using ski::bc::Instr;
+    using ski::bc::Op;
+    using ski::bc::Proto;
 
     Proto proto;
     proto.max_stack = 1;
@@ -54,7 +54,7 @@ int main() {
     load.op = static_cast<uint8_t>(Op::LoadConst);
     proto.code.push_back(load);
 
-    value_t *result = skein_vm_execute_proto(proto);
+    value_t *result = ski_vm_execute_proto(proto);
     bool ok = result && result->type == T_int &&
               ((int_value_t *)result)->value == 42;
     freeval(result);

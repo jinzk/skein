@@ -44,7 +44,7 @@ CASES = {
 }
 
 
-def skein_string(text):
+def ski_string(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -79,7 +79,7 @@ def pool_driver_source(worker, workers, jobs, batch):
     )
     return (
         "import std;\n"
-        f"let pool = std.thread.pool({workers}, {skein_string(worker)});\n"
+        f"let pool = std.thread.pool({workers}, {ski_string(worker)});\n"
         "let total = 0;\n"
         "let futures = [];\n"
         "let t0 = std.time.monotonic_ms();\n"
@@ -252,7 +252,7 @@ def main(argv):
     baseline = load_baseline(args.baseline)
     results = []
     failures = []
-    with tempfile.TemporaryDirectory(prefix="skein-bench-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-bench-") as tmp:
         for name in CASES:
             try:
                 result = measure(args.bin, name, args.workers,

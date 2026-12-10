@@ -74,7 +74,7 @@ static struct value_t *eval_field_default(const field_def &field,
                 owner ? owner : "?");
         return NULL;
     }
-    if (!skein_context_current() || !skein_context_current()->call) {
+    if (!ski_context_current() || !ski_context_current()->call) {
         yyerror("field default evaluation requires an interpreter context");
         return NULL;
     }
@@ -83,7 +83,7 @@ static struct value_t *eval_field_default(const field_def &field,
     callee.type = T_func;
     callee.def = field.default_value;
     struct value_t *value =
-        skein_call_function((struct value_t *)&callee, {});
+        ski_call_function((struct value_t *)&callee, {});
     if (!value)
         return NULL;
     if (value->type == T_return || value->type == T_break ||

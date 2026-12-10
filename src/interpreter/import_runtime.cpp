@@ -11,7 +11,7 @@
 #include <string>
 #include <unordered_set>
 
-namespace skein::import_runtime {
+namespace ski::import_runtime {
 namespace {
 
 std::string strip_import_marker(const std::string &path) {
@@ -202,4 +202,4 @@ void register_package_alias(const request &request, const result &resolved,
     }
 }
 
-} // namespace skein::import_runtime
+} // namespace ski::import_runtime

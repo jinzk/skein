@@ -1,5 +1,5 @@
-#ifndef SKEIN_NET_H
-#define SKEIN_NET_H
+#ifndef SKI_NET_H
+#define SKI_NET_H
 
 #include "valuetype.h"
 

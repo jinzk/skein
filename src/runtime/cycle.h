@@ -1,5 +1,5 @@
-#ifndef SKEIN_CYCLE_H
-#define SKEIN_CYCLE_H
+#ifndef SKI_CYCLE_H
+#define SKI_CYCLE_H
 
 #include "valuetype.h"
 

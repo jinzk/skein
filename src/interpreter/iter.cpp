@@ -231,7 +231,7 @@ struct value_t *iter_map_body(const std::vector<struct value_t *> &values) {
         std::vector<struct value_t *> call_args;
         call_args.push_back(item);
         struct value_t *mapped =
-            skein_call_function(values[1], std::move(call_args));
+            ski_call_function(values[1], std::move(call_args));
         if (!mapped)
             return NULL;
         if (!yield_owned(mapped))
@@ -247,7 +247,7 @@ struct value_t *iter_filter_body(const std::vector<struct value_t *> &values) {
         std::vector<struct value_t *> call_args;
         call_args.push_back(dupval(item));
         struct value_t *keep =
-            skein_call_function(values[1], std::move(call_args));
+            ski_call_function(values[1], std::move(call_args));
         if (!keep) {
             freeval(item);
             return NULL;
@@ -365,7 +365,7 @@ struct value_t *iter_for_each(const std::vector<struct value_t *> &args) {
             call_args.push_back(dupval(entry.first));
             call_args.push_back(dupval(entry.second));
             struct value_t *result =
-                skein_call_function(args[1], std::move(call_args));
+                ski_call_function(args[1], std::move(call_args));
             if (!result)
                 return NULL;
             freeval(result);
@@ -382,7 +382,7 @@ struct value_t *iter_for_each(const std::vector<struct value_t *> &args) {
             call_args.push_back(newintval(index));
         call_args.push_back(item);
         struct value_t *result =
-            skein_call_function(args[1], std::move(call_args));
+            ski_call_function(args[1], std::move(call_args));
         if (!result)
             return NULL;
         freeval(result);

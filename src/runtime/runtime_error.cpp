@@ -6,7 +6,7 @@
 
 /*
  * Runtime-facing error entry point.  The interpreter installs a handler via
- * skein_context::error; without one we fall back to stderr so standalone
+ * ski_context::error; without one we fall back to stderr so standalone
  * embedding cannot silently lose errors.
  */
 void yyerror_v(const char *s, va_list ap) {
@@ -16,7 +16,7 @@ void yyerror_v(const char *s, va_list ap) {
     char buffer[2048];
     std::vsnprintf(buffer, sizeof(buffer), s, ap);
 
-    struct skein_context *ctx = skein_context_current();
+    struct ski_context *ctx = ski_context_current();
     if (ctx && ctx->error) {
         ctx->error(buffer);
         return;

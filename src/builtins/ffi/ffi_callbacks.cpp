@@ -280,7 +280,7 @@ extern "C" void ffi_callback_entry(ffi_cif *cif, void *ret, void **args,
                                 job->result.size());
                 return;
             }
-            if (skein_context_current() != nullptr) {
+            if (ski_context_current() != nullptr) {
                 record_failure(handle, nullptr,
                                "ffi callback invoked outside an active "
                                "ffi.call");
@@ -328,7 +328,7 @@ extern "C" void ffi_callback_entry(ffi_cif *cif, void *ret, void **args,
         eval_capture_snapshot snapshot;
         eval_capture_begin(snapshot);
         struct value_t *result =
-            skein_call_function(handle->function, std::move(call_args));
+            ski_call_function(handle->function, std::move(call_args));
         eval_capture_result captured = eval_capture_end(snapshot);
 
         if (captured.failed || !result) {
@@ -449,7 +449,7 @@ void drain_blocking_job(
         } else {
             eval_capture_snapshot snapshot;
             eval_capture_begin(snapshot);
-            value_t *result = skein_call_function(job->handle->function,
+            value_t *result = ski_call_function(job->handle->function,
                                                   std::move(call_args));
             eval_capture_result captured = eval_capture_end(snapshot);
             if (captured.failed || !result) {
@@ -588,7 +588,7 @@ void background_drain() {
         eval_capture_snapshot snapshot;
         eval_capture_begin(snapshot);
         value_t *result =
-            skein_call_function(handle->function, std::move(call_args));
+            ski_call_function(handle->function, std::move(call_args));
         eval_capture_result captured = eval_capture_end(snapshot);
         if (captured.failed || !result) {
             std::string message =

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Networking, HTTP, HTTP/2, TLS and WebSocket integration.
 
-Extracted from the original test_skein.py main() body, lines 3523-7537.
+Extracted from the original test_ski.py main() body, lines 3523-7537.
 """
 from harness import *  # noqa: F401,F403
 
@@ -2611,7 +2611,7 @@ def run_cases():
                     "import std;\n"
                     "let r = std.result.capture(func() { return "
                     'std.http.get("https://example.com/", '
-                    '{"tls": {"ca_path": ' + skein_string(missing_ca) +
+                    '{"tls": {"ca_path": ' + ski_string(missing_ca) +
                     '}}); });\n'
                     "std.error.kind(std.result.error(r));\n",
                     stdout="= fs.not_found",
@@ -2627,7 +2627,7 @@ def run_cases():
                     "import std;\n"
                     "let r = std.result.capture(func() { return "
                     f'std.http.listen_tls("127.0.0.1", 0, '
-                    f'{skein_string(tls_cert)}, {skein_string(tls_key)}, '
+                    f'{ski_string(tls_cert)}, {ski_string(tls_key)}, '
                     '{"client_ca_path": 123}); });\n'
                     "std.error.kind(std.result.error(r));\n",
                     stdout="= fs.invalid_path",
@@ -2918,7 +2918,7 @@ def run_cases():
                 tls_server_probe.bind(("127.0.0.1", 0))
                 tls_server_port = tls_server_probe.getsockname()[1]
                 tls_server_probe.close()
-                tls_skein_server = subprocess.Popen(
+                tls_ski_server = subprocess.Popen(
                     [BIN],
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
@@ -2926,9 +2926,9 @@ def run_cases():
                     text=True,
                     encoding="utf-8",
                 )
-                tls_skein_client = None
+                tls_ski_client = None
                 try:
-                    tls_skein_server.stdin.write(
+                    tls_ski_server.stdin.write(
                         "import std;\n"
                         f'let l = std.net.tcp_listen("127.0.0.1", '
                         f"{tls_server_port}, 1000);\n"
@@ -2943,16 +2943,16 @@ def run_cases():
                         "std.io.close(t);\n"
                         "std.net.close(l);\n"
                     )
-                    tls_skein_server.stdin.close()
+                    tls_ski_server.stdin.close()
                     deadline = time.time() + 5
                     while time.time() < deadline:
                         try:
-                            tls_skein_client = socket.create_connection(
+                            tls_ski_client = socket.create_connection(
                                 ("127.0.0.1", tls_server_port), timeout=0.2)
                             break
                         except OSError:
                             time.sleep(0.05)
-                    assert tls_skein_client is not None, (
+                    assert tls_ski_client is not None, (
                         "tls server did not listen")
                     import ssl
                     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -2960,18 +2960,18 @@ def run_cases():
                     context.verify_mode = ssl.CERT_NONE
                     context.set_alpn_protocols(["http/1.1"])
                     tls_wrapped = context.wrap_socket(
-                        tls_skein_client, server_hostname="localhost")
+                        tls_ski_client, server_hostname="localhost")
                     assert tls_wrapped.selected_alpn_protocol() == "http/1.1"
                     tls_wrapped.sendall(b"hello")
                     tls_response = tls_wrapped.recv(100)
                     assert tls_response == b"server:hello", tls_response
                     tls_wrapped.close()
                 finally:
-                    if tls_skein_client:
-                        tls_skein_client.close()
-                    tls_skein_server.wait(timeout=10)
-                    tls_skein_output = tls_skein_server.stdout.read()
-                    assert "http/1.1" in tls_skein_output, tls_skein_output
+                    if tls_ski_client:
+                        tls_ski_client.close()
+                    tls_ski_server.wait(timeout=10)
+                    tls_ski_output = tls_ski_server.stdout.read()
+                    assert "http/1.1" in tls_ski_output, tls_ski_output
 
                 tls_async_server = socket.socket()
                 tls_async_server.setsockopt(
@@ -3063,7 +3063,7 @@ def run_cases():
                 https_probe.bind(("127.0.0.1", 0))
                 https_server_port = https_probe.getsockname()[1]
                 https_probe.close()
-                https_skein_server = subprocess.Popen(
+                https_ski_server = subprocess.Popen(
                     [BIN],
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
@@ -3071,9 +3071,9 @@ def run_cases():
                     text=True,
                     encoding="utf-8",
                 )
-                https_skein_client = None
+                https_ski_client = None
                 try:
-                    https_skein_server.stdin.write(
+                    https_ski_server.stdin.write(
                         "import std;\n"
                         f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{https_server_port}, "{tls_cert}", "{tls_key}");\n'
@@ -3082,23 +3082,23 @@ def run_cases():
                         '"secure " + req["path"]);\n'
                         "std.http.close(s);\n"
                     )
-                    https_skein_server.stdin.close()
+                    https_ski_server.stdin.close()
                     deadline = time.time() + 5
                     while time.time() < deadline:
                         try:
-                            https_skein_client = socket.create_connection(
+                            https_ski_client = socket.create_connection(
                                 ("127.0.0.1", https_server_port), timeout=0.2)
                             break
                         except OSError:
                             time.sleep(0.05)
-                    assert https_skein_client is not None, (
+                    assert https_ski_client is not None, (
                         "https server did not listen")
                     import ssl
                     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
                     context.check_hostname = False
                     context.verify_mode = ssl.CERT_NONE
                     https_wrapped = context.wrap_socket(
-                        https_skein_client, server_hostname="localhost")
+                        https_ski_client, server_hostname="localhost")
                     https_wrapped.sendall(
                         b"GET /secure HTTP/1.1\r\n"
                         b"Host: localhost\r\n"
@@ -3117,9 +3117,9 @@ def run_cases():
                     assert "x-tls" in https_text.lower(), https_text
                     https_wrapped.close()
                 finally:
-                    if https_skein_client:
-                        https_skein_client.close()
-                    https_skein_server.wait(timeout=10)
+                    if https_ski_client:
+                        https_ski_client.close()
+                    https_ski_server.wait(timeout=10)
 
                 async_https_server = socket.socket()
                 async_https_server.setsockopt(
@@ -3175,7 +3175,7 @@ def run_cases():
                 async_https_probe.bind(("127.0.0.1", 0))
                 async_https_server_port = async_https_probe.getsockname()[1]
                 async_https_probe.close()
-                async_https_skein = subprocess.Popen(
+                async_https_ski = subprocess.Popen(
                     [BIN],
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
@@ -3185,7 +3185,7 @@ def run_cases():
                 )
                 async_https_client = None
                 try:
-                    async_https_skein.stdin.write(
+                    async_https_ski.stdin.write(
                         "import std;\n"
                         f'let s = std.http.listen_tls("127.0.0.1", '
                         f'{async_https_server_port}, "{tls_cert}", '
@@ -3196,7 +3196,7 @@ def run_cases():
                         'req["path"]);\n'
                         "std.http.close(s);\n"
                     )
-                    async_https_skein.stdin.close()
+                    async_https_ski.stdin.close()
                     deadline = time.time() + 5
                     while time.time() < deadline:
                         try:
@@ -3232,7 +3232,7 @@ def run_cases():
                 finally:
                     if async_https_client:
                         async_https_client.close()
-                    async_https_skein.wait(timeout=10)
+                    async_https_ski.wait(timeout=10)
 
                 rotation_dir = os.path.join(tls_tmp, "rotation")
                 os.makedirs(rotation_dir, exist_ok=True)
@@ -3355,7 +3355,7 @@ def run_cases():
                 ca_cert = os.path.join(mtls_dir, "ca_cert.pem")
                 openssl_run(["req", "-x509", "-newkey", "rsa:2048",
                              "-nodes", "-keyout", ca_key, "-out", ca_cert,
-                             "-days", "1", "-subj", "/CN=skein-test-ca"])
+                             "-days", "1", "-subj", "/CN=ski-test-ca"])
 
                 def signed_cert(name, common_name, san=None):
                     key = os.path.join(mtls_dir, name + "_key.pem")
@@ -3379,7 +3379,7 @@ def run_cases():
                 mtls_server_cert, mtls_server_key = signed_cert(
                     "server", "localhost", "localhost")
                 mtls_client_cert, mtls_client_key = signed_cert(
-                    "client", "skein-client")
+                    "client", "ski-client")
 
                 check(
                     "tls client_auth parser",
@@ -3396,7 +3396,7 @@ def run_cases():
                     stderr="client_auth must be",
                 )
 
-                def mtls_skein_server(auth):
+                def mtls_ski_server(auth):
                     auth_variant = {"none": "None", "optional": "Optional",
                                     "required": "Required"}[auth]
                     probe = socket.socket()
@@ -3455,7 +3455,7 @@ def run_cases():
                     wrapped.close()
                     return result
 
-                mtls_proc, mtls_port = mtls_skein_server("required")
+                mtls_proc, mtls_port = mtls_ski_server("required")
                 try:
                     assert mtls_python_client(
                         mtls_port, True) == b"mtls:hello"
@@ -3466,7 +3466,7 @@ def run_cases():
                         mtls_proc.terminate()
                         mtls_proc.wait(timeout=5)
 
-                missing_proc, missing_port = mtls_skein_server("required")
+                missing_proc, missing_port = mtls_ski_server("required")
                 try:
                     import ssl as ssl_module
                     rejected = False
@@ -3482,7 +3482,7 @@ def run_cases():
                         missing_proc.terminate()
                         missing_proc.wait(timeout=5)
 
-                optional_proc, optional_port = mtls_skein_server("optional")
+                optional_proc, optional_port = mtls_ski_server("optional")
                 try:
                     assert mtls_python_client(
                         optional_port, False) == b"mtls:hello"
@@ -3547,7 +3547,7 @@ def run_cases():
                     mtls_client_proc.stdout)
                 assert py_seen, "python mtls server saw no client cert"
                 subject = dict(entry[0] for entry in py_seen[0]["subject"])
-                assert subject.get("commonName") == "skein-client", subject
+                assert subject.get("commonName") == "ski-client", subject
 
                 py_https_probe = socket.socket()
                 py_https_probe.bind(("127.0.0.1", 0))
@@ -3613,7 +3613,7 @@ def run_cases():
                     https_mtls_client.stdout)
                 assert py_https_seen, "python https server saw no client cert"
                 subject = dict(entry[0] for entry in py_https_seen[0]["subject"])
-                assert subject.get("commonName") == "skein-client", subject
+                assert subject.get("commonName") == "ski-client", subject
 
                 serve_mtls_probe = socket.socket()
                 serve_mtls_probe.bind(("127.0.0.1", 0))
@@ -5365,7 +5365,7 @@ def run_cases():
                     if server_proc.poll() is not None:
                         break
                     time.sleep(0.02)
-            assert client is not None, "skein tcp_listen did not accept"
+            assert client is not None, "ski tcp_listen did not accept"
             client.sendall(b"hello")
             assert client.recv(100) == b"echo:hello"
             client.close()
@@ -5423,7 +5423,7 @@ def run_cases():
                     if async_server_proc.poll() is not None:
                         break
                     time.sleep(0.02)
-            assert client is not None, "skein async listener did not accept"
+            assert client is not None, "ski async listener did not accept"
             client.sendall(b"hello")
             assert client.recv(100) == b"async:hello"
             assert client.recv(100) == b""

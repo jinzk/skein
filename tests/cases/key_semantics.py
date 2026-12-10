@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Consolidated dict/set key semantics tests.
 
-Non-thread cases live in tests/skein/key_semantics.ski.  Cross-thread method
+Non-thread cases live in tests/ski/key_semantics.ski.  Cross-thread method
 and key transfer cases stay here because they need host-level thread control and
 remain part of the TSan coverage.
 """
@@ -22,7 +22,7 @@ USER_KEYEQ = (
 
 
 def run_cases():
-    run_skein("key_semantics.ski")
+    run_ski("key_semantics.ski")
 
     check(
         "key scalar golden",
@@ -50,7 +50,7 @@ def run_cases():
             'let a = User { id: 1, cache: [] };\n'
             'let b = User { id: 1, cache: [1] };\n'
             'let d = {a: "x"};\n'
-            f'let t = std.thread.spawn_script({skein_string(worker)}, '
+            f'let t = std.thread.spawn_script({ski_string(worker)}, '
             'std.thread.Message.from({"d": d, "k": b}));\n'
             "let r = t.join();\n"
             'std.console.write_line(str(r["ok"]));\n'
@@ -75,7 +75,7 @@ def run_cases():
             "impl User {\n"
             "  func describe(self) { return \"user:\" + str(self.id); }\n"
             "}\n"
-            f'let t = std.thread.spawn_script({skein_string(method_worker)}, '
+            f'let t = std.thread.spawn_script({ski_string(method_worker)}, '
             'std.thread.Message.from({"u": User { id: 7 }}));\n'
             "let r = t.join();\n"
             'std.console.write_line(str(r["ok"]));\n'
@@ -89,7 +89,7 @@ def run_cases():
             "  id: int;\n"
             '  func describe(self) { return "user:" + str(self.id); }\n'
             "}\n"
-            f'let t = std.thread.spawn_script({skein_string(method_worker)}, '
+            f'let t = std.thread.spawn_script({ski_string(method_worker)}, '
             'std.thread.Message.from({"u": User { id: 7 }}));\n'
             "let r = t.join();\n"
             'std.console.write_line(str(r["ok"]));\n'

@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace bc {
 namespace {
 
@@ -591,7 +591,7 @@ bool effect_for(const Proto &proto, const Instr &ins, size_t pc,
             if (ins.b != UINT32_MAX)
                 if (!check_slot(proto, ins.b, pc, error))
                     return false;
-            for (const skein::bc::ImportSelectionDesc &sel :
+            for (const ski::bc::ImportSelectionDesc &sel :
                  proto.imports[ins.a].selections)
                 if (sel.slot != UINT32_MAX &&
                     !check_slot(proto, sel.slot, pc, error))
@@ -609,7 +609,7 @@ bool effect_for(const Proto &proto, const Instr &ins, size_t pc,
             if (ins.b >= proto.consts.size())
                 return fail(error, at_pc("call method name out of range", pc));
             if (proto.consts[ins.b].kind !=
-                skein::bc::ConstantKind::Name)
+                ski::bc::ConstantKind::Name)
                 return fail(error, at_pc("call method name is not a name",
                                          pc));
             need(static_cast<int>(ins.a) + 1);
@@ -830,4 +830,4 @@ bool verify_tree(const Proto &proto, std::string &error) {
 }
 
 } // namespace bc
-} // namespace skein
+} // namespace ski

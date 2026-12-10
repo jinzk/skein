@@ -1,5 +1,5 @@
-#ifndef SKEIN_TENSOR_SIMD_H_
-#define SKEIN_TENSOR_SIMD_H_
+#ifndef SKI_TENSOR_SIMD_H_
+#define SKI_TENSOR_SIMD_H_
 
 #include <cstddef>
 #include <cstdint>

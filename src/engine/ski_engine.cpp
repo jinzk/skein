@@ -1,4 +1,4 @@
-#include "skein_engine.h"
+#include "ski_engine.h"
 
 #include "ast.h"
 #include "builtins.h"
@@ -33,8 +33,8 @@
 #include <thread>
 #include <vector>
 
-struct skein_engine {
-    skein_context hooks;
+struct ski_engine {
+    ski_context hooks;
     eval_context context;
     std::thread::id owner;
     std::string last_error_kind;
@@ -69,7 +69,7 @@ struct value_t *engine_call_builtin_raw(
     return call_builtin_raw(functype, args);
 }
 
-void set_error(skein_engine *engine, const std::string &kind,
+void set_error(ski_engine *engine, const std::string &kind,
                const std::string &message) {
     if (!engine)
         return;
@@ -80,7 +80,7 @@ void set_error(skein_engine *engine, const std::string &kind,
                                message.c_str());
 }
 
-void set_error_from_value(skein_engine *engine, struct value_t *error) {
+void set_error_from_value(ski_engine *engine, struct value_t *error) {
     if (!engine)
         return;
     if (error && error->type == T_error) {
@@ -91,7 +91,7 @@ void set_error_from_value(skein_engine *engine, struct value_t *error) {
     }
 }
 
-bool check_engine(skein_engine *engine, const char *operation) {
+bool check_engine(ski_engine *engine, const char *operation) {
     if (!engine)
         return false;
     if (engine->owner != std::this_thread::get_id()) {
@@ -113,17 +113,17 @@ bool ensure_modules(std::string &error) {
     return true;
 }
 
-skein::typecheck::Mode typecheck_mode(int configured) {
+ski::typecheck::Mode typecheck_mode(int configured) {
     switch (configured) {
         case 0:
-            return skein::typecheck::Mode::Off;
+            return ski::typecheck::Mode::Off;
         case 1:
-            return skein::typecheck::Mode::Loose;
+            return ski::typecheck::Mode::Loose;
         case 3:
-            return skein::typecheck::Mode::Strict;
+            return ski::typecheck::Mode::Strict;
         case 2:
         default:
-            return skein::typecheck::Mode::Warn;
+            return ski::typecheck::Mode::Warn;
     }
 }
 
@@ -133,7 +133,7 @@ void shutdown_engine() {
     task_shutdown();
     fiber_shutdown();
     http_shutdown();
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     http2_shutdown();
 #endif
     net_shutdown();
@@ -142,19 +142,19 @@ void shutdown_engine() {
     ref_shutdown();
     ast_thread_shutdown();
     process_spawn_shutdown();
-    skein_vm_shutdown();
+    ski_vm_shutdown();
     structtype_shutdown();
     event_loop_shutdown();
     process_spawn_finish();
     set_active_eval_context(nullptr);
-    skein_context_set(nullptr);
+    ski_context_set(nullptr);
 }
 
 } // namespace
 
 extern "C" {
 
-void skein_engine_config_init(skein_engine_config *config) {
+void ski_engine_config_init(ski_engine_config *config) {
     if (!config)
         return;
     std::memset(config, 0, sizeof(*config));
@@ -162,9 +162,9 @@ void skein_engine_config_init(skein_engine_config *config) {
     config->typecheck = 2;
 }
 
-skein_engine *skein_engine_new(const skein_engine_config *config) {
+ski_engine *ski_engine_new(const ski_engine_config *config) {
     if (config && config->size != 0 &&
-        config->size < sizeof(skein_engine_config))
+        config->size < sizeof(ski_engine_config))
         return nullptr;
     if (config && config->package_path_count > 0 && !config->package_paths)
         return nullptr;
@@ -172,7 +172,7 @@ skein_engine *skein_engine_new(const skein_engine_config *config) {
     if (engine_active)
         return nullptr;
 
-    skein_engine *engine = new (std::nothrow) skein_engine();
+    ski_engine *engine = new (std::nothrow) ski_engine();
     if (!engine)
         return nullptr;
     if (config) {
@@ -194,18 +194,18 @@ skein_engine *skein_engine_new(const skein_engine_config *config) {
 
     platform_init();
     g_interactive = false;
-    skein::typecheck::set_mode(
+    ski::typecheck::set_mode(
         typecheck_mode(config ? config->typecheck : 2));
 
     engine->hooks = {engine_call, engine_call_builtin,
                      engine_call_builtin_raw, runtime_error_report};
-    skein::native_async::install(&engine->hooks);
-    skein_context_set(&engine->hooks);
+    ski::native_async::install(&engine->hooks);
+    ski_context_set(&engine->hooks);
 
     std::string module_error;
     if (!ensure_modules(module_error)) {
         set_error(engine, "engine.setup", module_error);
-        skein_context_set(nullptr);
+        ski_context_set(nullptr);
         delete engine;
         return nullptr;
     }
@@ -220,12 +220,12 @@ skein_engine *skein_engine_new(const skein_engine_config *config) {
     return engine;
 }
 
-void skein_engine_free(skein_engine *engine) {
+void ski_engine_free(ski_engine *engine) {
     if (!engine)
         return;
     if (engine->owner != std::this_thread::get_id()) {
         set_error(engine, "engine.thread",
-                  "skein_engine_free must be called from the owner thread");
+                  "ski_engine_free must be called from the owner thread");
         return;
     }
     shutdown_engine();
@@ -233,23 +233,23 @@ void skein_engine_free(skein_engine *engine) {
     delete engine;
 }
 
-const char *skein_engine_last_error_kind(const skein_engine *engine) {
+const char *ski_engine_last_error_kind(const ski_engine *engine) {
     return engine ? engine->last_error_kind.c_str() : "";
 }
 
-const char *skein_engine_last_error_message(const skein_engine *engine) {
+const char *ski_engine_last_error_message(const ski_engine *engine) {
     return engine ? engine->last_error_message.c_str() : "";
 }
 
-skein_status skein_engine_eval(skein_engine *engine, const char *source,
-                               skein_value **result) {
+ski_status ski_engine_eval(ski_engine *engine, const char *source,
+                               ski_value **result) {
     if (result)
         *result = nullptr;
-    if (!check_engine(engine, "skein_engine_eval"))
-        return SKEIN_ERROR;
+    if (!check_engine(engine, "ski_engine_eval"))
+        return SKI_ERROR;
     if (!source) {
         set_error(engine, "engine.argument", "source must not be null");
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
 
     script_eval_options options;
@@ -274,28 +274,28 @@ skein_status skein_engine_eval(skein_engine *engine, const char *source,
             set_error(engine, "script.eval", error);
         freeval(value);
         freeval(captured.error);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
     freeval(captured.error);
     if (result)
-        *result = (skein_value *)value;
+        *result = (ski_value *)value;
     else
         freeval(value);
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_status skein_engine_call(skein_engine *engine,
-                               const skein_value *callee,
-                               const skein_value *const *args, size_t argc,
-                               skein_value **result) {
+ski_status ski_engine_call(ski_engine *engine,
+                               const ski_value *callee,
+                               const ski_value *const *args, size_t argc,
+                               ski_value **result) {
     if (result)
         *result = nullptr;
-    if (!check_engine(engine, "skein_engine_call"))
-        return SKEIN_ERROR;
+    if (!check_engine(engine, "ski_engine_call"))
+        return SKI_ERROR;
     if (!callee || (argc > 0 && !args)) {
         set_error(engine, "engine.argument",
                   "callee and arguments must not be null");
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
 
     std::vector<struct value_t *> call_args;
@@ -312,100 +312,100 @@ skein_status skein_engine_call(skein_engine *engine,
         set_error_from_value(engine, captured.error);
         freeval(captured.error);
         freeval(value);
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
     freeval(captured.error);
     if (!value) {
         set_error(engine, "script.call", "call failed");
-        return SKEIN_ERROR;
+        return SKI_ERROR;
     }
     if (result)
-        *result = (skein_value *)value;
+        *result = (ski_value *)value;
     else
         freeval(value);
-    return SKEIN_OK;
+    return SKI_OK;
 }
 
-skein_value *skein_engine_global(skein_engine *engine, const char *name) {
-    if (!check_engine(engine, "skein_engine_global") || !name)
+ski_value *ski_engine_global(ski_engine *engine, const char *name) {
+    if (!check_engine(engine, "ski_engine_global") || !name)
         return nullptr;
     struct value_t *value = lookup_global_symbol(name);
-    return value ? (skein_value *)dupval(value) : nullptr;
+    return value ? (ski_value *)dupval(value) : nullptr;
 }
 
-void skein_engine_value_free(skein_engine *engine, skein_value *value) {
+void ski_engine_value_free(ski_engine *engine, ski_value *value) {
     (void)engine;
     freeval((struct value_t *)value);
 }
 
-skein_value *skein_engine_value_dup(skein_engine *engine,
-                                    const skein_value *value) {
+ski_value *ski_engine_value_dup(ski_engine *engine,
+                                    const ski_value *value) {
     (void)engine;
-    return value ? (skein_value *)dupval((struct value_t *)value) : nullptr;
+    return value ? (ski_value *)dupval((struct value_t *)value) : nullptr;
 }
 
-skein_value *skein_engine_null(skein_engine *engine) {
-    return check_engine(engine, "skein_engine_null")
-               ? (skein_value *)newnull()
+ski_value *ski_engine_null(ski_engine *engine) {
+    return check_engine(engine, "ski_engine_null")
+               ? (ski_value *)newnull()
                : nullptr;
 }
 
-skein_value *skein_engine_bool(skein_engine *engine, int value) {
-    return check_engine(engine, "skein_engine_bool")
-               ? (skein_value *)newboolval(value != 0)
+ski_value *ski_engine_bool(ski_engine *engine, int value) {
+    return check_engine(engine, "ski_engine_bool")
+               ? (ski_value *)newboolval(value != 0)
                : nullptr;
 }
 
-skein_value *skein_engine_int(skein_engine *engine, int64_t value) {
-    return check_engine(engine, "skein_engine_int")
-               ? (skein_value *)newintval((long long)value)
+ski_value *ski_engine_int(ski_engine *engine, int64_t value) {
+    return check_engine(engine, "ski_engine_int")
+               ? (ski_value *)newintval((long long)value)
                : nullptr;
 }
 
-skein_value *skein_engine_float(skein_engine *engine, double value) {
-    return check_engine(engine, "skein_engine_float")
-               ? (skein_value *)newfloatval(value)
+ski_value *ski_engine_float(ski_engine *engine, double value) {
+    return check_engine(engine, "ski_engine_float")
+               ? (ski_value *)newfloatval(value)
                : nullptr;
 }
 
-skein_value *skein_engine_string(skein_engine *engine, const char *value) {
-    if (!check_engine(engine, "skein_engine_string") || !value)
+ski_value *ski_engine_string(ski_engine *engine, const char *value) {
+    if (!check_engine(engine, "ski_engine_string") || !value)
         return nullptr;
-    return (skein_value *)newstrval(value);
+    return (ski_value *)newstrval(value);
 }
 
-skein_value *skein_engine_string_len(skein_engine *engine, const char *value,
+ski_value *ski_engine_string_len(ski_engine *engine, const char *value,
                                      size_t len) {
-    if (!check_engine(engine, "skein_engine_string_len") || !value)
+    if (!check_engine(engine, "ski_engine_string_len") || !value)
         return nullptr;
-    return (skein_value *)newstrval(value, len);
+    return (ski_value *)newstrval(value, len);
 }
 
-skein_value *skein_engine_bytes(skein_engine *engine, const void *data,
+ski_value *ski_engine_bytes(ski_engine *engine, const void *data,
                                 size_t len) {
-    if (!check_engine(engine, "skein_engine_bytes") || (len > 0 && !data))
+    if (!check_engine(engine, "ski_engine_bytes") || (len > 0 && !data))
         return nullptr;
-    return (skein_value *)newbytesval(
+    return (ski_value *)newbytesval(
         std::string((const char *)data ? (const char *)data : "", len));
 }
 
-skein_value *skein_engine_list(skein_engine *engine) {
-    return check_engine(engine, "skein_engine_list")
-               ? (skein_value *)newlistval()
+ski_value *ski_engine_list(ski_engine *engine) {
+    return check_engine(engine, "ski_engine_list")
+               ? (ski_value *)newlistval()
                : nullptr;
 }
 
-skein_value *skein_engine_dict(skein_engine *engine) {
-    return check_engine(engine, "skein_engine_dict")
-               ? (skein_value *)newdictval()
+ski_value *ski_engine_dict(ski_engine *engine) {
+    return check_engine(engine, "ski_engine_dict")
+               ? (ski_value *)newdictval()
                : nullptr;
 }
 
-int skein_engine_is_null(const skein_value *value) {
+int ski_engine_is_null(const ski_value *value) {
     return !value || ((const struct value_t *)value)->type == T_null;
 }
 
-int skein_engine_as_bool(const skein_value *value, int *out) {
+int ski_engine_as_bool(const ski_value *value, int *out) {
     if (!value || ((const struct value_t *)value)->type != T_bool)
         return 0;
     if (out)
@@ -413,7 +413,7 @@ int skein_engine_as_bool(const skein_value *value, int *out) {
     return 1;
 }
 
-int skein_engine_as_int(const skein_value *value, int64_t *out) {
+int ski_engine_as_int(const ski_value *value, int64_t *out) {
     if (!value || ((const struct value_t *)value)->type != T_int)
         return 0;
     if (out)
@@ -421,7 +421,7 @@ int skein_engine_as_int(const skein_value *value, int64_t *out) {
     return 1;
 }
 
-int skein_engine_as_float(const skein_value *value, double *out) {
+int ski_engine_as_float(const ski_value *value, double *out) {
     if (!value || ((const struct value_t *)value)->type != T_float)
         return 0;
     if (out)
@@ -429,13 +429,13 @@ int skein_engine_as_float(const skein_value *value, double *out) {
     return 1;
 }
 
-const char *skein_engine_as_string(const skein_value *value) {
+const char *ski_engine_as_string(const ski_value *value) {
     if (!value || ((const struct value_t *)value)->type != T_string)
         return nullptr;
     return ((const string_value_t *)value)->value;
 }
 
-const void *skein_engine_as_bytes(const skein_value *value, size_t *len) {
+const void *ski_engine_as_bytes(const ski_value *value, size_t *len) {
     if (!value || ((const struct value_t *)value)->type != T_bytes)
         return nullptr;
     const bytes_value_t *bytes = (const bytes_value_t *)value;
@@ -444,27 +444,27 @@ const void *skein_engine_as_bytes(const skein_value *value, size_t *len) {
     return bytes->value.data();
 }
 
-size_t skein_engine_list_len(const skein_value *value) {
+size_t ski_engine_list_len(const ski_value *value) {
     if (!value || ((const struct value_t *)value)->type != T_list)
         return 0;
     return ((const list_value_t *)value)->payload->items.size();
 }
 
-skein_value *skein_engine_list_get(skein_engine *engine,
-                                   const skein_value *list, size_t index) {
-    if (!check_engine(engine, "skein_engine_list_get"))
+ski_value *ski_engine_list_get(ski_engine *engine,
+                                   const ski_value *list, size_t index) {
+    if (!check_engine(engine, "ski_engine_list_get"))
         return nullptr;
     if (!list || ((const struct value_t *)list)->type != T_list)
         return nullptr;
     const list_value_t *items = (const list_value_t *)list;
     if (index >= items->payload->items.size())
         return nullptr;
-    return (skein_value *)dupval(items->payload->items[index]);
+    return (ski_value *)dupval(items->payload->items[index]);
 }
 
-int skein_engine_list_push(skein_engine *engine, skein_value *list,
-                           skein_value *item) {
-    if (!check_engine(engine, "skein_engine_list_push"))
+int ski_engine_list_push(ski_engine *engine, ski_value *list,
+                           ski_value *item) {
+    if (!check_engine(engine, "ski_engine_list_push"))
         return 0;
     if (!list || ((struct value_t *)list)->type != T_list || !item)
         return 0;
@@ -475,7 +475,7 @@ int skein_engine_list_push(skein_engine *engine, skein_value *list,
     return 1;
 }
 
-size_t skein_engine_dict_len(const skein_value *value) {
+size_t ski_engine_dict_len(const ski_value *value) {
     if (!value || ((const struct value_t *)value)->type != T_dict)
         return 0;
     return ((const dict_value_t *)value)->payload->items.size();
@@ -490,20 +490,20 @@ static struct value_t *dict_find(struct dict_value_t *dict, const char *key) {
     return nullptr;
 }
 
-skein_value *skein_engine_dict_get(skein_engine *engine,
-                                   const skein_value *dict,
+ski_value *ski_engine_dict_get(ski_engine *engine,
+                                   const ski_value *dict,
                                    const char *key) {
-    if (!check_engine(engine, "skein_engine_dict_get") || !dict || !key)
+    if (!check_engine(engine, "ski_engine_dict_get") || !dict || !key)
         return nullptr;
     if (((const struct value_t *)dict)->type != T_dict)
         return nullptr;
     struct value_t *value = dict_find((dict_value_t *)dict, key);
-    return value ? (skein_value *)dupval(value) : nullptr;
+    return value ? (ski_value *)dupval(value) : nullptr;
 }
 
-int skein_engine_dict_set(skein_engine *engine, skein_value *dict,
-                          const char *key, skein_value *value) {
-    if (!check_engine(engine, "skein_engine_dict_set") || !dict || !key ||
+int ski_engine_dict_set(ski_engine *engine, ski_value *dict,
+                          const char *key, ski_value *value) {
+    if (!check_engine(engine, "ski_engine_dict_set") || !dict || !key ||
         !value)
         return 0;
     if (((struct value_t *)dict)->type != T_dict)

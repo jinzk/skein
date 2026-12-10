@@ -224,7 +224,7 @@ std::unique_ptr<db_backend> db_open_sqlite(const std::string &path,
 
     /* SQLite takes a UTF-8 filename and converts it on Windows; reject
      * malformed UTF-8 here instead of letting it become a mojibake path. */
-    if (!skein::is_valid_utf8(path)) {
+    if (!ski::is_valid_utf8(path)) {
         yyerror("std.db open: path must be valid UTF-8");
         return NULL;
     }

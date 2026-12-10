@@ -32,10 +32,10 @@
 #include "task.h"
 #include "thread_channel.h"
 #include "worker_pool.h"
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
 #include "http2.h"
 #endif
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
 #include "tls.h"
 #endif
 #include "valuetype.h"
@@ -88,7 +88,7 @@ constexpr int kForceKillSignal = 9;
 constexpr int kForceKillSignal = SIGKILL;
 #endif
 
-using skein::builtins_internal::free_args;
+using ski::builtins_internal::free_args;
 
 value_t *call_net(int functype, std::vector<value_t *> args) {
     value_t *result = call_net_builtin(functype, args);
@@ -102,7 +102,7 @@ value_t *call_io(int functype, std::vector<value_t *> args) {
     return result;
 }
 
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
 value_t *call_tls(int functype, std::vector<value_t *> args) {
     value_t *result = call_tls_builtin(functype, args);
     free_args(args);
@@ -110,7 +110,7 @@ value_t *call_tls(int functype, std::vector<value_t *> args) {
 }
 #endif
 
-using skein::builtins_internal::close_socket;
+using ski::builtins_internal::close_socket;
 
 struct pooled_connection {
     value_t *stream = NULL;
@@ -252,7 +252,7 @@ bool callable_value(value_t *value) {
                      value->type == T_method);
 }
 
-using skein::builtins_internal::lower_ascii;
+using ski::builtins_internal::lower_ascii;
 
 bool header_exists(value_t *headers, const char *name) {
     if (!headers || headers->type != T_dict)
@@ -523,7 +523,7 @@ bool read_message(value_t *socket, bool request, long long timeout_ms,
         parser.set_body_sink([&](const char *data, std::size_t length) {
             value_t *chunk = newbytesval(std::string(data, length));
             value_t *result =
-                skein_call_function(on_body, std::vector<value_t *>{chunk});
+                ski_call_function(on_body, std::vector<value_t *>{chunk});
             if (!result) {
                 sink_failed = true;
                 return false;
@@ -1660,11 +1660,11 @@ value_t *do_request_once(const std::string &method,
         }
         if (tls_options) {
             tls_verify = option_bool(tls_options, "verify", true);
-            if (!skein_path::option_file(tls_options, "ca_path", "std.http",
+            if (!ski_path::option_file(tls_options, "ca_path", "std.http",
                                          tls_ca_file) ||
-                !skein_path::option_file(tls_options, "cert_path", "std.http",
+                !ski_path::option_file(tls_options, "cert_path", "std.http",
                                          tls_cert_file) ||
-                !skein_path::option_file(tls_options, "key_path", "std.http",
+                !ski_path::option_file(tls_options, "key_path", "std.http",
                                          tls_key_file))
                 return NULL;
         }
@@ -1688,7 +1688,7 @@ value_t *do_request_once(const std::string &method,
             return NULL;
         value_t *stream = client;
         if (url.tls) {
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
             std::vector<value_t *> tls_args;
             tls_args.push_back(dupval(client));
             tls_args.push_back(newstrval(url.host.c_str()));
@@ -1761,7 +1761,7 @@ value_t *do_request_once(const std::string &method,
 
             stream = client;
             if (url.tls) {
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
                 std::vector<value_t *> tls_args;
                 tls_args.push_back(dupval(client));
                 tls_args.push_back(newstrval(url.host.c_str()));
@@ -1920,7 +1920,7 @@ bool read_message_async(value_t *socket, bool request,
         parser.set_body_sink([&](const char *data, std::size_t length) {
             value_t *chunk = newbytesval(std::string(data, length));
             value_t *result =
-                skein_call_function(on_body, std::vector<value_t *>{chunk});
+                ski_call_function(on_body, std::vector<value_t *>{chunk});
             if (!result) {
                 sink_failed = true;
                 return false;
@@ -2101,11 +2101,11 @@ value_t *do_request_async_once(const std::string &method,
         }
         if (tls_options) {
             tls_verify = option_bool(tls_options, "verify", true);
-            if (!skein_path::option_file(tls_options, "ca_path", "std.http",
+            if (!ski_path::option_file(tls_options, "ca_path", "std.http",
                                          tls_ca_file) ||
-                !skein_path::option_file(tls_options, "cert_path", "std.http",
+                !ski_path::option_file(tls_options, "cert_path", "std.http",
                                          tls_cert_file) ||
-                !skein_path::option_file(tls_options, "key_path", "std.http",
+                !ski_path::option_file(tls_options, "key_path", "std.http",
                                          tls_key_file))
                 return NULL;
         }
@@ -2263,7 +2263,7 @@ value_t *do_request_async_once(const std::string &method,
                 return (value_t *)NULL;
             value_t *stream = client;
             if (use_tls) {
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
                 value_t *tls_options = (value_t *)newdictval();
                 dict_set(tls_options, "verify", newboolval(tls_verify));
                 if (!tls_ca_file.empty())
@@ -2329,7 +2329,7 @@ value_t *do_request_async_once(const std::string &method,
 
                 value_t *stream = client;
                 if (use_tls) {
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
                     value_t *tls_options = (value_t *)newdictval();
                     dict_set(tls_options, "verify", newboolval(tls_verify));
                     if (!tls_ca_file.empty())
@@ -2690,13 +2690,13 @@ value_t *http_listen(const std::vector<value_t *> &args) {
     return server;
 }
 
-using tls_sni_cert = skein_tls_server_options::sni_cert;
+using tls_sni_cert = ski_tls_server_options::sni_cert;
 
 bool parse_tls_certs(value_t *dict, const char *who,
                      std::vector<tls_sni_cert> &out) {
     std::string parse_error;
-    skein_tls_server_options::options parsed;
-    if (!skein_tls_server_options::parse(dict, who, parsed, parse_error)) {
+    ski_tls_server_options::options parsed;
+    if (!ski_tls_server_options::parse(dict, who, parsed, parse_error)) {
         if (!parse_error.empty())
             yyerror("%s", parse_error.c_str());
         return false;
@@ -2705,7 +2705,7 @@ bool parse_tls_certs(value_t *dict, const char *who,
     return true;
 }
 
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
 
 value_t *build_server_tls_options(value_t *server) {
     value_t *client_ca = dict_get(server, "client_ca_path");
@@ -2747,7 +2747,7 @@ value_t *http_listen_tls(const std::vector<value_t *> &args) {
                 "optional timeout, and optional options");
         return NULL;
     }
-#ifndef SKEIN_ENABLE_TLS
+#ifndef SKI_ENABLE_TLS
     yyerror("std.http.listen_tls: TLS is disabled");
     return NULL;
 #else
@@ -2755,9 +2755,9 @@ value_t *http_listen_tls(const std::vector<value_t *> &args) {
     value_t *tls_options = NULL;
     std::string cert_path;
     std::string key_path;
-    if (!skein_path::value_file(((string_value_t *)args[2])->value,
+    if (!ski_path::value_file(((string_value_t *)args[2])->value,
                                 "std.http.listen_tls", cert_path) ||
-        !skein_path::value_file(((string_value_t *)args[3])->value,
+        !ski_path::value_file(((string_value_t *)args[3])->value,
                                 "std.http.listen_tls", key_path))
         return NULL;
     if (args.size() >= 5) {
@@ -2790,13 +2790,13 @@ value_t *http_listen_tls(const std::vector<value_t *> &args) {
     }
     if (tls_options) {
         std::string ignored;
-        if (!skein_path::option_file(tls_options, "client_ca_path",
+        if (!ski_path::option_file(tls_options, "client_ca_path",
                                      "std.http.listen_tls", ignored))
             return NULL;
         value_t *client_auth = dict_get(tls_options, "client_auth");
         value_t *alpn = dict_get(tls_options, "alpn");
         std::string ignored_auth;
-        if (!skein_tls_server_options::client_auth_string(
+        if (!ski_tls_server_options::client_auth_string(
                 client_auth, ignored_auth)) {
             yyerror("std.http.listen_tls client_auth must be "
                     "std.tls.ClientAuth");
@@ -2885,7 +2885,7 @@ value_t *http_accept(const std::vector<value_t *> &args) {
             freeval(client);
             return NULL;
         }
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
         std::vector<value_t *> tls_args;
         tls_args.push_back(dupval(client));
         tls_args.push_back(dupval(cert));
@@ -2945,7 +2945,7 @@ value_t *http_accept_async(const std::vector<value_t *> &args) {
         cert_file = ((string_value_t *)cert_value)->value;
         key_file = ((string_value_t *)key_value)->value;
     }
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
     value_t *tls_options =
         cert_file.empty() ? NULL : build_server_tls_options(args[0]);
 #else
@@ -2986,7 +2986,7 @@ value_t *http_accept_async(const std::vector<value_t *> &args) {
 
         value_t *stream = client;
         if (!cert_file.empty()) {
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
             std::vector<value_t *> tls_args;
             tls_args.push_back(dupval(client));
             tls_args.push_back(newstrval(cert_file.c_str()));
@@ -3296,7 +3296,7 @@ void handle_http_server_connection(value_t *stream, value_t *handler,
         if (trace_id_value && trace_id_value->type == T_string)
             trace_id = ((string_value_t *)trace_id_value)->value;
         value_t *response =
-            skein_call_function(handler, std::vector<value_t *>{request});
+            ski_call_function(handler, std::vector<value_t *>{request});
         if (response && is_task_value(response)) {
             bool handler_timed_out = false;
             response = await_task_value_timeout(
@@ -3444,7 +3444,7 @@ using http_connection_fn = std::function<void(
 /* Protocol is selected below the server model: every model funnels its
  * connections through the same accept loop and this selector. */
 static bool protocol_uses_http2(const http_server_state *state) {
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     return state && state->http2_enabled && state->protocol != "http1";
 #else
     (void)state;
@@ -3454,7 +3454,7 @@ static bool protocol_uses_http2(const http_server_state *state) {
 
 static void serve_http2_connection(value_t *stream, value_t *handler,
                                    http_server_state *state) {
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     h2_connection_config config;
     config.max_requests = state->max_requests;
     config.max_per_connection = state->max_per_connection;
@@ -3483,7 +3483,7 @@ static http_protocol_config make_http_protocol_config(
     const bool h2 = protocol_uses_http2(state);
     const bool force_h2 = h2 && state->protocol == "http2";
     if (!tls) {
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
         if (h2) {
             result.connection = [force_h2](value_t *stream, value_t *handler,
                                            http_server_state *st) {
@@ -3525,11 +3525,11 @@ static http_protocol_config make_http_protocol_config(
             result.alpn.assign(1, "h2");
         else
             result.alpn.insert(result.alpn.begin(), "h2");
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
         result.connection = [force_h2](value_t *stream, value_t *handler,
                                        http_server_state *st) {
             std::string negotiated;
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
             value_t *selected = call_tls(B_tls_alpn, {dupval(stream)});
             if (selected && selected->type == T_string)
                 negotiated = ((string_value_t *)selected)->value;
@@ -3746,7 +3746,7 @@ task_ptr start_server_host(value_t *socket,
 
             value_t *stream = client;
             if (!config.cert_file.empty()) {
-#ifdef SKEIN_ENABLE_TLS
+#ifdef SKI_ENABLE_TLS
                 std::vector<value_t *> tls_args;
                 tls_args.push_back(dupval(client));
                 tls_args.push_back(newstrval(config.cert_file.c_str()));
@@ -3767,7 +3767,7 @@ task_ptr start_server_host(value_t *socket,
                                  newstrval(config.client_ca_file.c_str()));
                     if (!config.client_auth.empty()) {
                         value_t *mode =
-                            skein_tls_server_options::client_auth_value(
+                            ski_tls_server_options::client_auth_value(
                                 config.client_auth);
                         if (mode)
                             dict_set(options, "client_auth", mode);
@@ -3981,12 +3981,12 @@ value_t *http_serve(const std::vector<value_t *> &args,
     std::string key_file;
     std::string client_ca_file;
     std::string client_auth;
-    if (!skein_path::option_server_tls_paths(args[0], "std.server",
+    if (!ski_path::option_server_tls_paths(args[0], "std.server",
                                              cert_file, key_file,
                                              client_ca_file))
         return NULL;
     value_t *client_auth_value = dict_get(args[0], "client_auth");
-    if (!skein_tls_server_options::client_auth_string(client_auth_value,
+    if (!ski_tls_server_options::client_auth_string(client_auth_value,
                                                       client_auth)) {
         yyerror("std.server: invalid client_auth");
         return NULL;
@@ -4070,7 +4070,7 @@ value_t *http_serve(const std::vector<value_t *> &args,
     state.protocol = read_protocol_option(nullptr, args[0], "http1");
     if (state.protocol.empty())
         return NULL;
-#ifdef SKEIN_ENABLE_HTTP2
+#ifdef SKI_ENABLE_HTTP2
     state.http2_enabled = state.protocol != "http1";
 #else
     if (state.protocol == "http2") {
@@ -4111,11 +4111,11 @@ http_capabilities make_capabilities(const std::string &strategy,
     caps.stream_response = strategy == "reuse_port";
     caps.websocket = strategy == "reuse_port";
     caps.reuse_port =
-        strategy == "reuse_port" && SKEIN_HAS_REUSE_PORT != 0;
+        strategy == "reuse_port" && SKI_HAS_REUSE_PORT != 0;
     caps.dispatch = true;
     caps.platform = http_platform_name();
     caps.strategies.push_back("dispatch");
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
     caps.strategies.push_back("reuse_port");
 #endif
     return caps;
@@ -4689,7 +4689,7 @@ value_t *http_server_io_call(int functype, std::vector<value_t *> args) {
 
 bool http_server_parse_tls_certs(
     value_t *dict, const char *who,
-    std::vector<skein_tls_server_options::sni_cert> &out) {
+    std::vector<ski_tls_server_options::sni_cert> &out) {
     return parse_tls_certs(dict, who, out);
 }
 
@@ -4698,7 +4698,7 @@ task_ptr http_server_start_http_server(
     std::shared_ptr<http_server_state> state, const std::string &cert_file,
     const std::string &key_file, const std::string &client_ca_file,
     const std::string &client_auth, const std::vector<std::string> &alpn,
-    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    const std::vector<ski_tls_server_options::sni_cert> &sni_certs,
     const http_connection_fn &connection_fn) {
     return start_http_server(socket, handler, std::move(state), cert_file,
                              key_file, client_ca_file, client_auth, alpn,
@@ -4712,13 +4712,13 @@ std::string http_server_read_protocol_option(
 
 std::string http_server_platform_name() { return http_platform_name(); }
 
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
 std::shared_ptr<reuse_port_server_state> create_reuse_port_server(
     const std::string &host, int port, const std::string &script,
     const std::string &entry, std::size_t workers, bool worker_vm,
     const std::string &cert_file, const std::string &key_file,
     const std::string &client_ca_file, const std::string &client_auth,
-    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    const std::vector<ski_tls_server_options::sni_cert> &sni_certs,
     std::shared_ptr<http_server_state> config, std::string &error);
 
 std::shared_ptr<reuse_port_server_state> http_server_create_reuse_port_server(
@@ -4726,7 +4726,7 @@ std::shared_ptr<reuse_port_server_state> http_server_create_reuse_port_server(
     const std::string &entry, std::size_t workers, bool worker_vm,
     const std::string &cert_file, const std::string &key_file,
     const std::string &client_ca_file, const std::string &client_auth,
-    const std::vector<skein_tls_server_options::sni_cert> &sni_certs,
+    const std::vector<ski_tls_server_options::sni_cert> &sni_certs,
     std::shared_ptr<http_server_state> config, std::string &error) {
     return create_reuse_port_server(host, port, script, entry, workers,
                                     worker_vm, cert_file, key_file,
@@ -4795,7 +4795,7 @@ bool http_server_capability_enabled(const http_capabilities &caps,
     return capability_enabled(caps, name);
 }
 
-#if SKEIN_HAS_REUSE_PORT
+#if SKI_HAS_REUSE_PORT
 void reuse_port_worker_fail(
     const std::shared_ptr<reuse_port_server_state> &server,
     const std::string &error) {
@@ -4862,7 +4862,7 @@ value_t *make_reuse_handler(
                      newintval((long long)worker_index));
 
             value_t *response =
-                skein_call_function(handler, {request});
+                ski_call_function(handler, {request});
             if (response && is_task_value(response))
                 response = await_task_value(response);
             if (response)

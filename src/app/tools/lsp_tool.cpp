@@ -22,8 +22,8 @@ void print_usage(const std::string &program) {
 }
 
 bool parse_mode(const std::string &program, const std::string &value,
-                skein::typecheck::Mode &mode) {
-    if (!skein::typecheck::parse_mode(value.c_str(), mode)) {
+                ski::typecheck::Mode &mode) {
+    if (!ski::typecheck::parse_mode(value.c_str(), mode)) {
         std::fprintf(stderr, "%s: invalid --typecheck value '%s'\n",
                      program.c_str(), value.c_str());
         return false;
@@ -40,7 +40,7 @@ int run_lsp_tool(const std::vector<std::string> &args,
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
 
-    skein::lsp::lsp_options options;
+    ski::lsp::lsp_options options;
     bool stdio_mode = false;
     for (std::size_t i = 2; i < args.size(); ++i) {
         const std::string &arg = args[i];
@@ -87,5 +87,5 @@ int run_lsp_tool(const std::vector<std::string> &args,
     /* Stdio is the only transport in this release; accepting an omitted flag
      * keeps editor snippets that launch `ski lsp` working. */
     (void)stdio_mode;
-    return skein::lsp::run_lsp_server(options, stdin, stdout);
+    return ski::lsp::run_lsp_server(options, stdin, stdout);
 }

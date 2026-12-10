@@ -1,5 +1,5 @@
-#ifndef SKEIN_COOKIE_H
-#define SKEIN_COOKIE_H
+#ifndef SKI_COOKIE_H
+#define SKI_COOKIE_H
 
 #include "valuetype.h"
 

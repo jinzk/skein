@@ -1,11 +1,11 @@
-#ifndef SKEIN_LABEL_ANALYSIS_H
-#define SKEIN_LABEL_ANALYSIS_H
+#ifndef SKI_LABEL_ANALYSIS_H
+#define SKI_LABEL_ANALYSIS_H
 
 #include <string>
 
 struct ast;
 
-namespace skein {
+namespace ski {
 namespace labels {
 
 /* Control-flow capabilities of a label target.  A loop accepts both break
@@ -35,6 +35,6 @@ bool accepts(const TargetInfo &target, bool is_break);
 std::string target_error(bool is_break, const std::string &name, bool exists);
 
 } // namespace labels
-} // namespace skein
+} // namespace ski
 
 #endif

@@ -28,7 +28,7 @@ struct connection_registry_value
             snapshot.swap(connections);
         }
         for (value_t *connection : snapshot) {
-            skein::builtins_internal::close_socket(connection);
+            ski::builtins_internal::close_socket(connection);
             freeval(connection);
         }
         return (int)snapshot.size();

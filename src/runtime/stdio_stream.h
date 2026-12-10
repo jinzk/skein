@@ -1,5 +1,5 @@
-#ifndef SKEIN_STDIO_STREAM_H
-#define SKEIN_STDIO_STREAM_H
+#ifndef SKI_STDIO_STREAM_H
+#define SKI_STDIO_STREAM_H
 
 #include <cstdio>
 #include <mutex>

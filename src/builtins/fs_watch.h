@@ -1,5 +1,5 @@
-#ifndef SKEIN_FS_WATCH_H
-#define SKEIN_FS_WATCH_H
+#ifndef SKI_FS_WATCH_H
+#define SKI_FS_WATCH_H
 
 #include <vector>
 

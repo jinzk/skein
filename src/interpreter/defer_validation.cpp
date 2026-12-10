@@ -11,8 +11,8 @@
 
 namespace {
 
-using skein::bc::SourceLoc;
-using skein::ast_analysis::AstWalkAction;
+using ski::bc::SourceLoc;
+using ski::ast_analysis::AstWalkAction;
 
 struct defer_declaration_site {
     std::string name;
@@ -83,7 +83,7 @@ static void collect_defer_declaration_sites(
                  arm; arm = (struct match_arm *)arm->next) {
                 if (arm->pattern) {
                     std::vector<std::string> bindings;
-                    skein::ast_analysis::collect_pattern_bindings(arm->pattern,
+                    ski::ast_analysis::collect_pattern_bindings(arm->pattern,
                                                        bindings);
                     for (const std::string &name : bindings)
                         sites.push_back({name, defer_node_loc(
@@ -98,7 +98,7 @@ static void collect_defer_declaration_sites(
             struct destructure_node *d =
                 (struct destructure_node *)node;
             std::vector<std::string> bindings;
-            skein::ast_analysis::collect_pattern_bindings(d->pattern, bindings);
+            ski::ast_analysis::collect_pattern_bindings(d->pattern, bindings);
             for (const std::string &name : bindings)
                 sites.push_back({name, defer_node_loc(node)});
             collect_defer_declaration_sites(d->value, sites);
@@ -297,7 +297,7 @@ static bool validate_defer_body(const struct ast *body,
         switch (node->nodetype) {
             case 'n': {
                 std::unordered_set<std::string> referenced;
-                skein::ast_analysis::collect_referenced_names(node->l,
+                ski::ast_analysis::collect_referenced_names(node->l,
                                                               referenced);
                 std::vector<std::string> later;
                 for (const std::string &name : referenced) {
@@ -370,13 +370,13 @@ static bool validate_defer_body(const struct ast *body,
         }
     };
 
-    skein::ast_analysis::walk_ast(body, enter);
+    ski::ast_analysis::walk_ast(body, enter);
     return ok;
 }
 
 } // namespace
 
-bool skein_validate_defer_references(struct ast *statement,
+bool ski_validate_defer_references(struct ast *statement,
                                      std::string &error,
                                      int *error_line,
                                      int *error_column) {

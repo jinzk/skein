@@ -1,5 +1,5 @@
-#ifndef SKEIN_NATIVE_POLICY_H
-#define SKEIN_NATIVE_POLICY_H
+#ifndef SKI_NATIVE_POLICY_H
+#define SKI_NATIVE_POLICY_H
 
 #include "diagnostics.h"
 #include "runtime_state.h"
@@ -14,7 +14,7 @@
  * and statically registered modules keep working.  An imported third-party
  * module must opt in explicitly with SKI_ALLOW_NATIVE=1; setting the env
  * var to 0 disables native loading everywhere. */
-inline bool skein_native_code_allowed() {
+inline bool ski_native_code_allowed() {
     std::string value;
     if (thread_env_get("SKI_ALLOW_NATIVE", value)) {
         std::transform(value.begin(), value.end(), value.begin(),
@@ -25,7 +25,7 @@ inline bool skein_native_code_allowed() {
     return diag_current_module_name().empty();
 }
 
-inline const char *skein_native_policy_error() {
+inline const char *ski_native_policy_error() {
     return "native code loading is disabled; set SKI_ALLOW_NATIVE=1 to "
            "allow it";
 }
@@ -35,13 +35,13 @@ inline const char *skein_native_policy_error() {
  * `std.ffi.open`).  Keeps the check-only and policy diagnostics in one place.
  * `api` names the public entry point for the message.
  */
-inline bool skein_native_load_allowed(const char *api) {
+inline bool ski_native_load_allowed(const char *api) {
     if (g_check_only) {
         yyerror("%s is disabled in check-only mode", api);
         return false;
     }
-    if (!skein_native_code_allowed()) {
-        yyerror("%s", skein_native_policy_error());
+    if (!ski_native_code_allowed()) {
+        yyerror("%s", ski_native_policy_error());
         return false;
     }
     return true;

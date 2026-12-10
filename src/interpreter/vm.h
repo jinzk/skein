@@ -1,5 +1,5 @@
-#ifndef SKEIN_VM_H
-#define SKEIN_VM_H
+#ifndef SKI_VM_H
+#define SKI_VM_H
 
 #include "pattern.h"
 #include "valuetype.h"
@@ -60,14 +60,14 @@ struct thread_transfer_heap {
 /* A function prepared in the parent thread and reconstructed in the child. */
 struct thread_transfer_function {
     std::string name;
-    skein::bc::ProtoPtr proto;
+    ski::bc::ProtoPtr proto;
     /* Parallel to proto->upvalues. */
     std::vector<thread_transfer_value> captures;
     /* Parallel to proto->nparams; Null entries mean the parameter is
      * required.  Defaults are evaluated where the function is transferred. */
     std::vector<thread_transfer_value> defaults;
     /* Optional compiled parameter-pattern set, parallel to the symlist. */
-    skein::bc::ProtoPtr pattern_proto;
+    ski::bc::ProtoPtr pattern_proto;
     std::vector<uint32_t> pattern_roots;
 };
 
@@ -118,24 +118,24 @@ enum class ParamPatternResult {
 };
 
 /* Enabled by default; --no-vm or SKI_VM=0 selects the AST backend. */
-bool skein_vm_enabled();
+bool ski_vm_enabled();
 /*
  * Turn the VM on or off.  This only affects work that has not been compiled
  * yet: functions with a cached Proto continue to run through the VM even
  * after the VM is disabled, because their source AST may already be gone.
  */
-void skein_vm_set_enabled(bool enabled);
+void ski_vm_set_enabled(bool enabled);
 
 /* Enable/disable VM statistics and print the final report. */
-void skein_vm_set_stats(bool enabled);
-void skein_vm_stats_report();
-void skein_vm_stats_merge_thread();
+void ski_vm_set_stats(bool enabled);
+void ski_vm_stats_report();
+void ski_vm_stats_merge_thread();
 
 /*
  * Execute a top-level statement through the VM.  Falls back to eval() when
  * the VM is disabled or the statement cannot be compiled safely.
  */
-struct value_t *skein_vm_eval_statement(struct ast *statement);
+struct value_t *ski_vm_eval_statement(struct ast *statement);
 
 /*
  * Try to execute a function body through the VM.  The caller must already
@@ -145,7 +145,7 @@ struct value_t *skein_vm_eval_statement(struct ast *statement);
  * the AST interpreter instead.  Returns true when the VM ran; `out` then
  * contains the body result/control value (possibly NULL after an error).
  */
-bool skein_vm_try_execute_function_body(
+bool ski_vm_try_execute_function_body(
     const std::shared_ptr<function_def> &def, struct value_t *&out);
 
 /*
@@ -153,7 +153,7 @@ bool skein_vm_try_execute_function_body(
  * error.  The compiler has already reported it, so callers must not retry the
  * body through the AST interpreter.
  */
-bool skein_vm_function_had_semantic_error(const function_code *code);
+bool ski_vm_function_had_semantic_error(const function_code *code);
 
 /*
  * Compile a generator body before the generator value is created, so source
@@ -161,7 +161,7 @@ bool skein_vm_function_had_semantic_error(const function_code *code);
  * instead of on the first iteration.  Returns false after a semantic error
  * has been reported.
  */
-bool skein_vm_prepare_generator_body(
+bool ski_vm_prepare_generator_body(
     const std::shared_ptr<function_def> &def);
 
 /*
@@ -170,10 +170,10 @@ bool skein_vm_prepare_generator_body(
  * methods are mandatory; other method failures are ignored so unused methods
  * do not block transfer.
  */
-bool skein_vm_prepare_value_methods(const struct value_t *value);
+bool ski_vm_prepare_value_methods(const struct value_t *value);
 
 /* Try to evaluate one default-parameter expression in the current scope. */
-bool skein_vm_try_eval_default(const std::shared_ptr<function_def> &def,
+bool ski_vm_try_eval_default(const std::shared_ptr<function_def> &def,
                                int index, struct value_t *&out);
 
 /*
@@ -183,14 +183,14 @@ bool skein_vm_try_eval_default(const std::shared_ptr<function_def> &def,
  * failed); the caller should fall back to the AST matcher.  `NotMatched`
  * leaves any partial bindings in `bindings`; the caller owns and frees them.
  */
-ParamPatternResult skein_vm_match_parameter_pattern(
+ParamPatternResult ski_vm_match_parameter_pattern(
     const std::shared_ptr<function_def> &def, int index,
     struct value_t *value, std::vector<pattern_binding> &bindings);
 
 /* Drop cached bytecode before a function_code is freed. */
-void skein_vm_forget_function_code(struct function_code *code);
+void ski_vm_forget_function_code(struct function_code *code);
 /* Clear VM-side function caches before runtime/type teardown. */
-void skein_vm_shutdown();
+void ski_vm_shutdown();
 
 /*
  * Prepare an immutable Proto for a thread entry function.
@@ -198,27 +198,27 @@ void skein_vm_shutdown();
  * run without the parent's global scope.  Captured upvalues are carried by
  * value and re-bound in the child runtime.
  */
-bool skein_vm_prepare_thread_proto(
-    const struct value_t *function, skein::bc::ProtoPtr &proto,
+bool ski_vm_prepare_thread_proto(
+    const struct value_t *function, ski::bc::ProtoPtr &proto,
     std::string &error);
 
 /* Prepare a function value for transfer as a child-side function.  Bodies
  * must not contain nested functions, defers, default/pattern/variadic
  * parameters, or methods. */
-bool skein_vm_prepare_thread_helper(
-    const struct value_t *function, skein::bc::ProtoPtr &proto,
+bool ski_vm_prepare_thread_helper(
+    const struct value_t *function, ski::bc::ProtoPtr &proto,
     std::string &error);
 
 /* Materialize a prepared transfer graph in the current (child) thread. */
 std::shared_ptr<thread_transfer_context>
-skein_vm_thread_transfer_context_create();
-bool skein_vm_materialize_thread_value(
+ski_vm_thread_transfer_context_create();
+bool ski_vm_materialize_thread_value(
     const std::shared_ptr<thread_transfer_context> &context,
     const struct thread_transfer_value &value, struct value_t *&out,
     std::string &error);
 
 /* Attach transferred methods and field defaults to registered types. */
-bool skein_vm_apply_thread_types(
+bool ski_vm_apply_thread_types(
     const std::shared_ptr<thread_transfer_context> &context,
     const std::vector<struct thread_transfer_type> &types,
     std::string &error);
@@ -226,41 +226,41 @@ bool skein_vm_apply_thread_types(
 /* Collect free-variable names actually read by a function value's nested
  * closures.  Only names loaded through upvalue opcodes are reported so a
  * worker does not have to transfer unused enclosing bindings. */
-void skein_vm_collect_nested_upvalue_names(
+void ski_vm_collect_nested_upvalue_names(
     const std::shared_ptr<struct function_code> &code,
     std::vector<std::string> &names);
 
 /* Serialize a prepared thread payload into a portable byte stream. */
-bool skein_vm_serialize_thread_payload(
+bool ski_vm_serialize_thread_payload(
     const std::shared_ptr<struct thread_transfer_function> &entry,
     const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
     const std::vector<struct thread_transfer_module> &modules,
     std::string &bytes, std::string &error);
 
 /* Collect the struct/enum metadata required by an in-process thread entry. */
-bool skein_vm_collect_thread_types(
+bool ski_vm_collect_thread_types(
     const std::shared_ptr<struct thread_transfer_function> &entry,
     const std::vector<std::pair<std::string, thread_transfer_value>> &globals,
     const std::vector<struct thread_transfer_module> &modules,
     std::vector<struct thread_transfer_type> &types, std::string &error);
 
 /* Fill transferable default parameter values for a captured function. */
-bool skein_vm_prepare_function_defaults(
+bool ski_vm_prepare_function_defaults(
     const std::shared_ptr<struct function_def> &def,
     std::shared_ptr<struct thread_transfer_function> &payload,
     std::string &error);
 
 /* Serialize a data-only Message payload for process IPC. */
-bool skein_vm_serialize_message_payload(const struct value_t *value,
+bool ski_vm_serialize_message_payload(const struct value_t *value,
                                         std::string &bytes,
                                         std::string &error);
-bool skein_vm_deserialize_message_payload(const std::string &bytes,
+bool ski_vm_deserialize_message_payload(const std::string &bytes,
                                           struct value_t *&value,
                                           std::string &error);
 
 /* Deserialize a thread payload previously produced by
- * skein_vm_serialize_thread_payload. */
-bool skein_vm_deserialize_thread_payload(
+ * ski_vm_serialize_thread_payload. */
+bool ski_vm_deserialize_thread_payload(
     const std::string &bytes,
     std::shared_ptr<struct thread_transfer_function> &entry,
     std::vector<std::pair<std::string, thread_transfer_value>> &globals,

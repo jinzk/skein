@@ -39,7 +39,7 @@ def main():
         print(f"missing binary: {binary}", file=sys.stderr)
         return 2
 
-    with tempfile.NamedTemporaryFile(prefix="skein-fallback-", delete=False) as f:
+    with tempfile.NamedTemporaryFile(prefix="ski-fallback-", delete=False) as f:
         fallback_path = f.name
     try:
         env = dict(os.environ)
@@ -48,7 +48,7 @@ def main():
         env.pop("SKI_VM_STATS_QUIET", None)
         env.setdefault("SKI_TEST_TIMEOUT", "120")
         proc = subprocess.run(
-            [sys.executable, str(ROOT / "tests" / "test_skein.py"),
+            [sys.executable, str(ROOT / "tests" / "test_ski.py"),
              str(binary)],
             cwd=ROOT,
             env=env,

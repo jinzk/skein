@@ -1,5 +1,5 @@
-#ifndef SKEIN_COMPRESSION_H
-#define SKEIN_COMPRESSION_H
+#ifndef SKI_COMPRESSION_H
+#define SKI_COMPRESSION_H
 
 #include <string>
 

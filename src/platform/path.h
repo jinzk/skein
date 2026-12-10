@@ -1,11 +1,11 @@
-#ifndef SKEIN_PLATFORM_PATH_H
-#define SKEIN_PLATFORM_PATH_H
+#ifndef SKI_PLATFORM_PATH_H
+#define SKI_PLATFORM_PATH_H
 
 #include <filesystem>
 #include <string>
 #include <string_view>
 
-namespace skein {
+namespace ski {
 
 namespace fs = std::filesystem;
 
@@ -75,6 +75,6 @@ inline std::string path_to_utf8_generic(const fs::path &path) {
     return std::string(u8.begin(), u8.end());
 }
 
-} // namespace skein
+} // namespace ski
 
 #endif

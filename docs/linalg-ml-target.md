@@ -244,7 +244,7 @@ CUDA / cuBLAS：后续独立插件，不进入默认构建
 
 ```text
 分层文档：docs/ml-conformance.md
-算子级测试：tests/skein/ml_conformance.ski
+算子级测试：tests/ski/ml_conformance.ski
 dtype / stride / error 矩阵：docs/ml-conformance.md
 推理 benchmark：tools/bench_ml.ski + ml_bench_test
 ```

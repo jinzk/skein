@@ -1,5 +1,5 @@
-#ifndef SKEIN_BINDGEN_OPAQUE_H
-#define SKEIN_BINDGEN_OPAQUE_H
+#ifndef SKI_BINDGEN_OPAQUE_H
+#define SKI_BINDGEN_OPAQUE_H
 
 typedef struct OpaqueRecord {
     int value;

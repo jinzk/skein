@@ -1,5 +1,5 @@
-#ifndef SKEIN_FFI_CHECK_H
-#define SKEIN_FFI_CHECK_H
+#ifndef SKI_FFI_CHECK_H
+#define SKI_FFI_CHECK_H
 
 #include <string>
 

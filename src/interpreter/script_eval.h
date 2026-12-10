@@ -1,5 +1,5 @@
-#ifndef SKEIN_SCRIPT_EVAL_H
-#define SKEIN_SCRIPT_EVAL_H
+#ifndef SKI_SCRIPT_EVAL_H
+#define SKI_SCRIPT_EVAL_H
 
 #include <string>
 

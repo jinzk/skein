@@ -74,7 +74,7 @@ def _read_rss_windows(pid):
         kernel32.CloseHandle(handle)
 
 
-def skein_string(text):
+def ski_string(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -105,7 +105,7 @@ def thread_driver_source(worker, rounds, workers, jobs):
     return (
         "import std;\n"
         "func soak_round(i) {\n"
-        f"  let pool = std.thread.pool({workers}, {skein_string(worker)});\n"
+        f"  let pool = std.thread.pool({workers}, {ski_string(worker)});\n"
         "  let sum = 0;\n"
         f"  for (let j = 0; j < {jobs}; j = j + 1) {{\n"
         '    let r = pool.submit({"n": j}).wait();\n'
@@ -135,7 +135,7 @@ def http_driver_source(worker, workers, total_requests):
         '  "strategy": std.server.Strategy.Dispatch,\n'
         '  "protocol": std.http.Protocol.Auto,\n'
         '  "listen": {"host": "127.0.0.1", "port": 0},\n'
-        f'  "entry": {{"script": {skein_string(worker)}, '
+        f'  "entry": {{"script": {ski_string(worker)}, '
         f'"func": "handle"}},\n'
         f'  "workers": {workers},\n'
         f'  "limits": {{"max_requests": {total_requests}}}\n'
@@ -291,7 +291,7 @@ def run_http_soak(args, tmp):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", required=True, help="skein executable")
+    parser.add_argument("--bin", required=True, help="ski executable")
     parser.add_argument(
         "--mode", choices=("threads", "http", "both"), default="threads")
     parser.add_argument("--rounds", type=int, default=200,
@@ -319,7 +319,7 @@ def parse_args(argv):
 def main(argv):
     args = parse_args(argv)
     ok = True
-    with tempfile.TemporaryDirectory(prefix="skein-soak-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-soak-") as tmp:
         if args.mode in ("threads", "both"):
             passed, samples = run_thread_soak(args, tmp)
             ok = passed and check_trend(

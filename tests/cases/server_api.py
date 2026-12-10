@@ -103,7 +103,7 @@ def run_cases():
     has_reuse = reuse_supported()
     strategies = "dispatch,reuse_port" if has_reuse else "dispatch"
 
-    with tempfile.TemporaryDirectory(prefix="skein-server-api-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-server-api-") as tmp:
         worker = os.path.join(tmp, "worker.ski")
         with open(worker, "w", encoding="utf-8") as handle:
             handle.write(
@@ -522,7 +522,7 @@ def run_cases():
     tls_example = os.path.join(EXAMPLES_SERVER_DIR,
                                "custom_line_protocol_tls.ski")
     if shutil.which("openssl") and os.path.exists(tls_example):
-        with tempfile.TemporaryDirectory(prefix="skein-server-tls-") as tls_tmp:
+        with tempfile.TemporaryDirectory(prefix="ski-server-tls-") as tls_tmp:
             cert = os.path.join(tls_tmp, "cert.pem")
             key = os.path.join(tls_tmp, "key.pem")
             subprocess.run(

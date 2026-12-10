@@ -1,5 +1,5 @@
-#ifndef SKEIN_EVAL_CONTEXT_H
-#define SKEIN_EVAL_CONTEXT_H
+#ifndef SKI_EVAL_CONTEXT_H
+#define SKI_EVAL_CONTEXT_H
 
 #include "scopestack.h"
 

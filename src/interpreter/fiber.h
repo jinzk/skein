@@ -1,5 +1,5 @@
-#ifndef SKEIN_FIBER_H
-#define SKEIN_FIBER_H
+#ifndef SKI_FIBER_H
+#define SKI_FIBER_H
 
 #include "task.h"
 #include "valuetype.h"

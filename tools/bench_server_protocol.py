@@ -284,7 +284,7 @@ def print_result(result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", default="./ski",
-                        help="path to the skein interpreter")
+                        help="path to the ski interpreter")
     parser.add_argument("--mode", choices=["fiber", "threads", "processes",
                                            "both", "all"],
                         default="fiber", help="server model to benchmark")

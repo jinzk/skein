@@ -11,7 +11,7 @@
 | 平台 | 构建 | 说明 |
 |---|---|---|
 | Windows | `build-msys2-jit-mi2` | UCRT64，JIT 开启 |
-| Linux | `/home/alex/skein-build` | WSL2 Ubuntu，release 构建 |
+| Linux | `/home/alex/ski-build` | WSL2 Ubuntu，release 构建 |
 
 统一参数：`workers=4`、`concurrency=8`、`max_requests=requests`，
 worker 返回固定 `200 ok`，客户端使用 keep-alive HTTP/1.1。

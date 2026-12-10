@@ -1,10 +1,10 @@
-#ifndef SKEIN_LOG_LEVELS_H
-#define SKEIN_LOG_LEVELS_H
+#ifndef SKI_LOG_LEVELS_H
+#define SKI_LOG_LEVELS_H
 
 #include <cstddef>
 #include <string_view>
 
-namespace skein::log_levels {
+namespace ski::log_levels {
 
 struct level_info {
     std::string_view name;
@@ -22,6 +22,6 @@ inline constexpr level_info levels[] = {
 inline constexpr std::size_t level_count =
     sizeof(levels) / sizeof(levels[0]);
 
-} // namespace skein::log_levels
+} // namespace ski::log_levels
 
 #endif

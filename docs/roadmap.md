@@ -32,7 +32,7 @@
 | 操作符重载（O0–O4） | 已完成 | 自引用 proto 约束、`std.ops` 协议、算术/一元负号/相等/比较运算符重写及标准库算法接入 `Comparable`；`Neg` / `op_neg` 支持 `-value` |
 | 数值幂 `**` / `**=` / `std.math.ipow` | 已完成 | 标量数值幂；`int, int` 非负指数返回 `int`，其它返回 `float`；显式 `int` 的 `**=` 禁止负指数；tensor / complex / 用户类型使用函数形式，不在此范围 |
 | 标准库 API 清理（P0–P4 与旧入口移除） | 已完成 | `kv.StoreApi`、`std.ops` 组合协议、`kv` 的 dict 选项、`graph` 的 `result` envelope 与 `fsm.MachineApi` 已落地；旧名 `len` / `iter!` / `std.string.split_ws` / `fsm` 包级入口已移除，统一 `std.*` 规范路径 |
-| `std` 异步 API 与 fiber 模型对齐 | 已完成 | 脚本可见异步 API 统一为 `*_async`；`*_async` 返回同步版本的值类型，仅能在 fiber 内调用，`await f()` 等价 `std.task.wait!(launch f())`；原生 ABI v5 将 `skein_api.call_task` 改名为 `call_async`，v1–v4 模块需重新编译；内部 `call_task_builtin` 等 helper 名保留 |
+| `std` 异步 API 与 fiber 模型对齐 | 已完成 | 脚本可见异步 API 统一为 `*_async`；`*_async` 返回同步版本的值类型，仅能在 fiber 内调用，`await f()` 等价 `std.task.wait!(launch f())`；原生 ABI v5 将 `ski_api.call_task` 改名为 `call_async`，v1–v4 模块需重新编译；内部 `call_task_builtin` 等 helper 名保留 |
 | `std.cache`（M7）/ `std.kv` | 已完成 | 维护中；Valkey 独立 CI 服务可按需补 |
 | `std.config` 格式矩阵 | 部分完成 | JSON 已内置；TOML 只读务实子集已内置；TOML 写入、YAML / INI 未来按需求通过注册式 format handler 接入，YAML 仅支持受限子集；XML 单列独立计划，不进入默认格式矩阵 |
 | FFI 平台 CI / fuzz | 按需 | 仅支持 64 位 CPU（x86-64 / ARM64），x86-32 与 arm32 明确不支持；Windows x64 仅 MinGW-w64/GCC CI 为发布门槛，不含 MSVC 适配；FFI fuzz（manifest / bindgen 等输入的模糊测试）按需，见 [`architecture.md`](architecture.md) 和 [`ffi.md`](ffi.md) |
@@ -56,7 +56,7 @@
 - 标准库 API 清理：旧名删除、`std.*` 规范路径、`length()` / `iter()` 方法化
 - `std` 异步 API 与 fiber 模型对齐：`*_async` 普通值返回、fiber guard、`await` / `launch` 语义与 ABI 保留
 - Tensor P1 / 基础矩阵库：`std.tensor` 的 COW 存储、视图、逐元素/归约、AVX2/标量 kernel、`matmul`，`std.linalg` 的 Vector / Matrix、`dot` / `matmul`、LU / `det` / `solve` / `inverse`、identity / diag、transpose / trace / norm、equal / all_close、运算符与 `op_neg`
-- Tensor 扩展 op / backend：内部 registry、`std.tensor.call/has_op/ops`、独立 `skein_tensor_plugin` C ABI、加载器、bound op、严格 unload 计数；`set_backend` 支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；OpenBLAS 参考插件覆盖 CBLAS matmul 与 LAPACK solve / inverse / det / QR / SVD / Eigh / eig / eigvals / Cholesky / lstsq
+- Tensor 扩展 op / backend：内部 registry、`std.tensor.call/has_op/ops`、独立 `ski_tensor_plugin` C ABI、加载器、bound op、严格 unload 计数；`set_backend` 支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；OpenBLAS 参考插件覆盖 CBLAS matmul 与 LAPACK solve / inverse / det / QR / SVD / Eigh / eig / eigvals / Cholesky / lstsq
 - `std.config` TOML 只读务实子集：table、dotted key、字符串、数字、bool、数组、inline table；`.toml` 路径与 `format = "toml"` 可加载
 - ML 推理栈：`std.nn` 的 softmax / top-k / loss、Linear / LayerNorm / Embedding / MultiHeadAttention / Mlp、CNN 与量化层；`examples/llm` 的采样与惩罚、GQA/MQA、批量 attention、RoPE、KV cache/prefill/generate、TransformerBlock / Transformer、ALiBi
 - 低精度张量：新增 `i8` dtype、`i8 @ i8 -> i32` matmul 与 AVX2 int8 kernel；新增 C++ `tensor.quantize_symmetric` / `quantize_symmetric_axis` / `dequantize_symmetric`、`tensor.unfold2d`、fused `tensor.matmul_i8_scaled`；`nn.quantize_linear_weight` + `quantized_linear_packed` 复用预量化权重，int8 linear/conv 改为 C++ 量化/反量化与 C++ im2col；新增 `f16` / `bf16` dtype，matmul、连续逐元素/scale 与 sum/min/max 归约走 AVX2（f16 用 F16C，bf16 用位拼接）；`std.nn` 层保留 f16/bf16 dtype，Transformer cache 自动匹配 embedding dtype
@@ -66,7 +66,7 @@
 - 平台范围收敛：仅 64 位 CPU，x86-32 / arm32 明确不支持
 - 网络库解构 N0–N6：`std.server` 门面与 `_server` native namespace、`http_server.cpp` 配置与 runtime 拆分、`std.ipc` / `std.rpc` 独立分层与文档分类、server conformance 测试和基准回归说明
 - ML 运行时收口：生成逻辑抽到 `examples/llm`，`std.nn` 保留推理层；线代、张量与低精度核心能力均有 conformance / benchmark 基线
-- 嵌入内核前置：内部 `script_eval` helper 与 `skein_engine` C API 完成，配套 `tests/test_engine_c_api.cpp`、`docs/embedding.md`；E2 `std.eval` 未公开，K0–K3 仅规划
+- 嵌入内核前置：内部 `script_eval` helper 与 `ski_engine` C API 完成，配套 `tests/test_engine_c_api.cpp`、`docs/embedding.md`；E2 `std.eval` 未公开，K0–K3 仅规划
 - 标量数值幂：新增 `**`、`**=` 与 `std.math.ipow`；整数非负指数走精确整数幂，显式 `int` 的 `**=` 对负指数报错，推断绑定可转 `float`
 - VM 方法派发修复：`new` 构造器不再被实例方法查找当作普通方法，AST / VM / JIT 行为对齐
 - no-JIT generator 校验修复：generator body 在创建 generator 时编译，`goto in generator` 错误在调用点报告，与 JIT / Release 行为对齐
@@ -148,14 +148,14 @@ script 模块只在真正需要脚本逻辑时保留（`complex` / `linalg` / `n
 ```text
 std.eval 不是核心必需能力
 内部 script_eval 是嵌入内核的前置组件
-skein_engine C API 是宿主嵌入的真正交付物
+ski_engine C API 是宿主嵌入的真正交付物
 ```
 
 目标路径：
 
 ```text
 E0  内部 script_eval helper（已完成）
-E1  skein_engine C API（已完成）
+E1  ski_engine C API（已完成）
 E2  std.eval / std.eval_file 薄封装（可选）
 K0–K3 极简嵌入内核（规划，暂不执行）
 ```
@@ -182,12 +182,12 @@ E0 是 E1 和 E2 的共同基础，不单独对外暴露。
 E1：宿主 C API：
 
 ```text
-src/engine/skein_engine.h/.cpp      CMake 目标 skein_engine
-skein_engine_config_init / new / free
-skein_engine_eval / call
-skein_engine_global
-skein_value opaque handle
-skein_status + last_error_kind / last_error_message
+src/engine/ski_engine.h/.cpp      CMake 目标 ski_engine
+ski_engine_config_init / new / free
+ski_engine_eval / call
+ski_engine_global
+ski_value opaque handle
+ski_status + last_error_kind / last_error_message
 value 构造 / 读取 / list / dict
 tests/test_engine_c_api.cpp
 docs/embedding.md
@@ -229,7 +229,7 @@ K：极简嵌入内核（规划，暂不执行）：
 
 ```text
 目标：让其他语言通过 C ABI 嵌入裁剪后的 Ski 内核
-当前：skein_engine 是薄 C API + 完整运行时，还未达到极简内核
+当前：ski_engine 是薄 C API + 完整运行时，还未达到极简内核
 ```
 
 当前缺口：
@@ -246,15 +246,15 @@ Windows engine_new 会调用 platform_init，修改控制台编码和 stdin 模�
 目标拆分：
 
 ```text
-skein_kernel
+ski_kernel
   platform / runtime / bytecode / value_runtime / vm
   interpreter + parser/compiler
 
-skein_kernel_std
+ski_kernel_std
   string / list / dict / math / error / assert / type / result
   可选：fs / process / thread
 
-skein_engine
+ski_engine
   C ABI
   shared library
   宿主函数注册
@@ -277,7 +277,7 @@ LSP / CLI / 工具链
 
 ```text
 K0  engine shared library + 导出 + install + Python ctypes 冒烟
-K1  SKEIN_MINIMAL profile + skein_kernel / skein_kernel_std
+K1  SKI_MINIMAL profile + ski_kernel / ski_kernel_std
 K2  宿主函数注册 + 结构化错误 + per-engine 中断/限制
 K3  能力边界和资源限制；不等同于安全沙箱
 ```
@@ -314,7 +314,7 @@ AOT / 磁盘字节码
 
 ```text
 E0 script_eval helper      已完成
-E1 skein_engine C API      已完成
+E1 ski_engine C API      已完成
 E2 std.eval 薄封装         约 1 周，可选
 K0 shared library          约 1–3 天
 K1 最小构建 profile        约 1–2 周
@@ -334,7 +334,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 | Tensor 高级线性代数 | LU / `det` / `solve` / `inverse`、QR / SVD / Eigh / eig / eigvals、Cholesky、lstsq 已完成；需要新的分解或大规模后端时继续 | 参考 OpenBLAS/LAPACK 插件已覆盖 `qr` / `svd` / `eigh` / `eig` / `eigvals` / `cholesky` / `lstsq` 及 f32 变体；契约见 [`linalg-plan.md`](linalg-plan.md)；SVD / QR 也可通过 `std.linalg` 组合出 `least_squares` / `pseudo_inverse` / `rank` / `condition_number` |
 | Tensor 基础矩阵库收尾 | 已完成 B1–B7；后续仅在 Matrix / Vector API 需要扩展时继续 | B1 get/set、B2 运算符、B3 identity/diag、B4 transpose/trace/norm、B5 equal/all_close、B6 便捷构造、B7 文档测试已完成；QR / SVD 不属于基础范围 |
 | Complex 矩阵封装 | 基础封装、tensor complex dtype 和可选 LAPACK 后端已完成；需要新的复数分解时继续 | 当前 `ComplexVector` / `ComplexMatrix` 仍用双实数 tensor 表示实部/虚部，tensor 核心已提供交错 `complex64` / `complex128`；复数线代 op 由可选 tensor plugin 注册，OpenBLAS 参考插件通过交错 buffer 调用 LAPACK |
-| Tensor 扩展 op / backend / OpenBLAS | 已有独立 tensor plugin ABI、加载器、bound op、dtype-aware backend；新增算法或后端时继续 | 主程序保留 tensor core 和默认 kernel；算法/后端通过 `skein_tensor_plugin` 注册；`std.tensor.set_backend` / `clear_backend` 支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；`std.linalg` 绑定抽象 op 名；OpenBLAS 作为可选参考插件，CBLAS matmul + LAPACK 分解；插件生命周期和 unload 契约见 [`tensor-plugin-plan.md`](tensor-plugin-plan.md) |
+| Tensor 扩展 op / backend / OpenBLAS | 已有独立 tensor plugin ABI、加载器、bound op、dtype-aware backend；新增算法或后端时继续 | 主程序保留 tensor core 和默认 kernel；算法/后端通过 `ski_tensor_plugin` 注册；`std.tensor.set_backend` / `clear_backend` 支持 `matmul` / `solve` / `inverse` / `det` 的通用与 dtype 专用覆盖；`std.linalg` 绑定抽象 op 名；OpenBLAS 作为可选参考插件，CBLAS matmul + LAPACK 分解；插件生命周期和 unload 契约见 [`tensor-plugin-plan.md`](tensor-plugin-plan.md) |
 | Tensor CUDA 后端 | 有 GPU 大规模矩阵或 ML 工作负载 | 先扩展 storage / device buffer / stream / 完成事件，再接 cuBLAS；保持前端 row-major 和 COW 语义 |
 | Tensor CPU 并行后端 | 大矩阵运算需要多核加速，且 worker pool 不足 | 优先接入现有 worker/thread pool；OpenMP 仅作为可选动态后端，不作为默认并行模型，避免与 OpenBLAS / CUDA 线程池叠加 |
 | ML 低精度扩展 | 需要 fully fused int8 conv、depthwise / grouped int8 或 KV cache 预分配以满足端到端性能目标 | 在现有量化接口与 KV cache 上继续优化；不改变 forward-only 边界 |
@@ -348,7 +348,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 | web 框架迁移（N4） | `std.route` / `std.web` 已迁入 `examples/web` module | 当前以示例包形式独立演进 |
 | QUIC / HTTP3 | 有移动网络切换、弱网抗队头阻塞或 1-RTT / 0-RTT 需求 | 独立可选模块（如 `std.http3` + CMake option），先 client 后 server；不并入现有五种 TCP server 模式 |
 | `std.kv` 目录后端 | 有高写入量或大数据量需求 | LevelDB / RocksDB 作为可选目录后端，不放入 `std.db` / `std.cache` |
-| 运行时脚本执行 / 嵌入内核 | 需要宿主嵌入或当前 VM 内动态脚本；worker-script / 子进程已覆盖的场景不触发 | E0 `script_eval` 与 E1 `skein_engine` C API 已完成；E2 `std.eval` 非必要，仅在明确动态执行需求时提供；见 2.3 |
+| 运行时脚本执行 / 嵌入内核 | 需要宿主嵌入或当前 VM 内动态脚本；worker-script / 子进程已覆盖的场景不触发 | E0 `script_eval` 与 E1 `ski_engine` C API 已完成；E2 `std.eval` 非必要，仅在明确动态执行需求时提供；见 2.3 |
 | 极简嵌入内核（K0–K3） | 需要其他语言动态加载 shared library、裁剪运行时体积、宿主函数回调或 per-engine 执行限制 | 先 K0 shared library，再 K1 最小 profile；K2 宿主回调和限额；K3 能力边界。当前仅规划，暂不执行；见 2.3 |
 | FFI fuzz | 需要对 manifest / bindgen 输入做持续健壮性验证 | fuzz 目标覆盖 manifest JSON、头文件解析、类型与布局校验；配合 sanitizers |
 | Windows x64 CI | 正式发布前 | 仅 MinGW-w64/GCC 构建与 CI 进入发布门槛，不含 MSVC |
@@ -412,7 +412,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 - Tensor 是内建 COW 值类型（类似 `bytes`，不是 userdata 共享句柄），值语义、读取共享、写入分离；不做类型级 shape/rank、`t[i, j]` 或多维 slice。Vector/Matrix 是 Tensor 的 rank 1/2 包装类型；读取共享，写入按 COW 分离且不隐式写回父矩阵；`matrix.row(i)` / `matrix.col(j)` 返回 Vector，`col` 为 strided 包装，需要 SIMD 时显式 `contiguous()`；修改父矩阵用 `matrix.set_row` / `set_col`。
 - Tensor API 是普通函数，写入是函数式：`t = tensor.set(t, i, x)`、`m = m.set_row(i, row)`；`row.set(...)` 单独成句不产生效果，文档不采用。模块为 `std.tensor`（C++ 内建，存储 / shape / dtype / 视图 / 逐元素 / 归约 / matmul）与 `std.linalg`（内嵌包，Vector / Matrix + 算法），不拆 `std.vector` / `std.matrix`；`std._linalg` 已用于 LU / `det` / `solve` / `inverse` / `identity` / `diag`，扩展分解通过 tensor plugin op 接入。计算统一走 `linalg.*`，Vector/Matrix 方法只做访问和委托。
 - Tensor 视图：`slice` / `transpose` 返回共享视图；`reshape` 接受连续 tensor，或只去掉长度为 1 的轴（`Matrix.col` 需要）；其他非连续布局报 `tensor.not_contiguous`；`contiguous()` 已连续时返回自身；P1 不支持负 stride 和隐式 broadcast；允许 rank 0 与空维度，最大 rank 8，shape 乘积溢出检查。
-- Tensor dtype 与后端：默认 `f64`，仅接受 `f32` / `f64` / `i32` / `i64` 和 `tensor.f32` 等常量；整数越界报 `tensor.overflow`，f32 写入就近偶数舍入；浮点归约默认 `f64` 累加、整数默认 `i64`；Tensor 不可哈希，不作 dict / set key，相等性用 `tensor.equal` / `tensor.all_close`。SIMD 采用标量 baseline + x86-64 AVX2 运行时检测；SSE2 不单独手写，AVX-512 后置，提供 `SKEIN_SIMD=OFF`；非连续默认标量，kernel 不自动连续化；浮点归约只保证同一构建内确定。错误 kind 为 `tensor.shape` / `tensor.shape_mismatch` / `tensor.dtype_mismatch` / `tensor.rank` / `tensor.index` / `tensor.overflow` / `tensor.not_contiguous` / `tensor.unsupported_dtype`，以及新增的 `linalg.not_square` / `linalg.singular` / `linalg.invalid_value`；FFI 只暴露 opaque handle，P1 不定义序列化格式。
+- Tensor dtype 与后端：默认 `f64`，仅接受 `f32` / `f64` / `i32` / `i64` 和 `tensor.f32` 等常量；整数越界报 `tensor.overflow`，f32 写入就近偶数舍入；浮点归约默认 `f64` 累加、整数默认 `i64`；Tensor 不可哈希，不作 dict / set key，相等性用 `tensor.equal` / `tensor.all_close`。SIMD 采用标量 baseline + x86-64 AVX2 运行时检测；SSE2 不单独手写，AVX-512 后置，提供 `SKI_SIMD=OFF`；非连续默认标量，kernel 不自动连续化；浮点归约只保证同一构建内确定。错误 kind 为 `tensor.shape` / `tensor.shape_mismatch` / `tensor.dtype_mismatch` / `tensor.rank` / `tensor.index` / `tensor.overflow` / `tensor.not_contiguous` / `tensor.unsupported_dtype`，以及新增的 `linalg.not_square` / `linalg.singular` / `linalg.invalid_value`；FFI 只暴露 opaque handle，P1 不定义序列化格式。
 - `std.task.wait!(e)` 等价于 `e.wait()`，要求 `e: task[T]` 并返回 `T`；`std.task.wait!(launch f())` 合法，`.` 后名字按普通成员解析。`launch` 直接作用于完整调用链；需要“启动后等待”时写 `std.task.wait!(launch f())` 或 `(launch f()).wait()`。`launch` 保留为动作关键字，不改为 `task` / `spawn` / `job`。
 - `std.task.wait!(t) on error(...)` 与 `on error()` 的 handler 绑定高于前缀 `launch`；任务内错误可被捕获。裸写 `launch f() on error(...)` 会告警，因为 handler 不覆盖任务体。结构化并发边界使用 `std.task.scope(fn)`。
 - `on error` handler 可通过 `return` / `break` / `continue` / `goto` 退出，原始错误视为已处理；默认参数值和 `defer` 表达式中的 handler 仍只允许 `recover` / `pass` / `fail`。

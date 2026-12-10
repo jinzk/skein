@@ -1,5 +1,5 @@
-#ifndef SKEIN_BUILTINS_SCRIPT_H
-#define SKEIN_BUILTINS_SCRIPT_H
+#ifndef SKI_BUILTINS_SCRIPT_H
+#define SKI_BUILTINS_SCRIPT_H
 
 #include <vector>
 

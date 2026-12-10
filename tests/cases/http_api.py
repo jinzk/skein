@@ -321,7 +321,7 @@ std.console.write_line(\"served \" + str(n));
     finally:
         stop_server(proc)
 
-    with tempfile.TemporaryDirectory(prefix="skein-http-api-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ski-http-api-") as tmp:
         worker = os.path.join(tmp, "worker.ski")
         with open(worker, "w", encoding="utf-8") as handle:
             handle.write(

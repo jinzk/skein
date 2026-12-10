@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace skein {
+namespace ski {
 namespace {
 
 namespace fs = std::filesystem;
@@ -173,10 +173,10 @@ std::string trim(const std::string &text) {
 
 std::string canonical_path(const std::string &path) {
     std::error_code ec;
-    fs::path result = fs::weakly_canonical(skein::path_from_utf8(path), ec);
+    fs::path result = fs::weakly_canonical(ski::path_from_utf8(path), ec);
     if (ec)
         return path;
-    return skein::path_to_utf8(result);
+    return ski::path_to_utf8(result);
 }
 
 std::string shell_quote(const std::string &value) {
@@ -2510,8 +2510,8 @@ bool detect_cpp(const std::vector<token> &tokens, std::string &what) {
 }
 
 std::string default_module(const std::string &header) {
-    fs::path path = skein::path_from_utf8(header);
-    std::string stem = skein::path_to_utf8(path.stem());
+    fs::path path = ski::path_from_utf8(header);
+    std::string stem = ski::path_to_utf8(path.stem());
     if (stem.empty())
         return "ffi";
     return stem;
@@ -2677,4 +2677,4 @@ int run_ffi_gen(const std::vector<std::string> &args, std::string &error) {
     return 0;
 }
 
-} // namespace skein
+} // namespace ski

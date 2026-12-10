@@ -43,8 +43,8 @@ extern int indent_count;
 
 namespace {
 
-namespace repl_ui = skein::repl_ui;
-namespace completion = skein::completion;
+namespace repl_ui = ski::repl_ui;
+namespace completion = ski::completion;
 
 constexpr size_t MAX_HISTORY = 1000;
 

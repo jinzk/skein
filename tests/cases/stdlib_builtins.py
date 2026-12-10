@@ -144,11 +144,15 @@ def run_cases():
             drain_proc.stdin.write(
                 "import std;\n"
                 "while (true) {\n"
-                "  std.console.write_line(\"state=\" + "
-                "str(std.sys.drain_requested()) + \":\" + "
+                "  if (std.sys.drain_requested()) {\n"
+                "    std.console.write_line(\"state=true:\" + "
+                "str(std.sys.drain_remaining_ms()));\n"
+                "    std.io.flush(std.io.stdout);\n"
+                "    break;\n"
+                "  }\n"
+                "  std.console.write_line(\"state=false:\" + "
                 "str(std.sys.drain_remaining_ms()));\n"
                 "  std.io.flush(std.io.stdout);\n"
-                "  if (std.sys.drain_requested()) { break; }\n"
                 "  std.task.sleep(20).wait();\n"
                 "}\n"
             )

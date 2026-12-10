@@ -209,7 +209,7 @@ void set_invoke_method_cached(invoke_method_cached_fn fn);
 invoke_method_cached_fn invoke_method_cached();
 value_t *method_fallback_marker();
 
-/* True when the runtime switch (SKEIN_JIT=1) enables the JIT. */
+/* True when the runtime switch (SKI_JIT=1) enables the JIT. */
 bool available();
 
 /* Compile-time and Proto-level eligibility check. */

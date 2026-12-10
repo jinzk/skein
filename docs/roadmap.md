@@ -407,7 +407,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 
 - `std.net` 句柄类型与 API 命名的破坏性重构已实施，迁移表见 [`migration.md`](migration.md)。
 - `std` 文件操作 API 归一化已完成；后续六项（`*_path`、标准流异步、`std.console`、`std.kv`、`std.fs.watch`、`std.config`）均已完成。当前 JSON 内置，TOML 只读务实子集已内置；TOML 写入、YAML / INI 未来按需求接入，XML 单列为独立计划。
-- `SKEIN_JIT` 在 JIT 构建中默认开启；`SKEIN_JIT=0` 保留 kill switch。
+- `SKI_JIT` 在 JIT 构建中默认开启；`SKI_JIT=0` 保留 kill switch。
 - pair/tuple 字面量要求 `(a, b)`，可用于 let/const、函数参数和 match；运行时校验不可变性与 arity。`[a, b]` 仍按结构化读取处理，`let l: list[int] = (1, 2);` 被 checker 拒绝。
 - Tensor 是内建 COW 值类型（类似 `bytes`，不是 userdata 共享句柄），值语义、读取共享、写入分离；不做类型级 shape/rank、`t[i, j]` 或多维 slice。Vector/Matrix 是 Tensor 的 rank 1/2 包装类型；读取共享，写入按 COW 分离且不隐式写回父矩阵；`matrix.row(i)` / `matrix.col(j)` 返回 Vector，`col` 为 strided 包装，需要 SIMD 时显式 `contiguous()`；修改父矩阵用 `matrix.set_row` / `set_col`。
 - Tensor API 是普通函数，写入是函数式：`t = tensor.set(t, i, x)`、`m = m.set_row(i, row)`；`row.set(...)` 单独成句不产生效果，文档不采用。模块为 `std.tensor`（C++ 内建，存储 / shape / dtype / 视图 / 逐元素 / 归约 / matmul）与 `std.linalg`（内嵌包，Vector / Matrix + 算法），不拆 `std.vector` / `std.matrix`；`std._linalg` 已用于 LU / `det` / `solve` / `inverse` / `identity` / `diag`，扩展分解通过 tensor plugin op 接入。计算统一走 `linalg.*`，Vector/Matrix 方法只做访问和委托。
@@ -474,7 +474,7 @@ JIT 优化冻结后，用以下命令做固定回归检查：
 ./build/ski tools/bench_vm.ski --bin ./build/ski
 
 # JIT 开关对比（JIT 构建）
-SKEIN_JIT=0 ./build/ski benchmarks/fib_bench.ski
+SKI_JIT=0 ./build/ski benchmarks/fib_bench.ski
 ./build/ski benchmarks/fib_bench.ski
 
 # 容器增长与线程吞吐
@@ -485,12 +485,12 @@ python tools/bench_threads.py --bin ./build/ski --check
 python tools/bench_server_protocol.py --bin ./build/ski --mode all
 
 # Tensor M3 连续 / 非连续路径（单次，ms 粒度）
-SKEIN_SIMD_LEVEL=scalar ./build/ski tools/bench_tensor.ski
-SKEIN_SIMD_LEVEL=avx2 ./build/ski tools/bench_tensor.ski
+SKI_SIMD_LEVEL=scalar ./build/ski tools/bench_tensor.ski
+SKI_SIMD_LEVEL=avx2 ./build/ski tools/bench_tensor.ski
 
 # 低精度 matmul / conv / quantized linear（--check 同时校验数值）
 ./build/ski tools/bench_nn.ski --iterations 10 --check
-SKEIN_SIMD_LEVEL=scalar ./build/ski tools/bench_nn.ski \
+SKI_SIMD_LEVEL=scalar ./build/ski tools/bench_nn.ski \
   --iterations 10 --check
 
 # 冷启动各阶段（wall / main / import / span）
@@ -500,7 +500,7 @@ python3 tools/startup_profile.py --bin ./build/ski --runs 12
 JIT 重启前先量化：
 
 ```bash
-SKEIN_VM_STATS=1 SKEIN_JIT_DEBUG=1 ./build/ski <script>
+SKI_VM_STATS=1 SKI_JIT_DEBUG=1 ./build/ski <script>
 ```
 
 Tensor M3 参考数据（Windows MinGW-w64，`RelWithDebInfo`，单次运行，ms 粒度）：

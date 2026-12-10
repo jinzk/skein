@@ -15,7 +15,7 @@ def run_cases():
     if probe.returncode == 0 and not probe.stderr.strip():
         run_skein("db.ski")
         run_skein("kv.ski")
-    if os.environ.get("SKEIN_TEST_POSTGRES_DSN"):
+    if os.environ.get("SKI_TEST_POSTGRES_DSN"):
         run_skein("db_postgres.ski")
-    if os.environ.get("SKEIN_TEST_MYSQL_DSN"):
+    if os.environ.get("SKI_TEST_MYSQL_DSN"):
         run_skein("db_mysql.ski")

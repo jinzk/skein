@@ -130,7 +130,7 @@ def start_server(tmp, source, drain_ms, name):
     script_path = os.path.join(tmp, name)
     write_file(script_path, source)
     env = os.environ.copy()
-    env["SKEIN_DRAIN_TIMEOUT_MS"] = str(drain_ms)
+    env["SKI_DRAIN_TIMEOUT_MS"] = str(drain_ms)
     proc = subprocess.Popen(
         [BIN, script_path],
         cwd=tmp,

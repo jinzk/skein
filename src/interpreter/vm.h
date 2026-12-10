@@ -117,7 +117,7 @@ enum class ParamPatternResult {
     Unsupported
 };
 
-/* Enabled by default; --no-vm or SKEIN_VM=0 selects the AST backend. */
+/* Enabled by default; --no-vm or SKI_VM=0 selects the AST backend. */
 bool skein_vm_enabled();
 /*
  * Turn the VM on or off.  This only affects work that has not been compiled

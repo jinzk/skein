@@ -99,13 +99,13 @@ MODULES = [
 
 SKIP_MODULES = {
     item.strip()
-    for item in os.environ.get("SKEIN_TEST_SKIP_MODULES", "").split(",")
+    for item in os.environ.get("SKI_TEST_SKIP_MODULES", "").split(",")
     if item.strip()
 }
 
 ONLY_MODULES = {
     item.strip()
-    for item in os.environ.get("SKEIN_TEST_ONLY_MODULES", "").split(",")
+    for item in os.environ.get("SKI_TEST_ONLY_MODULES", "").split(",")
     if item.strip()
 }
 

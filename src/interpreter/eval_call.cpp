@@ -87,7 +87,7 @@ static constexpr int DEFAULT_MAX_CALL_DEPTH = 1000;
 
 static int max_call_depth() {
     static const int limit = []() {
-        const char *configured = std::getenv("SKEIN_MAX_CALL_DEPTH");
+        const char *configured = std::getenv("SKI_MAX_CALL_DEPTH");
         if (!configured || !*configured)
             return DEFAULT_MAX_CALL_DEPTH;
         char *end = NULL;

@@ -30,7 +30,7 @@ def run_error(tmp, source, expected):
 
 def run_cases():
     with tempfile.TemporaryDirectory() as tmp:
-        open(os.path.join(tmp, ".skeinroot"), "w", encoding="utf-8").close()
+        open(os.path.join(tmp, ".skiroot"), "w", encoding="utf-8").close()
         write(tmp, "aa.ski", "package aa { export let root = \"aa\"; }\n")
         write(
             tmp,

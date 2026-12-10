@@ -13,7 +13,7 @@ evolve independently.
 Add `examples` to the module search path:
 
 ```bash
-SKEIN_PACKAGE_PATH=examples ./build/ski app.ski
+SKI_PACKAGE_PATH=examples ./build/ski app.ski
 # or
 ./build/ski -I examples app.ski
 ```

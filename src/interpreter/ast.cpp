@@ -78,7 +78,7 @@ thread_local ast_thread_pool g_ast_pool;
 
 bool ast_arena_enabled() {
     static const bool enabled = []() {
-        const char *value = std::getenv("SKEIN_AST_ARENA");
+        const char *value = std::getenv("SKI_AST_ARENA");
         if (!value || !*value)
             return true;
         return std::strcmp(value, "0") != 0 &&

@@ -1,9 +1,9 @@
 import std;
 include "_support.ski";
 
-let plugin_path = std.env.get("SKEIN_TEST_TENSOR_PLUGIN", "");
+let plugin_path = std.env.get("SKI_TEST_TENSOR_PLUGIN", "");
 if (plugin_path == "") {
-  std.error.fail!("SKEIN_TEST_TENSOR_PLUGIN is required");
+  std.error.fail!("SKI_TEST_TENSOR_PLUGIN is required");
 }
 
 ts_test("tensor native plugin load and call", func() {

@@ -2094,7 +2094,7 @@ bool evaluate_include_source_impl(const char *path, std::string &error) {
 }
 
 bool embedded_typecheck_enabled() {
-    const char *value = std::getenv("SKEIN_TYPECHECK_EMBEDDED");
+    const char *value = std::getenv("SKI_TYPECHECK_EMBEDDED");
     if (!value || !*value)
         return false;
     return std::strcmp(value, "0") != 0 && std::strcmp(value, "false") != 0;
@@ -2568,7 +2568,7 @@ void package_configure(const std::string &source_path,
     }
 
     std::string env;
-    if (thread_env_get("SKEIN_PACKAGE_PATH", env) && !env.empty()) {
+    if (thread_env_get("SKI_PACKAGE_PATH", env) && !env.empty()) {
 #ifdef _WIN32
         const char separator = ';';
 #else

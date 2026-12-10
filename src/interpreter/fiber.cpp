@@ -38,7 +38,7 @@ constexpr size_t kFiberStackMarginBytes = 16 * 1024;
 constexpr size_t kMaxPooledFiberStacks = 32;
 
 size_t fiber_stack_bytes() {
-    const char *configured = std::getenv("SKEIN_FIBER_STACK_KB");
+    const char *configured = std::getenv("SKI_FIBER_STACK_KB");
     if (!configured || !*configured)
         return kDefaultFiberStackBytes;
     char *end = NULL;
@@ -49,7 +49,7 @@ size_t fiber_stack_bytes() {
 }
 
 bool fiber_stack_pool_enabled() {
-    const char *configured = std::getenv("SKEIN_FIBER_STACK_POOL");
+    const char *configured = std::getenv("SKI_FIBER_STACK_POOL");
     if (!configured || !*configured)
         return true;
     return !(std::strcmp(configured, "0") == 0 ||
@@ -267,7 +267,7 @@ void fiber_gc_roots_visit(void *ctx, gc_scope_mark_fn mark_scope,
 void ensure_fiber_gc_roots() {
     if (fiber_gc_roots_registered)
         return;
-    const char *configured = std::getenv("SKEIN_FIBER_GC_ROOTS");
+    const char *configured = std::getenv("SKI_FIBER_GC_ROOTS");
     if (configured && *configured &&
         (std::strcmp(configured, "0") == 0 ||
          std::strcmp(configured, "off") == 0 ||
@@ -446,7 +446,7 @@ bool fiber::check_stack(const char *where) {
     std::snprintf(
         message, sizeof(message),
         "fiber stack overflow at %s: %zu of %zu bytes left "
-        "(raise SKEIN_FIBER_STACK_KB)", where, remaining, stack_usable);
+        "(raise SKI_FIBER_STACK_KB)", where, remaining, stack_usable);
     stack_error = message;
     return false;
 }
@@ -1039,7 +1039,7 @@ void fiber_shutdown() {
         delete value;
     }
     ready_fibers.clear();
-    if (const char *stats = std::getenv("SKEIN_FIBER_STACK_STATS")) {
+    if (const char *stats = std::getenv("SKI_FIBER_STACK_STATS")) {
         if (*stats && std::strcmp(stats, "0") != 0) {
             std::fprintf(stderr,
                          "fiber stack pool: allocated=%zu reused=%zu "

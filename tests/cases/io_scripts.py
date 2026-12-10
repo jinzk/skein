@@ -1452,7 +1452,7 @@ def run_cases():
         assert proc.stdout == "cli2\n", repr(proc.stdout)
 
         env = os.environ.copy()
-        env["SKEIN_PACKAGE_PATH"] = envlib
+        env["SKI_PACKAGE_PATH"] = envlib
         proc = subprocess.run(
             [BIN, app_without_local],
             text=True,
@@ -1697,7 +1697,7 @@ def run_cases():
                 f.write(text)
             return path
 
-        with open(os.path.join(root, ".skeinroot"), "w", encoding="utf-8"):
+        with open(os.path.join(root, ".skiroot"), "w", encoding="utf-8"):
             pass
 
         write("top/pkg.ski",
@@ -1773,7 +1773,7 @@ def run_cases():
             "local",
         ], proc.stdout
 
-        # Without a .skeinroot marker, @ falls back to the main script dir.
+        # Without a .skiroot marker, @ falls back to the main script dir.
         nomarker = os.path.join(tmp, "nomarker")
         os.makedirs(os.path.join(nomarker, "local"), exist_ok=True)
         with open(os.path.join(nomarker, "local.ski"),

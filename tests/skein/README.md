@@ -8,28 +8,28 @@ independent golden checks for output formatting and diagnostics.
 
 ```powershell
 # One module through the normal Python entry point:
-$env:SKEIN_TEST_ONLY_MODULES = "paths"
+$env:SKI_TEST_ONLY_MODULES = "paths"
 python tests/test_skein.py build-msys2/ski.exe
 
 # One file directly:
 build-msys2/ski.exe tests/skein/paths.ski
 
 # One case while debugging:
-$env:SKEIN_TEST_CASE = "path parse posix"
+$env:SKI_TEST_CASE = "path parse posix"
 build-msys2/ski.exe tests/skein/paths.ski
 
 # Skip by exact name or prefix:
-$env:SKEIN_TEST_SKIP = "path parse posix"
-$env:SKEIN_TEST_SKIP_PREFIX = "path parse "
+$env:SKI_TEST_SKIP = "path parse posix"
+$env:SKI_TEST_SKIP_PREFIX = "path parse "
 ```
 
 `tests/harness.py:run_skein` runs each file in its own process with a timeout
-(`SKEIN_FILE_TEST_TIMEOUT`, default 300 seconds) and requires the `ok:` marker
+(`SKI_FILE_TEST_TIMEOUT`, default 300 seconds) and requires the `ok:` marker
 printed by `ts_finish()`.  A file that exits early without running anything is
 reported as a failure.
 
 The Python module for a migrated file stays as a thin shim, so the existing
-ctest shards and `SKEIN_TEST_ONLY_MODULES` keep working:
+ctest shards and `SKI_TEST_ONLY_MODULES` keep working:
 
 ```python
 # tests/cases/paths.py
@@ -39,9 +39,9 @@ def run_cases():
     run_skein("paths.ski")
 ```
 
-`SKEIN_TEST_SKIP_SOURCE` only applies to Python `check` cases.  Skein cases
-have no source string; use exact names via `SKEIN_TEST_SKIP` or prefixes via
-`SKEIN_TEST_SKIP_PREFIX`.
+`SKI_TEST_SKIP_SOURCE` only applies to Python `check` cases.  Skein cases
+have no source string; use exact names via `SKI_TEST_SKIP` or prefixes via
+`SKI_TEST_SKIP_PREFIX`.
 
 ## Writing a case
 

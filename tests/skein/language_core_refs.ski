@@ -93,7 +93,7 @@ ts_test("weak upgrade and optional chaining", func() {
 });
 
 // GC runs at statement boundaries; hold a strong root until the live check,
-// then drop it so the sweep is observable even with SKEIN_GC_STRESS=1.
+// then drop it so the sweep is observable even with SKI_GC_STRESS=1.
 let ref_cycle = ref_make_cycle();
 let ref_cycle_weak = ref_cycle.watch;
 let ref_cycle_alive = std.ref.upgrade(ref_cycle_weak) != null;

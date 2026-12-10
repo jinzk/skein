@@ -43,10 +43,10 @@ def main():
         fallback_path = f.name
     try:
         env = dict(os.environ)
-        env["SKEIN_VM"] = "1"
-        env["SKEIN_VM_FALLBACK_FILE"] = fallback_path
-        env.pop("SKEIN_VM_STATS_QUIET", None)
-        env.setdefault("SKEIN_TEST_TIMEOUT", "120")
+        env["SKI_VM"] = "1"
+        env["SKI_VM_FALLBACK_FILE"] = fallback_path
+        env.pop("SKI_VM_STATS_QUIET", None)
+        env.setdefault("SKI_TEST_TIMEOUT", "120")
         proc = subprocess.run(
             [sys.executable, str(ROOT / "tests" / "test_skein.py"),
              str(binary)],

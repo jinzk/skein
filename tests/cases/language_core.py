@@ -20,7 +20,7 @@ import os
 from harness import *  # noqa: F401,F403
 
 
-OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
+OFF_ENV = dict(os.environ, SKI_TYPECHECK="off")
 
 
 def run_cases():
@@ -460,7 +460,7 @@ def run_cases():
           "  return B;\n"
           "}\nstd.console.write_line(f());\n",
           stdout="7",
-          env=dict(os.environ, SKEIN_VM="1", SKEIN_NO_CONST_PROP="1"))
+          env=dict(os.environ, SKI_VM="1", SKI_NO_CONST_PROP="1"))
     check("increment string", 'let s = "a";\ns++;\n',
           stderr="cannot increment string")
     check("decrement bool", "let b = true;\nb--;\n",

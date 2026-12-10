@@ -38,9 +38,9 @@ let ts_failures = [];
 let ts_current = "";
 let ts_total = 0;
 let ts_skipped = 0;
-let ts_only = std.env.get("SKEIN_TEST_CASE");
-let ts_skip_exact = ts_split_env("SKEIN_TEST_SKIP");
-let ts_skip_prefixes = ts_split_env("SKEIN_TEST_SKIP_PREFIX");
+let ts_only = std.env.get("SKI_TEST_CASE");
+let ts_skip_exact = ts_split_env("SKI_TEST_SKIP");
+let ts_skip_prefixes = ts_split_env("SKI_TEST_SKIP_PREFIX");
 
 func ts_fail(message) {
   ts_failures = std.list.append(ts_failures, ts_current + ": " + message);
@@ -129,7 +129,7 @@ func ts_error(thunk, fragment) {
 
 func ts_finish() {
   if (ts_only != null && ts_only != "" && ts_total == 0) {
-    std.console.write("FAIL no case matched SKEIN_TEST_CASE=" + ts_only + "\n");
+    std.console.write("FAIL no case matched SKI_TEST_CASE=" + ts_only + "\n");
     std.sys.exit(1);
   }
   if ((ts_failures).length() > 0) {

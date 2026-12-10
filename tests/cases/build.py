@@ -108,9 +108,9 @@ def run_cases():
 
         repo_url = os.path.abspath(repo).replace(os.sep, "/")
         env = os.environ.copy()
-        env["SKEIN_MODULE_URL"] = repo_url
-        env["SKEINMODCACHE"] = os.path.join(root, "cache")
-        env["SKEIN_CXX"] = compiler
+        env["SKI_MODULE_URL"] = repo_url
+        env["SKIMODCACHE"] = os.path.join(root, "cache")
+        env["SKI_CXX"] = compiler
 
         project = os.path.join(root, "project")
         os.makedirs(project)
@@ -126,7 +126,7 @@ def run_cases():
                      "std.console.write_line(nativeutil.twice(21));\n")
 
         # Before building there is no artifact.
-        missing = run_skein([main], dict(env, SKEIN_ALLOW_NATIVE="1"),
+        missing = run_skein([main], dict(env, SKI_ALLOW_NATIVE="1"),
                             cwd=project)
         assert missing.returncode == 1, missing.stdout
         assert "run 'ski build" in missing.stderr, missing.stderr
@@ -134,14 +134,14 @@ def run_cases():
         built = run_skein(["build", "-C", project, MODULE + "@" + TAG], env)
         assert built.returncode == 0, built.stderr
         artifacts = [name for name in os.listdir(os.path.join(
-            env["SKEINMODCACHE"], "example.test", TAG, ".build"))
+            env["SKIMODCACHE"], "example.test", TAG, ".build"))
             if name.startswith("win-") or name.startswith("linux-") or
                name.startswith("macos-")]
         assert artifacts, built.stdout
         assert "built " in built.stdout, built.stdout
 
         build_dirs = glob.glob(os.path.join(
-            env["SKEINMODCACHE"], "example.test", TAG, ".build", "*",
+            env["SKIMODCACHE"], "example.test", TAG, ".build", "*",
             "nativeutil"))
         assert build_dirs, built.stdout
         metadata = os.path.join(build_dirs[0], "artifact.meta")
@@ -168,7 +168,7 @@ def run_cases():
         with open(artifact, "rb") as handle:
             assert handle.read() == first_bytes, "native build is not reproducible"
 
-        allowed = dict(env, SKEIN_ALLOW_NATIVE="1")
+        allowed = dict(env, SKI_ALLOW_NATIVE="1")
         result = run_skein([main], allowed, cwd=project)
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == "42", result.stdout
@@ -197,4 +197,4 @@ def run_cases():
 
         denied = run_skein([main], env, cwd=project)
         assert denied.returncode == 1, denied.stdout
-        assert "SKEIN_ALLOW_NATIVE" in denied.stderr, denied.stderr
+        assert "SKI_ALLOW_NATIVE" in denied.stderr, denied.stderr

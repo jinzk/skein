@@ -65,7 +65,7 @@ value_t *package_import(const char *dotted_path, const char *base_dir,
  * are rejected. */
 bool evaluate_include_source(const char *path, std::string &error);
 
-/* Resolve an external import against skein.mod and, when cached, its manifest.
+/* Resolve an external import against ski.mod and, when cached, its manifest.
  * This never downloads or evaluates the module. */
 bool package_validate_external_import(const char *path, std::string &error);
 

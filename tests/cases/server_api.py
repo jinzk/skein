@@ -466,7 +466,7 @@ def run_cases():
         probe.bind(("127.0.0.1", 0))
         thread_port = probe.getsockname()[1]
         probe.close()
-        env = dict(os.environ, SKEIN_SERVER_PORT=str(thread_port))
+        env = dict(os.environ, SKI_SERVER_PORT=str(thread_port))
         proc, port = start_server_file(
             os.path.join(EXAMPLES_SERVER_DIR,
                          "custom_line_protocol_threads.ski"),
@@ -501,7 +501,7 @@ def run_cases():
         probe.bind(("127.0.0.1", 0))
         process_port = probe.getsockname()[1]
         probe.close()
-        env = dict(os.environ, SKEIN_SERVER_PORT=str(process_port))
+        env = dict(os.environ, SKI_SERVER_PORT=str(process_port))
         proc, port = start_server_file(
             os.path.join(EXAMPLES_SERVER_DIR,
                          "custom_line_protocol_processes.ski"),
@@ -545,10 +545,10 @@ def run_cases():
                 probe.close()
                 env = dict(
                     os.environ,
-                    SKEIN_SERVER_PORT=str(tls_port),
-                    SKEIN_SERVER_MODEL=model,
-                    SKEIN_TLS_CERT=cert,
-                    SKEIN_TLS_KEY=key,
+                    SKI_SERVER_PORT=str(tls_port),
+                    SKI_SERVER_MODEL=model,
+                    SKI_TLS_CERT=cert,
+                    SKI_TLS_KEY=key,
                 )
                 proc, port = start_server_file(
                     example_path,

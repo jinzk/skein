@@ -55,13 +55,13 @@ def run_case(tmp, name, worker_source, expected, gc_stress):
         "std.console.write_line(str(total));\n"
     )
     env = os.environ.copy()
-    env["SKEIN_VM"] = "1"
-    env["SKEIN_VM_STATS"] = "1"
-    env["SKEIN_VM_STATS_QUIET"] = "0"
-    env["SKEIN_JIT"] = "1"
-    env["SKEIN_JIT_THRESHOLD"] = "5"
+    env["SKI_VM"] = "1"
+    env["SKI_VM_STATS"] = "1"
+    env["SKI_VM_STATS_QUIET"] = "0"
+    env["SKI_JIT"] = "1"
+    env["SKI_JIT_THRESHOLD"] = "5"
     if gc_stress:
-        env["SKEIN_GC_STRESS"] = "1"
+        env["SKI_GC_STRESS"] = "1"
     env.setdefault("ASAN_OPTIONS", "detect_leaks=0")
     proc = subprocess.run(
         [BIN],

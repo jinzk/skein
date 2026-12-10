@@ -14,9 +14,9 @@ cmake --build build
 本文件后续示例使用 `-G Ninja`；也可省略该参数，使用 CMake 默认生成器
 （GNU Make、MSBuild 等），两者都可正常构建。
 
-字节码 VM 默认启用；`--no-vm` / `SKEIN_VM=0` 可切回 AST 解释器。
-`--vm` / `SKEIN_VM=1` 仍可用于显式指定 VM。`SKEIN_VM_TRACE=1` 会打印
-字节码和每步执行，`SKEIN_VM_DEBUG=1` 会说明哪些结构回退到了 AST。详见
+字节码 VM 默认启用；`--no-vm` / `SKI_VM=0` 可切回 AST 解释器。
+`--vm` / `SKI_VM=1` 仍可用于显式指定 VM。`SKI_VM_TRACE=1` 会打印
+字节码和每步执行，`SKI_VM_DEBUG=1` 会说明哪些结构回退到了 AST。详见
 [bytecode.md](bytecode.md)。JIT spike 的路线、依赖和验收标准见
 [roadmap.md](roadmap.md)。
 
@@ -33,27 +33,27 @@ cmake --build build
 ./build/ski benchmarks/fib_bench.ski
 ```
 
-JIT 在运行时默认启用；`SKEIN_JIT=0` 关闭 JIT、回到纯 VM，
-`SKEIN_JIT_THRESHOLD` 控制首次编译前的调用次数（默认 100），
-`SKEIN_JIT_LOOPS=0` 关闭「含循环的函数首次调用即编译」，
-`SKEIN_JIT_TOP_LEVEL=0` 只关闭顶层语句的 JIT，
-`SKEIN_JIT_DUMP=1` 会输出生成的汇编。JIT/VM 对比基准：
+JIT 在运行时默认启用；`SKI_JIT=0` 关闭 JIT、回到纯 VM，
+`SKI_JIT_THRESHOLD` 控制首次编译前的调用次数（默认 100），
+`SKI_JIT_LOOPS=0` 关闭「含循环的函数首次调用即编译」，
+`SKI_JIT_TOP_LEVEL=0` 只关闭顶层语句的 JIT，
+`SKI_JIT_DUMP=1` 会输出生成的汇编。JIT/VM 对比基准：
 
 ```bash
 python3 tools/bench_jit.py --bin ./build/ski --repeats 5 --check
 ```
 
-基准脚本在进程内预热后只对工作负载计时，并输出 `SKEIN_BENCH_MS=`，因此不包含
+基准脚本在进程内预热后只对工作负载计时，并输出 `SKI_BENCH_MS=`，因此不包含
 进程启动和 JIT 编译时间。工具会先探测目标二进制是否真正进入 JIT；如果构建时
 `SKEIN_ENABLE_JIT=OFF`，会直接报错而不是给出误导性的 1.0x 数据。
 各平台收益见 [roadmap.md](roadmap.md)。
 
 ## 启动性能分析
 
-`SKEIN_STARTUP_STATS=1` 会在进程退出时向 stderr 输出各阶段耗时：
+`SKI_STARTUP_STATS=1` 会在进程退出时向 stderr 输出各阶段耗时：
 
 ```bash
-SKEIN_STARTUP_STATS=1 ./build/ski - <<'EOF'
+SKI_STARTUP_STATS=1 ./build/ski - <<'EOF'
 import std;
 EOF
 ```
@@ -87,11 +87,11 @@ python3 tools/startup_profile.py --bin ./build/ski --verbose
 - `lib/std/*.ski` 已经是按需加载，导入单个内嵌包约 `1.2–1.6 ms`，主要成本是
   解析对应源码；
 - 内嵌包由编译器内置并随解释器一起测试，启动时不再跑类型检查；
-  需要重新检查它们时设置 `SKEIN_TYPECHECK_EMBEDDED=1`
+  需要重新检查它们时设置 `SKI_TYPECHECK_EMBEDDED=1`
   （`tests/cases/typecheck.py` 用它做回归）；
 - 源码直接从内存扫描，不再为内嵌包或已读入的脚本创建 `tmpfile()`；
   内存输入按行视图读取，不再复制到 `input_line`；
-- AST 节点由 size-class arena 分配；`SKEIN_AST_ARENA=0` 可回退到逐节点
+- AST 节点由 size-class arena 分配；`SKI_AST_ARENA=0` 可回退到逐节点
   `malloc`（用于排查分配相关问题）；
 - 想缩短短脚本启动时间，应优先看进程/动态库初始化和解析器，而不是把
   `std.*` 改成懒加载。
@@ -132,7 +132,7 @@ kernel，只保留标量实现：
 cmake -S . -B build -DSKEIN_SIMD=OFF
 ```
 
-测试时可用 `SKEIN_SIMD_LEVEL=scalar` 或 `SKEIN_SIMD_LEVEL=avx2` 强制选择；
+测试时可用 `SKI_SIMD_LEVEL=scalar` 或 `SKI_SIMD_LEVEL=avx2` 强制选择；
 `avx2` 在没有 AVX2 的 CPU 上回退标量。非连续 tensor 始终走标量路径。
 
 `std.net` 使用 libuv 作为同步网络后端，因此构建需要 libuv 开发文件；task / generator 使用 Boost.Context；`std.regex` 使用 PCRE2 8-bit。例如 Debian/Ubuntu：
@@ -193,24 +193,24 @@ UCRT64 包）。
 ctest --test-dir build --output-on-failure
 ```
 
-PostgreSQL 集成测试默认跳过；设置 `SKEIN_TEST_POSTGRES_DSN` 后会执行：
+PostgreSQL 集成测试默认跳过；设置 `SKI_TEST_POSTGRES_DSN` 后会执行：
 
 ```bash
-SKEIN_TEST_POSTGRES_DSN=postgresql://user:password@127.0.0.1:5432/skein_test \
+SKI_TEST_POSTGRES_DSN=postgresql://user:password@127.0.0.1:5432/skein_test \
   ctest --test-dir build -R skein_tests --output-on-failure
 ```
 
-MySQL / MariaDB 集成测试同理，设置 `SKEIN_TEST_MYSQL_DSN`：
+MySQL / MariaDB 集成测试同理，设置 `SKI_TEST_MYSQL_DSN`：
 
 ```bash
-SKEIN_TEST_MYSQL_DSN=mysql://user:password@127.0.0.1:3306/skein_test \
+SKI_TEST_MYSQL_DSN=mysql://user:password@127.0.0.1:3306/skein_test \
   ctest --test-dir build -R skein_tests --output-on-failure
 ```
 
-Redis / Valkey `std.cache` 集成测试通过 `SKEIN_TEST_REDIS_DSN` 显式启用：
+Redis / Valkey `std.cache` 集成测试通过 `SKI_TEST_REDIS_DSN` 显式启用：
 
 ```bash
-SKEIN_TEST_REDIS_DSN=redis://127.0.0.1:6379 \
+SKI_TEST_REDIS_DSN=redis://127.0.0.1:6379 \
   ctest --test-dir build -R skein_tests --output-on-failure
 ```
 
@@ -242,7 +242,7 @@ ASan/UBSan 构建：
 cmake -S . -B build-asan -G Ninja -DSKEIN_SANITIZE=ON
 cmake --build build-asan
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 \
-  SKEIN_TEST_TIMEOUT=120 \
+  SKI_TEST_TIMEOUT=120 \
   ctest --test-dir build-asan --output-on-failure -j 6 -E container_bench
 ```
 
@@ -254,13 +254,13 @@ Windows（MSYS2/MinGW）的 GCC 不提供 `libasan`，`SKEIN_SANITIZE` 无法链
 `tools/check_all.sh` 会自动探测并跳过 ASan 阶段。Windows 可执行文件预留
 16 MiB 主线程栈，让解释器的递归深度限制先于系统栈溢出触发。
 
-`SKEIN_TEST_TIMEOUT` 只影响测试子进程的超时，默认 5 秒；sanitizer 构建需要放宽。
+`SKI_TEST_TIMEOUT` 只影响测试子进程的超时，默认 5 秒；sanitizer 构建需要放宽。
 task / generator 的 fiber 栈默认 1 MiB，带 guard page，栈按线程复用
-（最多缓存 32 个）；可用 `SKEIN_FIBER_STACK_KB` 调整大小，sanitizer 构建建议
-8192。`SKEIN_FIBER_STACK_POOL=0` 可关闭栈池，`SKEIN_FIBER_STACK_STATS=1`
+（最多缓存 32 个）；可用 `SKI_FIBER_STACK_KB` 调整大小，sanitizer 构建建议
+8192。`SKI_FIBER_STACK_POOL=0` 可关闭栈池，`SKI_FIBER_STACK_STATS=1`
 会在 shutdown 时输出 `fiber stack pool: allocated=... reused=... pooled=...`。
 栈即将耗尽时会在挂起点报 `fiber_stack` 错误；越过 guard page 会立即崩溃。
-AST 参考后端的调用深度可用 `SKEIN_MAX_CALL_DEPTH` 调整（sanitizer 测试使用 128）。
+AST 参考后端的调用深度可用 `SKI_MAX_CALL_DEPTH` 调整（sanitizer 测试使用 128）。
 
 TSan 构建（不能与 `SKEIN_SANITIZE` 同时启用）：
 
@@ -309,7 +309,7 @@ Windows 构建需要 MSYS2 中的 MinGW-w64 GCC、CMake、Bison、Flex、libuv�
 
 - 设置控制台输入输出代码页为 UTF-8；
 - 命令行参数通过 `GetCommandLineW` / `CommandLineToArgvW` 转换为 UTF-8，脚本路径和 `-I` / `--package-path` 支持中文路径；
-- `SKEIN_PACKAGE_PATH`、`SKEIN_HISTORY`、`USERPROFILE` 等环境变量按 UTF-16 读取后转换为 UTF-8；
+- `SKI_PACKAGE_PATH`、`SKI_HISTORY`、`USERPROFILE` 等环境变量按 UTF-16 读取后转换为 UTF-8；
 - 管道输入使用二进制模式，避免 CRLF / `0x1A` 转换；
 - 使用 `SetConsoleCtrlHandler` 实现 Ctrl-C。
 

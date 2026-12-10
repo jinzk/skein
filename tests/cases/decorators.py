@@ -199,7 +199,7 @@ def run_cases():
         "  func nums(self) { yield 1; }\n"
         "}\n",
         stderr="function expects 0 argument(s), got 1",
-        env=dict(os.environ, SKEIN_TYPECHECK="strict"),
+        env=dict(os.environ, SKI_TYPECHECK="strict"),
     )
 
     check(
@@ -215,7 +215,7 @@ def run_cases():
         "std.console.write_line(std.iter.collect(g));\n",
         stdout_all=["[5, 6]"],
         not_stderr="type warning",
-        env=dict(os.environ, SKEIN_TYPECHECK="strict"),
+        env=dict(os.environ, SKI_TYPECHECK="strict"),
     )
 
     check(
@@ -233,7 +233,7 @@ def run_cases():
         "let g: generator[string, string] = P { n: 0 }.dialog();\n"
         "std.generator.next(g, 1);\n",
         stderr="expected string, got int",
-        env=dict(os.environ, SKEIN_TYPECHECK="strict"),
+        env=dict(os.environ, SKI_TYPECHECK="strict"),
     )
 
     run_case(

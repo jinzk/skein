@@ -58,9 +58,9 @@ def run_cases():
     )
 
     default_env = dict(os.environ)
-    default_env.pop("SKEIN_VM", None)
-    default_env["SKEIN_VM_TRACE"] = "1"
-    default_env["SKEIN_JIT"] = "0"
+    default_env.pop("SKI_VM", None)
+    default_env["SKI_VM_TRACE"] = "1"
+    default_env["SKI_JIT"] = "0"
     check(
         "VM is the default backend",
         "std.console.write_line(1 + 2);\n",
@@ -73,8 +73,8 @@ def run_cases():
         "std.console.write_line(1 + 2);\n",
         stdout="3",
         stderr="[vm-stats] instructions=",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_STATS="1",
-                 SKEIN_VM_STATS_QUIET="0"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_STATS="1",
+                 SKI_VM_STATS_QUIET="0"),
     )
     check(
         "frame VM deep recursion",
@@ -84,8 +84,8 @@ def run_cases():
         "}\n"
         "std.console.write_line(down(5000));\n",
         stdout="0",
-        env=dict(os.environ, SKEIN_VM="1",
-                 SKEIN_VM_MAX_DEPTH="10000"),
+        env=dict(os.environ, SKI_VM="1",
+                 SKI_VM_MAX_DEPTH="10000"),
     )
     check(
         "VM optimizer can be disabled",
@@ -99,7 +99,7 @@ def run_cases():
         "}\n"
         "std.console.write_line(sum(20));\n",
         stdout="40",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="0"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_OPT="0"),
     )
     check(
         "global slot compound updates",
@@ -113,7 +113,7 @@ def run_cases():
         "std.console.write_line(f());\n"
         "std.console.write_line(g);\n",
         stdout_all=["5", "5"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "global slot respects local shadowing",
@@ -126,7 +126,7 @@ def run_cases():
         "std.console.write_line(f());\n"
         "std.console.write_line(x);\n",
         stdout_all=["2", "1", "10"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "loop block shadows without leaking",
@@ -144,7 +144,7 @@ def run_cases():
         "std.console.write_line(f());\n"
         "std.console.write_line(x);\n",
         stdout_all=["3", "100"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "for loop variable shadows without leaking",
@@ -154,7 +154,7 @@ def run_cases():
         "std.console.write_line(total);\n"
         "std.console.write_line(x);\n",
         stdout_all=["6", "5"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "nested closure params capture per call",
@@ -169,7 +169,7 @@ def run_cases():
         "let fs = build(3);\n"
         "std.console.write_line(str(fs[0]() + fs[1]() + fs[2]()));\n",
         stdout_all=["3"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "index cache key and mutation",
@@ -188,7 +188,7 @@ def run_cases():
         "std.console.write_line(e[\"a\"]);\n"
         "std.console.write_line(d[\"a\"]);\n",
         stdout_all=["1", "2", "1", "9", "9", "4", "9", "7"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "index write base kinds",
@@ -221,7 +221,7 @@ def run_cases():
         "std.console.write_line(p[\"k\"]);\n"
         "std.console.write_line(outer());\n",
         stdout_all=["[3, 3, 3, 3, 3]", "3", "2"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "scope name cache invalidation",
@@ -238,7 +238,7 @@ def run_cases():
         "}\n"
         "std.console.write_line(f());\n",
         stdout="43",
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "parameter symbol reuse",
@@ -258,7 +258,7 @@ def run_cases():
         "func rec(n) { if (n <= 0) { return 0; } return rec(n - 1) + 1; }\n"
         "std.console.write_line(rec(100));\n",
         stdout_all=["6", "1", "2", "4", "5", "100"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "slot symbol reuse",
@@ -282,7 +282,7 @@ def run_cases():
         "}\n"
         "std.console.write_line(g(3));\n",
         stdout_all=["11", "7", "6"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "constant branch folding",
@@ -298,14 +298,14 @@ def run_cases():
         "f(true);\n"
         "f(false);\n",
         stdout_all=["a", "c", "d", "1", "x", "a", "c", "d", "1", "no"],
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="1"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_OPT="1"),
     )
     check(
         "constant branch folding disabled",
         "if (false) { std.console.write_line(\"bad\"); } else { std.console.write_line(\"ok\"); }\n"
         "std.console.write_line(1 < 2);\n",
         stdout_all=["ok", "true"],
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="0"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_OPT="0"),
     )
     check(
         "slot superinstructions",
@@ -331,7 +331,7 @@ def run_cases():
         "std.console.write_line(calc());\n",
         stdout_all=["10", "4", "21", "2", "1", "3", "7", "4",
                     "14", "3", "2", "6", "3"],
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="1"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_OPT="1"),
     )
     check(
         "slot superinstructions disabled",
@@ -350,7 +350,7 @@ def run_cases():
         "}\n"
         "std.console.write_line(calc());\n",
         stdout="[1, 3]",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_OPT="0"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_OPT="0"),
     )
     check(
         "opcode coverage extras",
@@ -369,7 +369,7 @@ def run_cases():
         "std.console.write_line(m ^ n);\n"
         "std.console.write_line(~m);\n",
         stdout_all=["5", "2", "5", "5", "-7"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "fast call argument buffers",
@@ -398,7 +398,7 @@ def run_cases():
         "std.console.write_line(dflt(1));\n"
         "std.console.write_line(vadd(1, 2, 3, 4, 5, 6, 7, 8, 9, 10));\n",
         stdout_all=["0", "36", "45", "1000", "3", "55"],
-        env=dict(os.environ, SKEIN_VM="1"),
+        env=dict(os.environ, SKI_VM="1"),
     )
     check(
         "closure captures through upvalues",
@@ -415,7 +415,7 @@ def run_cases():
         "std.console.write_line(c());\n"
         "std.console.write_line(nested()()());\n",
         stdout_all=["1", "2", "2"],
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_TRACE="1"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_TRACE="1"),
         stderr="LOAD_UPVALUE",
     )
     check(
@@ -426,7 +426,7 @@ def run_cases():
         "}\n"
         "std.console.write_line(down(500));\n",
         stdout="0",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_MAX_DEPTH="8"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_MAX_DEPTH="8"),
     )
     check(
         "mutual tail calls reuse the current frame",
@@ -440,7 +440,7 @@ def run_cases():
         "}\n"
         "std.console.write_line(even(400));\n",
         stdout="true",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_MAX_DEPTH="8"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_MAX_DEPTH="8"),
     )
     check(
         "defer prevents tail frame reuse",
@@ -451,7 +451,7 @@ def run_cases():
         "}\n"
         "std.console.write_line(down(3));\n",
         stdout="0\n1\n2\n3\n0\n",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_MAX_DEPTH="8"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_MAX_DEPTH="8"),
     )
     check(
         "unicode identifier NFC struct",
@@ -561,21 +561,21 @@ def run_cases():
         "assignment through call result rejected",
         'func f() { return {"x": 1}; }\nf().x = 2;\n',
         stderr="cannot assign through this expression",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_DEBUG="1"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_DEBUG="1"),
         not_stderr="fallback statement",
     )
     check(
         "compound assignment through call result rejected",
         'func f() { return {"x": 1}; }\nf().x += 2;\n',
         stderr="cannot assign through this expression",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_DEBUG="1"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_DEBUG="1"),
         not_stderr="fallback statement",
     )
     check(
         "increment through call result rejected",
         'func f() { return [1]; }\nf()[0]++;\n',
         stderr="cannot assign through this expression",
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_DEBUG="1"),
+        env=dict(os.environ, SKI_VM="1", SKI_VM_DEBUG="1"),
         not_stderr="fallback statement",
     )
     check(
@@ -584,7 +584,7 @@ def run_cases():
         'std.console.write_line(f([2]));\n'
         'std.console.write_line(f([3], 4));\n',
         stdout_all=["3", "7"],
-        env=dict(os.environ, SKEIN_VM="1", SKEIN_KEEP_AST="1"),
+        env=dict(os.environ, SKI_VM="1", SKI_KEEP_AST="1"),
     )
 
     check("length invalid type", "(1).length()\n",

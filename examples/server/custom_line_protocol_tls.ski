@@ -1,6 +1,6 @@
 // TLS + ALPN custom line protocol.
-// Requires SKEIN_TLS_CERT / SKEIN_TLS_KEY. Set SKEIN_SERVER_PORT for
-// threads; SKEIN_SERVER_MODEL selects fiber (default) or threads.
+// Requires SKI_TLS_CERT / SKI_TLS_KEY. Set SKI_SERVER_PORT for
+// threads; SKI_SERVER_MODEL selects fiber (default) or threads.
 import std;
 import std.server;
 
@@ -47,17 +47,17 @@ server.register_protocol("line-v2", func(config) {
   return line_v2_protocol;
 });
 
-let cert = std.env.get("SKEIN_TLS_CERT", null);
-let key = std.env.get("SKEIN_TLS_KEY", null);
+let cert = std.env.get("SKI_TLS_CERT", null);
+let key = std.env.get("SKI_TLS_KEY", null);
 if (cert == null || key == null) {
-  std.error.fail!("SKEIN_TLS_CERT and SKEIN_TLS_KEY are required");
+  std.error.fail!("SKI_TLS_CERT and SKI_TLS_KEY are required");
 }
-let model = server.model(std.env.get("SKEIN_SERVER_MODEL", "fiber"));
+let model = server.model(std.env.get("SKI_SERVER_MODEL", "fiber"));
 let strategy = std.server.Strategy.Dispatch;
 if (model != std.server.Model.Fiber)
   strategy = std.server.Strategy.ReusePort;
 let port = 0;
-let port_text = std.env.get("SKEIN_SERVER_PORT", null);
+let port_text = std.env.get("SKI_SERVER_PORT", null);
 if (port_text != null) {
   port = std.json.parse(port_text);
 }

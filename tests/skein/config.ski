@@ -92,13 +92,13 @@ ts_test("config TOML errors", func() {
 });
 
 ts_test("config layered create", func() {
-  std.env.set("SKEIN_CFG_LAYER_DEBUG", "false");
-  std.env.set("SKEIN_CFG_LAYER_DB__PORT", "8080");
-  std.env.set("SKEIN_CFG_LAYER_NAME", "env");
+  std.env.set("SKI_CFG_LAYER_DEBUG", "false");
+  std.env.set("SKI_CFG_LAYER_DB__PORT", "8080");
+  std.env.set("SKI_CFG_LAYER_NAME", "env");
   let cfg = config.create(
     {"db": {"host": "default", "port": 0, "pool": 1}, "debug": false,
      "name": "default"},
-    {"path": config_file, "env_prefix": "SKEIN_CFG_LAYER_",
+    {"path": config_file, "env_prefix": "SKI_CFG_LAYER_",
      "overrides": {"db": {"port": 9}}}
   );
   ts_eq(cfg["db"]["host"], "file");
@@ -114,27 +114,27 @@ ts_test("config layered create", func() {
     "default": {"a": 7}
   });
   ts_same(via_default["a"], 7);
-  std.env.unset("SKEIN_CFG_LAYER_DEBUG");
-  std.env.unset("SKEIN_CFG_LAYER_DB__PORT");
-  std.env.unset("SKEIN_CFG_LAYER_NAME");
+  std.env.unset("SKI_CFG_LAYER_DEBUG");
+  std.env.unset("SKI_CFG_LAYER_DB__PORT");
+  std.env.unset("SKI_CFG_LAYER_NAME");
 });
 
 ts_test("config env parsing", func() {
-  std.env.set("SKEIN_CFG_ENV_MAX_RETRY", "3");
-  std.env.set("SKEIN_CFG_ENV_FEATURE__ENABLED", "true");
-  std.env.set("SKEIN_CFG_ENV_LABEL", "plain");
-  std.env.set("SKEIN_CFG_ENV_DISABLED", "OFF");
-  let values = config.env("SKEIN_CFG_ENV_");
+  std.env.set("SKI_CFG_ENV_MAX_RETRY", "3");
+  std.env.set("SKI_CFG_ENV_FEATURE__ENABLED", "true");
+  std.env.set("SKI_CFG_ENV_LABEL", "plain");
+  std.env.set("SKI_CFG_ENV_DISABLED", "OFF");
+  let values = config.env("SKI_CFG_ENV_");
   ts_same(config.get_int(values, "max_retry"), 3);
   ts_true(config.get_bool(values, "feature.enabled"));
   ts_eq(config.get_string(values, "label"), "plain");
   ts_eq(config.get(values, "disabled"), "OFF");
-  let raw = config.env("SKEIN_CFG_ENV_", {"parse": false});
+  let raw = config.env("SKI_CFG_ENV_", {"parse": false});
   ts_eq(config.get(raw, "max_retry"), "3");
-  std.env.unset("SKEIN_CFG_ENV_MAX_RETRY");
-  std.env.unset("SKEIN_CFG_ENV_FEATURE__ENABLED");
-  std.env.unset("SKEIN_CFG_ENV_LABEL");
-  std.env.unset("SKEIN_CFG_ENV_DISABLED");
+  std.env.unset("SKI_CFG_ENV_MAX_RETRY");
+  std.env.unset("SKI_CFG_ENV_FEATURE__ENABLED");
+  std.env.unset("SKI_CFG_ENV_LABEL");
+  std.env.unset("SKI_CFG_ENV_DISABLED");
 });
 
 ts_test("config merge layers and snapshot", func() {

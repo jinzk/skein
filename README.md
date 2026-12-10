@@ -2,7 +2,7 @@
 
 Ski（ski-lang）是一门动态类型脚本语言，面向数据处理、并发和网络服务。它默认运行在字节码 VM 上（可选 JIT），同时保留 AST 解释器；标准库覆盖文件、网络、编码、容器与模块管理。语法上强调管道、模式匹配和表达式级 `on error`。
 
-> `.ski` 是规范扩展名，`.skein` 继续兼容；`skein.mod` / `skein.sum`、`SKEIN_*` 环境变量和 C ABI 暂时保留旧名，后续按大版本迁移。
+> `.ski` 是规范扩展名，`.skein` 继续兼容；C ABI、C++ namespace、内部静态库和 CMake 选项暂时保留 `skein` 前缀，后续按大版本迁移。
 
 按目标阅读：
 
@@ -45,7 +45,7 @@ Linux / Windows 的 x86-64 默认会编译 JIT，运行时默认启用：
 
 ```bash
 ./build/ski benchmarks/fib_bench.ski
-# 对比纯 VM：SKEIN_JIT=0 ./build/ski benchmarks/fib_bench.ski
+# 对比纯 VM：SKI_JIT=0 ./build/ski benchmarks/fib_bench.ski
 ```
 
 其他受支持的 64 位平台默认不编译 JIT；x86-64 可用 `-DSKEIN_ENABLE_JIT=ON` 显式开启。
@@ -101,12 +101,12 @@ println("hello, ski");
 
 同一份源码可以在 AST 解释器和字节码 VM 上运行，VM 默认启用，JIT 可选：
 
-- `--no-vm` / `SKEIN_VM=0` 回退到 AST 解释器，`--vm` 显式选择 VM；
-- Linux x86-64 默认编译 asmjit JIT，运行时默认启用；`SKEIN_JIT=0`
-  可关闭，`SKEIN_JIT_THRESHOLD` 控制首次编译前的调用次数，
-  `SKEIN_JIT_TOP_LEVEL=0` 只关闭顶层语句的 JIT；
-- VM 暂不支持的结构会自动回退到 AST，`SKEIN_VM_DEBUG=1` 会说明回退点；
-- AST、VM 和 JIT 共用同一套测试与语义，`SKEIN_VM_TRACE=1` 可查看字节码执行过程。
+- `--no-vm` / `SKI_VM=0` 回退到 AST 解释器，`--vm` 显式选择 VM；
+- Linux x86-64 默认编译 asmjit JIT，运行时默认启用；`SKI_JIT=0`
+  可关闭，`SKI_JIT_THRESHOLD` 控制首次编译前的调用次数，
+  `SKI_JIT_TOP_LEVEL=0` 只关闭顶层语句的 JIT；
+- VM 暂不支持的结构会自动回退到 AST，`SKI_VM_DEBUG=1` 会说明回退点；
+- AST、VM 和 JIT 共用同一套测试与语义，`SKI_VM_TRACE=1` 可查看字节码执行过程。
 
 ### 测试
 
@@ -163,7 +163,7 @@ func add(a: int, b: int): int {
 - `union` 支持 `is` / `match` / 稳定字段路径的类型收窄；
 - `A | B` 是 `union[A, B]` 的语法糖，规范形式仍是 `union[...]`；`T?` 归一化为 `union[T, null]`，`(A | B)?` 等价于 `A | B | null`；
 - 函数类型支持参数逆变、返回值协变；
-- 检查强度可用 `SKEIN_TYPECHECK=off|loose|warn|strict` 或 `--typecheck=...` 调整。
+- 检查强度可用 `SKI_TYPECHECK=off|loose|warn|strict` 或 `--typecheck=...` 调整。
 
 ### 数据处理与模式匹配
 
@@ -444,7 +444,7 @@ srv.serve();
 [examples/http/README.md](examples/http/README.md)。
 
 - HTTP/1.1 和 HTTP/2 客户端 / 服务端，支持 keep-alive、cookie jar、mTLS、ALPN 和 `reuse_port`（具体能力随协议和方向不同）；
-- 生产环境支持优雅关闭：POSIX 用 `SIGTERM`、Windows 用控制台关闭/关机事件触发，停止 accept、等待在途请求、到期强制关闭，`SKEIN_DRAIN_TIMEOUT_MS` 控制截止时间（默认 20000ms）；
+- 生产环境支持优雅关闭：POSIX 用 `SIGTERM`、Windows 用控制台关闭/关机事件触发，停止 accept、等待在途请求、到期强制关闭，`SKI_DRAIN_TIMEOUT_MS` 控制截止时间（默认 20000ms）；
 - WebSocket 客户端 / 服务端，基于 HTTP/1.1 Upgrade；
 - TLS 支持 SNI 多证书、session reuse 和 `https://`；
 - 所有主要网络操作都有同步和 `*_async` 两种形式；`*_async` 返回同步版本的值类型，需要 task 句柄时用 `launch`；`close` 等仍是同步操作。
@@ -470,7 +470,7 @@ let folded = std.unicode.casefold("Straße");
 
 - 文件包：`package bb {}`，包名与文件名一致，`export` 控制可见性；项目内的包按 `project_root` 解析；
 - Module：唯一的模块机制，目录 + `module.ski` 清单；内部仍然是文件包，支持公共导出、内部包和深导出；源码层不存在 Module v1 或兼容层；
-- 第三方包使用字符串 import：`import "github.com/acme/util/json" as json;`；`ski mod init` 创建 `skein.mod`，`ski get module/path@version` 通过 git 下载、按 MVS 解析传递依赖并写入 `skein.sum`；`ski mod verify` 校验缓存，`ski mod download` 预取，`ski mod tidy` 清理未使用依赖，`ski mod prune` 安全裁剪未引用缓存，`ski mod clean` 清理全局缓存，`get --offline` 禁止联网；下载/构建使用项目锁、缓存锁和模块锁，支持 `SKEIN_LOCK_TIMEOUT_MS`，运行时只读校验缓存且不会隐式联网；`/vN` 路径支持不兼容 major 版本并存；
+- 第三方包使用字符串 import：`import "github.com/acme/util/json" as json;`；`ski mod init` 创建 `ski.mod`，`ski get module/path@version` 通过 git 下载、按 MVS 解析传递依赖并写入 `ski.sum`；`ski mod verify` 校验缓存，`ski mod download` 预取，`ski mod tidy` 清理未使用依赖，`ski mod prune` 安全裁剪未引用缓存，`ski mod clean` 清理全局缓存，`get --offline` 禁止联网；下载/构建使用项目锁、缓存锁和模块锁，支持 `SKI_LOCK_TIMEOUT_MS`，运行时只读校验缓存且不会隐式联网；`/vN` 路径支持不兼容 major 版本并存；
 - `include` 在声明层展开，适合共享常量、类型和函数声明；
 - REPL 支持历史、行编辑、水平滚动、自动缩进和运算符 continuation、词法高亮、Tab 补全（关键字 / REPL 命令 / 全局符号 / `std.*` / struct 字段 / 文件路径）、`:load`、`ans` / `_`；脚本支持 shebang 和 `--encoding`。
 

@@ -230,7 +230,7 @@ bool build_one(const std::string &root, const std::string &path,
         {"SOURCE_DATE_EPOCH", "0"},
     };
     if (!platform_run_command_status(command, build_env, status)) {
-        error = "cannot run native compiler; set SKEIN_CXX to a C++ compiler";
+        error = "cannot run native compiler; set SKI_CXX to a C++ compiler";
         return false;
     }
     if (status != 0) {
@@ -258,7 +258,7 @@ int run_build_tool(const std::vector<std::string> &args,
     if (!parse_options(args, 2, program, options, positional))
         return 2;
     if (!options.cache.empty())
-        thread_env_set("SKEINMODCACHE", options.cache);
+        thread_env_set("SKIMODCACHE", options.cache);
 
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
@@ -266,7 +266,7 @@ int run_build_tool(const std::vector<std::string> &args,
     const std::string root = skein::modfile::find_root(start);
     if (root.empty() || !skein::modfile::exists(root)) {
         std::fprintf(stderr,
-                     "%s: no skein.mod found; run '%s mod init' first\n",
+                     "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
         return 1;
     }

@@ -611,7 +611,7 @@ def run_cases():
           'std.console.write_line(pair({"x": 3, "y": 4}));\n'
           'std.console.write_line(rest([9, 8, 7]));\n',
           stdout_all=["5", "12", "9:2"],
-          env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_DEBUG="1"),
+          env=dict(os.environ, SKI_VM="1", SKI_VM_DEBUG="1"),
           not_stderr="fallback parameter pattern")
 
     check("function parameter patterns bind in vm frames",
@@ -631,7 +631,7 @@ def run_cases():
           'std.console.write_line(str(rec([4, 0])));\n'
           'std.console.write_line(str(aspat([[7]])));\n',
           stdout_all=["10", "10", "12", "10", "8"],
-          env=dict(os.environ, SKEIN_VM="1", SKEIN_VM_STATS="1"),
+          env=dict(os.environ, SKI_VM="1", SKI_VM_STATS="1"),
           stderr="calls=")
 
     check("match or pattern binding rollback",

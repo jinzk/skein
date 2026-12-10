@@ -7,10 +7,10 @@ import tempfile
 from harness import *  # noqa: F401,F403
 
 
-WARN_ENV = dict(os.environ, SKEIN_TYPECHECK="warn")
-LOOSE_ENV = dict(os.environ, SKEIN_TYPECHECK="loose")
-STRICT_ENV = dict(os.environ, SKEIN_TYPECHECK="strict")
-OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
+WARN_ENV = dict(os.environ, SKI_TYPECHECK="warn")
+LOOSE_ENV = dict(os.environ, SKI_TYPECHECK="loose")
+STRICT_ENV = dict(os.environ, SKI_TYPECHECK="strict")
+OFF_ENV = dict(os.environ, SKI_TYPECHECK="off")
 
 
 def run_cases():
@@ -2414,9 +2414,9 @@ def run_cases():
     assert proc.stderr.count("type error:") == 1, proc.stderr
 
     # Embedded std packages skip the checker at startup for speed.  The
-    # SKEIN_TYPECHECK_EMBEDDED override keeps them covered by this suite.
-    embedded_env = dict(os.environ, SKEIN_TYPECHECK="strict",
-                        SKEIN_TYPECHECK_EMBEDDED="1")
+    # SKI_TYPECHECK_EMBEDDED override keeps them covered by this suite.
+    embedded_env = dict(os.environ, SKI_TYPECHECK="strict",
+                        SKI_TYPECHECK_EMBEDDED="1")
     proc = run("import web.web;\n"
                "import std.auth;\n"
                "import std.cache;\n"

@@ -19,7 +19,7 @@ struct span_record {
 };
 
 bool read_enabled() {
-    const char *value = std::getenv("SKEIN_STARTUP_STATS");
+    const char *value = std::getenv("SKI_STARTUP_STATS");
     if (!value || !*value)
         return false;
     return std::strcmp(value, "0") != 0 && std::strcmp(value, "false") != 0 &&

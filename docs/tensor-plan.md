@@ -214,7 +214,7 @@ linalg.matmul(a, b)                       -> Matrix
   - AVX-512 后置，等真实 profiling 证明收益再加入；
   - `f32` / `f64` 连续 kernel；
   - 非连续走标量；
-  - `SKEIN_SIMD=OFF` 构建选项，测试用 `SKEIN_SIMD_LEVEL=scalar|avx2` 强制切换；
+  - `SKEIN_SIMD=OFF` 构建选项，测试用 `SKI_SIMD_LEVEL=scalar|avx2` 强制切换；
 - 基准：
   - 连续 / 非连续；
   - 小尺寸与大尺寸；
@@ -339,9 +339,9 @@ linalg.matmul(a, b)                       -> Matrix
 - AST；
 - VM；
 - JIT（启用时）；
-- `SKEIN_VM=0`；
+- `SKI_VM=0`；
 - `SKEIN_SIMD=OFF`；
-- `SKEIN_SIMD_LEVEL=scalar` 与 `SKEIN_SIMD_LEVEL=avx2`；
+- `SKI_SIMD_LEVEL=scalar` 与 `SKI_SIMD_LEVEL=avx2`；
 - ASan / UBSan / LSan / TSan。
 
 ### 6.4 跨线程

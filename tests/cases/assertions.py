@@ -14,6 +14,6 @@ def run_cases():
         'let r = std.result.capture(func() { '
         'std.assert.that!(false, "off"); });\n'
         'std.console.write_line(std.error.message(std.result.error(r)));\n',
-        env={**os.environ, "SKEIN_TYPECHECK": "off"},
+        env={**os.environ, "SKI_TYPECHECK": "off"},
         stdout="off",
     )

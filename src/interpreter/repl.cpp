@@ -67,7 +67,7 @@ std::string trim_copy(const std::string &text) {
 
 std::string history_path() {
     std::string explicit_path;
-    if (platform_get_env("SKEIN_HISTORY", explicit_path) &&
+    if (platform_get_env("SKI_HISTORY", explicit_path) &&
         !explicit_path.empty())
         return explicit_path;
 #ifdef _WIN32
@@ -78,7 +78,7 @@ std::string history_path() {
     std::string home;
     if (!platform_get_env(home_name, home) || home.empty())
         return std::string();
-    return home + "/.skein_history";
+    return home + "/.ski_history";
 }
 
 void history_add(const std::string &line) {
@@ -155,7 +155,7 @@ bool repl_color_enabled() {
     std::string value;
     if (platform_get_env("NO_COLOR", value)) {
         cached = 0;
-    } else if (platform_get_env("SKEIN_REPL_COLOR", value)) {
+    } else if (platform_get_env("SKI_REPL_COLOR", value)) {
         value = lowercase(value);
         cached = (value == "always" || value == "1" || value == "true" ||
                   value == "on")

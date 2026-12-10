@@ -1,9 +1,9 @@
 import std;
 include "_support.ski";
 
-let dsn = std.env.get("SKEIN_TEST_MYSQL_DSN", "");
+let dsn = std.env.get("SKI_TEST_MYSQL_DSN", "");
 if (dsn == "") {
-  std.error.fail!("SKEIN_TEST_MYSQL_DSN is required");
+  std.error.fail!("SKI_TEST_MYSQL_DSN is required");
 }
 
 ts_test("mysql exec and query", func() {

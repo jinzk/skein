@@ -1,10 +1,10 @@
 // POSIX-only shared counter using std.ipc.shared_state.
-// Run it multiple times with the same SKEIN_SHARED_STATE path to see it grow.
+// Run it multiple times with the same SKI_SHARED_STATE path to see it grow.
 import std;
 import std.ipc;
 
 let path = std.env.get(
-    "SKEIN_SHARED_STATE", "/tmp/skein-shared-counter.state");
+    "SKI_SHARED_STATE", "/tmp/skein-shared-counter.state");
 let state = ipc.shared_state(path, {
   "create": true,
   "slots": ["count"]

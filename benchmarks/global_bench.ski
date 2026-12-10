@@ -18,4 +18,4 @@ let result = bump(2000000);
 let elapsed = std.time.monotonic_ms() - started;
 std.console.write(result);
 std.console.write_line("");
-std.console.write_line("SKEIN_BENCH_MS=" + str(elapsed));
+std.console.write_line("SKI_BENCH_MS=" + str(elapsed));

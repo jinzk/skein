@@ -54,7 +54,7 @@ def run_cases():
         assert proc.stdout.splitlines() == ["12"], proc.stdout
 
     env = os.environ.copy()
-    env["SKEIN_FIBER_STACK_STATS"] = "1"
+    env["SKI_FIBER_STACK_STATS"] = "1"
     proc = run(
         "import std;\n"
         "func work(n) { return n + 1; }\n"

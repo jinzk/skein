@@ -69,7 +69,7 @@ def run_cases():
     assert item["line"] == 1, item
     assert item["category"] == "type error", item
 
-    warn_env = dict(os.environ, SKEIN_TYPECHECK="warn")
+    warn_env = dict(os.environ, SKI_TYPECHECK="warn")
     warning_source = (
         "func raw() { return [1]; }\n"
         "let xs: list[int] = raw();\n"
@@ -153,17 +153,17 @@ def run_cases():
     assert ffi_open.returncode == 1, ffi_open.stderr
     assert "check-only mode" in ffi_open.stderr, ffi_open.stderr
 
-    # External imports are resolved against skein.mod without downloading or
+    # External imports are resolved against ski.mod without downloading or
     # evaluating the module.
     with tempfile.TemporaryDirectory() as project:
         main = os.path.join(project, "main.ski")
         with open(main, "w", encoding="utf-8", newline="\n") as handle:
             handle.write('import "example.test/util/json";\n')
-        with open(os.path.join(project, "skein.mod"), "w",
+        with open(os.path.join(project, "ski.mod"), "w",
                   encoding="utf-8", newline="\n") as handle:
             handle.write("module example.test/lint\n")
         env = os.environ.copy()
-        env["SKEINMODCACHE"] = os.path.join(project, "empty-cache")
+        env["SKIMODCACHE"] = os.path.join(project, "empty-cache")
         missing = subprocess.run(
             [harness.BIN, "lint", main],
             cwd=project,
@@ -176,7 +176,7 @@ def run_cases():
         assert missing.returncode == 1, missing.stderr
         assert "external module not required" in missing.stderr, missing.stderr
 
-        with open(os.path.join(project, "skein.mod"), "w",
+        with open(os.path.join(project, "ski.mod"), "w",
                   encoding="utf-8", newline="\n") as handle:
             handle.write(
                 "module example.test/lint\n"

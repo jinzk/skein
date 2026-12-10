@@ -1,14 +1,14 @@
 // Processes + reuse_port + TLS/ALPN custom line protocol.
-// Requires SKEIN_TLS_CERT / SKEIN_TLS_KEY and an explicit SKEIN_SERVER_PORT.
+// Requires SKI_TLS_CERT / SKI_TLS_KEY and an explicit SKI_SERVER_PORT.
 import std;
 import std.server;
 
-let cert = std.env.get("SKEIN_TLS_CERT", null);
-let key = std.env.get("SKEIN_TLS_KEY", null);
-let port_text = std.env.get("SKEIN_SERVER_PORT", null);
+let cert = std.env.get("SKI_TLS_CERT", null);
+let key = std.env.get("SKI_TLS_KEY", null);
+let port_text = std.env.get("SKI_SERVER_PORT", null);
 if (cert == null || key == null || port_text == null) {
   std.error.fail!(
-    "SKEIN_TLS_CERT, SKEIN_TLS_KEY and SKEIN_SERVER_PORT are required");
+    "SKI_TLS_CERT, SKI_TLS_KEY and SKI_SERVER_PORT are required");
 }
 let port = std.json.parse(port_text);
 let here = std.path.dirname(std.sys.script());

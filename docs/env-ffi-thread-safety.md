@@ -72,7 +72,7 @@ CTest：
 
 - `env_ffi_stress_test`（core）；
 - `env_ffi_tsan_test`（TSAN）；
-- `nightly_env_ffi_test`（夜间长跑，`SKEIN_STRESS_ROUNDS=200`）。
+- `nightly_env_ffi_test`（夜间长跑，`SKI_STRESS_ROUNDS=200`）。
 
 ## 夜间长跑
 

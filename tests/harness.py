@@ -21,19 +21,19 @@ import urllib.request
 
 BIN = sys.argv[1] if len(sys.argv) > 1 else "./ski"
 FFI_SHIM = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
-DEFAULT_TIMEOUT = float(os.environ.get("SKEIN_TEST_TIMEOUT", "5"))
+DEFAULT_TIMEOUT = float(os.environ.get("SKI_TEST_TIMEOUT", "5"))
 SKEIN_CASES_DIR = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "skein")
 EXAMPLES_DIR = os.path.abspath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "examples"))
-_FRAMEWORK_PATH = os.environ.get("SKEIN_PACKAGE_PATH", "")
+_FRAMEWORK_PATH = os.environ.get("SKI_PACKAGE_PATH", "")
 if _FRAMEWORK_PATH:
-    os.environ["SKEIN_PACKAGE_PATH"] = (
+    os.environ["SKI_PACKAGE_PATH"] = (
         EXAMPLES_DIR + os.pathsep + _FRAMEWORK_PATH)
 else:
-    os.environ["SKEIN_PACKAGE_PATH"] = EXAMPLES_DIR
+    os.environ["SKI_PACKAGE_PATH"] = EXAMPLES_DIR
 SKEIN_FILE_TIMEOUT = float(
-    os.environ.get("SKEIN_FILE_TEST_TIMEOUT", "300"))
+    os.environ.get("SKI_FILE_TEST_TIMEOUT", "300"))
 
 
 def _find_native_module():
@@ -153,15 +153,15 @@ def run_skein(name, timeout=None):
 
 TEST_SKIP = {
     item.strip()
-    for item in os.environ.get("SKEIN_TEST_SKIP", "").split(",")
+    for item in os.environ.get("SKI_TEST_SKIP", "").split(",")
     if item.strip()
 }
 TEST_SKIP_PREFIXES = tuple(
     item.strip()
-    for item in os.environ.get("SKEIN_TEST_SKIP_PREFIX", "").split(",")
+    for item in os.environ.get("SKI_TEST_SKIP_PREFIX", "").split(",")
     if item.strip()
 )
-TEST_SKIP_SOURCE = os.environ.get("SKEIN_TEST_SKIP_SOURCE", "")
+TEST_SKIP_SOURCE = os.environ.get("SKI_TEST_SKIP_SOURCE", "")
 
 
 def check(name, source, *, stdout=None, stdout_all=None, stderr=None,
@@ -523,14 +523,14 @@ def check_extended_stdlib():
     check(
         "std env basics",
         "import std;\n"
-        'std.env.set("SKEIN_TEST_ENV", "abc");\n'
-        'std.env.get("SKEIN_TEST_ENV")\n'
-        'std.env.has("SKEIN_TEST_ENV")\n'
-        'std.env.set("SKEIN_TEST_ENV", "changed");\n'
-        'std.env.get("SKEIN_TEST_ENV")\n'
-        'std.env.unset("SKEIN_TEST_ENV");\n'
-        'std.env.has("SKEIN_TEST_ENV")\n'
-        'std.env.get("SKEIN_TEST_ENV", "fallback")\n',
+        'std.env.set("SKI_TEST_ENV", "abc");\n'
+        'std.env.get("SKI_TEST_ENV")\n'
+        'std.env.has("SKI_TEST_ENV")\n'
+        'std.env.set("SKI_TEST_ENV", "changed");\n'
+        'std.env.get("SKI_TEST_ENV")\n'
+        'std.env.unset("SKI_TEST_ENV");\n'
+        'std.env.has("SKI_TEST_ENV")\n'
+        'std.env.get("SKI_TEST_ENV", "fallback")\n',
         stdout_all=["= abc", "= true", "= changed", "= false",
                     "= fallback"],
     )
@@ -540,23 +540,23 @@ def check_extended_stdlib():
             handle.write(
                 "import std;\n"
                 "func main(ctx) {\n"
-                "    let before = std.env.get(\"SKEIN_THREAD_ENV\");\n"
-                "    std.env.set(\"SKEIN_THREAD_ENV\", \"child\");\n"
+                "    let before = std.env.get(\"SKI_THREAD_ENV\");\n"
+                "    std.env.set(\"SKI_THREAD_ENV\", \"child\");\n"
                 "    return {\"before\": before == null ? \"null\" : "
                 "before, \"after\": "
-                "std.env.get(\"SKEIN_THREAD_ENV\")};\n"
+                "std.env.get(\"SKI_THREAD_ENV\")};\n"
                 "}\n"
             )
         check(
             "std env thread isolation",
             "import std;\n"
-            'std.env.set("SKEIN_THREAD_ENV", "parent");\n'
+            'std.env.set("SKI_THREAD_ENV", "parent");\n'
             'let msg = std.thread.Message.from({"x": 1});\n'
             f'let t = std.thread.spawn_script({skein_string(env_worker)}, msg);\n'
             'let r = t.join();\n'
             'std.console.write("child_before=" + r["value"]["before"]);\n'
             'std.console.write("|child_after=" + r["value"]["after"]);\n'
-            'std.console.write("|parent=" + std.env.get("SKEIN_THREAD_ENV"));\n',
+            'std.console.write("|parent=" + std.env.get("SKI_THREAD_ENV"));\n',
             stdout_all=["child_before=parent", "child_after=child",
                         "parent=parent"],
         )
@@ -600,9 +600,9 @@ def check_extended_stdlib():
         with open(spawn_child, "w", encoding="utf-8") as handle:
             handle.write(
                 "import std;\n"
-                "std.console.write_line(\"env=\" + (std.env.get(\"SKEIN_SPAWN_ENV\") "
+                "std.console.write_line(\"env=\" + (std.env.get(\"SKI_SPAWN_ENV\") "
                 "== null ? \"null\" : "
-                "std.env.get(\"SKEIN_SPAWN_ENV\")));\n"
+                "std.env.get(\"SKI_SPAWN_ENV\")));\n"
                 "let cwd = std.string.replace(std.fs.cwd(), \"\\\\\", \"/\");\n"
                 "let want = std.string.replace("
                 "str(std.env.get(\"SKEIN_SPAWN_CWD\")), \"\\\\\", \"/\");\n"
@@ -611,7 +611,7 @@ def check_extended_stdlib():
         check(
             "std process spawn thread env and cwd",
             "import std;\n"
-            'std.env.set("SKEIN_SPAWN_ENV", "from-thread");\n'
+            'std.env.set("SKI_SPAWN_ENV", "from-thread");\n'
             f"std.env.set(\"SKEIN_SPAWN_CWD\", "
             f"{skein_string(cwd_child)});\n"
             f"std.fs.chdir({skein_string(cwd_child)});\n"

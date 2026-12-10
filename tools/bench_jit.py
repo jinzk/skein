@@ -2,7 +2,7 @@
 """Compare the JIT backend against the bytecode VM.
 
 The benchmark scripts warm up in-process and report their own steady-state
-time as `SKEIN_BENCH_MS=`, which excludes process startup and JIT compilation.
+time as `SKI_BENCH_MS=`, which excludes process startup and JIT compilation.
 Each script runs once as an external warm-up, then the median of `--repeats`
 measurements is reported.
 
@@ -34,7 +34,7 @@ BENCHMARKS = [
 ]
 
 
-BENCH_MARKER = "SKEIN_BENCH_MS="
+BENCH_MARKER = "SKI_BENCH_MS="
 
 
 def parse_elapsed(stdout):
@@ -44,16 +44,16 @@ def parse_elapsed(stdout):
                 return int(line[len(BENCH_MARKER):].strip()) / 1000.0
             except ValueError:
                 break
-    raise RuntimeError("benchmark did not report SKEIN_BENCH_MS")
+    raise RuntimeError("benchmark did not report SKI_BENCH_MS")
 
 
 def jit_active(binary):
     """Return True when the binary was built with JIT support and enters it."""
     env = dict(os.environ)
-    env["SKEIN_VM"] = "1"
-    env["SKEIN_JIT"] = "1"
-    env["SKEIN_JIT_THRESHOLD"] = "1"
-    env["SKEIN_JIT_DEBUG"] = "1"
+    env["SKI_VM"] = "1"
+    env["SKI_JIT"] = "1"
+    env["SKI_JIT_THRESHOLD"] = "1"
+    env["SKI_JIT_DEBUG"] = "1"
     proc = subprocess.run(
         [str(binary), str(ROOT / "benchmarks" / "jit_probe.ski")],
         env=env,
@@ -66,9 +66,9 @@ def jit_active(binary):
 
 def run_once(binary, script, jit):
     env = dict(os.environ)
-    env["SKEIN_VM"] = "1"
-    env["SKEIN_JIT"] = "1" if jit else "0"
-    env["SKEIN_JIT_THRESHOLD"] = "1"
+    env["SKI_VM"] = "1"
+    env["SKI_JIT"] = "1" if jit else "0"
+    env["SKI_JIT_THRESHOLD"] = "1"
     proc = subprocess.run(
         [str(binary), str(script)],
         env=env,
@@ -78,7 +78,7 @@ def run_once(binary, script, jit):
     )
     if proc.returncode != 0:
         raise RuntimeError(
-            f"{script.name} with SKEIN_JIT={env['SKEIN_JIT']} failed: "
+            f"{script.name} with SKI_JIT={env['SKI_JIT']} failed: "
             f"{proc.stderr.strip()}"
         )
     return parse_elapsed(proc.stdout)

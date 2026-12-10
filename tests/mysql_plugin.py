@@ -3,7 +3,7 @@
 
 The no-server checks validate the native module ABI itself (load, constants,
 errors, unload) and the source-native module packaging path (`skein get` /
-`skein build` / `std.module.native`).  When SKEIN_TEST_MYSQL_* is set, the
+`ski build` / `std.module.native`).  When SKI_TEST_MYSQL_* is set, the
 wrapper is also exercised against a real MySQL/MariaDB server.
 """
 
@@ -29,11 +29,11 @@ def skein_string(value):
 
 def mysql_env(base=None, with_plugin=True):
     env = dict(os.environ if base is None else base)
-    env.pop("SKEIN_TEST_SKIP", None)
+    env.pop("SKI_TEST_SKIP", None)
     if with_plugin:
-        env["SKEIN_MYSQL_PLUGIN"] = os.path.abspath(PLUGIN)
+        env["SKI_MYSQL_PLUGIN"] = os.path.abspath(PLUGIN)
     else:
-        env.pop("SKEIN_MYSQL_PLUGIN", None)
+        env.pop("SKI_MYSQL_PLUGIN", None)
     return env
 
 
@@ -152,19 +152,19 @@ def test_abi():
 
 def integration_config():
     names = (
-        "SKEIN_TEST_MYSQL_HOST",
-        "SKEIN_TEST_MYSQL_USER",
-        "SKEIN_TEST_MYSQL_PASSWORD",
-        "SKEIN_TEST_MYSQL_DATABASE",
+        "SKI_TEST_MYSQL_HOST",
+        "SKI_TEST_MYSQL_USER",
+        "SKI_TEST_MYSQL_PASSWORD",
+        "SKI_TEST_MYSQL_DATABASE",
     )
     if any(name not in os.environ for name in names):
         return None
     return {
-        "host": os.environ["SKEIN_TEST_MYSQL_HOST"],
-        "user": os.environ["SKEIN_TEST_MYSQL_USER"],
-        "password": os.environ["SKEIN_TEST_MYSQL_PASSWORD"],
-        "database": os.environ["SKEIN_TEST_MYSQL_DATABASE"],
-        "port": int(os.environ.get("SKEIN_TEST_MYSQL_PORT", "3306")),
+        "host": os.environ["SKI_TEST_MYSQL_HOST"],
+        "user": os.environ["SKI_TEST_MYSQL_USER"],
+        "password": os.environ["SKI_TEST_MYSQL_PASSWORD"],
+        "database": os.environ["SKI_TEST_MYSQL_DATABASE"],
+        "port": int(os.environ.get("SKI_TEST_MYSQL_PORT", "3306")),
     }
 
 
@@ -248,7 +248,7 @@ def test_vendored_abi_header():
 
 
 def test_source_module():
-    compiler = os.environ.get("SKEIN_CXX") or (
+    compiler = os.environ.get("SKI_CXX") or (
         shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))
     if not compiler or shutil.which("git") is None:
         print("mysql source module check skipped (git or C++ compiler missing)")
@@ -260,7 +260,7 @@ def test_source_module():
 
         # CMake may discover headers in a non-default include directory.  Add
         # a source-local shim so `skein build` uses the same client headers.
-        include_dir = os.environ.get("SKEIN_TEST_MYSQL_INCLUDE_DIR", "")
+        include_dir = os.environ.get("SKI_TEST_MYSQL_INCLUDE_DIR", "")
         if include_dir:
             shim_dir = os.path.join(repo, "native", "include", "mysql")
             os.makedirs(shim_dir)
@@ -295,12 +295,12 @@ def test_source_module():
         project = os.path.join(root, "project")
         os.makedirs(project)
         env = dict(os.environ)
-        env.pop("SKEIN_TEST_SKIP", None)
-        env.pop("SKEIN_MYSQL_PLUGIN", None)
-        env.pop("SKEIN_ALLOW_NATIVE", None)
-        env["SKEIN_MODULE_URL"] = repo
-        env["SKEINMODCACHE"] = os.path.join(root, "cache")
-        env["SKEIN_CXX"] = compiler
+        env.pop("SKI_TEST_SKIP", None)
+        env.pop("SKI_MYSQL_PLUGIN", None)
+        env.pop("SKI_ALLOW_NATIVE", None)
+        env["SKI_MODULE_URL"] = repo
+        env["SKIMODCACHE"] = os.path.join(root, "cache")
+        env["SKI_CXX"] = compiler
         spec = f"{MODULE_PATH}@{MODULE_TAG}"
 
         def cli(*args, extra=None):
@@ -327,8 +327,8 @@ def test_source_module():
 
         denied = cli(main)
         assert denied.returncode == 1, denied.stdout
-        assert "SKEIN_ALLOW_NATIVE" in denied.stderr, denied.stderr
-        allowed = cli(main, extra={"SKEIN_ALLOW_NATIVE": "1"})
+        assert "SKI_ALLOW_NATIVE" in denied.stderr, denied.stderr
+        allowed = cli(main, extra={"SKI_ALLOW_NATIVE": "1"})
         assert allowed.returncode == 0, allowed.stderr
         assert allowed.stdout.splitlines() == ["0.1.0", "true", "true"], (
             allowed.stdout)
@@ -347,7 +347,7 @@ def main():
         test_integration(config)
         print(f"mysql plugin integration passed for {config['host']}")
     else:
-        print("mysql plugin ABI checks passed (set SKEIN_TEST_MYSQL_* "
+        print("mysql plugin ABI checks passed (set SKI_TEST_MYSQL_* "
               "for database integration)")
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Smoke test for the experimental JIT backend.
 
-Runs the same programs with SKEIN_JIT=0 and SKEIN_JIT=1 and compares stdout,
+Runs the same programs with SKI_JIT=0 and SKI_JIT=1 and compares stdout,
 stderr and exit status.  It only covers the small opcode subset implemented by
 the spike (fib and simple int branches), so it is intentionally independent of
 the full regression suite.
@@ -22,16 +22,16 @@ ROOT = Path(__file__).resolve().parent.parent
 def run(binary, script, jit, threshold="1", debug=False):
     env = dict(os.environ)
     examples = str(ROOT / "examples")
-    existing = env.get("SKEIN_PACKAGE_PATH", "")
-    env["SKEIN_PACKAGE_PATH"] = (
+    existing = env.get("SKI_PACKAGE_PATH", "")
+    env["SKI_PACKAGE_PATH"] = (
         examples + os.pathsep + existing if existing else examples)
-    env["SKEIN_VM"] = "1"
-    env["SKEIN_JIT"] = "1" if jit else "0"
+    env["SKI_VM"] = "1"
+    env["SKI_JIT"] = "1" if jit else "0"
     # The JIT compiles after `jit_hits >= threshold`; 0 would disable it
     # entirely, so use 1 to exercise code generation on the second call.
-    env["SKEIN_JIT_THRESHOLD"] = threshold
+    env["SKI_JIT_THRESHOLD"] = threshold
     if debug:
-        env["SKEIN_JIT_DEBUG"] = "1"
+        env["SKI_JIT_DEBUG"] = "1"
     proc = subprocess.run(
         [str(binary), str(script)],
         env=env,
@@ -46,7 +46,7 @@ def normalize_output(text):
     """Drop the self-reported timing line so VM/JIT outputs stay comparable."""
     return "\n".join(
         line for line in text.splitlines()
-        if not line.startswith("SKEIN_BENCH_MS=")
+        if not line.startswith("SKI_BENCH_MS=")
     )
 
 
@@ -69,10 +69,10 @@ def check_jit_interrupt(binary, script, fn_name):
     if sys.platform == "win32":
         return True
     env = dict(os.environ)
-    env["SKEIN_VM"] = "1"
-    env["SKEIN_JIT"] = "1"
-    env["SKEIN_JIT_THRESHOLD"] = "0"
-    env["SKEIN_JIT_DEBUG"] = "1"
+    env["SKI_VM"] = "1"
+    env["SKI_JIT"] = "1"
+    env["SKI_JIT_THRESHOLD"] = "0"
+    env["SKI_JIT_DEBUG"] = "1"
     proc = subprocess.Popen(
         [str(binary), str(script)],
         env=env,
@@ -516,10 +516,10 @@ def main():
         ok &= compare(binary, "loop-first-call", loop_first, threshold="100")
         loop_env = dict(os.environ)
         loop_env.update({
-            "SKEIN_VM": "1",
-            "SKEIN_JIT": "1",
-            "SKEIN_JIT_THRESHOLD": "100",
-            "SKEIN_JIT_DEBUG": "1",
+            "SKI_VM": "1",
+            "SKI_JIT": "1",
+            "SKI_JIT_THRESHOLD": "100",
+            "SKI_JIT_DEBUG": "1",
         })
         proc = subprocess.run(
             [str(binary), str(loop_first)],
@@ -539,14 +539,14 @@ def main():
                 file=sys.stderr,
             )
             ok = False
-        loop_env["SKEIN_JIT_LOOPS"] = "0"
+        loop_env["SKI_JIT_LOOPS"] = "0"
         proc = subprocess.run(
             [str(binary), str(loop_first)],
             env=loop_env, text=True, capture_output=True, timeout=120,
         )
         if proc.returncode != 0 or "[jit] enter count" in proc.stderr:
             print(
-                "jit smoke: SKEIN_JIT_LOOPS=0 did not disable loop entry",
+                "jit smoke: SKI_JIT_LOOPS=0 did not disable loop entry",
                 file=sys.stderr,
             )
             print(f"  rc={proc.returncode} err={proc.stderr!r}",
@@ -1170,8 +1170,8 @@ def main():
         )
         ok &= check_jit_interrupt(binary, interrupt_tail, "spin")
 
-    # Default-on: without SKEIN_JIT in the environment the JIT must run.
-    # SKEIN_JIT=0 remains the kill switch.
+    # Default-on: without SKI_JIT in the environment the JIT must run.
+    # SKI_JIT=0 remains the kill switch.
     with tempfile.TemporaryDirectory(prefix="skein-jit-default-") as tmp:
         default_probe = Path(tmp) / "default_probe.ski"
         default_probe.write_text(
@@ -1183,10 +1183,10 @@ def main():
             encoding="utf-8",
         )
         default_env = dict(os.environ)
-        default_env["SKEIN_VM"] = "1"
-        default_env.pop("SKEIN_JIT", None)
-        default_env["SKEIN_JIT_THRESHOLD"] = "1"
-        default_env["SKEIN_JIT_DEBUG"] = "1"
+        default_env["SKI_VM"] = "1"
+        default_env.pop("SKI_JIT", None)
+        default_env["SKI_JIT_THRESHOLD"] = "1"
+        default_env["SKI_JIT_DEBUG"] = "1"
         proc = subprocess.run(
             [str(binary), str(default_probe)],
             env=default_env, text=True, capture_output=True, timeout=120)
@@ -1195,12 +1195,12 @@ def main():
             print(f"  rc={proc.returncode} err={proc.stderr!r}", file=sys.stderr)
             ok = False
 
-        default_env["SKEIN_JIT"] = "0"
+        default_env["SKI_JIT"] = "0"
         proc = subprocess.run(
             [str(binary), str(default_probe)],
             env=default_env, text=True, capture_output=True, timeout=120)
         if proc.returncode != 0 or "[jit]" in proc.stderr:
-            print("jit smoke: SKEIN_JIT=0 did not disable the JIT",
+            print("jit smoke: SKI_JIT=0 did not disable the JIT",
                   file=sys.stderr)
             print(f"  rc={proc.returncode} err={proc.stderr!r}", file=sys.stderr)
             ok = False

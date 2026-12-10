@@ -126,7 +126,7 @@ thread_local bool vm_trace_initialized = false;
 
 int vm_max_depth() {
     if (vm_max_depth_state < 0) {
-        const char *value = std::getenv("SKEIN_VM_MAX_DEPTH");
+        const char *value = std::getenv("SKI_VM_MAX_DEPTH");
         int parsed = value ? std::atoi(value) : 0;
         vm_max_depth_state = parsed > 0 ? parsed : 1000;
     }
@@ -162,21 +162,21 @@ thread_local int vm_slot_pool_state = -1;
 bool vm_param_pool_enabled() {
     if (vm_param_pool_state < 0)
         vm_param_pool_state =
-            read_bool_env("SKEIN_VM_PARAM_POOL", true) ? 1 : 0;
+            read_bool_env("SKI_VM_PARAM_POOL", true) ? 1 : 0;
     return vm_param_pool_state != 0;
 }
 
 bool vm_slot_pool_enabled() {
     if (vm_slot_pool_state < 0)
         vm_slot_pool_state =
-            read_bool_env("SKEIN_VM_SLOT_POOL", true) ? 1 : 0;
+            read_bool_env("SKI_VM_SLOT_POOL", true) ? 1 : 0;
     return vm_slot_pool_state != 0;
 }
 
 
 void ensure_stats_flags() {
     if (vm_stats_state < 0)
-        vm_stats_state = read_bool_env("SKEIN_VM_STATS", false) ? 1 : 0;
+        vm_stats_state = read_bool_env("SKI_VM_STATS", false) ? 1 : 0;
     vm_stats_enabled = vm_stats_state != 0;
 }
 
@@ -186,10 +186,10 @@ void ensure_runtime_flags() {
     vm_enabled_state = 1;
 #else
     if (vm_enabled_state < 0)
-        vm_enabled_state = read_bool_env("SKEIN_VM", true) ? 1 : 0;
+        vm_enabled_state = read_bool_env("SKI_VM", true) ? 1 : 0;
 #endif
     if (!vm_trace_initialized) {
-        vm_trace_state = read_bool_env("SKEIN_VM_TRACE", false);
+        vm_trace_state = read_bool_env("SKI_VM_TRACE", false);
         vm_trace_initialized = true;
     }
 }
@@ -6424,7 +6424,7 @@ void skein_vm_stats_report() {
     std::lock_guard<std::mutex> lock(vm_stats_total_mutex);
     const vm_stats_data &stats = vm_stats_total;
     std::string coverage_path;
-    if (platform_get_env("SKEIN_VM_COVERAGE_FILE", coverage_path) &&
+    if (platform_get_env("SKI_VM_COVERAGE_FILE", coverage_path) &&
         !coverage_path.empty()) {
         FILE *out = platform_open_file(coverage_path, "a");
         if (out) {
@@ -6441,7 +6441,7 @@ void skein_vm_stats_report() {
     }
     if (!enabled)
         return;
-    if (read_bool_env("SKEIN_VM_STATS_QUIET", false))
+    if (read_bool_env("SKI_VM_STATS_QUIET", false))
         return;
     std::fprintf(stderr,
                  "[vm-stats] statements compiled=%llu fallback=%llu\n",

@@ -296,9 +296,9 @@ EXPECTED = [
 
 def run(extra):
     env = os.environ.copy()
-    env["SKEIN_VM"] = "1"
-    env["SKEIN_GC_STRESS"] = "1"
-    env["SKEIN_TEST_TIMEOUT"] = "180"
+    env["SKI_VM"] = "1"
+    env["SKI_GC_STRESS"] = "1"
+    env["SKI_TEST_TIMEOUT"] = "180"
     env.update(extra)
     return subprocess.run(
         [BIN],
@@ -324,8 +324,8 @@ def check(proc, label):
     return True
 
 
-proc = run({"SKEIN_JIT": "0"})
+proc = run({"SKI_JIT": "0"})
 ok = check(proc, "vm-stress")
-proc = run({"SKEIN_JIT": "1", "SKEIN_JIT_THRESHOLD": "1"})
+proc = run({"SKI_JIT": "1", "SKI_JIT_THRESHOLD": "1"})
 ok = check(proc, "jit-stress") and ok
 sys.exit(0 if ok else 1)

@@ -37,7 +37,7 @@ namespace {
 namespace json = skein::lsp::json;
 
 int lsp_debounce_ms() {
-    const char *raw = std::getenv("SKEIN_LSP_DEBOUNCE_MS");
+    const char *raw = std::getenv("SKI_LSP_DEBOUNCE_MS");
     if (!raw || !*raw)
         return 75;
     char *end = nullptr;

@@ -1,9 +1,9 @@
 // Minimal custom TLS echo server using std.net / std.tls / std.io.
-// Requires SKEIN_TLS_CERT and SKEIN_TLS_KEY (PEM files). Serves one connection.
+// Requires SKI_TLS_CERT and SKI_TLS_KEY (PEM files). Serves one connection.
 import std;
 
-let cert = std.env.get("SKEIN_TLS_CERT", "cert.pem");
-let key = std.env.get("SKEIN_TLS_KEY", "key.pem");
+let cert = std.env.get("SKI_TLS_CERT", "cert.pem");
+let key = std.env.get("SKI_TLS_KEY", "key.pem");
 
 let listener = std.net.tcp_listen("127.0.0.1", 0);
 std.console.write_line(str(std.net.local_addr(listener)["port"]));

@@ -18,7 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-TIMEOUT = float(os.environ.get("SKEIN_TEST_TIMEOUT", "60"))
+TIMEOUT = float(os.environ.get("SKI_TEST_TIMEOUT", "60"))
 
 
 def case(name, source, extra_env=None, expect_debug=None):
@@ -101,7 +101,7 @@ CASES = [
         "  std.console.write_line(str(make(i)));\n"
         "  i = i + 1;\n"
         "}\n",
-        extra_env={"SKEIN_GC_STRESS": "1"},
+        extra_env={"SKI_GC_STRESS": "1"},
         expect_debug="[jit] enter make",
     ),
     case(
@@ -410,12 +410,12 @@ CASES = [
 
 def run(binary, script, jit, extra_env, debug=False):
     env = dict(os.environ)
-    env["SKEIN_VM"] = "1"
-    env["SKEIN_JIT"] = "1" if jit else "0"
-    env["SKEIN_JIT_THRESHOLD"] = "0"
+    env["SKI_VM"] = "1"
+    env["SKI_JIT"] = "1" if jit else "0"
+    env["SKI_JIT_THRESHOLD"] = "0"
     env.update(extra_env)
     if debug:
-        env["SKEIN_JIT_DEBUG"] = "1"
+        env["SKI_JIT_DEBUG"] = "1"
     return subprocess.run(
         [str(binary), str(script)],
         env=env,

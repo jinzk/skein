@@ -302,7 +302,7 @@ skein_status module_init(skein_context *ctx, const skein_api *api) {
 
 void module_fini(skein_context *ctx) {
     (void)ctx;
-    const char *path = std::getenv("SKEIN_TEST_FINI_FILE");
+    const char *path = std::getenv("SKI_TEST_FINI_FILE");
     if (!path || !*path)
         return;
     FILE *file = std::fopen(path, "w");

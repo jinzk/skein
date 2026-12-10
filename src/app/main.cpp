@@ -122,13 +122,13 @@ int main(int argc, char **argv) {
     skein::startup_profile::mark("platform_init");
 
     skein::typecheck::Mode typecheck_mode = skein::typecheck::Mode::Warn;
-    if (const char *env_mode = std::getenv("SKEIN_TYPECHECK")) {
+    if (const char *env_mode = std::getenv("SKI_TYPECHECK")) {
         skein::typecheck::Mode parsed;
         if (skein::typecheck::parse_mode(env_mode, parsed))
             typecheck_mode = parsed;
         else
             std::fprintf(stderr,
-                         "ski: invalid SKEIN_TYPECHECK value '%s'; "
+                         "ski: invalid SKI_TYPECHECK value '%s'; "
                          "using warn\n",
                          env_mode);
     }

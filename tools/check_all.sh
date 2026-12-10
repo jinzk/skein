@@ -96,7 +96,7 @@ fi
 
 # Keep fiber stacks large enough for sanitizer frames, and make the override
 # visible to the generator/async test paths.
-export SKEIN_FIBER_STACK_KB="${SKEIN_FIBER_STACK_KB:-8192}"
+export SKI_FIBER_STACK_KB="${SKI_FIBER_STACK_KB:-8192}"
 
 step() {
     printf '\n==> %s\n' "$1"
@@ -144,7 +144,7 @@ build "$DEBUG_DIR" --target runtime_link_test
 "$DEBUG_DIR/runtime_link_test"
 
 step "Debug tests (benchmarks are covered by Release)"
-SKEIN_TEST_TIMEOUT=120 test_dir "$DEBUG_DIR" -E \
+SKI_TEST_TIMEOUT=120 test_dir "$DEBUG_DIR" -E \
     'vm_bench_test|container_bench_test|thread_bench_test'
 
 step "VM fallback regression"
@@ -155,7 +155,7 @@ fi
 python3 tools/check_vm_fallback.py --bin "$DEBUG_BIN" --check
 
 step "Toolchain tests (lint / fmt / LSP)"
-SKEIN_TEST_TIMEOUT=120 test_dir "$DEBUG_DIR" -L tools
+SKI_TEST_TIMEOUT=120 test_dir "$DEBUG_DIR" -L tools
 
 step "Docs / boundary / whitespace checks"
 python3 tools/check_docs_sync.py
@@ -198,7 +198,7 @@ if [[ "$RUN_VM_ONLY" == "1" ]]; then
     build "$VM_ONLY_DIR"
 
     step "VM-only tests"
-    SKEIN_TEST_TIMEOUT=120 test_dir "$VM_ONLY_DIR" -E \
+    SKI_TEST_TIMEOUT=120 test_dir "$VM_ONLY_DIR" -E \
         'vm_bench_test|container_bench_test|thread_bench_test'
 fi
 
@@ -210,7 +210,7 @@ if [[ "$RUN_GLIBCXX_DEBUG" == "1" ]]; then
     build "$GLIBCXX_DIR"
 
     step "-D_GLIBCXX_DEBUG core tests"
-    SKEIN_TEST_TIMEOUT=120 test_dir "$GLIBCXX_DIR" -R \
+    SKI_TEST_TIMEOUT=120 test_dir "$GLIBCXX_DIR" -R \
         'runtime_link_test|bytecode_verifier_test|skein_tests|skein_vm_tests'
 fi
 

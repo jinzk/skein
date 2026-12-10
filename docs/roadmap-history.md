@@ -226,7 +226,7 @@ GraphQL、完整 ORM、OAuth 第三方登录。
    - 显式 `--all` 才删除
    - 同步清理 native `.build` 产物
 5. 锁超时与等待诊断（已完成）：
-   - `SKEIN_LOCK_TIMEOUT_MS`
+   - `SKI_LOCK_TIMEOUT_MS`
    - 等待提示和超时错误
 6. Linux/macOS `flock` 并发测试（Linux 通过 WSL 全量 35/35；macOS 暂缓）
 
@@ -243,7 +243,7 @@ GraphQL、完整 ORM、OAuth 第三方登录。
 
 当前状态：
 
-- JIT 运行时默认启用；`SKEIN_JIT=0` 可完全关闭
+- JIT 运行时默认启用；`SKI_JIT=0` 可完全关闭
 - 测试基线：Windows JIT 35/35、Windows 非 JIT 33/33、WSL 35/35，0 警告
 - JIT 覆盖率与性能工作自 2026-11-20 起冻结，遇到具体场景再重启
 - 已完成：帧分配 / 热点 opcode、GC root 审计、字符串增量拼接、
@@ -276,7 +276,7 @@ moving / compacting GC 不引入：
 重启时先量化再写代码：
 
 ```bash
-SKEIN_VM_STATS=1 SKEIN_JIT_DEBUG=1 ./build/skein <script>
+SKI_VM_STATS=1 SKI_JIT_DEBUG=1 ./build/skein <script>
 ```
 
 关注 `[vm-stats] jit compiled/declined`、`jit declines` 原因、
@@ -294,7 +294,7 @@ SKEIN_VM_STATS=1 SKEIN_JIT_DEBUG=1 ./build/skein <script>
 
 验收：
 
-- `SKEIN_GC_STRESS` 下无漏根
+- `SKI_GC_STRESS` 下无漏根
 - JIT/VM 差分测试稳定
 - 有明确性能回归门槛
 
@@ -438,7 +438,7 @@ GC 接入（已实现）：
 - sweep 未标记 `ref_object` 时先断开其普通值字段，再 `freeval()`，最后递增
   generation 使弱引用失效；
 - 触发条件在现有语句数 / scope 增长阈值之外增加 ref 分配计数；
-  `SKEIN_GC_STRESS` 覆盖该路径；
+  `SKI_GC_STRESS` 覆盖该路径；
 - 已确认 `ref` / `weak` 不可跨线程发送：ref heap 严格线程本地，不做共享
   ref heap、跨线程 GC root、锁或 generation 迁移；
 - 跨线程唯一入口是 channel；在 `thread_channel.cpp` 的
@@ -460,14 +460,14 @@ GC 接入（已实现）：
    与 channel payload 拒绝~~（已完成）；
 5. 验收：强引用环可被回收，weak 在目标释放后升级为 `null`，普通值环仍
    被拒绝，channel 发送 `ref` / weak（含嵌套）报错且 snapshot 可发送，
-   `SKEIN_GC_STRESS` 无漏根，JIT/VM 差分与语言核心测试稳定。
+   `SKI_GC_STRESS` 无漏根，JIT/VM 差分与语言核心测试稳定。
 
 阶段 2 验收已通过：结构化签名匹配、默认方法覆盖与冲突、`is Proto`、
 `std.meta.protocols` / `implements`，以及 AST/VM/JIT 与线程 transfer 差分均稳定。
 
 阶段 3 验收已通过：`ref` 别名与替换、ref 方法、proto 转发、`?.`、
 强环 sweep / weak 失效、普通值环拒绝、channel 嵌套拒绝与 snapshot 发送，
-在 AST / VM / JIT 与 `SKEIN_GC_STRESS` 下一致。
+在 AST / VM / JIT 与 `SKI_GC_STRESS` 下一致。
 
 ### 2.7 Channel 模型调整（M8；阶段 1 已完成）
 
@@ -739,18 +739,18 @@ REPL / LSP 体验统一（M2，已完成）：
 - 长行水平滚动
 - 运算符/逗号 continuation 缩进
 - LSP incremental sync / debounce
-- resolution-only import 校验（基于 `skein.mod` + 缓存 manifest）
+- resolution-only import 校验（基于 `ski.mod` + 缓存 manifest）
 
 ### 3.3 包管理
 
-- `skein.mod` / `skein.sum`
+- `ski.mod` / `ski.sum`
 - `skein get` / `skein build`
 - MVS、菱形依赖、`/vN`
 - checksum 硬校验、`--force`
 - 项目锁、缓存锁、模块锁
 - `mod clean` / `mod verify` / `mod download` / `mod tidy`
 - `get --offline`
-- 原子写入 `skein.mod` / `skein.sum`
+- 原子写入 `ski.mod` / `ski.sum`
 - 运行时模块加载持有缓存共享锁
 
 ### 3.4 数据库、缓存与 KV
@@ -770,29 +770,29 @@ REPL / LSP 体验统一（M2，已完成）：
   - Session store 与限流共享 store 已接入；默认仍是进程内 store
   - Redis 8.0 集成覆盖协议、二进制值、TTL、NX/XX、AUTH；Valkey 使用同一
     RESP2 协议，独立 CI 服务按需补
-  - 默认测试在未设置 `SKEIN_TEST_REDIS_DSN` 时跳过外部服务，集成测试
+  - 默认测试在未设置 `SKI_TEST_REDIS_DSN` 时跳过外部服务，集成测试
     显式启用
 - `std.kv`：SQLite 单文件、BLOB key/value、prefix scan、count / clear
 
 ### 3.5 JIT / VM / Native 基线
 
 - baseline JIT、Win64 ABI、GC root map 第一版
-- `SKEIN_GC_STRESS`、尾调用 trampoline
-- benchmark 改为进程内稳态计时（`SKEIN_BENCH_MS`），排除启动和 JIT 编译
+- `SKI_GC_STRESS`、尾调用 trampoline
+- benchmark 改为进程内稳态计时（`SKI_BENCH_MS`），排除启动和 JIT 编译
 - 函数调用帧不再复制函数名/源路径（改为 intern 指针）
 - JIT 在 Linux 与 Windows 上收益一致（fib 约 5x，overall 1.5–3.5x）
 - `obj.method(args)` 使用 `CALL_METHOD` 快路径，VM 的 method 调用已快于 AST
 - `std.list.builder` / `std.string.builder`，以及
   `xs = std.list.append(xs, v)` 的 COW 原地增长
-- JIT 运行时默认启用；`SKEIN_JIT_TOP_LEVEL=0` 关闭顶层语句 JIT；
-  `SKEIN_JIT_THRESHOLD` 默认 100 次调用
-- 含回边（循环）的函数在首次调用即编译；`SKEIN_JIT_LOOPS=0` 可关闭
+- JIT 运行时默认启用；`SKI_JIT_TOP_LEVEL=0` 关闭顶层语句 JIT；
+  `SKI_JIT_THRESHOLD` 默认 100 次调用
+- 含回边（循环）的函数在首次调用即编译；`SKI_JIT_LOOPS=0` 可关闭
 - JIT 支持闭包 / upvalue、名字模式局部变量、`for-in` 迭代器、enum、
   `fail`、`on error` handler、`defer`、常规顶层语句（`IMPORT` /
   `BIND_FUNC` / 循环 / 调用）、builtin 回调（map/filter/sort/reduce/
   compose/task）；顶层声明与 handler + defer 组合仍回退 VM
 - `std.ffi`、plugin async ABI v2、source-native module MVP、
-  `SKEIN_ALLOW_NATIVE`；check-only 模式下禁止加载/执行 native
+  `SKI_ALLOW_NATIVE`；check-only 模式下禁止加载/执行 native
 
 ### 3.6 热点 opcode / frame 分配（已完成）
 
@@ -832,7 +832,7 @@ VM 现在在所有 `bench_vm` 用例上都快于 AST（VM/AST ratio 0.36–0.90�
 测试补充：`tests/cases/runtime.py` 增加循环块作用域遮蔽、`for` 循环变量
 遮蔽、嵌套闭包参数按调用捕获。
 
-已知（既有问题，不在测试矩阵内）：`SKEIN_VM_SLOT_POOL=0` 与嵌套闭包组合时
+已知（既有问题，不在测试矩阵内）：`SKI_VM_SLOT_POOL=0` 与嵌套闭包组合时
 VM 会丢失全局定义；该开关仅用于对比调试，默认路径不受影响。
 
 ### 3.7 GC root 边界审计（已完成）
@@ -884,7 +884,7 @@ VM 会丢失全局定义；该开关仅用于对比调试，默认路径不受�
 验证：
 
 - `tests/test_gc_roots.cpp`：guard 存在时闭包 scope 存活，guard 销毁后可回收
-- `tests/gc_stress.py`：在 `SKEIN_GC_STRESS=1` 下覆盖 map/filter/reduce/
+- `tests/gc_stress.py`：在 `SKI_GC_STRESS=1` 下覆盖 map/filter/reduce/
   unique_by/sort/top_k/group_by/compose/capture、lazy iterator 与 generator
   实参、`list_builder` / `db.pool` 的 C++ owner 与脱离 owner 的 native
   method，VM 与 JIT 各跑一遍
@@ -955,7 +955,7 @@ std.string.builder          29 ms
 
 ### 3.9 启动解析优化（已完成）
 
-已完成：`SKEIN_STARTUP_STATS` + `tools/startup_profile.py`、去掉
+已完成：`SKI_STARTUP_STATS` + `tools/startup_profile.py`、去掉
 `tmpfile()`、跳过内嵌 std 包类型检查、避免入口目录的 eager
 `weakly_canonical()`、AST arena 和内存输入 fast path。Windows
 RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
@@ -970,7 +970,7 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
      `ast_node_free()` 归还，节点不再逐次 `malloc` / `free`
    - 块来自进程级 64 KiB chunk，按线程 free list 复用；chunk 保持到进程
      退出，以支持跨线程释放且不需要每次加锁
-   - `SKEIN_AST_ARENA=0` 可回退到逐节点 `malloc`，用于排查
+   - `SKI_AST_ARENA=0` 可回退到逐节点 `malloc`，用于排查
    - 实测（Windows RelWithDebInfo，60 次中位数）：`parse std.web`
      0.83 → 0.80 ms，`parse std.auth` 0.94 → 0.89 ms，
      `parse std.cache` 0.92 → 0.86 ms；整体 `main()` 下降约 0.03–0.06 ms
@@ -1002,7 +1002,7 @@ RelWithDebInfo 下空脚本 `main()` 约 0.4 ms，`import std` 约 0.85 ms，
   的 `watch` 重载均已落地。格式扩展不在本轮范围：TOML / YAML / INI
   未来通过注册式 format handler 按需接入，XML 单列为独立计划。
 
-- `SKEIN_JIT` 运行时默认开启（JIT 构建）；`SKEIN_JIT=0` 保留 kill switch。
+- `SKI_JIT` 运行时默认开启（JIT 构建）；`SKI_JIT=0` 保留 kill switch。
 - pair/tuple 字面量要求 `(a, b)`，可用于 let/const、函数参数和 match；
   运行时校验不可变性与 arity。`[a, b]` 保持宽松的依据是结构化读取：
   它只按位置读取元素并创建新绑定，不改写源 tuple；因此
@@ -1186,7 +1186,7 @@ Web 服务与数据层（JSON API、`std.cache`）：
 ./build/skein tools/bench_vm.ski --bin ./build/skein
 
 # JIT 开关对比（JIT 构建）
-SKEIN_JIT=0 ./build/skein benchmarks/fib_bench.ski
+SKI_JIT=0 ./build/skein benchmarks/fib_bench.ski
 ./build/skein benchmarks/fib_bench.ski
 
 # 容器增长与线程吞吐
@@ -1200,7 +1200,7 @@ python3 tools/startup_profile.py --bin ./build/skein --runs 12
 JIT 重启前先量化：
 
 ```bash
-SKEIN_VM_STATS=1 SKEIN_JIT_DEBUG=1 ./build/skein <script>
+SKI_VM_STATS=1 SKI_JIT_DEBUG=1 ./build/skein <script>
 ```
 
 固定基线（JIT 冻结时）：

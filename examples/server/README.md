@@ -27,7 +27,7 @@ std.ipc       POSIX shared counters
 需要 PEM 证书：
 
 ```bash
-SKEIN_TLS_CERT=cert.pem SKEIN_TLS_KEY=key.pem \
+SKI_TLS_CERT=cert.pem SKI_TLS_KEY=key.pem \
   ./build/ski examples/server/custom_tls_echo.ski
 ```
 
@@ -68,9 +68,9 @@ Fiber-only 自定义协议，通过 `std.server.register_protocol` 接入：
 POSIX-only 跨进程共享计数：
 
 ```bash
-SKEIN_SHARED_STATE=/tmp/demo.state \
+SKI_SHARED_STATE=/tmp/demo.state \
   ./build/ski examples/server/shared_counter.ski
-SKEIN_SHARED_STATE=/tmp/demo.state \
+SKI_SHARED_STATE=/tmp/demo.state \
   ./build/ski examples/server/shared_counter.ski
 ```
 

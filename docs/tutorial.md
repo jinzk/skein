@@ -141,11 +141,11 @@ if (name == null) {
 - `print` 不会自动补换行；REPL 会在下一轮提示符前按需补换行，避免提示符紧跟在无换行输出后面。脚本模式的输出字节不受影响；
 - POSIX 终端和 Windows 控制台都支持方向键、Home/End、Delete、Ctrl-A/E/K/U/W、Ctrl-L；
 - 支持上下方向键浏览历史；
-- 历史默认保存到 `~/.skein_history`，可用 `SKEIN_HISTORY` 指定路径；
+- 历史默认保存到 `~/.ski_history`，可用 `SKI_HISTORY` 指定路径；
 - Tab 补全支持语言关键字、REPL 命令、当前全局符号和 `std.*`；多个候选时会在输入行下方弹出候选窗（分栏显示）并扩展公共前缀；
 - 多行输入会按当前语法层级自动缩进；行尾是运算符、逗号或 `.` 时额外缩进一级；行首输入 `}`、`)` 或 `]` 时自动回退一级；
 - 输入行支持词法高亮：关键字、字符串、注释、数字和 REPL 命令；
-- 高亮默认只在 stdin/stdout 都是终端时开启；`SKEIN_REPL_COLOR=always|auto|never` 可覆盖，设置 `NO_COLOR` 可强制关闭；
+- 高亮默认只在 stdin/stdout 都是终端时开启；`SKI_REPL_COLOR=always|auto|never` 可覆盖，设置 `NO_COLOR` 可强制关闭；
 - 当前补全覆盖关键字、REPL 命令、全局符号、`std.*`、struct / enum variant 字段和 `:load` 文件路径；长行编辑使用水平滚动；
 - 补全候选窗随终端宽度分栏，最多显示 6 行，超出时给出剩余数量；`↑` / `↓` 或 `Ctrl-P` / `Ctrl-N` 切换候选，`Tab` 接受当前候选，`Esc` / `Ctrl-G` 关闭弹窗；回车会先关闭弹窗再提交输入；
 - `Ctrl-C` 取消当前输入，或中断正在执行的程序；
@@ -279,7 +279,7 @@ a              // [9, 2]
 
 不可变标量 `const`（`int` / `float` / `bool` / `string` / `char` / `byte` /
 `null`）在同一个编译单元内可参与编译期常量折叠；不改变运行时语义，可用
-`SKEIN_NO_CONST_PROP=1` 关闭。
+`SKI_NO_CONST_PROP=1` 关闭。
 
 #### 类型标注
 
@@ -349,12 +349,12 @@ let first = (raw as list[int])[0];  // 对 cast 结果取下标要加括号
 - 用户类型可以作为参数，例如 `list[Point]`；`list` 仍然表示无元素约束；
 - 检查初始化（字面量、`from_list`、构造字段、函数参数、默认值）和插入（下标赋值、`append`、`+=`、`set.add`、`push`、`merge`）；
 - 运行时只检查外层容器类型，不扫描元素；动态路径仍可通过 `any` 绕过；
-- 模式：`SKEIN_TYPECHECK=off|loose|warn|strict` 或 `--typecheck=...`，默认 `warn`；
+- 模式：`SKI_TYPECHECK=off|loose|warn|strict` 或 `--typecheck=...`，默认 `warn`；
   - `loose` 只报确定冲突；
   - `warn` 额外对隐式 `any -> 容器[T]` 发 warning；
   - `strict` 把该 warning 提升为 error；
 - 内嵌在解释器里的 std 包启动时不做类型检查（它们由构建和测试覆盖）；
-  设置 `SKEIN_TYPECHECK_EMBEDDED=1` 可以恢复检查，用于验证标准库源码；
+  设置 `SKI_TYPECHECK_EMBEDDED=1` 可以恢复检查，用于验证标准库源码；
 - `as` 只改变静态类型，运行时是恒等操作，不做转换；确定的元素冲突仍然报错；
 - `as` 不能作为赋值目标；`x is list[int]` 和模式中的泛型参数会被拒绝；
 - 函数和方法调用会检查显式参数类型；方法还要求接收者有静态类型；
@@ -3563,9 +3563,9 @@ import {parse} from "github.com/acme/util/json";
 
 - `import aa.bb` 的普通包基准是主脚本目录；
 - `import @aa.bb` 只从项目根解析；
-- 项目根优先通过从主脚本目录向上查找 `skein.mod` 确定，其次兼容 `.skeinroot`；都没有时使用主脚本目录；
+- 项目根优先通过从主脚本目录向上查找 `ski.mod` 确定，其次兼容 `.skiroot`；都没有时使用主脚本目录；
 - `project_root` 惰性解析：单文件脚本、只 import `std`、只 import module 时不需要；
-- `-I` / `SKEIN_PACKAGE_PATH` 只作为 module 搜索路径，不解析普通文件包；
+- `-I` / `SKI_PACKAGE_PATH` 只作为 module 搜索路径，不解析普通文件包；
 - 普通文件包必须在 `project_root` 内；外部复用请组织成 module；
 - module 内相对 import 不能越过 module root；
 - 裸 `std` 是内置标准库；`.std`、`..std`、`@std` 按文件系统包路径解析；
@@ -3597,36 +3597,36 @@ ski mod init github.com/acme/myapp
 ski get github.com/acme/util@v1.2.3
 ```
 
-`get` 通过 git 克隆仓库 tag，遍历所有依赖的 `skein.mod` 并用 MVS 选出每个 module path 的最高 semver 版本，然后写回主项目 `skein.mod`（非直接依赖标记为 `// indirect`）与 `skein.sum` 的 `h1:` 校验和；不写版本时选择最高的 semver tag。不兼容的 major 版本使用 `/vN` 路径并存，例如 `example.com/c` 与 `example.com/c/v2` 是两个独立 module。缓存默认在 `~/.skein/mod`（Windows 为 `%LOCALAPPDATA%\skein\mod`），可用 `SKEINMODCACHE` 覆盖。运行时按最长 `require` 前缀解析路径并校验缓存；缺少依赖或校验失败会直接报错，不会隐式下载。`lint`、`fmt`、`lsp` 也不下载或执行外部包。
+`get` 通过 git 克隆仓库 tag，遍历所有依赖的 `ski.mod` 并用 MVS 选出每个 module path 的最高 semver 版本，然后写回主项目 `ski.mod`（非直接依赖标记为 `// indirect`）与 `ski.sum` 的 `h1:` 校验和；不写版本时选择最高的 semver tag。不兼容的 major 版本使用 `/vN` 路径并存，例如 `example.com/c` 与 `example.com/c/v2` 是两个独立 module。缓存默认在 `~/.ski/mod`（Windows 为 `%LOCALAPPDATA%\ski\mod`），可用 `SKIMODCACHE` 覆盖。运行时按最长 `require` 前缀解析路径并校验缓存；缺少依赖或校验失败会直接报错，不会隐式下载。`lint`、`fmt`、`lsp` 也不下载或执行外部包。
 
-`skein.sum` 是校验和的唯一信任根：`ski get` **不会**在校验失败时静默重新下载并改写它。缓存内容与 `skein.sum` 不一致、或已有校验和但缓存未下载而新下载内容不匹配，都会硬失败；只有显式 `ski get --force <module>@<version>` 才会在已有校验和时刷新缓存并重写对应校验和。缓存存在但当前项目没有校验和时不会直接信任它，而是重新下载并写入新的 `h1:`。
+`ski.sum` 是校验和的唯一信任根：`ski get` **不会**在校验失败时静默重新下载并改写它。缓存内容与 `ski.sum` 不一致、或已有校验和但缓存未下载而新下载内容不匹配，都会硬失败；只有显式 `ski get --force <module>@<version>` 才会在已有校验和时刷新缓存并重写对应校验和。缓存存在但当前项目没有校验和时不会直接信任它，而是重新下载并写入新的 `h1:`。
 
-网络不可达时可用 `SKEIN_MODULE_URL` 把模块改写到镜像。它既支持单个 URL，也支持 `path=url,path=url` 映射；两种形式都支持 `{path}` 和 `{version}` 模板，例如：
+网络不可达时可用 `SKI_MODULE_URL` 把模块改写到镜像。它既支持单个 URL，也支持 `path=url,path=url` 映射；两种形式都支持 `{path}` 和 `{version}` 模板，例如：
 
 ```text
-SKEIN_MODULE_URL=https://mirror.example/skein/{path}
-SKEIN_MODULE_URL=github.com/acme/util=https://mirror.example/acme/util,example.test/x=https://mirror.example/x
+SKI_MODULE_URL=https://mirror.example/skein/{path}
+SKI_MODULE_URL=github.com/acme/util=https://mirror.example/acme/util,example.test/x=https://mirror.example/x
 ```
 
-`{version}` 在 `@latest` 的 tag 列举阶段不可用，会直接报错并要求显式版本。模板只解决“从哪里拉取”，完整性仍由 `skein.sum` 校验。
+`{version}` 在 `@latest` 的 tag 列举阶段不可用，会直接报错并要求显式版本。模板只解决“从哪里拉取”，完整性仍由 `ski.sum` 校验。
 
-并发操作通过多层文件锁协调：`ski get` 持有项目级独占锁 `<project>/.skein/lock`，`ski build` 持有项目共享锁；两者同时持有缓存共享锁，并按 `module@version` 在缓存根 `.locks/` 下加模块锁。运行中的脚本首次加载外部 module 时也会懒获取缓存共享锁，因此 `ski mod clean` 会等待正在运行的 `get` / `build` 和脚本退出，不会在读取、下载或构建过程中删除缓存。锁随进程退出自动释放；需要等待时会在 stderr 提示。`.skein/` 是本地锁状态目录，不应提交到版本库。
+并发操作通过多层文件锁协调：`ski get` 持有项目级独占锁 `<project>/.ski/lock`，`ski build` 持有项目共享锁；两者同时持有缓存共享锁，并按 `module@version` 在缓存根 `.locks/` 下加模块锁。运行中的脚本首次加载外部 module 时也会懒获取缓存共享锁，因此 `ski mod clean` 会等待正在运行的 `get` / `build` 和脚本退出，不会在读取、下载或构建过程中删除缓存。锁随进程退出自动释放；需要等待时会在 stderr 提示。`.ski/` 是本地锁状态目录，不应提交到版本库。
 
-`skein.mod` 和 `skein.sum` 通过临时文件替换写入。`ski get` 成功时批量写入新的 `skein.sum` 条目，然后更新 `skein.mod`；如果后续模块失败，`skein.mod` 保持原样，`skein.sum` 最多保留已经完成模块的有效校验和，不会出现半写文件或未校验缓存。
+`ski.mod` 和 `ski.sum` 通过临时文件替换写入。`ski get` 成功时批量写入新的 `ski.sum` 条目，然后更新 `ski.mod`；如果后续模块失败，`ski.mod` 保持原样，`ski.sum` 最多保留已经完成模块的有效校验和，不会出现半写文件或未校验缓存。
 
-`ski mod clean` 删除整个全局缓存根（`SKEINMODCACHE` 或默认目录），不会影响项目里的 `skein.mod` 和 `skein.sum`。`--dry-run` 只打印将要清理的目录；如果缓存根被显式设成 home 目录、当前目录或文件系统根目录，需要额外传 `--force` 才允许清理。
+`ski mod clean` 删除整个全局缓存根（`SKIMODCACHE` 或默认目录），不会影响项目里的 `ski.mod` 和 `ski.sum`。`--dry-run` 只打印将要清理的目录；如果缓存根被显式设成 home 目录、当前目录或文件系统根目录，需要额外传 `--force` 才允许清理。
 
 常用维护命令：
 
 ```text
-ski mod verify                 # 校验 skein.mod 中每个 require 的缓存与 skein.sum
-ski mod download               # 按 skein.mod 预取缓存，不修改 skein.mod
+ski mod verify                 # 校验 ski.mod 中每个 require 的缓存与 ski.sum
+ski mod download               # 按 ski.mod 预取缓存，不修改 ski.mod
 ski get <module>@<version> --offline
 ski mod tidy [--offline]       # 从直接依赖重算传递依赖，移除不再使用的 // indirect
 ski mod prune [--all]           # 默认只列出当前项目未引用的缓存版本
 ```
 
-`--offline` 完全禁止网络：`@latest` 必须改成显式版本；缓存缺失，或缓存存在但当前项目没有校验和时，会直接失败并要求先在线执行一次 `ski get`。`mod download` 会为首次下载的模块补写 `skein.sum`，但不会改写 `skein.mod`。`mod prune` 默认只预览；全局缓存可能被其他项目共享，只有显式 `--all` 才会删除未引用版本及对应 native 构建产物。锁等待默认无限；设置 `SKEIN_LOCK_TIMEOUT_MS=<毫秒>` 可让等待超时并报错。
+`--offline` 完全禁止网络：`@latest` 必须改成显式版本；缓存缺失，或缓存存在但当前项目没有校验和时，会直接失败并要求先在线执行一次 `ski get`。`mod download` 会为首次下载的模块补写 `ski.sum`，但不会改写 `ski.mod`。`mod prune` 默认只预览；全局缓存可能被其他项目共享，只有显式 `--all` 才会删除未引用版本及对应 native 构建产物。锁等待默认无限；设置 `SKI_LOCK_TIMEOUT_MS=<毫秒>` 可让等待超时并报错。
 
 #### 源码形式发布的原生 module（MVP）
 
@@ -3648,9 +3648,9 @@ module myutil {
 
 - `ski get` 仍然只下载、校验并登记源码；**不会**在 import 时编译；
 - `ski build [<module/path>[@version]]` 在已下载的缓存上编译，不传参数时
-  编译 `skein.mod` 中全部依赖；编译器默认取 `SKEIN_CXX`、`CXX`，否则 `c++`；
+  编译 `ski.mod` 中全部依赖；编译器默认取 `SKI_CXX`、`CXX`，否则 `c++`；
 - 产物放在源码缓存旁边的 `.build/<平台>-<架构>-<编译器>/` 目录，**不进入**
-  `skein.sum` 的源码 dirhash，因此构建不会破坏校验和；
+  `ski.sum` 的源码 dirhash，因此构建不会破坏校验和；
 - `ski build` 会在产物旁写入 `artifact.meta`，记录源码 hash、产物 hash、编译器、
   编译器版本、构建 flags 和规范化命令 hash；`std.module.native` 只返回通过源码
   hash、产物 hash（以及可用时的编译器版本）校验的产物，篡改或源码变更后必须重新
@@ -3662,7 +3662,7 @@ module myutil {
   目录和构建产物路径，再用 `std.native.load(...)` 加载；`std.ffi.open(...)`
   同理；
 - 主脚本里的原生调用保持原行为；**第三方 module 内**的 `std.native.load` /
-  `std.ffi.open` 默认禁止，必须显式设置 `SKEIN_ALLOW_NATIVE=1`
+  `std.ffi.open` 默认禁止，必须显式设置 `SKI_ALLOW_NATIVE=1`
   （设为 `0` / `false` / `off` / `no` 则全局禁止）；
 - `skein_module.h` 是纯 C ABI 头，module 应自带一份，不需要链接 Ski 符号；
   ABI v2 的异步导出规则见 `docs/stdlib.md`。
@@ -3683,7 +3683,7 @@ include "shared/helpers.ski";
 - 默认 include-once：按 `(package, module, 规范化路径)` 去重；
 - 自动检测循环并限制嵌套深度；
 - 相对路径基于当前包含文件目录；允许 `..` 和绝对路径；
-  不受 `project_root` / `-I` / `SKEIN_PACKAGE_PATH` 限制；
+  不受 `project_root` / `-I` / `SKI_PACKAGE_PATH` 限制；
 - 被包含的声明继承包含者的 package/module，`source` 指向被包含文件；
 - 同一个头文件被 main 和包分别 include 会产生两份声明，身份分别属于各自包。
 
@@ -3807,11 +3807,11 @@ std.type.source(x)       // 源文件路径
 `reuse_port` 监听句柄交接：
 
 ```bash
-SKEIN_DRAIN_TIMEOUT_MS=15000 ./build/ski server.ski
+SKI_DRAIN_TIMEOUT_MS=15000 ./build/ski server.ski
 ```
 
 - 收到 `SIGTERM` 后停止 accept、关闭监听 socket，等待在途请求完成；
-- 超过 `SKEIN_DRAIN_TIMEOUT_MS`（默认 20000，`0` 表示不设截止时间）后强制
+- 超过 `SKI_DRAIN_TIMEOUT_MS`（默认 20000，`0` 表示不设截止时间）后强制
   关闭剩余连接；
 - `model: std.server.Model.Processes` 会把 `SIGTERM` 转发给 worker 并等待其退出；
 - drain 完成时退出码为 `0`；`Ctrl-C`（`SIGINT`）仍然是中断语义；

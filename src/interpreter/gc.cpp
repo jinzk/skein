@@ -313,7 +313,7 @@ void maybe_collect_cycles() {
 bool gc_stress_enabled() {
     static int enabled = -1;
     if (enabled < 0) {
-        const char *value = std::getenv("SKEIN_GC_STRESS");
+        const char *value = std::getenv("SKI_GC_STRESS");
         enabled = 0;
         if (value && *value) {
             enabled = !(std::strcmp(value, "0") == 0 ||

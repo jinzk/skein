@@ -8,7 +8,7 @@ Runs:
     worker's env/cwd overrides;
   * concurrent ffi.call_async calls with callbacks from pool workers.
 
-The pool size and job count scale through SKEIN_STRESS_ROUNDS so the same
+The pool size and job count scale through SKI_STRESS_ROUNDS so the same
 test can back both the regular gate and the nightly soak.
 """
 
@@ -20,8 +20,8 @@ import tempfile
 BIN = os.path.abspath(sys.argv[1])
 SHIM = (os.path.abspath(sys.argv[2])
         if len(sys.argv) > 2 and sys.argv[2] else None)
-ROUNDS = int(os.environ.get("SKEIN_STRESS_ROUNDS", "8"))
-WORKERS = int(os.environ.get("SKEIN_STRESS_WORKERS", "4"))
+ROUNDS = int(os.environ.get("SKI_STRESS_ROUNDS", "8"))
+WORKERS = int(os.environ.get("SKI_STRESS_WORKERS", "4"))
 
 
 def run_source(source, cwd=None):

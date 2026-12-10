@@ -27,7 +27,7 @@ void drain_request();
 bool drain_requested();
 
 /*
- * Drain deadline in milliseconds, read from SKEIN_DRAIN_TIMEOUT_MS once.
+ * Drain deadline in milliseconds, read from SKI_DRAIN_TIMEOUT_MS once.
  * Defaults to 20000.  `0` means no deadline.
  */
 long long drain_timeout_ms();

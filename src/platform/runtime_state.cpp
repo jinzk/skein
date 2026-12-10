@@ -32,7 +32,7 @@ namespace {
 
 constexpr long long kDefaultDrainTimeoutMs = 20000;
 
-/* Cached SKEIN_DRAIN_TIMEOUT_MS result; -1 means "not read yet". */
+/* Cached SKI_DRAIN_TIMEOUT_MS result; -1 means "not read yet". */
 std::atomic<long long> g_drain_timeout{-1};
 /* Monotonic start of the drain deadline; 0 means "not started yet". */
 std::atomic<long long> g_drain_started_ms{0};
@@ -57,7 +57,7 @@ long long drain_timeout_ms() {
         return cached;
 
     long long value = kDefaultDrainTimeoutMs;
-    const char *env = std::getenv("SKEIN_DRAIN_TIMEOUT_MS");
+    const char *env = std::getenv("SKI_DRAIN_TIMEOUT_MS");
     if (env && *env) {
         char *end = nullptr;
         errno = 0;

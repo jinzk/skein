@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-TIMEOUT = float(os.environ.get("SKEIN_TEST_TIMEOUT", "20"))
+TIMEOUT = float(os.environ.get("SKI_TEST_TIMEOUT", "20"))
 
 
 def literal():
@@ -268,9 +268,9 @@ def program():
 
 def run(binary, source, vm, debug=False):
     env = dict(os.environ)
-    env["SKEIN_VM"] = vm
+    env["SKI_VM"] = vm
     if debug:
-        env["SKEIN_VM_DEBUG"] = "1"
+        env["SKI_VM_DEBUG"] = "1"
     return subprocess.run(
         [binary],
         input=source,

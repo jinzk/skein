@@ -5727,7 +5727,7 @@ def run_cases():
         def free_udp_port():
             # ctest may start the AST and VM suites at the same time, so keep
             # their probe-then-bind UDP ports in disjoint ranges.
-            low = 50000 if os.environ.get("SKEIN_VM") == "1" else 40000
+            low = 50000 if os.environ.get("SKI_VM") == "1" else 40000
             for _ in range(100):
                 probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                 try:

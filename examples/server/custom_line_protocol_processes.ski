@@ -1,11 +1,11 @@
 // Processes + reuse_port custom line protocol.
-// Set SKEIN_SERVER_PORT to an explicit free port before running.
+// Set SKI_SERVER_PORT to an explicit free port before running.
 import std;
 import std.server;
 
-let port_text = std.env.get("SKEIN_SERVER_PORT", null);
+let port_text = std.env.get("SKI_SERVER_PORT", null);
 if (port_text == null) {
-  std.error.fail!("SKEIN_SERVER_PORT is required");
+  std.error.fail!("SKI_SERVER_PORT is required");
 }
 let port = std.json.parse(port_text);
 let here = std.path.dirname(std.sys.script());

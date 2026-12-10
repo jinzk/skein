@@ -121,7 +121,7 @@ std.config（内嵌 Ski 源码包）
 `std`。使用前把 `examples` 加入 module 搜索路径：
 
 ```bash
-SKEIN_PACKAGE_PATH=examples ./build/ski app.ski
+SKI_PACKAGE_PATH=examples ./build/ski app.ski
 # 或
 ./build/ski -I examples app.ski
 ```
@@ -665,7 +665,7 @@ std.assert.schema(value, spec)        → bool
 `std.assert.that` 在条件为假时抛出 `kind = "assert"` 的错误；
 `std.assert.schema` 按数据描述校验 `value`，失败时抛出同样的错误。
 两者都可通过 `on error` 或 `std.result.capture` 捕获，并且不受 release
-构建或 `SKEIN_TYPECHECK` 模式影响。
+构建或 `SKI_TYPECHECK` 模式影响。
 
 `spec` 是纯数据描述，不是类型标注：
 
@@ -742,7 +742,7 @@ writer:   func(record)                                    // 自定义输出，�
 - 级别过滤在格式化之前完成，被过滤的调用不产生输出；
 - `std.log.enabled(level)` / `logger.enabled(level)` 返回该级别当前是否会输出，不修改 logger 状态；
 - `std.log.levels()` 返回 `["trace", "debug", "info", "warn", "error"]`，用于配置校验、CLI 帮助或 UI 下拉；
-- 日志级别保持 `string`：宏的 `level` 是 `ident[trace, debug, info, warn, error]`，展开期已校验闭集；而级别来自 `--log-level`、`SKEIN_LOG_LEVEL`、配置文件和请求选项等字符串边界，只作为输出阈值，不切换代码路径。闭集但纯属配置阈值的参数不强制 enum（对比 `std.bytes.ByteOrder`、`std.fs.OpenMode` 这类决定分支或格式的结构参数）；
+- 日志级别保持 `string`：宏的 `level` 是 `ident[trace, debug, info, warn, error]`，展开期已校验闭集；而级别来自 `--log-level`、`SKI_LOG_LEVEL`、配置文件和请求选项等字符串边界，只作为输出阈值，不切换代码路径。闭集但纯属配置阈值的参数不强制 enum（对比 `std.bytes.ByteOrder`、`std.fs.OpenMode` 这类决定分支或格式的结构参数）；
 - 字段是最后一个 `dict` 参数，与 `fields` 及 `with` 的上下文合并；同名键以调用时参数为准；
 - `with` 返回新的 logger，不修改原 logger，共享同一个输出目标；
 - text 格式：`2026-11-20T12:34:56.789+08:00 INFO  app: message key=value`；
@@ -1077,7 +1077,7 @@ tensor.backends()                         -> list[dict]
 - `matmul` 只接受 rank 2，内维必须匹配，结果为 `(m, n)`；非连续输入在
   入口显式连续化；浮点累加使用 `f64`，整数累加使用 `i64`；complex dtype
   使用复数乘法，实部和虚部分别累加；`i8` × `i8` 使用 `int32` 累加并返回
-  `i32`，连续输入走 AVX2 int8 kernel，`SKEIN_SIMD_LEVEL=scalar` 时回退标量；
+  `i32`，连续输入走 AVX2 int8 kernel，`SKI_SIMD_LEVEL=scalar` 时回退标量；
   `i16` / `i32` / `i64` 保持输入 dtype，使用 `i64` 累加，结果超出目标 dtype
   时报 `tensor.overflow`；
 - `bmm` 接受 rank-3 `(B, M, K)` 与 `(B, K, N)`，逐 batch 复用 `matmul`，
@@ -1112,7 +1112,7 @@ tensor.backends()                         -> list[dict]
   `sum` / `min` / `max` 归约同样使用 AVX2，累加转 `f64`；无对应 CPU 特性
   或非连续时回退标量转换；
 - 连续 `f32` / `f64` 运算使用 AVX2 运行时检测，非连续路径使用标量实现；
-  `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKEIN_SIMD_LEVEL=scalar|avx2` 可强制选择；
+  `SKEIN_SIMD=OFF` 可关闭 SIMD，`SKI_SIMD_LEVEL=scalar|avx2` 可强制选择；
 - `tensor.equal` 按 dtype、shape 和逐元素值精确比较；`tensor.all_close`
   使用 `rtol = 1e-5`、`atol = 1e-8`，整数 dtype 仍按精确值比较；
 - tensor 相等按 dtype、shape 和逐元素值比较；空 tensor 为假值；
@@ -1133,7 +1133,7 @@ Tensor 插件：
 - `tensor.plugin_unload(name)` 严格卸载；还有 bound op、active call 或 pending async 时返回 `tensor.plugin_busy`；
 - `tensor.plugin_list()` 返回 `{name, path, op_count}` 列表；
 - 插件 ABI 独立于 `skein_module`，通过 opaque `skein_tensor` 和 `skein_tensor_api` 访问数据；
-- 第三方模块内加载仍受 `SKEIN_ALLOW_NATIVE` 和 check-only 策略约束。
+- 第三方模块内加载仍受 `SKI_ALLOW_NATIVE` 和 check-only 策略约束。
 
 Bound op：
 
@@ -3554,11 +3554,11 @@ srv.start();
 - drain 完成属于正常关机，进程退出码为 `0`；`Ctrl-C`（`SIGINT`）仍然是
   中断语义，不会等待请求完成。
 
-截止时间由环境变量 `SKEIN_DRAIN_TIMEOUT_MS` 控制，单位为毫秒，默认
+截止时间由环境变量 `SKI_DRAIN_TIMEOUT_MS` 控制，单位为毫秒，默认
 `20000`；设为 `0` 表示不设截止时间（只等待在途请求自然结束）：
 
 ```text
-SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
+SKI_DRAIN_TIMEOUT_MS=15000 ./server
 ```
 
 `std.server` 的各种模型都会遵守该行为；显式调用 `join` / `shutdown`
@@ -3591,7 +3591,7 @@ SKEIN_DRAIN_TIMEOUT_MS=15000 ./server
 Kubernetes 部署要点：
 
 - `terminationGracePeriodSeconds` 要大于 drain 截止时间，例如
-  `SKEIN_DRAIN_TIMEOUT_MS=15000` 配 `terminationGracePeriodSeconds: 30`；
+  `SKI_DRAIN_TIMEOUT_MS=15000` 配 `terminationGracePeriodSeconds: 30`；
 - 用 `preStop` 留出负载均衡摘除时间，例如 `preStop: sleep 5`；
 - readiness 探针直接用统一 server 实现即可，例如用
   `std.server.new({"model": std.server.Model.Fiber, "handler": healthz})` 创建服务并调用
@@ -4383,7 +4383,7 @@ server.process_worker({
 
 `process_worker` 的 `alpn` 映射是“ALPN 名称 -> worker 内 adapter 对象”。
 父脚本的 `alpn` 映射只用于 fiber / threads 的 adapter 解析；TLS 配置通过
-`SKEIN_SERVER_CONFIG` 传给 worker。
+`SKI_SERVER_CONFIG` 传给 worker。
 
 父脚本：
 
@@ -6312,7 +6312,7 @@ example.math.ANSWER;
   `std.module.dir(path)` 取得缓存源码目录、`std.module.native(path)` 取得
   动态库路径，再交给 `std.native.load` / `std.ffi.open`；
 - 主脚本允许加载原生库；第三方 module 内默认禁止，需显式
-  `SKEIN_ALLOW_NATIVE=1`（`0` / `false` / `off` / `no` 全局禁止）；
+  `SKI_ALLOW_NATIVE=1`（`0` / `false` / `off` / `no` 全局禁止）；
 - 重复 import path、模块与包同名、ABI 版本不匹配都会报错；
 - packed/bitfield 不进通用 FFI，由 C++ 绑定通过 `get_field`/`set_field` 处理，
   `example.math` 里的 `PackedHeader` / `PackedFlags` 是示例。

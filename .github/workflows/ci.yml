@@ -55,9 +55,9 @@ jobs:
           --health-retries 20
 
     env:
-      SKEIN_TEST_POSTGRES_DSN: postgresql://skein:skein@127.0.0.1:5432/skein_test
-      SKEIN_TEST_MYSQL_DSN: mysql://skein:skein@127.0.0.1:3306/skein_test
-      SKEIN_TEST_REDIS_DSN: redis://127.0.0.1:6379
+      SKI_TEST_POSTGRES_DSN: postgresql://skein:skein@127.0.0.1:5432/skein_test
+      SKI_TEST_MYSQL_DSN: mysql://skein:skein@127.0.0.1:3306/skein_test
+      SKI_TEST_REDIS_DSN: redis://127.0.0.1:6379
 
     steps:
       - uses: actions/checkout@v5

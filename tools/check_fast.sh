@@ -125,7 +125,7 @@ case "$MODE" in
         ;;
     jit)
         printf '==> JIT smoke + differential + stress\n'
-        SKEIN_JIT=1 SKEIN_JIT_THRESHOLD=0 \
+        SKI_JIT=1 SKI_JIT_THRESHOLD=0 \
             ctest --test-dir "$BUILD_DIR" -j "$JOBS" --output-on-failure \
             -R '^(skein_vm_tests|vm_differential_test|jit_smoke_test|jit_differential_test|gc_stress_test|worker_vm_stress_test|thread_stress_test)$'
         ;;

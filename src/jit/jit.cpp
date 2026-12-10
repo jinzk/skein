@@ -407,14 +407,14 @@ import_fn import() { return g_import; }
 bool available() {
     static int state = -1;
     if (state < 0)
-        state = read_bool_env("SKEIN_JIT", true) ? 1 : 0;
+        state = read_bool_env("SKI_JIT", true) ? 1 : 0;
     return state != 0;
 }
 
 bool can_compile(const skein::bc::Proto &proto, bool top_level,
                  bool pattern_frame) {
     auto reject = [&](const char *why) {
-        if (read_bool_env("SKEIN_JIT_DEBUG", false))
+        if (read_bool_env("SKI_JIT_DEBUG", false))
             std::fprintf(stderr, "[jit] reject %s: %s\n",
                          proto.name.empty() ? "<anonymous>"
                                             : proto.name.c_str(),
@@ -816,7 +816,7 @@ bool can_compile(const skein::bc::Proto &proto, bool top_level,
                 break;
             }
             default:
-                if (read_bool_env("SKEIN_JIT_DEBUG", false))
+                if (read_bool_env("SKI_JIT_DEBUG", false))
                     std::fprintf(stderr, "[jit] unsupported op %s in %s\n",
                                  skein::bc::op_name(
                                      static_cast<skein::bc::Op>(ins.op)),
@@ -841,7 +841,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
         return nullptr;
 
     asmjit::StringLogger logger;
-    const bool dump = read_bool_env("SKEIN_JIT_DUMP", false);
+    const bool dump = read_bool_env("SKI_JIT_DUMP", false);
     if (dump)
         code.set_logger(&logger);
 
@@ -2954,7 +2954,7 @@ JitCode *compile(const skein::bc::Proto &proto, bool top_level,
         std::lock_guard<std::mutex> lock(runtime_state().mutex);
         asmjit::Error err = rt.add(&entry, &code);
         if (err != asmjit::kErrorOk) {
-            if (read_bool_env("SKEIN_JIT_DEBUG", false))
+            if (read_bool_env("SKI_JIT_DEBUG", false))
                 std::fprintf(stderr, "[jit] asmjit error: %s\n",
                              asmjit::stringify_error(err));
             return nullptr;

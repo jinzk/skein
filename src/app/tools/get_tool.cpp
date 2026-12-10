@@ -194,7 +194,7 @@ void replace_all(std::string &text, const std::string &from,
     }
 }
 
-/* SKEIN_MODULE_URL accepts either a single URL for every module or
+/* SKI_MODULE_URL accepts either a single URL for every module or
  * "path=url,..." pairs.  Both forms may use {path} and {version} templates so
  * one setting can point all modules at a reachable mirror. */
 std::string expand_url(std::string url, const std::string &module,
@@ -208,7 +208,7 @@ std::string expand_url(std::string url, const std::string &module,
 std::string module_url(const std::string &module,
                        const std::string &version = std::string()) {
     std::string override;
-    if (thread_env_get("SKEIN_MODULE_URL", override) && !override.empty()) {
+    if (thread_env_get("SKI_MODULE_URL", override) && !override.empty()) {
         std::size_t pos = 0;
         while (pos <= override.size()) {
             std::size_t end = override.find(',', pos);
@@ -378,7 +378,7 @@ std::vector<cached_module> list_cached_modules(const fs::path &cache) {
     return modules;
 }
 
-/* Batch checksum updates so the success path writes skein.sum once.  If a
+/* Batch checksum updates so the success path writes ski.sum once.  If a
  * later module fails, keep the shared cache and best-effort persist hashes for
  * modules that were already prepared, so a retry normally does not need
  * --force and other projects sharing the cache are not disrupted. */
@@ -473,7 +473,7 @@ bool prepare_module(const std::string &root, const std::string &path,
             return false;
         if (hash != expected) {
             error = "checksum mismatch for " + path + "@" + version +
-                    "; refusing to overwrite skein.sum; run 'ski get "
+                    "; refusing to overwrite ski.sum; run 'ski get "
                     "--force " + path + "@" + version + "' to refresh";
             return false;
         }
@@ -507,7 +507,7 @@ bool prepare_module(const std::string &root, const std::string &path,
             if (hash != expected) {
                 discard_tree(directory);
                 error = "checksum mismatch for " + path + "@" + version +
-                        "; downloaded content does not match skein.sum";
+                        "; downloaded content does not match ski.sum";
                 return false;
             }
         } else {
@@ -591,7 +591,7 @@ int run_get_tool(const std::vector<std::string> &args,
         return 2;
     }
     if (!options.cache.empty())
-        platform_set_env("SKEINMODCACHE", options.cache);
+        platform_set_env("SKIMODCACHE", options.cache);
 
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
@@ -599,7 +599,7 @@ int run_get_tool(const std::vector<std::string> &args,
     const std::string root = skein::modfile::find_root(start);
     if (root.empty() || !skein::modfile::exists(root)) {
         std::fprintf(stderr,
-                     "%s: no skein.mod found; run '%s mod init' first\n",
+                     "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
         return 1;
     }
@@ -737,7 +737,7 @@ int run_mod_download_tool(const std::vector<std::string> &args,
         return 2;
     }
     if (!options.cache.empty())
-        platform_set_env("SKEINMODCACHE", options.cache);
+        platform_set_env("SKIMODCACHE", options.cache);
 
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
@@ -745,7 +745,7 @@ int run_mod_download_tool(const std::vector<std::string> &args,
     const std::string root = skein::modfile::find_root(start);
     if (root.empty() || !skein::modfile::exists(root)) {
         std::fprintf(stderr,
-                     "%s: no skein.mod found; run '%s mod init' first\n",
+                     "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
         return 1;
     }
@@ -819,7 +819,7 @@ int run_mod_verify_tool(const std::vector<std::string> &args,
         return 2;
     }
     if (!options.cache.empty())
-        platform_set_env("SKEINMODCACHE", options.cache);
+        platform_set_env("SKIMODCACHE", options.cache);
 
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
@@ -827,7 +827,7 @@ int run_mod_verify_tool(const std::vector<std::string> &args,
     const std::string root = skein::modfile::find_root(start);
     if (root.empty() || !skein::modfile::exists(root)) {
         std::fprintf(stderr,
-                     "%s: no skein.mod found; run '%s mod init' first\n",
+                     "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
         return 1;
     }
@@ -890,7 +890,7 @@ int run_mod_tidy_tool(const std::vector<std::string> &args,
         return 2;
     }
     if (!options.cache.empty())
-        platform_set_env("SKEINMODCACHE", options.cache);
+        platform_set_env("SKIMODCACHE", options.cache);
 
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
@@ -898,7 +898,7 @@ int run_mod_tidy_tool(const std::vector<std::string> &args,
     const std::string root = skein::modfile::find_root(start);
     if (root.empty() || !skein::modfile::exists(root)) {
         std::fprintf(stderr,
-                     "%s: no skein.mod found; run '%s mod init' first\n",
+                     "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
         return 1;
     }
@@ -970,7 +970,7 @@ int run_mod_prune_tool(const std::vector<std::string> &args,
         return 2;
     }
     if (!options.cache.empty())
-        platform_set_env("SKEINMODCACHE", options.cache);
+        platform_set_env("SKIMODCACHE", options.cache);
 
     const std::string start = options.directory.empty()
                                   ? (thread_cwd().empty() ? "." : thread_cwd())
@@ -978,7 +978,7 @@ int run_mod_prune_tool(const std::vector<std::string> &args,
     const std::string root = skein::modfile::find_root(start);
     if (root.empty() || !skein::modfile::exists(root)) {
         std::fprintf(stderr,
-                     "%s: no skein.mod found; run '%s mod init' first\n",
+                     "%s: no ski.mod found; run '%s mod init' first\n",
                      program.c_str(), program.c_str());
         return 1;
     }
@@ -1081,9 +1081,9 @@ int run_mod_init_tool(const std::vector<std::string> &args,
         return 1;
     }
     std::error_code exists_ec;
-    if (fs::exists(skein::path_from_utf8(directory) / "skein.mod", exists_ec) &&
+    if (fs::exists(skein::path_from_utf8(directory) / "ski.mod", exists_ec) &&
         !exists_ec && !options.force) {
-        std::fprintf(stderr, "%s: skein.mod already exists (use --force)\n",
+        std::fprintf(stderr, "%s: ski.mod already exists (use --force)\n",
                      program.c_str());
         return 1;
     }
@@ -1104,7 +1104,7 @@ int run_mod_init_tool(const std::vector<std::string> &args,
     }
     std::printf("created %s\n",
                 skein::path_to_utf8(skein::path_from_utf8(directory) /
-                                    "skein.mod").c_str());
+                                    "ski.mod").c_str());
     return 0;
 }
 
@@ -1161,7 +1161,7 @@ int run_mod_clean_tool(const std::vector<std::string> &args,
         return 2;
     }
     if (!options.cache.empty())
-        platform_set_env("SKEINMODCACHE", options.cache);
+        platform_set_env("SKIMODCACHE", options.cache);
 
     const fs::path root = skein::path_from_utf8(skein::modfile::cache_dir());
     const std::string display = skein::path_to_utf8(root);

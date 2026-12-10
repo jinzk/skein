@@ -48,12 +48,12 @@ def run_cases():
 
     plugin = _find_plugin("skein_tensor_plugin")
     if plugin:
-        os.environ["SKEIN_TEST_TENSOR_PLUGIN"] = plugin
+        os.environ["SKI_TEST_TENSOR_PLUGIN"] = plugin
         run_skein("tensor_plugin.ski")
 
     openblas = _find_plugin("skein_openblas_plugin")
     if openblas:
-        os.environ["SKEIN_TEST_OPENBLAS_PLUGIN"] = openblas
+        os.environ["SKI_TEST_OPENBLAS_PLUGIN"] = openblas
         run_skein("openblas_plugin.ski")
 
     check(
@@ -177,13 +177,13 @@ def run_cases():
         "tensor scalar kernels",
         simd_source,
         stdout_all=simd_expected,
-        env=dict(os.environ, SKEIN_SIMD_LEVEL="scalar"),
+        env=dict(os.environ, SKI_SIMD_LEVEL="scalar"),
     )
     check(
         "tensor AVX2 kernels match scalar",
         simd_source,
         stdout_all=simd_expected,
-        env=dict(os.environ, SKEIN_SIMD_LEVEL="avx2"),
+        env=dict(os.environ, SKI_SIMD_LEVEL="avx2"),
     )
     check(
         "tensor crosses a thread message payload",

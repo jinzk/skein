@@ -103,8 +103,8 @@ def make_module_repo(root):
 
 def base_env(root, repo_url):
     env = os.environ.copy()
-    env["SKEIN_MODULE_URL"] = repo_url
-    env["SKEINMODCACHE"] = os.path.join(root, "cache")
+    env["SKI_MODULE_URL"] = repo_url
+    env["SKIMODCACHE"] = os.path.join(root, "cache")
     return env
 
 
@@ -121,7 +121,7 @@ def run_cases():
         init = run_skein(
             ["mod", "init", "-C", project, "example.test/app"], env=env)
         assert init.returncode == 0, init.stderr
-        mod_path = os.path.join(project, "skein.mod")
+        mod_path = os.path.join(project, "ski.mod")
         with open(mod_path, encoding="utf-8") as handle:
             assert handle.read() == "module example.test/app\n"
 
@@ -146,7 +146,7 @@ def run_cases():
             mod_text = handle.read()
         assert f"require {MODULE} {TAG}" in mod_text, mod_text
 
-        sum_path = os.path.join(project, "skein.sum")
+        sum_path = os.path.join(project, "ski.sum")
         with open(sum_path, encoding="utf-8") as handle:
             sum_text = handle.read()
         assert sum_text.startswith(f"{MODULE} {TAG} h1:"), sum_text
@@ -187,7 +187,7 @@ def run_cases():
 
         # get --offline must not touch the network once cache and sums are valid.
         offline_env = env.copy()
-        offline_env["SKEIN_MODULE_URL"] = "Z:/missing-skein-mirror"
+        offline_env["SKI_MODULE_URL"] = "Z:/missing-skein-mirror"
         offline_get = run_skein(
             ["get", "-C", project, f"{MODULE}@{TAG}", "--offline"],
             env=offline_env,
@@ -207,22 +207,22 @@ def run_cases():
         assert offline_force.returncode != 0, offline_force.stdout
         assert "mutually exclusive" in offline_force.stderr, offline_force.stderr
 
-        # mod download prefetches exact require entries without changing skein.mod.
+        # mod download prefetches exact require entries without changing ski.mod.
         download_project = os.path.join(root, "download-project")
         os.makedirs(download_project)
         download_mod = (
             f"module example.test/download\nrequire {MODULE} {TAG}\n")
-        write(download_project, "skein.mod", download_mod)
+        write(download_project, "ski.mod", download_mod)
         download_env = env.copy()
-        download_env["SKEINMODCACHE"] = os.path.join(root, "download-cache")
+        download_env["SKIMODCACHE"] = os.path.join(root, "download-cache")
         downloaded = run_skein(
             ["mod", "download", "-C", download_project], env=download_env)
         assert downloaded.returncode == 0, downloaded.stderr
         assert f"downloaded {MODULE}@{TAG}" in downloaded.stdout, (
             downloaded.stdout)
         assert os.path.exists(
-            os.path.join(download_project, "skein.sum"))
-        with open(os.path.join(download_project, "skein.mod"),
+            os.path.join(download_project, "ski.sum"))
+        with open(os.path.join(download_project, "ski.mod"),
                   encoding="utf-8") as handle:
             assert handle.read() == download_mod
         download_main = write(
@@ -245,14 +245,14 @@ def run_cases():
         os.makedirs(tidy_project)
         write(
             tidy_project,
-            "skein.mod",
+            "ski.mod",
             f"module example.test/tidy\n"
             f"require {MODULE} {TAG}\n"
             "require example.test/stale v9.9.9 // indirect\n",
         )
         tidied = run_skein(["mod", "tidy", "-C", tidy_project], env=env)
         assert tidied.returncode == 0, tidied.stderr
-        with open(os.path.join(tidy_project, "skein.mod"),
+        with open(os.path.join(tidy_project, "ski.mod"),
                   encoding="utf-8") as handle:
             tidy_text = handle.read()
         assert f"require {MODULE} {TAG}" in tidy_text, tidy_text
@@ -274,14 +274,14 @@ def run_cases():
         # Check-only tools must not evaluate (or download) external imports.
         offline = os.path.join(root, "offline")
         os.makedirs(offline)
-        write(offline, "skein.mod", f"module example.test/app\nrequire {MODULE} {TAG}\n")
+        write(offline, "ski.mod", f"module example.test/app\nrequire {MODULE} {TAG}\n")
         offline_main = write(
             offline,
             "main.ski",
             'import std;\nimport "example.test/util/json" as json;\nstd.console.write_line("ok");\n',
         )
         offline_env = env.copy()
-        offline_env["SKEINMODCACHE"] = os.path.join(root, "empty-cache")
+        offline_env["SKIMODCACHE"] = os.path.join(root, "empty-cache")
         lint_offline = run_skein(["lint", offline_main], env=offline_env)
         assert lint_offline.returncode == 0, lint_offline.stderr
         fmt_offline = run_skein(["fmt", offline_main], env=offline_env)
@@ -290,7 +290,7 @@ def run_cases():
         # A required module is needed at run time; get is never implicit.
         nodeps = os.path.join(root, "nodeps")
         os.makedirs(nodeps)
-        write(nodeps, "skein.mod", "module example.test/nodeps\n")
+        write(nodeps, "ski.mod", "module example.test/nodeps\n")
         nodeps_main = write(
             nodeps,
             "main.ski",
@@ -299,7 +299,7 @@ def run_cases():
         missing = run_skein([nodeps_main], env=env, cwd=nodeps)
         assert missing.returncode != 0, missing.stdout
         assert "external module not required" in missing.stderr, missing.stderr
-        assert not os.path.exists(os.path.join(nodeps, "skein.sum"))
+        assert not os.path.exists(os.path.join(nodeps, "ski.sum"))
 
         cached_source = os.path.join(
             root, "cache", "example.test", TAG, "util", "json.ski")
@@ -313,13 +313,13 @@ def run_cases():
         assert "checksum mismatch" in verify_tampered.stderr, (
             verify_tampered.stderr)
 
-        # `ski get` must not heal a checksum mismatch by rewriting skein.sum.
+        # `ski get` must not heal a checksum mismatch by rewriting ski.sum.
         with open(sum_path, encoding="utf-8") as handle:
             good_sum = handle.read()
         refused = run_skein(
             ["get", "-C", project, f"{MODULE}@{TAG}"], env=env)
         assert refused.returncode != 0, refused.stdout
-        assert "refusing to overwrite skein.sum" in refused.stderr, (
+        assert "refusing to overwrite ski.sum" in refused.stderr, (
             refused.stderr)
         with open(sum_path, encoding="utf-8") as handle:
             assert handle.read() == good_sum
@@ -338,7 +338,7 @@ def run_cases():
             handle.write(stale_sum)
         stale = run_skein(["get", "-C", project, f"{MODULE}@{TAG}"], env=env)
         assert stale.returncode != 0, stale.stdout
-        assert "downloaded content does not match skein.sum" in stale.stderr, (
+        assert "downloaded content does not match ski.sum" in stale.stderr, (
             stale.stderr)
         assert not os.path.exists(cache_dir), stale.stderr
         with open(sum_path, encoding="utf-8") as handle:
@@ -384,7 +384,7 @@ def run_cases():
             git(repo, "config", "user.name", "Skein Test")
             write(repo, "module.ski", skeleton)
             if modfile:
-                write(repo, "skein.mod", modfile)
+                write(repo, "ski.mod", modfile)
             if extra:
                 for rel, text in extra.items():
                     write(repo, rel, text)
@@ -430,8 +430,8 @@ def run_cases():
 
         url_map = ",".join(f"{name}={url}" for name, url in urls.items())
         diamond_env = os.environ.copy()
-        diamond_env["SKEIN_MODULE_URL"] = url_map
-        diamond_env["SKEINMODCACHE"] = os.path.join(root, "diamond-cache")
+        diamond_env["SKI_MODULE_URL"] = url_map
+        diamond_env["SKIMODCACHE"] = os.path.join(root, "diamond-cache")
         diamond_project = os.path.join(root, "diamond-project")
         os.makedirs(diamond_project)
         run_skein(["mod", "init", "-C", diamond_project, "example.test/app"],
@@ -443,7 +443,7 @@ def run_cases():
             timeout=30,
         )
         assert diamond_get.returncode == 0, diamond_get.stderr
-        with open(os.path.join(diamond_project, "skein.mod"), encoding="utf-8") as handle:
+        with open(os.path.join(diamond_project, "ski.mod"), encoding="utf-8") as handle:
             diamond_mod = handle.read()
         assert "require example.test/c v1.2.0 // indirect" in diamond_mod, diamond_mod
         assert "require example.test/a v1.0.0\n" in diamond_mod, diamond_mod
@@ -466,14 +466,14 @@ def run_cases():
         )
         git(v2_repo, "tag", "v2.0.0")
         v2_env = diamond_env.copy()
-        v2_env["SKEIN_MODULE_URL"] = ",".join(
+        v2_env["SKI_MODULE_URL"] = ",".join(
             f"{name}={url}" for name, url in urls.items())
         v2_get = run_skein(
             ["get", "-C", diamond_project, "example.test/c/v2@v2.0.0"],
             env=v2_env,
         )
         assert v2_get.returncode == 0, v2_get.stderr
-        with open(os.path.join(diamond_project, "skein.mod"), encoding="utf-8") as handle:
+        with open(os.path.join(diamond_project, "ski.mod"), encoding="utf-8") as handle:
             v2_mod = handle.read()
         assert "require example.test/c/v2 v2.0.0\n" in v2_mod, v2_mod
         v2_main = write(
@@ -514,9 +514,9 @@ def run_cases():
         )
         assert init_template.returncode == 0, init_template.stderr
         template_env = os.environ.copy()
-        template_env["SKEIN_MODULE_URL"] = (
+        template_env["SKI_MODULE_URL"] = (
             os.path.abspath(mirror).replace(os.sep, "/") + "/{path}")
-        template_env["SKEINMODCACHE"] = os.path.join(root, "template-cache")
+        template_env["SKIMODCACHE"] = os.path.join(root, "template-cache")
         templated = run_skein(
             ["get", "-C", template_project, f"{MODULE}@{TAG}"],
             env=template_env,
@@ -546,10 +546,10 @@ def run_cases():
         )
         assert init_version.returncode == 0, init_version.stderr
         version_env = os.environ.copy()
-        version_env["SKEIN_MODULE_URL"] = (
+        version_env["SKI_MODULE_URL"] = (
             os.path.abspath(version_mirror).replace(os.sep, "/") +
             "/{path}/{version}")
-        version_env["SKEINMODCACHE"] = os.path.join(root, "version-cache")
+        version_env["SKIMODCACHE"] = os.path.join(root, "version-cache")
         versioned = run_skein(
             ["get", "-C", version_project, f"{MODULE}@{TAG}"],
             env=version_env,
@@ -600,9 +600,9 @@ def run_cases():
         assert init_lock.returncode == 0, init_lock.stderr
         lock_cache = os.path.join(root, "lock-cache")
         lock_env = env.copy()
-        lock_env["SKEIN_MODULE_URL"] = os.path.abspath(lock_repo).replace(
+        lock_env["SKI_MODULE_URL"] = os.path.abspath(lock_repo).replace(
             os.sep, "/")
-        lock_env["SKEINMODCACHE"] = lock_cache
+        lock_env["SKIMODCACHE"] = lock_cache
 
         lock_path = os.path.join(
             lock_cache, ".locks", module_lock_name(MODULE, TAG))
@@ -638,7 +638,7 @@ def run_cases():
 
         # A configured timeout turns a blocked lock into a hard failure.
         timeout_env = lock_env.copy()
-        timeout_env["SKEIN_LOCK_TIMEOUT_MS"] = "100"
+        timeout_env["SKI_LOCK_TIMEOUT_MS"] = "100"
         with open(lock_path, "wb") as lock_file:
             lock_file.write(b"0")
             lock_file.flush()
@@ -655,7 +655,7 @@ def run_cases():
             timed_out.stderr)
 
         # A second project sharing the cache must not trust bytes without its
-        # own checksum; it refreshes and records its own skein.sum entry.
+        # own checksum; it refreshes and records its own ski.sum entry.
         shared_project = os.path.join(root, "shared-project")
         os.makedirs(shared_project)
         init_shared = run_skein(
@@ -666,9 +666,9 @@ def run_cases():
         shared = run_skein(
             ["get", "-C", shared_project, f"{MODULE}@{TAG}"], env=lock_env)
         assert shared.returncode == 0, shared.stderr
-        assert os.path.exists(os.path.join(shared_project, "skein.sum"))
+        assert os.path.exists(os.path.join(shared_project, "ski.sum"))
 
-        # The project lock serializes writers of skein.mod / skein.sum.
+        # The project lock serializes writers of ski.mod / ski.sum.
         project_lock_path = os.path.join(lock_project, ".ski", "lock")
         os.makedirs(os.path.dirname(project_lock_path), exist_ok=True)
         with open(project_lock_path, "wb") as lock_file:
@@ -759,22 +759,22 @@ def run_cases():
         )
         assert init_transaction.returncode == 0, init_transaction.stderr
         transaction_env = env.copy()
-        transaction_env["SKEIN_MODULE_URL"] = (
+        transaction_env["SKI_MODULE_URL"] = (
             "example.test/z=" +
             os.path.abspath(transaction_valid).replace(os.sep, "/") +
             ",example.test/a=" +
             os.path.abspath(transaction_bad).replace(os.sep, "/"))
-        transaction_env["SKEINMODCACHE"] = os.path.join(root, "txn-cache")
+        transaction_env["SKIMODCACHE"] = os.path.join(root, "txn-cache")
         failed = run_skein(
             ["get", "-C", transaction_project,
              f"example.test/z@{TAG}", f"example.test/a@{TAG}"],
             env=transaction_env,
         )
         assert failed.returncode != 0, failed.stdout
-        with open(os.path.join(transaction_project, "skein.mod"),
+        with open(os.path.join(transaction_project, "ski.mod"),
                   encoding="utf-8") as handle:
             assert "require " not in handle.read()
-        transaction_sum = os.path.join(transaction_project, "skein.sum")
+        transaction_sum = os.path.join(transaction_project, "ski.sum")
         if os.path.exists(transaction_sum):
             with open(transaction_sum, encoding="utf-8") as handle:
                 entries = handle.read()
@@ -788,13 +788,13 @@ def run_cases():
         )
         assert retried.returncode == 0, retried.stderr
         assert os.path.exists(
-            os.path.join(transaction_project, "skein.sum"))
+            os.path.join(transaction_project, "ski.sum"))
 
         # `ski mod clean` only touches the cache root.
         clean_cache = os.path.join(root, "clean-cache")
         marker = write(clean_cache, "stale/marker", "x")
         clean_env = os.environ.copy()
-        clean_env["SKEINMODCACHE"] = clean_cache
+        clean_env["SKIMODCACHE"] = clean_cache
         dry = run_skein(["mod", "clean", "--dry-run"], env=clean_env)
         assert dry.returncode == 0, dry.stderr
         assert "would clean" in dry.stdout, dry.stdout
@@ -832,7 +832,7 @@ def run_cases():
         assert "nothing to clean" in absent.stdout, absent.stdout
 
         unsafe_env = os.environ.copy()
-        unsafe_env["SKEINMODCACHE"] = os.getcwd()
+        unsafe_env["SKIMODCACHE"] = os.getcwd()
         unsafe = run_skein(["mod", "clean"], env=unsafe_env)
         assert unsafe.returncode != 0, unsafe.stdout
         assert "refusing to clean unsafe cache root" in unsafe.stderr, (
@@ -846,7 +846,7 @@ def run_cases():
         for directory in (prune_a, prune_b):
             os.makedirs(directory)
         prune_env = env.copy()
-        prune_env["SKEINMODCACHE"] = prune_cache
+        prune_env["SKIMODCACHE"] = prune_cache
         init_prune_a = run_skein(
             ["mod", "init", "-C", prune_a, "example.test/prune-a"], env=env)
         init_prune_b = run_skein(
@@ -931,7 +931,7 @@ def run_cases():
             assert blocked, cleaner_out + cleaner_err
             assert script.returncode == 0, script_err
             assert cleaner.returncode == 0, cleaner_err
-            assert not os.path.exists(download_env["SKEINMODCACHE"])
+            assert not os.path.exists(download_env["SKIMODCACHE"])
         finally:
             if script.poll() is None:
                 script.kill()

@@ -842,7 +842,7 @@ double max_bf16_scalar(const std::uint16_t *a, std::size_t count) {
 
 bool tensor_simd_avx2_enabled() {
 #if SKEIN_TENSOR_AVX2
-    const char *level = std::getenv("SKEIN_SIMD_LEVEL");
+    const char *level = std::getenv("SKI_SIMD_LEVEL");
     if (level && std::strcmp(level, "scalar") == 0)
         return false;
     if (level && std::strcmp(level, "avx2") == 0)

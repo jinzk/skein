@@ -552,7 +552,7 @@ using ProtoPtr = std::shared_ptr<const Proto>;
 
 const char *op_name(Op op);
 
-/* Human-readable disassembly, used by SKEIN_VM_TRACE and debugging. */
+/* Human-readable disassembly, used by SKI_VM_TRACE and debugging. */
 std::string disassemble(const Proto &proto);
 
 /*

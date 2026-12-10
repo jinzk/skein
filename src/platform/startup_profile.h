@@ -7,7 +7,7 @@
 namespace skein {
 namespace startup_profile {
 
-/* Startup profiling is enabled by setting SKEIN_STARTUP_STATS=1.  Marks are
+/* Startup profiling is enabled by setting SKI_STARTUP_STATS=1.  Marks are
  * only meaningful on the main thread while the interpreter is starting; the
  * profiler is not thread safe. */
 bool enabled();

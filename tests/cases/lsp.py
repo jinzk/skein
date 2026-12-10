@@ -281,7 +281,7 @@ def run_workspace_cases():
             assert alias["detail"] == "selective import", alias
 
             stderr = session.stop()
-            assert "SKEIN_LSP_SIDE_EFFECT" not in stderr, stderr
+            assert "SKI_LSP_SIDE_EFFECT" not in stderr, stderr
         finally:
             if session.process.poll() is None:
                 session.process.kill()
@@ -318,7 +318,7 @@ def _run_windows_uri_cases():
             )
             assert any(item["name"] == "probe" for item in symbols), symbols
             stderr = session.stop()
-            assert "SKEIN_LSP_SIDE_EFFECT" not in stderr, stderr
+            assert "SKI_LSP_SIDE_EFFECT" not in stderr, stderr
         finally:
             if session.process.poll() is None:
                 session.process.kill()
@@ -341,7 +341,7 @@ def run_cases():
 
             messy = (
                 "import std;\n"
-                'std.console.write_line("SKEIN_LSP_SIDE_EFFECT");\n'
+                'std.console.write_line("SKI_LSP_SIDE_EFFECT");\n'
                 'let xs:list[int]=[1,"a"];\n'
             )
             session.notify(
@@ -365,7 +365,7 @@ def run_cases():
             assert len(edits) == 1, edits
             expected = (
                 "import std;\n"
-                'std.console.write_line("SKEIN_LSP_SIDE_EFFECT");\n'
+                'std.console.write_line("SKI_LSP_SIDE_EFFECT");\n'
                 'let xs: list[int] = [1, "a"];\n'
             )
             assert edits[0]["newText"] == expected, repr(edits[0]["newText"])
@@ -677,7 +677,7 @@ def run_cases():
             assert "macro t" in alias_hover["contents"]["value"], alias_hover
 
             stderr = session.stop()
-            assert "SKEIN_LSP_SIDE_EFFECT" not in stderr, stderr
+            assert "SKI_LSP_SIDE_EFFECT" not in stderr, stderr
             assert session.process.returncode == 0, session.process.returncode
         finally:
             if session.process.poll() is None:

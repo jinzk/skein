@@ -148,9 +148,9 @@ def native_extern_policy(tmp):
                             capture_output=True, text=True, encoding="utf-8",
                             errors="replace")
     assert denied.returncode != 0, denied.stdout
-    assert "SKEIN_ALLOW_NATIVE" in denied.stderr, denied.stderr
+    assert "SKI_ALLOW_NATIVE" in denied.stderr, denied.stderr
     allowed = subprocess.run(
-        [BIN, main], env=dict(os.environ, SKEIN_ALLOW_NATIVE="1"),
+        [BIN, main], env=dict(os.environ, SKI_ALLOW_NATIVE="1"),
         cwd=tmp, capture_output=True, text=True, encoding="utf-8",
         errors="replace")
     assert allowed.returncode == 0, allowed.stderr
@@ -461,7 +461,7 @@ def run_cases():
         assert proc.returncode != 0, proc.stdout
         assert "was not found" in proc.stderr, proc.stderr
 
-    # -I / SKEIN_PACKAGE_PATH are module search roots only.
+    # -I / SKI_PACKAGE_PATH are module search roots only.
     with tempfile.TemporaryDirectory() as tmp:
         lib = os.path.join(tmp, "lib")
         os.makedirs(lib)
@@ -480,7 +480,7 @@ def run_cases():
         assert "package not found" in proc.stderr, proc.stderr
 
         env = os.environ.copy()
-        env["SKEIN_PACKAGE_PATH"] = lib
+        env["SKI_PACKAGE_PATH"] = lib
         proc = subprocess.run(
             [BIN, plain_main],
             text=True,
@@ -548,7 +548,7 @@ def run_cases():
 
     # Canonical identity is derived from the physical file, not the import path.
     with tempfile.TemporaryDirectory() as tmp:
-        open(os.path.join(tmp, ".skeinroot"), "w", encoding="utf-8").close()
+        open(os.path.join(tmp, ".skiroot"), "w", encoding="utf-8").close()
         write(
             tmp,
             "app/aa/bb.ski",

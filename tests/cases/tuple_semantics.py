@@ -6,7 +6,7 @@ import os
 from harness import *  # noqa: F401,F403
 
 
-OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
+OFF_ENV = dict(os.environ, SKI_TYPECHECK="off")
 
 
 def run_cases():

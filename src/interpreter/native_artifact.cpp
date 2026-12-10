@@ -132,7 +132,7 @@ bool load_metadata(const fs::path &path, std::map<std::string, std::string> &out
 
 std::string native_compiler_from_env() {
     std::string value;
-    if (thread_env_get("SKEIN_CXX", value) && !value.empty())
+    if (thread_env_get("SKI_CXX", value) && !value.empty())
         return value;
     if (thread_env_get("CXX", value) && !value.empty())
         return value;

@@ -3,7 +3,7 @@
 
 #include <string>
 
-/* Compiler command selected by SKEIN_CXX / CXX, defaulting to "c++". */
+/* Compiler command selected by SKI_CXX / CXX, defaulting to "c++". */
 std::string native_compiler_from_env();
 
 /* Query the compiler version.  `available` is false when the compiler cannot

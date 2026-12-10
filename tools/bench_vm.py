@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run the VM benchmark suite against the AST backend.
 
-Each benchmark is executed several times with SKEIN_VM=0 and SKEIN_VM=1.
-The benchmark reports its own steady-state time (`SKEIN_BENCH_MS=`), and the
+Each benchmark is executed several times with SKI_VM=0 and SKI_VM=1.
+The benchmark reports its own steady-state time (`SKI_BENCH_MS=`), and the
 median of the runs is compared.  In --check mode the script fails when the VM
 is unexpectedly slower than AST or exceeds a generous absolute time budget.
 """
@@ -31,7 +31,7 @@ BENCHMARKS = [
 
 def run_once(binary, script, vm):
     env = dict(os.environ)
-    env["SKEIN_VM"] = vm
+    env["SKI_VM"] = vm
     proc = subprocess.run(
         [str(binary), str(script)],
         env=env,
@@ -41,13 +41,13 @@ def run_once(binary, script, vm):
     )
     if proc.returncode != 0:
         raise RuntimeError(
-            f"{script.name} with SKEIN_VM={vm} failed: "
+            f"{script.name} with SKI_VM={vm} failed: "
             f"{proc.stderr.strip()}"
         )
     for line in proc.stdout.splitlines():
-        if line.startswith("SKEIN_BENCH_MS="):
-            return int(line[len("SKEIN_BENCH_MS="):].strip()) / 1000.0
-    raise RuntimeError(f"{script.name} did not report SKEIN_BENCH_MS")
+        if line.startswith("SKI_BENCH_MS="):
+            return int(line[len("SKI_BENCH_MS="):].strip()) / 1000.0
+    raise RuntimeError(f"{script.name} did not report SKI_BENCH_MS")
 
 
 def measure(binary, script, vm, repeats):

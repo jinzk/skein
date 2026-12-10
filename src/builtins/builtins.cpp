@@ -124,7 +124,7 @@ static bool resolve_required_module(const std::string &requested,
     const std::string cwd = thread_cwd().empty() ? "." : thread_cwd();
     const std::string root = skein::modfile::find_root(cwd);
     if (root.empty()) {
-        error = "no skein.mod found; run 'ski mod init' first";
+        error = "no ski.mod found; run 'ski mod init' first";
         return false;
     }
     skein::modfile::mod_file mod;

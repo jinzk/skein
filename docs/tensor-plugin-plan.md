@@ -173,5 +173,5 @@ tensor.abi_mismatch
 - 第一版只支持连续 tensor；非连续输入由 host 显式 `contiguous()`；
 - 第一版只支持同步 op；`call_async` 后续追加；
 - op 不直接持有脚本值；如果将来需要，使用独立扩展字段和 GC root；
-- 插件是可信 native 代码，受 `SKEIN_ALLOW_NATIVE` 和 check-only 策略约束；
+- 插件是可信 native 代码，受 `SKI_ALLOW_NATIVE` 和 check-only 策略约束；
 - 不在第一版支持 autograd。ML 层在脚本包里组合 `std.tensor` / `std.linalg`。

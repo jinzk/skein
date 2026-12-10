@@ -34,7 +34,7 @@ namespace fs = std::filesystem;
 
 long long lock_timeout_ms() {
     std::string value;
-    if (!platform_get_env("SKEIN_LOCK_TIMEOUT_MS", value) || value.empty())
+    if (!platform_get_env("SKI_LOCK_TIMEOUT_MS", value) || value.empty())
         return 0;
     char *end = nullptr;
     const long long parsed = std::strtoll(value.c_str(), &end, 10);

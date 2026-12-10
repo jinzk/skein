@@ -176,7 +176,7 @@ bool read_bool_env(const char *name, bool fallback) {
 }
 
 bool keep_function_ast() {
-    return read_bool_env("SKEIN_KEEP_AST", false);
+    return read_bool_env("SKI_KEEP_AST", false);
 }
 
 #ifdef SKEIN_ENABLE_JIT
@@ -199,7 +199,7 @@ uint64_t elapsed_ns(std::chrono::steady_clock::time_point start) {
 void record_fallback_reason(const std::string &reason,
                             const std::string &context = std::string()) {
     std::string path;
-    if (platform_get_env("SKEIN_VM_FALLBACK_FILE", path) && !path.empty()) {
+    if (platform_get_env("SKI_VM_FALLBACK_FILE", path) && !path.empty()) {
         FILE *out = platform_open_file(path, "a");
         if (out) {
             std::fprintf(out, "%s\t%s\n",
@@ -241,7 +241,7 @@ skein::bc::ProtoPtr prepare_function_body(
         cache.failure = semantic ? CompileFailure::Semantic
                                  : CompileFailure::Fallback;
         if (semantic) {
-            if (read_bool_env("SKEIN_VM_DEBUG", false) && !error.empty())
+            if (read_bool_env("SKI_VM_DEBUG", false) && !error.empty())
                 std::fprintf(stderr, "[vm] compile error function %s: %s\n",
                              code->name.c_str(), error.c_str());
             return nullptr;
@@ -252,7 +252,7 @@ skein::bc::ProtoPtr prepare_function_body(
             error, "function " + code->name + " @" +
                        std::to_string(code->def_line) + ":" +
                        std::to_string(code->def_column));
-        if (read_bool_env("SKEIN_VM_DEBUG", false) && !error.empty())
+        if (read_bool_env("SKI_VM_DEBUG", false) && !error.empty())
             std::fprintf(stderr, "[vm] fallback function %s: %s\n",
                          code->name.c_str(), error.c_str());
         return nullptr;
@@ -275,7 +275,7 @@ struct bridge_depth_guard {
 
 #ifdef SKEIN_ENABLE_JIT
 void jit_debug_proto(const char *what, const skein::bc::Proto &proto) {
-    if (!read_bool_env("SKEIN_JIT_DEBUG", false))
+    if (!read_bool_env("SKI_JIT_DEBUG", false))
         return;
     std::fprintf(stderr,
                  "[jit] %s %s params_direct=%d names=%d slots=%zu "
@@ -299,7 +299,7 @@ bool jit_code_may_suspend(function_code *code) {
 }
 
 void jit_debug_suspendable(function_code *code) {
-    if (!read_bool_env("SKEIN_JIT_DEBUG", false))
+    if (!read_bool_env("SKI_JIT_DEBUG", false))
         return;
     std::fprintf(stderr, "[jit] suspendable %s\n",
                  !code || code->name.empty() ? "<anonymous>"
@@ -380,7 +380,7 @@ uint32_t jit_threshold() {
     static int threshold = 100;
     static std::once_flag once;
     std::call_once(once, [] {
-        threshold = read_int_env("SKEIN_JIT_THRESHOLD", 100);
+        threshold = read_int_env("SKI_JIT_THRESHOLD", 100);
     });
     return (uint32_t)threshold;
 }
@@ -389,14 +389,14 @@ bool jit_loop_entry_enabled() {
     static int enabled = 1;
     static std::once_flag once;
     std::call_once(once, [] {
-        enabled = read_bool_env("SKEIN_JIT_LOOPS", true) ? 1 : 0;
+        enabled = read_bool_env("SKI_JIT_LOOPS", true) ? 1 : 0;
     });
     return enabled != 0;
 }
 
 /*
  * A function whose body contains a backward branch can spend a long time in
- * a single call, so waiting for SKEIN_JIT_THRESHOLD calls can miss the whole
+ * a single call, so waiting for SKI_JIT_THRESHOLD calls can miss the whole
  * hot region (a helper called once with a million-iteration loop is never
  * "hot" by call count).  Compile such bodies on their first call.  A tail
  * call is included because recursive tail calls must enter the JIT: a
@@ -532,7 +532,7 @@ bool jit_resolve_and_enter(value_t *callee, value_t **args,
         if (proto)
             jit_debug_proto("try", *proto);
         if (proto && skein::bc::proto_may_suspend(*proto)) {
-            if (read_bool_env("SKEIN_JIT_DEBUG", false))
+            if (read_bool_env("SKI_JIT_DEBUG", false))
                 std::fprintf(stderr, "[jit] suspendable %s\n",
                              code->name.empty() ? "<anonymous>"
                                                 : code->name.c_str());
@@ -545,7 +545,7 @@ bool jit_resolve_and_enter(value_t *callee, value_t **args,
         }
         if (!proto ||
             !skein::jit::can_compile(*proto, false, pattern_frame)) {
-            if (read_bool_env("SKEIN_JIT_DEBUG", false))
+            if (read_bool_env("SKI_JIT_DEBUG", false))
                 std::fprintf(stderr, "[jit] cannot compile %s\n",
                              code->name.empty() ? "<anonymous>"
                                                  : code->name.c_str());
@@ -2037,7 +2037,7 @@ struct value_t *skein_vm_eval_statement(struct ast *statement) {
             /* The compiler already reported a source error.  Falling back
              * would execute part of an invalid statement and can emit a
              * second, less precise diagnostic. */
-            if (read_bool_env("SKEIN_VM_DEBUG", false) && !error.empty())
+            if (read_bool_env("SKI_VM_DEBUG", false) && !error.empty())
                 std::fprintf(stderr, "[vm] compile error statement: %s\n",
                              error.c_str());
             return NULL;
@@ -2048,7 +2048,7 @@ struct value_t *skein_vm_eval_statement(struct ast *statement) {
             error, "statement @" +
                        std::to_string(statement ? statement->line : 0) + ":" +
                        std::to_string(statement ? statement->column : 0));
-        if (read_bool_env("SKEIN_VM_DEBUG", false) && !error.empty())
+        if (read_bool_env("SKI_VM_DEBUG", false) && !error.empty())
             std::fprintf(stderr, "[vm] fallback statement: %s\n",
                          error.c_str());
         return eval(statement);
@@ -2057,12 +2057,12 @@ struct value_t *skein_vm_eval_statement(struct ast *statement) {
         ++vm_stats.statements_compiled;
 #ifdef SKEIN_ENABLE_JIT
     static const bool top_level_jit =
-        read_bool_env("SKEIN_JIT_TOP_LEVEL", true);
+        read_bool_env("SKI_JIT_TOP_LEVEL", true);
     if (top_level_jit && skein::jit::available() &&
         skein::jit::can_compile(*proto, true)) {
         skein::jit::JitCode *code = skein::jit::compile(*proto, true);
         if (code) {
-            if (read_bool_env("SKEIN_JIT_DEBUG", false))
+            if (read_bool_env("SKI_JIT_DEBUG", false))
                 std::fprintf(stderr, "[jit] top-level\n");
             const auto jit_start = std::chrono::steady_clock::now();
             skein::jit::thread_state ts;
@@ -2113,7 +2113,7 @@ bool skein_vm_try_eval_default(const std::shared_ptr<function_def> &def,
             skein::bc::ProtoPtr proto = skein_compile_default_expression(
                 code, default_ast, i, code->package, error);
             if (!proto) {
-                if (read_bool_env("SKEIN_VM_DEBUG", false) &&
+                if (read_bool_env("SKI_VM_DEBUG", false) &&
                     !error.empty()) {
                     std::fprintf(stderr,
                                  "[vm] fallback default %s[%d]: %s\n",
@@ -2158,7 +2158,7 @@ ParamPatternResult skein_vm_match_parameter_pattern(
                 std::make_shared<compiled_pattern_set>();
             failed->failed = true;
             cache.param_patterns = failed;
-            if (read_bool_env("SKEIN_VM_DEBUG", false) && !error.empty()) {
+            if (read_bool_env("SKI_VM_DEBUG", false) && !error.empty()) {
                 std::fprintf(stderr,
                              "[vm] fallback parameter pattern %s: %s\n",
                              code->name.c_str(), error.c_str());
@@ -2166,7 +2166,7 @@ ParamPatternResult skein_vm_match_parameter_pattern(
             return ParamPatternResult::Unsupported;
         }
         cache.param_patterns = compiled;
-        if (read_bool_env("SKEIN_VM_DEBUG", false)) {
+        if (read_bool_env("SKI_VM_DEBUG", false)) {
             std::fprintf(stderr,
                          "[vm] compiled parameter patterns for %s\n",
                          code->name.empty() ? "<anonymous>"

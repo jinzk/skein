@@ -2717,7 +2717,7 @@ extern "C" SKEIN_JIT_SYSV int skein_jit_enter(skein::jit::thread_state *ts,
         }
         if (diag_call_depth() < 64) {
             static const bool debug_enabled =
-                read_bool_env("SKEIN_JIT_DEBUG", false);
+                read_bool_env("SKI_JIT_DEBUG", false);
             if (debug_enabled)
                 std::fprintf(stderr, "[jit] enter %s depth=%d\n", name,
                              diag_call_depth());
@@ -2745,7 +2745,7 @@ extern "C" SKEIN_JIT_SYSV void skein_jit_leave(skein::jit::thread_state *ts) {
         --context.vm_call_depth;
     if (!ts->top_level && ts->diag_pushed) {
         static const bool debug_enabled =
-            read_bool_env("SKEIN_JIT_DEBUG", false);
+            read_bool_env("SKI_JIT_DEBUG", false);
         if (debug_enabled)
             std::fprintf(stderr, "[jit] leave depth=%d tail=%d\n",
                          diag_call_depth(), ts->tail_pending ? 1 : 0);

@@ -1,6 +1,6 @@
 // Compare the JIT backend against the bytecode VM.
 //
-// The script runs every benchmark twice (SKEIN_JIT=0 and SKEIN_JIT=1) with the
+// The script runs every benchmark twice (SKI_JIT=0 and SKI_JIT=1) with the
 // VM enabled, discards a warm-up run, and reports the median wall-clock time.
 //
 // Exit status is non-zero with --check when:
@@ -101,12 +101,12 @@ func run({bin, repeats, check, json, max_ratio, fib_speedup}) {
         [root, "benchmarks/" + name + ".ski"], {"style": path.HOST});
     let vm = bench_common.measure(
         bin, script,
-        {"SKEIN_VM": "1", "SKEIN_JIT": "0", "SKEIN_JIT_THRESHOLD": "1"},
-        repeats, true, name + " with SKEIN_JIT=0");
+        {"SKI_VM": "1", "SKI_JIT": "0", "SKI_JIT_THRESHOLD": "1"},
+        repeats, true, name + " with SKI_JIT=0");
     let jit = bench_common.measure(
         bin, script,
-        {"SKEIN_VM": "1", "SKEIN_JIT": "1", "SKEIN_JIT_THRESHOLD": "1"},
-        repeats, true, name + " with SKEIN_JIT=1");
+        {"SKI_VM": "1", "SKI_JIT": "1", "SKI_JIT_THRESHOLD": "1"},
+        repeats, true, name + " with SKI_JIT=1");
     let ratio = 0.0;
     if (vm > 0.0) {
       ratio = jit / vm;

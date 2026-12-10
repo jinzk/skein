@@ -1135,7 +1135,7 @@ std.struct.encode(box, "Box[int]")   // {"$version": 1, "$type": "Box[int]", ...
 静态检查模式：
 
 ```text
-SKEIN_TYPECHECK=off|loose|warn|strict
+SKI_TYPECHECK=off|loose|warn|strict
 --typecheck=off|loose|warn|strict
 ```
 
@@ -3363,9 +3363,9 @@ import {retry! as r} from util;        // 宏别名 r，调用时写 r!(...)
 - `..name` 相对于该目录的上一级；
 - `import aa.bb` 的普通包基准是主脚本目录；
 - `@name` 只从项目根目录解析，不回退到 `-I` 或环境变量；
-- 项目根优先由从主脚本目录向上查找的 `skein.mod` 确定，其次兼容 `.skeinroot` 标记；都没有时使用主脚本目录（stdin 模式使用当前目录）；
+- 项目根优先由从主脚本目录向上查找的 `ski.mod` 确定，其次兼容 `.skiroot` 标记；都没有时使用主脚本目录（stdin 模式使用当前目录）；
 - `project_root` 惰性解析：单文件脚本、只 import `std` 或只 import module 时不需要；
-- `-I` / `SKEIN_PACKAGE_PATH` 只用于 module，不解析普通文件包；
+- `-I` / `SKI_PACKAGE_PATH` 只用于 module，不解析普通文件包；
 - 普通文件包必须在 `project_root` 内；
 - 裸 `std` 才是内置标准库；`.std`、`..std`、`@std` 都按文件系统包路径解析；
 - `main` 不能被导入；`import main;` 和 `import main.*;` 会报错；
@@ -3400,17 +3400,17 @@ import "github.com/acme/util/json";
 import "github.com/acme/util/json" as jsonutil;
 ```
 
-- 带引号的 import 路径只用于 `skein.mod` 中 `require` 的第三方 module；本地包和 module 仍使用点号路径；
+- 带引号的 import 路径只用于 `ski.mod` 中 `require` 的第三方 module；本地包和 module 仍使用点号路径；
 - 默认绑定最后一个 `/` 段（上例为 `json`）；非法标识符字符会替换为 `_`，也可用 `as` 指定别名；
 - 路径按最长 `require` 前缀匹配；剩余段的第一段必须是 module 的公共 package 导出别名，后续段在导出目标下按文件路径解析；没有前缀匹配时直接报错，不会联网；
 - 每个外部 module 的根目录必须有 `module.ski`，模块名与路径最后一段一致（`/vN` 路径取前一段）；
-- `ski mod init [module/path]` 创建 `skein.mod`；`ski get <module/path>@<version>` 通过 git 克隆 tag，解析完整依赖图，写入 `require` 和 `skein.sum`；`ski mod verify` 校验缓存，`ski mod download` 预取，`ski mod tidy` 从直接依赖重算，`ski mod clean` 删除全局缓存（`--dry-run` 只预览）；`get --offline` 禁止联网；
-- `ski get` 使用 MVS（最小版本选择）：遍历所有依赖的 `skein.mod`，同一 module path 选最高 semver 版本，结果写回主项目 `skein.mod`，非直接依赖标记为 `// indirect`；`skein.mod` 是最终完整构建列表，运行时只读它；
+- `ski mod init [module/path]` 创建 `ski.mod`；`ski get <module/path>@<version>` 通过 git 克隆 tag，解析完整依赖图，写入 `require` 和 `ski.sum`；`ski mod verify` 校验缓存，`ski mod download` 预取，`ski mod tidy` 从直接依赖重算，`ski mod clean` 删除全局缓存（`--dry-run` 只预览）；`get --offline` 禁止联网；
+- `ski get` 使用 MVS（最小版本选择）：遍历所有依赖的 `ski.mod`，同一 module path 选最高 semver 版本，结果写回主项目 `ski.mod`，非直接依赖标记为 `// indirect`；`ski.mod` 是最终完整构建列表，运行时只读它；
 - `/vN`（如 `/v2`）是 module path 的一部分，用于并存不兼容 major 版本：版本 major 必须匹配 N，缓存路径与 import 都保持区分；匹配 `require` 前缀时 `/vN` 不会当作普通子包；
-- 不写版本时 `ski get` 用 `git ls-remote --tags --refs` 选择最高 semver tag；`SKEIN_MODULE_URL` 可覆盖仓库 URL（单个 URL 或 `path=url,path=url` 映射，均支持 `{path}` / `{version}` 模板，测试/镜像用）；
-- 默认缓存目录为 `~/.skein/mod`（Windows 为 `%LOCALAPPDATA%\skein\mod`），可用 `SKEINMODCACHE` 覆盖；`get` / `build` 使用项目锁、缓存共享锁和 `module@version` 模块锁，`mod clean` 使用缓存独占锁；`skein.mod` / `skein.sum` 以临时文件替换方式写入；
-- `skein.sum` 使用 `h1:` dirhash（按相对路径排序的文件 SHA-256 清单再做 SHA-256/base64）；运行时校验缓存，哈希不符直接失败；
-- import 是只读的：缺少 `require`、`skein.sum`、缓存或校验失败都是硬错误，运行时不会隐式 `get`；`lint` / `fmt` / `lsp` 不下载、不执行外部包。
+- 不写版本时 `ski get` 用 `git ls-remote --tags --refs` 选择最高 semver tag；`SKI_MODULE_URL` 可覆盖仓库 URL（单个 URL 或 `path=url,path=url` 映射，均支持 `{path}` / `{version}` 模板，测试/镜像用）；
+- 默认缓存目录为 `~/.ski/mod`（Windows 为 `%LOCALAPPDATA%\ski\mod`），可用 `SKIMODCACHE` 覆盖；`get` / `build` 使用项目锁、缓存共享锁和 `module@version` 模块锁，`mod clean` 使用缓存独占锁；`ski.mod` / `ski.sum` 以临时文件替换方式写入；
+- `ski.sum` 使用 `h1:` dirhash（按相对路径排序的文件 SHA-256 清单再做 SHA-256/base64）；运行时校验缓存，哈希不符直接失败；
+- import 是只读的：缺少 `require`、`ski.sum`、缓存或校验失败都是硬错误，运行时不会隐式 `get`；`lint` / `fmt` / `lsp` 不下载、不执行外部包。
 
 ### 9.2.2 include 声明包含
 
@@ -3529,14 +3529,14 @@ export NAME = expr;
 ```text
 入口脚本所在目录
 > 命令行 -I / --package-path
-> 环境变量 SKEIN_PACKAGE_PATH
+> 环境变量 SKI_PACKAGE_PATH
 ```
 
 示例：
 
 ```bash
 ./ski -I ./lib --package-path ./vendor app/main.ski
-SKEIN_PACKAGE_PATH=./lib:./vendor ./ski app/main.ski
+SKI_PACKAGE_PATH=./lib:./vendor ./ski app/main.ski
 ```
 
 POSIX 使用 `:`，Windows 使用 `;`。
@@ -3748,7 +3748,7 @@ std.config（内嵌 Ski 源码包）
 标准库包还包含 `std.fsm`、`std.graph`、`std.arena`、`std.lru`、`std.ops`、
 `std.traits`、`std.dict_key` 等内嵌 Ski 源码包。高层 Web 框架的 `route` / `web`
 包位于 `examples/web` module，不再属于 `std`；使用 `-I examples` 或
-`SKEIN_PACKAGE_PATH=examples` 后 `import web.route;` / `import web.web;`。
+`SKI_PACKAGE_PATH=examples` 后 `import web.route;` / `import web.web;`。
 
 ### 11.3 与语法相关的约定
 

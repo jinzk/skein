@@ -69,7 +69,7 @@ void gc_sweep_all_cells(struct scope_context &context);
 void gc_set_thread_cycle_collector(void (*fn)());
 void collect_thread_cycles();
 
-/* True when SKEIN_GC_STRESS requests collection at VM safepoints. */
+/* True when SKI_GC_STRESS requests collection at VM safepoints. */
 bool gc_stress_enabled();
 
 #endif

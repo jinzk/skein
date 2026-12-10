@@ -24,7 +24,7 @@
 ```bash
 ski get skein.examples/mysql@v0.1.0
 ski build skein.examples/mysql@v0.1.0
-SKEIN_ALLOW_NATIVE=1 ./ski main.ski
+SKI_ALLOW_NATIVE=1 ./ski main.ski
 ```
 
 `main.ski`：
@@ -37,13 +37,13 @@ std.console.write_line(mysql.library_version());
 ```
 
 第三方 module 内的 `std.native.load` 默认禁止，因此运行脚本时必须设置
-`SKEIN_ALLOW_NATIVE=1`。`ski build` 会在缓存目录旁生成动态库，封装包通过
+`SKI_ALLOW_NATIVE=1`。`ski build` 会在缓存目录旁生成动态库，封装包通过
 `std.module.native("skein.examples/mysql")` 取得路径，不绑定固定 `.so` 位置。
 
 本地验证时可以用 URL override 指向仓库副本：
 
 ```bash
-export SKEIN_MODULE_URL=/path/to/mysql-module-repo
+export SKI_MODULE_URL=/path/to/mysql-module-repo
 ```
 
 模块在 `native/skein_module.h` 自带一份 ABI 头文件副本；升级宿主 ABI 时需要
@@ -62,15 +62,15 @@ cmake --build build --parallel
 `mysql.h` 和客户端库时构建该目标；找不到时目标与测试会跳过。
 
 直接复制 `api/mysql.ski` 到项目里时，封装包优先读取
-`SKEIN_MYSQL_PLUGIN`，未设置才回退到 `std.module.native`：
+`SKI_MYSQL_PLUGIN`，未设置才回退到 `std.module.native`：
 
 ```bash
-export SKEIN_MYSQL_PLUGIN="$PWD/build/libskein_mysql_module.so"
-export SKEIN_TEST_MYSQL_HOST=127.0.0.1
-export SKEIN_TEST_MYSQL_PORT=3306
-export SKEIN_TEST_MYSQL_USER=root
-export SKEIN_TEST_MYSQL_PASSWORD=
-export SKEIN_TEST_MYSQL_DATABASE=skein_test
+export SKI_MYSQL_PLUGIN="$PWD/build/libskein_mysql_module.so"
+export SKI_TEST_MYSQL_HOST=127.0.0.1
+export SKI_TEST_MYSQL_PORT=3306
+export SKI_TEST_MYSQL_USER=root
+export SKI_TEST_MYSQL_PASSWORD=
+export SKI_TEST_MYSQL_DATABASE=skein_test
 ./build/ski examples/mysql/example.ski
 ```
 
@@ -168,8 +168,8 @@ ctest --test-dir build -R mysql_plugin_test --output-on-failure
 
 未配置数据库时测试 ABI、源码 native module 打包路径、`new_string_len`、类型
 转换 helper、异步导出存在性、错误传播、参数校验、`std.native.unload` 后已有
-绑定继续可用。设置 `SKEIN_TEST_MYSQL_HOST/USER/PASSWORD/DATABASE` 和可选的
-`SKEIN_TEST_MYSQL_PORT` 后，还会跑建表、插入、同步查询、NULL/BLOB、类型
+绑定继续可用。设置 `SKI_TEST_MYSQL_HOST/USER/PASSWORD/DATABASE` 和可选的
+`SKI_TEST_MYSQL_PORT` 后，还会跑建表、插入、同步查询、NULL/BLOB、类型
 转换、异步查询、task 失败与取消、错误恢复、unload 后继续使用 userdata、
 资源关闭等真实集成用例。
 

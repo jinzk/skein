@@ -63,7 +63,7 @@ struct sum_entry {
 };
 
 std::string sums_path(const std::string &root) {
-    return text_of(path_of(root) / "skein.sum");
+    return text_of(path_of(root) / "ski.sum");
 }
 
 bool load_sums(const std::string &root, std::vector<sum_entry> &entries,
@@ -83,7 +83,7 @@ bool load_sums(const std::string &root, std::vector<sum_entry> &entries,
         if (!line.empty() && line[0] != '#') {
             std::vector<std::string> parts = words(line);
             if (parts.size() != 3 || parts[2].rfind("h1:", 0) != 0) {
-                error = "invalid skein.sum line " + std::to_string(line_number);
+                error = "invalid ski.sum line " + std::to_string(line_number);
                 return false;
             }
             entries.push_back({parts[0], parts[1], parts[2]});
@@ -96,7 +96,7 @@ bool load_sums(const std::string &root, std::vector<sum_entry> &entries,
 }
 
 /* Write the complete file before replacing the destination.  This keeps
- * readers from observing a truncated skein.mod or skein.sum. */
+ * readers from observing a truncated ski.mod or ski.sum. */
 bool write_atomic(const std::string &path, const std::string &data,
                   std::string &error) {
     const std::string temp = path + ".tmp";
@@ -228,7 +228,7 @@ std::string find_root(const std::string &start) {
     if (ec)
         return std::string();
 
-    for (const char *marker : {"skein.mod", ".skeinroot"}) {
+    for (const char *marker : {"ski.mod", ".skiroot"}) {
         fs::path current = directory;
         for (;;) {
             std::error_code exists_ec;
@@ -245,12 +245,12 @@ std::string find_root(const std::string &start) {
 
 bool exists(const std::string &root) {
     std::error_code ec;
-    return fs::is_regular_file(path_of(root) / "skein.mod", ec) && !ec;
+    return fs::is_regular_file(path_of(root) / "ski.mod", ec) && !ec;
 }
 
 bool load(const std::string &root, mod_file &out, std::string &error) {
     out = mod_file();
-    const std::string file = text_of(path_of(root) / "skein.mod");
+    const std::string file = text_of(path_of(root) / "ski.mod");
     std::error_code ec;
     if (!fs::is_regular_file(path_of(file), ec))
         return true;
@@ -280,12 +280,12 @@ bool load(const std::string &root, mod_file &out, std::string &error) {
             std::vector<std::string> parts = words(line);
             if (parts[0] == "module") {
                 if (parts.size() != 2 || !is_valid_module_path(parts[1])) {
-                    error = "invalid module directive at skein.mod:" +
+                    error = "invalid module directive at ski.mod:" +
                             std::to_string(line_number);
                     return false;
                 }
                 if (!out.module.empty()) {
-                    error = "duplicate module directive at skein.mod:" +
+                    error = "duplicate module directive at ski.mod:" +
                             std::to_string(line_number);
                     return false;
                 }
@@ -293,7 +293,7 @@ bool load(const std::string &root, mod_file &out, std::string &error) {
             } else if (parts[0] == "require") {
                 if (parts.size() != 3 || !is_valid_module_path(parts[1]) ||
                     !is_valid_version(parts[2])) {
-                    error = "invalid require directive at skein.mod:" +
+                    error = "invalid require directive at ski.mod:" +
                             std::to_string(line_number);
                     return false;
                 }
@@ -304,7 +304,7 @@ bool load(const std::string &root, mod_file &out, std::string &error) {
                         if (spec.version == parts[2])
                             break;
                         error = "conflicting versions for " + parts[1] +
-                                " at skein.mod:" + std::to_string(line_number);
+                                " at ski.mod:" + std::to_string(line_number);
                         return false;
                     }
                 }
@@ -312,7 +312,7 @@ bool load(const std::string &root, mod_file &out, std::string &error) {
                     out.requirements.push_back({parts[1], parts[2], indirect});
             } else {
                 error = "unknown directive '" + parts[0] +
-                        "' at skein.mod:" + std::to_string(line_number);
+                        "' at ski.mod:" + std::to_string(line_number);
                 return false;
             }
         }
@@ -333,7 +333,7 @@ bool save(const std::string &root, const mod_file &mod, std::string &error) {
             data += " // indirect";
         data += "\n";
     }
-    return write_atomic(text_of(path_of(root) / "skein.mod"), data, error);
+    return write_atomic(text_of(path_of(root) / "ski.mod"), data, error);
 }
 
 bool upsert_require(const std::string &root, const std::string &path,
@@ -365,7 +365,7 @@ bool update_sums(const std::string &root,
     std::string inspect_error;
     if (!inspect_regular_file(path_of(sums_path(root)), have_sums,
                               inspect_error)) {
-        error = "cannot inspect skein.sum: " + inspect_error;
+        error = "cannot inspect ski.sum: " + inspect_error;
         return false;
     }
     if (have_sums && !load_sums(root, entries, error))
@@ -396,7 +396,7 @@ bool find_sum(const std::string &root, const std::string &path,
               std::string &error) {
     std::vector<sum_entry> entries;
     if (!load_sums(root, entries, error)) {
-        error = "cannot read skein.sum: " + error;
+        error = "cannot read ski.sum: " + error;
         return false;
     }
     for (const sum_entry &entry : entries) {
@@ -416,16 +416,16 @@ bool find_sum_entry(const std::string &root, const std::string &path,
     found = false;
     bool have_sums = false;
     std::string inspect_error;
-    if (!inspect_regular_file(path_of(root) / "skein.sum", have_sums,
+    if (!inspect_regular_file(path_of(root) / "ski.sum", have_sums,
                               inspect_error)) {
-        error = "cannot inspect skein.sum: " + inspect_error;
+        error = "cannot inspect ski.sum: " + inspect_error;
         return false;
     }
     if (!have_sums)
         return true;
     std::vector<sum_entry> entries;
     if (!load_sums(root, entries, error)) {
-        error = "cannot read skein.sum: " + error;
+        error = "cannot read ski.sum: " + error;
         return false;
     }
     for (const sum_entry &entry : entries) {
@@ -455,7 +455,7 @@ bool verify_cached_module(const std::string &root, const std::string &path,
         return false;
     if (expected != actual) {
         error = "checksum mismatch for " + path + "@" + version +
-                "\n  skein.sum: " + expected + "\n  cache:     " + actual;
+                "\n  ski.sum: " + expected + "\n  cache:     " + actual;
         return false;
     }
     return true;
@@ -601,12 +601,12 @@ bool is_valid_package_subpath(const std::string &subpath) {
 
 std::string cache_dir() {
     std::string env_cache;
-    if (thread_env_get("SKEINMODCACHE", env_cache) && !env_cache.empty())
+    if (thread_env_get("SKIMODCACHE", env_cache) && !env_cache.empty())
         return env_cache;
 #ifdef _WIN32
     std::string local = env_or("LOCALAPPDATA", "");
     if (!local.empty())
-        return text_of(path_of(local) / "skein" / "mod");
+        return text_of(path_of(local) / "ski" / "mod");
     std::string profile = env_or("USERPROFILE", "");
     if (!profile.empty())
         return text_of(path_of(profile) / ".ski" / "mod");

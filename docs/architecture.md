@@ -216,7 +216,7 @@ typedef struct {
 - FFI Beta：类型/布局/marshal/回调/manifest/bindgen/原生模块，见 `docs/ffi.md`；
 - `tools/check_boundaries.py` 与 CTest `boundary_check_test`；
 - 字节码 VM：`src/interpreter/bytecode.*`、`compiler.*`、`vm.*`，
-  默认启用，`--no-vm` / `SKEIN_VM=0` 可切回 AST；编译失败时整条语句或
+  默认启用，`--no-vm` / `SKI_VM=0` 可切回 AST；编译失败时整条语句或
   函数回退 AST，并由 CTest `skein_vm_tests` 做差分验证；
 - 运行期执行状态与 AST 解耦：`function_code` 不持有 AST / VM 缓存，
   函数体、默认参数和参数 pattern AST 位于 L2 side table；

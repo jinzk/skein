@@ -28,10 +28,10 @@ stdout 仅包含协议消息。Windows 下 stdin/stdout 都设为二进制模式
 否则返回 1。
 
 `didChange` 支持增量 range 替换，并在最后一次修改后等待
-`SKEIN_LSP_DEBOUNCE_MS` 毫秒再分析，默认 75，最大 5000。收到补全、hover 等请求
+`SKI_LSP_DEBOUNCE_MS` 毫秒再分析，默认 75，最大 5000。收到补全、hover 等请求
 时会先刷新待处理的分析，避免返回过期符号。
 
-check-only 模式下，外部 module import 会按 `skein.mod` 做 resolution-only 校验；
+check-only 模式下，外部 module import 会按 `ski.mod` 做 resolution-only 校验；
 如果 module 已缓存，还会读取 `module.ski` / 导出包结构，但始终不会下载或执行
 module 代码。
 
@@ -123,7 +123,7 @@ coc.nvim 的 `coc-settings.json`：
       "command": "ski",
       "args": ["lsp", "--stdio"],
       "filetypes": ["ski"],
-      "rootPatterns": [".skeinroot", ".git"]
+      "rootPatterns": [".skiroot", ".git"]
     }
   }
 }

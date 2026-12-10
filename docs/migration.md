@@ -1,5 +1,32 @@
 # 破坏性变更迁移指南
 
+## 语言改名为 Ski
+
+命令、扩展名和 Phase 2 的包管理 / 环境变量已经迁移：
+
+| 旧名 | 新名 |
+| --- | --- |
+| `skein` | `ski` |
+| `.skein` 源文件 | `.ski`（`.skein` 仍兼容） |
+| `module.skein` | `module.ski`（`module.skein` 仍兼容） |
+| `skein.mod` / `skein.sum` | `ski.mod` / `ski.sum` |
+| `SKEINMODCACHE` | `SKIMODCACHE` |
+| `~/.skein/mod` | `~/.ski/mod` |
+| `.skeinroot` | `.skiroot` |
+| `.skein/lock` | `.ski/lock` |
+| `~/.skein_history` | `~/.ski_history` |
+| `SKEIN_*` 运行时 / 测试环境变量 | `SKI_*` |
+
+迁移项目：
+
+```text
+mv skein.mod ski.mod
+mv skein.sum ski.sum
+mv .skeinroot .skiroot
+```
+
+C ABI、C++ namespace、内部静态库和 CMake 选项仍保留 `skein` 前缀，属于后续阶段。
+
 ## `std.net` 句柄类型与 API 命名
 
 本次重构不考虑向后兼容：旧名全部删除，不保留别名。

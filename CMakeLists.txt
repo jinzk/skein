@@ -1151,12 +1151,12 @@ if(BUILD_TESTING)
   add_test(NAME engine_c_api_test COMMAND engine_c_api_test)
   set_tests_properties(engine_c_api_test PROPERTIES
     LABELS "core"
-    ENVIRONMENT "SKEIN_VM=0"
+    ENVIRONMENT "SKI_VM=0"
   )
   add_test(NAME engine_c_api_test_vm COMMAND engine_c_api_test)
   set_tests_properties(engine_c_api_test_vm PROPERTIES
     LABELS "core"
-    ENVIRONMENT "SKEIN_VM=1"
+    ENVIRONMENT "SKI_VM=1"
   )
 
   find_package(Python3 COMPONENTS Interpreter)
@@ -1187,25 +1187,25 @@ if(BUILD_TESTING)
     if(TARGET skein_ffi_shim)
       list(APPEND SKEIN_TEST_COMMAND $<TARGET_FILE:skein_ffi_shim>)
     endif()
-    set(SKEIN_AST_TEST_ENV "SKEIN_VM=0")
+    set(SKEIN_AST_TEST_ENV "SKI_VM=0")
     if(SKEIN_SANITIZE)
-      list(APPEND SKEIN_AST_TEST_ENV "SKEIN_TEST_TIMEOUT=120")
+      list(APPEND SKEIN_AST_TEST_ENV "SKI_TEST_TIMEOUT=120")
       list(APPEND SKEIN_AST_TEST_ENV "ASAN_OPTIONS=detect_leaks=0")
-      list(APPEND SKEIN_AST_TEST_ENV "SKEIN_FIBER_STACK_KB=8192")
+      list(APPEND SKEIN_AST_TEST_ENV "SKI_FIBER_STACK_KB=8192")
       # Sanitizer frames are much larger; keep deep recursion under the
       # process stack limit while still exercising the error path.
-      list(APPEND SKEIN_AST_TEST_ENV "SKEIN_MAX_CALL_DEPTH=128")
+      list(APPEND SKEIN_AST_TEST_ENV "SKI_MAX_CALL_DEPTH=128")
     endif()
-    set(SKEIN_VM_TEST_ENV "SKEIN_VM=1")
+    set(SKEIN_VM_TEST_ENV "SKI_VM=1")
     if(SKEIN_SANITIZE)
       # Sanitizer frames are much larger; keep deep recursion below the
       # process stack limit while still exercising the VM error path.
-      list(APPEND SKEIN_VM_TEST_ENV "SKEIN_VM_MAX_DEPTH=128")
-      list(APPEND SKEIN_VM_TEST_ENV "SKEIN_TEST_TIMEOUT=120")
+      list(APPEND SKEIN_VM_TEST_ENV "SKI_VM_MAX_DEPTH=128")
+      list(APPEND SKEIN_VM_TEST_ENV "SKI_TEST_TIMEOUT=120")
       # Keep the regular sanitizer run focused on ASan/UBSan; leaks are
       # covered by the LSan shards below.
       list(APPEND SKEIN_VM_TEST_ENV "ASAN_OPTIONS=detect_leaks=0")
-      list(APPEND SKEIN_VM_TEST_ENV "SKEIN_FIBER_STACK_KB=8192")
+      list(APPEND SKEIN_VM_TEST_ENV "SKI_FIBER_STACK_KB=8192")
     endif()
 
     if(SKEIN_SANITIZE)
@@ -1233,7 +1233,7 @@ if(BUILD_TESTING)
                  COMMAND ${SKEIN_TEST_COMMAND})
         set_tests_properties(skein_tests_shard${SKEIN_SANITIZE_SHARD} PROPERTIES
           ENVIRONMENT
-            "${SKEIN_AST_TEST_ENV};SKEIN_TEST_ONLY_MODULES=${group}"
+            "${SKEIN_AST_TEST_ENV};SKI_TEST_ONLY_MODULES=${group}"
           LABELS "core;sanitize-shard"
           TIMEOUT 600
         )
@@ -1241,7 +1241,7 @@ if(BUILD_TESTING)
                  COMMAND ${SKEIN_TEST_COMMAND})
         set_tests_properties(skein_vm_tests_shard${SKEIN_SANITIZE_SHARD} PROPERTIES
           ENVIRONMENT
-            "${SKEIN_VM_TEST_ENV};SKEIN_TEST_ONLY_MODULES=${group}"
+            "${SKEIN_VM_TEST_ENV};SKI_TEST_ONLY_MODULES=${group}"
           LABELS "core;sanitize-shard"
           TIMEOUT 600
         )
@@ -1271,7 +1271,7 @@ if(BUILD_TESTING)
         endif()
         add_test(NAME ${tool_test_name} COMMAND ${SKEIN_TEST_COMMAND})
         set_tests_properties(${tool_test_name} PROPERTIES
-          ENVIRONMENT "SKEIN_TEST_ONLY_MODULES=${tool_module}"
+          ENVIRONMENT "SKI_TEST_ONLY_MODULES=${tool_module}"
           LABELS "tools"
           RUN_SERIAL TRUE
           TIMEOUT 600
@@ -1408,7 +1408,7 @@ if(BUILD_TESTING)
         set_tests_properties(mysql_plugin_test PROPERTIES
           LABELS "plugin"
           TIMEOUT 120
-          ENVIRONMENT "SKEIN_TEST_MYSQL_INCLUDE_DIR=${MYSQL_INCLUDE_DIR}"
+          ENVIRONMENT "SKI_TEST_MYSQL_INCLUDE_DIR=${MYSQL_INCLUDE_DIR}"
         )
       endif()
       add_test(
@@ -1475,7 +1475,7 @@ if(BUILD_TESTING)
                     $<TARGET_FILE:skein_ffi_shim>
           )
           set_tests_properties(nightly_env_ffi_test PROPERTIES
-            ENVIRONMENT "SKEIN_STRESS_ROUNDS=200;SKEIN_STRESS_WORKERS=8"
+            ENVIRONMENT "SKI_STRESS_ROUNDS=200;SKI_STRESS_WORKERS=8"
             LABELS "nightly"
             RUN_SERIAL TRUE
             TIMEOUT 3600
@@ -1619,15 +1619,15 @@ if(BUILD_TESTING)
       # - deep recursive struct print relies on freeval's depth guard;
       # - the optional FFI module has its own memory-block lifecycle.
       set(SKEIN_VM_LSAN_ENV
-        "SKEIN_VM=1"
-        "SKEIN_VM_MAX_DEPTH=128"
-        "SKEIN_TEST_TIMEOUT=120"
-        "SKEIN_TEST_SKIP=deep recursive struct print"
-        "SKEIN_TEST_SKIP_SOURCE=std.ffi"
-        "SKEIN_TEST_SKIP_MODULES=ffi_real"
+        "SKI_VM=1"
+        "SKI_VM_MAX_DEPTH=128"
+        "SKI_TEST_TIMEOUT=120"
+        "SKI_TEST_SKIP=deep recursive struct print"
+        "SKI_TEST_SKIP_SOURCE=std.ffi"
+        "SKI_TEST_SKIP_MODULES=ffi_real"
         "ASAN_OPTIONS=detect_leaks=1"
-        "SKEIN_FIBER_STACK_KB=8192"
-        "SKEIN_MAX_CALL_DEPTH=128"
+        "SKI_FIBER_STACK_KB=8192"
+        "SKI_MAX_CALL_DEPTH=128"
       )
       set(SKEIN_LSAN_SHARD 0)
       foreach(group IN LISTS SKEIN_LSAN_GROUPS)
@@ -1637,7 +1637,7 @@ if(BUILD_TESTING)
         set_tests_properties(
           skein_vm_lsan_tests_shard${SKEIN_LSAN_SHARD} PROPERTIES
           ENVIRONMENT
-            "${SKEIN_VM_LSAN_ENV};SKEIN_TEST_ONLY_MODULES=${group}"
+            "${SKEIN_VM_LSAN_ENV};SKI_TEST_ONLY_MODULES=${group}"
           LABELS "sanitize;lsan"
           TIMEOUT 600
         )
@@ -1671,7 +1671,7 @@ if(BUILD_TESTING)
       add_test(NAME key_semantics_tsan_test COMMAND ${SKEIN_TEST_COMMAND})
       set_tests_properties(key_semantics_tsan_test PROPERTIES
         ENVIRONMENT
-          "SKEIN_TEST_ONLY_MODULES=key_semantics;TSAN_OPTIONS=halt_on_error=1"
+          "SKI_TEST_ONLY_MODULES=key_semantics;TSAN_OPTIONS=halt_on_error=1"
         LABELS "sanitize;tsan"
         RUN_SERIAL TRUE
         TIMEOUT 300
@@ -1697,7 +1697,7 @@ if(BUILD_TESTING)
                   $<TARGET_FILE:skein_ffi_shim>
         )
         set_tests_properties(env_ffi_tsan_test PROPERTIES
-          ENVIRONMENT "TSAN_OPTIONS=halt_on_error=1;SKEIN_STRESS_ROUNDS=4"
+          ENVIRONMENT "TSAN_OPTIONS=halt_on_error=1;SKI_STRESS_ROUNDS=4"
           LABELS "sanitize;tsan"
           RUN_SERIAL TRUE
           TIMEOUT 300
@@ -1706,7 +1706,7 @@ if(BUILD_TESTING)
       add_test(NAME net_tsan_test COMMAND ${SKEIN_TEST_COMMAND})
       set_tests_properties(net_tsan_test PROPERTIES
         ENVIRONMENT
-          "SKEIN_TEST_ONLY_MODULES=net;SKEIN_TEST_TIMEOUT=180;TSAN_OPTIONS=halt_on_error=1"
+          "SKI_TEST_ONLY_MODULES=net;SKI_TEST_TIMEOUT=180;TSAN_OPTIONS=halt_on_error=1"
         LABELS "sanitize;tsan"
         RUN_SERIAL TRUE
         TIMEOUT 600

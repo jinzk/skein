@@ -12,9 +12,9 @@ import subprocess
 import sys
 import tempfile
 
-OFF_ENV = dict(os.environ, SKEIN_TYPECHECK="off")
-VM_ENV = dict(os.environ, SKEIN_VM="1")
-GC_STRESS_ENV = dict(os.environ, SKEIN_GC_STRESS="1")
+OFF_ENV = dict(os.environ, SKI_TYPECHECK="off")
+VM_ENV = dict(os.environ, SKI_VM="1")
+GC_STRESS_ENV = dict(os.environ, SKI_GC_STRESS="1")
 
 
 def run_cases():
@@ -1595,7 +1595,7 @@ def run_cases():
         with tempfile.TemporaryDirectory() as fini_dir:
             fini_path = os.path.join(fini_dir, "fini.txt")
             fini_env = dict(os.environ)
-            fini_env["SKEIN_TEST_FINI_FILE"] = fini_path
+            fini_env["SKI_TEST_FINI_FILE"] = fini_path
             check(
                 "native module fini",
                 "import std;\n"

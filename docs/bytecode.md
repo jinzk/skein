@@ -8,7 +8,7 @@
   - `src/interpreter/bytecode.*`：`Instr`、`Proto`、常量池、反汇编；
   - `src/interpreter/compiler.*`：AST → 字节码；
   - `src/interpreter/vm.*`：栈式执行器、函数体接入、函数 Proto 缓存。
-- VM 默认启用；`--no-vm` 或 `SKEIN_VM=0` 可切换到 AST 后端。
+- VM 默认启用；`--no-vm` 或 `SKI_VM=0` 可切换到 AST 后端。
 - AST 解释器作为差分测试的参考实现保留。
 - `ctest` 同时运行 AST 与 VM 两套用例（`skein_tests` 与
   `skein_vm_tests`）。
@@ -24,40 +24,40 @@
 ./build/ski --no-vm script.ski
 
 # 环境变量
-SKEIN_VM=1 ./build/ski script.ski
-SKEIN_VM=0 ./build/ski script.ski
+SKI_VM=1 ./build/ski script.ski
+SKI_VM=0 ./build/ski script.ski
 
 # 打印编译后的字节码和每步执行
-SKEIN_VM=1 SKEIN_VM_TRACE=1 ./build/ski script.ski
+SKI_VM=1 SKI_VM_TRACE=1 ./build/ski script.ski
 
 # 查看无法编译、回退到 AST 的原因
-SKEIN_VM=1 SKEIN_VM_DEBUG=1 ./build/ski script.ski
+SKI_VM=1 SKI_VM_DEBUG=1 ./build/ski script.ski
 
 # 限制 VM 递归深度（默认 1000；sanitizer 测试使用更小的值）
-SKEIN_VM=1 SKEIN_VM_MAX_DEPTH=128 ./build/ski script.ski
+SKI_VM=1 SKI_VM_MAX_DEPTH=128 ./build/ski script.ski
 
 # 限制 AST 参考后端调用深度（默认 1000；sanitizer 帧更大）
-SKEIN_VM=0 SKEIN_MAX_CALL_DEPTH=128 ./build/ski script.ski
+SKI_VM=0 SKI_MAX_CALL_DEPTH=128 ./build/ski script.ski
 
 # 对比 / 调试：关闭参数 symbol 复用
-SKEIN_VM=1 SKEIN_VM_PARAM_POOL=0 ./build/ski script.ski
+SKI_VM=1 SKI_VM_PARAM_POOL=0 ./build/ski script.ski
 
 # 对比 / 调试：关闭局部 slot symbol 复用
-SKEIN_VM=1 SKEIN_VM_SLOT_POOL=0 ./build/ski script.ski
+SKI_VM=1 SKI_VM_SLOT_POOL=0 ./build/ski script.ski
 
 # 保留函数体/默认参数/参数 pattern 的 AST，便于调试或运行期切换后端
-SKEIN_VM=1 SKEIN_KEEP_AST=1 ./build/ski script.ski
+SKI_VM=1 SKI_KEEP_AST=1 ./build/ski script.ski
 
 # 输出 VM 统计：编译/回退数、调用数、IC、栈深、opcode 直方图
 ./build/ski --vm-stats script.ski
-SKEIN_VM_STATS=1 ./build/ski script.ski
+SKI_VM_STATS=1 ./build/ski script.ski
 
 # VM-only 构建：不编译 AST 参考后端，--no-vm 不可用
 cmake -S . -B build-vm-only -DSKEIN_VM_ONLY=ON
 cmake --build build-vm-only
 
 # task / generator fiber 栈大小（KB，默认 1024）
-SKEIN_FIBER_STACK_KB=8192 ./build/ski script.ski
+SKI_FIBER_STACK_KB=8192 ./build/ski script.ski
 
 # 统一检查：Debug/Release、ASan+UBSan、LSan、VM-only、
 # runtime-only 链接、docs/boundary/diff
@@ -128,9 +128,9 @@ python3 tests/vm_differential.py ./build/ski --fuzz-seconds 60
 - 函数定义 / 闭包（`CLOSURE` / `BIND_FUNC`，函数体首次调用时编译并缓存在 `function_code`）
 - 参数 fast path（`LOAD_PARAM` / `STORE_PARAM` / `COMPOUND_PARAM` / `INCDEC_PARAM`；参数未被本函数局部声明遮蔽时）
 - 参数直接 frame 化（`params_direct` 时直接存 `value_t*`；defer/handler
-  帧也支持；`SKEIN_VM_PARAM_POOL=0` 可关闭）
+  帧也支持；`SKI_VM_PARAM_POOL=0` 可关闭）
 - 局部 slot direct frame（`slots_direct_safe` 时直接存 `value_t*`，
-  跳过 symbol 分配/`savesym`；`SKEIN_VM_SLOT_POOL=0` 可关闭）
+  跳过 symbol 分配/`savesym`；`SKI_VM_SLOT_POOL=0` 可关闭）
 - 局部变量 slot fast path（`DEFINE_SLOT` / `LOAD_SLOT` / `STORE_SLOT` / `COMPOUND_SLOT` / `INCDEC_SLOT` / `CLEAR_SLOT`；for-in/match/bind/import/声明等已支持 direct frame slot；defer 和 handler 帧也使用 direct frame slot，defer 通过显式 upvalue cell 捕获）
 - 参数 destructuring pattern（编译为 `PatternDesc`，调用绑定时原生匹配）
 - 默认参数表达式（编译为独立 Proto，调用时执行）
@@ -140,7 +140,7 @@ python3 tests/vm_differential.py ./build/ski --fuzz-seconds 60
 - fast frame 作用域省略：`params_direct`/`slots_direct_safe` 且没有名字、
   闭包、handler、defer、pattern、iterator 的帧跳过函数级 scope；块作用域
   同样在没有可观察符号时成对跳过 `PUSH_SCOPE`/`POP_SCOPE`
-  （`SKEIN_VM_PARAM_POOL=0` / `SKEIN_VM_SLOT_POOL=0` 时保持完整作用域）
+  （`SKI_VM_PARAM_POOL=0` / `SKI_VM_SLOT_POOL=0` 时保持完整作用域）
 - 尾调用优化（`TAIL_CALL`：无 spread 的 `return f(args)` 复用当前
   fast frame；有 defer/handler/iterator 时回退普通调用）
 - list / dict 字面量
@@ -186,7 +186,7 @@ slots。VM fast frame 和 JIT frame 进入时直接把匹配结果写入 slot；
 
 仍使用 AST 的运行时代码：
 
-- 函数体 AST（编译失败、`--no-vm` 或 `SKEIN_KEEP_AST=1` 时保留）；
+- 函数体 AST（编译失败、`--no-vm` 或 `SKI_KEEP_AST=1` 时保留）；
 - 默认参数 AST（默认参数 Proto 编译失败时用于回退）；
 - 参数 pattern AST（始终保留：函数体 Proto 编译和 AST 回退都可能用到）。
 
@@ -200,7 +200,7 @@ AST，参数 pattern AST 保留；`symlist::has_default` / `has_pattern` 仍保�
 通过 VM 执行，并复用参数 fast path。
 
 函数体成功编译为 Proto 后会释放 side table 中的函数体 AST（除非设置了
-`SKEIN_KEEP_AST=1`）。`let` / `const` 的 `DEFINE_NAME` 元数据已迁移到
+`SKI_KEEP_AST=1`）。`let` / `const` 的 `DEFINE_NAME` 元数据已迁移到
 `Proto::decls` 的 `DeclDesc`，不再借用 `symdef*`。
 
 每个 `function_code` 记录定义时的模块名，函数体、默认参数和参数 pattern
@@ -218,9 +218,9 @@ defer 中失败也遵循同一规则。`CHECK_RESULT`、handler 清理、隐式 
 
 - 编译以整条顶层语句或整个函数体为单位回退，不做子树级混合执行；
 - 编译器对未知节点、非法 list spread 等直接报告失败；
-- 编译完成后执行跳转线程化和不可达指令消除；`SKEIN_VM_OPT=0`
+- 编译完成后执行跳转线程化和不可达指令消除；`SKI_VM_OPT=0`
   可关闭这些优化；
-- `SKEIN_VM_DEBUG=1` 会打印回退的语句/函数和原因；
+- `SKI_VM_DEBUG=1` 会打印回退的语句/函数和原因；
 - 回退到 AST 后复用现有 `eval()`，因此值语义、错误捕获、defer、fiber
   行为保持一致。
 
@@ -342,7 +342,7 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
   for-in 循环变量、match binding、destructuring、BindName 和 import 绑定
   也走 frame slot。defer 和 handler 帧同样使用 direct frame slot，defer
   表达式在 `DEFER_PUSH` 时把引用到的局部/参数/upvalue 捕获为显式
-  `upvalue_cell`。仅在关闭 `SKEIN_VM_PARAM_POOL` / `SKEIN_VM_SLOT_POOL`
+  `upvalue_cell`。仅在关闭 `SKI_VM_PARAM_POOL` / `SKI_VM_SLOT_POOL`
   的调试模式下保留 `symbol*` 兼容路径。
 - 普通嵌套函数使用 `LOAD_UPVALUE` / `STORE_UPVALUE` 等索引访问捕获
   变量；upvalue 使用显式 `upvalue_cell`：帧存活时处于 open 状态，指向
@@ -368,14 +368,14 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
   upvalue 索引；defer 子 Proto 已改为显式 upvalue 索引。
 - TCO 当前只覆盖无 spread 的普通尾调用；有 defer / handler / iterator
   时回退普通调用。诊断调用栈最多保留 64 层尾调用帧。
-- AST 参考后端调用深度默认 1000，可用 `SKEIN_MAX_CALL_DEPTH` 调整；
+- AST 参考后端调用深度默认 1000，可用 `SKI_MAX_CALL_DEPTH` 调整；
   sanitizer 构建使用更小的值以适配更大的 C++ 帧。
 - 已实现第一版 GC root 表：VM/JIT frame 的 param/slot/operand stack、
   upvalue cell、defer/iterator 以及 `eval_context.control_value` 会显式
   登记为 roots；挂起的 task/generator fiber 的 `eval.scopes`、栈上值以及
   task result/error 也通过 thread-level root visitor 标记；
   cycle collector 会把它们纳入可达性分析；
-  `SKEIN_GC_STRESS` 可在 VM/JIT safepoint 强制收集。
+  `SKI_GC_STRESS` 可在 VM/JIT safepoint 强制收集。
   边界审计补上了 C++ 局部值的临时根（`gc_root_scope`）：跨用户回调仍需
   访问的 builtin 累加器、以及 `call_value_args` 的 callee/实参都会登记。
   per-pc liveness / moving GC 已确认不排期，见
@@ -401,7 +401,7 @@ list 和实参，`a` 是参数个数。运行时确认 callee 仍是内建 `std.
 - `tools/check_all.sh` 在干净构建目录中通过 Debug / Release /
   ASan+UBSan / LSan / VM-only / runtime-only 链接检查；
 - `tools/check_boundaries.py` 通过；
-- `SKEIN_VM=1` 下所有现有用例的 stdout/stderr/exit code 与 AST 后端一致；
+- `SKI_VM=1` 下所有现有用例的 stdout/stderr/exit code 与 AST 后端一致；
 - `vm_differential_test` 的随机生成程序在 AST / VM 下输出一致；
 - `tools/bench_vm.py --check` 的 VM/AST 基准回归通过；
 - ASan/UBSan 下 VM 路径无新增问题；

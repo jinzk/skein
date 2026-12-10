@@ -581,15 +581,15 @@ package server {
     if (handler == null || !_callable(handler)) {
       std.error.fail!("process_worker requires a handler");
     }
-    let encoded = std.env.get("SKEIN_SERVER_CONFIG", null);
+    let encoded = std.env.get("SKI_SERVER_CONFIG", null);
     if (encoded == null) {
       std.error.fail!(
-        "process_worker requires SKEIN_SERVER_CONFIG");
+        "process_worker requires SKI_SERVER_CONFIG");
     }
     let config = std.json.parse(encoded);
     if (std.type.kind_of(config) != "dict") {
       std.error.fail!(
-        "SKEIN_SERVER_CONFIG must contain a JSON object");
+        "SKI_SERVER_CONFIG must contain a JSON object");
     }
     let policy = std.dict.get(config, "on_unsupported", "error");
     if (policy is string) {
@@ -952,7 +952,7 @@ package server {
           }
           let child = std.process.spawn_command(executable, {
             "args": args,
-            "env": {"SKEIN_SERVER_CONFIG": encoded},
+            "env": {"SKI_SERVER_CONFIG": encoded},
             "stderr": std.process.StderrMode.Inherit
           });
           let ready = std.result.capture(func() {

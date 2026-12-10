@@ -60,7 +60,7 @@ std::shared_ptr<value_t> own_value(value_t *value) {
 
 bool bytecode_optimization_enabled() {
     static const bool enabled = []() {
-        const char *configured = std::getenv("SKEIN_VM_OPT");
+        const char *configured = std::getenv("SKI_VM_OPT");
         if (!configured || !*configured)
             return true;
         return std::strcmp(configured, "0") != 0 &&
@@ -1260,7 +1260,7 @@ struct Compiler {
 
     static bool const_prop_enabled() {
         static const bool enabled = []() {
-            const char *disabled = std::getenv("SKEIN_NO_CONST_PROP");
+            const char *disabled = std::getenv("SKI_NO_CONST_PROP");
             return !(disabled && *disabled &&
                      std::strcmp(disabled, "0") != 0);
         }();

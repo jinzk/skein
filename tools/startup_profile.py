@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure Skein interpreter startup phases.
 
-The in-process marks emitted by SKEIN_STARTUP_STATS only cover time inside
+The in-process marks emitted by SKI_STARTUP_STATS only cover time inside
 main().  Wall time also includes process creation, the OS loader, CRT startup
 and shared-library initialization, which for short scripts is usually larger
 than everything the interpreter does.
@@ -27,8 +27,8 @@ CASES = [
 
 VARIANTS = [
     ("default", {}),
-    ("jit=0", {"SKEIN_JIT": "0"}),
-    ("no-vm", {"SKEIN_VM": "0"}),
+    ("jit=0", {"SKI_JIT": "0"}),
+    ("no-vm", {"SKI_VM": "0"}),
 ]
 
 MARK_RE = re.compile(r"\[startup\] (\S+)\s+([0-9.]+) ms$")
@@ -120,7 +120,7 @@ def main():
 
     examples = os.path.abspath(os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "..", "examples"))
-    os.environ["SKEIN_PACKAGE_PATH"] = examples
+    os.environ["SKI_PACKAGE_PATH"] = examples
 
     header = (f"{'variant':10s} {'case':14s} {'wall':>8s} {'main':>8s} "
               f"{'config':>8s} {'imports':>8s} {'std_ns':>8s} "
@@ -129,7 +129,7 @@ def main():
 
     for variant, extra in VARIANTS:
         env = os.environ.copy()
-        env["SKEIN_STARTUP_STATS"] = "1"
+        env["SKI_STARTUP_STATS"] = "1"
         env.update(extra)
         for label, source in CASES:
             result = measure(binary, source, env, args.runs)
@@ -146,7 +146,7 @@ def main():
         return
 
     env = os.environ.copy()
-    env["SKEIN_STARTUP_STATS"] = "1"
+    env["SKI_STARTUP_STATS"] = "1"
     for label, source in CASES:
         result = measure(binary, source, env, args.runs)
         print(f"\n[{label}] main={result['total']:.3f} ms "

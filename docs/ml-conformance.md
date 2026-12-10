@@ -42,7 +42,7 @@ tests/skein/openblas_plugin.ski OpenBLAS/LAPACK 后端选择
 
 ```text
 python tests/test_skein.py build/ski.exe
-python tests/test_skein.py build/ski.exe  # SKEIN_TEST_ONLY_MODULES=tensor
+python tests/test_skein.py build/ski.exe  # SKI_TEST_ONLY_MODULES=tensor
 ```
 
 ## 3. dtype 矩阵

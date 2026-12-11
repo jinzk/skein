@@ -401,6 +401,7 @@ add_library(ski_interpreter STATIC
   src/interpreter/type_text_parser.cpp
   src/interpreter/typecheck_builtins.cpp
   src/interpreter/typecheck.cpp
+  src/interpreter/typecheck_generic.cpp
   src/interpreter/defer_validation.cpp
   src/interpreter/label_analysis.cpp
   src/interpreter/label_validation.cpp

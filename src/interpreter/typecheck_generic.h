@@ -1,0 +1,57 @@
+#ifndef SKI_TYPECHECK_GENERIC_H
+#define SKI_TYPECHECK_GENERIC_H
+
+#include "typecheck_types.h"
+#include "typecheck_state.h"
+#include "ast.h"
+
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+struct funcdef;
+struct function_code;
+struct type_constraint;
+
+namespace ski {
+namespace typecheck {
+
+struct GenericConstraintMeta {
+    enum generic_constraint_kind kind = GENERIC_CONSTRAINT_SINGLE;
+    enum generic_constraint_category category =
+        GENERIC_CONSTRAINT_UNSPECIFIED;
+    std::vector<const TypeNode *> items;
+};
+
+struct GenericFunctionMeta {
+    std::string name;
+    std::vector<std::string> params;
+    std::vector<GenericConstraintMeta> constraints;
+    std::vector<const TypeNode *> defaults;
+};
+
+struct GenericTypeMeta {
+    std::vector<std::string> params;
+    std::vector<GenericConstraintMeta> constraints;
+    std::vector<const TypeNode *> defaults;
+    detail::ConstTypeMap fields;
+    std::unordered_map<std::string, detail::ConstTypeMap> variants;
+};
+
+extern thread_local std::unordered_map<std::string, GenericFunctionMeta>
+    g_generic_function_params;
+extern thread_local std::unordered_map<std::string, GenericTypeMeta>
+    g_generic_type_meta;
+
+std::vector<struct type_constraint *> generic_type_arg_constraints(
+    const struct generic_type_arg *args);
+
+std::string generator_identity(const struct funcdef *def);
+std::string generator_identity(const struct function_code *code);
+std::string generator_location_identity(const struct funcdef *def);
+std::string generator_location_identity(const struct function_code *code);
+
+} // namespace typecheck
+} // namespace ski
+
+#endif

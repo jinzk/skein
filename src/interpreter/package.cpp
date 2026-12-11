@@ -1,4 +1,5 @@
 #include "package.h"
+#include "package_internal.h"
 
 #include "std_namespace.h"
 
@@ -74,21 +75,62 @@ extern thread_local bool g_include_invalid;
 extern thread_local std::vector<struct ast *> g_include_statements;
 extern thread_local int g_include_function_depth;
 
+using ski::package_internal::find_enclosing_module;
+using ski::package_internal::is_identifier;
+using ski::package_internal::is_reserved_main_package;
+using ski::package_internal::path_relative_dotted;
+using ski::package_internal::path_within_root;
+using ski::package_internal::relative_import_allowed;
+using ski::package_internal::resolve_package_at;
+using ski::package_internal::resolve_package_file;
+using ski::package_internal::resolved_package;
+using ski::package_internal::split_dotted;
+using ski::package_internal::validate_package_parts;
+using ski::package_internal::absolute_dir;
+using ski::package_internal::canonical_file;
+using ski::package_internal::has_module_manifest;
+using ski::package_internal::is_module_manifest_name;
+using ski::package_internal::is_source_extension;
+using ski::package_internal::module_manifest;
+using ski::package_internal::module_export_spec;
+using ski::package_internal::load_module_manifest;
+using ski::package_internal::module_manifest_path;
+using ski::package_internal::normalize_dir;
+using ski::package_internal::path_from_utf8;
+using ski::package_internal::path_to_utf8;
+
 namespace {
 
 namespace fs = std::filesystem;
 
+using ski::package_internal::find_enclosing_module;
+using ski::package_internal::is_identifier;
+using ski::package_internal::is_reserved_main_package;
+using ski::package_internal::path_relative_dotted;
+using ski::package_internal::path_within_root;
+using ski::package_internal::relative_import_allowed;
+using ski::package_internal::resolve_package_at;
+using ski::package_internal::resolve_package_file;
+using ski::package_internal::resolved_package;
+using ski::package_internal::split_dotted;
+using ski::package_internal::validate_package_parts;
+
+using ski::package_internal::absolute_dir;
+using ski::package_internal::canonical_file;
+using ski::package_internal::has_module_manifest;
+using ski::package_internal::is_module_manifest_name;
+using ski::package_internal::is_source_extension;
+using ski::package_internal::module_manifest;
+using ski::package_internal::module_export_spec;
+using ski::package_internal::load_module_manifest;
+using ski::package_internal::module_manifest_path;
+using ski::package_internal::normalize_dir;
+using ski::package_internal::path_from_utf8;
+using ski::package_internal::path_to_utf8;
+
 struct package_load_context {
     std::string expected_name;
     value_t *result;
-};
-
-struct resolved_package {
-    fs::path directory;
-    fs::path file;
-    std::string key;
-    std::string package;
-    std::string module;
 };
 
 thread_local std::string main_source_path;
@@ -133,71 +175,6 @@ const char *find_embedded_source(const std::string &dotted) {
     return NULL;
 }
 
-bool is_identifier(const std::string &name) {
-    return unicode_ident::is_identifier(name);
-}
-
-bool is_reserved_main_package(const std::string &dotted) {
-    return dotted == "main" ||
-           (dotted.size() > 5 && dotted.starts_with("main."));
-}
-
-std::vector<std::string> split_dotted(const std::string &path) {
-    std::vector<std::string> parts;
-    size_t start = 0;
-    for (;;) {
-        size_t dot = path.find('.', start);
-        if (dot == std::string::npos) {
-            parts.push_back(path.substr(start));
-            break;
-        }
-        parts.push_back(path.substr(start, dot - start));
-        start = dot + 1;
-    }
-    return parts;
-}
-
-fs::path path_from_utf8(const std::string &text) {
-    return ski::path_from_utf8(text);
-}
-
-std::string path_to_utf8(const fs::path &path) {
-    return ski::path_to_utf8(path);
-}
-
-std::string normalize_dir(const std::string &dir) {
-    std::error_code ec;
-    fs::path path = path_from_utf8(dir);
-    if (path.is_relative())
-        path = fs::absolute(path, ec);
-    if (ec)
-        return dir;
-    fs::path canonical = fs::weakly_canonical(path, ec);
-    if (!ec)
-        return path_to_utf8(canonical);
-    return path_to_utf8(path.lexically_normal());
-}
-
-/* Like normalize_dir, but without touching the filesystem.  Used for the
- * entry script's directory so a run that never resolves a project module does
- * not pay for the first weakly_canonical call. */
-std::string absolute_dir(const std::string &dir) {
-    std::error_code ec;
-    fs::path path = path_from_utf8(dir);
-    if (path.is_relative())
-        path = fs::absolute(path, ec);
-    if (ec)
-        return dir;
-    return path_to_utf8(path.lexically_normal());
-}
-
-std::string canonical_file(const fs::path &file) {
-    std::error_code ec;
-    fs::path canonical = fs::weakly_canonical(file, ec);
-    return ec ? path_to_utf8(file.lexically_normal())
-              : path_to_utf8(canonical);
-}
-
 fs::path find_project_root(const fs::path &start) {
     const std::string root =
         ski::modfile::find_root(path_to_utf8(start));
@@ -213,52 +190,6 @@ fs::path ensure_project_root() {
         project_root_resolved = true;
     }
     return project_root;
-}
-
-bool validate_package_parts(const std::string &dotted,
-                            std::vector<std::string> &parts,
-                            std::string &error) {
-    parts = split_dotted(dotted);
-    for (const std::string &part : parts) {
-        if (!is_identifier(part)) {
-            error = "invalid package path";
-            return false;
-        }
-    }
-    return true;
-}
-
-bool is_source_extension(const fs::path &path) {
-    const std::string extension = path_to_utf8(path.extension());
-    return extension == ".ski";
-}
-
-fs::path module_manifest_path(const fs::path &root) {
-    return root / "module.ski";
-}
-
-bool has_module_manifest(const fs::path &root) {
-    std::error_code ec;
-    return fs::is_regular_file(module_manifest_path(root), ec);
-}
-
-bool is_module_manifest_name(const fs::path &path) {
-    const std::string name = path_to_utf8(path.filename());
-    return name == "module.ski";
-}
-
-bool resolve_package_file(const fs::path &parent, const std::string &last,
-                          resolved_package &resolved) {
-    std::error_code ec;
-    if (!fs::is_directory(parent, ec))
-        return false;
-    fs::path file = parent / path_from_utf8(last + ".ski");
-    if (!fs::is_regular_file(file, ec))
-        return false;
-    resolved.directory = parent;
-    resolved.file = file;
-    resolved.key = canonical_file(file);
-    return true;
 }
 
 std::string package_cache_key(const std::string &canonical_path) {
@@ -287,450 +218,9 @@ value_t *take_seeded_import(const char *dotted_path, const char *base_dir) {
     return NULL;
 }
 
-bool resolve_package_at(const fs::path &base, const std::string &dotted,
-                        resolved_package &resolved, std::string &error) {
-    std::vector<std::string> parts;
-    if (!validate_package_parts(dotted, parts, error))
-        return false;
-
-    fs::path parent = base;
-    for (size_t i = 0; i + 1 < parts.size(); ++i)
-        parent /= path_from_utf8(parts[i]);
-
-    if (resolve_package_file(parent, parts.back(), resolved))
-        return true;
-
-    error = "package not found";
-    error += "\n  searched: ";
-    error += path_to_utf8(parent / path_from_utf8(parts.back() + ".ski"));
-    return false;
-}
-
 /* --------------------------------------------------------------------------
  * Module manifest
  * ------------------------------------------------------------------------ */
-
-struct module_export_spec {
-    bool is_package = false;
-    std::string path;
-    std::string alias;
-};
-
-struct module_manifest {
-    std::string name;
-    fs::path root;
-    std::string source_path;
-    std::vector<module_export_spec> exports;
-    module_native_spec native;
-};
-
-struct module_manifest_cache_entry {
-    std::string key;
-    bool loaded = false;
-    bool ok = false;
-    std::string error;
-    module_manifest manifest;
-};
-
-std::vector<std::shared_ptr<module_manifest_cache_entry>> &
-module_manifest_cache() {
-    static thread_local std::vector<
-        std::shared_ptr<module_manifest_cache_entry>> entries;
-    return entries;
-}
-
-enum class manifest_token_kind {
-    Ident,
-    String,
-    Dot,
-    LBrace,
-    RBrace,
-    Semi,
-    End
-};
-
-struct manifest_token {
-    manifest_token_kind kind = manifest_token_kind::End;
-    std::string text;
-    int line = 1;
-    int column = 1;
-};
-
-bool manifest_ident_start(unsigned char c) {
-    return std::isalpha(c) || c == '_' || c >= 0x80;
-}
-
-bool manifest_ident_continue(unsigned char c) {
-    return std::isalnum(c) || c == '_' || c >= 0x80;
-}
-
-std::vector<manifest_token> lex_module_manifest(const std::string &text,
-                                                std::string &error) {
-    std::vector<manifest_token> tokens;
-    size_t i = 0;
-    int line = 1;
-    int column = 1;
-    auto advance = [&](size_t count) {
-        for (size_t n = 0; n < count; ++n) {
-            if (i >= text.size())
-                return;
-            if (text[i] == '\n') {
-                ++line;
-                column = 1;
-            } else {
-                ++column;
-            }
-            ++i;
-        }
-    };
-    while (i < text.size()) {
-        unsigned char c = (unsigned char)text[i];
-        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
-            advance(1);
-            continue;
-        }
-        if (c == '/' && i + 1 < text.size() && text[i + 1] == '/') {
-            while (i < text.size() && text[i] != '\n')
-                advance(1);
-            continue;
-        }
-        if (c == '/' && i + 1 < text.size() && text[i + 1] == '*') {
-            advance(2);
-            while (i + 1 < text.size() &&
-                   !(text[i] == '*' && text[i + 1] == '/'))
-                advance(1);
-            if (i + 1 >= text.size()) {
-                error = "unterminated block comment";
-                return tokens;
-            }
-            advance(2);
-            continue;
-        }
-        manifest_token token;
-        token.line = line;
-        token.column = column;
-        if (manifest_ident_start(c)) {
-            size_t start = i;
-            while (i < text.size() &&
-                   manifest_ident_continue((unsigned char)text[i]))
-                advance(1);
-            token.kind = manifest_token_kind::Ident;
-            token.text.assign(text, start, i - start);
-            tokens.push_back(std::move(token));
-            continue;
-        }
-        if (c == '"') {
-            advance(1);
-            std::string value;
-            bool closed = false;
-            while (i < text.size()) {
-                unsigned char d = (unsigned char)text[i];
-                if (d == '"') {
-                    advance(1);
-                    closed = true;
-                    break;
-                }
-                if (d == '\\') {
-                    advance(1);
-                    if (i >= text.size())
-                        break;
-                    const char escaped = text[i];
-                    advance(1);
-                    if (escaped == 'n')
-                        value += '\n';
-                    else if (escaped == 't')
-                        value += '\t';
-                    else
-                        value += escaped;
-                    continue;
-                }
-                value += (char)d;
-                advance(1);
-            }
-            if (!closed) {
-                error = "unterminated string in module manifest";
-                return tokens;
-            }
-            token.kind = manifest_token_kind::String;
-            token.text = std::move(value);
-            tokens.push_back(std::move(token));
-            continue;
-        }
-        switch (c) {
-            case '.': token.kind = manifest_token_kind::Dot; break;
-            case '{': token.kind = manifest_token_kind::LBrace; break;
-            case '}': token.kind = manifest_token_kind::RBrace; break;
-            case ';': token.kind = manifest_token_kind::Semi; break;
-            default: {
-                error = "unexpected character in module manifest";
-                return tokens;
-            }
-        }
-        token.text.assign(1, (char)c);
-        tokens.push_back(std::move(token));
-        advance(1);
-    }
-    manifest_token end;
-    end.kind = manifest_token_kind::End;
-    end.line = line;
-    end.column = column;
-    tokens.push_back(std::move(end));
-    return tokens;
-}
-
-bool parse_module_manifest(const fs::path &root,
-                           const fs::path &manifest_path,
-                           const std::string &text,
-                           module_manifest &manifest,
-                           std::string &error) {
-    std::vector<manifest_token> tokens = lex_module_manifest(text, error);
-    if (!error.empty())
-        return false;
-    size_t pos = 0;
-    auto current = [&]() -> const manifest_token & { return tokens[pos]; };
-    auto consume = [&]() { ++pos; };
-    auto fail = [&](const std::string &message) {
-        const manifest_token &token = current();
-        error = message + " at " + std::to_string(token.line) + ":" +
-                std::to_string(token.column);
-        return false;
-    };
-    auto expect_ident = [&](const char *name) {
-        if (current().kind != manifest_token_kind::Ident ||
-            current().text != name)
-            return fail(std::string("expected '") + name + "'");
-        consume();
-        return true;
-    };
-    auto expect = [&](manifest_token_kind kind, const char *name) {
-        if (current().kind != kind)
-            return fail(std::string("expected '") + name + "'");
-        consume();
-        return true;
-    };
-
-    auto parse_native_block = [&]() {
-        consume(); /* native */
-        if (!expect(manifest_token_kind::LBrace, "{"))
-            return false;
-        manifest.native.present = true;
-        while (current().kind != manifest_token_kind::RBrace &&
-               current().kind != manifest_token_kind::End) {
-            if (current().kind != manifest_token_kind::Ident)
-                return fail("expected native build directive");
-            const std::string directive = current().text;
-            consume();
-            if (directive == "output") {
-                if (current().kind != manifest_token_kind::String)
-                    return fail("expected output name string");
-                manifest.native.output = current().text;
-                consume();
-                if (!expect(manifest_token_kind::Semi, ";"))
-                    return false;
-                continue;
-            }
-            std::vector<std::string> *target = nullptr;
-            if (directive == "sources")
-                target = &manifest.native.sources;
-            else if (directive == "includes")
-                target = &manifest.native.includes;
-            else if (directive == "defines")
-                target = &manifest.native.defines;
-            else if (directive == "libs")
-                target = &manifest.native.libs;
-            else
-                return fail("unknown native build directive '" + directive +
-                            "'");
-            size_t count = 0;
-            while (current().kind == manifest_token_kind::String) {
-                target->push_back(current().text);
-                consume();
-                ++count;
-            }
-            if (count == 0)
-                return fail("expected a string after '" + directive + "'");
-            if (!expect(manifest_token_kind::Semi, ";"))
-                return false;
-        }
-        return expect(manifest_token_kind::RBrace, "}");
-    };
-
-    manifest.root = root;
-    manifest.source_path = path_to_utf8(manifest_path);
-    if (!expect_ident("module"))
-        return false;
-    if (current().kind != manifest_token_kind::Ident)
-        return fail("expected module name");
-    manifest.name = current().text;
-    consume();
-    if (!expect(manifest_token_kind::LBrace, "{"))
-        return false;
-
-    std::unordered_set<std::string> aliases;
-    while (current().kind != manifest_token_kind::RBrace &&
-           current().kind != manifest_token_kind::End) {
-        if (current().kind == manifest_token_kind::Ident &&
-            current().text == "native") {
-            if (!parse_native_block())
-                return false;
-            continue;
-        }
-        if (!expect_ident("export"))
-            return false;
-        module_export_spec spec;
-        if (current().kind == manifest_token_kind::Ident &&
-            current().text == "package") {
-            spec.is_package = true;
-            consume();
-        }
-        if (current().kind != manifest_token_kind::Ident)
-            return fail("expected export path");
-        std::vector<std::string> parts;
-        parts.push_back(current().text);
-        consume();
-        while (current().kind == manifest_token_kind::Dot) {
-            consume();
-            if (current().kind != manifest_token_kind::Ident)
-                return fail("expected name after '.'");
-            parts.push_back(current().text);
-            consume();
-        }
-        if (spec.is_package) {
-            spec.alias = parts.back();
-        } else {
-            if (parts.size() < 2)
-                return fail("symbol export must be <package>.<symbol>");
-            spec.alias = parts.back();
-        }
-        spec.path = parts[0];
-        for (size_t i = 1; i < parts.size(); ++i) {
-            spec.path += '.';
-            spec.path += parts[i];
-        }
-        if (current().kind == manifest_token_kind::Ident &&
-            current().text == "as") {
-            consume();
-            if (current().kind != manifest_token_kind::Ident)
-                return fail("expected alias after 'as'");
-            spec.alias = current().text;
-            consume();
-        }
-        if (!aliases.insert(spec.alias).second) {
-            error = "duplicate module export alias '" + spec.alias + "'";
-            return false;
-        }
-        if (!expect(manifest_token_kind::Semi, ";"))
-            return false;
-        manifest.exports.push_back(std::move(spec));
-    }
-    if (!expect(manifest_token_kind::RBrace, "}"))
-        return false;
-    if (current().kind != manifest_token_kind::End)
-        return fail("unexpected token after module manifest");
-    return true;
-}
-
-bool find_nested_module_manifest(const fs::path &root, fs::path &nested) {
-    std::error_code ec;
-    fs::recursive_directory_iterator it(
-        root, fs::directory_options::skip_permission_denied, ec);
-    fs::recursive_directory_iterator end;
-    if (ec)
-        return false;
-    for (; it != end; it.increment(ec)) {
-        if (ec)
-            return false;
-        if (!it->is_regular_file(ec) || ec) {
-            ec.clear();
-            continue;
-        }
-        if (is_module_manifest_name(it->path()) &&
-            it->path().parent_path() != root) {
-            nested = it->path();
-            return true;
-        }
-    }
-    return false;
-}
-
-const module_manifest *load_module_manifest(const fs::path &root,
-                                            std::string &error) {
-    const std::string key = normalize_dir(path_to_utf8(root));
-    for (const std::shared_ptr<module_manifest_cache_entry> &entry :
-         module_manifest_cache()) {
-        if (entry->key == key) {
-            if (!entry->ok)
-                error = entry->error;
-            return entry->ok ? &entry->manifest : nullptr;
-        }
-    }
-    std::shared_ptr<module_manifest_cache_entry> entry =
-        std::make_shared<module_manifest_cache_entry>();
-    entry->key = key;
-    entry->loaded = true;
-    const fs::path path = module_manifest_path(root);
-    std::string source;
-    if (!load_source_file(path_to_utf8(path), source_encoding_get(), source,
-                          entry->error)) {
-        entry->error = "cannot load module manifest " + path_to_utf8(path) +
-                       ": " + entry->error;
-        module_manifest_cache().push_back(std::move(entry));
-        error = module_manifest_cache().back()->error;
-        return nullptr;
-    }
-    entry->ok = parse_module_manifest(root, path, source, entry->manifest,
-                                      entry->error);
-    if (entry->ok) {
-        const std::string directory_name =
-            path_to_utf8(root.filename());
-        if (entry->manifest.name != directory_name) {
-            entry->ok = false;
-            entry->error = "module name '" + entry->manifest.name +
-                           "' does not match directory '" + directory_name +
-                           "'";
-        }
-    }
-    if (entry->ok) {
-        std::error_code ec;
-        const std::string &module_name = entry->manifest.name;
-        fs::path root_package;
-        if (module_name != "module") {
-            fs::path candidate =
-                root / path_from_utf8(module_name + ".ski");
-            if (fs::is_regular_file(candidate, ec))
-                root_package = candidate;
-        }
-        fs::path root_index;
-        if (fs::is_regular_file(root / "index.ski", ec))
-            root_index = root / "index.ski";
-        if (!root_package.empty()) {
-            entry->ok = false;
-            entry->error = "module root cannot contain package file '" +
-                           path_to_utf8(root_package.filename()) +
-                           "'; move it into a package directory";
-        } else if (!root_index.empty()) {
-            entry->ok = false;
-            entry->error = "module root cannot contain " +
-                           path_to_utf8(root_index.filename()) +
-                           "; move it into a package directory";
-        }
-    }
-    if (entry->ok) {
-        fs::path nested;
-        if (find_nested_module_manifest(root, nested)) {
-            entry->ok = false;
-            entry->error = "nested module manifest is not supported: " +
-                           path_to_utf8(nested);
-        }
-    }
-    if (!entry->ok)
-        entry->error = entry->manifest.source_path + ": " + entry->error;
-    const module_manifest *result = entry->ok ? &entry->manifest : nullptr;
-    if (!entry->ok)
-        error = entry->error;
-    module_manifest_cache().push_back(std::move(entry));
-    return result;
-}
 
 bool load_cached_module_native_impl(const std::string &path,
                                     const std::string &version,
@@ -779,97 +269,6 @@ bool find_module_root(const std::string &dotted, fs::path &root,
 bool is_loading(const std::string &key) {
     return std::find(loading_paths.begin(), loading_paths.end(), key) !=
            loading_paths.end();
-}
-
-bool path_relative_dotted(const fs::path &root, const fs::path &file,
-                          std::string &dotted) {
-    std::error_code ec;
-    fs::path canonical_root = fs::weakly_canonical(root, ec);
-    if (ec)
-        canonical_root = root.lexically_normal();
-    ec.clear();
-    fs::path canonical_path = fs::weakly_canonical(file, ec);
-    if (ec)
-        canonical_path = file.lexically_normal();
-    fs::path relative = canonical_path.lexically_relative(canonical_root);
-    if (relative.empty())
-        return false;
-    auto first = relative.begin();
-    if (first != relative.end() && *first == "..")
-        return false;
-    relative.replace_extension();
-    dotted.clear();
-    for (const fs::path &part : relative) {
-        const std::string text = path_to_utf8(part);
-        if (text.empty() || text == "." || text == ".." ||
-            !is_identifier(text))
-            return false;
-        if (!dotted.empty())
-            dotted += ".";
-        dotted += text;
-    }
-    return !dotted.empty();
-}
-
-bool find_enclosing_module(const fs::path &file, fs::path &root,
-                           std::string &module_name, bool &found,
-                           std::string &error) {
-    found = false;
-    fs::path directory = file.parent_path();
-    if (directory.empty())
-        return true;
-    for (;;) {
-        if (has_module_manifest(directory)) {
-            const module_manifest *manifest =
-                load_module_manifest(directory, error);
-            if (!manifest)
-                return false;
-            root = directory;
-            module_name = manifest->name;
-            found = true;
-            return true;
-        }
-        fs::path parent = directory.parent_path();
-        if (parent.empty() || parent == directory)
-            break;
-        directory = parent;
-    }
-    return true;
-}
-
-bool path_within_root(const fs::path &root, const fs::path &path) {
-    std::error_code ec;
-    fs::path canonical_root = fs::weakly_canonical(root, ec);
-    if (ec)
-        canonical_root = root.lexically_normal();
-    ec.clear();
-    fs::path canonical_path = fs::weakly_canonical(path, ec);
-    if (ec)
-        canonical_path = path.lexically_normal();
-    fs::path relative = canonical_path.lexically_relative(canonical_root);
-    if (relative.empty())
-        return false;
-    auto first = relative.begin();
-    return first == relative.end() || *first != "..";
-}
-
-bool relative_import_allowed(const fs::path &base, std::string &error) {
-    const std::string &source = diag_current_source_name();
-    if (source.empty())
-        return true;
-    fs::path module_root;
-    std::string module_name;
-    bool found = false;
-    if (!find_enclosing_module(path_from_utf8(source), module_root,
-                               module_name, found, error))
-        return false;
-    if (!found)
-        return true;
-    if (!path_within_root(module_root, base)) {
-        error = "relative import escapes module root";
-        return false;
-    }
-    return true;
 }
 
 bool finalize_package_identity(resolved_package &resolved,

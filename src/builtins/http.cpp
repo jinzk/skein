@@ -1,4 +1,6 @@
 ﻿#include "http.h"
+#include "http_url.h"
+#include "http_header.h"
 #include "http_server_internal.h"
 #include "tls_server_options.h"
 #include "io_options.h"
@@ -68,6 +70,18 @@
 #include <unistd.h>
 #endif
 
+using ski::http_internal::add_header_value;
+using ski::http_internal::add_trace_context;
+using ski::http_internal::append_headers;
+using ski::http_internal::compute_request_id;
+using ski::http_internal::first_header_value;
+using ski::http_internal::header_exists;
+using ski::http_internal::header_value;
+using ski::http_internal::headers_dict;
+using ski::http_internal::headers_request_close;
+using ski::http_internal::make_header_values_dict;
+using ski::http_internal::trim_header_text;
+
 namespace {
 
 value_t *await_task_value(value_t *task_value);
@@ -89,6 +103,13 @@ constexpr int kForceKillSignal = SIGKILL;
 #endif
 
 using ski::builtins_internal::free_args;
+
+using ski::http_internal::connection_key;
+using ski::http_internal::parse_url;
+using ski::http_internal::resolve_redirect_url;
+using ski::http_internal::same_http_origin;
+using ski::http_internal::split_request_target;
+using ski::http_internal::url_parts;
 
 value_t *call_net(int functype, std::vector<value_t *> args) {
     value_t *result = call_net_builtin(functype, args);
@@ -254,94 +275,6 @@ bool callable_value(value_t *value) {
 
 using ski::builtins_internal::lower_ascii;
 
-bool header_exists(value_t *headers, const char *name) {
-    if (!headers || headers->type != T_dict)
-        return false;
-    std::string target = lower_ascii(name);
-    dict_value_t *dict = (dict_value_t *)headers;
-    for (size_t i = 0; i < dict->payload->items.size(); ++i) {
-        value_t *key = dict->payload->items[i].first;
-        if (key->type != T_string)
-            continue;
-        if (lower_ascii(((string_value_t *)key)->value) == target)
-            return true;
-    }
-    return false;
-}
-
-std::string header_value(value_t *headers, const char *name) {
-    if (!headers || headers->type != T_dict)
-        return std::string();
-    std::string target = lower_ascii(name);
-    dict_value_t *dict = (dict_value_t *)headers;
-    for (size_t i = 0; i < dict->payload->items.size(); ++i) {
-        value_t *key = dict->payload->items[i].first;
-        value_t *value = dict->payload->items[i].second;
-        if (key->type != T_string ||
-            lower_ascii(((string_value_t *)key)->value) != target)
-            continue;
-        if (value->type == T_string)
-            return ((string_value_t *)value)->value;
-        if (value->type == T_list) {
-            list_value_t *list = (list_value_t *)value;
-            if (!list->payload->items.empty()) {
-                value_t *first = list->payload->items[0];
-                if (first && first->type == T_string)
-                    return ((string_value_t *)first)->value;
-            }
-        }
-    }
-    return std::string();
-}
-
-bool headers_request_close(value_t *headers) {
-    std::string connection = lower_ascii(header_value(headers, "Connection"));
-    return connection.find("close") != std::string::npos;
-}
-
-bool append_headers(std::string &out, value_t *headers, std::string &error) {
-    if (!headers || headers->type == T_null)
-        return true;
-    if (headers->type != T_dict) {
-        error = "headers must be a dict";
-        return false;
-    }
-    dict_value_t *dict = (dict_value_t *)headers;
-    for (size_t i = 0; i < dict->payload->items.size(); ++i) {
-        value_t *key = dict->payload->items[i].first;
-        value_t *value = dict->payload->items[i].second;
-        if (key->type != T_string) {
-            error = "header names must be strings";
-            return false;
-        }
-        const char *name = ((string_value_t *)key)->value;
-        if (value->type == T_string) {
-            out += name;
-            out += ": ";
-            out += ((string_value_t *)value)->value;
-            out += "\r\n";
-            continue;
-        }
-        if (value->type == T_list) {
-            list_value_t *list = (list_value_t *)value;
-            for (value_t *item : list->payload->items) {
-                if (!item || item->type != T_string) {
-                    error = "header list values must be strings";
-                    return false;
-                }
-                out += name;
-                out += ": ";
-                out += ((string_value_t *)item)->value;
-                out += "\r\n";
-            }
-            continue;
-        }
-        error = "header names and values must be strings or string lists";
-        return false;
-    }
-    return true;
-}
-
 bool body_value(value_t *value, std::string &out, const char *who) {
     if (!value || value->type == T_null) {
         out.clear();
@@ -386,121 +319,6 @@ const char *reason_phrase(int status) {
         case 504: return "Gateway Timeout";
         default: return "";
     }
-}
-
-struct url_parts {
-    std::string host;
-    int port = 80;
-    std::string path = "/";
-    bool tls = false;
-};
-
-
-std::string connection_key(const url_parts &url, bool verify,
-                           const std::string &ca_file,
-                           const std::string &cert_file,
-                           const std::string &key_file) {
-    /* The protocol tag is part of the key so a unified client can never reuse
-     * an HTTP/1.1 connection after protocol negotiation selected HTTP/2. */
-    std::string key = url.tls ? "http1:https://" : "http1:http://";
-    key += url.host;
-    key += ":";
-    key += std::to_string(url.port);
-    if (url.tls) {
-        key += verify ? "|verify" : "|noverify";
-        key += "|";
-        key += ca_file;
-        key += "|";
-        key += cert_file;
-        key += "|";
-        key += key_file;
-    }
-    return key;
-}
-
-
-bool parse_url(const std::string &url, url_parts &parts, std::string &error) {
-    size_t scheme_length = 0;
-    if (url.starts_with("http://")) {
-        parts.tls = false;
-        parts.port = 80;
-        scheme_length = 7;
-    } else if (url.starts_with("https://")) {
-        parts.tls = true;
-        parts.port = 443;
-        scheme_length = 8;
-    } else {
-        error = "only http:// and https:// URLs are supported";
-        return false;
-    }
-    std::string rest = url.substr(scheme_length);
-    if (rest.empty()) {
-        error = "URL is missing a host";
-        return false;
-    }
-
-    size_t slash = rest.find('/');
-    std::string authority =
-        slash == std::string::npos ? rest : rest.substr(0, slash);
-    parts.path =
-        slash == std::string::npos ? "/" : rest.substr(slash);
-    if (parts.path.empty())
-        parts.path = "/";
-
-    if (authority.empty()) {
-        error = "URL is missing a host";
-        return false;
-    }
-    if (authority.find('@') != std::string::npos) {
-        error = "userinfo in URLs is not supported";
-        return false;
-    }
-
-    std::string port_text;
-    if (authority[0] == '[') {
-        size_t close = authority.find(']');
-        if (close == std::string::npos) {
-            error = "invalid IPv6 host";
-            return false;
-        }
-        parts.host = authority.substr(1, close - 1);
-        if (close + 1 < authority.size()) {
-            if (authority[close + 1] != ':') {
-                error = "invalid URL authority";
-                return false;
-            }
-            port_text = authority.substr(close + 2);
-        }
-    } else {
-        size_t colon = authority.rfind(':');
-        if (colon != std::string::npos) {
-            if (authority.find(':') != colon) {
-                error = "IPv6 hosts must use brackets";
-                return false;
-            }
-            parts.host = authority.substr(0, colon);
-            port_text = authority.substr(colon + 1);
-        } else {
-            parts.host = authority;
-        }
-    }
-
-    if (parts.host.empty()) {
-        error = "URL is missing a host";
-        return false;
-    }
-    if (!port_text.empty()) {
-        char *end = NULL;
-        errno = 0;
-        long value = std::strtol(port_text.c_str(), &end, 10);
-        if (errno != 0 || !end || *end != '\0' || value <= 0 ||
-            value > 65535) {
-            error = "invalid URL port";
-            return false;
-        }
-        parts.port = (int)value;
-    }
-    return true;
 }
 
 bool read_message(value_t *socket, bool request, long long timeout_ms,
@@ -606,29 +424,6 @@ bool read_message(value_t *socket, bool request, long long timeout_ms,
     return true;
 }
 
-value_t *headers_dict(const http1::message &message) {
-    value_t *headers = (value_t *)newdictval();
-    for (size_t i = 0; i < message.headers.size(); ++i) {
-        std::string name = lower_ascii(message.headers[i].name);
-        dict_set(headers, name, newstrval(message.headers[i].value.c_str()));
-    }
-    return headers;
-}
-
-std::string trim_header_text(const std::string &text) {
-    size_t start = 0;
-    size_t end = text.size();
-    while (start < end &&
-           (text[start] == ' ' || text[start] == '\t' ||
-            text[start] == '\r' || text[start] == '\n'))
-        ++start;
-    while (end > start &&
-           (text[end - 1] == ' ' || text[end - 1] == '\t' ||
-            text[end - 1] == '\r' || text[end - 1] == '\n'))
-        --end;
-    return text.substr(start, end - start);
-}
-
 std::string decoded_query_part(const std::string &text) {
     std::string decoded;
     std::string ignored;
@@ -681,221 +476,6 @@ value_t *parse_query_string(const std::string &query) {
         start = end + 1;
     }
     return result;
-}
-
-void split_request_target(const std::string &target, std::string &path,
-                          std::string &query) {
-    std::string value = target;
-    if (value.starts_with("http://") ||
-        value.starts_with("https://")) {
-        size_t scheme = value.find("://");
-        size_t slash = value.find('/', scheme + 3);
-        value = slash == std::string::npos ? "/" : value.substr(slash);
-    }
-    size_t question = value.find('?');
-    if (question == std::string::npos) {
-        path = value;
-        query.clear();
-    } else {
-        path = value.substr(0, question);
-        query = value.substr(question + 1);
-    }
-    if (path.empty())
-        path = "/";
-}
-
-bool valid_request_id(const std::string &value) {
-    if (value.empty() || value.size() > 128)
-        return false;
-    for (unsigned char c : value) {
-        if (!(std::isalnum(c) || c == '-' || c == '_' || c == '.' ||
-              c == ':'))
-            return false;
-    }
-    return true;
-}
-
-std::string generate_request_id() {
-    static std::atomic<unsigned long long> sequence{0};
-    static const unsigned long long nonce = []() {
-        std::random_device device;
-        return (static_cast<unsigned long long>(device()) << 32) ^
-               static_cast<unsigned long long>(device());
-    }();
-    const unsigned long long stamp =
-        static_cast<unsigned long long>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::system_clock::now().time_since_epoch())
-                .count());
-    const unsigned long long seq =
-        sequence.fetch_add(1, std::memory_order_relaxed);
-    char buffer[48];
-    std::snprintf(buffer, sizeof(buffer), "%016llx%012llx%08llx",
-                  nonce, stamp & 0xffffffffffffull,
-                  seq & 0xffffffffull);
-    return std::string(buffer);
-}
-
-value_t *make_header_values_dict() {
-    return (value_t *)newdictval();
-}
-
-void add_header_value(value_t *values, const std::string &name,
-                      const std::string &value) {
-    if (!values || values->type != T_dict)
-        return;
-    std::string key = lower_ascii(name);
-    value_t *existing = dict_get(values, key.c_str());
-    if (!existing) {
-        dict_set(values, key, newstrval(value.c_str()));
-        return;
-    }
-    if (existing->type == T_string) {
-        list_value_t *list = (list_value_t *)newlistval();
-        list->payload->items.push_back(dupval(existing));
-        list->payload->items.push_back(newstrval(value.c_str()));
-        dict_set(values, key, (value_t *)list);
-        return;
-    }
-    if (existing->type == T_list) {
-        ((list_value_t *)existing)->payload->items.push_back(
-            newstrval(value.c_str()));
-        return;
-    }
-    dict_set(values, key, newstrval(value.c_str()));
-}
-
-std::string first_header_value(value_t *values, const char *name) {
-    if (!values || values->type != T_dict)
-        return std::string();
-    value_t *value = dict_get(values, name);
-    if (!value)
-        return std::string();
-    if (value->type == T_string)
-        return ((string_value_t *)value)->value;
-    if (value->type == T_list) {
-        list_value_t *list = (list_value_t *)value;
-        if (!list->payload->items.empty()) {
-            value_t *first = list->payload->items[0];
-            if (first && first->type == T_string)
-                return ((string_value_t *)first)->value;
-        }
-    }
-    return std::string();
-}
-
-std::string compute_request_id(value_t *header_values) {
-    std::string incoming = first_header_value(header_values, "x-request-id");
-    if (valid_request_id(incoming))
-        return incoming;
-    return generate_request_id();
-}
-
-std::string random_hex_id(size_t bytes) {
-    static const char hex[] = "0123456789abcdef";
-    /* random_device can open /dev/urandom on every call.  Seed one generator
-     * per worker thread instead so trace propagation stays off the hot path. */
-    static thread_local std::mt19937_64 engine = []() {
-        std::random_device device;
-        const unsigned long long seed =
-            ((unsigned long long)device() << 32) ^
-            (unsigned long long)device();
-        return std::mt19937_64(seed);
-    }();
-    std::string result;
-    result.reserve(bytes * 2);
-    unsigned long long word = 0;
-    for (size_t i = 0; i < bytes; ++i) {
-        if (i % 8 == 0)
-            word = engine();
-        const unsigned char value =
-            (unsigned char)((word >> ((i % 8) * 8)) & 0xff);
-        result.push_back(hex[(value >> 4) & 0x0f]);
-        result.push_back(hex[value & 0x0f]);
-    }
-    return result;
-}
-
-bool hex_string(const std::string &value, size_t expected) {
-    if (value.size() != expected)
-        return false;
-    for (unsigned char c : value) {
-        if (!std::isxdigit(c))
-            return false;
-    }
-    return true;
-}
-
-bool all_zero_hex(const std::string &value) {
-    for (char c : value) {
-        if (c != '0')
-            return false;
-    }
-    return true;
-}
-
-struct trace_context {
-    std::string trace_id;
-    std::string span_id;
-    std::string parent_span_id;
-    std::string flags;
-};
-
-trace_context compute_trace_context(value_t *header_values) {
-    trace_context result;
-    result.trace_id = random_hex_id(16);
-    result.span_id = random_hex_id(8);
-    result.flags = "01";
-
-    std::string incoming = first_header_value(header_values, "traceparent");
-    std::string version;
-    std::string trace_id;
-    std::string parent_id;
-    std::string flags;
-    size_t start = 0;
-    for (int part = 0; part < 4; ++part) {
-        size_t end = incoming.find('-', start);
-        if (end == std::string::npos) {
-            end = incoming.size();
-            if (part != 3)
-                return result;
-        }
-        std::string value = incoming.substr(start, end - start);
-        if (part == 0)
-            version = value;
-        else if (part == 1)
-            trace_id = value;
-        else if (part == 2)
-            parent_id = value;
-        else
-            flags = value;
-        start = end + 1;
-    }
-    if (start != incoming.size() + 1)
-        return result;
-    if (version != "00" || !hex_string(trace_id, 32) ||
-        all_zero_hex(trace_id) || !hex_string(parent_id, 16) ||
-        all_zero_hex(parent_id) || !hex_string(flags, 2))
-        return result;
-
-    result.trace_id = trace_id;
-    result.parent_span_id = parent_id;
-    result.flags = flags;
-    return result;
-}
-
-void add_trace_context(value_t *request, value_t *header_values) {
-    trace_context trace = compute_trace_context(header_values);
-    dict_set(request, "trace_id", newstrval(trace.trace_id.c_str()));
-    dict_set(request, "span_id", newstrval(trace.span_id.c_str()));
-    dict_set(request, "trace_flags", newstrval(trace.flags.c_str()));
-    if (!trace.parent_span_id.empty()) {
-        dict_set(request, "parent_span_id",
-                 newstrval(trace.parent_span_id.c_str()));
-    }
-    std::string traceparent = "00-" + trace.trace_id + "-" +
-                              trace.span_id + "-" + trace.flags;
-    dict_set(request, "traceparent", newstrval(traceparent.c_str()));
 }
 
 value_t *cookies_from_header_values(value_t *header_values) {
@@ -1367,77 +947,6 @@ value_t *redirect_headers(value_t *headers, bool cross_origin) {
         dict_set(output, name, dupval(value));
     }
     return output;
-}
-
-bool same_http_origin(const std::string &left, const std::string &right) {
-    url_parts a, b;
-    std::string error;
-    if (!parse_url(left, a, error) || !parse_url(right, b, error))
-        return false;
-    return a.tls == b.tls && a.host == b.host && a.port == b.port;
-}
-
-std::string resolve_redirect_url(const std::string &base,
-                                 const std::string &location) {
-    std::string target = location;
-    size_t fragment = target.find('#');
-    if (fragment != std::string::npos)
-        target = target.substr(0, fragment);
-    if (target.empty())
-        return base;
-    if (target.starts_with("http://") ||
-        target.starts_with("https://"))
-        return target;
-
-    url_parts parts;
-    std::string error;
-    if (!parse_url(base, parts, error))
-        return target;
-    std::string scheme = parts.tls ? "https" : "http";
-    std::string authority = parts.host;
-    bool default_port = (parts.tls && parts.port == 443) ||
-                        (!parts.tls && parts.port == 80);
-    if (!default_port)
-        authority += ":" + std::to_string(parts.port);
-    if (target.starts_with("//"))
-        return scheme + ":" + target;
-    if (target[0] == '/')
-        return scheme + "://" + authority + target;
-    if (target[0] == '?')
-        return scheme + "://" + authority + parts.path + target;
-
-    std::string directory = parts.path;
-    size_t slash = directory.rfind('/');
-    directory = slash == std::string::npos
-                    ? "/"
-                    : directory.substr(0, slash + 1);
-    std::string path = directory + target;
-    std::vector<std::string> segments;
-    size_t i = 0;
-    while (i <= path.size()) {
-        size_t next = path.find('/', i);
-        std::string segment =
-            path.substr(i, next == std::string::npos ? std::string::npos
-                                                     : next - i);
-        if (segment == "..") {
-            if (!segments.empty())
-                segments.pop_back();
-        } else if (!segment.empty() && segment != ".") {
-            segments.push_back(segment);
-        }
-        if (next == std::string::npos)
-            break;
-        i = next + 1;
-    }
-    std::string normalized = "/";
-    for (size_t j = 0; j < segments.size(); ++j) {
-        if (j > 0)
-            normalized += "/";
-        normalized += segments[j];
-    }
-    if (!segments.empty() && !path.empty() && path.back() == '/')
-        normalized += "/";
-    return scheme + "://" + authority + normalized;
 }
 
 value_t *redirect_options(value_t *base, value_t *headers,

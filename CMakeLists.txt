@@ -413,6 +413,9 @@ add_library(ski_interpreter STATIC
   src/interpreter/eval_call.cpp
   src/interpreter/eval_assign.cpp
   src/interpreter/package.cpp
+  src/interpreter/package_path.cpp
+  src/interpreter/package_manifest.cpp
+  src/interpreter/package_resolver.cpp
   src/interpreter/script_eval.cpp
   src/interpreter/modfile.cpp
   src/interpreter/native_artifact.cpp
@@ -489,6 +492,8 @@ add_library(ski_builtins STATIC
   src/builtins/fs_extra.cpp
   src/builtins/fs_watch.cpp
   src/builtins/http.cpp
+  src/builtins/http_url.cpp
+  src/builtins/http_header.cpp
   src/builtins/http_multipart.cpp
   src/builtins/kv_rocks.cpp
   src/builtins/kv_leveldb.cpp

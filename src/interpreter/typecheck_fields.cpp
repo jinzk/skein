@@ -1,4 +1,5 @@
 #include "typecheck_fields.h"
+#include "typecheck_generic.h"
 
 #include <cstring>
 #include <initializer_list>
@@ -176,6 +177,47 @@ const TypeNode *native_handle_field_type(const TypeNode *base_type,
         default:
             return NULL;
     }
+}
+
+StaticTypeInfo *find_static_info(StaticTypeMap &types,
+                                 const TypeNode *type) {
+    type = unwrap_ref_type(type);
+    if (!type || type->kind != TYPE_NAMED)
+        return NULL;
+    auto it = types.find(detail::generic_defaults_key(
+        type->source.c_str(), type->name.c_str()));
+    return it == types.end() ? NULL : &it->second;
+}
+
+const TypeNode *static_field_type(StaticTypeMap &types,
+                                  const TypeNode *type,
+                                  const char *field) {
+    StaticTypeInfo *info = find_static_info(types, type);
+    const ConstTypeMap *fields = NULL;
+    const std::vector<std::string> *params = NULL;
+    if (info) {
+        fields = &info->fields;
+        params = &info->generic_params;
+    } else if (type && type->kind == TYPE_NAMED) {
+        auto meta = g_generic_type_meta.find(detail::generic_defaults_key(
+            type->source.c_str(), type->name.c_str()));
+        if (meta != g_generic_type_meta.end()) {
+            fields = &meta->second.fields;
+            params = &meta->second.params;
+        }
+    }
+    if (!fields)
+        return type_any();
+    auto it = fields->find(field ? field : "");
+    if (it == fields->end())
+        return type_any();
+    if (!params || params->empty() || !type ||
+        type->args.size() != params->size())
+        return it->second;
+    TypeBindings bindings;
+    for (std::size_t i = 0; i < params->size(); ++i)
+        bindings[(*params)[i]] = type->args[i];
+    return instantiate_type(it->second, bindings);
 }
 
 } // namespace typecheck

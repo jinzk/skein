@@ -627,42 +627,12 @@ struct Checker : public BuiltinContext {
     }
 
     StaticTypeInfo *find_static_info(const TypeNode *type) {
-        type = unwrap_ref_type(type);
-        if (!type || type->kind != TYPE_NAMED)
-            return NULL;
-        auto it = static_types.find(
-            static_type_key(type->source.c_str(), type->name.c_str()));
-        return it == static_types.end() ? NULL : &it->second;
+        return ::ski::typecheck::find_static_info(static_types, type);
     }
 
     const TypeNode *static_field_type(const TypeNode *type,
                                       const char *field) {
-        StaticTypeInfo *info = find_static_info(type);
-        const ConstTypeMap *fields = NULL;
-        const std::vector<std::string> *params = NULL;
-        if (info) {
-            fields = &info->fields;
-            params = &info->generic_params;
-        } else if (type && type->kind == TYPE_NAMED) {
-            auto meta = g_generic_type_meta.find(
-                static_type_key(type->source.c_str(), type->name.c_str()));
-            if (meta != g_generic_type_meta.end()) {
-                fields = &meta->second.fields;
-                params = &meta->second.params;
-            }
-        }
-        if (!fields)
-            return type_any();
-        auto it = fields->find(field ? field : "");
-        if (it == fields->end())
-            return type_any();
-        if (!params || params->empty() || !type ||
-            type->args.size() != params->size())
-            return it->second;
-        TypeBindings bindings;
-        for (std::size_t i = 0; i < params->size(); ++i)
-            bindings[(*params)[i]] = type->args[i];
-        return instantiate_type(it->second, bindings);
+        return ::ski::typecheck::static_field_type(static_types, type, field);
     }
 
     GenericConstraintMeta generic_constraint_meta(

@@ -410,6 +410,18 @@ def check_std_layers(manifest, layers, builtin_text, std_namespace_text):
         if feature != expected:
             fail(f"std layer: {module} feature is {feature}, "
                  f"expected {expected}")
+        if _layer in ("runtime", "data") and feature != "always":
+            fail(f"std layer: {module} is {_layer} but has feature {feature}")
+
+    expected_layers = {
+        "std.tensor": "data",
+        "std.linalg": "service",
+        "std.nn": "compute",
+    }
+    for module, layer in expected_layers.items():
+        actual = layers.get(module, (None, None))[0]
+        if actual != layer:
+            fail(f"std layer: {module} is {actual}, expected {layer}")
 
     module_pattern = re.compile(
         r'\{"(_[a-z0-9_]+)",\s*"(std\.[a-z0-9_]+)"\}')

@@ -552,52 +552,8 @@ value_t *build_namespace_impl() {
             {"udp_recvfrom_async", B_net_udp_recvfrom_async},
             {"connection_registry", B_net_connection_registry},
         })));
-#ifdef SKI_ENABLE_FFI
     root->payload->items.push_back(std::make_pair(
-        newstrval("_ffi"),
-        builtin_module({
-            {"open", B_ffi_open},
-            {"close", B_ffi_close},
-            {"call", B_ffi_call},
-            {"call_async", B_ffi_call_async},
-            {"call_address", B_ffi_call_address},
-            {"call_variadic", B_ffi_call_variadic},
-            {"buffer", B_ffi_buffer},
-            {"buffer_len", B_ffi_buffer_len},
-            {"buffer_bytes", B_ffi_buffer_bytes},
-            {"buffer_free", B_ffi_buffer_free},
-            {"struct", B_ffi_struct},
-            {"pointer", B_ffi_pointer},
-            {"array", B_ffi_array},
-            {"signature", B_ffi_signature},
-            {"new", B_ffi_new},
-            {"alloc", B_ffi_alloc},
-            {"ptr", B_ffi_ptr},
-            {"deref", B_ffi_deref},
-            {"offset", B_ffi_offset},
-            {"cast", B_ffi_cast},
-            {"get", B_ffi_get},
-            {"set", B_ffi_set},
-            {"to_dict", B_ffi_to_dict},
-            {"sizeof", B_ffi_sizeof},
-            {"alignof", B_ffi_alignof},
-            {"offsetof", B_ffi_offsetof},
-            {"address_of", B_ffi_address_of},
-            {"callback", B_ffi_callback},
-            {"manifest", B_ffi_manifest},
-            {"constant", B_ffi_constant},
-            {"symbol", B_ffi_symbol},
-            {"string", B_ffi_string},
-            {"variable", B_ffi_variable},
-            {"set_variable", B_ffi_set_variable},
-            {"retain", B_ffi_retain},
-            {"errno", B_ffi_errno},
-            {"set_errno", B_ffi_set_errno},
-            {"type", B_ffi_type_lookup},
-            {"function", B_ffi_function},
-            {"declare", B_ffi_declare},
-        })));
-#endif
+        newstrval("_ffi"), registry_module("_ffi")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_native"),
         builtin_module({
@@ -691,36 +647,10 @@ value_t *build_namespace_impl() {
             {"h2_session", B_http2_h2_session},
 #endif
         })));
-#ifdef SKI_ENABLE_DB
     root->payload->items.push_back(std::make_pair(
-        newstrval("_db"),
-        builtin_module({
-            {"open", B_db_open},
-            {"exec", B_db_exec},
-            {"query", B_db_query},
-            {"begin", B_db_begin},
-            {"commit", B_db_commit},
-            {"rollback", B_db_rollback},
-            {"close", B_db_close},
-            {"migrate", B_db_migrate},
-            {"pool", B_db_pool},
-            {"drivers", B_db_drivers},
-            {"available", B_db_available},
-        })));
-#endif
-#ifdef SKI_ENABLE_TLS
+        newstrval("_db"), registry_module("_db")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_tls"),
-        builtin_module({
-            {"client", B_tls_client},
-            {"server", B_tls_server},
-            {"alpn", B_tls_alpn},
-            {"reused", B_tls_reused},
-            {"peer_subject", B_tls_peer_subject},
-            {"server_name", B_tls_server_name},
-            {"client_auth", B_tls_client_auth},
-        })));
-#endif
+        newstrval("_tls"), registry_module("_tls")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_websocket"),
         builtin_module({

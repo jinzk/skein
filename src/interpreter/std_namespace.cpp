@@ -1,6 +1,7 @@
 #include "std_namespace.h"
 
 #include "builtin_ids.h"
+#include "builtin_registry.h"
 #include "dict.h"
 #include "stdio_stream.h"
 #include "valuetype.h"
@@ -24,6 +25,20 @@ value_t *builtin_module(
     for (const auto &entry : functions) {
         module->payload->items.push_back(std::make_pair(
             newstrval(entry.first), newbuiltinval(entry.second)));
+    }
+    return (value_t *)module;
+}
+
+value_t *registry_module(const char *name) {
+    struct dict_value_t *module = newdictval();
+    module->payload->is_namespace = true;
+    std::size_t count = 0;
+    const builtins::builtin_spec *specs = builtins::builtin_specs(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (std::strcmp(specs[i].module, name) != 0)
+            continue;
+        module->payload->items.push_back(std::make_pair(
+            newstrval(specs[i].name), newbuiltinval(specs[i].id)));
     }
     return (value_t *)module;
 }
@@ -233,59 +248,7 @@ value_t *build_namespace_impl() {
             {"shuffle", B_random_shuffle},
             {"uuid", B_random_uuid},
         })));
-    value_t *math_module = builtin_module({
-        {"sqrt", B_sqrt},
-        {"exp", B_exp},
-        {"exp2", B_math_exp2},
-        {"expm1", B_math_expm1},
-        {"log", B_log},
-        {"log1p", B_math_log1p},
-        {"abs", B_abs},
-        {"sin", B_sin},
-        {"cos", B_cos},
-        {"tan", B_tan},
-        {"asin", B_asin},
-        {"acos", B_acos},
-        {"atan", B_atan},
-        {"atan2", B_atan2},
-        {"sinh", B_math_sinh},
-        {"cosh", B_math_cosh},
-        {"tanh", B_math_tanh},
-        {"asinh", B_math_asinh},
-        {"acosh", B_math_acosh},
-        {"atanh", B_math_atanh},
-        {"pow", B_pow},
-        {"floor", B_floor},
-        {"ceil", B_ceil},
-        {"round", B_round},
-        {"trunc", B_trunc},
-        {"log2", B_log2},
-        {"log10", B_log10},
-        {"hypot", B_hypot},
-        {"min", B_min},
-        {"max", B_max},
-        {"sign", B_math_sign},
-        {"clamp", B_math_clamp},
-        {"fmod", B_math_fmod},
-        {"mod", B_math_mod},
-        {"is_nan", B_math_is_nan},
-        {"is_inf", B_math_is_inf},
-        {"is_finite", B_math_is_finite},
-        {"cbrt", B_math_cbrt},
-        {"erf", B_math_erf},
-        {"erfc", B_math_erfc},
-        {"gamma", B_math_gamma},
-        {"lgamma", B_math_lgamma},
-        {"copysign", B_math_copysign},
-        {"nextafter", B_math_nextafter},
-        {"fma", B_math_fma},
-        {"gcd", B_math_gcd},
-        {"lcm", B_math_lcm},
-        {"isqrt", B_math_isqrt},
-        {"ipow", B_math_ipow},
-        {"degrees", B_math_degrees},
-        {"radians", B_math_radians},
-    });
+    value_t *math_module = registry_module("_math");
     dict_value_t *math_dict = (dict_value_t *)math_module;
     math_dict->payload->items.push_back(std::make_pair(
         newstrval("pi"), newfloatval(3.14159265358979323846)));

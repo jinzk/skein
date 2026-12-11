@@ -2,6 +2,7 @@
 
 #include "ast.h"
 #include "builtin_ids.h"
+#include "builtin_registry.h"
 #include "typecheck_types.h"
 
 #include <cstdio>
@@ -1228,6 +1229,31 @@ const TypeNode *real() { return type_builtin(TYPE_FLOAT); }
 const TypeNode *boolean() { return type_builtin(TYPE_BOOL); }
 const TypeNode *text() { return type_builtin(TYPE_STRING); }
 const TypeNode *any_type() { return type_any(); }
+const TypeNode *builtin_kind_type(builtins::builtin_kind kind) {
+    switch (kind) {
+        case builtins::builtin_kind::Number:
+            return num();
+        case builtins::builtin_kind::Int:
+            return integer();
+        case builtins::builtin_kind::Bool:
+            return boolean();
+        case builtins::builtin_kind::String:
+            return text();
+        case builtins::builtin_kind::Any:
+            return any_type();
+    }
+    return any_type();
+}
+
+const TypeNode *builtin_sig_from_spec(
+    const builtins::builtin_signature &signature) {
+    std::vector<const TypeNode *> args;
+    for (std::uint8_t i = 0; i < signature.arity && i < 3; ++i)
+        args.push_back(builtin_kind_type(signature.args[i]));
+    args.push_back(builtin_kind_type(signature.result));
+    return type_container(TYPE_BUILTIN, args);
+}
+
 const TypeNode *file_type() { return type_builtin(TYPE_FILE); }
 const TypeNode *watcher_type() { return type_builtin(TYPE_FS_WATCHER); }
 const TypeNode *stream_type() { return type_builtin(TYPE_STREAM); }
@@ -1824,63 +1850,15 @@ const TypeNode *builtin_polymorphic_type(const std::string &path) {
 }
 
 const TypeNode *builtin_function_type(int functype) {
+    if (const builtins::builtin_spec *spec =
+            builtins::find_builtin_spec(functype)) {
+        if (spec->signature)
+            return builtin_sig_from_spec(*spec->signature);
+    }
     const TypeNode *dict_any = poly_dict(text(), any_type());
     switch (functype) {
-        case B_sqrt:
-        case B_exp:
-        case B_log:
-        case B_abs:
-        case B_sin:
-        case B_cos:
-        case B_tan:
-        case B_asin:
-        case B_acos:
-        case B_atan:
-        case B_log2:
-        case B_log10:
-        case B_math_cbrt:
-        case B_math_exp2:
-        case B_math_expm1:
-        case B_math_log1p:
-        case B_math_sinh:
-        case B_math_cosh:
-        case B_math_tanh:
-        case B_math_asinh:
-        case B_math_acosh:
-        case B_math_atanh:
-        case B_math_erf:
-        case B_math_erfc:
-        case B_math_gamma:
-        case B_math_lgamma:
-        case B_math_degrees:
-        case B_math_radians:
-            return builtin_sig({num()}, num());
-        case B_floor:
-        case B_ceil:
-        case B_round:
-        case B_trunc:
-            return builtin_sig({num()}, integer());
-        case B_atan2:
-        case B_pow:
-        case B_hypot:
-        case B_math_copysign:
-        case B_math_nextafter:
-        case B_math_fmod:
-        case B_math_mod:
-            return builtin_sig({num(), num()}, num());
-        case B_math_ipow:
-            return builtin_sig({integer(), integer()}, integer());
         case B_pow_numeric:
             return builtin_sig({num(), num()}, num());
-        case B_math_clamp:
-        case B_math_fma:
-            return builtin_sig({num(), num(), num()}, num());
-        case B_math_sign:
-            return builtin_sig({num()}, num());
-        case B_math_is_nan:
-        case B_math_is_inf:
-        case B_math_is_finite:
-            return builtin_sig({num()}, boolean());
         case B_complex_exp:
         case B_complex_log:
         case B_complex_sqrt:
@@ -2132,11 +2110,6 @@ const TypeNode *builtin_function_type(int functype) {
             return builtin_sig({tensor_type()}, tensor_type());
         case B_linalg_lstsq:
             return builtin_sig({tensor_type(), tensor_type()}, tensor_type());
-        case B_math_gcd:
-        case B_math_lcm:
-            return builtin_sig({integer(), integer()}, integer());
-        case B_math_isqrt:
-            return builtin_sig({integer()}, integer());
         case B_len:
             return builtin_sig({any_type()}, integer());
         case B_list:

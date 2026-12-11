@@ -38,6 +38,7 @@ SYNTAX = ROOT / "SYNTAX.md"
 CMAKE = ROOT / "CMakeLists.txt"
 PACKAGE = ROOT / "src/interpreter/package.cpp"
 STD_NAMESPACE = ROOT / "src/interpreter/std_namespace.cpp"
+BUILTIN_REGISTRY = ROOT / "src/interpreter/builtin_registry.cpp"
 TYPECHECK = ROOT / "src/interpreter/typecheck_builtins.cpp"
 SYMBOL = ROOT / "src/runtime/symbol.cpp"
 STATIC_TYPE = ROOT / "src/interpreter/static_type.cpp"
@@ -347,6 +348,23 @@ def builtin_registry(package_text):
     return registry
 
 
+def registry_specs(text):
+    """Entries migrated to the descriptor table.
+
+    Each row looks like `{B_sqrt, "_math", "sqrt", &kNumToNum},`.
+    """
+    registry = {}
+    pattern = re.compile(
+        r'\{\s*(B_[a-z0-9_]+)\s*,\s*"([a-z0-9_]+)"\s*,\s*'
+        r'"([a-z0-9_]+)"\s*,')
+    for match in pattern.finditer(text):
+        module = match.group(2)
+        name = match.group(3)
+        registry.setdefault(module, set()).add(name)
+    return registry
+
+
+
 # std.io also exports stdin/stdout/stderr values, not functions.
 NON_FUNCTION_EXPORTS = {
     "io": {"stdin", "stdout", "stderr"},
@@ -508,6 +526,8 @@ def main():
 
     registry = builtin_registry(package_text)
     for module, functions in builtin_registry(std_namespace_text).items():
+        registry.setdefault(module, set()).update(functions)
+    for module, functions in registry_specs(read(BUILTIN_REGISTRY)).items():
         registry.setdefault(module, set()).update(functions)
     listed = function_list(stdlib_text)
 

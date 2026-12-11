@@ -369,7 +369,8 @@ def check_registry_specs(text):
     """Shared IDs must not declare conflicting simple signatures."""
     pattern = re.compile(
         r'\{\s*(B_[a-z0-9_]+)\s*,\s*"([a-z0-9_]+)"\s*,\s*'
-        r'"([A-Za-z0-9_]+)"\s*,\s*(nullptr|&([A-Za-z0-9_]+))\s*\}')
+        r'"([A-Za-z0-9_]+)"\s*,\s*(nullptr|&([A-Za-z0-9_]+))'
+        r'(?:\s*,\s*stdlib::std_feature::[a-z0-9_]+)?\s*\}')
     signatures = {}
     paths = {}
     for match in pattern.finditer(text):

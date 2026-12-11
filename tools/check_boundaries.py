@@ -42,6 +42,23 @@ APP_SCRIPT_MODULES = {
 
 SCRIPT_MODULES = BASE_SCRIPT_MODULES | APP_SCRIPT_MODULES
 
+# Layer policy shared with src/interpreter/std_layers.cpp.  Lower layers may
+# only depend on the same layer or lower ones.
+LAYER_RANK = {
+    "runtime": 0,
+    "data": 1,
+    "service": 2,
+    "compute": 3,
+    "application": 4,
+}
+
+# std.path is data-oriented, but host() needs the current directory to pick a
+# path style.  Keep the exception explicit until host detection moves behind a
+# platform primitive.
+LAYER_EXCEPTIONS = {
+    ("std.path", "std.fs"),
+}
+
 BASE_NATIVE_MODULES = {
     "utils", "type", "json", "crypto", "password", "encoding", "time",
     "unicode", "compress", "env", "sys", "process", "worker", "result",
@@ -141,9 +158,29 @@ def check_module_layers(source_dir, errors):
                 "add it to BASE_SCRIPT_MODULES or APP_SCRIPT_MODULES")
 
 
+def std_layer_map(source_dir, errors):
+    path = source_dir / "src" / "interpreter" / "std_layers.cpp"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        errors.append(f"cannot read {path}: {exc}")
+        return {}
+    pattern = re.compile(
+        r'\{"(std\.[a-z0-9_]+)",\s*std_layer::([a-z]+),\s*'
+        r'std_feature::[a-z]+\}')
+    return dict(pattern.findall(text))
+
+
 def check_script_dependencies(source_dir, errors):
-    for name in sorted(BASE_SCRIPT_MODULES):
-        path = source_dir / "lib" / "std" / f"{name}.ski"
+    layers = std_layer_map(source_dir, errors)
+    if not layers:
+        return
+    rank = LAYER_RANK
+    for path in sorted((source_dir / "lib" / "std").glob("*.ski")):
+        source_module = f"std.{path.stem}"
+        source_layer = layers.get(source_module)
+        if source_layer is None:
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as exc:
@@ -151,16 +188,18 @@ def check_script_dependencies(source_dir, errors):
             continue
         text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
         text = re.sub(r"//[^\n]*", "", text)
-        imports = set(re.findall(
-            r"^\s*import\s+std\.([A-Za-z0-9_]+)", text, re.M))
-        imports |= set(re.findall(
-            r"^\s*import\s+\{[^}]*\}\s+from\s+std\.([A-Za-z0-9_]+)",
-            text, re.M))
         refs = set(re.findall(r"\bstd\.([a-z_][a-z0-9_]*)\b", text))
-        for target in sorted((imports | refs) & APP_SCRIPT_MODULES):
-            errors.append(
-                f"{path}: base script must not depend on application "
-                f"module std.{target}")
+        for target_name in sorted(refs):
+            target_module = f"std.{target_name}"
+            target_layer = layers.get(target_module)
+            if target_layer is None or target_module == source_module:
+                continue
+            if (source_module, target_module) in LAYER_EXCEPTIONS:
+                continue
+            if rank[source_layer] < rank[target_layer]:
+                errors.append(
+                    f"{path}: {source_layer} module must not depend on "
+                    f"{target_layer} module {target_module}")
 
 
 def check_link_boundary(build_dir, errors, warnings):

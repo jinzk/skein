@@ -2,6 +2,8 @@
 #include "http_url.h"
 #include "http_header.h"
 #include "http_cookie.h"
+#include "http_async.h"
+#include "http_body.h"
 #include "http_server_internal.h"
 #include "tls_server_options.h"
 #include "io_options.h"
@@ -71,6 +73,10 @@
 #include <unistd.h>
 #endif
 
+using ski::http_internal::await_task_value;
+using ski::http_internal::drain_http1_pull_body;
+using ski::http_internal::http1_pull_body;
+using ski::http_internal::read_request_headers_async;
 using ski::http_internal::cookies_from_header_values;
 using ski::http_internal::http_cookies;
 using ski::http_internal::set_cookie_list;
@@ -88,7 +94,6 @@ using ski::http_internal::trim_header_text;
 
 namespace {
 
-value_t *await_task_value(value_t *task_value);
 bool await_task_timeout(const task_ptr &task, long long timeout_ms);
 value_t *json_error_response(long long status, const std::string &code,
                              const std::string &message,
@@ -557,167 +562,6 @@ value_t *make_request(value_t *client, const http1::message &message) {
     fill_request_context(request, message.url, header_values);
     freeval(header_values);
     return request;
-}
-
-struct http1_pull_body : request_body {
-    value_t *stream = NULL;
-    http1::parser parser;
-    std::deque<std::string> chunks;
-    bool complete = false;
-    bool failed = false;
-    std::string error;
-    long long timeout_ms = 0;
-
-    http1_pull_body(value_t *socket, long long timeout,
-                    const http1::parser_options &options)
-        : stream(dupval(socket)), parser(true, options),
-          timeout_ms(timeout) {
-        parser.set_body_sink([this](const char *data, std::size_t length) {
-            chunks.push_back(std::string(data, length));
-            return true;
-        });
-    }
-
-    ~http1_pull_body() {
-        freeval(stream);
-        stream = NULL;
-    }
-
-    bool next(value_t *&value, bool &done) override;
-};
-
-void fail_pull_body(http1_pull_body *body, const std::string &message) {
-    body->failed = true;
-    body->error = message;
-    yyerror("std.server: %s", message.c_str());
-}
-
-bool read_pull_body_chunk(http1_pull_body *body) {
-    std::vector<value_t *> args;
-    args.push_back(dupval(body->stream));
-    args.push_back(newintval(8192));
-    args.push_back(io_timeout_options(body->timeout_ms));
-    value_t *chunk =
-        await_task_value(call_io(B_io_read_async, args));
-    if (!chunk)
-        return false;
-
-    if (chunk->type == T_null) {
-        freeval(chunk);
-        if (!body->parser.finish()) {
-            std::string message = body->parser.error().empty()
-                                      ? "incomplete request body"
-                                      : body->parser.error();
-            fail_pull_body(body, message);
-            return false;
-        }
-        if (body->parser.messages().empty()) {
-            fail_pull_body(body, "incomplete request body");
-            return false;
-        }
-        body->complete = true;
-        return true;
-    }
-    if (chunk->type != T_bytes) {
-        freeval(chunk);
-        fail_pull_body(body, "read returned non-bytes");
-        return false;
-    }
-
-    std::string data = ((bytes_value_t *)chunk)->value;
-    freeval(chunk);
-    if (!body->parser.execute(data)) {
-        std::string message = body->parser.error().empty()
-                                  ? "request parse error"
-                                  : body->parser.error();
-        fail_pull_body(body, message);
-        return false;
-    }
-    if (!body->parser.messages().empty())
-        body->complete = true;
-    return true;
-}
-
-bool http1_pull_body::next(value_t *&value, bool &done) {
-    done = false;
-    while (chunks.empty()) {
-        if (failed) {
-            yyerror("std.server: %s", error.c_str());
-            return false;
-        }
-        if (complete) {
-            done = true;
-            value = newnull();
-            return true;
-        }
-        if (!read_pull_body_chunk(this))
-            return false;
-    }
-    value = newbytesval(std::move(chunks.front()));
-    chunks.pop_front();
-    return true;
-}
-
-bool read_request_headers_async(
-    value_t *socket, long long timeout_ms, http1::message &message,
-    std::shared_ptr<http1_pull_body> &body, bool *clean_eof,
-    const http1::parser_options &options) {
-    if (clean_eof)
-        *clean_eof = false;
-    body = std::make_shared<http1_pull_body>(socket, timeout_ms, options);
-    for (;;) {
-        if (!body->parser.messages().empty()) {
-            message = body->parser.messages()[0];
-            body->complete = true;
-            return true;
-        }
-        if (body->parser.headers_complete()) {
-            message = body->parser.current_message();
-            return true;
-        }
-
-        std::vector<value_t *> args;
-        args.push_back(dupval(socket));
-        args.push_back(newintval(8192));
-        args.push_back(io_timeout_options(timeout_ms));
-        value_t *chunk =
-            await_task_value(call_io(B_io_read_async, args));
-        if (!chunk)
-            return false;
-
-        if (chunk->type == T_null) {
-            freeval(chunk);
-            if (!body->parser.finish()) {
-                yyerror("http: incomplete message: %s",
-                        body->parser.error().c_str());
-                return false;
-            }
-            if (body->parser.messages().empty()) {
-                if (clean_eof && body->parser.error().empty()) {
-                    *clean_eof = true;
-                    return false;
-                }
-                yyerror("http: incomplete message");
-                return false;
-            }
-            message = body->parser.messages()[0];
-            body->complete = true;
-            return true;
-        }
-        if (chunk->type != T_bytes) {
-            freeval(chunk);
-            yyerror("http: read returned non-bytes");
-            return false;
-        }
-
-        std::string data = ((bytes_value_t *)chunk)->value;
-        freeval(chunk);
-        if (!body->parser.execute(data)) {
-            yyerror("http: parse error: %s",
-                    body->parser.error().c_str());
-            return false;
-        }
-    }
 }
 
 value_t *make_pull_request(
@@ -1288,18 +1132,6 @@ value_t *do_request_once(const std::string &method,
         return response;
     }
     return NULL;
-}
-
-value_t *await_task_value(value_t *task_value) {
-    if (!task_value)
-        return NULL;
-    task_ptr task;
-    if (!get_task_value(task_value, task)) {
-        freeval(task_value);
-        return NULL;
-    }
-    freeval(task_value);
-    return fiber_await_task(task);
 }
 
 value_t *await_task_value_timeout(value_t *task_value, long long timeout_ms,
@@ -2613,26 +2445,6 @@ value_t *http_respond_async(const std::vector<value_t *> &args) {
         return NULL;
     }
     return new_task_value(std::move(task));
-}
-
-void drain_http1_pull_body(const std::shared_ptr<http1_pull_body> &body) {
-    if (!body || body->complete || body->failed)
-        return;
-    eval_capture_snapshot snapshot;
-    eval_capture_begin(snapshot);
-    for (;;) {
-        value_t *chunk = NULL;
-        bool done = false;
-        if (!body->next(chunk, done)) {
-            freeval(chunk);
-            break;
-        }
-        freeval(chunk);
-        if (done || body->complete || body->failed)
-            break;
-    }
-    eval_capture_result captured = eval_capture_end(snapshot);
-    freeval(captured.error);
 }
 
 bool http_force_stopping(const http_server_state *state) {

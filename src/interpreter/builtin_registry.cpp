@@ -3,6 +3,8 @@
 #include "builtin_ids.h"
 
 #include <cstring>
+#include <string>
+#include <unordered_map>
 
 namespace ski {
 namespace builtins {
@@ -255,6 +257,47 @@ constexpr builtin_spec kSpecs[] = {
     {B_set_intersect, "_set", "intersect", nullptr},
     {B_set_difference, "_set", "difference", nullptr},
     {B_set_is_subset, "_set", "is_subset", nullptr},
+
+    {B_json_parse, "_json", "parse", nullptr},
+    {B_json_try_parse, "_json", "try_parse", nullptr},
+    {B_json_stringify, "_json", "stringify", nullptr},
+
+    {B_encoding_decode, "_encoding", "decode", nullptr},
+    {B_encoding_encode, "_encoding", "encode", nullptr},
+    {B_encoding_supports, "_encoding", "supports", nullptr},
+    {B_encoding_error_mode, "_encoding", "error_mode", nullptr},
+    {B_encoding_base64_encode, "_encoding", "base64_encode", nullptr},
+    {B_encoding_base64_decode, "_encoding", "base64_decode", nullptr},
+    {B_encoding_url_encode, "_encoding", "url_encode", nullptr},
+    {B_encoding_url_decode, "_encoding", "url_decode", nullptr},
+
+    {B_unicode_normalize, "_unicode", "normalize", nullptr},
+    {B_unicode_is_normalized, "_unicode", "is_normalized", nullptr},
+    {B_unicode_normalization_form, "_unicode", "normalization_form", nullptr},
+    {B_unicode_version, "_unicode", "version", nullptr},
+    {B_unicode_casefold, "_unicode", "casefold", nullptr},
+
+    {B_regex_match, "_regex", "match", nullptr},
+    {B_regex_search, "_regex", "search", nullptr},
+    {B_regex_find_all, "_regex", "find_all", nullptr},
+    {B_regex_replace, "_regex", "replace", nullptr},
+    {B_regex_split, "_regex", "split", nullptr},
+
+    {B_time_now, "_time", "now", nullptr},
+    {B_time_now_ms, "_time", "now_ms", nullptr},
+    {B_time_monotonic_ms, "_time", "monotonic_ms", nullptr},
+    {B_time_utc_offset, "_time", "utc_offset", nullptr},
+    {B_time_format, "_time", "format", nullptr},
+    {B_time_parse, "_time", "parse", nullptr},
+    {B_time_sleep, "_time", "sleep", nullptr},
+
+    {B_random_seed, "_random", "seed", nullptr},
+    {B_random_int, "_random", "int", nullptr},
+    {B_random_float, "_random", "float", nullptr},
+    {B_random_bytes, "_random", "bytes", nullptr},
+    {B_random_choice, "_random", "choice", nullptr},
+    {B_random_shuffle, "_random", "shuffle", nullptr},
+    {B_random_uuid, "_random", "uuid", nullptr},
 };
 
 } // namespace
@@ -270,6 +313,52 @@ const builtin_spec *find_builtin_spec(int id) {
             return &spec;
     }
     return nullptr;
+}
+
+const builtin_spec *find_builtin_spec_path(const char *path) {
+    if (!path || std::strncmp(path, "std.", 4) != 0)
+        return nullptr;
+    const char *module = path + 4;
+    const char *dot = std::strchr(module, '.');
+    if (!dot || dot == module || dot[1] == '\0')
+        return nullptr;
+    const std::size_t module_length = (std::size_t)(dot - module);
+    const char *name = dot + 1;
+    for (const builtin_spec &spec : kSpecs) {
+        if (!spec.module || spec.module[0] != '_')
+            continue;
+        if (std::strlen(spec.module) != module_length + 1)
+            continue;
+        if (std::strncmp(spec.module + 1, module, module_length) != 0)
+            continue;
+        if (std::strcmp(spec.name, name) == 0)
+            return &spec;
+    }
+    return nullptr;
+}
+
+bool validate_builtin_specs(std::string &error) {
+    std::unordered_map<int, const builtin_signature *> signatures;
+    std::unordered_map<std::string, int> paths;
+    for (const builtin_spec &spec : kSpecs) {
+        std::string path = std::string(spec.module) + "." + spec.name;
+        auto seen = paths.find(path);
+        if (seen != paths.end() && seen->second != spec.id) {
+            error = "duplicate builtin path " + path;
+            return false;
+        }
+        paths[path] = spec.id;
+        if (!spec.signature)
+            continue;
+        auto found = signatures.find(spec.id);
+        if (found != signatures.end() && found->second != spec.signature) {
+            error = "builtin id " + std::to_string(spec.id) +
+                    " has conflicting signatures";
+            return false;
+        }
+        signatures[spec.id] = spec.signature;
+    }
+    return true;
 }
 
 } // namespace builtins

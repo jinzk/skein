@@ -88,66 +88,19 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_raw"), (value_t *)raw));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_json"),
-        builtin_module({
-            {"parse", B_json_parse},
-            {"try_parse", B_json_try_parse},
-            {"stringify", B_json_stringify},
-        })));
+        newstrval("_json"), registry_module("_json")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_string"), registry_module("_string")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_encoding"),
-        builtin_module({
-            {"decode", B_encoding_decode},
-            {"encode", B_encoding_encode},
-            {"supports", B_encoding_supports},
-            {"error_mode", B_encoding_error_mode},
-            {"base64_encode", B_encoding_base64_encode},
-            {"base64_decode", B_encoding_base64_decode},
-            {"url_encode", B_encoding_url_encode},
-            {"url_decode", B_encoding_url_decode},
-        })));
+        newstrval("_encoding"), registry_module("_encoding")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_unicode"),
-        builtin_module({
-            {"normalize", B_unicode_normalize},
-            {"is_normalized", B_unicode_is_normalized},
-            {"normalization_form", B_unicode_normalization_form},
-            {"version", B_unicode_version},
-            {"casefold", B_unicode_casefold},
-        })));
+        newstrval("_unicode"), registry_module("_unicode")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_regex"),
-        builtin_module({
-            {"match", B_regex_match},
-            {"search", B_regex_search},
-            {"find_all", B_regex_find_all},
-            {"replace", B_regex_replace},
-            {"split", B_regex_split},
-        })));
+        newstrval("_regex"), registry_module("_regex")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_time"),
-        builtin_module({
-            {"now", B_time_now},
-            {"now_ms", B_time_now_ms},
-            {"monotonic_ms", B_time_monotonic_ms},
-            {"utc_offset", B_time_utc_offset},
-            {"format", B_time_format},
-            {"parse", B_time_parse},
-            {"sleep", B_time_sleep},
-        })));
+        newstrval("_time"), registry_module("_time")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_random"),
-        builtin_module({
-            {"seed", B_random_seed},
-            {"int", B_random_int},
-            {"float", B_random_float},
-            {"bytes", B_random_bytes},
-            {"choice", B_random_choice},
-            {"shuffle", B_random_shuffle},
-            {"uuid", B_random_uuid},
-        })));
+        newstrval("_random"), registry_module("_random")));
     value_t *math_module = registry_module("_math");
     dict_value_t *math_dict = (dict_value_t *)math_module;
     math_dict->payload->items.push_back(std::make_pair(

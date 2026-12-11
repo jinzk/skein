@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace ski {
 namespace builtins {
@@ -35,6 +36,12 @@ struct builtin_spec {
 
 const builtin_spec *builtin_specs(std::size_t &count);
 const builtin_spec *find_builtin_spec(int id);
+/* Look up a migrated builtin by its user-visible std path, for example
+ * "std.math.sqrt". Returns null for custom/special paths. */
+const builtin_spec *find_builtin_spec_path(const char *path);
+/* Verify that descriptors sharing an ID never declare conflicting simple
+ * signatures. Returns false and fills `error` on a conflict. */
+bool validate_builtin_specs(std::string &error);
 
 } // namespace builtins
 } // namespace ski

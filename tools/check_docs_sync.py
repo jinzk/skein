@@ -364,6 +364,30 @@ def registry_specs(text):
     return registry
 
 
+def check_registry_specs(text):
+    """Shared IDs must not declare conflicting simple signatures."""
+    pattern = re.compile(
+        r'\{\s*(B_[a-z0-9_]+)\s*,\s*"([a-z0-9_]+)"\s*,\s*'
+        r'"([a-z0-9_]+)"\s*,\s*(nullptr|&([A-Za-z0-9_]+))\s*\}')
+    signatures = {}
+    paths = {}
+    for match in pattern.finditer(text):
+        builtin_id = match.group(1)
+        path = match.group(2) + "." + match.group(3)
+        signature = match.group(5)
+        if path in paths and paths[path] != builtin_id:
+            fail(f"builtin registry: duplicate path {path}")
+        paths[path] = builtin_id
+        if not signature:
+            continue
+        previous = signatures.get(builtin_id)
+        if previous is not None and previous != signature:
+            fail(f"builtin registry: {builtin_id} has conflicting "
+                 "signatures")
+        signatures[builtin_id] = signature
+
+
+
 
 # std.io also exports stdin/stdout/stderr values, not functions.
 NON_FUNCTION_EXPORTS = {
@@ -527,7 +551,9 @@ def main():
     registry = builtin_registry(package_text)
     for module, functions in builtin_registry(std_namespace_text).items():
         registry.setdefault(module, set()).update(functions)
-    for module, functions in registry_specs(read(BUILTIN_REGISTRY)).items():
+    registry_text = read(BUILTIN_REGISTRY)
+    check_registry_specs(registry_text)
+    for module, functions in registry_specs(registry_text).items():
         registry.setdefault(module, set()).update(functions)
     listed = function_list(stdlib_text)
 

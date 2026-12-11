@@ -6,6 +6,7 @@
 #include "http_body.h"
 #include "http_response.h"
 #include "http_enum.h"
+#include "http_message.h"
 #include "http_server_internal.h"
 #include "tls_server_options.h"
 #include "io_options.h"
@@ -79,6 +80,8 @@ using ski::http_internal::await_task_value;
 using ski::http_internal::drain_http1_pull_body;
 using ski::http_internal::http1_pull_body;
 using ski::http_internal::read_request_headers_async;
+using ski::http_internal::read_message;
+using ski::http_internal::read_message_async;
 using ski::http_internal::http_close;
 using ski::http_internal::http_protocol_name_from_enum;
 using ski::http_internal::http_same_site_name_from_enum;
@@ -336,109 +339,6 @@ const char *reason_phrase(int status) {
         case 504: return "Gateway Timeout";
         default: return "";
     }
-}
-
-bool read_message(value_t *socket, bool request, long long timeout_ms,
-                  http1::message &message, bool *clean_eof = NULL,
-                  bool *timed_out = NULL, value_t *on_body = NULL,
-                  std::size_t max_body_bytes = 16 * 1024 * 1024,
-                  std::size_t max_header_bytes = 64 * 1024,
-                  std::size_t max_headers = 100) {
-    if (clean_eof)
-        *clean_eof = false;
-    if (timed_out)
-        *timed_out = false;
-    http1::parser_options parser_options;
-    parser_options.max_body_bytes = max_body_bytes;
-    parser_options.max_header_bytes = max_header_bytes;
-    parser_options.max_headers = max_headers;
-    http1::parser parser(request, parser_options);
-    bool sink_failed = false;
-    if (on_body) {
-        parser.set_body_sink([&](const char *data, std::size_t length) {
-            value_t *chunk = newbytesval(std::string(data, length));
-            value_t *result =
-                ski_call_function(on_body, std::vector<value_t *>{chunk});
-            if (!result) {
-                sink_failed = true;
-                return false;
-            }
-            freeval(result);
-            return true;
-        });
-    }
-    for (;;) {
-        if (!parser.messages().empty()) {
-            message = parser.messages()[0];
-            return true;
-        }
-
-        std::vector<value_t *> args;
-        args.push_back(dupval(socket));
-        args.push_back(newintval(8192));
-        args.push_back(io_timeout_options(timeout_ms));
-        value_t *chunk = NULL;
-        if (timed_out) {
-            eval_capture_snapshot snapshot;
-            eval_capture_begin(snapshot);
-            chunk = call_io(B_io_read, args);
-            eval_capture_result captured = eval_capture_end(snapshot);
-            if (captured.failed) {
-                std::string message = error_message_of(captured.error);
-                freeval(captured.error);
-                if (message.find("timed out") != std::string::npos) {
-                    *timed_out = true;
-                    return true;
-                }
-                yyerror("http: %s", message.c_str());
-                return false;
-            }
-        } else {
-            chunk = call_io(B_io_read, args);
-        }
-        if (!chunk)
-            return false;
-
-        if (chunk->type == T_null) {
-            freeval(chunk);
-            if (!parser.finish()) {
-                if (sink_failed)
-                    return false;
-                if (!parser.error().empty())
-                    yyerror("http: incomplete message: %s",
-                            parser.error().c_str());
-                else
-                    yyerror("http: incomplete message");
-                return false;
-            }
-            break;
-        }
-        if (chunk->type != T_bytes) {
-            freeval(chunk);
-            yyerror("http: read returned non-bytes");
-            return false;
-        }
-
-        std::string data = ((bytes_value_t *)chunk)->value;
-        freeval(chunk);
-        if (!parser.execute(data)) {
-            if (sink_failed)
-                return false;
-            yyerror("http: parse error: %s", parser.error().c_str());
-            return false;
-        }
-    }
-
-    if (parser.messages().empty()) {
-        if (clean_eof && parser.error().empty()) {
-            *clean_eof = true;
-            return true;
-        }
-        yyerror("http: incomplete message");
-        return false;
-    }
-    message = parser.messages()[0];
-    return true;
 }
 
 std::string decoded_query_part(const std::string &text) {
@@ -1194,91 +1094,6 @@ bool async_write(value_t *socket, const std::string &data,
         yyerror("std.http: short async write");
         return false;
     }
-    return true;
-}
-
-bool read_message_async(value_t *socket, bool request,
-                        long long timeout_ms, http1::message &message,
-                        value_t *on_body = NULL,
-                        std::size_t max_body_bytes = 16 * 1024 * 1024,
-                        bool *clean_eof = NULL,
-                        std::size_t max_header_bytes = 64 * 1024,
-                        std::size_t max_headers = 100) {
-    if (clean_eof)
-        *clean_eof = false;
-    http1::parser_options parser_options;
-    parser_options.max_body_bytes = max_body_bytes;
-    parser_options.max_header_bytes = max_header_bytes;
-    parser_options.max_headers = max_headers;
-    http1::parser parser(request, parser_options);
-    bool sink_failed = false;
-    if (on_body) {
-        parser.set_body_sink([&](const char *data, std::size_t length) {
-            value_t *chunk = newbytesval(std::string(data, length));
-            value_t *result =
-                ski_call_function(on_body, std::vector<value_t *>{chunk});
-            if (!result) {
-                sink_failed = true;
-                return false;
-            }
-            freeval(result);
-            return true;
-        });
-    }
-    for (;;) {
-        if (!parser.messages().empty()) {
-            message = parser.messages()[0];
-            return true;
-        }
-
-        std::vector<value_t *> args;
-        args.push_back(dupval(socket));
-        args.push_back(newintval(8192));
-        args.push_back(io_timeout_options(timeout_ms));
-        value_t *chunk =
-            await_task_value(call_io(B_io_read_async, args));
-        if (!chunk)
-            return false;
-
-        if (chunk->type == T_null) {
-            freeval(chunk);
-            if (!parser.finish()) {
-                if (sink_failed)
-                    return false;
-                if (!parser.error().empty())
-                    yyerror("http: incomplete message: %s",
-                            parser.error().c_str());
-                else
-                    yyerror("http: incomplete message");
-                return false;
-            }
-            break;
-        }
-        if (chunk->type != T_bytes) {
-            freeval(chunk);
-            yyerror("http: read returned non-bytes");
-            return false;
-        }
-
-        std::string data = ((bytes_value_t *)chunk)->value;
-        freeval(chunk);
-        if (!parser.execute(data)) {
-            if (sink_failed)
-                return false;
-            yyerror("http: parse error: %s", parser.error().c_str());
-            return false;
-        }
-    }
-
-    if (parser.messages().empty()) {
-        if (clean_eof && parser.error().empty()) {
-            *clean_eof = true;
-            return true;
-        }
-        yyerror("http: incomplete message");
-        return false;
-    }
-    message = parser.messages()[0];
     return true;
 }
 

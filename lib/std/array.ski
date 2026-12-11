@@ -192,9 +192,11 @@ package array {
     }
 
     func iter(self): generator[number] {
+      let t = self._t;
+      let n = std.tensor.numel(t);
       let i = 0;
-      while (i < self.len()) {
-        yield self.get(i);
+      while (i < n) {
+        yield std.tensor.get(t, i);
         i += 1;
       }
     }

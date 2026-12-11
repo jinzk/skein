@@ -1,0 +1,22 @@
+#ifndef SKI_HTTP1_MESSAGE_H
+#define SKI_HTTP1_MESSAGE_H
+
+#include "http1_parser.h"
+#include "valuetype.h"
+
+#include <string>
+
+namespace ski {
+namespace http_internal {
+
+bool body_value(value_t *value, std::string &out, const char *who);
+const char *reason_phrase(int status);
+value_t *make_response(const http1::message &message);
+std::string build_response(int status, value_t *headers,
+                           const std::string &body, bool keep_alive,
+                           std::string &error, bool chunked = false);
+
+} // namespace http_internal
+} // namespace ski
+
+#endif

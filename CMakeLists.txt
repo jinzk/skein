@@ -507,6 +507,7 @@ add_library(ski_builtins STATIC
   src/builtins/http.cpp
   src/builtins/http_url.cpp
   src/builtins/http_header.cpp
+  src/builtins/http_cookie.cpp
   src/builtins/http_multipart.cpp
   src/builtins/kv_rocks.cpp
   src/builtins/kv_leveldb.cpp

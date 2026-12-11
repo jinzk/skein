@@ -1752,3 +1752,36 @@ if(BUILD_TESTING)
     message(WARNING "Python3 not found; ski_tests will not be registered")
   endif()
 endif()
+
+# Layer labels make it possible to run a subset of tests by std layer:
+#   ctest -L layer-data
+#   ctest -L layer-service
+if(BUILD_TESTING)
+  foreach(_test runtime_link_test gc_roots_test vm_link_test ski_vm_tests
+                vm_differential_test jit_smoke_test jit_differential_test
+                vm_bench_test)
+    if(TEST ${_test})
+      set_property(TEST ${_test} APPEND PROPERTY LABELS "layer-runtime")
+    endif()
+  endforeach()
+  foreach(_test lexer_test tensor_kernel_test encoding_tables_test
+                container_bench_test docs_sync_test boundary_check_test)
+    if(TEST ${_test})
+      set_property(TEST ${_test} APPEND PROPERTY LABELS "layer-data")
+    endif()
+  endforeach()
+  foreach(_test http1_parser_test http_stress_test http_drain_test
+                fs_helpers_test sys_args_test env_ffi_stress_test
+                watch_mode_test thread_stress_test thread_bench_test
+                process_memory_test http_dispatch_bench_test
+                server_protocol_bench_test)
+    if(TEST ${_test})
+      set_property(TEST ${_test} APPEND PROPERTY LABELS "layer-service")
+    endif()
+  endforeach()
+  foreach(_test nn_bench_test ml_bench_test)
+    if(TEST ${_test})
+      set_property(TEST ${_test} APPEND PROPERTY LABELS "layer-compute")
+    endif()
+  endforeach()
+endif()

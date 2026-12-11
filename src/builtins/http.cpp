@@ -3834,65 +3834,6 @@ value_t *http_json_error_response(long long status, const std::string &code,
     return json_error_response(status, code, message, request_id);
 }
 
-namespace {
-
-std::string request_body_describe(const void *) {
-    return "<request body>";
-}
-
-const native_type request_body_type = {
-    "request body", request_body_describe
-};
-
-} // namespace
-
-value_t *new_request_body_value(std::shared_ptr<request_body> body) {
-    return newuserdataval(&request_body_type, std::move(body));
-}
-
-bool get_request_body_value(value_t *value,
-                            std::shared_ptr<request_body> &body) {
-    if (!value || value->type != T_userdata ||
-        ((userdata_value_t *)value)->meta != &request_body_type) {
-        yyerror("expected a request body reader, got %s",
-                typename_of(value));
-        return false;
-    }
-    body = std::static_pointer_cast<request_body>(
-        ((userdata_value_t *)value)->data);
-    if (!body) {
-        yyerror("invalid request body reader");
-        return false;
-    }
-    return true;
-}
-
-value_t *http_read_body(const std::vector<value_t *> &args) {
-    if (args.size() != 1 || args[0]->type != T_dict) {
-        yyerror("std.http.read_body expects a request dict");
-        return NULL;
-    }
-    value_t *reader_value = dict_get(args[0], "body_reader");
-    if (!reader_value) {
-        yyerror("std.http.read_body expects a streaming request body");
-        return NULL;
-    }
-    std::shared_ptr<request_body> body;
-    if (!get_request_body_value(reader_value, body))
-        return NULL;
-    value_t *value = NULL;
-    bool done = false;
-    if (!body->next(value, done)) {
-        freeval(value);
-        return NULL;
-    }
-    if (done) {
-        freeval(value);
-        return newnull();
-    }
-    return value ? value : newnull();
-}
-
 /* Unified server model -------------------------------------------------- *
  * The public server API is model-first.  A server is configured with a
  * model (fiber / threads / processes), a strategy (dispatch / reuse_port)

@@ -47,78 +47,12 @@ value_t *build_namespace_impl() {
     struct dict_value_t *root = newdictval();
     root->payload->is_namespace = true;
     root->payload->logical_package = "std";
-    value_t *list_module = builtin_module({
-        {"new", B_list},
-        {"length", B_len},
-        {"iter", B_iter_elements},
-        {"slice", B_list_slice},
-        {"contains", B_list_contains},
-        {"index", B_list_index},
-        {"reverse", B_list_reverse},
-        {"sort", B_list_sort},
-        {"sort_by", B_list_sort_by},
-        {"sort_desc", B_list_sort_desc},
-        {"is_sorted", B_list_is_sorted},
-        {"append", B_list_append},
-        {"map", B_list_map},
-        {"filter", B_list_filter},
-        {"reduce", B_list_reduce},
-        {"unique", B_list_unique},
-        {"unique_by", B_list_unique_by},
-        {"group_by", B_list_group_by},
-        {"chunk", B_list_chunk},
-        {"window", B_list_window},
-        {"zip", B_list_zip},
-        {"top_k", B_list_top_k},
-        {"binary_search", B_list_binary_search},
-        {"builder", B_list_builder},
-    });
-    value_t *tuple_module = builtin_module({
-        {"new", B_tuple},
-        {"length", B_len},
-        {"iter", B_iter_elements},
-    });
-    value_t *pair_module = builtin_module({
-        {"new", B_pair},
-        {"length", B_len},
-        {"iter", B_iter_elements},
-    });
-    value_t *fn_module = builtin_module({
-        {"compose", B_fn_compose},
-        {"pipe", B_fn_pipe},
-        {"partial", B_fn_partial},
-        {"identity", B_fn_identity},
-        {"always", B_fn_always},
-    });
-    value_t *iter_module = builtin_module({
-        {"map", B_iter_map},
-        {"filter", B_iter_filter},
-        {"take", B_iter_take},
-        {"drop", B_iter_drop},
-        {"enumerate", B_iter_enumerate},
-        {"collect", B_iter_collect},
-        {"for_each", B_iter_for_each},
-        {"elements", B_iter_elements},
-        {"keys", B_iter_keys},
-        {"values", B_iter_values},
-        {"items", B_iter_items},
-    });
-    value_t *dict_module = builtin_module({
-        {"new", B_dict},
-        {"length", B_len},
-        {"get", B_dict_get},
-        {"has", B_dict_has},
-        {"keys", B_dict_keys},
-        {"values", B_dict_values},
-        {"items", B_dict_items},
-        {"iter", B_iter_items},
-        {"iter_keys", B_iter_keys},
-        {"iter_values", B_iter_values},
-        {"iter_items", B_iter_items},
-        {"delete", B_dict_delete},
-        {"merge", B_dict_merge},
-        {"index_by", B_dict_index_by},
-    });
+    value_t *list_module = registry_module("_list");
+    value_t *tuple_module = registry_module("_tuple");
+    value_t *pair_module = registry_module("_pair");
+    value_t *fn_module = registry_module("_fn");
+    value_t *iter_module = registry_module("_iter");
+    value_t *dict_module = registry_module("_dict");
     value_t *bytes_module = registry_module("_bytes");
     auto copy_module = [](value_t *module) -> value_t * {
         value_t *copy = (value_t *)newdictval();
@@ -616,51 +550,11 @@ value_t *build_namespace_impl() {
             {"encode", B_struct_encode},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_deque"),
-        builtin_module({
-            {"new", B_deque_new},
-            {"from_list", B_deque_from_list},
-            {"iter", B_iter_elements},
-            {"size", B_deque_size},
-            {"length", B_len},
-            {"push_front", B_deque_push_front},
-            {"push_back", B_deque_push_back},
-            {"peek_front", B_deque_peek_front},
-            {"peek_back", B_deque_peek_back},
-            {"pop_front", B_deque_pop_front},
-            {"pop_back", B_deque_pop_back},
-            {"to_list", B_deque_to_list},
-        })));
+        newstrval("_deque"), registry_module("_deque")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_heap"),
-        builtin_module({
-            {"new", B_heap_new},
-            {"from_list", B_heap_from_list},
-            {"iter", B_iter_elements},
-            {"size", B_heap_size},
-            {"length", B_len},
-            {"peek", B_heap_peek},
-            {"push", B_heap_push},
-            {"pop", B_heap_pop},
-            {"to_list", B_heap_to_list},
-        })));
+        newstrval("_heap"), registry_module("_heap")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_set"),
-        builtin_module({
-            {"new", B_set_new},
-            {"from_list", B_set_from_list},
-            {"iter", B_iter_elements},
-            {"add", B_set_add},
-            {"remove", B_set_remove},
-            {"has", B_set_has},
-            {"size", B_set_size},
-            {"length", B_len},
-            {"values", B_set_values},
-            {"union", B_set_union},
-            {"intersect", B_set_intersect},
-            {"difference", B_set_difference},
-            {"is_subset", B_set_is_subset},
-        })));
+        newstrval("_set"), registry_module("_set")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_net"),
         builtin_module({

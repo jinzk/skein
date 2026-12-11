@@ -1,5 +1,5 @@
 import std;
-import std.auth;
+import auth.auth as auth;
 import std.cache;
 import web.web;
 include "_support.ski";

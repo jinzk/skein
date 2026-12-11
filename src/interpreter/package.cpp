@@ -27,17 +27,12 @@
 #include "user_macros.h"
 #include "valuetype.h"
 
-#include "std_fsm_source.inc"
 #include "std_server_source.inc"
-#include "std_auth_source.inc"
 #include "std_cache_source.inc"
 #include "std_kv_source.inc"
 #include "std_metrics_source.inc"
-#include "std_graph_source.inc"
-#include "std_arena_source.inc"
 #include "std_array_source.inc"
 #include "std_path_source.inc"
-#include "std_lru_source.inc"
 #include "std_dict_key_source.inc"
 #include "std_ops_source.inc"
 #include "std_traits_source.inc"
@@ -113,17 +108,12 @@ struct embedded_package_source {
 };
 
 const embedded_package_source kEmbeddedPackages[] = {
-    {"std.fsm", kStdFsmSource},
     {"std.server", kStdServerSource},
-    {"std.auth", kStdAuthSource},
     {"std.cache", kStdCacheSource},
     {"std.kv", kStdKvSource},
     {"std.metrics", kStdMetricsSource},
-    {"std.graph", kStdGraphSource},
-    {"std.arena", kStdArenaSource},
     {"std.array", kStdArraySource},
     {"std.path", kStdPathSource},
-    {"std.lru", kStdLruSource},
     {"std.dict_key", kStdDictKeySource},
     {"std.ops", kStdOpsSource},
     {"std.traits", kStdTraitsSource},

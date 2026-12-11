@@ -2179,8 +2179,8 @@ std.console.write(b.prev?.value);       // 1
 - 强引用环交给 GC 回收；普通 `struct` / `list` / `dict` 值环仍报
   `recursive value would create a cycle`；
 - ref heap 是线程本地的；`ref` / `weak`（包括嵌套在容器、struct、enum 字段中）
-  不能跨线程发送，需要显式 `std.ref.snapshot(r)` 得到值语义快照，或发送
-  `std.arena` id / owner 线程消息。
+  不能跨线程发送，需要显式 `std.ref.snapshot(r)` 得到值语义快照，或使用
+  owner 线程消息协议。
 
 #### 5.3.4 构造函数
 
@@ -3717,16 +3717,11 @@ std.error
 std.enum
 std.struct
 std.ffi（可选）
-std.fsm（内嵌 Ski 源码包）
 std.set（原生实现）
 std.deque（原生实现）
 std.heap（原生实现）
-std.auth（内嵌 Ski 源码包）
 std.metrics（内嵌 Ski 源码包）
-std.graph（内嵌 Ski 源码包）
-std.arena（内嵌 Ski 源码包）
 std.path（内嵌 Ski 源码包）
-std.lru（内嵌 Ski 源码包）
 std.dict_key（内嵌 Ski 源码包）
 std.ops（内嵌 Ski 源码包）
 std.traits（内嵌 Ski 源码包）
@@ -3742,13 +3737,15 @@ std.config（内嵌 Ski 源码包）
 | 核心 / 错误 / 并发 | `std.assert`、`std.error`、`std.result`、`std.task`、`std.thread`、`std.worker`、`std.process`、`std.sys`、`std.env`、`std.module`、`std.native`、`std.entry` |
 | 数据 / 容器 | `std.bytes`、`std.string`、`std.list`、`std.dict`、`std.set`、`std.deque`、`std.heap`、`std.tuple`、`std.pair`、`std.iter`、`std.generator`、`std.fn`、`std.enum`、`std.struct`、`std.type`、`std.meta`、`std.ref`、`std.utils` |
 | I/O / 数据格式 | `std.io`、`std.fs`、`std.console`、`std.encoding`、`std.unicode`、`std.time`、`std.random`、`std.json`、`std.compress`、`std.crypto`、`std.password`、`std.regex` |
-| 网络 / 服务 | `std.net`、`std.http`、`std.websocket`、`std.tls`、`std.db`，以及 `std.cache`、`std.kv`、`std.config`、`std.path`、`std.auth`、`std.rpc`、`std.metrics` |
+| 网络 / 服务 | `std.net`、`std.http`、`std.websocket`、`std.tls`、`std.db`，以及 `std.cache`、`std.kv`、`std.config`、`std.path`、`std.rpc`、`std.metrics` |
 | 数学 / 张量 / FFI / 日志 | `std.math`、`std.complex`、`std.tensor`、`std.linalg`、`std.ffi`、`std.log` |
 
-标准库包还包含 `std.fsm`、`std.graph`、`std.arena`、`std.lru`、`std.ops`、
-`std.traits`、`std.dict_key` 等内嵌 Ski 源码包。高层 Web 框架的 `route` / `web`
-包位于 `examples/web` module，不再属于 `std`；使用 `-I examples` 或
-`SKI_PACKAGE_PATH=examples` 后 `import web.route;` / `import web.web;`。
+标准库包还包含 `std.ops`、`std.traits`、`std.dict_key` 等内嵌 Ski 源码包。
+`std.fsm`、`std.lru`、`std.graph`、`std.auth` 以及高层 Web 框架的 `route` /
+`web` 包位于 `examples` module，不再属于 `std`；使用 `-I examples` 或
+`SKI_PACKAGE_PATH=examples` 后按 `import fsm.fsm as fsm;`、
+`import lru.lru as lru;`、`import graph.graph as graph;`、
+`import auth.auth as auth;`、`import web.route;`、`import web.web;` 导入。
 
 ### 11.3 与语法相关的约定
 

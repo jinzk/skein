@@ -2418,10 +2418,10 @@ def run_cases():
     embedded_env = dict(os.environ, SKI_TYPECHECK="strict",
                         SKI_TYPECHECK_EMBEDDED="1")
     proc = run("import web.web;\n"
-               "import std.auth;\n"
+               "import auth.auth as auth;\n"
                "import std.cache;\n"
                "import std.kv;\n"
-               "import std.fsm;\n"
+               "import fsm.fsm as fsm;\n"
                'std.console.write_line("ok");\n',
                env=embedded_env)
     assert proc.returncode == 0, proc.stderr

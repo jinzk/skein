@@ -98,17 +98,12 @@ std.error
 std.enum
 std.struct
 std.ffi（可选）
-std.fsm（内嵌 Ski 源码包）
 std.set（原生实现）
 std.deque（原生实现）
 std.heap（原生实现）
-std.auth（内嵌 Ski 源码包）
 web（examples/web 模块，提供 route / web 包）
 std.metrics（内嵌 Ski 源码包）
-std.graph（内嵌 Ski 源码包）
-std.arena（内嵌 Ski 源码包）
 std.path（内嵌 Ski 源码包）
-std.lru（内嵌 Ski 源码包）
 std.dict_key（内嵌 Ski 源码包）
 std.ops（内嵌 Ski 源码包）
 std.traits（内嵌 Ski 源码包）
@@ -131,6 +126,16 @@ SKI_PACKAGE_PATH=examples ./build/ski app.ski
 ```ski
 import web.route;
 import web.web;
+```
+
+`std.fsm`、`std.lru`、`std.graph`、`std.auth` 也已迁到 `examples/fsm`、
+`examples/lru`、`examples/graph`、`examples/auth`，不再属于 `std`。使用方式：
+
+```ski
+import fsm.fsm as fsm;
+import lru.lru as lru;
+import graph.graph as graph;
+import auth.auth as auth;
 ```
 
 ### 1.3 数学快速示例
@@ -1827,50 +1832,6 @@ import llm;
 tokenizer、训练 / autograd 或 GPU / ONNX Runtime 集成；这些由插件或
 用户层负责。`std.nn` 继续提供基础层与原语，不依赖该示例。
 
-### std.fsm
-
-`std.fsm` 是内嵌 Ski 源码标准库，源码位于 `lib/std/fsm.ski`，构建时嵌入解释器，不需要安装额外文件：
-
-```text
-import std;
-import std.fsm;
-
-let m = fsm.define(0, func(state, event) { return state + event; });
-let ctx = m.start();
-ctx = m.run(ctx, [1, 2, 3]);
-std.console.write(ctx.state);          // 6
-std.console.write(fsm.history(ctx));   // [0, 1, 3, 6]
-ctx = fsm.undo(ctx);       // state 3
-ctx = fsm.redo(ctx);       // state 6
-```
-
-API：包级 `define`；`Machine` 方法 `initial` / `start` / `step` / `run`；包级 `history` /
-`undo` / `redo` / `snapshot` / `restore`。
-
-`Machine` 的操作是满足 `fsm.MachineApi` 的方法：`initial` / `start` / `step` / `run`，
-也是唯一入口；包级 `fsm.initial` / `fsm.start` / `fsm.step` / `fsm.run` 已移除。函数参数
-可标注 `m: fsm.MachineApi` 做类型检查；原来的 callable 字段已改为包私有 `_` 字段。
-`Context` 的 `history` / `undo` / `redo` / `snapshot` / `restore` 保持包级函数形式。
-
-`define(initial, step[, on_transition])` 支持可选的转换回调；enum / struct 状态会校验 `step` 返回值仍是同一类型。单步 `step` 每次 O(history)；批量 `run` 在单次调用内完成，整体 O(events)。
-
-`snapshot` 返回普通 dict，可 JSON 持久化；`restore` 重建历史并校验。枚举状态在 JSON 往返时通过 `std.enum.decode` 自动恢复：
-
-```text
-import std;
-let json = std.json.stringify(fsm.snapshot(ctx));
-ctx = fsm.restore(std.json.parse(json));
-```
-
-struct 状态可以传解码回调：
-
-```text
-import std;
-ctx = fsm.restore(std.json.parse(json), func(v) {
-  return std.struct.decode(v, "S");
-});
-```
-
 ### std.struct / std.enum
 
 `std.struct.decode(value, type_name[, options])` 是 schema 驱动解码：JSON 保持普通 object，类型由调用方提供。
@@ -1938,7 +1899,7 @@ std.ref.snapshot(value)      // 递归得到普通值快照，可跨线程发送
 `std.ref.snapshot` 会把 `ref` / `weak` 及其容器、struct、enum 字段转换为没有
 句柄的普通值；强引用环不能快照。`ref` 对象由 GC 在 safepoint 回收，弱引用在
 目标回收后失效。ref heap 严格线程本地，`ref` / `weak` 不能作为 channel payload
-（包括嵌套在容器或字段中），发送前须显式快照，或改传 `std.arena` id。
+（包括嵌套在容器或字段中），发送前须显式快照，或走 owner 线程消息协议。
 
 ### std.meta
 
@@ -1996,29 +1957,6 @@ std.meta.type_info("list[int]")       // kind=builtin, name=list
 
 `type_info` 对泛型描述符只返回外层类型；需要实参时使用 `type_args` 或
 `generic_info`。
-
-### std.lru
-
-`std.lru` 是内嵌 Ski 源码包（`lib/std/lru.ski`），需要 `import std.lru;`：
-
-```text
-import std;
-import std.lru;
-
-let l = lru.new(2);
-let r = lru.put(l, "a", 1);
-l = r["lru"];
-r = lru.put(l, "b", 2);
-l = r["lru"];
-r = lru.get(l, "a");       // a 变成最近使用
-l = r["lru"];
-r = lru.put(l, "c", 3);    // 淘汰 b
-r["evicted"]               // {key: b, value: 2}
-```
-
-API：`new` / `get` / `peek` / `put` / `delete` / `has` / `keys` / `values` / `length` / `size` / `capacity` / `clear`。key 必须是合法 dict key（包括由合法 key 元素组成的 tuple/pair，以及字段递归可哈希或实现 `std.dict_key.DictHashable` 的 struct/enum）；`keys` / `values` 从最久未使用到最近使用排列。
-
-`Lru` 是普通 struct（字段 `cap` / `map` / `order`），保持值语义：每次更新返回新值，旧值不变。因为不再是原生不透明类型，`kind_of` 返回 `"struct"`，JSON 会编码内部字段；跨线程传输按普通 struct 处理，函数 / heap 等特殊值不能嵌套在 LRU 字段中传输。单次更新 O(n)。
 
 ### std.dict_key
 
@@ -5133,69 +5071,6 @@ store.backend -> string
 `std.crypto.sha256_bytes` / `hmac_sha256_bytes` 返回原始 bytes，适合 JWT、
 二进制签名和协议字段。
 
-#### std.auth
-
-`std.auth` 提供 Cookie Session、CSRF、HMAC token 和 JWT 的基础能力：
-
-```ski
-import std;
-import std.auth;
-
-let store = auth.new_store({"ttl": 3600, "cookie_name": "sid"});
-let sid = store.create({"user_id": 1});
-let value = store.get(sid);
-store.set(sid, {"user_id": 2});
-let new_sid = store.rotate(sid);
-store.delete(sid);
-
-let current = auth.session_from_request(store, req);  // session value / null
-let set_cookie = auth.session_cookie(store, sid, {"secure": false});
-let clear_cookie = auth.clear_session_cookie(store, {"secure": false});
-
-let token = auth.sign_token({"user_id": 1}, secret, 900);
-let payload = auth.verify_token(token, secret);   // dict / null
-
-let jwt = auth.jwt_sign({"sub": "user-1"}, secret, 900);
-let claims = auth.jwt_verify(jwt, secret, {
-  "iss": "issuer", "aud": "api", "clock_skew": 30
-});
-
-let csrf = auth.csrf_token();
-let ok = auth.csrf_verify(request_token, csrf);
-
-let bearer = auth.bearer(req);                    // token / null
-let identity = auth.require_bearer(req, secret, {"aud": "api"});
-let who = auth.authenticate(store, req, secret);  // session / bearer / null
-let denied = auth.unauthorized_response("login required");
-let forbidden = auth.forbidden_response("forbidden");
-```
-
-- Session store 默认是进程内内存实现；传入 `{"cache": cache_client}` 可切换到
-  `std.cache` 共享 store，此时 `prefix` 默认是 `ski:session:`。
-- 共享 Session store 的 value 必须可 JSON 序列化；TTL 由 Redis/Valkey 维护，
-  `cleanup()` 返回 0。
-- `sign_token` / `verify_token` 是简化的 HMAC token；`jwt_sign` / `jwt_verify`
-  生成标准 HS256 JWT（`header.payload.signature`）。
-- JWT 校验 `alg=HS256`、签名、`exp`、`nbf`，可选校验 `iss` / `aud` / `sub`
-  和 `clock_skew`。
-- `require_bearer` 解析 `Authorization: Bearer ...` 并校验 JWT。
-- `authenticate` 先查 Cookie Session，再查 Bearer JWT，返回统一身份结构。
-- `constant_time_equal` 可用于比较签名或 CSRF token，支持 string 和 bytes。
-- `session_cookie` 默认 `HttpOnly`、`Secure`、`SameSite=Lax`；本地开发可显式
-  传 `{"secure": false}`。
-- `auth.auth_middleware(store, secret[, options])` 只负责认证门禁；
-  `options.jwt` 传给 JWT 校验，`options.required=false` 时允许匿名。
-- `auth.require_roles(store, secret, roles[, options])` 和
-  `auth.require_permissions(store, secret, permissions[, options])` 会重新认证并
-  检查 identity / claims 中的 `roles` / `permissions`；默认任一匹配，
-  `{"all": true}` 要求全部匹配。
-- `auth.has_role(identity, role)` / `auth.has_permission(identity, permission)`
-  可用于 handler 内部判断。
-- `auth.unauthorized_response([message])` / `auth.forbidden_response([message])`
-  返回 401 / 403 JSON 错误响应；401 带 `WWW-Authenticate: Bearer`。
-
-`SessionStore` 的操作是满足 `auth.SessionStoreApi` 的方法：`create` / `get` / `set` / `delete` / `rotate` / `cleanup`。函数参数可标注 `store: auth.SessionStoreApi` 做类型检查；原来的 callable 字段已改为方法，`cookie_name` 和 `ttl` 仍是公开数据字段，调用写法 `store.get(sid)` 不变。
-
 #### web
 
 `web` 提供 CORS、安全响应头、可信代理客户端 IP 和限流：
@@ -5356,75 +5231,6 @@ registry.reset()
 - `std.metrics` 与 `web.metrics_middleware` 配合使用。
 
 `Registry` 的操作是满足 `metrics.RegistryApi` 的方法：`counter` / `gauge` / `observe` / `render` / `reset`。函数参数可标注 `registry: metrics.RegistryApi` 做类型检查；原来的 callable 字段已改为方法，`counter` / `observe` 仍支持默认参数，调用写法 `registry.counter(name)` 不变。
-
-#### std.graph
-
-`std.graph` 提供有向图和常用算法：
-
-```text
-import std;
-import std.graph;
-
-let g = graph.new();
-let r = graph.add_node(g, "a");
-g = r["graph"];
-let a = r["id"];
-
-r = graph.add_node(g, "b");
-g = r["graph"];
-let b = r["id"];
-
-r = graph.add_edge(g, a, b, "next", 1);
-g = r["graph"];
-
-graph.bfs(g, a)               // [1, 2]
-graph.topo_sort(g)            // {ok: true, order: [1, 2]}
-graph.has_cycle(g)            // false
-graph.path(g, a, b)           // {ok: true, path: [1, 2]}
-graph.shortest_path(g, a, b)  // {ok: true, path: [1, 2], cost: 1}
-graph.components(g)           // [[1, 2]]
-graph.reverse(g)              // 反向图
-graph.subgraph(g, [a])        // 指定节点子图
-graph.to_dot(g)               // Graphviz 文本
-```
-
-API：`new` / `add_node` / `add_nodes` / `remove_node` / `has_node` / `get_node` / `set_node` / `node_count` / `edge_count` / `node_ids` / `nodes` / `add_edge` / `add_edges` / `from_edges` / `remove_edge` / `edges` / `neighbors` / `bfs` / `dfs` / `topo_sort` / `topo_sort_result` / `has_cycle` / `path` / `path_result` / `shortest_path` / `shortest_path_result` / `components` / `reverse` / `subgraph` / `to_dot`。
-
-图值是包内导出的 `graph.Graph` struct，边记录是 `graph.Edge`（`from` / `to` / `tag` / `weight`）；两者都按值语义返回，`graph.new()` 构造空图。
-
-`add_nodes(g, values)` 返回 `{graph, ids}`；`add_edges(g, edges)` 批量添加 `[from, to[, tag[, weight]]]`；`from_edges(count, edges)` 直接构造 1..count 节点的图。批量入口只触发一次 COW，O(V+E)。
-
-`add_node` / `add_edge` 返回 `{graph, id}`；`add_edge(g, from, to, tag = "", weight = 1)`，`weight` 必须非负；删除节点会级联删除相关边；边标签字段是 `tag`。`shortest_path(g, from, to, weight_fn = null)` 默认用边权重，也可传 `func(edge) -> number`。
-
-`topo_sort` / `path` / `shortest_path` 的旧 dict envelope 形式保持不变。另提供返回内置泛型
-`result[T, error]` 的入口：`topo_sort_result(g)` 与 `path_result(g, from, to)` 返回
-`result[list[int], error]`，`shortest_path_result(g, from, to[, weight_fn])` 返回
-`result[PathResult, error]`（`PathResult { path: list[int], cost: number }`）。用
-`std.result.is_ok` / `std.result.value` / `std.result.error` 访问；只在内嵌包里增加包装，不改变
-运行时 ABI。
-
-性能提示：`add_node` / `add_edge` 每次为值语义复制对应 dict（O(V) / O(E)/次），大图请用 `add_nodes` / `add_edges` / `from_edges` 批量构造；`bfs` / `dfs` / `topo_sort` / `path` / `components` / `shortest_path` 会先构建一次邻接表，遍历为 O(V+E)，单次 `neighbors` 仍扫描全部边 O(E)。
-
-#### std.arena
-
-`std.arena` 提供带 generation 的稳定句柄：
-
-```text
-import std;
-import std.arena;
-
-let s = arena.new();
-let r = arena.add(s, "a");
-s = r["arena"];
-let a = r["id"];
-
-arena.get(s, a)        // {ok: true, value: a}
-arena.set(s, a, "A")   // {arena, ok: true}
-arena.remove(s, a)     // {arena, removed: true}
-arena.has(s, a)        // false
-```
-
-API：`new` / `from_list` / `add` / `get` / `set` / `remove` / `has` / `length` / `size` / `capacity` / `ids` / `values` / `clear`。槽位复用时 generation 递增，旧句柄永久失效。`from_list` 批量构造 O(n)；逐条 `add` / `set` / `remove` 每次 O(capacity)，适合中小规模。
 
 #### std.path
 
@@ -7174,7 +6980,7 @@ std.thread.broadcast
 - 默认导入只提供 `std` 这个根名字，不等于 `import std.*`：`std.list` / `std.math` / `std.type` 等模块及其中的函数都不会展开到全局，新增 std API 不会隐式改变已有脚本的全局空间；
 - `std.*` 是规范形式；通过 `std.list`、`std.string` 等方式访问；
 - 默认裸值是语言级固定白名单，目前只有 `list` / `dict` / `tuple` / `pair` / `input` / `print` / `println`；新增 std 函数不扩大这份白名单。`len` / `iter!` 已完全移除，`range` 与类型内省裸名也不再提供，分别使用 `std.utils.range` / `std.type.*`；
-- 容器长度统一使用 `length()` 或 `std.*.length`，包括 `deque` / `heap` / `set`、`arena` / `lru` 与 tuple / pair；`size()` 是不推荐使用的兼容别名（本阶段不产生类型警告）；迭代器长期主路径为 receiver `.iter()`（直接迭代）与 `std.iter.*`（通用惰性变换），`std.dict.iter_*` 与容器模块 `iter` 保留为兼容入口；不提供 `std.string.iter` / `std.bytes.iter` / `std.generator.iter`，string / bytes / generator 用 `.iter()` 或 `std.iter.elements`；不再提供 `.len()` / `std.utils.len` / `std.utils.iter!`；
+- 容器长度统一使用 `length()` 或 `std.*.length`，包括 `deque` / `heap` / `set`、`lru` 与 tuple / pair；`size()` 是不推荐使用的兼容别名（本阶段不产生类型警告）；迭代器长期主路径为 receiver `.iter()`（直接迭代）与 `std.iter.*`（通用惰性变换），`std.dict.iter_*` 与容器模块 `iter` 保留为兼容入口；不提供 `std.string.iter` / `std.bytes.iter` / `std.generator.iter`，string / bytes / generator 用 `.iter()` 或 `std.iter.elements`；不再提供 `.len()` / `std.utils.len` / `std.utils.iter!`；
 - 数学、字符串、格式化、文件与 bytes 的旧全局函数（如 `find`、`split`、`bytes_*`、`file_*`）已移除，请改用对应的 `std.math` / `std.string` / `std.fs` / `std.bytes` 函数；
 - `std` 导入得到的是命名空间副本，修改自己的副本不会污染内置缓存；
 - 新函数只通过 `std.*` 提供，不再增加全局函数名；

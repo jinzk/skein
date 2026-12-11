@@ -1,5 +1,5 @@
 import std;
-import std.auth;
+import auth.auth as auth;
 include "_support.ski";
 
 ts_test("set cookie header", func() {

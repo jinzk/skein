@@ -7,9 +7,11 @@ are printed but never asserted, to avoid CI flakiness.
 """
 
 import argparse
+import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 CASES = [
     {
@@ -261,7 +263,7 @@ std.console.write(std.set.size(s));
         "name": "graph.from_edges+bfs",
         "sizes": (4000, 8000),
         "expect": "linear",
-        "imports": ("std", "std.graph"),
+        "imports": ("std", "graph.graph as graph"),
         "src": """
 let edges = std.deque.new();
 let i = 1;
@@ -274,7 +276,7 @@ std.console.write((graph.bfs(g, 1)).length());
         "name": "graph.add_node",
         "sizes": (2000, 4000),
         "expect": "quadratic",
-        "imports": ("std", "std.graph"),
+        "imports": ("std", "graph.graph as graph"),
         "src": """
 let g = graph.new();
 let i = 0;
@@ -283,32 +285,10 @@ std.console.write(graph.node_count(g));
 """,
     },
     {
-        "name": "arena.from_list",
-        "sizes": (40000, 80000),
-        "expect": "linear",
-        "imports": ("std", "std.arena"),
-        "src": """
-let s = arena.from_list(std.utils.range({n}));
-std.console.write(arena.size(s));
-""",
-    },
-    {
-        "name": "arena.add",
-        "sizes": (2000, 4000),
-        "expect": "quadratic",
-        "imports": ("std", "std.arena"),
-        "src": """
-let s = arena.new();
-let i = 0;
-while (i < {n}) { let r = arena.add(s, i); s = r[\"arena\"]; i = i + 1; }
-std.console.write(arena.size(s));
-""",
-    },
-    {
         "name": "Machine.run",
         "sizes": (10000, 20000),
         "expect": "linear",
-        "imports": ("std", "std.fsm"),
+        "imports": ("std", "fsm.fsm as fsm"),
         "src": """
 let m = fsm.define(0, func(state, event) { return state + 1; });
 let ctx = m.run(m.start(), std.utils.range({n}));
@@ -319,7 +299,7 @@ std.console.write(ctx.state);
         "name": "lru.put",
         "sizes": (2000, 4000),
         "expect": "quadratic",
-        "imports": ("std", "std.lru"),
+        "imports": ("std", "lru.lru as lru"),
         "src": """
 let l = lru.new({n});
 let i = 0;
@@ -331,7 +311,7 @@ std.console.write(lru.size(l));
         "name": "lru.get (cap=64)",
         "sizes": (20000, 40000),
         "expect": "linear",
-        "imports": ("std", "std.lru"),
+        "imports": ("std", "lru.lru as lru"),
         "src": """
 let l = lru.new(64);
 let i = 0;
@@ -375,6 +355,14 @@ std.console.write(a == b);
     },
 ]
 
+EXAMPLES_DIR = str(Path(__file__).resolve().parent.parent / "examples")
+_BENCH_ENV = dict(os.environ)
+_existing_path = _BENCH_ENV.get("SKI_PACKAGE_PATH", "")
+_BENCH_ENV["SKI_PACKAGE_PATH"] = (
+    EXAMPLES_DIR + os.pathsep + _existing_path
+    if _existing_path else EXAMPLES_DIR
+)
+
 THRESHOLDS = {
     "linear": 3.2,
     "nlog": 3.2,
@@ -391,6 +379,7 @@ def run_once(binary, source, timeout):
         encoding="utf-8",
         capture_output=True,
         timeout=timeout,
+        env=_BENCH_ENV,
     )
     elapsed = time.perf_counter() - started
     if proc.returncode != 0:

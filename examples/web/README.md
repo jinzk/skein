@@ -43,5 +43,5 @@ srv.serve();
 ```
 
 `std` now keeps the transport and general-purpose primitives: `std.http`,
-`std.server`, `std.websocket`, `std.net`, `std.json`, `std.db`, `std.auth`,
-`std.cache`, `std.metrics` and related modules.
+`std.server`, `std.websocket`, `std.net`, `std.json`, `std.db`, `std.cache`,
+`std.metrics` and related modules. Authentication lives in `examples/auth`.

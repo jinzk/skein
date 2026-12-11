@@ -1,0 +1,63 @@
+# fsm example module
+
+`examples/fsm` contains the `fsm` package that used to live in `std`.
+It is intentionally outside the standard library for now, so it can evolve
+independently and later be published as a standalone package.
+
+Add `examples` to the module search path:
+
+```bash
+SKI_PACKAGE_PATH=examples ./build/ski app.ski
+# or
+./build/ski -I examples app.ski
+```
+
+Application import:
+
+```ski
+import fsm.fsm as fsm;
+```
+
+## API
+
+`fsm` 提供状态机定义、运行、撤销/重做和快照能力，需要 `import fsm.fsm as fsm;`：
+
+```text
+import std;
+import fsm.fsm as fsm;
+
+let m = fsm.define(0, func(state, event) { return state + event; });
+let ctx = m.start();
+ctx = m.run(ctx, [1, 2, 3]);
+std.console.write(ctx.state);          // 6
+std.console.write(fsm.history(ctx));   // [0, 1, 3, 6]
+ctx = fsm.undo(ctx);       // state 3
+ctx = fsm.redo(ctx);       // state 6
+```
+
+API：包级 `define`；`Machine` 方法 `initial` / `start` / `step` / `run`；包级 `history` /
+`undo` / `redo` / `snapshot` / `restore`。
+
+`Machine` 的操作是满足 `fsm.MachineApi` 的方法：`initial` / `start` / `step` / `run`，
+也是唯一入口；包级 `fsm.initial` / `fsm.start` / `fsm.step` / `fsm.run` 已移除。函数参数
+可标注 `m: fsm.MachineApi` 做类型检查；原来的 callable 字段已改为包私有 `_` 字段。
+`Context` 的 `history` / `undo` / `redo` / `snapshot` / `restore` 保持包级函数形式。
+
+`define(initial, step[, on_transition])` 支持可选的转换回调；enum / struct 状态会校验 `step` 返回值仍是同一类型。单步 `step` 每次 O(history)；批量 `run` 在单次调用内完成，整体 O(events)。
+
+`snapshot` 返回普通 dict，可 JSON 持久化；`restore` 重建历史并校验。枚举状态在 JSON 往返时通过 `std.enum.decode` 自动恢复：
+
+```text
+import std;
+let json = std.json.stringify(fsm.snapshot(ctx));
+ctx = fsm.restore(std.json.parse(json));
+```
+
+struct 状态可以传解码回调：
+
+```text
+import std;
+ctx = fsm.restore(std.json.parse(json), func(v) {
+  return std.struct.decode(v, "S");
+});
+```

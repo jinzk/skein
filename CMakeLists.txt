@@ -644,17 +644,12 @@ endif()
 # Embedded Ski standard-library packages.  Each .ski source is turned into
 # a C string at build time and imported in memory by package.cpp.
 set(SKI_EMBEDDED_SOURCES
-  fsm.ski:kStdFsmSource:std_fsm_source.inc
   server.ski:kStdServerSource:std_server_source.inc
-  auth.ski:kStdAuthSource:std_auth_source.inc
   cache.ski:kStdCacheSource:std_cache_source.inc
   kv.ski:kStdKvSource:std_kv_source.inc
   metrics.ski:kStdMetricsSource:std_metrics_source.inc
-  graph.ski:kStdGraphSource:std_graph_source.inc
-  arena.ski:kStdArenaSource:std_arena_source.inc
   array.ski:kStdArraySource:std_array_source.inc
   path.ski:kStdPathSource:std_path_source.inc
-  lru.ski:kStdLruSource:std_lru_source.inc
   dict_key.ski:kStdDictKeySource:std_dict_key_source.inc
   ops.ski:kStdOpsSource:std_ops_source.inc
   traits.ski:kStdTraitsSource:std_traits_source.inc

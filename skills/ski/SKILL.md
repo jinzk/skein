@@ -260,7 +260,7 @@ std.console.write_line(str(n));
 | `runtime error: two-variable for-in requires dict, got list` | list 不能用 `for i, x in xs`；用 `std.iter.for_each` |
 | `runtime error: match: no arm matched` | match 未穷尽且没有 `default` |
 | `runtime error: cannot assign to constant` | 给 `const` 重新赋值 |
-| `runtime error: symbol not found X` | 名字拼错；`std.*` 默认可见，但 `std.lru` 等包仍需显式 import |
+| `runtime error: symbol not found X` | 名字拼错；`std.*` 默认可见；迁到 `examples` 的包（如 `lru`、`fsm`、`graph`、`auth`）仍需显式 import |
 
 ## 查标准库，不要猜
 

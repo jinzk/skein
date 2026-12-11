@@ -234,8 +234,8 @@ def run_cases():
           'let d = {"a": 1, "b": 2};\nlet {a} = d;\nstd.console.write_line(d["b"]);\n',
           stdout="2")
 
-    check("std.fsm embedded import",
-          'import std.fsm;\n'
+    check("fsm embedded import",
+          'import fsm.fsm as fsm;\n'
           'let m = fsm.define(0, func(state, ev) { return state + ev; });\n'
           'let ctx = m.start();\n'
           'std.console.write_line(ctx.state);\n'
@@ -245,8 +245,8 @@ def run_cases():
           'std.console.write_line(ctx.state);\n'
           'std.console.write_line(fsm.history(ctx));\n',
           stdout_all=["0", "2", "8", "[0, 2, 3, 5, 8]"])
-    check("std.fsm undo redo",
-          'import std.fsm;\n'
+    check("fsm undo redo",
+          'import fsm.fsm as fsm;\n'
           'let m = fsm.define(0, func(state, ev) { return state + ev; });\n'
           'let ctx = m.run(m.start(), [1, 2, 3]);\n'
           'ctx = fsm.undo(ctx);\n'
@@ -255,15 +255,15 @@ def run_cases():
           'ctx = fsm.redo(ctx);\n'
           'std.console.write_line(ctx.state);\n',
           stdout_all=["3", "[3]", "6"])
-    check("std.fsm large run",
-          'import std.fsm;\n'
+    check("fsm large run",
+          'import fsm.fsm as fsm;\n'
           'let m = fsm.define(0, func(state, ev) { return state + 1; });\n'
           'let ctx = m.run(m.start(), std.utils.range(20000));\n'
           'std.console.write_line(ctx.state);\n'
           'std.console.write_line((fsm.history(ctx)).length());\n',
           stdout_all=["20000", "20001"])
-    check("std.fsm branch clears redo",
-          'import std.fsm;\n'
+    check("fsm branch clears redo",
+          'import fsm.fsm as fsm;\n'
           'let m = fsm.define(0, func(state, ev) { return state + ev; });\n'
           'let ctx = m.run(m.start(), [1, 2, 3]);\n'
           'ctx = fsm.undo(ctx);\n'
@@ -272,25 +272,25 @@ def run_cases():
           'std.console.write_line(fsm.snapshot(ctx)["redo"]);\n'
           'std.console.write_line(fsm.history(ctx));\n',
           stdout_all=["13", "[]", "[0, 1, 3, 13]"])
-    check("std.fsm alias import",
-          'import std.fsm as f;\n'
+    check("fsm alias import",
+          'import fsm.fsm as f;\n'
           'let m = f.define(7, func(ctx, ev) { return ctx; });\n'
           'std.console.write_line(m.initial());\n',
           stdout="7")
-    check("std.fsm invalid step",
-          'import std.fsm;\nfsm.define(0, 1);\n',
+    check("fsm invalid step",
+          'import fsm.fsm as fsm;\nfsm.define(0, 1);\n',
           stderr="uncaught fail: step must be callable")
-    check("std.fsm private helper hidden",
-          'import std.fsm;\nstd.console.write_line(fsm._internal());\n',
+    check("fsm private helper hidden",
+          'import fsm.fsm as fsm;\nstd.console.write_line(fsm._internal());\n',
           stderr="key not found")
-    check("std.fsm package-private field hidden",
-          'import std.fsm;\n'
+    check("fsm package-private field hidden",
+          'import fsm.fsm as fsm;\n'
           'let m = fsm.define(7, func(ctx, ev) { return ctx; });\n'
           'let ctx = m.start();\n'
           'std.console.write_line(ctx._history);\n',
           stderr="private member _history")
-    check("std.fsm coexists with std",
-          'import std;\nimport std.fsm;\n'
+    check("fsm coexists with std",
+          'import std;\nimport fsm.fsm as fsm;\n'
           'std.console.write_line(std.regex.match("a+", "a"));\n'
           'std.console.write_line(fsm.define(5, func(ctx, ev) { return ctx; }).initial());\n',
           stdout_all=["true", "5"])
@@ -354,15 +354,15 @@ def run_cases():
           'import std;\nenum E { A { n: int; }; }\n'
           'std.enum.decode({"$enum": "E.A", "payload": {"n": 1}}, "Nope");\n',
           stderr="unknown or ambiguous enum type Nope")
-    check("std.fsm snapshot restore",
-          'import std.fsm;\n'
+    check("fsm snapshot restore",
+          'import fsm.fsm as fsm;\n'
           'let m = fsm.define(0, func(s, e) { return s + e; });\n'
           'let ctx = m.run(m.start(), [1, 2, 3]);\n'
           'let ctx2 = fsm.restore(fsm.snapshot(ctx));\n'
           'std.console.write_line(ctx2.state);\nstd.console.write_line(fsm.history(ctx2));\n',
           stdout_all=["6", "[0, 1, 3, 6]"])
-    check("std.fsm on_transition trace",
-          "import std;\nimport std.fsm;\n"
+    check("fsm on_transition trace",
+          "import std;\nimport fsm.fsm as fsm;\n"
           "let trail = [];\n"
           "let m = fsm.define(0, func(s, e) { return s + e; },\n"
           "  func(from, ev, to) { "
@@ -370,25 +370,25 @@ def run_cases():
           "let ctx = m.run(m.start(), [1, 2]);\n"
           "std.console.write_line(ctx.state);\nstd.console.write_line(trail);\n",
           stdout_all=["3", "[[0, 1, 1], [1, 2, 3]]"])
-    check("std.fsm on_transition must be callable",
-          "import std.fsm;\n"
+    check("fsm on_transition must be callable",
+          "import fsm.fsm as fsm;\n"
           "fsm.define(0, func(s, e) { return s; }, 1);\n",
           stderr="on_transition must be callable")
-    check("std.fsm enum step type check",
-          "import std;\nimport std.fsm;\n"
+    check("fsm enum step type check",
+          "import std;\nimport fsm.fsm as fsm;\n"
           "enum S { A; B; }\n"
           "let m = fsm.define(S.A, func(s, e) { return \"x\"; });\n"
           "m.step(m.start(), 1);\n",
           stderr="step must return S, got string string")
-    check("std.fsm struct step type check",
-          "import std;\nimport std.fsm;\n"
+    check("fsm struct step type check",
+          "import std;\nimport fsm.fsm as fsm;\n"
           "struct P { x: int; }\n"
           "struct Q { y: int; }\n"
           "let m = fsm.define(P { x: 1 }, func(s, e) { return Q { y: 2 }; });\n"
           "m.step(m.start(), 1);\n",
           stderr="step must return P, got struct Q")
-    check("std.fsm json snapshot",
-          'import std;\nimport std.fsm;\n'
+    check("fsm json snapshot",
+          'import std;\nimport fsm.fsm as fsm;\n'
           'enum S { Idle; Count { n: int; }; Done; }\n'
           'let m = fsm.define(S.Idle, func(state, ev) {\n'
           '  return match ([state, ev]) {\n'
@@ -403,8 +403,8 @@ def run_cases():
           'let ctx2 = fsm.restore(std.json.parse(json));\n'
           'std.console.write_line(ctx2.state);\nstd.console.write_line(fsm.history(ctx2));\n',
           stdout_all=["S.Done", "[S.Idle, S.Count { n: 1 }, S.Count { n: 2 }, S.Done]"])
-    check("std.fsm struct snapshot with decoder",
-          'import std;\nimport std.fsm;\n'
+    check("fsm struct snapshot with decoder",
+          'import std;\nimport fsm.fsm as fsm;\n'
           'struct S { n: int; }\n'
           'let m = fsm.define(S { n: 0 }, func(state, ev) {\n'
           '  return S { n: state.n + ev };\n'

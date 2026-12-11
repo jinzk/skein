@@ -1,0 +1,3 @@
+module graph {
+  export package lib.graph as graph;
+}

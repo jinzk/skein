@@ -225,7 +225,7 @@ impl Point {
 - enum 支持带字段变体、`impl`、proto 和 `match` 穷尽性检查；enum 方法仍写在 `impl` 中；
 - list / dict / struct 是值语义，内部使用写时复制；
 - 需要共享可变对象时用 `ref T`，弱观察用 `weak T`；强引用环由 GC 回收，`?.` 处理 `null` 和失效弱引用；
-- `ref` / `weak` 不能跨线程发送，用 `std.ref.snapshot()` 取快照，或发送 `std.arena` id。
+- `ref` / `weak` 不能跨线程发送，用 `std.ref.snapshot()` 取快照，或走 owner 线程消息协议。
 
 ### 泛型：类型抽象
 
@@ -369,9 +369,9 @@ let m = try! {
 
 - 数据：`std.json`、`std.regex`（PCRE2）、`std.crypto`、`std.compress`、`std.encoding`、`std.unicode`、`std.log`、`std.math`、`std.complex`；
 - 系统：`std.fs`、`std.process`、`std.env`、`std.sys`、`std.time`、`std.random`；
-- 容器与工具：`std.list`、`std.dict`、`std.iter`、`std.set`、`std.deque`、`std.heap`、`std.lru`、`std.path`；
+- 容器与工具：`std.list`、`std.dict`、`std.iter`、`std.set`、`std.deque`、`std.heap`、`std.path`；
 - 元编程与接口：`std.meta`、`std.type`、`std.enum`、`std.struct`、`std.result`、`std.error`；
-- 部分标准库直接用 Ski 编写并嵌入解释器，例如 `std.fsm`、`std.graph`、`std.arena`；高层 Web 框架 `route` / `web` 已迁入 `examples/web` module；
+- 部分标准库直接用 Ski 编写并嵌入解释器，例如 `std.path`、`std.ops`；`graph` / `lru` / `fsm` / `auth` 与高层 Web 框架 `route` / `web` 已迁入 `examples` module；
 - 可选 `std.ffi` 基于 libffi，支持原生模块、回调、manifest 和 bindgen。
 
 ### 数值数组与线性代数

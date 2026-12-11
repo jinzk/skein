@@ -31,12 +31,12 @@ RUNTIME_TARGETS = ("ski_runtime", "ski_platform", "ski_utf8proc")
 # Module-layer policy: C++ native modules are foundation/runtime/protocol
 # primitives; application and composition modules stay in Ski scripts.
 BASE_SCRIPT_MODULES = {
-    "arena", "array", "path", "lru", "dict_key", "ops", "traits", "graph",
-    "fsm", "complex", "linalg", "config", "ipc",
+    "array", "path", "dict_key", "ops", "traits",
+    "complex", "linalg", "config", "ipc",
 }
 
 APP_SCRIPT_MODULES = {
-    "server", "auth", "metrics", "cache", "kv", "rpc",
+    "server", "metrics", "cache", "kv", "rpc",
     "nn",
 }
 

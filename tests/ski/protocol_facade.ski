@@ -2,10 +2,10 @@ import std;
 import web.route;
 import std.cache;
 import std.metrics;
-import std.auth;
+import auth.auth as auth;
 import web.web;
 import std.kv;
-import std.fsm;
+import fsm.fsm as fsm;
 include "_support.ski";
 
 struct FacadeCacheStub {

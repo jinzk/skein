@@ -365,7 +365,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 - 不做地址运算、手工释放或裸指针暴露；`ref` 只提供类型化安全句柄。
 - 不做 `trait` deprecated alias；`trait` 与 `impl Trait for Type` 已直接删除。
 - 不做全值 tracing GC，只把 `ref_object` 接入现有 collector。
-- 不做跨线程共享 ref heap；channel payload 校验拒绝 `ref` / `weak`（含嵌套），跨线程用 `std.ref.snapshot()` 或 `std.arena` id / owner 线程消息协议。
+- 不做跨线程共享 ref heap；channel payload 校验拒绝 `ref` / `weak`（含嵌套），跨线程用 `std.ref.snapshot()` 或 owner 线程消息协议。
 - 不保留无方向共享队列 / `unbounded_channel` / `thread_channel` 旧类型；Channel 统一为端点对。
 - 不做“多消费者共享一个 Channel”语义；一对多由用户建立多条端点链路。
 - 不自动把回边降级为 `weak`；回边是否保活由字段类型显式表达。
@@ -420,7 +420,7 @@ K3 能力边界 / 资源限制     更长，且独立于 K1
 - 对象抽象只保留结构化 `proto`；`impl Type` 保留为具体类型方法容器。`trait` 与 `impl Trait for Type` 已直接删除，不提供 deprecated alias。
 - 标量数值幂：`**` / `**=` 只覆盖数值；`int, int` 非负指数走精确整数幂，其它走 IEEE float。显式 `int` 目标的 `**=` 对负指数报错，未标注推断绑定可变为 `float`；tensor / complex / 用户类型继续使用函数形式，不做运算符重载。
 - `ref T` 是类型化、受 GC 管理的指针 / 句柄，进入 GC 图；`weak T` 不保活并通过 generation 失效；普通值继续引用计数，`T { ... }` 不隐式变成引用对象。
-- `ref` 不可跨线程发送；不做共享 ref heap、跨线程 GC root、锁或 generation 迁移。跨线程用 `std.ref.snapshot()` 或 `std.arena` id / owner 线程消息协议。
+- `ref` 不可跨线程发送；不做共享 ref heap、跨线程 GC root、锁或 generation 迁移。跨线程用 `std.ref.snapshot()` 或 owner 线程消息协议。
 - Channel 以 duplex 端点对为唯一模型，删除旧无方向共享队列，不做 `Queue` 兼容层；每条 lane 支持 `capacity 0 / -1`，`broadcast` 改为向 endpoint 列表的 out 方向发送。
 - `?.` 可选链为通用版本，可用于 `ref` / `weak`，写法 `b.prev?.value`。
 - Redis / Valkey 作为独立 `std.cache`，不放入 `std.db`；采用纯 Ski 内嵌包，基于 `std.net` / `std.tls` 实现 RESP2，不依赖 native plugin。

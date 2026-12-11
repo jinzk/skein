@@ -34,23 +34,14 @@ def run_cases():
     check(
         "collections more golden",
         "import std;\n"
-        "import std.graph;\n"
-        "import std.lru;\n"
+        "import graph.graph as graph;\n"
+        "import lru.lru as lru;\n"
         "let g = graph.from_edges(2, [[1, 2]]);\n"
         "std.console.write_line(graph.path(g, 1, 2));\n"
         "std.console.write_line(std.json.stringify(lru.new(2)));\n",
         stdout_all=["{ok: true, path: [1, 2]}",
                     '{"cap":2,"map":{},"order":[]}'],
     )
-    check(
-        "collections mutation golden",
-        "import std;\n"
-        "import std.arena;\n"
-        "let s = arena.from_list([1, 2]);\n"
-        "std.console.write_line(arena.values(s));\n",
-        stdout="[1, 2]",
-    )
-
 
     check("dict delete reinsert order",
           "import std;\n"
@@ -277,11 +268,6 @@ def run_cases():
           'let s = std.set.from_list([E.A { xs: [] }, E.A { xs: [] }]);\n'
           'std.console.write_line(std.set.size(s));\n',
           stdout_all=["a", "0", "1"])
-
-    check("arena handle must be int",
-          'import std;\nimport std.arena;\n'
-          'arena.get(arena.new(), "x");\n',
-          stderr="arena handle must be an int")
 
     check("control flow in function argument",
           "func f(x) { return x; }\n"

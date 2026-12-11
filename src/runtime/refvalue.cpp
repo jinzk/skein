@@ -342,8 +342,8 @@ bool is_ref_like_value(const struct value_t *value) {
 }
 
 const char *ref_transfer_guidance() {
-    return "use std.ref.snapshot() to send a value copy, or send an "
-           "std.arena id instead";
+    return "use std.ref.snapshot() to send a value copy, or use an "
+           "owner-thread message protocol";
 }
 
 ref_object *ref_target(struct value_t *value) {

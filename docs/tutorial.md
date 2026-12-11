@@ -1515,8 +1515,7 @@ print(std.ref.upgrade(b.prev).value);  // 3
 - 强 `ref` 环交给 GC，普通 struct / list / dict 的值环仍报
   `recursive value would create a cycle`；
 - ref heap 严格线程本地。`ref` / `weak`（含嵌套）不能作为 channel payload，
-  跨线程前用 `std.ref.snapshot(a)` 取普通值快照，或发送
-  `std.arena` id / owner 线程消息。
+  跨线程前用 `std.ref.snapshot(a)` 取普通值快照，或使用 owner 线程消息协议。
 
 命名函数装饰器：
 

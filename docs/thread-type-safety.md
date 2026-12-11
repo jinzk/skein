@@ -27,7 +27,7 @@
 - 不存在跨线程 GC root、共享 ref heap、generation 迁移或保护注册表用的锁；
 - `value_reaches_any()` 在 `ref` 边界停止，普通值环仍按原逻辑拒绝；
 - channel payload 校验和序列化路径递归拒绝 `ref` / weak，错误提示引导
-  `std.ref.snapshot()` 或 `std.arena` id；跨线程传递的是接收侧值快照。
+  `std.ref.snapshot()` 或 owner 线程消息协议；跨线程传递的是接收侧值快照。
 
 ## 类型注册表
 

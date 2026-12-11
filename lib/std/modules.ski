@@ -60,17 +60,12 @@ module ffi = native if SKI_ENABLE_FFI;
 module db = native if SKI_ENABLE_DB;
 module tls = native if SKI_ENABLE_TLS;
 
-module fsm = script;
 module server = script;
-module auth = script;
 module cache = script;
 module kv = script;
 module metrics = script;
-module graph = script;
-module arena = script;
 module array = script;
 module path = script;
-module lru = script;
 module dict_key = script;
 module ops = script;
 module traits = script;

@@ -1,0 +1,3 @@
+module fsm {
+  export package lib.fsm as fsm;
+}

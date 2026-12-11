@@ -60,22 +60,22 @@ def ski_string(value):
 _STD_REFERENCE = re.compile(r"(?<![A-Za-z0-9_.])std\.")
 _STD_IMPORT = re.compile(r"\bimport\s+std\s*;")
 _LRU_REFERENCE = re.compile(r"(?<![A-Za-z0-9_.])lru\.")
-_LRU_IMPORT = re.compile(r"\bimport\s+std\.lru\b")
+_LRU_IMPORT = re.compile(r"\bimport\s+lru\.lru\b")
 
 
 def with_std_prelude(source):
     """Add redundant imports for std.* / lru.* used by short test snippets.
 
     `std` is now a language-level default root binding, so the `std` import is
-    harmless rather than required.  `std.lru` is still a separate package, so
-    the harness keeps injecting that import.  Pass std_prelude=False to test
+    harmless rather than required.  `lru` now lives in `examples`, so the
+    harness keeps injecting that import.  Pass std_prelude=False to test
     snippets without harness-supplied imports.
     """
     prelude = ""
     if _STD_REFERENCE.search(source) and not _STD_IMPORT.search(source):
         prelude += "import std;\n"
     if _LRU_REFERENCE.search(source) and not _LRU_IMPORT.search(source):
-        prelude += "import std.lru;\n"
+        prelude += "import lru.lru as lru;\n"
     return prelude + source
 
 
@@ -3739,7 +3739,7 @@ def check_extended_stdlib():
             with open(proto3_encode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
-                    "import std.lru;\n"
+                    "import lru.lru as lru;\n"
                     "func twice(x) { return x * 2; }\n"
                     "func make_worker(box) {\n"
                     "  func worker(ctx) {\n"
@@ -3783,7 +3783,7 @@ def check_extended_stdlib():
             with open(proto3_decode, "w", encoding="utf-8") as handle:
                 handle.write(
                     "import std;\n"
-                    "import std.lru;\n"
+                    "import lru.lru as lru;\n"
                     'let blob = std.fs.read_bytes("proto3_payload.bin");\n'
                     "let t = std.thread.spawn_entry(blob, "
                     "std.thread.Message.from({}));\n"

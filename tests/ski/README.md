@@ -115,7 +115,7 @@ Helpers:
 | `language_core` (protocols) | Ski (partial) | 7 Ski cases in `language_core_traits.ski`; protocol conflict diagnostics stay in Python. |
 | `language_core` (control-flow headers) | Ski (partial) | 13 Ski cases in `language_core_headers.ski`; brace/paren syntax errors stay in Python. |
 | `decorators` | Ski (partial) | 21 Ski cases in `decorators_behavior.ski`; generator/typecheck/temp-package cases stay in Python. |
-| `collections` (arena/builder/append/dict equality) | Ski (partial) | 12 Ski cases in `collections_mutation.ski`; error diagnostics stay in Python. |
+| `collections` (builder/append/dict equality) | Ski (partial) | 7 Ski cases in `collections_mutation.ski`; error diagnostics stay in Python. |
 | `match_types` (sorting) | Ski (partial) | 13 Ski cases in `match_types_sorting.ski`; sort error diagnostics stay in Python. |
 | `match_types` (char/byte) | Ski (partial) | 22 Ski cases in `match_types_char_byte.ski`; literal/conversion diagnostics stay in Python. |
 | `match_types` (enum/struct decode) | Ski (partial) | 14 Ski cases in `match_types_decode.ski`; decode diagnostics and temp-package tests stay in Python. |

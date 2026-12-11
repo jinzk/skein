@@ -463,54 +463,17 @@ value_t *build_namespace_impl() {
             {"encode", B_entry_encode},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_type"),
-        builtin_module({
-            {"kind_of", B_kind_of},
-            {"name", B_type_name},
-            {"package_name", B_type_package},
-            {"module_name", B_type_module_name},
-            {"source", B_type_source},
-        })));
+        newstrval("_type"), registry_module("_type")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_utils"),
-        builtin_module({
-            {"range", B_range},
-            {"die", B_utils_die},
-        })));
+        newstrval("_utils"), registry_module("_utils")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_ref"),
-        builtin_module({
-            {"set", B_ref_set},
-            {"upgrade", B_ref_upgrade},
-            {"snapshot", B_ref_snapshot},
-        })));
+        newstrval("_ref"), registry_module("_ref")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_meta"),
-        builtin_module({
-            {"type_info", B_meta_type_info},
-            {"fields", B_meta_fields},
-            {"variants", B_meta_variants},
-            {"methods", B_meta_methods},
-            {"protocols", B_meta_protocols},
-            {"implements", B_meta_implements},
-            {"has_type", B_meta_has_type},
-            {"generic_info", B_meta_generic_info},
-            {"type_args", B_meta_type_args},
-            {"type_params", B_meta_type_params},
-        })));
+        newstrval("_meta"), registry_module("_meta")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_enum"),
-        builtin_module({
-            {"decode", B_enum_decode},
-            {"encode", B_enum_encode},
-            {"tag", B_enum_tag},
-        })));
+        newstrval("_enum"), registry_module("_enum")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_struct"),
-        builtin_module({
-            {"decode", B_struct_decode},
-            {"encode", B_struct_encode},
-        })));
+        newstrval("_struct"), registry_module("_struct")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_deque"), registry_module("_deque")));
     root->payload->items.push_back(std::make_pair(
@@ -555,59 +518,15 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_ffi"), registry_module("_ffi")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_native"),
-        builtin_module({
-            {"load", B_module_load},
-            {"unload", B_module_unload},
-        })));
+        newstrval("_native"), registry_module("_native")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_module"),
-        builtin_module({
-            {"dir", B_module_dir},
-            {"native", B_module_native},
-        })));
+        newstrval("_module"), registry_module("_module")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_task"),
-        builtin_module({
-            {"sleep", B_task_sleep},
-            {"yield", B_task_yield},
-            {"scope", B_task_scope},
-            {"launch", B_task_launch},
-            {"wait", B_task_wait},
-            {"wait_all", B_task_wait_all},
-            {"cancel", B_task_cancel},
-            {"done", B_task_done},
-            {"detach", B_task_detach},
-            {"catch", B_task_catch},
-            {"try_wait", B_task_try_wait},
-            {"try_wait_all", B_task_try_wait_all},
-            {"retry", B_task_retry},
-            {"timeout", B_task_timeout},
-            {"rate_limit", B_task_rate_limit},
-            {"acquire", B_task_acquire},
-            {"bounded_parallel_map", B_task_bounded_parallel_map},
-            {"in_fiber", B_task_in_fiber},
-        })));
+        newstrval("_task"), registry_module("_task")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_generator"),
-        builtin_module({
-            {"next", B_generator_next},
-            {"done", B_generator_done},
-            {"close", B_generator_close},
-        })));
+        newstrval("_generator"), registry_module("_generator")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_result"),
-        builtin_module({
-            {"ok", B_result_ok},
-            {"err", B_result_err},
-            {"is_ok", B_result_is_ok},
-            {"is_err", B_result_is_err},
-            {"unwrap", B_result_unwrap},
-            {"unwrap_or", B_result_unwrap_or},
-            {"value", B_result_value},
-            {"error", B_result_error},
-            {"capture", B_result_capture},
-        })));
+        newstrval("_result"), registry_module("_result")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_server"),
         builtin_module({
@@ -665,35 +584,11 @@ value_t *build_namespace_impl() {
             {"close", B_ws_close},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_error"),
-        builtin_module({
-            {"new", B_error_new},
-            {"kind", B_error_kind},
-            {"message", B_error_message},
-            {"trace", B_error_trace},
-            {"location", B_error_location},
-            {"format_trace", B_error_format_trace},
-        })));
+        newstrval("_error"), registry_module("_error")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_assert"),
-        builtin_module({
-            {"that", B_assert_that},
-            {"schema", B_assert_schema},
-        })));
+        newstrval("_assert"), registry_module("_assert")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_log"),
-        builtin_module({
-            {"new", B_log_new},
-            {"emit", B_log_emit},
-            {"enabled", B_log_enabled},
-            {"levels", B_log_levels},
-            {"flush", B_log_flush},
-            {"set_level", B_log_set_level},
-            {"format", B_log_format},
-            {"output", B_log_output},
-            {"timezone", B_log_timezone},
-            {"on_error", B_log_on_error},
-        })));
+        newstrval("_log"), registry_module("_log")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_kv_rocks"),
         builtin_module({

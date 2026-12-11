@@ -69,6 +69,27 @@ constexpr builtin_signature kBytesToChar{
     1, {builtin_kind::Bytes, builtin_kind::Any, builtin_kind::Any},
     builtin_kind::Char};
 
+constexpr builtin_module_spec kModules[] = {
+    {"_math", "std.math"},
+    {"_string", "std.string"},
+    {"_bytes", "std.bytes"},
+    {"_list", "std.list"},
+    {"_tuple", "std.tuple"},
+    {"_pair", "std.pair"},
+    {"_fn", "std.fn"},
+    {"_iter", "std.iter"},
+    {"_dict", "std.dict"},
+    {"_deque", "std.deque"},
+    {"_heap", "std.heap"},
+    {"_set", "std.set"},
+    {"_json", "std.json"},
+    {"_encoding", "std.encoding"},
+    {"_unicode", "std.unicode"},
+    {"_regex", "std.regex"},
+    {"_time", "std.time"},
+    {"_random", "std.random"},
+};
+
 constexpr builtin_spec kSpecs[] = {
     {B_sqrt, "_math", "sqrt", &kNumToNum},
     {B_exp, "_math", "exp", &kNumToNum},
@@ -311,6 +332,16 @@ const builtin_spec *find_builtin_spec(int id) {
     for (const builtin_spec &spec : kSpecs) {
         if (spec.id == id)
             return &spec;
+    }
+    return nullptr;
+}
+
+const builtin_module_spec *find_builtin_module(const char *name) {
+    if (!name)
+        return nullptr;
+    for (const builtin_module_spec &module : kModules) {
+        if (std::strcmp(module.name, name) == 0)
+            return &module;
     }
     return nullptr;
 }

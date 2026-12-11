@@ -418,6 +418,7 @@ add_library(ski_interpreter STATIC
   src/interpreter/package_manifest.cpp
   src/interpreter/package_resolver.cpp
   src/interpreter/builtin_registry.cpp
+  src/interpreter/std_layers.cpp
   src/interpreter/script_eval.cpp
   src/interpreter/modfile.cpp
   src/interpreter/native_artifact.cpp

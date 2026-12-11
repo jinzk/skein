@@ -39,6 +39,7 @@ CMAKE = ROOT / "CMakeLists.txt"
 PACKAGE = ROOT / "src/interpreter/package.cpp"
 STD_NAMESPACE = ROOT / "src/interpreter/std_namespace.cpp"
 BUILTIN_REGISTRY = ROOT / "src/interpreter/builtin_registry.cpp"
+STD_LAYERS = ROOT / "src/interpreter/std_layers.cpp"
 TYPECHECK = ROOT / "src/interpreter/typecheck_builtins.cpp"
 SYMBOL = ROOT / "src/runtime/symbol.cpp"
 STATIC_TYPE = ROOT / "src/interpreter/static_type.cpp"
@@ -387,6 +388,43 @@ def check_registry_specs(text):
         signatures[builtin_id] = signature
 
 
+def std_layers(text):
+    pattern = re.compile(
+        r'\{"(std\.[a-z0-9_]+)",\s*std_layer::([a-z]+),\s*'
+        r'std_feature::([a-z]+)\}')
+    return {module: (layer, feature)
+            for module, layer, feature in pattern.findall(text)}
+
+
+def check_std_layers(manifest, layers, builtin_text, std_namespace_text):
+    manifest_modules = {f"std.{name}" for name in manifest}
+    documented = {module for module in layers}
+    for module in sorted(manifest_modules - documented):
+        fail(f"std layer: {module} missing from std_layers.cpp")
+    for module in sorted(documented - manifest_modules):
+        fail(f"std layer: {module} is not in lib/std/modules.ski")
+    for module, (_layer, feature) in sorted(layers.items()):
+        expected = "always"
+        if module in ("std.ffi", "std.db", "std.tls"):
+            expected = module[4:]
+        if feature != expected:
+            fail(f"std layer: {module} feature is {feature}, "
+                 f"expected {expected}")
+
+    module_pattern = re.compile(
+        r'\{"(_[a-z0-9_]+)",\s*"(std\.[a-z0-9_]+)"\}')
+    for _private, public in module_pattern.findall(builtin_text):
+        if public not in layers:
+            fail(f"builtin registry: module {public} has no std layer")
+
+    # Migrated modules must no longer keep a hand-written function table.
+    registry_pattern = re.compile(r'registry_module\("(_[a-z0-9_]+)"\)')
+    for private in registry_pattern.findall(std_namespace_text):
+        if private not in builtin_text:
+            fail(f"builtin registry: registry_module(\"{private}\") has no "
+                 "module descriptor")
+
+
 
 
 # std.io also exports stdin/stdout/stderr values, not functions.
@@ -532,6 +570,8 @@ def main():
     cmake_text = read(CMAKE)
     package_text = read(PACKAGE)
     std_namespace_text = read(STD_NAMESPACE)
+    builtin_text = read(BUILTIN_REGISTRY)
+    layers_text = read(STD_LAYERS)
 
     stdlib_modules = module_list(stdlib_text, "docs/stdlib.md")
     syntax_modules = module_list(syntax_text, "SYNTAX.md")
@@ -551,9 +591,10 @@ def main():
     registry = builtin_registry(package_text)
     for module, functions in builtin_registry(std_namespace_text).items():
         registry.setdefault(module, set()).update(functions)
-    registry_text = read(BUILTIN_REGISTRY)
-    check_registry_specs(registry_text)
-    for module, functions in registry_specs(registry_text).items():
+    check_registry_specs(builtin_text)
+    check_std_layers(std_manifest_modules(), std_layers(layers_text),
+                     builtin_text, std_namespace_text)
+    for module, functions in registry_specs(builtin_text).items():
         registry.setdefault(module, set()).update(functions)
     listed = function_list(stdlib_text)
 

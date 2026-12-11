@@ -60,16 +60,16 @@ tensor / linalg kernel
 Ski 基础脚本模块承载可复用的基础能力：
 
 ```text
-path / lru / dict_key / ops / traits / graph / fsm
-complex / linalg / config / ipc
+path / dict_key / ops / traits / complex / linalg / config / ipc
 ```
 
-Ski 应用脚本模块承载应用与组合逻辑：
+Ski 应用 / 可选脚本模块承载应用与组合逻辑：
 
 ```text
-server 门面 / route / web / auth / metrics
-cache / kv / rpc / nn / llm
+server 门面 / metrics / cache / kv / rpc / nn
 ```
+
+`graph` / `lru` / `fsm` / `auth` / `route` / `web` 已迁到 `examples`，不属于 `std`。
 
 依赖方向：
 
@@ -78,6 +78,48 @@ application -> base script / base native   允许
 base script -> base script / base native   允许
 base script -> application                 禁止
 ```
+
+### 2.2 std 层与注册策略
+
+公开 `std` 模块按核心程度标记为：
+
+```text
+runtime     错误、任务、类型、引用、模块加载
+data        容器、字符串、字节、数学、编码、tensor
+service     IO、文件、网络、存储、安全、协议
+compute     可选算法与推理
+application examples / 独立 package
+```
+
+`std.tensor` 属于 `data`：它是内建 COW 值类型并默认编译；`std.linalg`
+属于 `service`，`std.nn` 属于 `compute`，OpenBLAS/LAPACK 只是可选后端。
+
+层元数据维护在 `src/interpreter/std_layers.h/.cpp`：
+
+```text
+std_layer_spec { module, layer, feature }
+```
+
+builtin 注册使用单一描述表：
+
+```text
+src/interpreter/builtin_registry.cpp
+  builtin_module_spec  模块级：private 名、public 名
+  builtin_spec         函数级：ID、模块、名字、简单签名
+```
+
+规则：
+
+```text
+runtime / data     始终注册，不允许 feature gate
+service            允许 SKI_ENABLE_FFI / DB / TLS 等 feature
+compute            可选模块或插件
+application        不进入 std 注册表
+```
+
+`docs_sync` 校验每个 `std` 模块都有 layer、feature 与 manifest 一致，
+并拒绝重复路径、冲突签名和缺少模块描述的 `registry_module`。
+
 
 判据：
 

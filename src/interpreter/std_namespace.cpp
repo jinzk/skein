@@ -2,6 +2,7 @@
 
 #include "builtin_ids.h"
 #include "builtin_registry.h"
+#include "std_layers.h"
 #include "dict.h"
 #include "stdio_stream.h"
 #include "valuetype.h"
@@ -32,6 +33,14 @@ value_t *builtin_module(
 value_t *registry_module(const char *name) {
     struct dict_value_t *module = newdictval();
     module->payload->is_namespace = true;
+    if (const builtins::builtin_module_spec *descriptor =
+            builtins::find_builtin_module(name)) {
+        if (const stdlib::std_layer_spec *layer =
+                stdlib::find_std_layer(descriptor->public_name)) {
+            if (!stdlib::std_feature_enabled(layer->feature))
+                return (value_t *)module;
+        }
+    }
     std::size_t count = 0;
     const builtins::builtin_spec *specs = builtins::builtin_specs(count);
     for (std::size_t i = 0; i < count; ++i) {

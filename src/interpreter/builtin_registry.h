@@ -34,8 +34,14 @@ struct builtin_spec {
     const builtin_signature *signature;
 };
 
+struct builtin_module_spec {
+    const char *name;        /* private key, for example "_math" */
+    const char *public_name; /* public module, for example "std.math" */
+};
+
 const builtin_spec *builtin_specs(std::size_t &count);
 const builtin_spec *find_builtin_spec(int id);
+const builtin_module_spec *find_builtin_module(const char *name);
 /* Look up a migrated builtin by its user-visible std path, for example
  * "std.math.sqrt". Returns null for custom/special paths. */
 const builtin_spec *find_builtin_spec_path(const char *path);

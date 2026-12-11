@@ -1,0 +1,21 @@
+#ifndef SKI_VM_CONFIG_H
+#define SKI_VM_CONFIG_H
+
+namespace ski {
+namespace vm {
+
+int vm_max_depth();
+bool read_bool_env(const char *name, bool fallback);
+bool vm_param_pool_enabled();
+bool vm_slot_pool_enabled();
+bool vm_trace_enabled();
+void ensure_stats_flags();
+void ensure_runtime_flags();
+bool vm_enabled_value();
+void vm_set_enabled_value(bool enabled);
+void vm_set_stats_value(bool enabled);
+
+} // namespace vm
+} // namespace ski
+
+#endif

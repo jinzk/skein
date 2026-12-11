@@ -362,6 +362,8 @@ endif()
 # links only bytecode/value runtime.
 add_library(ski_vm STATIC
   src/interpreter/vm.cpp
+  src/interpreter/vm_config.cpp
+  src/interpreter/vm_stats.cpp
   src/interpreter/vm_frame.cpp
   src/interpreter/vm_gc_roots.cpp
   src/interpreter/vm_slots.cpp

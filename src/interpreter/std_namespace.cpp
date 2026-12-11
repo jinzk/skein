@@ -248,15 +248,7 @@ value_t *build_namespace_impl() {
             {"lstsq", B_linalg_lstsq},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_console"),
-        builtin_module({
-            {"write", B_console_write},
-            {"write_line", B_console_write_line},
-            {"print", B_print},
-            {"print_line", B_println},
-            {"read_line", B_console_read_line},
-            {"input", B_input},
-        })));
+        newstrval("_console"), registry_module("_console")));
     value_t *io_module = (value_t *)builtin_module({
         {"read", B_io_read},
         {"write", B_io_write},
@@ -345,53 +337,15 @@ value_t *build_namespace_impl() {
             {"watch", B_fs_watch},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_env"),
-        builtin_module({
-            {"get", B_env_get},
-            {"has", B_env_has},
-            {"set", B_env_set},
-            {"unset", B_env_unset},
-            {"all", B_env_all},
-        })));
+        newstrval("_env"), registry_module("_env")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_sys"),
-        builtin_module({
-            {"args", B_sys_args},
-            {"script", B_sys_script},
-            {"executable", B_sys_executable},
-            {"exit", B_sys_exit},
-            {"is_main", B_sys_is_main},
-            {"os_info", B_sys_os_info},
-            {"capabilities", B_sys_capabilities},
-            {"drain_requested", B_sys_drain_requested},
-            {"drain_remaining_ms", B_sys_drain_remaining_ms},
-            {"drain_expired", B_sys_drain_expired},
-            {"drain_effective_timeout", B_sys_drain_effective_timeout},
-        })));
+        newstrval("_sys"), registry_module("_sys")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_crypto"),
-        builtin_module({
-            {"sha256", B_crypto_sha256},
-            {"hmac_sha256", B_crypto_hmac_sha256},
-            {"sha256_bytes", B_crypto_sha256_bytes},
-            {"hmac_sha256_bytes", B_crypto_hmac_sha256_bytes},
-        })));
+        newstrval("_crypto"), registry_module("_crypto")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_password"),
-        builtin_module({
-            {"hash", B_password_hash},
-            {"verify", B_password_verify},
-        })));
+        newstrval("_password"), registry_module("_password")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_compress"),
-        builtin_module({
-            {"gzip", B_compress_gzip},
-            {"gunzip", B_compress_gunzip},
-            {"zlib", B_compress_zlib},
-            {"unzlib", B_compress_unzlib},
-            {"deflate", B_compress_deflate},
-            {"inflate", B_compress_inflate},
-        })));
+        newstrval("_compress"), registry_module("_compress")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_process"),
         builtin_module({
@@ -426,17 +380,7 @@ value_t *build_namespace_impl() {
             {"eval", B_script_eval},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_worker"),
-        builtin_module({            {"pool", B_worker_pool},
-            {"call", B_worker_call},
-            {"map", B_worker_map},
-            {"submit", B_worker_submit},
-            {"submit_bytes", B_worker_submit_bytes},
-            {"call_bytes", B_worker_call_bytes},
-            {"wait", B_worker_wait},
-            {"shutdown", B_worker_shutdown},
-            {"stats", B_worker_stats},
-        })));
+        newstrval("_worker"), registry_module("_worker")));
     value_t *message_namespace = builtin_module({
         {"from", B_thread_message_from},
     });
@@ -458,10 +402,7 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_thread"), thread_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_entry"),
-        builtin_module({
-            {"encode", B_entry_encode},
-        })));
+        newstrval("_entry"), registry_module("_entry")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_type"), registry_module("_type")));
     root->payload->items.push_back(std::make_pair(
@@ -590,33 +531,9 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_log"), registry_module("_log")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_kv_rocks"),
-        builtin_module({
-            {"available", B_kv_rocks_available},
-            {"open", B_kv_rocks_open},
-            {"put", B_kv_rocks_put},
-            {"get", B_kv_rocks_get},
-            {"delete", B_kv_rocks_delete},
-            {"has", B_kv_rocks_has},
-            {"scan", B_kv_rocks_scan},
-            {"count", B_kv_rocks_count},
-            {"clear", B_kv_rocks_clear},
-            {"close", B_kv_rocks_close},
-        })));
+        newstrval("_kv_rocks"), registry_module("_kv_rocks")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_kv_leveldb"),
-        builtin_module({
-            {"available", B_kv_leveldb_available},
-            {"open", B_kv_leveldb_open},
-            {"put", B_kv_leveldb_put},
-            {"get", B_kv_leveldb_get},
-            {"delete", B_kv_leveldb_delete},
-            {"has", B_kv_leveldb_has},
-            {"scan", B_kv_leveldb_scan},
-            {"count", B_kv_leveldb_count},
-            {"clear", B_kv_leveldb_clear},
-            {"close", B_kv_leveldb_close},
-        })));
+        newstrval("_kv_leveldb"), registry_module("_kv_leveldb")));
     return (value_t *)root;
 }
 

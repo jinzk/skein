@@ -1,14 +1,14 @@
 {
   "name": "ski",
-  "displayName": "Ski",
-  "description": "Ski language support: LSP diagnostics, completion, formatting, syntax highlighting, snippets, and run commands.",
+  "displayName": "SkiScript",
+  "description": "SkiScript (Ski) language support: LSP diagnostics, completion, formatting, syntax highlighting, snippets, and run commands.",
   "version": "0.1.0",
   "publisher": "jinzk",
   "license": "MIT",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/jinzk/ski-lang.git"
+    "url": "https://github.com/SkiScript/SkiScript.git"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -18,6 +18,7 @@
   ],
   "keywords": [
     "ski",
+    "skiscript",
     "lsp",
     "syntax",
     "snippets"

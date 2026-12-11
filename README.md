@@ -1,6 +1,6 @@
-# Ski（ski-lang）
+# SkiScript（Ski）
 
-Ski（ski-lang）是一门动态类型脚本语言，面向数据处理、并发和网络服务。它默认运行在字节码 VM 上（可选 JIT），同时保留 AST 解释器；标准库覆盖文件、网络、编码、容器与模块管理。语法上强调管道、模式匹配和表达式级 `on error`。
+SkiScript（简称 Ski）是一门动态类型脚本语言，面向数据处理、并发和网络服务。它默认运行在字节码 VM 上（可选 JIT），同时保留 AST 解释器；标准库覆盖文件、网络、编码、容器与模块管理。语法上强调管道、模式匹配和表达式级 `on error`。
 
 > `.ski` 是唯一扩展名，`module.ski` 是唯一 module 清单；`.skein` 和 `module.skein` 已不再接受。C ABI、C++ namespace、内部静态库和 CMake 选项已完成 `ski` / `SKI` 迁移。
 

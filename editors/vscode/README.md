@@ -1,6 +1,6 @@
-# Ski for VS Code
+# SkiScript for VS Code
 
-Ski 的 VS Code 扩展：
+SkiScript（Ski）的 VS Code 扩展：
 
 - `.ski` 文件识别；
 - TextMate 语法高亮（关键字、类型、内置函数、`std.*`、struct/enum、字符串、数字、注释）；

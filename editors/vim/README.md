@@ -1,6 +1,6 @@
-# Ski for Vim / Neovim
+# SkiScript for Vim / Neovim
 
-Ski 的 Vim/Neovim 支持：
+SkiScript（Ski）的 Vim/Neovim 支持：
 
 - `.ski` 文件类型识别；
 - 语法高亮（关键字、类型、内置函数、`std.*`、字符串、数字、注释、声明）；
@@ -28,14 +28,14 @@ syntax on
 vim-plug：
 
 ```vim
-Plug 'jinzk/ski-lang', { 'rtp': 'editors/vim' }
+Plug 'SkiScript/SkiScript', { 'rtp': 'editors/vim' }
 ```
 
 lazy.nvim：
 
 ```lua
 {
-  'jinzk/ski-lang',
+  'SkiScript/SkiScript',
   config = function()
     vim.opt.runtimepath:append('/path/to/ski/editors/vim')
   end,

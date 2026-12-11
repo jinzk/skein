@@ -409,6 +409,7 @@ add_library(ski_interpreter STATIC
   src/interpreter/typecheck_narrow.cpp
   src/interpreter/typecheck_facts.cpp
   src/interpreter/typecheck_compound.cpp
+  src/interpreter/typecheck_fields.cpp
   src/interpreter/defer_validation.cpp
   src/interpreter/label_analysis.cpp
   src/interpreter/label_validation.cpp

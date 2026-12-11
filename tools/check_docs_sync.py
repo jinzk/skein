@@ -393,8 +393,12 @@ def std_layers(text):
     pattern = re.compile(
         r'\{"(std\.[a-z0-9_]+)",\s*std_layer::([a-z]+),\s*'
         r'std_feature::([a-z]+)\}')
-    return {module: (layer, feature)
-            for module, layer, feature in pattern.findall(text)}
+    layers = {}
+    for module, layer, feature in pattern.findall(text):
+        if module in layers:
+            fail(f"std layer: duplicate module {module}")
+        layers[module] = (layer, feature)
+    return layers
 
 
 def check_std_layers(manifest, layers, builtin_text, std_namespace_text):

@@ -118,7 +118,8 @@ application        不进入 std 注册表
 ```
 
 `docs_sync` 校验每个 `std` 模块都有 layer、feature 与 manifest 一致，
-并拒绝重复路径、冲突签名和缺少模块描述的 `registry_module`。
+并拒绝重复路径、冲突签名和缺少模块描述的 `registry_module`。完整模块分布和
+边界决定见 [std-layers.md](std-layers.md)。
 
 
 判据：

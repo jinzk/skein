@@ -3,6 +3,7 @@
 #include "typecheck_builtins.h"
 #include "typecheck_state.h"
 #include "typecheck_generic.h"
+#include "typecheck_mode.h"
 #include "typecheck_types.h"
 
 #include "ast.h"
@@ -30,8 +31,6 @@ namespace typecheck {
 using namespace detail;
 
 namespace {
-
-Mode g_mode = Mode::Warn;
 
 struct Checker : public BuiltinContext {
     std::string source;
@@ -460,14 +459,14 @@ struct Checker : public BuiltinContext {
             return false;
         }
 
-        if (explicit_cast || g_mode == Mode::Off || g_mode == Mode::Loose)
+        if (explicit_cast || mode() == Mode::Off || mode() == Mode::Loose)
             return true;
 
         std::snprintf(message, sizeof(message),
                       "implicit %s assigned to %s; use 'as %s' if intentional",
                       actual_text.c_str(), expected_text.c_str(),
                       expected_text.c_str());
-        if (g_mode == Mode::Strict) {
+        if (mode() == Mode::Strict) {
             report_error(line, column, message);
             return false;
         }
@@ -5539,63 +5538,8 @@ struct Checker : public BuiltinContext {
 
 } // namespace
 
-void set_mode(Mode mode) {
-    g_mode = mode;
-}
-
-namespace {
-thread_local bool g_suppressed = false;
-}
-
-suppress_scope::suppress_scope(bool enabled)
-    : active_(enabled), previous_(g_suppressed) {
-    if (active_)
-        g_suppressed = true;
-}
-
-suppress_scope::~suppress_scope() {
-    if (active_)
-        g_suppressed = previous_;
-}
-
-Mode mode() {
-    return g_mode;
-}
-
-bool parse_mode(const char *text, Mode &mode) {
-    if (!text)
-        return false;
-    if (std::strcmp(text, "off") == 0) {
-        mode = Mode::Off;
-        return true;
-    }
-    if (std::strcmp(text, "loose") == 0) {
-        mode = Mode::Loose;
-        return true;
-    }
-    if (std::strcmp(text, "warn") == 0) {
-        mode = Mode::Warn;
-        return true;
-    }
-    if (std::strcmp(text, "strict") == 0) {
-        mode = Mode::Strict;
-        return true;
-    }
-    return false;
-}
-
-const char *mode_name(Mode mode) {
-    switch (mode) {
-        case Mode::Off: return "off";
-        case Mode::Loose: return "loose";
-        case Mode::Warn: return "warn";
-        case Mode::Strict: return "strict";
-    }
-    return "warn";
-}
-
 bool check_statement(struct ast *statement) {
-    if (g_suppressed || g_mode == Mode::Off || !statement)
+    if (suppressed() || mode() == Mode::Off || !statement)
         return true;
     Checker checker(diag_current_source_name(),
                     diag_current_package_name());

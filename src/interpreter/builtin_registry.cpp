@@ -30,6 +30,42 @@ constexpr builtin_signature kIntToInt{
 constexpr builtin_signature kInt2ToInt{
     2, {builtin_kind::Int, builtin_kind::Int, builtin_kind::Any},
     builtin_kind::Int};
+constexpr builtin_signature kTextToText{
+    1, {builtin_kind::String, builtin_kind::Any, builtin_kind::Any},
+    builtin_kind::String};
+constexpr builtin_signature kText2ToBool{
+    2, {builtin_kind::String, builtin_kind::String, builtin_kind::Any},
+    builtin_kind::Bool};
+constexpr builtin_signature kText3ToText{
+    3, {builtin_kind::String, builtin_kind::String, builtin_kind::String},
+    builtin_kind::String};
+constexpr builtin_signature kTextIntToText{
+    2, {builtin_kind::String, builtin_kind::Int, builtin_kind::Any},
+    builtin_kind::String};
+constexpr builtin_signature kText2ToInt{
+    2, {builtin_kind::String, builtin_kind::String, builtin_kind::Any},
+    builtin_kind::Int};
+constexpr builtin_signature kBytesToInt{
+    1, {builtin_kind::Bytes, builtin_kind::Any, builtin_kind::Any},
+    builtin_kind::Int};
+constexpr builtin_signature kBytesIntToByte{
+    2, {builtin_kind::Bytes, builtin_kind::Int, builtin_kind::Any},
+    builtin_kind::Byte};
+constexpr builtin_signature kBytes2ToBytes{
+    2, {builtin_kind::Bytes, builtin_kind::Bytes, builtin_kind::Any},
+    builtin_kind::Bytes};
+constexpr builtin_signature kBytesToText{
+    1, {builtin_kind::Bytes, builtin_kind::Any, builtin_kind::Any},
+    builtin_kind::String};
+constexpr builtin_signature kTextToBytes{
+    1, {builtin_kind::String, builtin_kind::Any, builtin_kind::Any},
+    builtin_kind::Bytes};
+constexpr builtin_signature kCharToBytes{
+    1, {builtin_kind::Char, builtin_kind::Any, builtin_kind::Any},
+    builtin_kind::Bytes};
+constexpr builtin_signature kBytesToChar{
+    1, {builtin_kind::Bytes, builtin_kind::Any, builtin_kind::Any},
+    builtin_kind::Char};
 
 constexpr builtin_spec kSpecs[] = {
     {B_sqrt, "_math", "sqrt", &kNumToNum},
@@ -83,6 +119,39 @@ constexpr builtin_spec kSpecs[] = {
     {B_math_ipow, "_math", "ipow", &kInt2ToInt},
     {B_math_degrees, "_math", "degrees", &kNumToNum},
     {B_math_radians, "_math", "radians", &kNumToNum},
+
+    {B_len, "_string", "length", nullptr},
+    {B_find, "_string", "find", &kText2ToInt},
+    {B_substr, "_string", "substr", nullptr},
+    {B_split, "_string", "split", nullptr},
+    {B_trim, "_string", "trim", &kTextToText},
+    {B_string_join, "_string", "join", nullptr},
+    {B_string_replace, "_string", "replace", &kText3ToText},
+    {B_string_starts_with, "_string", "starts_with", &kText2ToBool},
+    {B_string_ends_with, "_string", "ends_with", &kText2ToBool},
+    {B_string_contains, "_string", "contains", &kText2ToBool},
+    {B_string_repeat, "_string", "repeat", &kTextIntToText},
+    {B_string_trim_start, "_string", "trim_start", &kTextToText},
+    {B_string_trim_end, "_string", "trim_end", &kTextToText},
+    {B_string_to_lower, "_string", "to_lower", &kTextToText},
+    {B_string_to_upper, "_string", "to_upper", &kTextToText},
+    {B_string_builder, "_string", "builder", nullptr},
+    {B_format, "_string", "format", nullptr},
+
+    {B_len, "_bytes", "length", nullptr},
+    {B_bytes_get, "_bytes", "get", &kBytesIntToByte},
+    {B_bytes_slice, "_bytes", "slice", nullptr},
+    {B_bytes_concat, "_bytes", "concat", &kBytes2ToBytes},
+    {B_bytes_find, "_bytes", "find", nullptr},
+    {B_bytes_hex, "_bytes", "hex", &kBytesToText},
+    {B_bytes_from_hex, "_bytes", "from_hex", &kTextToBytes},
+    {B_bytes_to_int, "_bytes", "to_int", nullptr},
+    {B_int_to_bytes, "_bytes", "from_int", nullptr},
+    {B_bytes_byte_order, "_bytes", "byte_order", nullptr},
+    {B_bytes_to_string, "_bytes", "to_string", &kBytesToText},
+    {B_bytes_from_string, "_bytes", "from_string", &kTextToBytes},
+    {B_bytes_from_char, "_bytes", "from_char", &kCharToBytes},
+    {B_char_from_bytes, "_bytes", "to_char", &kBytesToChar},
 };
 
 } // namespace

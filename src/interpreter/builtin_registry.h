@@ -13,6 +13,9 @@ enum class builtin_kind : uint8_t {
     Int,
     Bool,
     String,
+    Bytes,
+    Char,
+    Byte,
 };
 
 struct builtin_signature {

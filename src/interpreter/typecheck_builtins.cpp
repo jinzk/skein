@@ -1239,6 +1239,12 @@ const TypeNode *builtin_kind_type(builtins::builtin_kind kind) {
             return boolean();
         case builtins::builtin_kind::String:
             return text();
+        case builtins::builtin_kind::Bytes:
+            return type_builtin(TYPE_BYTES);
+        case builtins::builtin_kind::Char:
+            return type_builtin(TYPE_CHAR);
+        case builtins::builtin_kind::Byte:
+            return type_builtin(TYPE_BYTE);
         case builtins::builtin_kind::Any:
             return any_type();
     }
@@ -2143,20 +2149,6 @@ const TypeNode *builtin_function_type(int functype) {
         case B_type_module_name:
         case B_type_source:
             return builtin_sig({any_type()}, text());
-        case B_string_replace:
-            return builtin_sig({text(), text(), text()}, text());
-        case B_string_starts_with:
-        case B_string_ends_with:
-        case B_string_contains:
-            return builtin_sig({text(), text()}, boolean());
-        case B_string_repeat:
-            return builtin_sig({text(), integer()}, text());
-        case B_string_trim_start:
-        case B_string_trim_end:
-        case B_trim:
-            return builtin_sig({text()}, text());
-        case B_string_to_lower:
-        case B_string_to_upper:
         case B_unicode_casefold:
             return builtin_sig({text()}, text());
         case B_unicode_normalize:
@@ -2197,35 +2189,10 @@ const TypeNode *builtin_function_type(int functype) {
             return poly_builtin(
                 {text(), text()},
                 type_container(TYPE_LIST, {text()}), 1);
-        case B_find:
-            return builtin_sig({text(), text()}, integer());
-        case B_bytes_from_string:
-            return builtin_sig({text()}, type_builtin(TYPE_BYTES));
-        case B_bytes_to_string:
-            return builtin_sig({type_builtin(TYPE_BYTES)}, text());
-        case B_bytes_from_char:
-            return builtin_sig({type_builtin(TYPE_CHAR)},
-                               type_builtin(TYPE_BYTES));
-        case B_char_from_bytes:
-            return builtin_sig({type_builtin(TYPE_BYTES)},
-                               type_builtin(TYPE_CHAR));
-        case B_bytes_len:
-            return builtin_sig({type_builtin(TYPE_BYTES)}, integer());
-        case B_bytes_get:
-            return builtin_sig({type_builtin(TYPE_BYTES), integer()},
-                               type_builtin(TYPE_BYTE));
-        case B_bytes_concat:
-            return builtin_sig(
-                {type_builtin(TYPE_BYTES), type_builtin(TYPE_BYTES)},
-                type_builtin(TYPE_BYTES));
         case B_bytes_find:
             return poly_builtin(
                 {type_builtin(TYPE_BYTES), any_type(), integer()},
                 integer(), 1);
-        case B_bytes_hex:
-            return builtin_sig({type_builtin(TYPE_BYTES)}, text());
-        case B_bytes_from_hex:
-            return builtin_sig({text()}, type_builtin(TYPE_BYTES));
         case B_int_to_bytes:
             return builtin_sig(
                 {integer(), integer(), byte_order_type()},

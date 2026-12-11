@@ -119,22 +119,7 @@ value_t *build_namespace_impl() {
         {"merge", B_dict_merge},
         {"index_by", B_dict_index_by},
     });
-    value_t *bytes_module = builtin_module({
-        {"length", B_bytes_len},
-        {"get", B_bytes_get},
-        {"slice", B_bytes_slice},
-        {"concat", B_bytes_concat},
-        {"find", B_bytes_find},
-        {"hex", B_bytes_hex},
-        {"from_hex", B_bytes_from_hex},
-        {"to_int", B_bytes_to_int},
-        {"from_int", B_int_to_bytes},
-        {"byte_order", B_bytes_byte_order},
-        {"to_string", B_bytes_to_string},
-        {"from_string", B_bytes_from_string},
-        {"from_char", B_bytes_from_char},
-        {"to_char", B_char_from_bytes},
-    });
+    value_t *bytes_module = registry_module("_bytes");
     auto copy_module = [](value_t *module) -> value_t * {
         value_t *copy = (value_t *)newdictval();
         ((dict_value_t *)copy)->payload->is_namespace = true;
@@ -176,26 +161,7 @@ value_t *build_namespace_impl() {
             {"stringify", B_json_stringify},
         })));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_string"),
-        builtin_module({
-            {"length", B_len},
-            {"find", B_find},
-            {"substr", B_substr},
-            {"split", B_split},
-            {"trim", B_trim},
-            {"join", B_string_join},
-            {"replace", B_string_replace},
-            {"starts_with", B_string_starts_with},
-            {"ends_with", B_string_ends_with},
-            {"contains", B_string_contains},
-            {"repeat", B_string_repeat},
-            {"trim_start", B_string_trim_start},
-            {"trim_end", B_string_trim_end},
-            {"to_lower", B_string_to_lower},
-            {"to_upper", B_string_to_upper},
-            {"builder", B_string_builder},
-            {"format", B_format},
-        })));
+        newstrval("_string"), registry_module("_string")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_encoding"),
         builtin_module({

@@ -8,7 +8,7 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/SkiScript/SkiScript.git"
+    "url": "https://github.com/skiscript/skiscript.git"
   },
   "engines": {
     "vscode": "^1.85.0"

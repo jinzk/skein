@@ -28,14 +28,14 @@ syntax on
 vim-plug：
 
 ```vim
-Plug 'SkiScript/SkiScript', { 'rtp': 'editors/vim' }
+Plug 'skiscript/skiscript', { 'rtp': 'editors/vim' }
 ```
 
 lazy.nvim：
 
 ```lua
 {
-  'SkiScript/SkiScript',
+  'skiscript/skiscript',
   config = function()
     vim.opt.runtimepath:append('/path/to/ski/editors/vim')
   end,

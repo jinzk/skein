@@ -19,6 +19,7 @@ enum class std_feature {
     ffi,
     db,
     tls,
+    http2,
 };
 
 struct std_layer_spec {

@@ -357,7 +357,7 @@ def registry_specs(text):
     registry = {}
     pattern = re.compile(
         r'\{\s*(B_[a-z0-9_]+)\s*,\s*"([a-z0-9_]+)"\s*,\s*'
-        r'"([a-z0-9_]+)"\s*,')
+        r'"([A-Za-z0-9_]+)"\s*,')
     for match in pattern.finditer(text):
         module = match.group(2)
         name = match.group(3)
@@ -369,7 +369,7 @@ def check_registry_specs(text):
     """Shared IDs must not declare conflicting simple signatures."""
     pattern = re.compile(
         r'\{\s*(B_[a-z0-9_]+)\s*,\s*"([a-z0-9_]+)"\s*,\s*'
-        r'"([a-z0-9_]+)"\s*,\s*(nullptr|&([A-Za-z0-9_]+))\s*\}')
+        r'"([A-Za-z0-9_]+)"\s*,\s*(nullptr|&([A-Za-z0-9_]+))\s*\}')
     signatures = {}
     paths = {}
     for match in pattern.finditer(text):

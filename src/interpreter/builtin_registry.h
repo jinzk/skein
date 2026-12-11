@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string>
 
+#include "std_layers.h"
+
 namespace ski {
 namespace builtins {
 
@@ -32,6 +34,7 @@ struct builtin_spec {
     const char *name;
     /* Null keeps the hand-written typecheck path for this builtin. */
     const builtin_signature *signature;
+    stdlib::std_feature feature = stdlib::std_feature::always;
 };
 
 struct builtin_module_spec {

@@ -118,6 +118,12 @@ bool std_feature_enabled(std_feature feature) {
 #else
             return false;
 #endif
+        case std_feature::http2:
+#ifdef SKI_ENABLE_HTTP2
+            return true;
+#else
+            return false;
+#endif
     }
     return false;
 }

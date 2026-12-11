@@ -46,6 +46,8 @@ value_t *registry_module(const char *name) {
     for (std::size_t i = 0; i < count; ++i) {
         if (std::strcmp(specs[i].module, name) != 0)
             continue;
+        if (!stdlib::std_feature_enabled(specs[i].feature))
+            continue;
         module->payload->items.push_back(std::make_pair(
             newstrval(specs[i].name), newbuiltinval(specs[i].id)));
     }
@@ -120,169 +122,17 @@ value_t *build_namespace_impl() {
         newstrval("tau"), newfloatval(6.28318530717958647692)));
     root->payload->items.push_back(std::make_pair(
         newstrval("_math"), math_module));
-    value_t *_complex_module = builtin_module({
-        {"exp", B_complex_exp},
-        {"log", B_complex_log},
-        {"sqrt", B_complex_sqrt},
-        {"sin", B_complex_sin},
-        {"cos", B_complex_cos},
-        {"tan", B_complex_tan},
-        {"sinh", B_complex_sinh},
-        {"cosh", B_complex_cosh},
-        {"tanh", B_complex_tanh},
-        {"pow", B_complex_pow},
-    });
+    value_t *_complex_module = registry_module("_complex");
     root->payload->items.push_back(std::make_pair(
         newstrval("_complex"), _complex_module));
-    value_t *tensor_module = builtin_module({
-        {"zeros", B_tensor_zeros},
-        {"full", B_tensor_full},
-        {"from_list", B_tensor_from_list},
-        {"copy", B_tensor_copy},
-        {"shape", B_tensor_shape},
-        {"rank", B_tensor_rank},
-        {"dtype", B_tensor_dtype},
-        {"dtype_name", B_tensor_dtype_name},
-        {"dtype_from_string", B_tensor_dtype_from_string},
-        {"strides", B_tensor_strides},
-        {"numel", B_tensor_numel},
-        {"is_contiguous", B_tensor_is_contiguous},
-        {"get", B_tensor_get},
-        {"set", B_tensor_set},
-        {"set_many", B_tensor_set_many},
-        {"set_slice", B_tensor_set_slice},
-        {"set_at", B_tensor_set_at},
-        {"set_many_at", B_tensor_set_many_at},
-        {"get_pair", B_tensor_get_pair},
-        {"set_pair", B_tensor_set_pair},
-        {"real", B_tensor_real},
-        {"imag", B_tensor_imag},
-        {"conj", B_tensor_conj},
-        {"from_parts", B_tensor_from_parts},
-        {"bmm", B_tensor_bmm},
-        {"broadcast_to", B_tensor_broadcast_to},
-        {"concat", B_tensor_concat},
-        {"split", B_tensor_split},
-        {"gather", B_tensor_gather},
-        {"quantize_symmetric", B_tensor_quantize_symmetric},
-        {"quantize_symmetric_axis", B_tensor_quantize_symmetric_axis},
-        {"dequantize_symmetric", B_tensor_dequantize_symmetric},
-        {"unfold2d", B_tensor_unfold2d},
-        {"matmul_i8_scaled", B_tensor_matmul_i8_scaled},
-        {"to_list", B_tensor_to_list},
-        {"slice", B_tensor_slice},
-        {"transpose", B_tensor_transpose},
-        {"reshape", B_tensor_reshape},
-        {"contiguous", B_tensor_contiguous},
-        {"astype", B_tensor_astype},
-        {"add", B_tensor_add},
-        {"sub", B_tensor_sub},
-        {"mul", B_tensor_mul},
-        {"div", B_tensor_div},
-        {"neg", B_tensor_neg},
-        {"scale", B_tensor_scale},
-        {"sum", B_tensor_sum},
-        {"mean", B_tensor_mean},
-        {"min", B_tensor_min},
-        {"max", B_tensor_max},
-        {"sum_axis", B_tensor_sum_axis},
-        {"mean_axis", B_tensor_mean_axis},
-        {"min_axis", B_tensor_min_axis},
-        {"max_axis", B_tensor_max_axis},
-        {"argmax", B_tensor_argmax},
-        {"argmin", B_tensor_argmin},
-        {"argmax_axis", B_tensor_argmax_axis},
-        {"argmin_axis", B_tensor_argmin_axis},
-        {"permute", B_tensor_permute},
-        {"squeeze", B_tensor_squeeze},
-        {"unsqueeze", B_tensor_unsqueeze},
-        {"slice_multi", B_tensor_slice_multi},
-        {"at", B_tensor_at},
-        {"take", B_tensor_take},
-        {"abs", B_tensor_abs},
-        {"sqrt", B_tensor_sqrt},
-        {"exp", B_tensor_exp},
-        {"log", B_tensor_log},
-        {"pow", B_tensor_pow},
-        {"where", B_tensor_where},
-        {"clamp", B_tensor_clamp},
-        {"to_bytes", B_tensor_to_bytes},
-        {"from_bytes", B_tensor_from_bytes},
-        {"rand", B_tensor_rand},
-        {"randn", B_tensor_randn},
-        {"randint", B_tensor_randint},
-        {"seed", B_tensor_seed},
-        {"sort", B_tensor_sort},
-        {"argsort", B_tensor_argsort},
-        {"top_k", B_tensor_top_k},
-        {"matmul", B_tensor_matmul},
-        {"equal", B_tensor_equal},
-        {"all_close", B_tensor_all_close},
-        {"call", B_tensor_call},
-        {"has_op", B_tensor_has_op},
-        {"ops", B_tensor_ops},
-        {"plugin_load", B_tensor_plugin_load},
-        {"plugin_unload", B_tensor_plugin_unload},
-        {"plugin_list", B_tensor_plugin_list},
-        {"bind", B_tensor_bind},
-        {"call_bound", B_tensor_call_bound},
-        {"op_close", B_tensor_op_close},
-        {"set_backend", B_tensor_set_backend},
-        {"clear_backend", B_tensor_clear_backend},
-        {"backend", B_tensor_backend},
-        {"backends", B_tensor_backends},
-    });
+    value_t *tensor_module = registry_module("_tensor");
     root->payload->items.push_back(std::make_pair(
         newstrval("_tensor"), tensor_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_linalg"),
-        builtin_module({
-            {"det", B_linalg_det},
-            {"solve", B_linalg_solve},
-            {"inverse", B_linalg_inverse},
-            {"identity", B_linalg_identity},
-            {"diag", B_linalg_diag},
-            {"qr", B_linalg_qr},
-            {"svd", B_linalg_svd},
-            {"cholesky", B_linalg_cholesky},
-            {"lstsq", B_linalg_lstsq},
-        })));
+        newstrval("_linalg"), registry_module("_linalg")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_console"), registry_module("_console")));
-    value_t *io_module = (value_t *)builtin_module({
-        {"read", B_io_read},
-        {"write", B_io_write},
-        {"write_all", B_io_write_all},
-        {"flush", B_io_flush},
-        {"close", B_io_close},
-        {"eof", B_io_eof},
-        {"readable", B_io_readable},
-        {"writable", B_io_writable},
-        {"seekable", B_io_seekable},
-        {"seek", B_io_seek},
-        {"seek_whence", B_io_seek_whence},
-        {"tell", B_io_tell},
-        {"read_exact", B_io_read_exact},
-        {"read_all", B_io_read_all},
-        {"read_line", B_io_read_line},
-        {"read_text", B_io_read_text},
-        {"read_line_text", B_io_read_line_text},
-        {"write_text", B_io_write_text},
-        {"copy", B_io_copy},
-        {"buffered", B_io_buffered},
-        {"read_async", B_io_read_async},
-        {"read_exact_async", B_io_read_exact_async},
-        {"read_all_async", B_io_read_all_async},
-        {"read_line_async", B_io_read_line_async},
-        {"read_text_async", B_io_read_text_async},
-        {"read_line_text_async", B_io_read_line_text_async},
-        {"write_async", B_io_write_async},
-        {"write_all_async", B_io_write_all_async},
-        {"write_text_async", B_io_write_text_async},
-        {"copy_async", B_io_copy_async},
-        {"flush_async", B_io_flush_async},
-        {"close_async", B_io_close_async},
-    });
+    value_t *io_module = registry_module("_io");
     dict_value_t *io_dict = (dict_value_t *)io_module;
     io_dict->payload->items.push_back(std::make_pair(
         newstrval("stdin"),
@@ -296,46 +146,7 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_io"), io_module));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_fs"),
-        builtin_module({
-            {"read_bytes", B_read_bytes},
-            {"read_text", B_read_text},
-            {"write_bytes", B_write_bytes},
-            {"write_text", B_write_text},
-            {"append_bytes", B_append_bytes},
-            {"append_text", B_fs_append_text},
-            {"exists", B_fs_exists},
-            {"open", B_fs_open},
-            {"open_mode", B_fs_open_mode},
-            {"listdir", B_fs_listdir},
-            {"mkdir", B_fs_mkdir},
-            {"remove", B_fs_remove},
-            {"rename", B_fs_rename},
-            {"stat", B_fs_stat},
-            {"cwd", B_fs_cwd},
-            {"chdir", B_fs_chdir},
-            {"copy", B_fs_copy},
-            {"which", B_fs_which},
-            {"glob", B_fs_glob},
-            {"mkdtemp", B_fs_mkdtemp},
-            {"read_bytes_async", B_fs_read_bytes_async},
-            {"read_text_async", B_fs_read_text_async},
-            {"write_bytes_async", B_fs_write_bytes_async},
-            {"write_text_async", B_fs_write_text_async},
-            {"append_bytes_async", B_fs_append_bytes_async},
-            {"append_text_async", B_fs_append_text_async},
-            {"exists_async", B_fs_exists_async},
-            {"stat_async", B_fs_stat_async},
-            {"listdir_async", B_fs_listdir_async},
-            {"mkdir_async", B_fs_mkdir_async},
-            {"remove_async", B_fs_remove_async},
-            {"rename_async", B_fs_rename_async},
-            {"copy_async", B_fs_copy_async},
-            {"glob_async", B_fs_glob_async},
-            {"which_async", B_fs_which_async},
-            {"mkdtemp_async", B_fs_mkdtemp_async},
-            {"watch", B_fs_watch},
-        })));
+        newstrval("_fs"), registry_module("_fs")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_env"), registry_module("_env")));
     root->payload->items.push_back(std::make_pair(
@@ -347,56 +158,17 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_compress"), registry_module("_compress")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_process"),
-        builtin_module({
-            {"command", B_command},
-            {"command_status", B_command_status},
-            {"run_command", B_process_run_command},
-            {"spawn_command", B_process_spawn_command},
-            {"spawn_pipe", B_process_spawn_pipe},
-            {"io", B_process_io},
-            {"run_entry", B_process_run_entry},
-            {"spawn_entry", B_process_spawn_entry},
-            {"run_function", B_process_run_function},
-            {"spawn_function", B_process_spawn_function},
-            {"result", B_process_result},
-            {"wait", B_process_wait},
-            {"kill", B_process_kill},
-            {"close", B_process_close},
-            {"pid", B_process_pid},
-            {"rss", B_process_rss},
-            {"children", B_process_children},
-            {"tree_rss", B_process_tree_rss},
-            {"stderr_mode", B_process_stderr_mode},
-        })));
+        newstrval("_process"), registry_module("_process")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_ipc_shared"),
-        builtin_module({
-            {"open", B_ipc_shared_open},
-        })));
+        newstrval("_ipc_shared"), registry_module("_ipc_shared")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_script"),
-        builtin_module({
-            {"eval", B_script_eval},
-        })));
+        newstrval("_script"), registry_module("_script")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_worker"), registry_module("_worker")));
     value_t *message_namespace = builtin_module({
         {"from", B_thread_message_from},
     });
-    value_t *thread_module = builtin_module({
-        {"Channel", B_thread_channel},
-        {"pool", B_thread_pool},
-        {"spawn_script", B_thread_spawn_script},
-        {"spawn_source", B_thread_spawn_source},
-        {"spawn_function", B_thread_spawn_function},
-        {"spawn_entry", B_thread_spawn_entry},
-        {"debug_counts", B_thread_debug_counts},
-        {"collect", B_thread_collect},
-        {"select", B_thread_select},
-        {"try_broadcast", B_thread_try_broadcast},
-        {"broadcast", B_thread_broadcast},
-    });
+    value_t *thread_module = registry_module("_thread");
     dict_append_item((struct dict_value_t *)thread_module,
                      newstrval("Message"), message_namespace);
     root->payload->items.push_back(std::make_pair(
@@ -422,40 +194,7 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_set"), registry_module("_set")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_net"),
-        builtin_module({
-            {"tcp_connect", B_net_tcp_connect},
-            {"tcp_listen", B_net_tcp_listen},
-            {"tcp_accept", B_net_tcp_accept},
-            {"tcp_send", B_net_tcp_send},
-            {"tcp_recv", B_net_tcp_recv},
-            {"close", B_net_close},
-            {"resolve", B_net_resolve},
-            {"address_family", B_net_address_family},
-            {"tcp_shutdown", B_net_tcp_shutdown},
-            {"local_addr", B_net_local_addr},
-            {"tcp_peer_addr", B_net_tcp_peer_addr},
-            {"tcp_connect_async", B_net_tcp_connect_async},
-            {"tcp_listen_async", B_net_tcp_listen_async},
-            {"tcp_accept_async", B_net_tcp_accept_async},
-            {"tcp_send_async", B_net_tcp_send_async},
-            {"tcp_recv_async", B_net_tcp_recv_async},
-            {"resolve_async", B_net_resolve_async},
-            {"tcp_shutdown_async", B_net_tcp_shutdown_async},
-            {"udp_open", B_net_udp_open},
-            {"udp_bind", B_net_udp_bind},
-            {"udp_sendto", B_net_udp_sendto},
-            {"udp_recvfrom", B_net_udp_recvfrom},
-            {"udp_set_broadcast", B_net_udp_set_broadcast},
-            {"udp_set_multicast_loop", B_net_udp_set_multicast_loop},
-            {"udp_set_ttl", B_net_udp_set_ttl},
-            {"udp_set_multicast_ttl", B_net_udp_set_multicast_ttl},
-            {"udp_set_membership", B_net_udp_set_membership},
-            {"udp_bind_async", B_net_udp_bind_async},
-            {"udp_sendto_async", B_net_udp_sendto_async},
-            {"udp_recvfrom_async", B_net_udp_recvfrom_async},
-            {"connection_registry", B_net_connection_registry},
-        })));
+        newstrval("_net"), registry_module("_net")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_ffi"), registry_module("_ffi")));
     root->payload->items.push_back(std::make_pair(
@@ -469,61 +208,15 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_result"), registry_module("_result")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_server"),
-        builtin_module({
-            {"new", B_http_server},
-        })));
+        newstrval("_server"), registry_module("_server")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_http"),
-        builtin_module({
-            {"request", B_http_client_request},
-            {"get", B_http_client_get},
-            {"post", B_http_client_post},
-            {"request_async", B_http_client_request_async},
-            {"get_async", B_http_client_get_async},
-            {"post_async", B_http_client_post_async},
-            {"request_many", B_http_request_many},
-            {"request_many_async", B_http_request_many_async},
-            {"server", B_http_server},
-            {"listen", B_http_listen},
-            {"listen_tls", B_http_listen_tls},
-            {"accept", B_http_accept},
-            {"accept_async", B_http_accept_async},
-            {"respond", B_http_respond},
-            {"respond_async", B_http_respond_async},
-            {"upgrade", B_http_upgrade},
-            {"cookies", B_http_cookies},
-            {"read_body", B_http_read_body},
-            {"close", B_http_close},
-            {"json_response", B_http_json_response},
-            {"json_error", B_http_json_error},
-            {"set_cookie", B_http_set_cookie},
-            {"protocol", B_http_protocol},
-            {"protocol_name", B_http_protocol_name},
-            {"same_site", B_http_same_site},
-            {"same_site_name", B_http_same_site_name},
-            {"multipart", B_http_multipart},
-#ifdef SKI_ENABLE_HTTP2
-            {"h2_session", B_http2_h2_session},
-#endif
-        })));
+        newstrval("_http"), registry_module("_http")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_db"), registry_module("_db")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_tls"), registry_module("_tls")));
     root->payload->items.push_back(std::make_pair(
-        newstrval("_websocket"),
-        builtin_module({
-            {"connect", B_ws_connect},
-            {"connect_async", B_ws_connect_async},
-            {"accept", B_ws_accept},
-            {"send", B_ws_send},
-            {"send_async", B_ws_send_async},
-            {"receive", B_ws_receive},
-            {"receive_async", B_ws_receive_async},
-            {"ping", B_ws_ping},
-            {"close", B_ws_close},
-        })));
+        newstrval("_websocket"), registry_module("_websocket")));
     root->payload->items.push_back(std::make_pair(
         newstrval("_error"), registry_module("_error")));
     root->payload->items.push_back(std::make_pair(

@@ -5,6 +5,7 @@
 #include "http_async.h"
 #include "http_body.h"
 #include "http_response.h"
+#include "http_enum.h"
 #include "http_server_internal.h"
 #include "tls_server_options.h"
 #include "io_options.h"
@@ -78,6 +79,11 @@ using ski::http_internal::await_task_value;
 using ski::http_internal::drain_http1_pull_body;
 using ski::http_internal::http1_pull_body;
 using ski::http_internal::read_request_headers_async;
+using ski::http_internal::http_close;
+using ski::http_internal::http_protocol_name_from_enum;
+using ski::http_internal::http_same_site_name_from_enum;
+using ski::http_internal::http_set_cookie;
+using ski::http_internal::http_upgrade;
 using ski::http_internal::http_json_error;
 using ski::http_internal::http_json_response;
 using ski::http_internal::json_error_response;
@@ -2821,46 +2827,6 @@ static http_protocol_config make_http_protocol_config(
     return result;
 }
 
-bool http_protocol_name_from_enum(value_t *value, std::string &out) {
-    int variant = -1;
-    if (!builtin_enum_arg(value, "std.http", "Protocol", variant))
-        return false;
-    const std::string name = builtin_enum_variant_name(value);
-    if (name == "Auto") {
-        out = "auto";
-        return true;
-    }
-    if (name == "Http1") {
-        out = "http1";
-        return true;
-    }
-    if (name == "Http2") {
-        out = "http2";
-        return true;
-    }
-    return false;
-}
-
-bool http_same_site_name_from_enum(value_t *value, std::string &out) {
-    int variant = -1;
-    if (!builtin_enum_arg(value, "std.http", "SameSite", variant))
-        return false;
-    const std::string name = builtin_enum_variant_name(value);
-    if (name == "Lax") {
-        out = "Lax";
-        return true;
-    }
-    if (name == "Strict") {
-        out = "Strict";
-        return true;
-    }
-    if (name == "None") {
-        out = "None";
-        return true;
-    }
-    return false;
-}
-
 static std::string read_protocol_option(value_t *options, value_t *server,
                                         const std::string &fallback) {
     value_t *value = options ? dict_get(options, "protocol") : nullptr;
@@ -3484,101 +3450,6 @@ bool await_task_timeout(const task_ptr &task, long long timeout_ms) {
     return true;
 }
 
-value_t *http_set_cookie(const std::vector<value_t *> &args) {
-    if (args.size() < 2 || args.size() > 3) {
-        yyerror("std.http.set_cookie expects 2 or 3 arguments, got %d",
-                (int)args.size());
-        return NULL;
-    }
-    if (!args[0] || args[0]->type != T_string) {
-        yyerror("std.http.set_cookie name must be a string");
-        return NULL;
-    }
-    bool delete_cookie = false;
-    std::string value;
-    if (!args[1] || args[1]->type == T_null) {
-        delete_cookie = true;
-    } else if (args[1]->type == T_string) {
-        value = ((string_value_t *)args[1])->value;
-    } else {
-        yyerror("std.http.set_cookie value must be a string or null");
-        return NULL;
-    }
-
-    std::string path = "/";
-    std::string domain;
-    long long max_age = delete_cookie ? 0 : -1;
-    bool secure = false;
-    bool http_only = false;
-    std::string same_site;
-    if (args.size() == 3 && args[2] && args[2]->type != T_null) {
-        if (args[2]->type != T_dict) {
-            yyerror("std.http.set_cookie options must be a dict");
-            return NULL;
-        }
-        value_t *option = dict_get(args[2], "path");
-        if (option && option->type != T_null) {
-            if (option->type != T_string) {
-                yyerror("std.http.set_cookie path must be a string");
-                return NULL;
-            }
-            path = ((string_value_t *)option)->value;
-        }
-        option = dict_get(args[2], "domain");
-        if (option && option->type != T_null) {
-            if (option->type != T_string) {
-                yyerror("std.http.set_cookie domain must be a string");
-                return NULL;
-            }
-            domain = ((string_value_t *)option)->value;
-        }
-        option = dict_get(args[2], "max_age");
-        if (option && option->type != T_null) {
-            if (option->type != T_int ||
-                ((int_value_t *)option)->value < 0) {
-                yyerror("std.http.set_cookie max_age must be a "
-                        "non-negative integer");
-                return NULL;
-            }
-            max_age = ((int_value_t *)option)->value;
-        }
-        option = dict_get(args[2], "secure");
-        if (option && option->type != T_null) {
-            if (option->type != T_bool) {
-                yyerror("std.http.set_cookie secure must be a bool");
-                return NULL;
-            }
-            secure = ((bool_value_t *)option)->value;
-        }
-        option = dict_get(args[2], "http_only");
-        if (option && option->type != T_null) {
-            if (option->type != T_bool) {
-                yyerror("std.http.set_cookie http_only must be a bool");
-                return NULL;
-            }
-            http_only = ((bool_value_t *)option)->value;
-        }
-        option = dict_get(args[2], "same_site");
-        if (option && option->type != T_null) {
-            if (!http_same_site_name_from_enum(option, same_site)) {
-                yyerror("std.http.set_cookie same_site must be "
-                        "std.http.SameSite");
-                return NULL;
-            }
-        }
-    }
-
-    std::string header = cookie_set_header(
-        ((string_value_t *)args[0])->value, value, path, domain, max_age,
-        secure, http_only, same_site);
-    if (header.empty()) {
-        yyerror("std.http.set_cookie received an invalid name, value or "
-                "option");
-        return NULL;
-    }
-    return newstrval(header.c_str());
-}
-
 value_t *thread_server_response(int status, const std::string &message) {
     value_t *response = (value_t *)newdictval();
     value_t *headers = (value_t *)newdictval();
@@ -3614,87 +3485,6 @@ bool request_unsupported_feature(value_t *request,
     return false;
 }
 
-value_t *http_upgrade(const std::vector<value_t *> &args) {
-    if (args.size() < 1 || args.size() > 2 || args[0]->type != T_dict) {
-        yyerror("std.http.upgrade expects a request and optional headers");
-        return NULL;
-    }
-    value_t *socket = dict_get(args[0], "socket");
-    if (!socket) {
-        yyerror("std.http.upgrade expects an HTTP request handle");
-        return NULL;
-    }
-    value_t *headers = args.size() == 2 ? args[1] : NULL;
-    if (headers && headers->type != T_dict && headers->type != T_null) {
-        yyerror("std.http.upgrade headers must be a dict or null");
-        return NULL;
-    }
-
-    std::string upgrade = header_value(headers, "Upgrade");
-    if (upgrade.empty())
-        upgrade = header_value(dict_get(args[0], "headers"), "Upgrade");
-    if (upgrade.empty()) {
-        yyerror("std.http.upgrade requires an Upgrade header");
-        return NULL;
-    }
-
-    std::string response = "HTTP/1.1 101 Switching Protocols\r\n";
-    response += "Connection: Upgrade\r\n";
-    response += "Upgrade: ";
-    response += upgrade;
-    response += "\r\n";
-    if (headers && headers->type == T_dict) {
-        dict_value_t *dict = (dict_value_t *)headers;
-        for (size_t i = 0; i < dict->payload->items.size(); ++i) {
-            value_t *key = dict->payload->items[i].first;
-            value_t *value = dict->payload->items[i].second;
-            if (key->type != T_string || value->type != T_string) {
-                yyerror("std.http.upgrade header names and values must be "
-                        "strings");
-                return NULL;
-            }
-            std::string name = ((string_value_t *)key)->value;
-            std::string lower = lower_ascii(name);
-            if (lower == "connection" || lower == "upgrade" ||
-                lower == "content-length" ||
-                lower == "transfer-encoding")
-                continue;
-            response += name;
-            response += ": ";
-            response += ((string_value_t *)value)->value;
-            response += "\r\n";
-        }
-    }
-    response += "\r\n";
-
-    std::vector<value_t *> write_args;
-    write_args.push_back(dupval(socket));
-    write_args.push_back(newbytesval(response));
-    write_args.push_back(io_timeout_options(0));
-    value_t *written = call_io(B_io_write_all, write_args);
-    if (!written)
-        return NULL;
-    freeval(written);
-    return dupval(socket);
-}
-
-value_t *http_close(const std::vector<value_t *> &args) {
-    if (args.size() != 1 || args[0]->type != T_dict) {
-        yyerror("std.http.close expects a server or request handle");
-        return NULL;
-    }
-    value_t *socket = dict_get(args[0], "socket");
-    if (!socket) {
-        yyerror("std.http.close expects a std.http handle");
-        return NULL;
-    }
-    std::vector<value_t *> close_args;
-    close_args.push_back(dupval(socket));
-    value_t *closed = call_io(B_io_close, close_args);
-    if (!closed)
-        return NULL;
-    return closed;
-}
 
 } // namespace
 

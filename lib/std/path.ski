@@ -532,11 +532,7 @@ package path {
   }
 
   func host() {
-    let cwd = std.fs.cwd();
-    if (_is_drive_prefix(cwd) || std.string.starts_with(cwd, "\\\\")) {
-      return WINDOWS;
-    }
-    return POSIX;
+    return style_from_string(std._path.host_style());
   }
 
   export func style_name(style: std.path.Style): string {

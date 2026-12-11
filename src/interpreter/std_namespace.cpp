@@ -164,6 +164,8 @@ value_t *build_namespace_impl() {
     root->payload->items.push_back(std::make_pair(
         newstrval("_script"), registry_module("_script")));
     root->payload->items.push_back(std::make_pair(
+        newstrval("_path"), registry_module("_path")));
+    root->payload->items.push_back(std::make_pair(
         newstrval("_worker"), registry_module("_worker")));
     value_t *message_namespace = builtin_module({
         {"from", B_thread_message_from},

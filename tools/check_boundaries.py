@@ -52,12 +52,8 @@ LAYER_RANK = {
     "application": 4,
 }
 
-# std.path is data-oriented, but host() needs the current directory to pick a
-# path style.  Keep the exception explicit until host detection moves behind a
-# platform primitive.
-LAYER_EXCEPTIONS = {
-    ("std.path", "std.fs"),
-}
+# std.path is data-oriented; host detection now uses a private platform probe.
+LAYER_EXCEPTIONS = set()
 
 BASE_NATIVE_MODULES = {
     "utils", "type", "json", "crypto", "password", "encoding", "time",

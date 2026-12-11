@@ -128,6 +128,7 @@ constexpr builtin_module_spec kModules[] = {
     {"_log", "std.log"},
     {"_task", "std.task"},
     {"_script", nullptr},
+    {"_path", "std.path"},
 };
 
 constexpr builtin_spec kSpecs[] = {
@@ -420,6 +421,7 @@ constexpr builtin_spec kSpecs[] = {
     {B_tls_peer_subject, "_tls", "peer_subject", nullptr},
     {B_tls_server_name, "_tls", "server_name", nullptr},
     {B_script_eval, "_script", "eval", nullptr},
+    {B_path_host_style, "_path", "host_style", nullptr},
     {B_tls_client_auth, "_tls", "client_auth", nullptr},
     {B_http_client_request, "_http", "request", nullptr},
     {B_http_client_get, "_http", "get", nullptr},

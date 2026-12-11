@@ -778,7 +778,9 @@ enum bifs {
     B_tensor_set_many,
     B_tensor_set_slice,
     B_tensor_set_at,
-    B_tensor_set_many_at
+    B_tensor_set_many_at,
+    /* Appended private std._path host style probe. */
+    B_path_host_style
 };
 
 #endif

@@ -726,6 +726,13 @@ struct value_t *call_builtin_inner(int functype,
         return call_ipc_shared_builtin(functype, args);
     if (functype == B_script_eval)
         return call_script_eval_builtin(args);
+    if (functype == B_path_host_style) {
+#if defined(_WIN32)
+        return newstrval("windows");
+#else
+        return newstrval("posix");
+#endif
+    }
     if (functype >= B_worker_pool && functype <= B_worker_stats)
         return call_worker_builtin(functype, args);
     if (functype >= B_thread_message_from &&

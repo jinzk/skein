@@ -91,6 +91,12 @@ using ski::http_internal::pool_discard;
 using ski::http_internal::pool_release;
 using ski::http_internal::pool_shutdown;
 using ski::http_internal::pooled_connection;
+using ski::http_internal::async_write;
+using ski::http_internal::hex_size;
+using ski::http_internal::is_redirect_status;
+using ski::http_internal::redirect_headers;
+using ski::http_internal::write_chunked_body;
+using ski::http_internal::write_stream_data;
 using ski::http_internal::apply_response_decompression;
 using ski::http_internal::build_request;
 using ski::http_internal::copy_headers;
@@ -352,97 +358,6 @@ value_t *make_pull_request(
     value_t *request = make_request(stream, message);
     dict_set(request, "body_reader", new_request_body_value(body));
     return request;
-}
-
-bool async_write(value_t *socket, const std::string &data,
-                 long long timeout_ms);
-
-std::string hex_size(std::size_t size) {
-    char buffer[2 * sizeof(std::size_t) + 1];
-    static const char digits[] = "0123456789abcdef";
-    std::size_t pos = sizeof(buffer) - 1;
-    buffer[pos] = '\0';
-    if (size == 0)
-        buffer[--pos] = '0';
-    while (size) {
-        buffer[--pos] = digits[size & 0xf];
-        size >>= 4;
-    }
-    return std::string(buffer + pos);
-}
-
-bool write_stream_data(value_t *stream, const std::string &data,
-                       long long timeout_ms, bool async) {
-    if (async)
-        return async_write(stream, data, timeout_ms);
-    std::vector<value_t *> args;
-    args.push_back(dupval(stream));
-    args.push_back(newbytesval(data));
-    args.push_back(io_timeout_options(timeout_ms));
-    value_t *written = call_io(B_io_write_all, args);
-    if (!written)
-        return false;
-    freeval(written);
-    return true;
-}
-
-bool write_chunked_body(value_t *stream, const generator_ptr &generator,
-                        long long timeout_ms, bool async) {
-    for (;;) {
-        value_t *value = NULL;
-        bool done = false;
-        if (!generator_next_value(generator, NULL, value, done))
-            return false;
-        if (done) {
-            freeval(value);
-            break;
-        }
-        std::string chunk;
-        if (value) {
-            if (value->type == T_string)
-                chunk = ((string_value_t *)value)->value;
-            else if (value->type == T_bytes)
-                chunk = ((bytes_value_t *)value)->value;
-            else {
-                freeval(value);
-                yyerror("std.http: body_stream must yield string or bytes");
-                return false;
-            }
-            freeval(value);
-        }
-        if (chunk.empty())
-            continue;
-        std::string frame = hex_size(chunk.size()) + "\r\n" + chunk + "\r\n";
-        if (!write_stream_data(stream, frame, timeout_ms, async))
-            return false;
-    }
-    return write_stream_data(stream, "0\r\n\r\n", timeout_ms, async);
-}
-
-bool is_redirect_status(int status) {
-    return status == 301 || status == 302 || status == 303 ||
-           status == 307 || status == 308;
-}
-
-value_t *redirect_headers(value_t *headers, bool cross_origin) {
-    value_t *output = (value_t *)newdictval();
-    if (!headers || headers->type != T_dict)
-        return output;
-    dict_value_t *dict = (dict_value_t *)headers;
-    for (size_t i = 0; i < dict->payload->items.size(); ++i) {
-        value_t *key = dict->payload->items[i].first;
-        value_t *value = dict->payload->items[i].second;
-        if (key->type != T_string || value->type != T_string)
-            continue;
-        std::string name = lower_ascii(((string_value_t *)key)->value);
-        if (name == "host" || name == "content-length" ||
-            name == "transfer-encoding" || name == "connection" ||
-            name == "upgrade" ||
-            (cross_origin && (name == "authorization" || name == "cookie")))
-            continue;
-        dict_set(output, name, dupval(value));
-    }
-    return output;
 }
 
 value_t *do_request_once(const std::string &method,
@@ -790,26 +705,6 @@ value_t *async_connect(const std::string &host, int port,
     args.push_back(newintval(port));
     args.push_back(newintval(timeout_ms));
     return await_task_value(call_net(B_net_tcp_connect_async, args));
-}
-
-bool async_write(value_t *socket, const std::string &data,
-                 long long timeout_ms) {
-    std::vector<value_t *> args;
-    args.push_back(dupval(socket));
-    args.push_back(newbytesval(data));
-    args.push_back(io_timeout_options(timeout_ms));
-    value_t *result =
-        await_task_value(call_io(B_io_write_async, args));
-    if (!result)
-        return false;
-    bool ok = result->type == T_int &&
-              ((int_value_t *)result)->value == (long long)data.size();
-    freeval(result);
-    if (!ok) {
-        yyerror("std.http: short async write");
-        return false;
-    }
-    return true;
 }
 
 value_t *do_request(const std::string &method, const std::string &url_text,

@@ -7,6 +7,8 @@ namespace ski {
 namespace http_internal {
 
 value_t *await_task_value(value_t *task_value);
+bool async_write(value_t *socket, const std::string &data,
+                 long long timeout_ms);
 
 } // namespace http_internal
 } // namespace ski

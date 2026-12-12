@@ -158,6 +158,10 @@ struct value_t *pool_worker_call_builtin_raw(
 
 struct value_t *thread_pool(const std::vector<struct value_t *> &args);
 
+struct value_t *thread_message_from(
+    const std::vector<struct value_t *> &args);
+struct value_t *thread_channel(long long capacity);
+
 } // namespace thread_internal
 } // namespace ski
 

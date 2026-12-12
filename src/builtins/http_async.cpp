@@ -1,6 +1,8 @@
 #include "http_async.h"
 
+#include "event_loop.h"
 #include "fiber.h"
+#include "runtime_state.h"
 #include "builtins_io.h"
 #include "io_options.h"
 #include "net_internal.h"
@@ -54,6 +56,46 @@ bool async_write(value_t *socket, const std::string &data,
     }
     return true;
 }
+
+bool await_task_timeout(const task_ptr &task, long long timeout_ms) {
+    if (!task)
+        return true;
+    if (task_get_state(task) != TASK_STATE_PENDING) {
+        value_t *result = fiber_await_task(task);
+        freeval(result);
+        return true;
+    }
+    if (timeout_ms <= 0) {
+        value_t *result = fiber_await_task(task);
+        freeval(result);
+        return true;
+    }
+    if (fiber_in_fiber()) {
+        auto ready = [task]() {
+            return task_get_state(task) != TASK_STATE_PENDING;
+        };
+        if (!fiber_wait_for(ready, timeout_ms))
+            return false;
+        if (task_get_state(task) == TASK_STATE_PENDING)
+            return false;
+    } else {
+        if (!event_loop_init())
+            return false;
+        event_timeout timeout = make_event_timeout(timeout_ms);
+        while (task_get_state(task) == TASK_STATE_PENDING) {
+            if (g_interrupted)
+                return false;
+            if (event_timeout_expired(timeout))
+                return false;
+            uv_run(event_loop_handle(), UV_RUN_ONCE);
+            fiber_pump();
+        }
+    }
+    value_t *result = fiber_await_task(task);
+    freeval(result);
+    return true;
+}
+
 
 } // namespace http_internal
 } // namespace ski

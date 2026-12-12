@@ -517,6 +517,7 @@ add_library(ski_builtins STATIC
   src/builtins/http1_message.cpp
   src/builtins/http1_client_util.cpp
   src/builtins/http1_client_sync.cpp
+  src/builtins/http1_client_async.cpp
   src/builtins/http1_pool.cpp
   src/builtins/http_multipart.cpp
   src/builtins/kv_rocks.cpp

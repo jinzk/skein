@@ -1,4 +1,5 @@
 #include "http_body.h"
+#include "builtins_support.h"
 
 #include "builtins_io.h"
 #include "eval.h"
@@ -20,11 +21,7 @@ namespace {
 
 using ski::builtins_internal::free_args;
 
-value_t *call_io(int functype, std::vector<value_t *> args) {
-    value_t *result = call_io_builtin(functype, args);
-    free_args(args);
-    return result;
-}
+using ski::builtins_internal::call_io;
 
 void fail_pull_body(http1_pull_body *body, const std::string &message) {
     body->failed = true;
@@ -206,19 +203,7 @@ const native_type request_body_type = {
     "request body", request_body_describe
 };
 
-value_t *dict_get(value_t *dict, const char *key) {
-    if (!dict || dict->type != T_dict)
-        return NULL;
-    dict_value_t *object = (dict_value_t *)dict;
-    for (size_t i = 0; i < object->payload->items.size(); ++i) {
-        value_t *item_key = object->payload->items[i].first;
-        if (item_key->type == T_string &&
-            std::strcmp(((string_value_t *)item_key)->value, key) == 0)
-            return object->payload->items[i].second;
-    }
-    return NULL;
-}
-
+using ski::builtins_internal::dict_get;
 } // namespace
 
 value_t *new_request_body_value(std::shared_ptr<request_body> body) {

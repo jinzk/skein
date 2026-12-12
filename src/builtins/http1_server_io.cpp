@@ -1,4 +1,5 @@
 #include "http1_server_io.h"
+#include "builtins_support.h"
 
 #include "builtin_ids.h"
 #include "builtins_io.h"
@@ -36,72 +37,16 @@ namespace {
 using ski::builtins_internal::close_socket;
 using ski::builtins_internal::free_args;
 
-value_t *call_net(int functype, std::vector<value_t *> args) {
-    value_t *result = call_net_builtin(functype, args);
-    free_args(args);
-    return result;
-}
-
-value_t *call_io(int functype, std::vector<value_t *> args) {
-    value_t *result = call_io_builtin(functype, args);
-    free_args(args);
-    return result;
-}
+using ski::builtins_internal::call_net;
+using ski::builtins_internal::call_io;
 
 #ifdef SKI_ENABLE_TLS
-value_t *call_tls(int functype, std::vector<value_t *> args) {
-    value_t *result = call_tls_builtin(functype, args);
-    free_args(args);
-    return result;
-}
+using ski::builtins_internal::call_tls;
 #endif
 
-value_t *dict_get(value_t *dict, const char *key) {
-    if (!dict || dict->type != T_dict)
-        return NULL;
-    dict_value_t *object = (dict_value_t *)dict;
-    for (size_t i = 0; i < object->payload->items.size(); ++i) {
-        value_t *item_key = object->payload->items[i].first;
-        if (item_key->type == T_string &&
-            std::strcmp(((string_value_t *)item_key)->value, key) == 0)
-            return object->payload->items[i].second;
-    }
-    return NULL;
-}
-
-void dict_set(value_t *dict, const std::string &key, value_t *value) {
-    if (!dict || dict->type != T_dict) {
-        freeval(value);
-        return;
-    }
-    dict_value_t *object = (dict_value_t *)dict;
-    for (size_t i = 0; i < object->payload->items.size(); ++i) {
-        value_t *item_key = object->payload->items[i].first;
-        if (item_key->type == T_string &&
-            key == ((string_value_t *)item_key)->value) {
-            freeval(object->payload->items[i].second);
-            object->payload->items[i].second = value;
-            return;
-        }
-    }
-    object->payload->items.push_back(
-        std::make_pair(newstrval(key.c_str()), value));
-}
-
-bool positive_size_option(value_t *options, const char *key,
-                          std::size_t &out) {
-    value_t *value = dict_get(options, key);
-    if (!value)
-        return true;
-    if (value->type != T_int ||
-        ((int_value_t *)value)->value <= 0) {
-        yyerror("std.http: %s must be a positive integer", key);
-        return false;
-    }
-    out = (std::size_t)((int_value_t *)value)->value;
-    return true;
-}
-
+using ski::builtins_internal::dict_get;
+using ski::builtins_internal::dict_set;
+using ski::builtins_internal::positive_size_option;
 } // namespace
 
 value_t *http_listen(const std::vector<value_t *> &args) {

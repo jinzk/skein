@@ -1,4 +1,5 @@
 #include "http_multipart.h"
+#include "builtins_support.h"
 
 #include "ast.h"
 #include "builtin_ids.h"
@@ -24,37 +25,8 @@ struct multipart_limits {
     long long max_header_bytes = 16 * 1024;
 };
 
-static struct value_t *dict_get(struct value_t *dict, const char *key) {
-    if (!dict || dict->type != T_dict || !key)
-        return nullptr;
-    for (const auto &item : ((dict_value_t *)dict)->payload->items) {
-        if (!item.first || item.first->type != T_string)
-            continue;
-        const char *name = ((string_value_t *)item.first)->value;
-        if (name && std::string(name) == key)
-            return item.second;
-    }
-    return nullptr;
-}
-
-static void dict_set(struct value_t *dict, const std::string &key,
-                     struct value_t *value) {
-    if (!dict || dict->type != T_dict) {
-        freeval(value);
-        return;
-    }
-    dict_value_t *object = (dict_value_t *)dict;
-    for (auto &item : object->payload->items) {
-        if (item.first && item.first->type == T_string &&
-            std::string(((string_value_t *)item.first)->value) == key) {
-            freeval(item.second);
-            item.second = value;
-            return;
-        }
-    }
-    object->payload->items.push_back(
-        std::make_pair(newstrval(key.c_str()), value));
-}
+using ski::builtins_internal::dict_get;
+using ski::builtins_internal::dict_set;
 
 static void list_push(struct value_t *list, struct value_t *value) {
     if (!list || list->type != T_list) {

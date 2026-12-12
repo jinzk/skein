@@ -1,4 +1,5 @@
 #include "worker_pool.h"
+#include "builtins_support.h"
 
 #include "ast.h"
 #include "builtin_enum.h"
@@ -329,17 +330,7 @@ bool get_pool(value_t *value, std::shared_ptr<worker_pool> &pool) {
     return true;
 }
 
-value_t *dict_get(value_t *dict, const char *key) {
-    if (!dict || dict->type != T_dict)
-        return nullptr;
-    dict_value_t *value = (dict_value_t *)dict;
-    for (const auto &entry : value->payload->items) {
-        if (entry.first->type == T_string &&
-            std::strcmp(((string_value_t *)entry.first)->value, key) == 0)
-            return entry.second;
-    }
-    return nullptr;
-}
+using ski::builtins_internal::dict_get;
 
 value_t *json_stringify(value_t *value) {
     return call_json_builtin(B_json_stringify, {value});

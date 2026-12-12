@@ -1,4 +1,5 @@
 #include "http_async.h"
+#include "builtins_support.h"
 
 #include "event_loop.h"
 #include "fiber.h"
@@ -18,12 +19,7 @@ namespace {
 
 using ski::builtins_internal::free_args;
 
-value_t *call_io(int functype, std::vector<value_t *> args) {
-    value_t *result = call_io_builtin(functype, args);
-    free_args(args);
-    return result;
-}
-
+using ski::builtins_internal::call_io;
 } // namespace
 
 value_t *await_task_value(value_t *task_value) {

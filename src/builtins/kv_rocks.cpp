@@ -1,4 +1,5 @@
 #include "kv_rocks.h"
+#include "builtins_support.h"
 
 #include "ast.h"
 #include "builtin_ids.h"
@@ -36,24 +37,7 @@ const native_type kRocksType = {
     nullptr,
 };
 
-static void dict_set(struct value_t *dict, const std::string &key,
-                     struct value_t *value) {
-    if (!dict || dict->type != T_dict) {
-        freeval(value);
-        return;
-    }
-    dict_value_t *object = (dict_value_t *)dict;
-    for (auto &item : object->payload->items) {
-        if (item.first && item.first->type == T_string &&
-            std::string(((string_value_t *)item.first)->value) == key) {
-            freeval(item.second);
-            item.second = value;
-            return;
-        }
-    }
-    object->payload->items.push_back(
-        std::make_pair(newstrval(key.c_str()), value));
-}
+using ski::builtins_internal::dict_set;
 
 bool rocks_store_from_value(struct value_t *value,
                             std::shared_ptr<rocks_store> &out) {

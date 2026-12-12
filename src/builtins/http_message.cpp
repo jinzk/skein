@@ -1,4 +1,5 @@
 #include "http_message.h"
+#include "builtins_support.h"
 
 #include "builtins_io.h"
 #include "eval.h"
@@ -19,12 +20,7 @@ namespace {
 
 using ski::builtins_internal::free_args;
 
-value_t *call_io(int functype, std::vector<value_t *> args) {
-    value_t *result = call_io_builtin(functype, args);
-    free_args(args);
-    return result;
-}
-
+using ski::builtins_internal::call_io;
 } // namespace
 
 bool read_message(value_t *socket, bool request, long long timeout_ms,

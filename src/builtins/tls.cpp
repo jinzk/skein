@@ -1,4 +1,5 @@
 #include "tls.h"
+#include "builtins_support.h"
 #include "io_options.h"
 #include "path_option.h"
 #include "tls_server_options.h"
@@ -59,18 +60,7 @@ bool get_stream(value_t *value, stream_view &view, const char *who) {
     return true;
 }
 
-value_t *dict_get(value_t *dict, const char *key) {
-    if (!dict || dict->type != T_dict)
-        return NULL;
-    dict_value_t *object = (dict_value_t *)dict;
-    for (size_t i = 0; i < object->payload->items.size(); ++i) {
-        value_t *item_key = object->payload->items[i].first;
-        if (item_key->type == T_string &&
-            std::strcmp(((string_value_t *)item_key)->value, key) == 0)
-            return object->payload->items[i].second;
-    }
-    return NULL;
-}
+using ski::builtins_internal::dict_get;
 
 void ssl_error_string(std::string &error, const char *prefix) {
     unsigned long code = ERR_get_error();

@@ -1,4 +1,5 @@
 #include "process_io.h"
+#include "builtins_support.h"
 #include "io_options.h"
 
 #include "ast.h"
@@ -24,19 +25,7 @@ value_t *call_io(int functype, std::vector<value_t *> args) {
     return call_io_builtin(functype, args);
 }
 
-value_t *dict_get(value_t *dict, const char *key) {
-    if (!dict || dict->type != T_dict)
-        return nullptr;
-    dict_value_t *value = (dict_value_t *)dict;
-    for (size_t i = 0; i < value->payload->items.size(); ++i) {
-        value_t *item_key = value->payload->items[i].first;
-        if (item_key->type != T_string)
-            continue;
-        if (std::strcmp(((string_value_t *)item_key)->value, key) == 0)
-            return value->payload->items[i].second;
-    }
-    return nullptr;
-}
+using ski::builtins_internal::dict_get;
 
 value_t *wait_async_task(value_t *task, long long timeout_ms,
                          std::string &error,

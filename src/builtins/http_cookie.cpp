@@ -1,4 +1,5 @@
 #include "http_cookie.h"
+#include "builtins_support.h"
 
 #include "cookie.h"
 #include "http_header.h"
@@ -15,38 +16,8 @@ namespace {
 
 using ski::builtins_internal::lower_ascii;
 
-value_t *dict_get(value_t *dict, const char *key) {
-    if (!dict || dict->type != T_dict)
-        return NULL;
-    dict_value_t *object = (dict_value_t *)dict;
-    for (size_t i = 0; i < object->payload->items.size(); ++i) {
-        value_t *item_key = object->payload->items[i].first;
-        if (item_key->type == T_string &&
-            std::strcmp(((string_value_t *)item_key)->value, key) == 0)
-            return object->payload->items[i].second;
-    }
-    return NULL;
-}
-
-void dict_set(value_t *dict, const std::string &key, value_t *value) {
-    if (!dict || dict->type != T_dict) {
-        freeval(value);
-        return;
-    }
-    dict_value_t *object = (dict_value_t *)dict;
-    for (size_t i = 0; i < object->payload->items.size(); ++i) {
-        value_t *item_key = object->payload->items[i].first;
-        if (item_key->type == T_string &&
-            key == ((string_value_t *)item_key)->value) {
-            freeval(object->payload->items[i].second);
-            object->payload->items[i].second = value;
-            return;
-        }
-    }
-    object->payload->items.push_back(
-        std::make_pair(newstrval(key.c_str()), value));
-}
-
+using ski::builtins_internal::dict_get;
+using ski::builtins_internal::dict_set;
 } // namespace
 
 value_t *cookies_from_header_values(value_t *header_values) {

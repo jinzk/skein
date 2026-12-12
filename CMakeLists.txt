@@ -514,6 +514,7 @@ add_library(ski_builtins STATIC
   src/builtins/http_enum.cpp
   src/builtins/http_message.cpp
   src/builtins/http1_message.cpp
+  src/builtins/http1_client_util.cpp
   src/builtins/http_multipart.cpp
   src/builtins/kv_rocks.cpp
   src/builtins/kv_leveldb.cpp

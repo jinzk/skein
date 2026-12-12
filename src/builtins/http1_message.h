@@ -12,6 +12,12 @@ namespace http_internal {
 bool body_value(value_t *value, std::string &out, const char *who);
 const char *reason_phrase(int status);
 value_t *make_response(const http1::message &message);
+value_t *make_request(value_t *client,
+                      const http1::message &message);
+void fill_request_context(value_t *request,
+                          const std::string &target,
+                          value_t *header_values);
+value_t *parse_query_string(const std::string &query);
 std::string build_response(int status, value_t *headers,
                            const std::string &body, bool keep_alive,
                            std::string &error, bool chunked = false);

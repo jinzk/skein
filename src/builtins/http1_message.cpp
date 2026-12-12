@@ -2,15 +2,43 @@
 
 #include "http_cookie.h"
 #include "http_header.h"
+#include "http_url.h"
+#include "encoding.h"
+#include "net.h"
+#include "net_internal.h"
+#include "http_header.h"
 #include "symbol.h"
 
+#include <cstring>
 #include <string>
+#include <vector>
 #include <utility>
 
 namespace ski {
 namespace http_internal {
 
 namespace {
+
+using ski::builtins_internal::free_args;
+
+value_t *call_net(int functype, std::vector<value_t *> args) {
+    value_t *result = call_net_builtin(functype, args);
+    free_args(args);
+    return result;
+}
+
+value_t *dict_get(value_t *dict, const char *key) {
+    if (!dict || dict->type != T_dict)
+        return NULL;
+    dict_value_t *object = (dict_value_t *)dict;
+    for (size_t i = 0; i < object->payload->items.size(); ++i) {
+        value_t *item_key = object->payload->items[i].first;
+        if (item_key->type == T_string &&
+            std::strcmp(((string_value_t *)item_key)->value, key) == 0)
+            return object->payload->items[i].second;
+    }
+    return NULL;
+}
 
 void dict_set(value_t *dict, const std::string &key, value_t *value) {
     if (!dict || dict->type != T_dict) {
@@ -122,6 +150,122 @@ std::string build_response(int status, value_t *headers,
         response += body;
     return response;
 }
+
+std::string decoded_query_part(const std::string &text) {
+    std::string decoded;
+    std::string ignored;
+    if (url_decode_component(text, decoded, ignored))
+        return decoded;
+    return text;
+}
+
+void add_query_value(value_t *query, const std::string &key,
+                     const std::string &value) {
+    value_t *existing = dict_get(query, key.c_str());
+    if (!existing) {
+        dict_set(query, key, newstrval(value.c_str()));
+        return;
+    }
+    if (existing->type == T_string) {
+        list_value_t *list = (list_value_t *)newlistval();
+        list->payload->items.push_back(dupval(existing));
+        list->payload->items.push_back(newstrval(value.c_str()));
+        dict_set(query, key, (value_t *)list);
+        return;
+    }
+    if (existing->type == T_list) {
+        ((list_value_t *)existing)->payload->items.push_back(
+            newstrval(value.c_str()));
+        return;
+    }
+    dict_set(query, key, newstrval(value.c_str()));
+}
+
+value_t *parse_query_string(const std::string &query) {
+    value_t *result = (value_t *)newdictval();
+    size_t start = 0;
+    while (start <= query.size()) {
+        size_t end = query.find('&', start);
+        if (end == std::string::npos)
+            end = query.size();
+        if (end > start) {
+            std::string pair = query.substr(start, end - start);
+            size_t equals = pair.find('=');
+            std::string key =
+                equals == std::string::npos ? pair : pair.substr(0, equals);
+            std::string value =
+                equals == std::string::npos ? "" : pair.substr(equals + 1);
+            add_query_value(result, decoded_query_part(key),
+                            decoded_query_part(value));
+        }
+        if (end == query.size())
+            break;
+        start = end + 1;
+    }
+    return result;
+}
+
+void fill_request_context(value_t *request, const std::string &target,
+                          value_t *header_values) {
+    if (!request || request->type != T_dict)
+        return;
+    std::string path;
+    std::string query;
+    split_request_target(target, path, query);
+    dict_set(request, "target", newstrval(target.c_str()));
+    dict_set(request, "path", newstrval(path.c_str()));
+    dict_set(request, "query", parse_query_string(query));
+    dict_set(request, "header_values", dupval(header_values));
+    dict_set(request, "cookies", cookies_from_header_values(header_values));
+    dict_set(request, "request_id",
+             newstrval(compute_request_id(header_values).c_str()));
+    add_trace_context(request, header_values);
+
+    std::string forwarded_for =
+        first_header_value(header_values, "x-forwarded-for");
+    if (!forwarded_for.empty())
+        dict_set(request, "forwarded_for",
+                 newstrval(forwarded_for.c_str()));
+    std::string forwarded_proto =
+        first_header_value(header_values, "x-forwarded-proto");
+    if (!forwarded_proto.empty())
+        dict_set(request, "forwarded_proto",
+                 newstrval(forwarded_proto.c_str()));
+
+    value_t *remote = dict_get(request, "remote_addr");
+    if (remote && remote->type == T_string)
+        dict_set(request, "client_ip", dupval(remote));
+}
+
+value_t *make_request(value_t *client, const http1::message &message) {
+    value_t *request = (value_t *)newdictval();
+    dict_set(request, "method", newstrval(message.method.c_str()));
+    dict_set(request, "headers", headers_dict(message));
+    dict_set(request, "body", newbytesval(message.body));
+    dict_set(request, "http_major", newintval(message.http_major));
+    dict_set(request, "http_minor", newintval(message.http_minor));
+    dict_set(request, "keep_alive", newboolval(message.keep_alive));
+    dict_set(request, "socket", dupval(client));
+
+    value_t *header_values = make_header_values_dict();
+    for (const http1::header &header : message.headers)
+        add_header_value(header_values, header.name, header.value);
+
+    value_t *peer = call_net(B_net_tcp_peer_addr, {dupval(client)});
+    if (peer && peer->type == T_dict) {
+        value_t *address = dict_get(peer, "address");
+        value_t *port = dict_get(peer, "port");
+        if (address)
+            dict_set(request, "remote_addr", dupval(address));
+        if (port)
+            dict_set(request, "remote_port", dupval(port));
+    }
+    freeval(peer);
+    fill_request_context(request, message.url, header_values);
+    freeval(header_values);
+    return request;
+}
+
 
 } // namespace http_internal
 } // namespace ski

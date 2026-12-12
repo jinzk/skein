@@ -506,6 +506,8 @@ add_library(ski_builtins STATIC
   src/builtins/fs_extra.cpp
   src/builtins/fs_watch.cpp
   src/builtins/http.cpp
+  src/builtins/http_server_bridge.cpp
+  src/builtins/http_dispatch.cpp
   src/builtins/http_url.cpp
   src/builtins/http_header.cpp
   src/builtins/http_cookie.cpp

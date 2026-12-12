@@ -3,6 +3,7 @@
 #include "http_cookie.h"
 #include "http_header.h"
 #include "http_url.h"
+#include "http1_message.h"
 #include "encoding.h"
 #include "net.h"
 #include "net_internal.h"
@@ -263,6 +264,15 @@ value_t *make_request(value_t *client, const http1::message &message) {
     freeval(peer);
     fill_request_context(request, message.url, header_values);
     freeval(header_values);
+    return request;
+}
+
+
+value_t *make_pull_request(
+    value_t *stream, const http1::message &message,
+    const std::shared_ptr<http1_pull_body> &body) {
+    value_t *request = make_request(stream, message);
+    dict_set(request, "body_reader", new_request_body_value(body));
     return request;
 }
 

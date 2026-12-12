@@ -32,7 +32,6 @@
 #include "gc_roots.h"
 #include "event_loop.h"
 #include "http1_parser.h"
-#include "builtins_io.h"
 #include "json.h"
 #include "net.h"
 #include "os_info_builtin.h"
@@ -191,12 +190,6 @@ using ski::http_internal::url_parts;
 
 value_t *call_net(int functype, std::vector<value_t *> args) {
     value_t *result = call_net_builtin(functype, args);
-    free_args(args);
-    return result;
-}
-
-value_t *call_io(int functype, std::vector<value_t *> args) {
-    value_t *result = call_io_builtin(functype, args);
     free_args(args);
     return result;
 }

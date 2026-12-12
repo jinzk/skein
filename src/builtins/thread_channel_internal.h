@@ -135,6 +135,20 @@ struct value_t *dict_get_handle(struct value_t *dict, const char *key);
 
 bool callable_value(struct value_t *value);
 
+std::shared_ptr<message_state> make_message_state();
+struct value_t *new_message_value(std::shared_ptr<message_state> state);
+
+struct value_t *thread_spawn(const std::vector<struct value_t *> &args);
+struct value_t *thread_spawn_script(
+    const std::vector<struct value_t *> &args);
+struct value_t *thread_spawn_source(
+    const std::vector<struct value_t *> &args);
+struct value_t *thread_spawn_function(
+    const std::vector<struct value_t *> &args);
+struct value_t *thread_spawn_entry(
+    const std::vector<struct value_t *> &args);
+struct value_t *entry_encode(const std::vector<struct value_t *> &args);
+
 struct value_t *pool_worker_call(
     struct value_t *callee, std::vector<struct value_t *> args);
 struct value_t *pool_worker_call_builtin(

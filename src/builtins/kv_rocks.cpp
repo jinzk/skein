@@ -39,6 +39,8 @@ const native_type kRocksType = {
 
 using ski::builtins_internal::dict_set;
 
+#ifdef SKI_ENABLE_ROCKSDB
+
 bool rocks_store_from_value(struct value_t *value,
                             std::shared_ptr<rocks_store> &out) {
     if (!value || value->type != T_userdata) {
@@ -55,12 +57,10 @@ bool rocks_store_from_value(struct value_t *value,
         yyerror("std.kv rocksdb store is closed");
         return false;
     }
-#ifdef SKI_ENABLE_ROCKSDB
     if (!out->db) {
         yyerror("std.kv rocksdb store is closed");
         return false;
     }
-#endif
     return true;
 }
 
@@ -81,6 +81,8 @@ bool rocks_bytes(struct value_t *value, std::string &out,
     yyerror("std.kv rocksdb %s must be bytes or string", what);
     return false;
 }
+
+#endif // SKI_ENABLE_ROCKSDB
 
 #ifndef SKI_ENABLE_ROCKSDB
 struct value_t *rocks_unavailable(const char *name) {

@@ -40,6 +40,8 @@ const native_type kLevelDbType = {
 
 using ski::builtins_internal::dict_set;
 
+#ifdef SKI_ENABLE_LEVELDB
+
 bool leveldb_store_from_value(struct value_t *value,
                               std::shared_ptr<leveldb_store> &out) {
     if (!value || value->type != T_userdata) {
@@ -56,12 +58,10 @@ bool leveldb_store_from_value(struct value_t *value,
         yyerror("std.kv leveldb store is closed");
         return false;
     }
-#ifdef SKI_ENABLE_LEVELDB
     if (!out->db) {
         yyerror("std.kv leveldb store is closed");
         return false;
     }
-#endif
     return true;
 }
 
@@ -82,6 +82,8 @@ bool leveldb_bytes(struct value_t *value, std::string &out,
     yyerror("std.kv leveldb %s must be bytes or string", what);
     return false;
 }
+
+#endif // SKI_ENABLE_LEVELDB
 
 #ifndef SKI_ENABLE_LEVELDB
 struct value_t *leveldb_unavailable(const char *name) {

@@ -543,6 +543,7 @@ add_library(ski_builtins STATIC
   src/builtins/result.cpp
   src/builtins/time_builtin.cpp
   src/builtins/thread_channel.cpp
+  src/builtins/thread_pool.cpp
   src/builtins/thread_cycle.cpp
   src/builtins/websocket.cpp
   src/builtins/worker_pool.cpp

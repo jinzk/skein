@@ -8,6 +8,8 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <unordered_set>
 #include <vector>
 
 struct message_state {
@@ -80,5 +82,69 @@ struct value_t *thread_debug_counts(
     const std::vector<struct value_t *> &args);
 struct value_t *thread_collect(
     const std::vector<struct value_t *> &args);
+
+
+namespace ski {
+namespace thread_internal {
+
+enum class channel_recv_result {
+    message,
+    closed,
+    timeout,
+};
+
+struct endpoint_link {
+    std::shared_ptr<thread_endpoint_state> parent;
+    std::shared_ptr<thread_endpoint_state> child;
+};
+
+std::shared_ptr<channel_state> make_channel_state(long long capacity);
+void channel_close_state(const std::shared_ptr<channel_state> &state);
+
+struct value_t *channel_send_value(
+    const std::shared_ptr<channel_state> &state, struct value_t *message,
+    bool blocking, long long timeout_ms = 0);
+struct value_t *channel_recv_value(
+    const std::shared_ptr<channel_state> &state, long long timeout_ms);
+struct value_t *channel_recv_value_status(
+    const std::shared_ptr<channel_state> &state, long long timeout_ms,
+    channel_recv_result &result);
+struct value_t *channel_try_recv_value(
+    const std::shared_ptr<channel_state> &state);
+bool channel_try_push(const std::shared_ptr<channel_state> &state,
+                      struct value_t *message);
+
+struct value_t *copy_data_value(
+    struct value_t *value, std::unordered_set<const void *> &visiting,
+    std::string &error);
+struct value_t *copy_handles_value(struct value_t *handles);
+
+bool get_message_state(struct value_t *value,
+                       std::shared_ptr<message_state> &state);
+bool get_endpoint_state(struct value_t *value,
+                        std::shared_ptr<thread_endpoint_state> &state);
+struct value_t *new_endpoint_value(
+    std::shared_ptr<thread_endpoint_state> state);
+bool make_endpoint_link(long long capacity, endpoint_link &link);
+
+struct value_t *make_message_owned(struct value_t *payload,
+                                   struct value_t *handles);
+void dict_set_owned(struct value_t *dict, const char *key,
+                    struct value_t *value);
+struct value_t *dict_get_handle(struct value_t *dict, const char *key);
+
+bool callable_value(struct value_t *value);
+
+struct value_t *pool_worker_call(
+    struct value_t *callee, std::vector<struct value_t *> args);
+struct value_t *pool_worker_call_builtin(
+    int functype, const std::vector<struct value_t *> &args);
+struct value_t *pool_worker_call_builtin_raw(
+    int functype, const std::vector<struct value_t *> &args);
+
+struct value_t *thread_pool(const std::vector<struct value_t *> &args);
+
+} // namespace thread_internal
+} // namespace ski
 
 #endif

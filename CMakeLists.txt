@@ -424,6 +424,8 @@ add_library(ski_interpreter STATIC
   src/interpreter/eval_call.cpp
   src/interpreter/eval_assign.cpp
   src/interpreter/package.cpp
+  src/interpreter/package_eval.cpp
+  src/interpreter/package_external.cpp
   src/interpreter/package_path.cpp
   src/interpreter/package_manifest.cpp
   src/interpreter/package_resolver.cpp

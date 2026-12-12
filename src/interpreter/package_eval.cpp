@@ -1,0 +1,599 @@
+#include "package.h"
+#include "package_impl.h"
+#include "package_internal.h"
+
+#include "ast.h"
+#include "binding_registry.h"
+#include "diagnostics.h"
+#include "dict.h"
+#include "eval.h"
+#include "eval_context.h"
+#include "file_lock.h"
+#include "modfile.h"
+#include "parser.hpp"
+#include "parser_lock.h"
+#include "path.h"
+#include "platform.h"
+#include "repl.h"
+#include "runtime_state.h"
+#include "scopestack.h"
+#include "source_encoding.h"
+#include "startup_profile.h"
+#include "stdio_stream.h"
+#include "symbol.h"
+#include "typecheck.h"
+#include "unicode_ident.h"
+#include "user_macros.h"
+#include "valuetype.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+extern FILE *yyin;
+extern int indent_count;
+extern int yychar;
+extern YYSTYPE yylval;
+extern int yynerrs;
+void parser_begin_nested_parse();
+void parser_end_nested_parse();
+extern thread_local bool g_include_collect;
+extern thread_local bool g_macro_only_parse;
+extern thread_local bool g_include_invalid;
+extern thread_local std::vector<struct ast *> g_include_statements;
+extern thread_local int g_include_function_depth;
+
+namespace ski {
+namespace package_impl {
+
+bool namespace_has_key(value_t *namespace_value, const std::string &key) {
+    if (!namespace_value || namespace_value->type != T_dict)
+        return false;
+    struct dict_value_t *dict = (struct dict_value_t *)namespace_value;
+    for (auto &entry : dict->payload->items) {
+        if (entry.first && entry.first->type == T_string &&
+            std::strcmp(((struct string_value_t *)entry.first)->value,
+                        key.c_str()) == 0)
+            return true;
+    }
+    return false;
+}
+
+bool load_child_packages(const std::string &dotted,
+                         const fs::path &package_file,
+                         value_t *namespace_value, std::string &error) {
+    if (!namespace_value || namespace_value->type != T_dict) {
+        error = "package namespace is not a dict";
+        return false;
+    }
+
+    fs::path child_root = package_file.parent_path() / package_file.stem();
+    std::error_code ec;
+    if (!fs::is_directory(child_root, ec))
+        return true;
+
+    std::vector<std::string> children;
+    fs::directory_iterator it(child_root, ec);
+    fs::directory_iterator end;
+    if (ec) {
+        error = "cannot scan package directory: " + ec.message();
+        return false;
+    }
+
+    for (; it != end; it.increment(ec)) {
+        if (ec) {
+            error = "cannot scan package directory: " + ec.message();
+            return false;
+        }
+        if (!it->is_regular_file(ec) || ec) {
+            ec.clear();
+            continue;
+        }
+        if (!is_source_extension(it->path()))
+            continue;
+        std::string child = path_to_utf8(it->path().stem());
+        if (!is_identifier(child))
+            continue;
+        children.push_back(child);
+    }
+    std::sort(children.begin(), children.end());
+
+    struct dict_value_t *dict = (struct dict_value_t *)namespace_value;
+    for (const std::string &child : children) {
+        if (namespace_has_key(namespace_value, child)) {
+            error = "package export conflicts with child package: " + child;
+            return false;
+        }
+
+        resolved_package child_resolved;
+        if (!resolve_package_file(child_root, child, child_resolved))
+            continue;
+
+        std::string child_path = dotted + "." + child;
+        value_t *child_namespace =
+            import_resolved(child_path, child_resolved, nullptr, error);
+        if (!child_namespace)
+            return false;
+
+        dict->payload->items.push_back(
+            std::make_pair(newstrval(child.c_str()), child_namespace));
+    }
+    return true;
+}
+
+void restore_parser_globals(int saved_char, const YYSTYPE &saved_lval,
+                            int saved_errs) {
+    yychar = saved_char;
+    yylval = saved_lval;
+    yynerrs = saved_errs;
+}
+
+bool evaluate_include_source_impl(const char *path, std::string &error) {
+    if (!path || !*path) {
+        error = "empty include path";
+        return false;
+    }
+
+    fs::path requested = path_from_utf8(path);
+    if (requested.is_relative()) {
+        const std::string &source = diag_current_source_name();
+        fs::path base = source.empty()
+                            ? path_from_utf8(thread_cwd())
+                            : path_from_utf8(source).parent_path();
+        requested = base / requested;
+    }
+    std::error_code ec;
+    if (!fs::is_regular_file(requested, ec)) {
+        error = "include file not found: " + std::string(path);
+        return false;
+    }
+    const std::string canonical = canonical_file(requested);
+    const std::string key = diag_current_package_name() + '\x1f' +
+                            diag_current_module_name() + '\x1f' + canonical;
+    if (include_once_paths.contains(key))
+        return true;
+    if (std::find(include_stack.begin(), include_stack.end(), canonical) !=
+        include_stack.end()) {
+        error = "cyclic include: " + canonical;
+        return false;
+    }
+    if (include_stack.size() >= 64) {
+        error = "include depth limit exceeded";
+        return false;
+    }
+
+    std::string source_text;
+    if (!load_source_file(canonical, source_encoding_get(), source_text,
+                          error)) {
+        error = "cannot load include file " + canonical + ": " + error;
+        return false;
+    }
+
+    std::lock_guard<std::recursive_mutex> parse_lock(parser_mutex());
+    parser_lock_depth_guard depth_guard;
+
+    int saved_char = yychar;
+    YYSTYPE saved_lval = yylval;
+    int saved_errs = yynerrs;
+    FILE *saved_yyin = yyin;
+    int saved_indent = indent_count;
+    scanner_checkpoint *scan_cp = scanner_checkpoint_save();
+    diag_source_checkpoint diag_cp;
+    diag_save_source(diag_cp);
+
+    bool saved_interactive = g_interactive;
+    bool saved_invalid = g_statement_invalid;
+    int saved_runtime_errors = active_eval_context().runtime_error_count;
+    int errors_before = diag_error_count();
+    std::string saved_import_base = import_base;
+    int saved_function_depth = g_include_function_depth;
+
+    include_stack.push_back(canonical);
+    g_include_collect = true;
+    g_include_invalid = false;
+    g_include_statements.clear();
+    g_include_function_depth = 0;
+    g_interactive = false;
+    g_statement_invalid = false;
+    parser_begin_nested_parse();
+    indent_count = 0;
+    reset_scanner_state_memory(source_text.data(), source_text.size());
+    diag_start_source();
+    diag_set_source_name(canonical);
+    import_base = normalize_dir(
+        path_to_utf8(path_from_utf8(canonical).parent_path()));
+
+    int status = yyparse();
+    parser_end_nested_parse();
+    g_include_collect = false;
+
+    bool ok = status == 0 && !g_include_invalid &&
+              diag_error_count() == errors_before;
+    if (ok) {
+        for (struct ast *statement : g_include_statements) {
+            struct value_t *value = eval(statement);
+            freeval(value);
+            if (diag_error_count() != errors_before) {
+                ok = false;
+                break;
+            }
+        }
+    }
+    for (struct ast *statement : g_include_statements)
+        treefree(statement);
+    g_include_statements.clear();
+    if (ok)
+        include_once_paths.insert(key);
+    else if (error.empty())
+        error = "include failed";
+
+    import_base = saved_import_base;
+    indent_count = saved_indent;
+    yyin = saved_yyin;
+    g_include_function_depth = saved_function_depth;
+    scanner_checkpoint_restore(scan_cp);
+    diag_restore_source(diag_cp);
+    restore_parser_globals(saved_char, saved_lval, saved_errs);
+    g_interactive = saved_interactive;
+    g_statement_invalid = saved_invalid;
+    active_eval_context().runtime_error_count = saved_runtime_errors;
+
+    include_stack.pop_back();
+    return ok;
+}
+
+bool embedded_typecheck_enabled() {
+    const char *value = std::getenv("SKI_TYPECHECK_EMBEDDED");
+    if (!value || !*value)
+        return false;
+    return std::strcmp(value, "0") != 0 && std::strcmp(value, "false") != 0;
+}
+
+bool parse_package_source(const std::string &source_text,
+                          const std::string &source_name,
+                          const std::string &expected_name,
+                          const std::string &package_name,
+                          const std::string &module_name,
+                          const std::string &base_dir, value_t *&result,
+                          std::string &error, bool check_types) {
+    ski::startup_profile::span_scope parse_span("parse " + package_name);
+    ski::typecheck::suppress_scope typecheck_scope(
+        !check_types && !embedded_typecheck_enabled());
+    std::lock_guard<std::recursive_timed_mutex> parse_gate(
+        package_parse_gate());
+    std::lock_guard<std::recursive_mutex> parse_lock(parser_mutex());
+    parser_lock_depth_guard depth_guard;
+
+    int saved_char = yychar;
+    YYSTYPE saved_lval = yylval;
+    int saved_errs = yynerrs;
+    scanner_checkpoint *scan_cp = scanner_checkpoint_save();
+    diag_source_checkpoint diag_cp;
+    diag_save_source(diag_cp);
+
+    bool saved_interactive = g_interactive;
+    int saved_runtime_errors = active_eval_context().runtime_error_count;
+    bool saved_invalid = g_statement_invalid;
+    int errors_before = diag_error_count();
+    std::string saved_import_base = import_base;
+
+    /* Nested parses usually pass the current import_base back in; it already
+     * has the form this function would produce. */
+    if (!base_dir.empty() && base_dir != import_base)
+        import_base = normalize_dir(base_dir);
+    g_interactive = false;
+    g_statement_invalid = false;
+    ++g_package_loading;
+    parser_begin_nested_parse();
+    reset_scanner_state_memory(source_text.data(), source_text.size());
+    diag_start_source();
+    diag_set_source_name(source_name);
+    diag_set_package_name(package_name);
+    diag_set_module_name(module_name);
+    eval_push_isolated_scope();
+
+    package_load_context context;
+    context.expected_name = expected_name;
+    context.result = NULL;
+    load_stack.push_back(context);
+
+    int status = yyparse();
+    parser_end_nested_parse();
+    result = load_stack.back().result;
+    load_stack.pop_back();
+
+    eval_popscope();
+
+    scanner_checkpoint_restore(scan_cp);
+    diag_restore_source(diag_cp);
+    restore_parser_globals(saved_char, saved_lval, saved_errs);
+    import_base = saved_import_base;
+    g_interactive = saved_interactive;
+    --g_package_loading;
+    active_eval_context().runtime_error_count = saved_runtime_errors;
+    g_statement_invalid = saved_invalid;
+
+    if (status != 0 || diag_error_count() != errors_before || !result) {
+        freeval(result);
+        result = NULL;
+        if (error.empty())
+            error = "package failed to load";
+        return false;
+    }
+    if (result->type == T_dict)
+        ((dict_value_t *)result)->payload->logical_package = package_name;
+    return true;
+}
+
+thread_local std::vector<std::string> macro_loading_keys;
+
+/* Parse a package purely to collect `export macro` templates.  Unlike
+ * parse_package_source, no statement is evaluated and no namespace is built. */
+bool parse_package_macros(const std::string &source_text,
+                          const std::string &source_name,
+                          const std::string &package_name,
+                          const std::string &module_name,
+                          const std::string &base_dir, const std::string &key,
+                          std::string &error) {
+    ski::typecheck::suppress_scope typecheck_scope(true);
+    std::lock_guard<std::recursive_timed_mutex> parse_gate(
+        package_parse_gate());
+    std::lock_guard<std::recursive_mutex> parse_lock(parser_mutex());
+    parser_lock_depth_guard depth_guard;
+
+    int saved_char = yychar;
+    YYSTYPE saved_lval = yylval;
+    int saved_errs = yynerrs;
+    FILE *saved_yyin = yyin;
+    int saved_indent = indent_count;
+    scanner_checkpoint *scan_cp = scanner_checkpoint_save();
+    diag_source_checkpoint diag_cp;
+    diag_save_source(diag_cp);
+
+    bool saved_interactive = g_interactive;
+    bool saved_invalid = g_statement_invalid;
+    bool saved_macro_only = g_macro_only_parse;
+    bool saved_include_collect = g_include_collect;
+    int saved_include_depth = g_include_function_depth;
+    int saved_runtime_errors = active_eval_context().runtime_error_count;
+    int errors_before = diag_error_count();
+    std::string saved_import_base = import_base;
+    std::string saved_export_key = user_macros_export_key();
+
+    macro_loading_keys.push_back(key);
+    g_macro_only_parse = true;
+    g_include_collect = false;
+    g_include_function_depth = 0;
+    g_interactive = false;
+    g_statement_invalid = false;
+    if (!base_dir.empty() && base_dir != import_base)
+        import_base = normalize_dir(base_dir);
+    ++g_package_loading;
+    parser_begin_nested_parse();
+    user_macros_set_export_key(key.c_str());
+    indent_count = 0;
+    reset_scanner_state_memory(source_text.data(), source_text.size());
+    diag_start_source();
+    diag_set_source_name(source_name);
+    diag_set_package_name(package_name);
+    diag_set_module_name(module_name);
+
+    int status = yyparse();
+
+    user_macros_set_export_key(saved_export_key.empty()
+                                   ? NULL
+                                   : saved_export_key.c_str());
+    parser_end_nested_parse();
+    --g_package_loading;
+    macro_loading_keys.pop_back();
+    g_macro_only_parse = saved_macro_only;
+    g_include_collect = saved_include_collect;
+    g_include_function_depth = saved_include_depth;
+    indent_count = saved_indent;
+    yyin = saved_yyin;
+    import_base = saved_import_base;
+    g_interactive = saved_interactive;
+    g_statement_invalid = saved_invalid;
+    active_eval_context().runtime_error_count = saved_runtime_errors;
+    scanner_checkpoint_restore(scan_cp);
+    diag_restore_source(diag_cp);
+    restore_parser_globals(saved_char, saved_lval, saved_errs);
+
+    if (status != 0 || diag_error_count() != errors_before) {
+        if (error.empty())
+            error = "failed to parse macro exports from " + source_name;
+        return false;
+    }
+    return true;
+}
+
+bool resolve_macro_export_source(const char *path, const char *base_dir,
+                                 std::string &source, std::string &source_name,
+                                 std::string &key, std::string &package_name,
+                                 std::string &module_name,
+                                 std::string &error) {
+    if (!path || !*path) {
+        error = "empty macro import path";
+        return false;
+    }
+    if (path[0] == '\x02') {
+        error = "macro import from external modules is not supported";
+        return false;
+    }
+    import_spec spec;
+    if (!parse_import_spec(path, spec, error))
+        return false;
+
+    if (spec.kind == IMPORT_ABSOLUTE) {
+        if (const char *embedded = find_embedded_source(spec.dotted)) {
+            key = "builtin:" + spec.dotted;
+            source = embedded;
+            source_name = "<" + spec.dotted + ">";
+            package_name = spec.dotted;
+            module_name.clear();
+            return true;
+        }
+    }
+
+    fs::path base;
+    if (spec.kind == IMPORT_PROJECT) {
+        base = ensure_project_root();
+    } else if (spec.kind == IMPORT_RELATIVE) {
+        std::string lexical_base =
+            (base_dir && *base_dir) ? base_dir : import_base;
+        if (lexical_base.empty()) {
+            error = "no base directory for relative macro import";
+            return false;
+        }
+        base = path_from_utf8(lexical_base);
+        for (int i = 0; i < spec.up_levels; ++i) {
+            fs::path parent = base.parent_path();
+            if (parent.empty() || parent == base) {
+                error = "relative macro import escapes filesystem root";
+                return false;
+            }
+            base = parent;
+        }
+        if (!relative_import_allowed(base, error))
+            return false;
+    } else {
+        base = main_directory;
+    }
+
+    resolved_package resolved;
+    if (!resolve_package_at(base, spec.dotted, resolved, error))
+        return false;
+    if (!finalize_package_identity(resolved, error))
+        return false;
+
+    key = resolved.key;
+    source_name = path_to_utf8(resolved.file);
+    package_name = resolved.package;
+    module_name = resolved.module;
+    if (!load_source_file(source_name, source_encoding_get(), source, error)) {
+        error = "cannot load macro package " + source_name + ": " + error;
+        return false;
+    }
+    return true;
+}
+
+bool parse_worker_source_impl(const std::string &path, std::string &error) {
+    std::unique_lock<std::recursive_timed_mutex> parse_gate(
+        package_parse_gate(), std::defer_lock);
+    if (!parse_gate.try_lock_for(std::chrono::milliseconds(10000))) {
+        error = "worker script parser is busy";
+        return false;
+    }
+    std::string source;
+    if (!load_source_file(path, source_encoding_get(), source, error)) {
+        error = "cannot load worker script " + path + ": " + error;
+        return false;
+    }
+
+    std::lock_guard<std::recursive_mutex> parse_lock(parser_mutex());
+    parser_lock_depth_guard depth_guard;
+
+    int saved_char = yychar;
+    YYSTYPE saved_lval = yylval;
+    int saved_errs = yynerrs;
+    FILE *saved_yyin = yyin;
+    int saved_indent = indent_count;
+    scanner_checkpoint *scan_cp = scanner_checkpoint_save();
+    diag_source_checkpoint diag_cp;
+    diag_save_source(diag_cp);
+
+    bool saved_interactive = g_interactive;
+    int saved_runtime_errors = active_eval_context().runtime_error_count;
+    bool saved_invalid = g_statement_invalid;
+    int errors_before = diag_error_count();
+    std::string saved_import_base = import_base;
+
+    g_interactive = false;
+    g_statement_invalid = false;
+    ++g_package_loading;
+    parser_begin_nested_parse();
+    reset_scanner_state_memory(source.data(), source.size());
+    diag_start_source();
+    diag_set_source_name(path);
+    diag_set_package_name("worker");
+
+    int status = yyparse();
+    parser_end_nested_parse();
+
+    scanner_checkpoint_restore(scan_cp);
+    yyin = saved_yyin;
+    indent_count = saved_indent;
+    diag_restore_source(diag_cp);
+    restore_parser_globals(saved_char, saved_lval, saved_errs);
+    import_base = saved_import_base;
+    g_interactive = saved_interactive;
+    --g_package_loading;
+    active_eval_context().runtime_error_count = saved_runtime_errors;
+    g_statement_invalid = saved_invalid;
+
+    if (status != 0 || diag_error_count() != errors_before) {
+        if (error.empty())
+            error = "worker script failed to parse";
+        return false;
+    }
+    return true;
+}
+
+bool load_package_file(const resolved_package &resolved,
+                       const std::string &expected_name, value_t *&result,
+                       std::string &error) {
+    const std::string package_path = path_to_utf8(resolved.file);
+    std::string source_text;
+    if (!load_source_file(package_path, source_encoding_get(),
+                          source_text, error)) {
+        error = "cannot load package file " + package_path + ": " + error;
+        return false;
+    }
+    return parse_package_source(source_text, package_path, expected_name,
+                                resolved.package, resolved.module,
+                                path_to_utf8(resolved.directory),
+                                result, error);
+}
+
+value_t *import_embedded_package(const std::string &dotted,
+                                 const char *source, std::string &error) {
+    if (!source || !*source) {
+        error = "embedded package has no source: " + dotted;
+        return NULL;
+    }
+    std::string key = "builtin:" + dotted;
+    if (is_loading(key)) {
+        error = "cyclic package import: " + key;
+        return NULL;
+    }
+    std::string hidden = package_cache_key(key);
+    if (value_t *cached = lookup_global_symbol(hidden.c_str()))
+        return dupval(cached);
+
+    loading_paths.push_back(key);
+    value_t *namespace_value = NULL;
+    bool ok = parse_package_source(
+        source, "<" + dotted + ">", split_dotted(dotted).back(), dotted, "",
+        import_base, namespace_value, error, false);
+    loading_paths.pop_back();
+
+    if (!ok) {
+        freeval(namespace_value);
+        return NULL;
+    }
+    save_global_symbol(hidden.c_str(), namespace_value);
+    return dupval(namespace_value);
+}
+
+} // namespace package_impl
+} // namespace ski

@@ -9,6 +9,7 @@
 #include "http_message.h"
 #include "http1_message.h"
 #include "http1_client_util.h"
+#include "http1_pool.h"
 #include "http_server_internal.h"
 #include "tls_server_options.h"
 #include "io_options.h"
@@ -84,6 +85,12 @@ using ski::http_internal::http1_pull_body;
 using ski::http_internal::read_request_headers_async;
 using ski::http_internal::read_message;
 using ski::http_internal::read_message_async;
+using ski::http_internal::pool_acquire;
+using ski::http_internal::pool_add;
+using ski::http_internal::pool_discard;
+using ski::http_internal::pool_release;
+using ski::http_internal::pool_shutdown;
+using ski::http_internal::pooled_connection;
 using ski::http_internal::apply_response_decompression;
 using ski::http_internal::build_request;
 using ski::http_internal::copy_headers;
@@ -162,87 +169,6 @@ value_t *call_tls(int functype, std::vector<value_t *> args) {
 #endif
 
 using ski::builtins_internal::close_socket;
-
-struct pooled_connection {
-    value_t *stream = NULL;
-    std::string key;
-    std::chrono::steady_clock::time_point last_used;
-    bool in_use = false;
-};
-
-std::vector<std::unique_ptr<pooled_connection>> &connection_pool() {
-    static thread_local std::vector<std::unique_ptr<pooled_connection>> pool;
-    return pool;
-}
-
-void pool_discard(pooled_connection *connection) {
-    if (!connection)
-        return;
-    std::vector<std::unique_ptr<pooled_connection>> &pool = connection_pool();
-    for (size_t i = 0; i < pool.size(); ++i) {
-        if (pool[i].get() != connection)
-            continue;
-        close_socket(connection->stream);
-        freeval(connection->stream);
-        pool.erase(pool.begin() + (std::ptrdiff_t)i);
-        return;
-    }
-}
-
-void pool_expire() {
-    std::chrono::steady_clock::time_point now =
-        std::chrono::steady_clock::now();
-    std::vector<std::unique_ptr<pooled_connection>> &pool = connection_pool();
-    for (size_t i = 0; i < pool.size();) {
-        if (!pool[i]->in_use &&
-            now - pool[i]->last_used > std::chrono::seconds(30)) {
-            close_socket(pool[i]->stream);
-            freeval(pool[i]->stream);
-            pool.erase(pool.begin() + (std::ptrdiff_t)i);
-            continue;
-        }
-        ++i;
-    }
-}
-
-pooled_connection *pool_acquire(const std::string &key) {
-    pool_expire();
-    std::vector<std::unique_ptr<pooled_connection>> &pool = connection_pool();
-    for (size_t i = 0; i < pool.size(); ++i) {
-        if (!pool[i]->in_use && pool[i]->key == key) {
-            pool[i]->in_use = true;
-            return pool[i].get();
-        }
-    }
-    return NULL;
-}
-
-pooled_connection *pool_add(const std::string &key, value_t *stream) {
-    std::unique_ptr<pooled_connection> connection(new pooled_connection());
-    connection->stream = stream;
-    connection->key = key;
-    connection->in_use = true;
-    connection->last_used = std::chrono::steady_clock::now();
-    pooled_connection *result = connection.get();
-    connection_pool().push_back(std::move(connection));
-    return result;
-}
-
-void pool_release(pooled_connection *connection) {
-    if (!connection)
-        return;
-    connection->in_use = false;
-    connection->last_used = std::chrono::steady_clock::now();
-}
-
-void pool_shutdown() {
-    std::vector<std::unique_ptr<pooled_connection>> &pool = connection_pool();
-    for (size_t i = 0; i < pool.size(); ++i) {
-        close_socket(pool[i]->stream);
-        freeval(pool[i]->stream);
-    }
-    pool.clear();
-}
 
 value_t *dict_get(value_t *dict, const char *key) {
     if (!dict || dict->type != T_dict)
